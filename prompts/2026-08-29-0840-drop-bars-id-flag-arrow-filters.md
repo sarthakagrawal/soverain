@@ -1,0 +1,1 @@
+keep just the scalar or the numeric range, bars are too much in the TUI. move the id behind a flag. also, the up and down arrow should not let me go back to old terminal commands — I should be able to navigate to options to filter the todos by a context, due date, or priority.

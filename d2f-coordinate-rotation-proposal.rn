@@ -1,0 +1,180 @@
+# Coordinate rotation: a proposed change to the canonical process type
+
+## Status
+
+DRAFT — proposal, not ratified. Proposes a change to `README.md` §Quickstart
+(the `process` type and the `svaProcess` example) and, consequentially, to the
+`enact()` derived-default prose that follows it. Produced 2026-08-31 from the
+design of D2F (Days 2 Frontier) — a five-day installation launching 35 works,
+whose control system is built on this repository's own process type. No code
+change is staged; nothing here is protected.
+
+{<This proposal originates in use, not in review. The rotation below was
+arrived at independently while modelling 35 real launches, and only afterward
+compared against the canonical binding in README.md. That is the strongest
+evidence available for a type: someone reached for it, needed it seated
+differently, and did not know the canonical seating at the time. ^evidence
+^from-use ^d2f>}
+
+## 1 — The canonical binding, as shipped
+
+README.md §Quickstart defines:
+
+```typescript
+export const process = type({
+	"p-goal": "spectacle",     // memore
+	"p-substrate": "desk",     // writ
+	"p-criteria": "rag",       // renown
+	"p-method": "sprint",      // sprint
+	"p-scope": "scope",        // harkness
+})
+```
+
+{<One primitive per coordinate, and the assignment is total: memore seats at
+p-goal via `spectacle`, writ at p-substrate via `desk`, renown at p-criteria
+via `rag`, sprint at p-method, harkness at p-scope. ^fact ^canonical>}
+
+## 2 — The proposed binding
+
+```typescript
+export const process = type({
+	"p-goal": "sprint",        // sprint      — was memore
+	"p-substrate": "desk",     // writ        — unchanged
+	"p-criteria": "narrative", // memore      — was renown
+	"p-method": "sequence",    // renown      — was sprint
+	"p-scope": "scope",        // harkness    — unchanged
+})
+```
+
+{<The change is a 3-cycle, not five independent edits. Writ and harkness do
+not move. The other three rotate: sprint takes p-goal from memore, memore
+takes p-criteria from renown, renown takes p-method from sprint. Stating it
+as a cycle matters, because a cycle is either adopted whole or not at all —
+any two of the three moves leaves two primitives at one coordinate.
+^decision ^rotation ^atomic>}
+
+## 3 — Why the rotation is the better seating
+
+### 3.1 A goal is a sprint, not a spectacle
+
+{<A goal is not a guarantee paired with guidance held statically. A goal is
+run, in passes, each pass pinned to a deterministic check and judged on the
+soft half, pointing at the next pass until none. That is precisely a sprint:
+spine, tissue, and a pointer. Seating memore's `spectacle` at p-goal makes a
+goal a thing you hold; seating `sprint` there makes it a thing you run.
+^rationale ^p-goal>}
+
+{<The canonical binding is not wrong so much as under-committed here. README
+already concedes the anatomy — "A sprint has spectacle anatomy… spine and
+tissue are spectacle anatomy — guarantee and guidance, the hard half and the
+soft half." If a sprint is spectacle-shaped, then seating the sprint at p-goal
+loses nothing a spectacle offered and gains the chain. ^rationale ^evidence
+^readme>}
+
+### 3.2 A done-when is a narrative, not a rag
+
+{<Criteria that are asserted are worth less than criteria that have been
+right before. A rag at p-criteria makes a done-when a label — countable,
+queryable, and epistemically flat. A memore narrative makes it a lesson
+carrying decayed goodwill that minted only at confirmed outcomes, which
+cannot be asserted, only enacted. For a program of 35 launches the difference
+is operational: the done-when for launch 7 should be weighted by whether the
+done-when for launches 1 through 6 actually held. ^rationale ^p-criteria
+^goodwill>}
+
+{<This is also the seating that makes `relevance()` mean something at a
+coordinate. Under the canonical binding, memore's whole goodwill apparatus
+sits at p-goal, where nothing consumes it; under the rotation it sits where
+criteria are chosen, which is the only place in a process where ranking
+imperfect candidates is the actual work. ^rationale ^evidence>}
+
+### 3.3 A method is a sequence, not a sprint
+
+{<Under the rotation, p-method is a renown sequence: a bounded span of natural
+language, ragged, whose rags name what kind of claim it makes. For D2F the
+method of each launch is literally a piece of writing — the send — and the
+send is the artifact that is claimed, tagged, and later cited. Seating the
+sprint at p-method forced the chain to describe the *doing* when the chain
+properly describes the *goal*, and left the written act with no coordinate at
+all. ^rationale ^p-method ^d2f>}
+
+## 4 — The load-bearing objection: the sva sugar does not cover this
+
+{<The sugar documented in README.md substitutes a narrower TYPE within a
+coordinate — "'spectacle' resolves to your 'sva-spectacle' if you have defined
+one, and to the soverain default 'spectacle' if you have not." It does not
+permit reseating a primitive to a different coordinate. A user who wants the
+rotation therefore cannot express it as a local sva customization; they must
+either fork the canonical `process` or go without. ^constraint ^hazard
+^blocks-local-workaround>}
+
+{<This is the whole reason the proposal exists as a change to README rather
+than as a note in a downstream config. Discovering that a wanted seating is
+inexpressible is a defect against the type, not a preference of the user.
+^rationale ^defect>}
+
+## 5 — What it costs
+
+{<Every documented `.and()` example whose value is a rag, a narrative, or a
+sprint changes coordinate. The `svaProcess` example in README §Quickstart is
+directly affected: `evaluatedConfidence` at p-criteria and `redGreen` at
+p-method swap seats under the rotation. ^risk ^migration>}
+
+{<`enact()`'s derived-default prose changes with it. The worked example —
+"as a constraint, the ^confidence-level rag touches only p-criteria" — becomes
+"touches only p-method." Every enactment narration in the docs must be
+re-read, not merely re-typed. ^risk ^docs>}
+
+{<Values seated at writ and harkness are unaffected, which is most of the
+composition surface in practice: `writ/desks` imports and grounded harkness
+scopes compose exactly as before. This bounds the blast radius to three
+primitives. ^evidence ^bounded>}
+
+{<Silent-failure hazard during migration: because all five coordinates take
+process-shaped values, a value left at its old seat will typecheck against the
+new binding in the cases where the coordinate types are mutually permissive,
+and fail only at enactment. A migration that relies on the compiler alone is
+insufficient; the conformance corpus must carry a fixture per coordinate.
+^hazard ^silent-failure ^conformance>}
+
+## 6 — Three ways to land it
+
+{<Option A — rotate the canonical outright. Change `process`, migrate the
+docs and every in-repo composition. Honest and simple; breaking, and it asks
+every reader who has learned the current binding to relearn it with no ramp.
+^option>}
+
+{<Option B — extend the sugar so an `sva-process` may declare its own
+coordinate-to-type map, canonical as the default. Non-breaking, and it makes
+the coordinate assignment itself a thing you constrain rather than a thing you
+inherit — which is more consonant with "constrain what you mean to constrain"
+than a fixed map is. Cost: a second axis of variation in every type error a
+user will ever read. ^option>}
+
+{<Option C — RECOMMENDED. Ship the mechanism from Option B, adopt the rotation
+as the shipped `sva` default, and leave the canonical map in place behind a
+deprecation window until the conformance corpus carries a fixture per
+coordinate under both seatings. This gets the better seating into use
+immediately, keeps existing readers correct, and produces the evidence that
+would justify Option A later — from D2F itself, which will exercise all five
+coordinates across 35 launches. ^option ^recommendation>}
+
+## 7 — Open questions
+
+{<Does `spectacle` survive the rotation as a name? Under the proposal memore
+seats at p-criteria via `narrative`, and `spectacle` is left describing an
+anatomy (guarantee + guidance) rather than a coordinate. It may be better
+recast as a shape that several coordinates exhibit than as a type that one
+coordinate takes. ^question ^naming>}
+
+{<Under Option C, what is the deprecation signal? A grounded scope's failure
+is fail-closed and loud; a mis-seated constraint is neither. The window needs
+a lint, not a note. ^question ^migration>}
+
+{<Is the rotation a 3-cycle by accident or by structure? Three primitives
+rotating cleanly while two stay fixed is suspicious in the productive sense —
+it may indicate that writ and harkness are the two coordinates that name
+*where* and *who*, while the other three all name *what happens*, and are
+therefore interchangeable in a way the first two are not. If so the interesting
+question is not which seating is right but why three of the five are
+permutable at all. ^question ^structure ^worth-pursuing>}

@@ -1,0 +1,223 @@
+# The harness (unnamed — see Q1): an organization is assignment, scope, and version
+
+## Status
+
+DRAFT — proposal, not ratified. Produced from a Cowork session on 2026-08-31 in
+which three shapes were put for "reckon and the calendar should have APIs, and
+entire organizations should function this way." The owner chose the harness
+shape and DROPPED the alternative outright — see §5. No package exists yet;
+nothing here is staged or protected. The thing is deliberately not named: the
+naming is the design act and comes first, not last.
+
+Companion to `calendar-proposal.rn` (the calendar) and
+`adr/0047-...` in the reckon worktree (the barrel). The calendar reads as a consumer
+of this document, not as its host, which is why it is a separate file.
+
+---
+
+## 1 — The claim: the harness already exists, and is already a scope algebra
+
+{<`subagent/` is not a build tool that happens to run agents. It is an
+implementation of `p-scope` that does not know it is one, and the whole of this
+proposal is the consequence of noticing that. ^claim ^central>}
+
+{<The evidence is in `subagent/DELEGATION.rn` and `subagent/schema.ts`. A
+`TaskRequest` carries an optional `execution_envelope` — schema
+`subagent/execution-envelope@1` — whose body is `scope: { read: [...], write:
+[...] }` plus `responsibilities: [...]`. That is a restriction over proposed
+actions, written as data. The README's definition is the same object seen from
+the other side: "a Harkness scope is an ArkType type over proposed actions",
+and the envelope is arktype. ^evidence ^the-envelope-is-a-scope>}
+
+{<And the delegation rule is the composition law, already enforced: "every
+child coordinate must be no greater than the parent's and delegation depth must
+strictly decrease", with `mode: "narrowing-only"`. Narrowing-only IS
+intersection; the strictly-decreasing depth is what makes the meet terminate.
+The README says "composition is intersection, coordinate by coordinate", and
+`scope.all` computes the meet. The harness has been running that law in
+production against real subagents for two months. ^evidence ^narrowing-is-the-meet>}
+
+{<So the organizational product is not a thing to invent. It is three
+accidental specializations to remove. ^claim ^three-specializations>}
+
+## 2 — The three specializations to remove
+
+{<**S1 — the actor is assumed to be an LLM CLI in a git worktree.** `worktree.ts`
+and `spawn-jules.ts` hard-wire one isolation strategy and one species of
+worker. Generalized: the ACTOR is a kind, and its species — human, LLM CLI,
+long-running service — is a property, not a fork in the code. The worktree
+becomes one isolation strategy among several, which is harkness's job to
+choose, not the harness's to assume. A human actor's isolation is a scope on
+what they are shown, not a checkout. ^decision ^actor-is-a-kind>}
+
+{<**S2 — the unit of work is a `TaskRequest` with subtasks and test suites.**
+The current shape assumes work decomposes into named subtasks with a
+`test_suite`, a `test_content` and `number_of_tests`. Generalized: the unit is
+a RECKON TASK RECORD — an ordinary renown document — and `^` names the
+assignee, which `PLAN_reckon-assignment-and-layout_20260829` already designed
+with pluggable assignees "of which LLM CLIs are the first" and queue-per-runner.
+`test_content` survives as ONE shape of `p-criteria`, not as the only way work
+can be judged. ^decision ^the-unit-is-a-task>}
+
+{<**S3 — a result is a commit judged by passing tests.** Generalized: a result
+is RAGGED RENOWN, judged by whatever `p-criteria` the process names.
+`assignments/vocabulary.rn` already states the contract — "the rags an assigned
+agent is asked to use, so that what it writes is findable by the same corpus
+query as everything else", with the instruction to INVENT a rag where none fits
+because "a novel rag is a signal that this list needs a word, not an error".
+That is a result format that works identically for a human's memo and an
+agent's diff. ^decision ^results-are-ragged-renown>}
+
+## 3 — What each existing piece becomes
+
+{<Nothing in this table is new code so much as a renaming that admits what the
+part was already doing. ^note ^inventory>}
+
+| today | generalized |
+|---|---|
+| `subagent/db.ts` + `subagent_tasks.sqlite` | the queue, per runner |
+| `subagent/delegation.ts` + `ExecutionEnvelope` | the scope algebra (`p-scope`) |
+| `subagent/worktree.ts` | one isolation strategy, chosen by harkness |
+| `subagent/compute-waves.ts` | scheduling across actors |
+| `subagent/hooks` | the gate: no result lands unjudged |
+| `subagent/render-prompt.ts` + `templates` | how an assignment is presented to an actor of a given kind |
+| `assignments/vocabulary.rn` | the result contract |
+| `approvals/` | the human-act boundary |
+| `fleet/` | the roster |
+| model-policy ADRs 0029/0032/0038/0043/0044 | role assignment, already written as governance |
+
+{<`approvals/` deserves its own line because it is the part most systems get
+wrong and this one already got right. `soverain/approval-item@1` requires that
+every card carry "the literal bytes of the act — the JSON to paste, the command
+to run, the line to reply — never a description of them", that `act` names what
+his HANDS do (paste, decide, run, sign), and that a not-ready item stays VISIBLE
+as not-ready rather than being hidden. That is the human-in-the-loop interface
+for an organization of agents, written for one human, and it generalizes without
+modification. ^evidence ^approvals-generalize>}
+
+## 4 — Why this is not an API
+
+{<You do not give a coworker an API. You give them a queue and a scope. The ask
+that started this — "APIs, so the tools can be called by other systems… and let
+entire organizations function this way" — is answered by the assignment loop,
+not by an endpoint, because the thing an organization needs is not a way to
+CALL reckon but a way to be ASSIGNED by it, with an authority that could have
+refused and a record that cannot be forged. ^decision ^queue-not-endpoint>}
+
+{<Consequence: reckon and the calendar need no public surface beyond one caller.
+ADR-0047 grants exactly that and no more, under a rule (an export exists only
+where an import does) rather than a list. ^consequence ^adr-0047>}
+
+## 5 — What was dropped, and what dropping it bought
+
+{<DROPPED 2026-08-31, explicitly and not by default: productizing the guarantee
+— an adapter plus conformance suite so that FOREIGN tools acquire provenance
+and scope-gating, with reckon and the calendar demoted to reference implementations.
+It was offered as a cheap pivot with the pivot cost concentrated in a single
+decision (dogfood the adapter boundary from day one). The owner declined to
+carry an option he would not price. Do not re-propose without new evidence.
+^decision ^dropped ^do-not-re-propose>}
+
+{<What the drop buys, and these are the reasons to hold the line rather than
+drift back: the adapter boundary is OPTIONAL, so the harness may couple
+directly to reckon and the calendar; no adoption trigger has to be designed; the
+conformance suite only has to protect this stack's own invariants rather than a
+third-party contract; and "All data stays local by default" can harden from a
+README default into a PROMISE — which is the strongest single thing that can be
+said about a system where agents act on someone's behalf, and which was
+foreclosed while the option was held. ^consequence ^what-the-drop-buys>}
+
+## 6 — The one thing that must be ruled before building
+
+{<Writ-over-git is a single-writer store, and an organization is not a single
+writer. Evidence at N=1, from the session that produced this document: a git
+`index.lock` blocked a write. That is not an API problem and no surface
+decision fixes it. ^blocker ^substrate ^must-rule-first>}
+
+{<Three shapes are available and the harness ALREADY implements the third for
+subagents, which is the argument for it: (a) one writer per corpus, with the
+harness serializing every mutation through a single queue; (b) per-actor
+worktrees that the harness merges, which is exactly what `worktree.ts` does
+today and which makes merge conflict a first-class result rather than an error;
+(c) a different substrate under writ, which would be a change to a primitive
+and should be the last resort. ^options ^worktrees-already-work>}
+
+## 7 — Boundaries this proposal does not cross
+
+{<No external API. No multi-tenancy. No network surface. No consumer outside
+this repository. Every one of those is a separate decision, and §5 is the
+reason none of them is on the table: they were the price of an option that was
+dropped, and taking them anyway would be paying for something no longer owned.
+^boundary ^what-this-is-not>}
+
+## 8 — Sequencing
+
+{<1. Rule §6 — the multi-writer substrate. Nothing else is safe to build first.
+2. ADR-0047 accepted; reckon's barrel returns with the harness as caller.
+3. S2 — the unit of work becomes a reckon task record; `TaskRequest` is
+   expressed as one, not replaced by one.
+4. S3 — results land as ragged renown per `assignments/vocabulary.rn`.
+5. S1 — the actor becomes a kind; the human actor is the first non-CLI one,
+   reached through `approvals/`.
+6. The calendar's read layer, as the second consumer that proves the barrel rule.
+^decision ^sequence ^substrate-first>}
+
+## 9 — Open questions
+
+{<record: design-question
+id: harness-q1-name
+question: What is this called?
+options: a plain old noun in the register of writ / renown / harkness / memore /
+  sprint / reckon / shore | a term cast through Salt Anglers | keep "the harness"
+recommendation: name it before building it. The naming is the design act here —
+  the word will decide whether an actor is a worker, a hand, a member or a
+  delegate, and each of those implies a different approvals surface
+defaultIfUnanswered: keep "the harness" and treat every use as provisional
+answer:
+^design-question ^naming ^first>}
+
+{<record: design-question
+id: harness-q2-substrate
+question: How does a multi-writer store work under writ?
+options: one writer per corpus, harness serializes | per-actor worktrees the
+  harness merges | a different substrate under writ
+recommendation: per-actor worktrees. `subagent/worktree.ts` already does it,
+  it makes conflict a result rather than an error, and it changes no primitive
+defaultIfUnanswered: per-actor worktrees
+answer:
+^design-question ^substrate ^blocks-everything>}
+
+{<record: design-question
+id: harness-q3-task-store
+question: Is reckon the harness's task store, or does the harness keep its own?
+options: reckon is the store | harness keeps its own, reckon is one view
+recommendation: reckon is the store. Two task stores is the third primitive
+  reckon's own design refused to invent, arriving by the back door
+defaultIfUnanswered: reckon is the store
+answer:
+^design-question ^one-store>}
+
+{<record: design-question
+id: harness-q4-human-actors
+question: Does `approvals/` generalize to humans who are not Sarthak?
+options: yes, an actor's approval surface is per-actor | no, approvals stay the
+  owner's desk and other humans are assigned through a different surface
+recommendation: undecided — this is the question that separates "my harness"
+  from "an organization's harness", and answering it early prevents §7's
+  boundaries being crossed by accident
+defaultIfUnanswered: no, approvals stay the owner's desk
+answer:
+^design-question ^who-is-this-for>}
+
+{<record: design-question
+id: harness-q5-criteria
+question: Does `test_content` stay mandatory, as ADR-0003 §3 re-imposed it by
+  process rule, once work is no longer only code?
+options: mandatory for code actors only | mandatory for all, with a
+  non-code criteria shape defined | no longer mandatory
+recommendation: mandatory for code actors only, and every other actor kind must
+  name SOME `p-criteria` — the rule was "no result lands unjudged", and tests
+  were only its first instance
+defaultIfUnanswered: mandatory for code actors only
+answer:
+^design-question ^criteria ^adr-0003>}

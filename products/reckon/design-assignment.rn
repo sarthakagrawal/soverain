@@ -1,0 +1,159 @@
+{<record: design
+id: reckon-assignment-model
+title: Why a caret stays in the sentence, and why it means assigned
+decided: 2026-08-29
+^design ^reckon ^assignment-model>}
+
+# The question
+
+{<Reckon's other three sigils lift their word out of the title: `@fri` becomes a
+due date, `#deck` a project, `!!` a priority, and the sentence on the record is
+what is left after they have gone. A fourth sigil was asked for — one that marks
+a word as a KIND of work, so that "buy" in `buy a kettlebell` can have a
+standing brief behind it. The design question was whether it behaves like the
+other three, and what a marked word actually commits the tool to doing.
+^question>}
+
+# The answer: the caret does not leave
+
+{<`^buy` stays where it was typed. The other three sigils answer questions ABOUT
+a task — when, which one, how much — and a fact about a task belongs in a
+column. `^buy` is a fact about a WORD IN the task: the verb is itself the thing
+being assigned, so lifting it out would destroy the sentence it modifies and
+leave `a kettlebell` on the record. The marker is positional, which is why it is
+kept rather than stripped and re-derived. ^answer ^caret-stays-in-the-sentence>}
+
+{<A word can appear twice in one sentence. "^buy what people buy twice" has two
+`buy`s and one marker, and a renderer that stripped the caret and later
+highlighted the word by searching for it would highlight the wrong one — a lie
+about what the record says, drawn confidently. Keeping the offsets makes the
+highlight provably the marker. ^answer ^the-marker-is-positional>}
+
+{<The cost is that the caret has to survive the record, and it does: `escapeProse`
+writes `\^buy` and `unescapeProse` reads it back, which is machinery reckon
+already had for hostile prose in a body. This was verified against renown-core
+rather than assumed. ^consequence ^the-escape-was-already-there>}
+
+# The kinds are derived, and the header is a projection
+
+{<A task's kinds are read off its TITLE and are not a field of the record.
+The caret stays in the sentence, so the sentence already holds the whole fact;
+a `kinds` field beside it would be a second copy to keep in step, and the copy
+would eventually win an argument with the title that nobody meant to have. The
+`kinds:` header and the `^kind(buy)` rags are rewritten from the title on every
+save — exactly what `due:` and `^due<epochDay>` already are to each other.
+^decision ^the-title-is-the-authority>}
+
+{<The consequence, stated rather than discovered: retitle a task and its kinds
+move with the words. That is the right behaviour and it is also the only one
+available, since the marker's meaning is its position. ^consequence>}
+
+{<Each kind goes onto the rag line twice, because the two forms answer different
+questions. `^kind(buy)` is the meta-tag shape `^project(name)` already uses, so
+a query can ask "what is assigned" without knowing the vocabulary of kinds; the
+bare `^buy` beside it is what makes `renown query '^buy'` reach the task, the
+brief and every note ever written against it with one word.
+^decision ^two-rags-two-questions>}
+
+{<The reader has to drop the bare form again on the way back in, or the round
+trip grows a context on every save: `^buy` written, read as a free rag, written
+again beside the kind, and a task arrives at a dozen rags nobody typed. A word
+named as both a kind and a context therefore collapses to one rag, and the kind
+reading survives. ^invariant ^a-kind-rag-is-not-a-context>}
+
+# Colour inside a pure renderer
+
+{<`src/format.ts` holds a hard rule — its functions are pure and hold no colour,
+because both front ends share them. A coloured word inside a title is the first
+thing that has ever needed colour INSIDE a line, so the rule had to be resolved
+rather than quietly broken. The resolution is to INJECT the emphasis:
+`LineOptions.emphasis` is a function, identity by default. `format.ts` decides
+what is a kind and where it sits; `repl.ts` decides what a kind looks like;
+`cli.ts` says nothing and gets the characters it always got.
+^decision ^inject-the-emphasis-do-not-import-the-colour>}
+
+{<`clip` and `visibleWidth` already strip SGR escapes when measuring, so a
+coloured span inside a title cannot break the invariant the block's erase
+arithmetic rests on. That machinery needed no change — but it is now
+load-bearing for a new reason, so it carries a test that says so.
+^consequence ^clip-to-width>}
+
+# The prompt is a document
+
+{<One renown document per assignable name, under `assignments/`. The prompt IS
+the document, with rags — not a JSON field holding a string. Reckon's own
+configuration is held to the rule it holds everything else to, and the payoff is
+concrete: the brief is searchable by the same corpus query as everything the
+brief will one day produce. ^invariant ^prompts-are-renown>}
+
+{<`kind/`, `context/` and `project/` are three directories read by one loader,
+resolved through one runner registry, and covered by the same tests. Nothing in
+the TUI creates, shows or fires the last two. The whole of the gate is the
+string `"kind"` at the REPL's single call to `unassigned` — turning contexts on
+later is a change there and nowhere else. Built dark is not built later: an
+infrastructure that has never been exercised on its second case is one that will
+not work on it. ^scope ^built-dark>}
+
+{<Writing a brief takes a Writ version, exactly as opening a task does. "When
+did this prompt change" is the first question anybody will ask the moment two
+runs of one brief disagree, and it is only answerable if the prompt has a
+history. ^invariant ^a-brief-is-versioned>}
+
+# The ask, and what an empty answer means
+
+{<The ask fires on the KIND, once — the second `^buy` task never asks again,
+because a document already stands behind `buy`. That is what makes the caret
+cheap enough to type: the cost is paid the first time and the standing brief is
+the payoff. A caret that interrogated you on every task is a caret you stop
+typing. ^decision ^ask-once-per-kind>}
+
+{<Enter on an empty line writes NOTHING and the kind stays a plain marker, which
+means there is nothing on disk to stop the next `^buy` task asking again. Being
+asked twice in one sitting is a nag, so a decline is remembered for the session
+and not written down. The trade is being asked once more tomorrow, against
+keeping `assignments/` a directory of briefs and nothing else — the cheaper of
+the two mistakes. ^decision ^a-decline-is-not-a-record>}
+
+{<Esc abandons the whole task, not just the question. Dropping back to the
+prompt with the title intact would leave you one Enter away from the same
+question, which is a loop rather than a way out. Nothing has been written at
+that point. ^decision ^esc-abandons-the-whole-task>}
+
+# A caret means assigned, not "an LLM ran"
+
+{<Assignment is not hardwired to models. It could mean an email to a person, a
+message, a script, a purchase made on a date — or, one day, another person using
+this same tool. So the assignee is an interface with a registry, and `llm-cli`
+is one implementation that happens to be first. The field on the document is
+`runner:`, never `model:`, and a note records `runner: llm-cli` and `agent:
+gemini` as two separate facts from the first version of the schema rather than
+as a migration later. ^decision ^the-assignee-is-pluggable>}
+
+{<Six runners are registered and all six are stubs, `llm-cli` included, because
+Phase B assigns and executes nothing. Each reports itself unavailable with a
+sentence saying why, and each of those refusals is asserted: a registry with one
+implementation is an interface nobody has had to satisfy twice.
+^constraint ^more-than-one-member>}
+
+# The seam the queue attaches to
+
+{<Runs will queue PER RUNNER, and the reason is not cost control: the runners
+will often be building the very system they run inside, so a run that starts
+after another has finished can read what that one wrote. Sequence is the
+mechanism by which the corpus compounds. ^context ^queue-per-runner>}
+
+{<Which fixes the shape of the thing a queue holds, before the queue exists. A
+`Dispatch` carries four names — runner, facet, id, task — and never a brief; the
+brief, the vocabulary and the corpus context are read by `resolveBrief` AT
+DISPATCH. Snapshotting them at enqueue would preserve the ordering and throw
+away the entire benefit of it: five runs would go out with identical context and
+the queue would be pure latency. The test that says so edits the document
+between the enqueue and the dispatch and asserts the runner is handed the second
+brief. ^invariant ^resolve-at-dispatch>}
+
+{<A consequence worth naming before it is discovered: because a queued run reads
+the corpus at dispatch, two runs of the same brief can legitimately produce
+different notes, and that is not a bug to be normalized away. `Brief.revision`
+records the corpus revision the run saw, so a later comparison can tell "the
+model changed its mind" from "the model was told more".
+^consequence ^notes-record-what-they-saw>}

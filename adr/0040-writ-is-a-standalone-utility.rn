@@ -1,0 +1,47 @@
+# ADR-0040: Writ is a standalone utility
+
+## Status
+
+Superseded by ADR-0045 — drafted as Accepted on 2026-08-21 under the `writ_redesign.rn` directive; w1 ruled D (the git-native writ), which replaced this design; landed 2026-09-02 for the record only
+
+## Context
+
+The m4 command was a repository-development helper over Git. It could not be
+installed as the history tool on a machine without Git, and its verbs exposed
+the old implementation rather than Writ's domain.
+
+## Decision
+
+{<`packages/writ` is the standalone Node 24-or-newer command package and
+installs the `writ` bin. Its source package uses the unclaimed internal name
+`@soverain/writ`; the public registry spelling remains a human publication
+decision and no registry availability claim is made here. ^decision ^install
+^writ ^blocked-by>}
+
+{<The complete command surface is `track`, `keep`, `now`, `was`, `between`,
+`back`, `desk`, `adopt`, `init`, and `config track`. Every verb accepts
+`--json`. Options are parsed and dates compiled before a Shelf is opened or
+any mutation occurs. Exit 0 means the requested answer is affirmative, exit 1
+means a viable Writ operation produced a negative or failed result, and exit 2
+means the invocation was not viable. ^decision ^contract ^cli>}
+
+{<The default Shelf is FileShelf and the normal track, keep, history, and
+restore path invokes neither Bun nor Git. `adopt` is the Git-to-Version edge;
+`init` is the Version-to-Git edge and writes a repository Git can read without
+invoking Git. There is deliberately no `push` verb and no network operation.
+^decision ^no-push ^boundary>}
+
+{<The m4 development CLI is superseded and removed when the protected package
+manifests and public exports cross their receipt gate. Its library bridge
+functions remain while consumers migrate. ^decision ^supersedes ^constraint>}
+
+## Consequences
+
+- A no-Git machine can track, keep, inspect, diff, and restore a folder.
+- Git interoperability is explicit and local rather than an ambient runtime
+  dependency.
+- The public npm name can be changed without changing the `writ` executable or
+  its command contract.
+- Reversal removes the bin package and retains `@soverain/writ-core` as the
+  compatibility library.
+

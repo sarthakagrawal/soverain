@@ -1,0 +1,33 @@
+# READY WHEN THE BUILD MERGES. The staged byte and its digest now exist and are pinned:
+#
+#   payload path   products/svrn-vscode/package.json          add, mode 100644
+#   staged at      fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json
+#   sha256         1f95c8c90c50c9fb9fc8090c8c6765a3d7fe982e370c44b4a280f7da71ba4fea
+#   plus           bun.lock   modify   (the workspace entry `bun install` adds for the new product)
+#   proposal       fleet/type-change-proposals/svrn-vscode.rn
+#   gates          full-bun, typescript-build, build-health
+#   subject        svrn: activate the SVRN extension manifest [ADR-0042]
+#
+# WHY THIS ONE BYTE: `products/*/package.json` is a protected glob, and the matcher
+# catches ADDED paths too — so a new product cannot be born on a free path. Everything
+# else in the extension (all source, tests, docs, the CLI, the demo) is already on main;
+# this manifest is the only thing your key must land.
+#
+# BEFORE IT REACHES YOU: the candidate is frozen and a fresh-context agent with a
+# distinct identity audits the frozen bytes; the manifest binds exact paths, modes,
+# digests, a pinned base commit, allowlisted gate ids, an expiry, and a nonce.
+#
+# THE SITTING IS THREE COMMANDS:
+
+bun run fleet:protected-change -- verify --change svrn-vscode
+bun run fleet:protected-change -- freeze --change svrn-vscode
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/svrn-vscode/
+
+# It reruns the gates, stages ONLY the two approved paths, creates the signed commit
+# with the trailers, records the nonce, and stops before push. After it lands:
+
+cd ~/dev/soverain2/products/svrn-vscode && bun run package   # -> svrn-vscode.vsix
+
+# UNTIL THEN the extension runs from the Extension Development Host with the staged
+# manifest copied by hand — step 4 of the svrn-launch-config card.

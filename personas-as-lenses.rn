@@ -1,0 +1,100 @@
+#!renown/1.1
+# Personas as lenses
+
+{<The design (ADR-0047 Track J): sarthak.one plus his persona sites are one
+library, written once, seen through as many lenses as there are readers —
+no lens privileged over another. `fleet lens` (`fleet/src/lens.ts`) is the
+mechanism; `lenses/example.rn` over `fleet/fixtures/lens/` is the worked
+example at test scale; this file is the design read at the real scale the
+portrait names. ^fact>}
+
+## 0 — The source idea
+
+> {<"**Personas are lenses.** sarthak.one plus six persona sites is one
+> library seen through seven lenses — one writer, no lens privileged,
+> negotiated per reader. That is Hue's own definition applied to its
+> author's public face. Building the persona cascade as a Hue projection
+> rather than as a build-system trick gives Hue its first multi-reader
+> consumer and gives the sites a primitive instead of an alias on git push.
+> First consumer: the persona sites." — portraits/sarthak-2026-09-02.rn,
+> line 170 ^fact>}
+
+{<Hue's own definition, from the README he wrote: ^fact>}
+
+> {<"The central contribution of Hue is to design a system where no lens is
+> inherently privileged over another lens in its theory." — READMEv2.md,
+> line 19 ^fact>}
+
+{<Applying that sentence to sarthak.one is the whole design: per
+`prompts/2026-08-29-1300-persona-sites-as-writ-use-case.md` (the same
+prompt `typeset/cascade-sites.rn` reads for the cascade obligation), the
+six persona sites start out kept separate from sarthak.one and are linked
+to it once it publishes, built today by a build-system-level cascade. A
+cascade is a PUSH mechanism — it says WHEN each site rebuilds. A lens is a
+PROJECTION — it says WHAT each site shows. The two compose (a cascade can
+trigger a lens run on every push) but they answer different questions, and
+Track J's contribution is the second one. ^judgment ^confidence[0.7]>}
+
+## 1 — The library and the lenses
+
+{<The library is sarthak.one's own writing directory, whatever renown files
+he keeps there — poems, essays, technical notes, announcements — one
+writer, undivided. Nothing about the library changes because it has
+readers beyond sarthak.one; that is the point `fleet/darksight/inventory.ts`-
+style build tools miss when they treat "the site" as the unit instead of
+"the sequence." ^judgment ^confidence[0.65]>}
+
+{<A `lenses.rn` for the real seven-reader case would carry one
+`soverain/lens@1` record per site — sarthak.one itself plus six persona
+lenses — each an `include`/`exclude` pair over whatever rags mark a piece
+as belonging to that persona's register (the shape `lenses/example.rn`
+demonstrates with `poetry`/`technical`/`public`/`personal` as
+illustrative, made-up categories). This file does NOT write that real
+`lenses.rn`, because the six persona sites are not yet named. His own
+prompt (`prompts/2026-08-29-1300-persona-sites-as-writ-use-case.md`)
+describes "6 persona sites" without ever naming them — no name is invented
+here, matching `typeset/cascade-sites.rn`'s own rule for the same source.
+A real `lenses.rn` is one Sarthak (or a future track working from his
+naming) can write the day the six names exist; the mechanism does not wait
+on that. ^decision ^why>}
+
+## 2 — Running it
+
+{<Once a real `lenses.rn` exists: ^fact>}
+
+```bash
+bun run fleet/src/cli.ts lens \
+  --library <sarthak.one's writing directory> \
+  --lenses lenses.rn \
+  --out <build output root>
+```
+
+{<One subdirectory per lens id is created under `--out` — `sarthak-one/`,
+and one per persona lens — each holding exactly the `.rn` files that have
+at least one surviving sequence under that lens's `include`/`exclude`,
+each opening with a `provenance: derived` print record naming the library
+and lenses files it came from. A build step (out of this track's scope)
+would then render each subdirectory to its own site. ^fact>}
+
+## 3 — Why this is Hue and not a template system
+
+{<A templating system picks ONE canonical rendering and derives the rest by
+subtraction or annotation, which quietly makes the canonical one
+privileged (everything else is "the poetry site, minus the technical
+asides" — defined IN TERMS OF sarthak.one). A lens projection has no
+canonical member: `everything` in `lenses/example.rn` is one lens among
+three, not the ground truth the others are cut from — it happens to keep
+everything only because its own `include`/`exclude` are both empty, a fact
+about THAT lens, not a privilege. Swap which lens has empty include/exclude
+and a different reader becomes the one who "sees everything," with no
+change to the mechanism. That symmetry is what "no lens is inherently
+privileged" cashes out to in code. ^judgment ^confidence[0.75]>}
+
+## 4 — What this track does not build
+
+{<Not built here, and named so the gap is visible rather than assumed
+closed: the real seven-lens `lenses.rn` (waits on his persona names); the
+site build/deploy step downstream of a lens's output directory; and the
+cascade-triggers-lens wiring `typeset/cascade-sites.rn` and this file both
+gesture at but neither owns. `fleet lens` is the primitive; the persona
+sites are its first named consumer-to-be, not yet its user. ^fact>}

@@ -1,0 +1,2602 @@
+<title>The Biographer</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* LIGHT — the print, read under gallery light: cool paper, oxblood ink accent */
+  --ground:#eef0ec; --surface:#f7f8f4; --raised:#ffffff;
+  --ink:#17191a; --ink-soft:#565f5a; --ink-faint:#8b9188;
+  --line:#d6dad3; --line-strong:#b6bdb4;
+  --accent:#8a2f22; --accent-rgb:138,47,34; --accent-ink:#6e2519; --accent-soft:#f1e2dc;
+  --focus:#1f6e5c;
+  --measure:44rem; --body-leading:1.65; --body-size:1.09rem; --body-family:var(--font-body);
+  --chip-display:none; --stray-default:0; /* saturation stop light mode defaults to (facts+judgments) */
+  color-scheme:light;
+  --font-display:"Fraunces","Iowan Old Style",Georgia,serif;
+  --font-body:"Newsreader","Iowan Old Style",Georgia,serif;
+  --font-mono:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#161211; --surface:#1c1815; --raised:#221d19;
+    --ink:#ece7de; --ink-soft:#a89c8d; --ink-faint:#6f6558;
+    --line:#2e2621; --line-strong:#453a32;
+    --accent:#d8632f; --accent-rgb:216,99,47; --accent-ink:#f0955f; --accent-soft:#2a1c14;
+    --focus:#6fd9bd;
+    --measure:48rem; --body-leading:1.55; --body-size:0.92rem; --body-family:var(--font-mono);
+    --chip-display:flex; --stray-default:1;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#161211; --surface:#1c1815; --raised:#221d19;
+  --ink:#ece7de; --ink-soft:#a89c8d; --ink-faint:#6f6558;
+  --line:#2e2621; --line-strong:#453a32;
+  --accent:#d8632f; --accent-rgb:216,99,47; --accent-ink:#f0955f; --accent-soft:#2a1c14;
+  --focus:#6fd9bd;
+  --measure:48rem; --body-leading:1.55; --body-size:0.92rem; --body-family:var(--font-mono);
+  --chip-display:flex; --stray-default:1;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:var(--body-family); font-size:var(--body-size); line-height:var(--body-leading);
+}
+::selection{background:rgba(var(--accent-rgb),.28);}
+a{color:var(--accent-ink);}
+a:hover{color:var(--accent);}
+:focus-visible{outline:2px solid var(--focus); outline-offset:2px;}
+button, input, select{font:inherit; color:inherit;}
+button{cursor:pointer;}
+img{max-width:100%;}
+[hidden]{display:none !important;}
+h1,h2,h3,h4{text-wrap:balance; font-family:var(--font-display); font-weight:600; margin:0;}
+p{margin:0 0 .85em;}
+p:last-child{margin-bottom:0;}
+code{font-family:var(--font-mono); font-size:.88em; background:var(--surface); padding:.05em .35em; border:1px solid var(--line);}
+.visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;}
+
+/* ---------- skip link ---------- */
+.skip-link{position:absolute; left:.5rem; top:-3rem; background:var(--ink); color:var(--ground); padding:.5rem .9rem; z-index:100; transition:top .15s;}
+.skip-link:focus{top:.5rem;}
+
+/* ---------- masthead ---------- */
+#masthead{border-bottom:1px solid var(--line-strong); padding:1.6rem 1.5rem 1.3rem;}
+.masthead-inner{max-width:76rem; margin:0 auto; display:flex; flex-wrap:wrap; gap:1.75rem; align-items:flex-end; justify-content:space-between;}
+.identity{min-width:0;}
+.kicker{font-family:var(--font-mono); font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-faint); margin:0 0 .5rem; display:flex; gap:.6em; align-items:baseline;}
+.kicker .sep{opacity:.5;}
+.subject-name{font-size:clamp(1.9rem,4.4vw,3rem); line-height:1.02; margin:0 0 .4rem; letter-spacing:-.01em;}
+.subject-desc{color:var(--ink-soft); font-family:var(--font-body); font-size:1rem; max-width:46rem; margin:0;}
+.ledger{display:flex; flex-wrap:wrap; gap:.35rem 1.4rem; font-family:var(--font-mono); font-size:.72rem; color:var(--ink-soft); margin-top:.9rem; text-transform:uppercase; letter-spacing:.04em;}
+.ledger b{color:var(--ink); font-weight:600;}
+.status-pill{font-family:var(--font-mono); font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; padding:.1rem .5rem; border:1px solid var(--line-strong); color:var(--ink-soft);}
+.counts{display:flex; flex-wrap:wrap; gap:1px; background:var(--ground); font-family:var(--font-mono); align-self:flex-start;}
+.counts .cell{flex:1 1 4.6rem; padding:.5rem .95rem; border:1px solid var(--line-strong); text-align:right; background:var(--surface);}
+.counts .num{display:block; font-size:1.15rem; font-variant-numeric:tabular-nums; font-weight:600; color:var(--ink);}
+.counts .lab{display:block; font-size:.62rem; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); margin-top:.15rem;}
+
+/* ---------- controls ---------- */
+#controls{position:sticky; top:0; z-index:20; background:var(--ground); border-bottom:1px solid var(--line); padding:.7rem 1.5rem;}
+.controls-inner{max-width:76rem; margin:0 auto; display:flex; flex-wrap:wrap; gap:.6rem 1.1rem; align-items:center;}
+.control-group{display:flex; align-items:center; gap:.35rem; flex-wrap:wrap; min-width:0;}
+.control-label{font-family:var(--font-mono); font-size:.64rem; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint); margin-right:.15rem; white-space:nowrap;}
+.seg{display:flex; flex-wrap:wrap; gap:2px; background:var(--line); border:1px solid var(--line);}
+.seg button{
+  font-family:var(--font-mono); font-size:.7rem; letter-spacing:.02em;
+  background:var(--surface); color:var(--ink-soft); border:0; padding:.32rem .6rem;
+  display:flex; align-items:baseline; gap:.35em;
+}
+.seg button .n{font-variant-numeric:tabular-nums; color:var(--ink-faint); font-size:.9em;}
+.seg button[aria-pressed="true"]{background:var(--ink); color:var(--ground);}
+.seg button[aria-pressed="true"] .n{color:var(--ground); opacity:.7;}
+.seg button:hover:not([aria-pressed="true"]){background:var(--raised);}
+
+.value-control{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;}
+.value-control input[type="range"]{width:7.5rem; accent-color:var(--accent);}
+.value-num{font-family:var(--font-mono); font-size:.78rem; font-variant-numeric:tabular-nums; min-width:2.4em; color:var(--ink);}
+.control-note{font-family:var(--font-body); font-style:italic; font-size:.72rem; color:var(--ink-faint); max-width:15rem; line-height:1.3;}
+
+.search-wrap{position:relative; flex:1 1 12rem; min-width:9rem;}
+.search-wrap input{width:100%; background:var(--surface); border:1px solid var(--line-strong); color:var(--ink); padding:.38rem .6rem; font-size:.82rem;}
+.search-wrap input::placeholder{color:var(--ink-faint);}
+
+.btn{font-family:var(--font-mono); font-size:.7rem; letter-spacing:.03em; background:var(--surface); border:1px solid var(--line-strong); color:var(--ink-soft); padding:.36rem .65rem;}
+.btn:hover{color:var(--ink); border-color:var(--ink-soft);}
+.btn[aria-pressed="true"]{background:var(--ink); color:var(--ground); border-color:var(--ink);}
+#fileInput{position:absolute; width:1px; height:1px; overflow:hidden; opacity:0;}
+#switcher{max-width:min(11rem, 100%); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:var(--surface); border:1px solid var(--line-strong); color:var(--ink); padding:.32rem .5rem; font-size:.72rem;}
+
+.theme-seg button{padding:.32rem .55rem;}
+
+/* ---------- layout ---------- */
+#layout{max-width:76rem; margin:0 auto; display:flex; align-items:flex-start; gap:2.5rem; padding:0 1.5rem;}
+#rail{width:13.5rem; flex:0 0 13.5rem; position:sticky; top:3.2rem; max-height:calc(100vh - 3.2rem); overflow-y:auto; padding:1.6rem 0 3rem;}
+#rail h5{font-family:var(--font-mono); font-size:.65rem; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-faint); margin:1.2rem 0 .5rem;}
+#rail h5:first-child{margin-top:0;}
+.outline a{display:block; padding:.2rem 0; font-size:.78rem; color:var(--ink-soft); text-decoration:none; border-left:2px solid transparent; padding-left:.6rem;}
+.outline a.lvl3{padding-left:1.3rem; font-size:.74rem;}
+.outline a:hover{color:var(--ink); border-left-color:var(--line-strong);}
+.outline a.current{color:var(--ink); border-left-color:var(--accent);}
+.legend{display:flex; flex-direction:column; gap:1px;}
+.legend button{all:unset; cursor:pointer; display:flex; justify-content:space-between; gap:.5rem; font-family:var(--font-mono); font-size:.72rem; padding:.22rem .6rem .22rem 0; color:var(--ink-soft);}
+.legend button:hover{color:var(--ink);}
+.legend button.active{color:var(--accent-ink); font-weight:600;}
+.legend .n{font-variant-numeric:tabular-nums; color:var(--ink-faint);}
+.legend button.active .n{color:var(--accent-ink);}
+#clearRag{font-family:var(--font-mono); font-size:.68rem; color:var(--accent-ink); background:none; border:0; padding:.4rem 0 0; text-align:left;}
+#clearRag[hidden]{display:none;}
+
+#main{flex:1; min-width:0; padding:1.8rem 0 6rem;}
+#doc{max-width:var(--measure);}
+
+/* ---------- prose / headings inside the flow ---------- */
+#doc h2{font-size:1.55rem; margin:2.6rem 0 1.1rem; padding-top:1.4rem; border-top:1px solid var(--line-strong);}
+#doc h2:first-child{margin-top:0; padding-top:0; border-top:none;}
+#doc h3{font-size:1.12rem; margin:1.9rem 0 .8rem; color:var(--ink);}
+#doc > p{max-width:var(--measure); color:var(--ink-soft); font-style:italic;}
+#doc hr{border:none; border-top:1px solid var(--line); margin:2rem 0;}
+.table-wrap{overflow-x:auto; margin:0 0 1.2rem;}
+table{border-collapse:collapse; width:100%; font-size:.86rem; font-family:var(--font-mono);}
+th,td{border:1px solid var(--line); padding:.5rem .65rem; text-align:left; vertical-align:top;}
+th{background:var(--surface); font-weight:600;}
+.code-wrap{overflow-x:auto; margin:0 0 1.2rem;}
+.code-wrap pre{margin:0; padding:.8rem 1rem; background:var(--surface); border:1px solid var(--line); font-family:var(--font-mono); font-size:.82rem; line-height:1.5;}
+blockquote{margin:0 0 1rem; padding-left:1rem; border-left:2px solid var(--line-strong); color:var(--ink-soft);}
+
+/* ---------- sequence blocks ---------- */
+.seq{border-left:3px solid var(--line-strong); padding:.15rem 0 .15rem 1.05rem; margin:0 0 1.5rem;}
+.seq.is-judgment{border-left-color:rgba(var(--accent-rgb),var(--alpha,.5));}
+.seq-falsifier{border-left-style:dashed;}
+.seq-stray{opacity:1;}
+.seq-stray .seq-body{font-style:italic;}
+/* literary (light) keeps strays at full weight; technical (dark) dims them —
+   Track C ^decision, see build-viewer.ts header */
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .seq-stray{opacity:.6;} }
+:root[data-theme="dark"] .seq-stray{opacity:.6;}
+.seq-label{display:flex; gap:.7rem; align-items:baseline; margin-bottom:.3rem;}
+.seq-kind-label{font-family:var(--font-mono); font-size:.65rem; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint);}
+.seq.is-judgment .seq-kind-label{color:var(--accent-ink);}
+.seq-num{font-family:var(--font-mono); font-size:.68rem; font-variant-numeric:tabular-nums; color:var(--ink-faint);}
+.seq-body{max-width:var(--measure);}
+.seq-body strong{font-weight:700; color:var(--ink);}
+.seq-chips{display:var(--chip-display); flex-wrap:wrap; gap:.3rem; margin-top:.5rem;}
+body.show-chips .seq-chips{display:flex;}
+.chip{
+  all:unset; cursor:pointer; font-family:var(--font-mono); font-size:.66rem;
+  border:1px solid var(--line-strong); color:var(--ink-soft); padding:.08rem .4rem;
+  display:inline-flex; gap:.25em; white-space:nowrap;
+}
+.chip:hover{border-color:var(--accent); color:var(--accent-ink);}
+.chip.active{background:var(--ink); color:var(--ground); border-color:var(--ink);}
+.chip-mod{color:var(--ink-faint); font-size:.92em;}
+.chip.active .chip-mod{color:var(--ground); opacity:.75;}
+.chip-meta{display:none;}
+
+/* ---------- quotes ---------- */
+figure.quote{margin:0 0 1.9rem; padding:.2rem 0 .2rem 1.3rem; border-left:3px solid var(--accent); max-width:var(--measure);}
+figure.quote blockquote{margin:0; padding:0; border:0; font-family:var(--font-body); font-style:italic; font-size:1.28em; line-height:1.5; color:var(--ink);}
+figure.quote figcaption{margin-top:.55rem;}
+.badge{font-family:var(--font-mono); font-size:.64rem; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); border:1px solid var(--line-strong); padding:.08rem .45rem;}
+.badge-derived{color:var(--accent-ink); border-color:var(--accent);}
+
+/* ---------- idea contact sheet ---------- */
+.idea-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr)); gap:1px; background:var(--ground); margin:0 0 2rem; max-width:calc(var(--measure) + 8rem);}
+.idea-card{background:var(--surface); border:1px solid var(--line-strong); padding:.95rem 1rem 1.05rem; display:flex; flex-direction:column; gap:.5rem;}
+.idea-primitive{font-family:var(--font-mono); font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; color:var(--accent-ink);}
+.idea-title{font-size:1rem; line-height:1.3;}
+.idea-body{font-size:.85rem; line-height:1.5; color:var(--ink-soft); flex:1;}
+.idea-meta{display:flex; justify-content:space-between; gap:.6rem; font-family:var(--font-mono); font-size:.68rem; color:var(--ink-faint); border-top:1px solid var(--line); padding-top:.5rem;}
+.idea-meta .k{display:block; letter-spacing:.08em; text-transform:uppercase; font-size:.85em;}
+.idea-meta .v{display:block; color:var(--ink-soft); margin-top:.15rem;}
+.idea-cost{text-align:right;}
+.idea-cost .ticks{display:inline-flex; gap:2px; vertical-align:middle; margin:0 .3rem;}
+.tick{width:.5rem; height:.5rem; background:var(--line-strong); display:inline-block;}
+.tick.on{background:var(--accent);}
+.idea-confidence{display:flex; align-items:center; gap:.5rem;}
+.idea-confidence .bar{flex:1; height:4px; background:var(--line);}
+.idea-confidence .bar i{display:block; height:100%; background:var(--accent); font-style:normal;}
+.idea-confidence .num{font-family:var(--font-mono); font-size:.68rem; font-variant-numeric:tabular-nums; color:var(--ink-soft);}
+.idea-sort{margin:0 0 1rem; display:flex; gap:.6rem; align-items:center;}
+
+/* ---------- colophon ---------- */
+#colophon{max-width:var(--measure); margin-top:3rem; padding-top:1.2rem; border-top:2px solid var(--ink); font-family:var(--font-mono); font-size:.76rem; color:var(--ink-soft);}
+#colophon .row{display:grid; grid-template-columns:8rem 1fr; gap:.2rem .8rem; margin-bottom:.3rem;}
+#colophon .row .k{color:var(--ink-faint); text-transform:uppercase; letter-spacing:.07em; font-size:.85em;}
+
+/* ---------- diff view ---------- */
+#diffView{max-width:calc(var(--measure) + 14rem);}
+.diff-controls{display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:0 0 1.3rem; font-family:var(--font-mono); font-size:.78rem;}
+.diff-controls select{background:var(--surface); border:1px solid var(--line-strong); color:var(--ink); padding:.35rem .5rem; max-width:16rem;}
+.diff-summary{display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; font-family:var(--font-mono); font-size:.8rem; color:var(--ink-soft); margin:0 0 1.2rem;}
+.diff-arrow{color:var(--ink-faint);}
+.diff-empty, .diff-empty-col{color:var(--ink-soft); font-style:italic;}
+.diff-meta{font-family:var(--font-mono); font-size:.72rem; color:var(--ink-faint); margin-top:.8rem;}
+.diff-columns{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1.4rem; margin:0 0 1.6rem;}
+.diff-col h4, .diff-changed-section h4, .wants-diff h4{font-family:var(--font-mono); font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); margin:0 0 .7rem; display:flex; gap:.4em; align-items:baseline;}
+.diff-col h4 .n, .diff-changed-section h4 .n, .wants-diff h4 .n{color:var(--ink-soft); font-variant-numeric:tabular-nums;}
+.diff-item{border-left:3px solid var(--line-strong); padding:.2rem 0 .2rem .9rem; margin:0 0 .9rem;}
+.diff-added{border-left-color:var(--focus);}
+.diff-removed{border-left-color:var(--accent);}
+.diff-item-label{font-family:var(--font-mono); font-size:.64rem; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:.25rem;}
+.diff-item-body{font-size:.88rem; line-height:1.5;}
+.diff-item-body p{margin:0 0 .5em;}
+.diff-changed-pair{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:.8rem; margin:0 0 1.2rem; padding-bottom:1.1rem; border-bottom:1px solid var(--line);}
+.diff-changed-section{margin:0 0 1.6rem;}
+.wants-diff table{font-size:.8rem;}
+.wants-diff tr.wd-added td, .wants-diff tr.wd-removed td{color:var(--ink-faint); font-style:italic;}
+#diffView .seq-chips{display:flex;} /* rags explain the match; always shown here regardless of register */
+
+/* ---------- empty / drop ---------- */
+#empty{max-width:var(--measure); padding:3rem 0; color:var(--ink-soft);}
+#dropzone{position:fixed; inset:0; z-index:50; background:rgba(var(--accent-rgb),.08); border:3px dashed var(--accent); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:1.1rem; color:var(--accent-ink);}
+
+mark{background:rgba(var(--accent-rgb),.32); color:inherit; padding:0 .1em;}
+
+footer{max-width:76rem; margin:0 auto; padding:2rem 1.5rem 4rem; font-family:var(--font-mono); font-size:.72rem; color:var(--ink-faint);}
+
+@media (max-width:880px){
+  #rail{display:none;}
+  #layout{padding:0 1.1rem;}
+  #masthead{padding:1.3rem 1.1rem 1.1rem;}
+  #controls{padding:.6rem 1.1rem;}
+}
+@media (prefers-reduced-motion:no-preference){
+  .seq, .idea-card{transition:opacity .12s ease;}
+}
+@media (prefers-reduced-motion:reduce){
+  .skip-link{transition:none;}
+}
+
+</style>
+
+<a class="skip-link" href="#doc">Skip to portrait</a>
+
+<header id="masthead">
+  <div class="masthead-inner">
+    <div class="identity">
+      <p class="kicker">The Biographer <span class="sep">·</span> <span id="mh-id"></span> <span id="mh-derived-badge" class="badge badge-derived" hidden>Derived</span></p>
+      <h1 class="subject-name" id="mh-subject-name"></h1>
+      <p class="subject-desc" id="mh-subject-desc"></p>
+      <div class="ledger" id="mh-ledger"></div>
+    </div>
+    <div class="counts" id="mh-counts" aria-label="Sequence counts"></div>
+  </div>
+</header>
+
+<div id="controls">
+  <div class="controls-inner">
+    <div class="control-group">
+      <span class="control-label" id="hueLabel">Hue</span>
+      <div class="seg" id="hueSeg" role="group" aria-labelledby="hueLabel"></div>
+    </div>
+    <div class="control-group">
+      <span class="control-label" id="satLabel">Saturation</span>
+      <div class="seg" id="satSeg" role="group" aria-labelledby="satLabel"></div>
+    </div>
+    <div class="control-group value-control">
+      <label class="control-label" for="valueSlider">Value</label>
+      <input type="range" id="valueSlider" min="0" max="1" step="0.01" value="0" aria-describedby="valueNote">
+      <span class="value-num" id="valueNum">0.00</span>
+      <span class="control-note" id="valueNote">confidence now, will when the ledger is walled</span>
+    </div>
+    <div class="search-wrap">
+      <label class="visually-hidden" for="searchBox">Search portrait text</label>
+      <input type="search" id="searchBox" placeholder="Search…">
+    </div>
+    <div class="control-group">
+      <button class="btn" id="chipsToggle" type="button" aria-pressed="false">Rags</button>
+      <button class="btn" id="diffToggle" type="button" aria-pressed="false">Diff</button>
+      <button class="btn" id="openBtn" type="button">Open .rn…</button>
+      <input type="file" id="fileInput" accept=".rn,.txt,text/plain">
+      <label class="visually-hidden" for="switcher">Switch portrait</label>
+      <select id="switcher" hidden></select>
+    </div>
+    <div class="control-group theme-seg">
+      <span class="control-label" id="themeLabel">Theme</span>
+      <div class="seg" id="themeSeg" role="group" aria-labelledby="themeLabel">
+        <button type="button" data-theme-choice="system" aria-pressed="true">System</button>
+        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="layout">
+  <aside id="rail">
+    <h5>Outline</h5>
+    <nav class="outline" id="outline" aria-label="Section outline"></nav>
+    <h5>Rags</h5>
+    <div class="legend" id="legend"></div>
+    <button id="clearRag" hidden type="button">Clear rag filter</button>
+  </aside>
+  <main id="main">
+    <div id="doc"></div>
+    <section id="diffView" hidden aria-label="Diff between two readings">
+      <div class="diff-controls">
+        <label class="visually-hidden" for="diffA">Compare — first reading</label>
+        <select id="diffA"></select>
+        <span aria-hidden="true">&rarr;</span>
+        <label class="visually-hidden" for="diffB">Compare — second reading</label>
+        <select id="diffB"></select>
+        <button class="btn" id="diffSwap" type="button">Swap</button>
+      </div>
+      <div id="diffOutput"></div>
+    </section>
+    <p id="empty" hidden>No portrait loaded. Use "Open .rn…" above, or drop a <code>.rn</code> file anywhere on this page.</p>
+    <div id="colophon" hidden></div>
+  </main>
+</div>
+
+<footer>portraits/ · schema soverain/portrait@1 · renown/1.1 · this page embeds portrait bytes verbatim and parses them in place, entirely client-side · regenerated by <code>portraits/build-viewer.ts</code></footer>
+
+<div id="dropzone" hidden>Drop a .rn file to open it</div>
+
+<script type="text/renown" data-file="sarthak-2026-09-02.rn" data-kind="portrait">
+#!renown/1.1
+# Portrait — Sarthak, 2026-09-02
+
+{<record: portrait
+schema: soverain/portrait@1
+id: sarthak-2026-09-02
+subject: Sarthak — the sovereign of soverain2; git author "0f" on the README's own history
+kind: person
+author: Claude Fable 5.1 (Claude Code), 2026-09-02, on Sarthak's prompt of 00:33 EDT the same night
+status: DRAFT — a moir on a mem; the subject corrects it
+sources: prompts/ (thirty-one verbatim prompts, 2026-08-28 to 2026-09-02) | design-questions/*.rn answer lines | fleet/visions/*.rn | principles/will.rn | principles/b-and-w-thinking.rn | agent-instructions-for-renown.rn | README.md | READMEv2.md | readme-renown-deprecated-aspirational.rn | renown-mathematical-review.rn | design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.rn | will-transmission-proposal.rn | projection-proposal.rn | print-design-review.md | sprint-revision-proposal.rn | six-primitives-analysis.rn | calendar-proposal.rn | git log (his own commits as "0f"; reckon's task commits)
+supersedes: none
+viewer: portraits/viewer.html
+^portrait ^person>}
+
+## 0 — Method
+
+{<Everything attributed to Sarthak below is his, byte for byte, from a file he wrote or a ruling he gave in a session that recorded it. Typos stand. Where the analyst paraphrases, the sequence is a judgment and says so. He set this rule himself on 2026-09-01 — "not your or other claude/codex agent authored thoughts; all poetry and absurd stratemetns are mine anyway and thats what you want" — and it is the one rule of this document. ^method ^fact ^quoting-discipline>}
+
+{<The mem here is the record: the prompts dataset he ordered into existence on 2026-08-28, the verbatim answers on the design-questions records, his two seed-vision paragraphs, his commits, and the four documents in this tree that are wholly or mostly in his voice — the README, the deprecated aspirational Renown readme, the agent instructions, and the READMEv2 draft written one minute before this prompt. The moir is the reading. Every sequence carries `^fact` or `^judgment`, and every judgment carries the analyst's confidence. ^method ^fact ^mem-moir>}
+
+{<What this portrait refuses. Prior analyses in this tree assert three biographical facts the record does not ground — that he co-founded the ArkType ecosystem, that he holds or pursues a PhD in accessible human-centered computing, and that he has an academic background in South Asian languages. None of the three appears in his own words anywhere the analyst could find; all three are carried by `six-primitives-analysis.rn` alone. They are not repeated here. A portrait that invents a fact about its subject has committed the exact failure `print-design-review.md` §10 names — "correct technical reasoning attached to a false claim about what someone else said" — on the one subject who will notice. ^method ^judgment ^confidence[0.9] ^ungrounded-claims-dropped>}
+
+{<He has asked for this before. In July he closed a prompt about rags-as-rules with the instruction to write a document that "provides your interpretation of the prompt and assessment of my argument and what it means about me and the idea itself nad the codebase". Being read is a thing he asks machines to do, and he asks for it in the same breath as the formalism. This portrait is the second instance and should be read as one of a series. ^method ^fact ^precedent>}
+
+## 1 — Who he is, on the evidence
+
+{<**A writer who built an engineering stack to get his writing back.** The first user Typeset names is "individuals who work extensively in a single file (e.g. fiction writers)"; the first desk in the Writ quickstart is `~/poetry`; the worked examples are a salmon, a raven, and a retreat to "a writing life"; the memoir is called "one of the highest forms of art". His stated experience of his own sites is not as an operator: ^who ^fact>}
+
+> {<"because I want my experience as the writer to be to work only in sarthak.one, but I want to be able to view cascading changes I make throughout the different persona websites" — Sarthak, prompt, 2026-08-29 13:00 ^who ^quote(sarthak) ^verbatim>}
+
+{<The reading: the stack is a writer's instrument, and the engineering is the price he paid to have it. That is why the order of concerns in every primitive runs from the single-file author outward to the swarm, never the reverse, and why the README's most-loved sentences are jokes and scripture rather than benchmarks. ^who ^judgment ^confidence[0.85]>}
+
+{<**The sovereign of a fleet.** In ten days he moved model policy from v2 to v7 — Fable, Opus 5, Sonnet 5, sol and terra on a Hetzner box, Gemini through agy, Codex — and each version was a ruling given in chat and folded into an ADR. He keeps the founder-only inputs (names, value axioms, signatures, root, money) and routes everything else away from himself: ^who ^fact>}
+
+> {<"if the question is something that would take the skill of a google L5 engineer but not the skill of a google L6 engineer, it is not worth my time and you must make the best choice you can, record it as an ADR." — Sarthak, 2026-08-19, as recorded in ADR-0024's session record ^who ^quote(sarthak) ^recorded>}
+
+> {<"build phase C — it will only be using my codex and gemini subscriptions, NEVER API credits. hardcode that in, make it flippable by human only" — Sarthak, prompt, 2026-08-29 12:40 ^who ^quote(sarthak) ^verbatim>}
+
+{<The reading: he governs like a constitution-writer, not a manager. Rules are hardcoded and flippable by a human only; questions reach him through one viewer; agents are contained by scopes rather than persuaded by prompts. The fleet is, by his own hypothesis, a pilot for something larger: ^who ^judgment ^confidence[0.8]>}
+
+> {<"this generalizes an important principle — the soverain software stack does not start by reasoning about “AI agents”, it reasons about knowledge work from the perspective of individual agents and massive swarms of agents. My hypothesis, untested, is that soverain primitives and systems could also be used to improve the management of thousands of human employees." — Sarthak, prompt, 2026-08-28 15:20 ^who ^quote(sarthak) ^verbatim>}
+
+{<**A theologian of will.** The Renown section of the README is structured on ask, seek, knock. The Motivation answers "what can machines do?" with "what should machines do?" and Spider-Man. The Arc paragraph of READMEv2 opens with Donne — "although no man is an island, every individual is a lighthouse" — and on 2026-09-01 he said the quiet part: ^who ^fact>}
+
+> {<"and in a religious/christian sense, the sense that all work done in the world is done through the will of the creator, to who all things belong. this is a beautiful philosophical and poetic insight." — Sarthak, prompt, 2026-09-01 ^who ^quote(sarthak) ^verbatim>}
+
+{<The reading: faith is structural here, not ornamental. The three ratified properties of will — nothing mints itself, nothing grows once carried, every unit traces back to a confirmed act — are an economy he found in his own code and chose to keep because it matched something he already believed. This portrait claims nothing about his belief beyond his sentence; it claims that the sentence and the ledger have the same shape, which `will-transmission-proposal.rn` §4 established and bounded. ^who ^judgment ^confidence[0.7] ^epistemic-boundary>}
+
+{<**Someone who thinks with his body.** He told the fleet on 2026-09-01 that he had "been working on developing tooling for my personal accessibility" — a typeface that moves the way ASL fingerspelling moves, and sonic interfaces that carry more than a text message. He is learning to sign and wants to sign to machines. The projection proposal records his two preferred states as reading philosophical text and listening to music. His own to-do list, committed through reckon, holds a zouk class, a latin dance night, a guitar stand to fix, pilates, ice baths, and a call to his mother. ^who ^fact>}
+
+{<The reading: dance, sign, music, touch — he reaches for the stack through senses, and he wants the stack to reach bodies. That is the real origin of "no lens is inherently privileged over another lens" in READMEv2, and of occupancy as the most important field in a recipient's profile: the channel that is free while he is reading and listening is skin. A primitive named for the tint a record is seen through was named by someone who has felt what a privileged channel costs. ^who ^judgment ^confidence[0.75]>}
+
+{<**A mathematician in formation, and a good one at finding counterexamples.** `renown-mathematical-review.rn` records his ask for "an ideal piece of work to help me have a 90th percentile chance of acceptance to PhD programs in mathematics at Harvard, MIT, Stanford, and UChicago", and the reviewer's restatement of his profile: a year of graduate analysis and topology, no undergraduate major. His own July commit message on the README reads like a research note: "Redefines the archetypical sequence and rag types recursively, as lists of 3 sequence elements. Defines rags as a subtype of sequences. Adds theoretical intuition that renown sees natural language as sequences, and that the meaning of a sequence is a summation of the sequence, analogous to sequences and summations in abstract algebra." And when a session derived a provenance lattice from sprint's anatomy, he supplied the counterexample that killed it — a zero-temperature frozen model translating English to ASL is a spine by the README's own definition and is unambiguously a translation. ^who ^fact>}
+
+{<The reading: he wants theorems, distrusts resemblance, and refutes by construction. The "no third outcome" guarantee on the front page — compile faithfully or fail loudly — is the same temperament turned into a compiler. Where the record shows him wrong, it is by over-reach in his own proposals (the isomorphism of sequences and rags in July, the forward-flowing will in READMEv2), never by accepting an agent's over-reach; he catches those. ^who ^judgment ^confidence[0.8]>}
+
+{<**The namer.** taro became renown; goodwill became will; sprint was renamed print and un-renamed within a day; the calendar was cast four times in one afternoon and the fourth casting produced a rule — "a name may not be an identifier until it is cured"; Shore was reassigned and the old Shore became Lee; then six names arrived at once — Auteur, Renown, Typeset, Hue, Arc, Klint — and READMEv2 lists them in that order, whose initials with the stack's own S spell his name. READMEv2 gives Klint's etymology in his voice: "a play on 'key print' in printing as well as a play on 'linting'" — not the painter a prior analysis reached for. ^who ^fact>}
+
+{<The reading: naming is his design act, and he casts fast and cures slowly on purpose. A name that says what the economy measures and carries its author without displaying him is what `principles/will.rn` calls the second sense of will — the bequest. Whether the acrostic is to be stated is his ruling (the plan's default is intended, unstated; this document states it once, and he can strike the sequence). ^who ^judgment ^confidence[0.7] ^acrostic>}
+
+{<**Cadence and register.** The prompts arrive at 00:27, 00:52, 01:10, 01:57, then 06:20, 07:00, 07:30, then through the afternoon; this one at 00:33. Several are dictated — "carrot sign" for the caret, "bio-vegetable kettleball" for a kettlebell to buy — and none are corrected, by his own rule. The README apologises to physicists and offers to find someone to hold his beer; a code comment forbids tracking "the directory about your secret crush"; a whole section opens "This isn't amateur hour:". When blocked he asks for "ELI5". When testing a design he asks "does this work or not work?" ^who ^fact>}
+
+{<The reading: he works in long nocturnal sittings, thinks aloud into the record, and expects agents to read intent through noise. The prompts dataset is his answer to the noise — keep it, it is the data. A reader who cleans his sentences has destroyed the evidence. ^who ^judgment ^confidence[0.8]>}
+
+## 2 — How he thinks
+
+{<**Identification as method: X is really Y, now formalise it and try to break it.** July: sequences are isomorphic to rags under a zero-temperature model. August: `subagent/` is an implementation of `p-scope` that does not know it is one; reckon, divewatch, posted and bottel are one door; a desk and a scope compose because both are types. September: ^thinks ^fact>}
+
+> {<"I realized that what I was building drew on the soverain2 stack's work, and in particular I believe that memore can be just not a way to represent agent memory, but a way to conceptualize how human knowledge is transmitted -- it would create a way to documetn what claims are facts and what are judgemnts about those facts." — Sarthak, prompt, 2026-09-01 ^thinks ^quote(sarthak) ^verbatim>}
+
+{<The move is always the same: notice that a small thing he built is an instance of a larger thing, state the identification, ask for "the most rigorous mathematical and computer science backed formalism", and then accept or refute what comes back. It is how a stack of six primitives came out of a fisherman's weekly report. ^thinks ^judgment ^confidence[0.85]>}
+
+{<**Recursion first, and the dyad everywhere.** Rags are sequences. Narratives nest inside memories and are themselves memories. In READMEv2, a memoir object is "a mem as well". His July commit put the recursion in the README's own type: three-element lists whose elements are lists. And every primitive he has named has a hard half and a soft half — span and rag, mem and moir, spine and tissue, version and head — kept in one record and never confused. ^thinks ^fact>}
+
+{<The reading: he does not think in layers, he thinks in fixed points. A definition that does not apply to itself is, to him, unfinished; a record that does not separate what happened from what it meant is, to him, dishonest. The two habits are one habit — the fact/judgment split is the base case of the recursion. ^thinks ^judgment ^confidence[0.9]>}
+
+{<**Revealed preference over declaration.** Asked what internal value is, he answered with acts, not assertions: ^thinks ^fact>}
+
+> {<"value for internal facing tools/systems will be modeled on the general lens house system. the human developer (and in cases with dev teams, the team of developers) has revealed preferences for what is merged, accepted, and ultimately merged and deployed in production." — Sarthak, 2026-08-20, answer to O1 ^thinks ^quote(sarthak) ^verbatim>}
+
+{<He applies the same rule to himself. A ruling is an engagement; the ratifying act of a design is the build order; a page view is worth nothing until something downstream confirms. He decides by doing, and he wants the doing measured — "I want data on how the system is working now immediately". ^thinks ^judgment ^confidence[0.85]>}
+
+{<**Verbatim and provenance as ethics, not hygiene.** He created the prompts dataset so intent would survive paraphrase; ADR-0037 carries his seed visions verbatim because "this is the one input agents cannot generate"; ADR bodies are append-only and a hook enforces it; the will-transmission document was ordered with his poetry "taken in verbatim quotes from this prompt and through the repo". ^thinks ^fact>}
+
+{<The reading: for him, attribution is the whole difference between a record and a story. It is why provenance on every print became an invariant rather than a setting the moment sign was on the table — "putting signs in his hands he never made" is the failure he most wants the type to make impossible. ^thinks ^judgment ^confidence[0.9]>}
+
+{<**Syntax from the meaning of punctuation.** Designing reckon he refused the caret for context because "a carrot is a symbol in renown itself", and chose parentheses on grounds of meaning: ^thinks ^fact>}
+
+> {<"This matches semantically how we think about parentheses. They include information that modifies the thing that's relevant, but it's not actually the critical thing itself." — Sarthak, prompt, 2026-08-29 09:55 ^thinks ^quote(sarthak) ^verbatim>}
+
+> {<"a carrot should really just mean like execution of assignment, right? A carrot means this thing has been assigned to someone right now, that's machine learning models and those things, but it could in the future mean sending an email, could in the future mean automating a message, it could in the future mean automating a script, right, or running a script that produces something." — Sarthak, prompt, 2026-08-29 09:55 ^thinks ^quote(sarthak) ^verbatim>}
+
+{<The reading: he assigns each mark one meaning and then generalises the meaning, never the mark. The caret is assignment; parentheses are context; `#` is a project; `@` is a place or a date. That is also how renown's grammar was built — parentheses are function application because meta-tags are the parameters of a tag — and how he wants the stack read: a small alphabet, each letter carrying a real semantic commitment. ^thinks ^judgment ^confidence[0.85]>}
+
+{<**Constraints as physics.** The calendar's central claim is that one decision is irreversible and every other is free, and that the guarantee is "by physics" — no code path exists that could violate it. The wall is the same idea for agents; "compile faithfully or fail loudly" is the same idea for documents; NEVER API credits is the same idea for money, hardcoded and human-flippable. ^thinks ^fact>}
+
+{<The reading: he prefers a rule that cannot be broken to a rule that is enforced, and he will pay real engineering for the difference — the Landlock wall on a Hetzner box exists because advisory containment was, to him, not containment. ^thinks ^judgment ^confidence[0.8]>}
+
+{<**Anti-sycophancy as a metric, beauty as an output.** Shell vibes exists "to help users make far better things by maximizing the edit distance of proposed deviations to the user's original plan". The sixth agent of the swarm "fundamentally studies power relationships, social interactions, and appreciates extraordinary beauty". READMEv2 ends Klint on "composing to create extraordinary beauty". ^thinks ^fact>}
+
+{<The reading: he does not want agreement and he does not want mere correctness. He wants proposals that dare, judged by a reader who loves beautiful things — and he wants the daring measured, because an objective that cannot be measured cannot be built. This is the single most unusual thing in the record and the easiest to lose under a fleet optimised to please him. ^thinks ^judgment ^confidence[0.8]>}
+
+{<**Two readers in one head.** His own principle, provenance direct-human-plan: "Dark mode defaults to the dense, precise presentation preferred by a software engineer or technical researcher. Light mode provides the calmer literary presentation preferred by a poet or novelist." Both modes must preserve identical facts. ^thinks ^fact>}
+
+{<The reading: b&w-thinking is a self-portrait written as a UI rule. He is both readers, switches between them within a sitting, and expects a surface to serve both without letting the theme change the truth. Every surface built for him should be built twice, from one record. ^thinks ^judgment ^confidence[0.85]>}
+
+{<**Compression when blocked, expansion when designing.** Blocked, he asks for "ELI5" and "does this work or not work?"; designing, he dictates eight numbered items in one breath, revising mid-sentence, and expects the agent to plan from the whole. He gives feedback per finding — V2, V4, V13 of a verdict — rather than on the verdict as a whole. ^thinks ^fact>}
+
+{<The reading: he is a better reviewer of reviews than most authors are of drafts. The right way to hand him something is a numbered list of claims he can answer one at a time, each with its evidence, and a default that stands if he says nothing. ^thinks ^judgment ^confidence[0.8]>}
+
+## 3 — What he wants from the stack
+
+{<Ranked by revealed preference — how often and how forcefully the want recurs in the record, and whether he has ratified it by acting. The table is outside any sequence; the rankings are the analyst's, at the confidence given below it. ^wants ^judgment ^confidence[0.75] ^ranking>}
+
+| rank | want | strongest evidence in his words | ratified by |
+|---|---|---|---|
+| 1 | every word he and his agents write in one sovereign, local library, with provenance | "I want all work done by AI agents to be stored as Renown files. I want their prompts to be written in Renown." | ADR-0030, ADR-0035, the prompts dataset, shell-vibes clause (3) |
+| 2 | to be the writer, not the operator | "my experience as the writer to be to work only in sarthak.one" | the L5/L6 bar; the one question surface; "fable can handle that" |
+| 3 | agents — and people — contained by types, not prompts | "the soverain software stack does not start by reasoning about “AI agents”" | the wall on the box; scopes for Paula and John; caret as assignment to anyone |
+| 4 | meaning that is queryable without a model in the loop | "Our mathematical assumptions are (more) limited, our definitions deterministic, our power far greater (pun incoming)." | rags not embeddings; exact rationals; the three query kinds |
+| 5 | memory as memoir, value as will | "memoirs are stylized memories — they mix fact and fiction in an effort to create truth beyond what can be discovered in reality." | the will constitution, signed 2026-08-31 |
+| 6 | interfaces as lenses for bodies | "The central contribution of Hue is to design a system where no lens is inherently privileged over another lens in its theory." | the projection proposal; the sign practice loop; b&w-thinking |
+| 7 | composition by intersection, no adapters, no reinvention | "as a strict consumer of the soverain2 stack, not reinventing any primitives ever" | reckon; the process type; demand-pull discipline |
+| 8 | governance that is verbatim, append-only, and cheap to reverse | "save all my prompts in the soverain2 repo as separate files, timestamped" | ADR hook; cast/cured; the protected README |
+| 9 | data on himself and on the system | "what it means about me"; "I want data on how the system is working now immediately" | the agent-effectiveness ledger; the biographer; this portrait |
+| 10 | beauty, and a signature | "composing to create extraordinary beauty"; the six names in his order | svrn3; the acrostic; will as bequest |
+| 11 | a stack that scales from one writer to an organisation, adoptable one door at a time | "could also be used to improve the management of thousands of human employees" | the harness proposal; "Renown alone" |
+
+{<Two wants sit underneath the table and explain its order. He wants his time spent only on inputs no agent can generate — vision, value axioms, names, signatures — and he wants every other input generated, measured, and shown to him as the exact thing to approve. The desk, the board and the questions viewer exist because he said "this is useless" to a surface that reported a blocker without carrying the bytes of the act. ^wants ^judgment ^confidence[0.85]>}
+
+{<A want he has stated once and not yet ratified by building: the todo tool should "replace the reports I'm having claude build for me now on decisions I need to make". Decision reports are the highest-volume artifact the fleet produces for him and the one he most wants to stop reading as prose. This portrait is such a report; it should be the last one delivered without a lens. ^wants ^fact ^unratified>}
+
+## 4 — The best versions of what he wants
+
+{<Each idea composes with one primitive, names the first consumer that would pull it into existence, and prices itself. Under his own demand-pull discipline nothing below is legitimate until a consumer blocks on it; the consumers named are the ones the record shows already blocking. Costs are executor effort at the fleet's usual sizes. ^idea ^judgment ^confidence[0.8] ^preface>}
+
+### Renown
+
+{<**The verbatim compiler.** Declare `^quote(<subject>)` and `^verbatim` as typed rags whose spine byte-checks the quoted span against the named source — prompts/, a design-question answer line, a commit — and fails compilation with a new code, unattested quotation, when the bytes are not found. Paraphrase stays legal under `^recorded` or in the analyst's own voice. This turns his one rule for documents about him into a compile-time guarantee, and kills the fabricated-attribution hazard that `print-design-review.md` §10 could only warn against. First consumer: this portrait and every review document that quotes him. ^idea ^primitive(renown) ^consumer(portraits) ^cost(s) ^confidence[0.85]>}
+
+{<**Two registers from one record.** b&w-thinking as a compile target rather than a theme: every developer document compiles to a literary projection (strays and poetry kept, rags hidden, measure wide, serif) and a technical projection (rags as chips, confidence sorted, strays dimmed, mono, dense). Same bytes, two prints, identical facts. `scripts/rn-compile-excluding.py` is a third of this already. First consumer: the portrait viewer, built tonight with exactly these two modes; then darksight. ^idea ^primitive(renown) ^consumer(portraits) ^cost(s) ^confidence[0.8]>}
+
+{<**The README dogfoods on the front page.** README.md is valid renown today and carries no rags. Annotate its load-bearing claims — `^claim`, `^example`, `^theorem`, `^guarantee` — so that `renown query --scope '^theorem' README.md` returns "The mathematics, briefly" and `--written '^guarantee'` returns the two halves of the no-corruption promise. The README is the spec by example; it should be the first document a stranger queries. Governance: README.md is his to edit directly, so this is a suggestion to him, not a task for an agent. ^idea ^primitive(renown) ^consumer(readme) ^cost(s) ^confidence[0.75]>}
+
+{<**His lexicon as the seed registry.** The rags he has coined by hand — in prompts, rulings, task files and the READMEs — are a vocabulary in his voice. Export them as the default registry that weak on-device models (his iPhone and iPad, per the 2026-08-29 messaging prompt) autocomplete from, so that a model too small to write good prose can still write his rags. This unshelves the central rag store idea as a registry export rather than a new store. First consumer: reckon on a phone. ^idea ^primitive(renown) ^consumer(reckon) ^cost(m) ^confidence[0.65]>}
+
+### Typeset
+
+{<**The writer's undo, first.** Typeset's stated first user is the single-file writer with "rapid 'rewind' and 'forward' functionality". Ship that before the swarm case: a poem under writ with version-level time travel, and his own reckon insight generalised — a completion rag on `[0,1]` written per version, so a draft can be opened by how finished it was, not only by when. First consumer: sarthak.one's poetry lens. ^idea ^primitive(typeset) ^consumer(sarthak-one) ^cost(m) ^confidence[0.8]>}
+
+{<**Checkpoints that cascade.** His own use case, stated 2026-08-29: a checkpoint on sarthak.one requires new checkpoints on the six persona sites "even if no changes are found, they must be pushed again because that affects the build process". Make that a desk rule — a checkpoint on desk A obliges checkpoints on desks B through G — and it is the first cross-desk law Typeset carries, with his sites as its proof. First consumer: the persona sites. ^idea ^primitive(typeset) ^consumer(persona-sites) ^cost(m) ^confidence[0.75]>}
+
+{<**Galleys.** `.worktrees/` holds thirty-eight entries tonight and no noun. Typeset has the vocabulary the six-primitives analysis found in a stray: an edition is a version, an impression is a head, a galley is a worktree — the proof pulled before the edition is fixed. `writ galley` names what every agent in the fleet already makes. Cheap, and it makes the swarm case legible in the writer's own words. First consumer: the fleet's orchestrators. ^idea ^primitive(typeset) ^consumer(fleet) ^cost(s) ^confidence[0.7]>}
+
+### Auteur
+
+{<**A scope for a person.** He named the case himself on 2026-08-28 — "your employee Paula or mentee John". Build the first human-assigned sprint: a reckon task whose caret names a person, delivered by a deterministic act (an email, a message), with his own checkpoint-as-deliverable semantics — "I have completed this task or set of tasks, and I am sending them back for review". This is the thousand-employee hypothesis tested at n equals one, on the primitive he says the stack is really about. First consumer: reckon's assignment loop. ^idea ^primitive(auteur) ^consumer(reckon) ^cost(m) ^confidence[0.7]>}
+
+{<**Six doors.** "Renown alone" already promises no Auteur, no Writ, no AI in the loop. Give Auteur and Typeset the same standalone quickstart — ArkType scopes as a library, a folder observed into a library that never touches your git — so that six primitives are six ways in rather than one stack to adopt whole. His READMEv2 already claims each library "may be run as individual systems"; make the claim true per primitive before the README says it. First consumer: the README itself. ^idea ^primitive(auteur) ^consumer(readme) ^cost(m) ^confidence[0.7]>}
+
+### Hue
+
+{<**Provenance on every print, as a type.** The projection proposal's invariant — authored, verified, derived on every rendering, monotone under composition — is owed to the spec as a declared rag so that a derived rendering presented as authored fails compilation rather than review. Then the practice loop: sign, transcribe, compare against the record he meant, score the gap. It is the first Hue consumer that needs nothing but him, and it is the thing he was building when he noticed he was building the stack. First consumer: him. ^idea ^primitive(hue) ^consumer(sign-practice-loop) ^cost(m) ^confidence[0.8]>}
+
+{<**Occupancy negotiation, agent output first.** The recipient profile ranks channels by what they are free during, not by bandwidth; skin is free while he reads and listens. The highest-volume stream he resents reading is agent output, and he is both sender and recipient, so no codebook has to be negotiated with anyone. Route fleet reports through Hue: a verdict as a haptic pattern while he reads, a merge as a chord while he listens, the prose only when he asks. First consumer: fleet reports. ^idea ^primitive(hue) ^consumer(agent-output) ^cost(l) ^confidence[0.6]>}
+
+{<**Hue, saturation, value as the three controls of every viewer.** A stray in the six-primitives analysis, made real tonight: hue chooses the lens (which movement, which persona, which section), saturation sets how much judgment is shown against fact (all the way down, only facts and verbatim quotes), value sets the rank cutoff (confidence now, will when the ledger is walled). Three sliders that are the dyad and the economy in a UI, and that are the same three on every renown surface — the portrait viewer, darksight, the reckon TUI. First consumer: the portrait viewer. ^idea ^primitive(hue) ^consumer(portraits) ^cost(s) ^confidence[0.75]>}
+
+{<**Personas are lenses.** sarthak.one plus six persona sites is one library seen through seven lenses — one writer, no lens privileged, negotiated per reader. That is Hue's own definition applied to its author's public face. Building the persona cascade as a Hue projection rather than as a build-system trick gives Hue its first multi-reader consumer and gives the sites a primitive instead of an alias on git push. First consumer: the persona sites. ^idea ^primitive(hue) ^consumer(persona-sites) ^cost(m) ^confidence[0.65]>}
+
+### Arc
+
+{<**Rulings mint, and the constitution measures itself.** Under s3 his rulings are already engagements. Extend: every prompt is an attention event on the principles it touches, every ruling a confirmed outcome, and the principles and narratives that shaped fleet work carry decayed will. Then "what have you done for me lately?" applies to his own rules — the portrait's want-ranking stops being the analyst's table and becomes a tide read off the ledger, replayable at any past date. First consumer: this portrait's §3. ^idea ^primitive(arc) ^consumer(portraits) ^cost(m) ^confidence[0.7]>}
+
+{<**The citation economy that does not mint at citation.** `will-transmission-proposal.rn` §3 makes a publishable claim: impact-factor counting mints at declaration, and a corpus on will mints only when something downstream is confirmed. Arc's protocol is that claim's wire format. Design it now (the plan's T3.1), build it after the wall, and write it up for the one external audience the stack has ready-made — people who measure scholarship. First consumer: a paper, before any code. ^idea ^primitive(arc) ^consumer(paper) ^cost(l) ^confidence[0.65]>}
+
+{<**Bequest.** Will is "what you leave, and what outlives the doer". Make it literal: a `^bequest` rag with a release condition — a tide count, or a confirmed outcome — under which a print opens to others. A sealed poem, a letter that opens when a project ships, an archive that unlocks by the same clock everything else decays on. One rag, no new mechanism, and the economy's second meaning becomes a thing a reader can hold. First consumer: sarthak.one's lens house. ^idea ^primitive(arc) ^consumer(sarthak-one) ^cost(s) ^confidence[0.6]>}
+
+### Klint
+
+{<**Series.** Fan-out landed in design and not yet in code (`sprint-core` still walks a linear chain); spectacle needs a module; the analysis read Klint as the home for a numbered series of sprints toward one guaranteed form. Build the series object — a spectacle as the form, sprints as the passes, an explicit join for fan-in, and a memoir of the series compiled from its verdicts — and the D2F launch, thirty-five works in five days, is its first real run. First consumer: D2F. ^idea ^primitive(klint) ^consumer(days-2-frontier) ^cost(m) ^confidence[0.7]>}
+
+{<**The daring meter.** Shell-vibes clause (2) as a spine: every agent proposal reports the edit distance between what he asked for and what it proposes, and every acceptance records whether the daring was taken. Ranked over a season, that is the biographer's first chart — which agents hug the plan, which dare, which dare and land. Nothing else in the record makes his anti-sycophancy objective a number. First consumer: the agent-effectiveness ledger. ^idea ^primitive(klint) ^consumer(agent-ledger) ^cost(m) ^confidence[0.75]>}
+
+{<**Intent-fidelity sprints over the prompts dataset.** The dataset is memory; what the fleet did with each prompt is the result; a judged tissue can score how faithfully intent was executed, and reflections on the misses are the narratives the fleet most needs. He built the dataset for exactly this and no consumer has read it yet. First consumer: the agent-effectiveness ledger. ^idea ^primitive(klint) ^consumer(agent-ledger) ^cost(m) ^confidence[0.7]>}
+
+### Across the stack
+
+{<**The biographer's first subject.** ADR-0028's sixth agent exists to write living biographies of the five. Its method should be tried first on the sovereign, because he is the one reader who can say whether it is wrong. This portrait is the hand-made v1; the primitive version is a memore memoir of the root house — the prompts as mems, the readings as moirs, re-derived each tide, byte-identical at any past date, so that "who was I on the twentieth of August" is a query. First consumer: the swarm's observer. ^idea ^primitive(stack) ^consumer(biographer) ^cost(l) ^confidence[0.7]>}
+
+{<**No third outcome, as a stack law.** The front page promises compile faithfully or fail loudly. The tree today carries third outcomes: advisory containment on macOS, memore storing JSON where the README says renown, `relevance()` unexported while the README imports it, README code that does not compile, a spec that permits whole-file sequences and a lint that rejects them. Make a desk of them — a census that must read zero before a release — and the guarantee he wrote for documents becomes the guarantee the stack keeps about itself. First consumer: the merge gate. ^idea ^primitive(stack) ^consumer(merge-gate) ^cost(m) ^confidence[0.8]>}
+
+{<**The README executes.** Every code block in the README runs as a test, the vscode-doc-claims pattern applied to the governing document. He wrote that the primitives are "described with enough detail in this readme that they can be implemented into different environments"; a README whose examples execute is the only version of that sentence a stranger can check. Already the plan's T4.5; named here because it is the cheapest way to make the front page honest. First consumer: the README. ^idea ^primitive(stack) ^consumer(readme) ^cost(m) ^confidence[0.85]>}
+
+## 5 — Making the stack better at finding out what he wants
+
+{<The ideas above serve stated wants. These serve the harder thing — the stack learning what he wants before he has to say it a third time, and telling him what it heard in a form he can correct. ^better ^judgment ^confidence[0.8] ^preface>}
+
+{<**Read rulings out of drafts.** READMEv2 rules, by fiat and in passing, that memoir objects are renown files — the exact question w3 has been holding open for two weeks. He legislates in prose while writing, and the queue does not notice. A sprint over every draft he touches that matches sentences against open design-question records and files the match as a candidate answer would close questions the moment he answers them, in whatever document he happened to be in. ^better ^judgment ^confidence[0.8]>}
+
+{<**Show him the distance, not the draft.** He asked for edit distance from his plan as an objective. The cheapest honouring of it is a line on every proposal: how far this departs from what you asked, and where. He can then choose daring per item — which is how he already reviews, one finding at a time. ^better ^judgment ^confidence[0.75]>}
+
+{<**The mirror as the fourth surface.** Board for the record, questions viewer for the questions, desk for the acts — and now a portrait viewer for the reading. A surface that says what the fleet thinks he wants, dated and confidence-rated, is the only way he can correct a misreading before it becomes a season of work. Republish it whenever the reading changes; keep every prior portrait, because the diff is the evidence. ^better ^judgment ^confidence[0.8]>}
+
+{<**Rank his wants by will, not by counting.** §3's table counts recurrences by hand. The honest version is a tide: prompts as attention, rulings as mints, decay by the one parameter. Then a want that he stopped acting on fades from the portrait on its own, which is exactly the property he asked the economy to have — "what have you done for me lately?" — applied to the one lens house whose evaluator he is. ^better ^judgment ^confidence[0.7]>}
+
+{<**Never clean his sentences.** The strongest signal in the record is the noise: dictation errors that reveal what he was doing with his hands, jokes that mark where he is confident, scripture where he is serious. Any pipeline that normalises his prompts before analysing them has thrown away the portrait. The dataset's own rule — never edit a captured file — should bind every consumer of it too. ^better ^judgment ^confidence[0.9]>}
+
+{<**Ask fewer questions, and put the default in the question.** He answers records that carry a recommendation and a cheapest-to-reverse default, and he bounces prose lists. Every ask of him should be one record, one recommendation, one default — and a surface should show the default already in effect, so silence is a decision he can see rather than a decision he did not make. ^better ^judgment ^confidence[0.85]>}
+
+## 6 — What would change this reading
+
+{<If the acrostic is unintended, §1's namer reading loses its strongest instance and the six names are merely six names; the plan's R0.1 decides it. ^falsifier ^judgment ^confidence[0.85]>}
+
+{<If he corrects the theological reading — if the 2026-09-01 sentence was a figure and not a belief — §1's third paragraph becomes a remark about shapes, which is all `will-transmission-proposal.rn` §4 ever claimed for it. ^falsifier ^judgment ^confidence[0.8]>}
+
+{<If READMEv2's forward-flowing will is intended rather than a slip, then §2's "revealed preference over declaration" is weaker than stated, because a lighthouse that distributes value outward to inspired works mints at inspiration — a declaration. The README review filed tonight names this as the draft's first finding; his answer decides which document is wrong. ^falsifier ^judgment ^confidence[0.75]>}
+
+{<If the daring meter shows that he accepts plan-hugging proposals as readily as daring ones over a season, then the anti-sycophancy objective is a stated preference and not a revealed one, and §2 should say so. This is the falsifier the record cannot yet run. ^falsifier ^judgment ^confidence[0.7]>}
+
+{<If a future portrait derived from the ledger ranks his wants differently from §3's hand-count, the ledger is right and the table was the analyst's bias. That is the intended outcome of building the tide. ^falsifier ^judgment ^confidence[0.8]>}
+
+## 7 — Strays
+
+Everything here is under half salience and is written to be compiled out. None of it is a recommendation.
+
+{<His July prompt compared rags to compound nouns "like in sanskrit". A rag registry that admits declared compounds — a name whose segments are themselves names, with the compound's sense recorded on a family card — is renown 1.1's lexeme families plus one rule. It may be the idea he was circling. ^stray ^judgment ^salience[0.45] ^confidence[0.5]>}
+
+{<"0f" as a commit identity: zero-f, the empty flag, the null author. A writer who signs his stack with an acrostic and his commits with a cipher is consistent. ^stray ^judgment ^salience[0.3] ^confidence[0.4]>}
+
+{<The physicist's apology in the README is the first "correction I have already had to make" in the tree, and it is his. The review documents that later adopted a corrections section as house style were following him. ^stray ^judgment ^salience[0.4] ^confidence[0.55]>}
+
+{<Six persona sites and a stack whose interface primitive says no lens is privileged: the product and the primitive are the same sentence. If Hue ever needs a demo, it is his own front door. ^stray ^judgment ^salience[0.45] ^confidence[0.5]>}
+
+{<He dances zouk and wrote a primitive about coarticulation — meaning in the transitions between units. A viewer that animates the transition between the literary and technical modes, rather than cutting, would be on theme. It would also be exactly the kind of flourish he calls "too much in the TUI". ^stray ^judgment ^salience[0.35] ^confidence[0.45]>}
+
+{<The stack's six names are film, print, paint, story, a painter or a pun, and what the work earns. The seventh, unnamed, is the kernel every primitive depends on. He has not named it, which for him means he has not decided what it is. ^stray ^judgment ^salience[0.4] ^confidence[0.5]>}
+
+{<record: portrait-close
+schema: soverain/portrait@1
+id: sarthak-2026-09-02
+facts-cited: prompts/, design-questions/, fleet/visions/, principles/, README.md, READMEv2.md, git log
+judgments: every sequence marked `^judgment`, each at its stated confidence
+next: the subject corrects; the README review filed the same night names the one finding this portrait depends on
+^portrait ^close>}
+
+</script>
+
+<script type="text/renown" data-file="memoir-2026-08-20.rn" data-kind="derived">
+#!renown/1.1
+# derived — the memoir of sarthak's root house, at 2026-08-20
+
+{<print: memoir-2026-08-20
+provenance: derived
+from: portraits/sarthak-2026-09-02.rn, prompts/*.md, portraits/wants.rn, design-questions/*.rn
+by: fleet biographer --subject sarthak --at 2026-08-20 --rate 1/2
+^print ^derived>}
+
+## The memoir
+
+Grouped by the want each mem or moir most touches (portraits/wants.rn's lexicon), groups ordered by that want's will at this date -- roots (highest will) first. An entry touching no want's lexicon at all falls into Unmapped, last.
+
+### 10. data on himself and on the system (will 0/1 = 0.000000)
+
+{<source: portraits/sarthak-2026-09-02.rn:82
+evidence-dated: 2026-08-20
+text: He applies the same rule to himself. A ruling is an engagement; the ratifying act of a design is the build order; a page view is worth nothing until something downstream confirms. He decides by doing, and he wants the doing measured — "I want data on how the system is working now immediately".
+^thinks ^moir ^confidence[0.85]>}
+
+
+## Ungrounded, at 2026-08-20
+
+{<37 of 38 judgments are not yet grounded at 2026-08-20 -- their nearest dated evidence (or, absent that, the portrait's own date) falls after this cutoff. Listed below by movement, confidence, and the date they would ground on. ^judgment ^confidence[1.0] ^ungrounded>}
+
+| movement | confidence | would ground on | excerpt |
+|---|---|---|---|
+| method | 0.9 | 2026-09-01 | What this portrait refuses. Prior analyses in this tree assert three biographica… |
+| who | 0.85 | 2026-08-29 | The reading: the stack is a writer's instrument, and the engineering is the pric… |
+| who | 0.8 | 2026-08-29 | The reading: he governs like a constitution-writer, not a manager. Rules are har… |
+| who | 0.7 | 2026-09-01 | The reading: faith is structural here, not ornamental. The three ratified proper… |
+| who | 0.75 | 2026-09-01 | The reading: dance, sign, music, touch — he reaches for the stack through senses… |
+| who | 0.8 | 2026-09-02 | The reading: he wants theorems, distrusts resemblance, and refutes by constructi… |
+| who | 0.7 | 2026-09-02 | The reading: naming is his design act, and he casts fast and cures slowly on pur… |
+| who | 0.8 | 2026-09-02 | The reading: he works in long nocturnal sittings, thinks aloud into the record, … |
+| thinks | 0.85 | 2026-09-01 | The move is always the same: notice that a small thing he built is an instance o… |
+| thinks | 0.9 | 2026-09-02 | The reading: he does not think in layers, he thinks in fixed points. A definitio… |
+| thinks | 0.9 | 2026-09-02 | The reading: for him, attribution is the whole difference between a record and a… |
+| thinks | 0.85 | 2026-08-29 | The reading: he assigns each mark one meaning and then generalises the meaning, … |
+| thinks | 0.8 | 2026-09-02 | The reading: he prefers a rule that cannot be broken to a rule that is enforced,… |
+| thinks | 0.8 | 2026-09-02 | The reading: he does not want agreement and he does not want mere correctness. H… |
+| thinks | 0.85 | 2026-09-02 | The reading: b&w-thinking is a self-portrait written as a UI rule. He is both re… |
+| thinks | 0.8 | 2026-09-02 | The reading: he is a better reviewer of reviews than most authors are of drafts.… |
+| wants | 0.75 | 2026-09-02 | Ranked by revealed preference — how often and how forcefully the want recurs in … |
+| wants | 0.85 | 2026-08-31 | Two wants sit underneath the table and explain its order. He wants his time spen… |
+| idea | 0.8 | 2026-09-02 | Each idea composes with one primitive, names the first consumer that would pull … |
+| better | 0.8 | 2026-09-02 | The ideas above serve stated wants. These serve the harder thing — the stack lea… |
+| better | 0.8 | 2026-09-02 | **Read rulings out of drafts.** READMEv2 rules, by fiat and in passing, that mem… |
+| better | 0.75 | 2026-09-02 | **Show him the distance, not the draft.** He asked for edit distance from his pl… |
+| better | 0.8 | 2026-09-02 | **The mirror as the fourth surface.** Board for the record, questions viewer for… |
+| better | 0.7 | 2026-09-02 | **Rank his wants by will, not by counting.** §3's table counts recurrences by ha… |
+| better | 0.9 | 2026-09-02 | **Never clean his sentences.** The strongest signal in the record is the noise: … |
+| better | 0.85 | 2026-09-02 | **Ask fewer questions, and put the default in the question.** He answers records… |
+| falsifier | 0.85 | 2026-09-02 | If the acrostic is unintended, §1's namer reading loses its strongest instance a… |
+| falsifier | 0.8 | 2026-09-02 | If he corrects the theological reading — if the 2026-09-01 sentence was a figure… |
+| falsifier | 0.75 | 2026-09-02 | If READMEv2's forward-flowing will is intended rather than a slip, then §2's "re… |
+| falsifier | 0.7 | 2026-09-02 | If the daring meter shows that he accepts plan-hugging proposals as readily as d… |
+| falsifier | 0.8 | 2026-09-02 | If a future portrait derived from the ledger ranks his wants differently from §3… |
+| stray | 0.5 | 2026-09-02 | His July prompt compared rags to compound nouns "like in sanskrit". A rag regist… |
+| stray | 0.4 | 2026-09-02 | "0f" as a commit identity: zero-f, the empty flag, the null author. A writer who… |
+| stray | 0.55 | 2026-09-02 | The physicist's apology in the README is the first "correction I have already ha… |
+| stray | 0.5 | 2026-09-02 | Six persona sites and a stack whose interface primitive says no lens is privileg… |
+| stray | 0.45 | 2026-09-02 | He dances zouk and wrote a primitive about coarticulation — meaning in the trans… |
+| stray | 0.5 | 2026-09-02 | The stack's six names are film, print, paint, story, a painter or a pun, and wha… |
+
+</script>
+
+<script type="text/renown" data-file="memoir-2026-09-02.rn" data-kind="derived">
+#!renown/1.1
+# derived — the memoir of sarthak's root house, at 2026-09-02
+
+{<print: memoir-2026-09-02
+provenance: derived
+from: portraits/sarthak-2026-09-02.rn, prompts/*.md, portraits/wants.rn, design-questions/*.rn
+by: fleet biographer --subject sarthak --at 2026-09-02 --rate 1/2
+^print ^derived>}
+
+## The memoir
+
+Grouped by the want each mem or moir most touches (portraits/wants.rn's lexicon), groups ordered by that want's will at this date -- roots (highest will) first. An entry touching no want's lexicon at all falls into Unmapped, last.
+
+### 1. every word he and his agents write in one sovereign, local library, with provenance (will 31407/8192 = 3.833862)
+
+{<path: prompts/2026-08-29-0052-messaging-hub-taskwarrior-central-rag-store.md
+receipt: received: 2026-08-29, ~00:52 EDT (captured 00:52)
+title: I'm interested in building an app that centralizes all of my messaging apps and uses renown on the backend to compose and send messages. I want this to enable me being able to e.g. save templates where a template is a rag and I can insert the rag's defining sequence by typing in the rag. I also want to be able to understand how I talk to people throughout my messaging apps by pulling up the rag that represents the person I'm talking to and using that as the row that contains all data about interactions with them. 
+^mem>}
+
+{<path: prompts/2026-08-29-0110-todo-tool-build-completion-rag-vs-writ-version.md
+receipt: received: 2026-08-29, ~01:10 EDT (captured 01:10)
+title: received: 2026-08-29, ~01:10 EDT (captured 01:10)
+^mem>}
+
+{<path: prompts/2026-08-29-0955-plan-filter-inheritance-agent-kinds-layout.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:55>
+title: make a plan to do the following:
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:94
+evidence-dated: 2026-08-29
+text: The reading: he assigns each mark one meaning and then generalises the meaning, never the mark. The caret is assignment; parentheses are context; `#` is a project; `@` is a place or a date. That is also how renown's grammar was built — parentheses are function application because meta-tags are the parameters of a tag — and how he wants the stack read: a small alphabet, each letter carrying a real semantic commitment.
+^thinks ^moir ^confidence[0.85]>}
+
+{<path: prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md
+receipt: <none in file -- the filename encodes 2026-09-01 00:00>
+title: review these 3 proposals. I have been working on developing tooling for my personal accessibility -- to be able to have a font that allowed visualizing fingerspelling with animation as happens in ASL fingerspelling, and to create sonic interfaces that would communicate more meaning than just a text message. I realized that what I was building drew on the soverain2 stack's work, and in particular I believe that memore can be just not a way to represent agent memory, but a way to conceptualize how human knowledge is transmitted -- it would create a way to documetn what claims are facts and what are judgemnts about those facts. it also uses's soverain2's preference for functional programming and recursive definitions; because this means that the will economy that memore creates over documents it generates can actually be understood as the movement of will throughout an entire corpus as will; and in a religious/christian sense, the sense that all work done in the world is done through the will of the creator, to who all things belong. this is a beautiful philosophical and poetic insight. read the documents, the readme for the soverain2 stack, the renown spec and probabliistic spec additions, and create a document that contains the most rigorous mathematical and computer science backed formalism of this argument, with my poetry taken in verbatim quotes from this prompt and through the repo (not your or other claude/codex agent authored thoughts; all poetry and absurd stratemetns are mine anyway and thats what you want) used as comments to illustrate the formalism. produce in the form of a renown documents so that I can share with others for their feedback
+^mem>}
+
+{<path: prompts/2026-09-02-0033-identity-analysis-viewer-and-readmev2-review.md
+receipt: received: 2026-09-02 00:33 EDT (best-known; session opened at this time)
+title: Provide me a fundamental analysis of who I am as a person, what I want from this software stack, how I think, and provide the most expansive & inspired ideas on how to make the stack do the best versions of what i want, and how to make it even better at accomplishing what I want. Create a renown file that documents all of that and commission a sonnet 5 subagent to create a beautiful reusable html viewer that can take that analysis and others like it, as you perform the object level task below and execute that in one shot.
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:200
+evidence-dated: 2026-09-02
+text: **Read rulings out of drafts.** READMEv2 rules, by fiat and in passing, that memoir objects are renown files — the exact question w3 has been holding open for two weeks. He legislates in prose while writing, and the queue does not notice. A sprint over every draft he touches that matches sentences against open design-question records and files the match as a candidate answer would close questions the moment he answers them, in whatever document he happened to be in.
+^better ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:228
+evidence-dated: 2026-09-02
+text: His July prompt compared rags to compound nouns "like in sanskrit". A rag registry that admits declared compounds — a name whose segments are themselves names, with the compound's sense recorded on a family card — is renown 1.1's lexeme families plus one rule. It may be the idea he was circling.
+^stray ^moir ^confidence[0.5]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:64
+evidence-dated: 2026-09-02
+text: The reading: he works in long nocturnal sittings, thinks aloud into the record, and expects agents to read intent through noise. The prompts dataset is his answer to the noise — keep it, it is the data. A reader who cleans his sentences has destroyed the evidence.
+^who ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:86
+evidence-dated: 2026-09-02
+text: The reading: for him, attribution is the whole difference between a record and a story. It is why provenance on every print became an invariant rather than a setting the moment sign was on the table — "putting signs in his hands he never made" is the failure he most wants the type to make impossible.
+^thinks ^moir ^confidence[0.9]>}
+
+
+### 2. interfaces as lenses for bodies (will 30723/8192 = 3.750366)
+
+{<path: prompts/2026-08-29-0620-reckon-repl-tui-and-commit-failure.md
+receipt: <none in file -- the filename encodes 2026-08-29 06:20>
+title: Reckon is exciting to me, but I need it to be more user friendly. In particular, I would prefer a terminal based application, that's a REPL app. I want to be able to enter a new task in at any time, and upon entering the task, if I press tab, to switch into the ability to cycle through rags to add to the task (due date, priority, context, etc.) 
+^mem>}
+
+{<path: prompts/2026-08-29-0700-reckon-tui-duplicate-rows-on-keypress.md
+receipt: <none in file -- the filename encodes 2026-08-29 07:00>
+title: When I type in the reckon terminal interface, it will every time I type a letter in, it adds more rows that are identical than before. Find out why this is happening, fix it.
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:52
+evidence-dated: 2026-09-01
+text: The reading: dance, sign, music, touch — he reaches for the stack through senses, and he wants the stack to reach bodies. That is the real origin of "no lens is inherently privileged over another lens" in READMEv2, and of occupancy as the most important field in a recipient's profile: the channel that is free while he is reading and listening is skin. A primitive named for the tint a record is seen through was named by someone who has felt what a privileged channel costs.
+^who ^moir ^confidence[0.75]>}
+
+{<path: prompts/2026-09-02-0157-implement-the-portrait-ideas-in-one-shot-and-merge-to-main.md
+receipt: received: 2026-09-02 01:57 EDT (captured on receipt)
+title: create a worktree where you implement this in one shot and merge to main
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:234
+evidence-dated: 2026-09-02
+text: Six persona sites and a stack whose interface primitive says no lens is privileged: the product and the primitive are the same sentence. If Hue ever needs a demo, it is his own front door.
+^stray ^moir ^confidence[0.5]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:236
+evidence-dated: 2026-09-02
+text: He dances zouk and wrote a primitive about coarticulation — meaning in the transitions between units. A viewer that animates the transition between the literary and technical modes, rather than cutting, would be on theme. It would also be exactly the kind of flourish he calls "too much in the TUI".
+^stray ^moir ^confidence[0.45]>}
+
+
+### 3. memory as memoir, value as will (will 13571/4096 = 3.313232)
+
+{<path: prompts/2026-09-02-0155-arc-clarification-repo-health-and-arc-hue-build-plan.md
+receipt: received: 2026-09-02 01:55 EDT (captured on receipt)
+title: clarify the arc paragraph contradiction. then make a plan to fix repo health -- I want all files tracked ,work that can be merged in to be merged in, and then a plan to build the will engine in Arc and memore in Hue. I want memore and will engine to both use renown files as what defines a memoir object and something that allocates or earns will, and for memore and will engine to be different ways of evaluating the same underlying data structure. I want every mathematicali economics, and physics theory/system that can be used to evaluate the new proposed soverain2 stack's memore and will engine to be used, and whenever the math proves new things or disproves current hypotheses, for that to be noted. I want all possible ideas that the economics and physics research/literatures suggest to be noted as future directions
+^mem>}
+
+{<path: prompts/2026-09-02-0253-potential-will-and-execute-repo-health-then-arc-hue.md
+receipt: received: 2026-09-02 02:53 EDT (captured on receipt)
+title: to clarify, I want views to add to the will that will be minted; will is in fact minted at confirmed outcomes. so when a confirmed outcome occurs, the value of the will distributed is based on the attention/interactions received; and the value of will that will be minted is like "potential" -- potential energy to will's kinetic energy, or readiness potential in neuroscience to volition. 
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:206
+evidence-dated: 2026-09-02
+text: **Rank his wants by will, not by counting.** §3's table counts recurrences by hand. The honest version is a tide: prompts as attention, rulings as mints, decay by the one parameter. Then a want that he stopped acting on fades from the portrait on its own, which is exactly the property he asked the economy to have — "what have you done for me lately?" — applied to the one lens house whose evaluator he is.
+^better ^moir ^confidence[0.7]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:222
+evidence-dated: 2026-09-02
+text: If a future portrait derived from the ledger ranks his wants differently from §3's hand-count, the ledger is right and the table was the analyst's bias. That is the intended outcome of building the tide.
+^falsifier ^moir ^confidence[0.8]>}
+
+
+### 4. composition by intersection, no adapters, no reinvention (will 15/8 = 1.875000)
+
+{<path: prompts/2026-08-29-0157-commit-reckon-on-its-own-branch.md
+receipt: received: 2026-08-29, ~01:57 EDT (captured 01:57)
+title: commit this on its own branch.
+^mem>}
+
+{<path: prompts/2026-08-29-0830-reckon-dashes-zero-and-duplicate-task.md
+receipt: <none in file -- the filename encodes 2026-08-29 08:30>
+title: why does reckon give me "---------- 0" after empty bracket? why is the task repeated twice — I consistently see "call-ma" and then "call-ma" again, etc
+^mem>}
+
+{<path: prompts/2026-08-29-0900-explain-reckon-rn003-error.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:00>
+title: explain what happened in this error wih reckon: ReckonError: tasks/create-latin-dance-schedule-for-night.rn does not parse as renown: RN003 malformed tag token
+^mem>}
+
+{<path: prompts/2026-08-29-1010-phase-a-and-b-in-worktrees.md
+receipt: <none in file -- the filename encodes 2026-08-29 10:10>
+title: implement phase a and phase b through two opus 5 subagents working in different git worktrees, and first move the reckon tool to a reckon worktree, and once they finish, merge those both in to the reckon worktree
+^mem>}
+
+{<path: prompts/2026-08-29-1130-explain-adr-or-narrow-pattern.md
+receipt: <none in file -- the filename encodes 2026-08-29 11:30>
+title: explain reckon gets an ADR or that pattern gets narrowed
+^mem>}
+
+{<path: prompts/2026-08-29-1210-find-pass-6-and-use-reckon-worktree.md
+receipt: <none in file -- the filename encodes 2026-08-29 12:10>
+title: I don't know what pass 6 is. Look extensively for it, and if you can't find it, do your best. Also, make sure you are working in a worktree for reckon specifically
+^mem>}
+
+{<path: prompts/2026-08-29-1240-build-phase-c-subscription-only.md
+receipt: <none in file -- the filename encodes 2026-08-29 12:40>
+title: also merge the reckon that exists now into main
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:136
+evidence-dated: 2026-09-02
+text: Each idea composes with one primitive, names the first consumer that would pull it into existence, and prices itself. Under his own demand-pull discipline nothing below is legitimate until a consumer blocks on it; the consumers named are the ones the record shows already blocking. Costs are executor effort at the fleet's usual sizes.
+^idea ^moir ^confidence[0.8]>}
+
+
+### 5. governance that is verbatim, append-only, and cheap to reverse (will 3019/2048 = 1.474121)
+
+{<path: prompts/2026-08-28-1450-execute-adr-0045-review.md
+receipt: received: 2026-08-28, between 14:50 and 14:56 EDT (exact submission time not
+title: execute in one shot /Users/atlantic-01/dev/soverain2/reviews/adr-0045-review-prompt.rn
+^mem>}
+
+{<path: prompts/2026-08-28-1930-chain-anchor-feedback-and-vcs-logic-tests.md
+receipt: received: 2026-08-28, ~19:30 EDT (captured 19:32)
+title: <!-- attach: reviews/adr-0045-fable-verdict.rn:L100-L101 -->
+^mem>}
+
+{<path: prompts/2026-08-29-0027-one-shot-tdd-build-commission.md
+receipt: received: 2026-08-29, ~00:27 EDT (captured 00:27, session start)
+title: build a plan to build this in one shot with test driven development. then spawn an opus 5 subagent that orchestrates the build through Sonnet 5 agents, and have that Opus 5 subagent spawn fable subagents to review things before merge
+^mem>}
+
+{<path: prompts/2026-08-29-1145-approve-the-hook-change.md
+receipt: <none in file -- the filename encodes 2026-08-29 11:45>
+title: Approve the hook change. 
+^mem>}
+
+{<path: prompts/2026-08-29-1420-fix-the-acceptance-check.md
+receipt: <none in file -- the filename encodes 2026-08-29 14:20>
+title: fix this: It does grep -qi accepted over the whole ADR file, so ADR-0046 would have satisfied it while still marked Proposed — its Context contains the phrase "an accepted ADR reference". I didn't rely on that (the Status genuinely says Accepted now), but the check is weaker than it looks, and adrStatusIsProposed is already the right tool to fix it with.
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:210
+evidence-dated: 2026-09-02
+text: **Ask fewer questions, and put the default in the question.** He answers records that carry a recommendation and a cheapest-to-reverse default, and he bounces prose lists. Every ask of him should be one record, one recommendation, one default — and a surface should show the default already in effect, so silence is a decision he can see rather than a decision he did not make.
+^better ^moir ^confidence[0.85]>}
+
+
+### 6. agents — and people — contained by types, not prompts (will 1297/16384 = 0.079163)
+
+{<path: prompts/2026-08-28-1520-per-process-identity-and-checkpoint-semantics.md
+receipt: received: 2026-08-28, ~15:18–15:20 EDT (captured 15:20)
+title: Review the measurement we have. What if we define identity for edits as per process, not by the  particular AI agent — and if you use harkness scopes, then the scope is contained in the process, eg a compiler run by an “TS-builder” scope would look like “TS-builder-bun”, while humans can also have defined scopes — could be everything, or could be subsets of files for eg your employee Paula or mentee John. this generalizes an important principle — the soverain software stack does not start by reasoning about “AI agents”, it reasons about knowledge work from the perspective of individual agents and massive swarms of agents. My hypothesis, untested, is that soverain primitives and systems could also be used to improve the management of thousands of human employees. 
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:98
+evidence-dated: 2026-09-02
+text: The reading: he prefers a rule that cannot be broken to a rule that is enforced, and he will pay real engineering for the difference — the Landlock wall on a Hetzner box exists because advisory containment was, to him, not containment.
+^thinks ^moir ^confidence[0.8]>}
+
+
+### 7. beauty, and a signature (will 1/8192 = 0.000122)
+
+{<source: portraits/sarthak-2026-09-02.rn:214
+evidence-dated: 2026-09-02
+text: If the acrostic is unintended, §1's namer reading loses its strongest instance and the six names are merely six names; the plan's R0.1 decides it.
+^falsifier ^moir ^confidence[0.85]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:60
+evidence-dated: 2026-09-02
+text: The reading: naming is his design act, and he casts fast and cures slowly on purpose. A name that says what the economy measures and carries its author without displaying him is what `principles/will.rn` calls the second sense of will — the bequest. Whether the acrostic is to be stated is his ruling (the plan's default is intended, unstated; this document states it once, and he can strike the sequence).
+^who ^moir ^confidence[0.7]>}
+
+
+### 8. to be the writer, not the operator (will 0/1 = 0.000000)
+
+{<path: prompts/2026-08-29-1300-persona-sites-as-writ-use-case.md
+receipt: received: 2026-08-29, approx. 13:00 EDT (local time; exact submission time not captured)
+title: this idea came up in a project to take sarthak.one and produce 6 persona sites that are initlaly kept separate from sarthak.one itself, and then sarthak.one is published later and the others are then linked to it. I think it might be a use case for writ. read the below, ask anything yuo need to underatnd context, then formulate the prboleem discussed and proposed solution in terms of best in class software engineering techniques. second ,tell me how well the current writ design that is being built meets. third, tell me what my goals say about how I work and how writ doesn't meet these yet
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:32
+evidence-dated: 2026-08-29
+text: The reading: the stack is a writer's instrument, and the engineering is the price he paid to have it. That is why the order of concerns in every primitive runs from the single-file author outward to the swarm, never the reverse, and why the README's most-loved sentences are jokes and scripture rather than benchmarks.
+^who ^moir ^confidence[0.85]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:40
+evidence-dated: 2026-08-29
+text: The reading: he governs like a constitution-writer, not a manager. Rules are hardcoded and flippable by a human only; questions reach him through one viewer; agents are contained by scopes rather than persuaded by prompts. The fleet is, by his own hypothesis, a pilot for something larger:
+^who ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:230
+evidence-dated: 2026-09-02
+text: "0f" as a commit identity: zero-f, the empty flag, the null author. A writer who signs his stack with an acrostic and his commits with a cipher is consistent.
+^stray ^moir ^confidence[0.4]>}
+
+
+### 10. data on himself and on the system (will 0/1 = 0.000000)
+
+{<source: portraits/sarthak-2026-09-02.rn:82
+evidence-dated: 2026-08-20
+text: He applies the same rule to himself. A ruling is an engagement; the ratifying act of a design is the build order; a page view is worth nothing until something downstream confirms. He decides by doing, and he wants the doing measured — "I want data on how the system is working now immediately".
+^thinks ^moir ^confidence[0.85]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:204
+evidence-dated: 2026-09-02
+text: **The mirror as the fourth surface.** Board for the record, questions viewer for the questions, desk for the acts — and now a portrait viewer for the reading. A surface that says what the fleet thinks he wants, dated and confidence-rated, is the only way he can correct a misreading before it becomes a season of work. Republish it whenever the reading changes; keep every prior portrait, because the diff is the evidence.
+^better ^moir ^confidence[0.8]>}
+
+
+### Unmapped
+
+{<path: prompts/2026-08-29-0730-inline-at-context-and-natural-language-dates.md
+receipt: <none in file -- the filename encodes 2026-08-29 07:30>
+title: I want to be able to indicate context with an "@" symbol in line, natural language dates to be parsed into exact timestamps by the tool and assigned with an "@" symbol as well. I want timestamps for due dates and for context to be parsed differently because context will be words, due dates will be dates
+^mem>}
+
+{<path: prompts/2026-08-29-0810-implement-recommendation-a.md
+receipt: <none in file -- the filename encodes 2026-08-29 08:10>
+title: implement recommendation a\
+^mem>}
+
+{<path: prompts/2026-08-29-0840-drop-bars-id-flag-arrow-filters.md
+receipt: <none in file -- the filename encodes 2026-08-29 08:40>
+title: keep just the scalar or the numeric range, bars are too much in the TUI. move the id behind a flag. also, the up and down arrow should not let me go back to old terminal commands — I should be able to navigate to options to filter the todos by a context, due date, or priority.
+^mem>}
+
+{<path: prompts/2026-08-29-0850-enter-the-list-and-operate-on-it.md
+receipt: <none in file -- the filename encodes 2026-08-29 08:50>
+title: I need a way to enter the actual list of todos, filtered or not, and delete them, modify them, or confirm that they are done
+^mem>}
+
+{<path: prompts/2026-08-29-0900-defer-symbol-and-sequential-chains.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:00>
+title: I need a symbol that indicates the app will follow up with me to do something; a defer until date. if I'm using the App at that time. I want to have it presented as a prominent but not annoying notification. I often might want to chain one to do after another, so when one to-do is completed, to have another one after that. And this should be like sort of sequential. Like I should create a list of to-dos. And so if I number the dues, then I think that I want the sequential numbers to be deferred until the first one is completed. And for each numbered item it will have its own due date.
+^mem>}
+
+{<path: prompts/2026-08-29-0905-lowercase-tag-and-read-path-isolation.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:05>
+title: lowercase the tag, and do the read path isolation
+^mem>}
+
+{<path: prompts/2026-08-29-0910-sort-by-due-and-priority.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:10>
+title: In a filtered view, sort tasks by both due date and priority. Allow me to sort by just one of those, or if I choose both, to sort by buckets where there's due date, and within the due date by priority.
+^mem>}
+
+{<path: prompts/2026-08-29-0920-project-rag-with-hashtag.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:20>
+title: I want a new RAG for project, and I want to a project to be a hyphen-separated word and to be able to initiate one by preceding this RAG that indicates the project with a hashtag.
+^mem>}
+
+{<path: prompts/2026-08-29-0940-interactive-filter-and-enter-toggles-done.md
+receipt: <none in file -- the filename encodes 2026-08-29 09:40>
+title: I want to be able to filter the view in the terminal REPL app I see. do that, so that I can interactively filter my view and modify those tasks and work on them. also, let me complete/mark undone for binary tasks by pressing enter, and show that in the square brackets
+^mem>}
+
+{<path: prompts/2026-08-29-1330-use-agy-and-eli5-the-merge-block.md
+receipt: <none in file -- the filename encodes 2026-08-29 13:30>
+title: use agy for gemini, not the gemini cli. explain why the merge is blocked ELI5
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:130
+evidence-dated: 2026-08-31
+text: Two wants sit underneath the table and explain its order. He wants his time spent only on inputs no agent can generate — vision, value axioms, names, signatures — and he wants every other input generated, measured, and shown to him as the exact thing to approve. The desk, the board and the questions viewer exist because he said "this is useless" to a surface that reported a blocker without carrying the bytes of the act.
+^wants ^moir ^confidence[0.85]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:22
+evidence-dated: 2026-09-01
+text: What this portrait refuses. Prior analyses in this tree assert three biographical facts the record does not ground — that he co-founded the ArkType ecosystem, that he holds or pursues a PhD in accessible human-centered computing, and that he has an academic background in South Asian languages. None of the three appears in his own words anywhere the analyst could find; all three are carried by `six-primitives-analysis.rn` alone. They are not repeated here. A portrait that invents a fact about its subject has committed the exact failure `print-design-review.md` §10 names — "correct technical reasoning attached to a false claim about what someone else said" — on the one subject who will notice.
+^method ^moir ^confidence[0.9]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:48
+evidence-dated: 2026-09-01
+text: The reading: faith is structural here, not ornamental. The three ratified properties of will — nothing mints itself, nothing grows once carried, every unit traces back to a confirmed act — are an economy he found in his own code and chose to keep because it matched something he already believed. This portrait claims nothing about his belief beyond his sentence; it claims that the sentence and the ledger have the same shape, which `will-transmission-proposal.rn` §4 established and bounded.
+^who ^moir ^confidence[0.7]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:72
+evidence-dated: 2026-09-01
+text: The move is always the same: notice that a small thing he built is an instance of a larger thing, state the identification, ask for "the most rigorous mathematical and computer science backed formalism", and then accept or refute what comes back. It is how a stack of six primitives came out of a fisherman's weekly report.
+^thinks ^moir ^confidence[0.85]>}
+
+{<path: prompts/2026-09-02-0131-why-isnt-the-viewer-done.md
+receipt: received: 2026-09-02 01:31 EDT (captured on receipt)
+title: why isn't the viewer done
+^mem>}
+
+{<source: portraits/sarthak-2026-09-02.rn:102
+evidence-dated: 2026-09-02
+text: The reading: he does not want agreement and he does not want mere correctness. He wants proposals that dare, judged by a reader who loves beautiful things — and he wants the daring measured, because an objective that cannot be measured cannot be built. This is the single most unusual thing in the record and the easiest to lose under a fleet optimised to please him.
+^thinks ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:106
+evidence-dated: 2026-09-02
+text: The reading: b&w-thinking is a self-portrait written as a UI rule. He is both readers, switches between them within a sitting, and expects a surface to serve both without letting the theme change the truth. Every surface built for him should be built twice, from one record.
+^thinks ^moir ^confidence[0.85]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:110
+evidence-dated: 2026-09-02
+text: The reading: he is a better reviewer of reviews than most authors are of drafts. The right way to hand him something is a numbered list of claims he can answer one at a time, each with its evidence, and a default that stands if he says nothing.
+^thinks ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:114
+evidence-dated: 2026-09-02
+text: Ranked by revealed preference — how often and how forcefully the want recurs in the record, and whether he has ratified it by acting. The table is outside any sequence; the rankings are the analyst's, at the confidence given below it.
+^wants ^moir ^confidence[0.75]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:198
+evidence-dated: 2026-09-02
+text: The ideas above serve stated wants. These serve the harder thing — the stack learning what he wants before he has to say it a third time, and telling him what it heard in a form he can correct.
+^better ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:202
+evidence-dated: 2026-09-02
+text: **Show him the distance, not the draft.** He asked for edit distance from his plan as an objective. The cheapest honouring of it is a line on every proposal: how far this departs from what you asked, and where. He can then choose daring per item — which is how he already reviews, one finding at a time.
+^better ^moir ^confidence[0.75]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:208
+evidence-dated: 2026-09-02
+text: **Never clean his sentences.** The strongest signal in the record is the noise: dictation errors that reveal what he was doing with his hands, jokes that mark where he is confident, scripture where he is serious. Any pipeline that normalises his prompts before analysing them has thrown away the portrait. The dataset's own rule — never edit a captured file — should bind every consumer of it too.
+^better ^moir ^confidence[0.9]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:216
+evidence-dated: 2026-09-02
+text: If he corrects the theological reading — if the 2026-09-01 sentence was a figure and not a belief — §1's third paragraph becomes a remark about shapes, which is all `will-transmission-proposal.rn` §4 ever claimed for it.
+^falsifier ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:218
+evidence-dated: 2026-09-02
+text: If READMEv2's forward-flowing will is intended rather than a slip, then §2's "revealed preference over declaration" is weaker than stated, because a lighthouse that distributes value outward to inspired works mints at inspiration — a declaration. The README review filed tonight names this as the draft's first finding; his answer decides which document is wrong.
+^falsifier ^moir ^confidence[0.75]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:220
+evidence-dated: 2026-09-02
+text: If the daring meter shows that he accepts plan-hugging proposals as readily as daring ones over a season, then the anti-sycophancy objective is a stated preference and not a revealed one, and §2 should say so. This is the falsifier the record cannot yet run.
+^falsifier ^moir ^confidence[0.7]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:232
+evidence-dated: 2026-09-02
+text: The physicist's apology in the README is the first "correction I have already had to make" in the tree, and it is his. The review documents that later adopted a corrections section as house style were following him.
+^stray ^moir ^confidence[0.55]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:238
+evidence-dated: 2026-09-02
+text: The stack's six names are film, print, paint, story, a painter or a pun, and what the work earns. The seventh, unnamed, is the kernel every primitive depends on. He has not named it, which for him means he has not decided what it is.
+^stray ^moir ^confidence[0.5]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:56
+evidence-dated: 2026-09-02
+text: The reading: he wants theorems, distrusts resemblance, and refutes by construction. The "no third outcome" guarantee on the front page — compile faithfully or fail loudly — is the same temperament turned into a compiler. Where the record shows him wrong, it is by over-reach in his own proposals (the isomorphism of sequences and rags in July, the forward-flowing will in READMEv2), never by accepting an agent's over-reach; he catches those.
+^who ^moir ^confidence[0.8]>}
+
+{<source: portraits/sarthak-2026-09-02.rn:76
+evidence-dated: 2026-09-02
+text: The reading: he does not think in layers, he thinks in fixed points. A definition that does not apply to itself is, to him, unfinished; a record that does not separate what happened from what it meant is, to him, dishonest. The two habits are one habit — the fact/judgment split is the base case of the recursion.
+^thinks ^moir ^confidence[0.9]>}
+
+
+## Ungrounded, at 2026-09-02
+
+{<Every judgment in the portrait is grounded at 2026-09-02: none has evidence dated after this cutoff. At the portrait's own date this is true by construction -- a judgment with no dated evidence in its own span falls back to the portrait's date, which equals the cutoff here. ^judgment ^confidence[1.0] ^ungrounded>}
+
+</script>
+
+<script type="text/renown" data-file="wants-tide-2026-08-20.rn" data-kind="derived">
+#!renown/1.1
+# derived — wants ranked by will, at 2026-08-20
+
+{<print: wants-tide-2026-08-20
+provenance: derived
+from: portraits/wants.rn, prompts/*.md, design-questions/*.rn
+by: fleet portrait-tide --at 2026-08-20 --rate 1/2
+^print ^derived>}
+
+## Ranked by will, at 2026-08-20
+
+| will-rank | want | will (rational) | will (decimal) | last mint | last attention |
+|---|---|---|---|---|---|
+| 1 | every word he and his agents write in one sovereign, local library, with provenance | 5/1 | 5.000000 | 2026-08-20 | none |
+| 2 | agents — and people — contained by types, not prompts | 9/2 | 4.500000 | 2026-08-20 | none |
+| 3 | memory as memoir, value as will | 4/1 | 4.000000 | 2026-08-20 | none |
+| 4 | governance that is verbatim, append-only, and cheap to reverse | 4/1 | 4.000000 | 2026-08-20 | none |
+| 5 | interfaces as lenses for bodies | 1/1 | 1.000000 | 2026-08-20 | none |
+| 6 | beauty, and a signature | 1/1 | 1.000000 | 2026-08-20 | none |
+| 7 | to be the writer, not the operator | 0/1 | 0.000000 | none | none |
+| 8 | meaning that is queryable without a model in the loop | 0/1 | 0.000000 | none | none |
+| 9 | composition by intersection, no adapters, no reinvention | 0/1 | 0.000000 | none | none |
+| 10 | data on himself and on the system | 0/1 | 0.000000 | none | none |
+| 11 | a stack that scales from one writer to an organisation, adoptable one door at a time | 0/1 | 0.000000 | none | none |
+
+## The portrait's hand ranking (§3), for comparison
+
+| hand-rank | want |
+|---|---|
+| 1 | every word he and his agents write in one sovereign, local library, with provenance |
+| 2 | to be the writer, not the operator |
+| 3 | agents — and people — contained by types, not prompts |
+| 4 | meaning that is queryable without a model in the loop |
+| 5 | memory as memoir, value as will |
+| 6 | interfaces as lenses for bodies |
+| 7 | composition by intersection, no adapters, no reinvention |
+| 8 | governance that is verbatim, append-only, and cheap to reverse |
+| 9 | data on himself and on the system |
+| 10 | beauty, and a signature |
+| 11 | a stack that scales from one writer to an organisation, adoptable one door at a time |
+
+{<The rankings disagree on 9 of 11 wants: want-02 (hand rank 2) falls to will rank 7 (-5); want-04 (hand rank 4) falls to will rank 8 (-4); want-08 (hand rank 8) rises to will rank 4 (+4); want-10 (hand rank 10) rises to will rank 6 (+4); want-05 (hand rank 5) rises to will rank 3 (+2); want-07 (hand rank 7) falls to will rank 9 (-2); want-03 (hand rank 3) rises to will rank 2 (+1); want-06 (hand rank 6) rises to will rank 5 (+1); want-09 (hand rank 9) falls to will rank 10 (-1). This is a mechanical readout of exact-rational arithmetic over the events found; its only judgment call is the lexicon in portraits/wants.rn, stated there in the open. ^wants ^judgment ^confidence[0.6] ^tide-vs-hand>}
+
+</script>
+
+<script type="text/renown" data-file="wants-tide-2026-09-02.rn" data-kind="derived">
+#!renown/1.1
+# derived — wants ranked by will, at 2026-09-02
+
+{<print: wants-tide-2026-09-02
+provenance: derived
+from: portraits/wants.rn, prompts/*.md, design-questions/*.rn
+by: fleet portrait-tide --at 2026-09-02 --rate 1/2
+^print ^derived>}
+
+## Ranked by will, at 2026-09-02
+
+| will-rank | want | will (rational) | will (decimal) | last mint | last attention |
+|---|---|---|---|---|---|
+| 1 | every word he and his agents write in one sovereign, local library, with provenance | 31407/8192 | 3.833862 | 2026-09-02 | 2026-09-02 |
+| 2 | interfaces as lenses for bodies | 30723/8192 | 3.750366 | 2026-09-02 | 2026-09-02 |
+| 3 | memory as memoir, value as will | 13571/4096 | 3.313232 | 2026-09-02 | 2026-09-02 |
+| 4 | composition by intersection, no adapters, no reinvention | 15/8 | 1.875000 | 2026-09-02 | 2026-09-02 |
+| 5 | governance that is verbatim, append-only, and cheap to reverse | 3019/2048 | 1.474121 | 2026-09-02 | 2026-09-02 |
+| 6 | agents — and people — contained by types, not prompts | 1297/16384 | 0.079163 | 2026-08-29 | 2026-09-02 |
+| 7 | beauty, and a signature | 1/8192 | 0.000122 | 2026-08-20 | 2026-09-02 |
+| 8 | to be the writer, not the operator | 0/1 | 0.000000 | none | 2026-09-02 |
+| 9 | meaning that is queryable without a model in the loop | 0/1 | 0.000000 | none | 2026-09-02 |
+| 10 | data on himself and on the system | 0/1 | 0.000000 | none | 2026-09-02 |
+| 11 | a stack that scales from one writer to an organisation, adoptable one door at a time | 0/1 | 0.000000 | none | 2026-08-28 |
+
+## The portrait's hand ranking (§3), for comparison
+
+| hand-rank | want |
+|---|---|
+| 1 | every word he and his agents write in one sovereign, local library, with provenance |
+| 2 | to be the writer, not the operator |
+| 3 | agents — and people — contained by types, not prompts |
+| 4 | meaning that is queryable without a model in the loop |
+| 5 | memory as memoir, value as will |
+| 6 | interfaces as lenses for bodies |
+| 7 | composition by intersection, no adapters, no reinvention |
+| 8 | governance that is verbatim, append-only, and cheap to reverse |
+| 9 | data on himself and on the system |
+| 10 | beauty, and a signature |
+| 11 | a stack that scales from one writer to an organisation, adoptable one door at a time |
+
+{<The rankings disagree on 9 of 11 wants: want-02 (hand rank 2) falls to will rank 8 (-6); want-04 (hand rank 4) falls to will rank 9 (-5); want-06 (hand rank 6) rises to will rank 2 (+4); want-03 (hand rank 3) falls to will rank 6 (-3); want-07 (hand rank 7) rises to will rank 4 (+3); want-08 (hand rank 8) rises to will rank 5 (+3); want-10 (hand rank 10) rises to will rank 7 (+3); want-05 (hand rank 5) rises to will rank 3 (+2); want-09 (hand rank 9) falls to will rank 10 (-1). This is a mechanical readout of exact-rational arithmetic over the events found; its only judgment call is the lexicon in portraits/wants.rn, stated there in the open. ^wants ^judgment ^confidence[0.6] ^tide-vs-hand>}
+
+</script>
+
+<script>
+/* Renown 1.1 parser — prototype, tested against the real portrait before
+   being transplanted into viewer.html. Implements:
+   - shebang strip
+   - code masking (fenced blocks + inline spans) so {<, >}, ^ are literal there
+   - stack-based nested-sequence parse (never regex-splits nesting)
+   - tag-token grammar: names (1.1: upper+lower, - and _ segments), bare int,
+     [scalar]/[interval], {set}, (meta-tree) with recursive meta-tags
+   - upward tag propagation (name+modifier pair only, not meta-tree)
+   - display-text derivation (tags stripped, whitespace collapsed)
+*/
+
+function maskCode(text) {
+  const store = [];
+  function stash(s) {
+    store.push(s);
+    return " K" + (store.length - 1) + " ";
+  }
+  // fenced code blocks first (so backticks inside them don't get re-matched)
+  let out = text.replace(/^([ \t]*```[^\n]*\n[\s\S]*?\n[ \t]*```[ \t]*)$/gm, (m) => stash(m));
+  // inline code spans (no backtick inside, single line)
+  out = out.replace(/`[^`\n]*`/g, (m) => stash(m));
+  return { masked: out, store };
+}
+function unmaskCode(text, store) {
+  return text.replace(/ K(\d+) /g, (_, i) => store[+i]);
+}
+
+// ---- tag token grammar ----
+const NAME_RE = /^[A-Za-z]+(?:[-_](?:[A-Za-z]+|[0-9]+))*/;
+
+function parseTagBody(s, i) {
+  // s[i] is the first character of the name (no leading ^ here)
+  const m = NAME_RE.exec(s.slice(i));
+  if (!m) return null;
+  const name = m[0];
+  let j = i + name.length;
+  let modifier = null;
+
+  if (/[0-9]/.test(s[j] || "")) {
+    // bare integer: no leading zero unless exactly "0"; must not be glued to
+    // a following letter (that would violate the word-boundary rule).
+    let k = j;
+    while (k < s.length && /[0-9]/.test(s[k])) k++;
+    const raw = s.slice(j, k);
+    const glued = /[A-Za-z]/.test(s[k] || "");
+    if (!glued && (raw === "0" || !/^0/.test(raw))) {
+      modifier = { kind: "scalar", raw, value: parseFloat(raw) };
+      j = k;
+    }
+  } else if (s[j] === "[" || s[j] === "(") {
+    const isParen = s[j] === "(";
+    // '(' + letter => meta-tree, not a modifier; leave for meta-tree step below
+    if (!(isParen && /[A-Za-z]/.test(s[j + 1] || ""))) {
+      const closeCh = isParen ? ")" : "]";
+      let k = j + 1;
+      let buf = "";
+      while (k < s.length && s[k] !== closeCh) {
+        buf += s[k];
+        k++;
+      }
+      if (s[k] === closeCh) {
+        k++; // consume close
+        const parts = buf.split(",");
+        if (parts.length === 1) {
+          modifier = { kind: "scalar", raw: buf, value: parseFloat(parts[0]) };
+        } else {
+          modifier = {
+            kind: "interval",
+            raw: (isParen ? "(" : "[") + buf + closeCh,
+            lo: parseFloat(parts[0]),
+            hi: parseFloat(parts[1]),
+            loInclusive: !isParen,
+            hiInclusive: closeCh === "]",
+          };
+        }
+        j = k;
+      }
+    }
+  } else if (s[j] === "{") {
+    let k = j + 1;
+    let buf = "";
+    while (k < s.length && s[k] !== "}") {
+      buf += s[k];
+      k++;
+    }
+    if (s[k] === "}") {
+      k++;
+      const values = buf.split(",").map((x) => parseFloat(x));
+      modifier = { kind: "set", raw: "{" + buf + "}", values };
+      j = k;
+    }
+  }
+
+  // meta-tree
+  let meta = [];
+  if (s[j] === "(" && /[A-Za-z]/.test(s[j + 1] || "")) {
+    const parsed = parseTagList(s, j + 1, ")");
+    meta = parsed.tags;
+    j = parsed.next;
+  }
+
+  return { name, modifier, meta, next: j };
+}
+
+function parseTagList(s, i, closeCh) {
+  const tags = [];
+  let j = i;
+  while (j < s.length) {
+    const node = parseTagBody(s, j);
+    if (!node) break;
+    tags.push(node);
+    j = node.next;
+    if (s[j] === "," && /[A-Za-z]/.test(s[j + 1] || "")) {
+      j++; // continue sibling list
+      continue;
+    }
+    break;
+  }
+  if (s[j] === closeCh) j++;
+  return { tags, next: j };
+}
+
+// scan a flat text run (no nested sequences inside it) for tag tokens,
+// respecting word-boundary rule 3. Returns {plain, tags}.
+function scanTagsInRun(run, isFirstOfSeq) {
+  const tags = [];
+  let out = "";
+  let i = 0;
+  let prevIsBoundary = true; // start of a text run counts as boundary (delimiter-adjacent)
+  while (i < run.length) {
+    const ch = run[i];
+    if (ch === "^" && prevIsBoundary && /[A-Za-z]/.test(run[i + 1] || "")) {
+      const node = parseTagBody(run, i + 1);
+      if (node) {
+        // confirm trailing boundary (whitespace or end-of-run) - since sequence
+        // boundaries (edges of this run) always count, we accept end-of-run too.
+        tags.push(node);
+        i = node.next;
+        prevIsBoundary = true; // the space after (if any) will be consumed as text
+        continue;
+      }
+    }
+    out += ch;
+    prevIsBoundary = /\s/.test(ch);
+    i++;
+  }
+  return { plain: out, tags };
+}
+
+function collapseWhitespace(s) {
+  return s
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/ +([,.;:!?)])/g, "$1") // a removed tag must not detach punctuation
+    .replace(/([([]) +/g, "$1")
+    .trim();
+}
+
+// ---- stack-based sequence parse over masked text ----
+// Produces a tree: {type:'doc', children:[...]} where children are
+// {type:'text', raw} | {type:'seq', node}
+// node: {writtenTags:[{name,modifier,meta}], children:[...], fullTagNames:Set, index}
+let seqCounter = 0;
+
+function parseStructure(masked) {
+  seqCounter = 0;
+  const root = { type: "doc", children: [] };
+  const stack = [root];
+  let i = 0;
+  let textStart = 0;
+  const flush = (end) => {
+    const top = stack[stack.length - 1];
+    if (end > textStart) top.children.push({ type: "text", raw: masked.slice(textStart, end) });
+  };
+  while (i < masked.length) {
+    if (masked[i] === "\\" && (masked.slice(i, i + 3) === "\\{<" || masked.slice(i, i + 3) === "\\>}")) {
+      i += 3;
+      continue;
+    }
+    if (masked.slice(i, i + 2) === "{<") {
+      flush(i);
+      const node = { type: "sequence", writtenTags: [], children: [], index: seqCounter++ };
+      stack[stack.length - 1].children.push({ type: "seq", node });
+      stack.push(node);
+      i += 2;
+      textStart = i;
+      continue;
+    }
+    if (masked.slice(i, i + 2) === ">}") {
+      flush(i);
+      if (stack.length > 1) stack.pop();
+      i += 2;
+      textStart = i;
+      continue;
+    }
+    i++;
+  }
+  flush(i);
+  while (stack.length > 1) stack.pop(); // tolerate unclosed (shouldn't happen)
+  return root;
+}
+
+// Walk the structure: within each sequence node, scan its own direct text
+// children for tag tokens (removing them), recurse into nested seq children.
+// Compute fullTagSet (own written + union of descendants) bottom-up.
+function finalizeNode(node) {
+  let displayParts = [];
+  let rawParts = [];
+  for (const child of node.children) {
+    if (child.type === "text") {
+      const { plain, tags } = scanTagsInRun(child.raw);
+      if (node.type === "sequence") node.writtenTags.push(...tags);
+      const restored = unmaskCodeLater(plain);
+      displayParts.push(restored);
+      rawParts.push(restored);
+    } else if (child.type === "seq") {
+      finalizeNode(child.node);
+      displayParts.push(child.node.displayText);
+      rawParts.push(child.node.rawDisplayText);
+    }
+  }
+  const joined = collapseWhitespace(displayParts.join(""));
+  node.displayText = joined;
+  // rawDisplayText: tags removed, code restored, but original line breaks and
+  // indentation preserved — used for line-oriented parsing (the record header).
+  node.rawDisplayText = rawParts.join("").replace(/^\n+/, "").replace(/\n+$/, "");
+
+  if (node.type === "sequence") {
+    const full = new Map(); // name -> Set(modifierRaw|'_') with provenance
+    for (const t of node.writtenTags) {
+      addFull(full, t.name, t.modifier, "written", node.index);
+    }
+    for (const child of node.children) {
+      if (child.type === "seq") {
+        for (const [name, entries] of child.node.fullTagSet) {
+          if (!full.has(name)) full.set(name, []);
+          full.get(name).push(...entries.map((e) => ({ ...e, provenance: "inherited" })));
+        }
+      }
+    }
+    node.fullTagSet = full;
+  } else {
+    // doc root: aggregate all top-level sequences' full sets for convenience (rarely used)
+    node.fullTagSet = new Map();
+  }
+}
+function addFull(map, name, modifier, provenance, from) {
+  if (!map.has(name)) map.set(name, []);
+  map.get(name).push({ modifier, provenance, from });
+}
+let codeStoreRef = null;
+function unmaskCodeLater(s) {
+  return codeStoreRef ? unmaskCode(s, codeStoreRef) : s;
+}
+
+function parseRenownDocument(sourceText) {
+  let text = sourceText.replace(/^#!renown\/1\.1[ \t]*\r?\n/, "");
+  const { masked, store } = maskCode(text);
+  codeStoreRef = store;
+  const structure = parseStructure(masked);
+  finalizeNode(structure);
+  codeStoreRef = null;
+  // collect top-level sequences in document order (flatten: a sequence that
+  // is a DIRECT child of doc root, or nested — for this corpus all are top level,
+  // but we still expose nested ones via node.children for renderers that want them)
+  const topSequences = [];
+  (function walk(n) {
+    for (const c of n.children) {
+      if (c.type === "seq") topSequences.push(c.node);
+    }
+  })(structure);
+  return { root: structure, topSequences, totalSequenceCount: seqCounter };
+}
+
+
+
+// Pure string-rendering layer: Markdown-lite -> HTML. DOM-free so it can be
+// unit tested under Node, then pasted verbatim into viewer.html.
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// inline: code spans, then escape, then bold/italic/links, then restore code
+function renderInline(text) {
+  const codes = [];
+  let t = text.replace(/`([^`\n]+)`/g, (m, c) => {
+    codes.push(escapeHtml(c));
+    return " C" + (codes.length - 1) + " ";
+  });
+  t = escapeHtml(t);
+  t = t.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  t = t.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+  t = t.replace(/ C(\d+) /g, (m, i) => "<code>" + codes[+i] + "</code>");
+  return t;
+}
+
+// Markdown block renderer for prose OUTSIDE sequences. Calls onHeading(level,text,id)
+// for each H2/H3 so callers can build an outline. Returns HTML string.
+// swallowTrailingBlockquote: if true and the text ends with a lone "> " (or ">")
+// blockquote marker on its own final line, that marker is dropped (the sequence
+// that follows supplies the quoted content and renders as a pull-quote).
+function renderMarkdownBlock(rawText, opts) {
+  opts = opts || {};
+  const onHeading = opts.onHeading || function () {};
+  const nextId = opts.nextId || (() => "h_" + Math.random().toString(36).slice(2, 9));
+  let text = rawText;
+  if (opts.swallowTrailingBlockquote) {
+    text = text.replace(/\n[ \t]*>[ \t]*$/, "\n");
+  }
+  const lines = text.split("\n");
+  let html = "";
+  let i = 0;
+  let para = [];
+  const flushPara = () => {
+    if (para.length) {
+      const joined = para.join(" ").trim();
+      if (joined) html += "<p>" + renderInline(joined) + "</p>\n";
+      para = [];
+    }
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*$/.test(line)) {
+      flushPara();
+      i++;
+      continue;
+    }
+    const fence = line.match(/^([ \t]*)```[ \t]*(\S*)/);
+    if (fence) {
+      flushPara();
+      const buf = [];
+      i++;
+      while (i < lines.length && !/^[ \t]*```/.test(lines[i])) {
+        buf.push(lines[i]);
+        i++;
+      }
+      i++; // consume closing fence
+      html += "<div class=\"code-wrap\"><pre><code>" + escapeHtml(buf.join("\n")) + "</code></pre></div>\n";
+      continue;
+    }
+    const hm = line.match(/^(#{1,3})\s+(.*)$/);
+    if (hm) {
+      flushPara();
+      const level = hm[1].length;
+      const id = nextId();
+      html += "<h" + level + ' id="' + id + '" tabindex="-1">' + renderInline(hm[2]) + "</h" + level + ">\n";
+      if (level >= 2) onHeading(level, hm[2].replace(/[*_`]/g, ""), id);
+      i++;
+      continue;
+    }
+    if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) {
+      flushPara();
+      html += "<hr>\n";
+      i++;
+      continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      flushPara();
+      const rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        rows.push(lines[i]);
+        i++;
+      }
+      const cellsOf = (r) =>
+        r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      let bodyRows = rows;
+      let header = null;
+      if (rows.length > 1 && /^[-:\s|]+$/.test(rows[1])) {
+        header = cellsOf(rows[0]);
+        bodyRows = rows.slice(2);
+      }
+      html += '<div class="table-wrap"><table>';
+      if (header) html += "<thead><tr>" + header.map((c) => "<th>" + renderInline(c) + "</th>").join("") + "</tr></thead>";
+      html += "<tbody>";
+      bodyRows.forEach((r) => {
+        html += "<tr>" + cellsOf(r).map((c) => "<td>" + renderInline(c) + "</td>").join("") + "</tr>";
+      });
+      html += "</tbody></table></div>\n";
+      continue;
+    }
+    if (/^\s*[-*]\s+/.test(line)) {
+      flushPara();
+      const items = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+        i++;
+      }
+      html += "<ul>" + items.map((it) => "<li>" + renderInline(it) + "</li>").join("") + "</ul>\n";
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      // a genuine plain blockquote line with content of its own (not sequence-wrapped)
+      flushPara();
+      const buf = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        buf.push(lines[i].replace(/^\s*>\s?/, ""));
+        i++;
+      }
+      html += "<blockquote>" + renderMarkdownBlock(buf.join("\n"), { onHeading, nextId }) + "</blockquote>\n";
+      continue;
+    }
+    para.push(line.trim());
+    i++;
+  }
+  flushPara();
+  return html;
+}
+
+// Render a sequence's own displayText (paragraphs of inline prose only).
+function renderSequenceProse(text) {
+  const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  return paras.map((p) => "<p>" + renderInline(p.replace(/\n/g, " ")) + "</p>").join("\n");
+}
+
+
+
+
+const MOVEMENTS = ["method", "who", "thinks", "wants", "idea", "better", "falsifier", "stray"];
+const MOVEMENT_LABEL = {
+  method: "Method", who: "Who", thinks: "Thinks", wants: "Wants",
+  idea: "Ideas", better: "Better", falsifier: "Falsifiers", stray: "Strays",
+};
+
+function hasTag(node, name) { return node.writtenTags.some((t) => t.name === name); }
+function tagNamed(node, name) { return node.writtenTags.find((t) => t.name === name); }
+function modVal(node, name) {
+  const t = tagNamed(node, name);
+  return t && t.modifier ? t.modifier.value : null;
+}
+function modifierLabel(mod) {
+  if (!mod) return "";
+  if (mod.kind === "scalar") return String(mod.value);
+  return mod.raw || "";
+}
+function metaLabel(tag) {
+  if (!tag.meta || !tag.meta.length) return "";
+  const fmt = (m) => m.name + (m.modifier ? modifierLabel(m.modifier) : "") + (m.meta && m.meta.length ? "(" + m.meta.map(fmt).join(",") + ")" : "");
+  return tag.meta.map(fmt).join(", ");
+}
+function chipHtml(tag) {
+  const mod = modifierLabel(tag.modifier);
+  const meta = metaLabel(tag);
+  const title = meta ? ' title="(' + escapeHtml(meta) + ')"' : "";
+  return (
+    '<button type="button" class="chip" data-rag="' + escapeHtml(tag.name) + '"' + title + '>' +
+    "^" + escapeHtml(tag.name) +
+    (mod ? '<span class="chip-mod">' + escapeHtml(mod) + "</span>" : "") +
+    (meta ? '<span class="chip-meta">(' + escapeHtml(meta) + ")</span>" : "") +
+    "</button>"
+  );
+}
+
+function classifySequence(node, precedingH2, precedingH3) {
+  // A portrait's header/colophon (^portrait ^person / ^portrait ^close, FORMAT.rn)
+  // or a derived reading's provenance header (^print ^derived, the plan's own
+  // print-record convention) is metadata about the FILE, not body content —
+  // pulled into the masthead/colophon rather than rendered inline either way.
+  const isRecord = (hasTag(node, "portrait") && (hasTag(node, "person") || hasTag(node, "close"))) || hasTag(node, "print");
+  const movementTag = MOVEMENTS.find((m) => hasTag(node, m));
+  const movement = movementTag || null;
+  const headingFallback = !movementTag ? precedingH2 : null;
+  const quoteTag = tagNamed(node, "quote");
+  const isQuote = !!quoteTag;
+  const verbatim = hasTag(node, "verbatim");
+  const recorded = hasTag(node, "recorded");
+  const confTag = tagNamed(node, "confidence");
+  const confidence = confTag && confTag.modifier ? confTag.modifier.value : null;
+  const salTag = tagNamed(node, "salience");
+  const salience = salTag && salTag.modifier ? salTag.modifier.value : null;
+  const isFact = hasTag(node, "fact") || (isQuote && (verbatim || recorded));
+  const isJudgment = hasTag(node, "judgment") || confTag != null;
+  const primitiveTag = tagNamed(node, "primitive");
+  const consumerTag = tagNamed(node, "consumer");
+  const costTag = tagNamed(node, "cost");
+  const isIdeaCard = hasTag(node, "idea") && !!primitiveTag;
+  const isStray = hasTag(node, "stray");
+  const isFalsifier = hasTag(node, "falsifier");
+
+  let kind = "generic";
+  if (isRecord) kind = "record";
+  else if (isQuote) kind = "quote";
+  else if (isIdeaCard) kind = "idea-card";
+  else if (isStray) kind = "stray";
+  else if (isFalsifier) kind = "falsifier";
+
+  return {
+    node, isRecord, movement, movementLabel: movement ? MOVEMENT_LABEL[movement] : headingFallback,
+    isQuote, verbatim, recorded, confidence, salience, isFact, isJudgment,
+    isIdeaCard, isStray, isFalsifier, kind, quoteTag, primitiveTag, consumerTag, costTag,
+  };
+}
+
+function splitLeadBold(text) {
+  const m = text.match(/^\*\*([^*]+)\*\*[ \t]*([\s\S]*)$/);
+  if (m) return { title: m[1].replace(/\.$/, ""), rest: m[2] };
+  return { title: null, rest: text };
+}
+
+function costTicks(costName) {
+  const order = ["s", "m", "l"];
+  const idx = order.indexOf((costName || "").toLowerCase());
+  return order
+    .map((c, i) => '<span class="tick' + (i <= idx ? " on" : "") + '" aria-hidden="true"></span>')
+    .join("");
+}
+
+function fullTagNames(node) {
+  var names = [];
+  node.fullTagSet.forEach(function (_entries, name) { names.push(name); });
+  return names.join(" ");
+}
+
+function renderChipRow(tags) {
+  if (!tags.length) return "";
+  return '<div class="seq-chips">' + tags.map(chipHtml).join("") + "</div>";
+}
+
+// ---- per-kind block renderers ----
+function renderGenericSeq(c) {
+  const label = c.isFact ? "Fact" : c.isJudgment ? "Judgment" : "";
+  const alpha = c.confidence != null ? (0.32 + 0.68 * c.confidence).toFixed(2) : "";
+  const style = c.isJudgment && c.confidence != null ? ' style="--alpha:' + alpha + '"' : "";
+  const shownTags = c.node.writtenTags; // full chip row for generic/falsifier/stray
+  return (
+    '<div class="seq seq-' + c.kind + (c.isJudgment ? " is-judgment" : " is-fact") + '"' +
+    ' data-seq="' + c.node.index + '" data-movement="' + escapeHtml(c.movement || "") + '"' +
+    ' data-fact="' + (c.isFact ? 1 : 0) + '" data-judgment="' + (c.isJudgment ? 1 : 0) + '"' +
+    (c.confidence != null ? ' data-confidence="' + c.confidence + '"' : "") +
+    (c.salience != null ? ' data-salience="' + c.salience + '"' : "") +
+    ' data-stray="' + (c.isStray ? 1 : 0) + '"' +
+    ' data-rags="' + escapeHtml(c.node.writtenTags.map((t) => t.name).join(" ")) + '"' +
+    ' data-fulltags="' + escapeHtml(fullTagNames(c.node)) + '"' +
+    style + ">" +
+    '<div class="seq-label">' +
+    '<span class="seq-kind-label">' + (c.isFalsifier ? "Falsifier" : c.isStray ? "Stray" : label) + "</span>" +
+    (c.confidence != null ? '<span class="seq-num" title="analyst confidence">' + c.confidence.toFixed(2) + "</span>" : "") +
+    (c.salience != null ? '<span class="seq-num seq-salience" title="salience">sal ' + c.salience.toFixed(2) + "</span>" : "") +
+    "</div>" +
+    '<div class="seq-body">' + renderSequenceProse(c.node.displayText) + "</div>" +
+    renderChipRow(shownTags) +
+    "</div>"
+  );
+}
+
+function renderQuoteSeq(c) {
+  const badge = c.verbatim ? "Verbatim" : c.recorded ? "Recorded" : "";
+  return (
+    '<figure class="quote" data-seq="' + c.node.index + '" data-movement="' + escapeHtml(c.movement || "") + '"' +
+    ' data-fact="1" data-judgment="0" data-stray="0"' +
+    ' data-rags="' + escapeHtml(c.node.writtenTags.map((t) => t.name).join(" ")) + '"' +
+    ' data-fulltags="' + escapeHtml(fullTagNames(c.node)) + '">' +
+    "<blockquote>" + renderSequenceProse(c.node.displayText) + "</blockquote>" +
+    '<figcaption><span class="badge">' + badge + "</span></figcaption>" +
+    "</figure>"
+  );
+}
+
+function renderIdeaCard(c) {
+  const { title, rest } = splitLeadBold(c.node.displayText);
+  const primitive = c.primitiveTag && c.primitiveTag.meta[0] ? c.primitiveTag.meta[0].name : "";
+  const consumer = c.consumerTag && c.consumerTag.meta[0] ? c.consumerTag.meta[0].name : "";
+  const cost = c.costTag && c.costTag.meta[0] ? c.costTag.meta[0].name : "";
+  const conf = c.confidence != null ? c.confidence : 0;
+  return (
+    '<article class="idea-card" data-seq="' + c.node.index + '" data-movement="idea"' +
+    ' data-fact="0" data-judgment="1" data-stray="0"' +
+    ' data-confidence="' + conf + '" data-cost="' + escapeHtml(cost) + '"' +
+    ' data-rags="' + escapeHtml(c.node.writtenTags.map((t) => t.name).join(" ")) + '"' +
+    ' data-fulltags="' + escapeHtml(fullTagNames(c.node)) + '">' +
+    '<div class="idea-primitive">' + escapeHtml(primitive) + "</div>" +
+    (title ? '<h4 class="idea-title">' + renderInline(title) + "</h4>" : "") +
+    '<div class="idea-body">' + renderInline(rest.trim()) + "</div>" +
+    '<div class="idea-meta">' +
+    '<div class="idea-consumer"><span class="k">consumer</span><span class="v">' + escapeHtml(consumer) + "</span></div>" +
+    '<div class="idea-cost"><span class="k">cost</span><span class="ticks">' + costTicks(cost) + '</span><span class="v">' + escapeHtml((cost || "").toUpperCase()) + "</span></div>" +
+    "</div>" +
+    '<div class="idea-confidence"><div class="bar"><i style="width:' + (conf * 100).toFixed(0) + '%"></i></div><span class="num">' + conf.toFixed(2) + "</span></div>" +
+    "</article>"
+  );
+}
+
+function parseRecordFields(raw) {
+  const lines = raw.split("\n");
+  const fields = {};
+  const order = [];
+  let currentKey = null;
+  for (const line of lines) {
+    const m = line.match(/^([a-zA-Z][a-zA-Z0-9_-]*):[ \t]*(.*)$/);
+    if (m) {
+      currentKey = m[1];
+      fields[currentKey] = m[2];
+      order.push(currentKey);
+    } else if (currentKey && /^[ \t]+\S/.test(line)) {
+      fields[currentKey] = (fields[currentKey] + " " + line.trim()).trim();
+    }
+  }
+  return { fields, order };
+}
+
+// ---- top-level document assembly ----
+function buildDocument(parsed, opts) {
+  opts = opts || {};
+  const idBase = opts.idBase || "d";
+  let hIdSeq = 0;
+  const nextId = () => "h_" + idBase + "_" + hIdSeq++;
+  const outline = [];
+  const bodySeqs = []; // classified, in document order, excluding record seqs
+  let headerNode = null;
+  let colophonNode = null;
+
+  let html = "";
+  let curH2 = null, curH3 = null;
+  let openGrid = null; // {html buffer array}
+  const flushGrid = () => {
+    if (openGrid && openGrid.cards.length) {
+      html += '<div class="idea-grid" data-sort="confidence">' + openGrid.cards.join("") + "</div>";
+    }
+    openGrid = null;
+  };
+
+  const children = parsed.root.children;
+  for (let idx = 0; idx < children.length; idx++) {
+    const child = children[idx];
+    if (child.type === "text") {
+      const nextIsSeq = children[idx + 1] && children[idx + 1].type === "seq";
+      const trimmed = child.raw.trim();
+      if (!trimmed) continue;
+      const blockHtml = renderMarkdownBlock(child.raw, {
+        nextId,
+        swallowTrailingBlockquote: nextIsSeq,
+        onHeading: (level, text, id) => {
+          flushGrid();
+          if (level === 2) { curH2 = text; curH3 = null; }
+          else if (level === 3) { curH3 = text; }
+          outline.push({ level, text, id });
+        },
+      });
+      if (blockHtml) { flushGrid(); html += blockHtml; }
+      continue;
+    }
+    // sequence
+    const node = child.node;
+    const c = classifySequence(node, curH2, curH3);
+    if (c.isRecord) {
+      if (!headerNode) headerNode = { node, fields: parseRecordFields(node.rawDisplayText) };
+      else colophonNode = { node, fields: parseRecordFields(node.rawDisplayText) };
+      continue;
+    }
+    bodySeqs.push(c);
+    if (c.isIdeaCard) {
+      if (!openGrid) openGrid = { cards: [] };
+      openGrid.cards.push(renderIdeaCard(c));
+    } else {
+      flushGrid();
+      if (c.isQuote) html += renderQuoteSeq(c);
+      else html += renderGenericSeq(c);
+    }
+  }
+  flushGrid();
+
+  return { html, outline, bodySeqs, headerNode, colophonNode };
+}
+
+
+
+/* ---------- app state ---------- */
+var docs = []; // {label, text}
+var current = null; // {parsed, doc}
+var state = { hue: "all", sat: 1, value: 0, rag: null, q: "" };
+var satTouched = false;
+var originalDocHTML = "";
+
+/* ---------- theme ---------- */
+function effectiveIsDark() {
+  var explicit = document.documentElement.getAttribute("data-theme");
+  if (explicit === "dark") return true;
+  if (explicit === "light") return false;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function applyThemeChoice(choice) {
+  if (choice === "system") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", choice);
+  try { localStorage.setItem("biographer-theme", choice); } catch (e) {}
+  var buttons = document.querySelectorAll("#themeSeg button");
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].setAttribute("aria-pressed", buttons[i].dataset.themeChoice === choice ? "true" : "false");
+  }
+  if (document.getElementById("doc").childElementCount) applyRegisterOrder();
+}
+function initTheme() {
+  var stored = null;
+  try { stored = localStorage.getItem("biographer-theme"); } catch (e) {}
+  applyThemeChoice(stored || "system");
+  var seg = document.getElementById("themeSeg");
+  seg.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-theme-choice]");
+    if (!btn) return;
+    applyThemeChoice(btn.dataset.themeChoice);
+  });
+  // Hue/Sat/Value ^rule ^registers: the register (light=literary, dark=technical)
+  // is a function of data-theme AND, when unset, the OS scheme — so a "system"
+  // choice must keep the confidence-sort live as the OS scheme flips.
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    var onSchemeChange = function () {
+      if (!document.documentElement.getAttribute("data-theme") && document.getElementById("doc").childElementCount) {
+        applyRegisterOrder();
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onSchemeChange);
+    else if (mq.addListener) mq.addListener(onSchemeChange);
+  }
+}
+
+/* ---------- masthead ---------- */
+// A portrait's header (soverain/portrait@1) carries no explicit `date:` field —
+// the date lives in the id suffix (id = <subject>-<YYYY-MM-DD>, FORMAT.rn) or,
+// failing that, in prose inside `author:`. A derived reading's header is a
+// DIFFERENT shape (the plan's print-record convention: print/provenance/
+// from/by, no id/subject/kind/author/status) — its own name ends the same
+// way (wants-tide-<date>, memoir-<date>), so it is checked too.
+function deriveHeaderDate(f) {
+  var m = /(\d{4}-\d{2}-\d{2})\s*$/.exec(f.id || f.print || "");
+  if (m) return m[1];
+  m = /(\d{4}-\d{2}-\d{2})/.exec(f.author || "");
+  return m ? m[1] : "";
+}
+function renderMasthead(headerNode, counts, kind, label) {
+  var f = (headerNode && headerNode.fields.fields) || {};
+  var idLike = f.id || f.print || "";
+  document.getElementById("mh-id").textContent = idLike ? idLike + ".rn" : (label || "");
+  document.getElementById("mh-derived-badge").hidden = kind !== "derived";
+  var subject = f.subject || "";
+  var parts = subject.split(/\s+—\s+/);
+  // A derived reading has no `subject:` (it is a reading OF the portrait, not
+  // a portrait itself) — its filename is the honest, non-invented fallback.
+  document.getElementById("mh-subject-name").textContent = parts[0] || label || "";
+  document.getElementById("mh-subject-desc").textContent = parts.slice(1).join(" — ");
+  var ledger = document.getElementById("mh-ledger");
+  ledger.innerHTML = "";
+  var pairs = [
+    ["date", deriveHeaderDate(f)],
+    ["kind", f.kind], ["author", f.author], ["status", f.status],
+    ["provenance", f.provenance], ["from", f.from], ["by", f.by],
+  ];
+  pairs.forEach(function (p) {
+    if (!p[1]) return;
+    var span = document.createElement("span");
+    span.innerHTML = "<b>" + p[0] + "</b> " + escapeHtml(p[1]);
+    ledger.appendChild(span);
+  });
+  var countsEl = document.getElementById("mh-counts");
+  countsEl.innerHTML = "";
+  [["facts", counts.facts], ["judgments", counts.judgments], ["verbatim", counts.verbatimQuotes], ["ideas", counts.ideas], ["strays", counts.strays]].forEach(function (c) {
+    var div = document.createElement("div");
+    div.className = "cell";
+    div.innerHTML = '<span class="num">' + c[1] + '</span><span class="lab">' + c[0] + "</span>";
+    countsEl.appendChild(div);
+  });
+}
+
+function renderColophon(colophonNode) {
+  var el = document.getElementById("colophon");
+  if (!colophonNode) { el.hidden = true; return; }
+  var f = colophonNode.fields;
+  var html = "";
+  f.order.forEach(function (k) {
+    if (k === "record" || k === "schema" || k === "id") return;
+    html += '<div class="row"><span class="k">' + escapeHtml(k) + '</span><span class="v">' + escapeHtml(f.fields[k]) + "</span></div>";
+  });
+  el.innerHTML = html;
+  el.hidden = false;
+}
+
+/* ---------- outline + legend ---------- */
+function renderOutline(outline) {
+  var el = document.getElementById("outline");
+  el.innerHTML = outline
+    .map(function (o) {
+      return '<a href="#' + o.id + '" class="lvl' + o.level + '">' + escapeHtml(o.text) + "</a>";
+    })
+    .join("");
+}
+
+function renderLegend(bodySeqs) {
+  var counts = {};
+  bodySeqs.forEach(function (c) {
+    c.node.writtenTags.forEach(function (t) {
+      counts[t.name] = (counts[t.name] || 0) + 1;
+    });
+  });
+  var names = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+  var el = document.getElementById("legend");
+  el.innerHTML = names
+    .map(function (n) {
+      return '<button type="button" data-rag="' + escapeHtml(n) + '"><span>^' + escapeHtml(n) + '</span><span class="n">' + counts[n] + "</span></button>";
+    })
+    .join("");
+}
+
+/* ---------- hue / saturation / value controls ---------- */
+function buildHueControl() {
+  var seg = document.getElementById("hueSeg");
+  var items = ["all"].concat(MOVEMENTS);
+  seg.innerHTML = items
+    .map(function (m) {
+      var label = m === "all" ? "All" : MOVEMENT_LABEL[m];
+      return '<button type="button" data-hue="' + m + '" aria-pressed="' + (m === state.hue) + '">' + label + ' <span class="n" data-hue-count="' + m + '">0</span></button>';
+    })
+    .join("");
+  seg.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-hue]");
+    if (!btn) return;
+    state.hue = btn.dataset.hue;
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    applyFilters();
+  });
+}
+function buildSatControl() {
+  var seg = document.getElementById("satSeg");
+  var opts = [
+    { v: 0, label: "Facts only" },
+    { v: 1, label: "Facts + judgments" },
+    { v: 2, label: "Everything" },
+  ];
+  seg.innerHTML = opts
+    .map(function (o) {
+      return '<button type="button" data-sat="' + o.v + '" aria-pressed="' + (o.v === state.sat) + '">' + o.label + "</button>";
+    })
+    .join("");
+  seg.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-sat]");
+    if (!btn) return;
+    satTouched = true;
+    state.sat = parseInt(btn.dataset.sat, 10);
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    applyFilters();
+  });
+}
+function setSatUI(v) {
+  state.sat = v;
+  var seg = document.getElementById("satSeg");
+  Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) {
+    b.setAttribute("aria-pressed", String(parseInt(b.dataset.sat, 10) === v));
+  });
+}
+function initValueControl() {
+  var slider = document.getElementById("valueSlider");
+  var num = document.getElementById("valueNum");
+  slider.addEventListener("input", function () {
+    state.value = parseFloat(slider.value);
+    num.textContent = state.value.toFixed(2);
+    applyFilters();
+  });
+}
+
+/* ---------- search ---------- */
+var searchDebounce = null;
+function initSearch() {
+  var box = document.getElementById("searchBox");
+  box.addEventListener("input", function () {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(function () {
+      state.q = box.value.trim();
+      applyHighlight(); // rebuilds #doc innerHTML from the pristine copy, so...
+      syncRagUI(); // ...the active-chip highlight must be reapplied after it
+      applyRegisterOrder(); // ...and so must the technical-register sort
+      applyFilters();
+    }, 120);
+  });
+}
+function applyHighlight() {
+  var doc = document.getElementById("doc");
+  doc.innerHTML = originalDocHTML;
+  if (!state.q) return;
+  var q = state.q;
+  var re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+  var walker = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT, null);
+  var textNodes = [];
+  var n;
+  while ((n = walker.nextNode())) textNodes.push(n);
+  textNodes.forEach(function (node) {
+    if (!re.test(node.nodeValue)) return;
+    re.lastIndex = 0;
+    var frag = document.createDocumentFragment();
+    var lastIndex = 0;
+    var m;
+    while ((m = re.exec(node.nodeValue))) {
+      frag.appendChild(document.createTextNode(node.nodeValue.slice(lastIndex, m.index)));
+      var mark = document.createElement("mark");
+      mark.textContent = m[0];
+      frag.appendChild(mark);
+      lastIndex = m.index + m[0].length;
+    }
+    frag.appendChild(document.createTextNode(node.nodeValue.slice(lastIndex)));
+    node.parentNode.replaceChild(frag, node);
+  });
+}
+
+/* ---------- chips / legend rag filter (delegated) ---------- */
+function syncRagUI() {
+  var nodes = document.querySelectorAll("[data-rag]");
+  Array.prototype.forEach.call(nodes, function (el) {
+    var isActive = state.rag && el.dataset.rag === state.rag;
+    el.classList.toggle("active", !!isActive);
+  });
+  document.getElementById("clearRag").hidden = !state.rag;
+}
+function initRagFilterDelegation() {
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-rag]");
+    if (!el) return;
+    var name = el.dataset.rag;
+    state.rag = state.rag === name ? null : name;
+    syncRagUI();
+    applyFilters();
+  });
+  document.getElementById("clearRag").addEventListener("click", function () {
+    state.rag = null;
+    syncRagUI();
+    applyFilters();
+  });
+}
+
+/* ---------- chip visibility toggle ---------- */
+function initChipsToggle() {
+  var btn = document.getElementById("chipsToggle");
+  btn.addEventListener("click", function () {
+    var on = document.body.classList.toggle("show-chips");
+    btn.setAttribute("aria-pressed", String(on));
+  });
+}
+
+/* ---------- idea sort ---------- */
+function initIdeaSort() {
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-idea-sort]");
+    if (!btn) return;
+    var mode = btn.dataset.ideaSort;
+    document.querySelectorAll(".idea-sort button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
+    document.querySelectorAll(".idea-grid").forEach(function (grid) {
+      var cards = Array.prototype.slice.call(grid.children);
+      cards.sort(function (a, b) {
+        if (mode === "cost") {
+          var order = { s: 0, m: 1, l: 2 };
+          return (order[b.dataset.cost] || 0) - (order[a.dataset.cost] || 0);
+        }
+        return parseFloat(b.dataset.confidence) - parseFloat(a.dataset.confidence);
+      });
+      cards.forEach(function (c) { grid.appendChild(c); });
+    });
+  });
+}
+
+/* ---------- filtering engine ---------- */
+function applyFilters() {
+  var doc = document.getElementById("doc");
+  var els = doc.querySelectorAll(".seq, figure.quote, .idea-card");
+  var hueCounts = { all: 0 };
+  MOVEMENTS.forEach(function (m) { hueCounts[m] = 0; });
+
+  Array.prototype.forEach.call(els, function (el) {
+    var movement = el.dataset.movement || "";
+    var isFact = el.dataset.fact === "1";
+    var isJudgment = el.dataset.judgment === "1";
+    var isStray = el.dataset.stray === "1";
+    var confidence = el.dataset.confidence !== undefined && el.dataset.confidence !== "" ? parseFloat(el.dataset.confidence) : null;
+    var tagSet = (el.dataset.fulltags || el.dataset.rags || "").split(/\s+/);
+
+    var passSat;
+    if (isStray) passSat = state.sat >= 2;
+    else if (isFact) passSat = true;
+    else passSat = state.sat >= 1;
+
+    // Value governs judgment confidence only; facts, quotes and strays are
+    // never hidden by it (strays are gated by Saturation and salience, a
+    // separate axis per FORMAT.rn).
+    var passValue = true;
+    if (isJudgment && !isStray && confidence != null) passValue = confidence >= state.value;
+
+    var passRag = !state.rag || tagSet.indexOf(state.rag) !== -1;
+    var passSearch = !state.q || el.textContent.toLowerCase().indexOf(state.q.toLowerCase()) !== -1;
+    var passHueOthers = passSat && passValue && passRag && passSearch;
+
+    if (passHueOthers) {
+      hueCounts.all++;
+      if (movement && hueCounts.hasOwnProperty(movement)) hueCounts[movement]++;
+    }
+
+    var passHue = state.hue === "all" || movement === state.hue;
+    var visible = passHue && passHueOthers;
+    el.hidden = !visible;
+  });
+
+  // hide empty idea-grids
+  document.querySelectorAll(".idea-grid").forEach(function (grid) {
+    var anyVisible = Array.prototype.some.call(grid.children, function (c) { return !c.hidden; });
+    grid.hidden = !anyVisible;
+  });
+
+  // update hue counts in UI
+  Object.keys(hueCounts).forEach(function (m) {
+    var el = document.querySelector('[data-hue-count="' + m + '"]');
+    if (el) el.textContent = hueCounts[m];
+  });
+
+  applyHeadingVisibility();
+}
+
+// Hide an H2 or H3 heading when nothing visible remains in its section
+// (before the next heading of the same or higher level) under the current
+// hue/saturation/value/rag/search combination. "Visible" covers filtered
+// sequence blocks, quote figures and idea-grids (already resolved above)
+// as well as any ordinary, never-filtered prose/table content, so a
+// heading whose table or intro paragraph is still showing is never hidden
+// even if every sequence beneath it happens to be filtered out. H3 content
+// counts upward: a visible H3 keeps its parent H2 visible too. H1 (the
+// document title) is never touched.
+function applyHeadingVisibility() {
+  var doc = document.getElementById("doc");
+  var nodes = Array.prototype.slice.call(doc.children);
+  var sawSinceH3 = false;
+  var sawSinceH2 = false;
+  for (var i = nodes.length - 1; i >= 0; i--) {
+    var el = nodes[i];
+    var tag = el.tagName;
+    if (tag === "H3") {
+      var h3Visible = sawSinceH3;
+      el.hidden = !h3Visible;
+      if (h3Visible) sawSinceH2 = true;
+      sawSinceH3 = false;
+      continue;
+    }
+    if (tag === "H2") {
+      el.hidden = !sawSinceH2;
+      sawSinceH3 = false;
+      sawSinceH2 = false;
+      continue;
+    }
+    if (tag === "H1") continue;
+    if (!el.hidden) {
+      sawSinceH3 = true;
+      sawSinceH2 = true;
+    }
+  }
+}
+
+/* ---------- register-driven ordering (Hue: dark = technical) ---------- */
+// FORMAT.rn's fact/judgment split is the type; the *order* sequences render
+// in is a register choice — literary (light) keeps document order, technical
+// (dark) reads facts before judgments and judgments highest-confidence-first
+// within a run, the same shape `fleet registers --register technical`
+// compiles into a static print (Track B). Both orders are recomputed from
+// stable per-element data (data-seq, data-fact/judgment, data-confidence)
+// rather than cached, so toggling the theme back and forth is idempotent.
+// A "run" is a maximal group of sibling .seq / figure.quote elements inside
+// #doc — headings, tables and idea-grids are boundaries and never move.
+function registerRunKey(el, technical) {
+  var seq = parseInt(el.dataset.seq, 10) || 0;
+  if (!technical) return [0, 0, seq];
+  var isJudgment = el.dataset.judgment === "1" && el.dataset.stray !== "1";
+  var conf = el.dataset.confidence !== undefined && el.dataset.confidence !== "" ? parseFloat(el.dataset.confidence) : null;
+  return [isJudgment ? 1 : 0, isJudgment ? -(conf == null ? 0 : conf) : 0, seq];
+}
+function compareRunKeys(a, b) {
+  for (var i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] - b[i]; }
+  return 0;
+}
+function applyRegisterOrder() {
+  var technical = effectiveIsDark();
+  var doc = document.getElementById("doc");
+  var children = Array.prototype.slice.call(doc.children);
+  var run = [];
+  function flush() {
+    if (run.length > 1) {
+      var insertBeforeNode = run[run.length - 1].nextSibling;
+      var keyed = run.map(function (el) { return { el: el, key: registerRunKey(el, technical) }; });
+      keyed.sort(function (x, y) { return compareRunKeys(x.key, y.key); });
+      keyed.forEach(function (w) { doc.insertBefore(w.el, insertBeforeNode); });
+    }
+    run = [];
+  }
+  children.forEach(function (el) {
+    var sortable = el.classList.contains("seq") || (el.tagName === "FIGURE" && el.classList.contains("quote"));
+    if (sortable) run.push(el);
+    else flush();
+  });
+  flush();
+}
+
+/* ---------- diff view: sequences added/removed/changed, wants-rank diff ---------- */
+// Match key: FORMAT.rn gives no stable id across readings, so two sequences
+// are read as "the same claim" when they carry the same rag set and the same
+// leading text — cheap, deterministic, legible: "matched by the sequence's
+// text prefix and rags" per the build brief. A record/print header describes
+// the FILE, not a claim in it, and is excluded from the comparison.
+var DIFF_PREFIX_LEN = 48;
+function isMetaRecord(node) {
+  return /(^|\n)\s*(record|print)\s*:\s*\S/.test(node.rawDisplayText || "");
+}
+function ragSetOf(node) {
+  return node.writtenTags.map(function (t) { return t.name; }).slice().sort();
+}
+function textPrefixOf(node) {
+  return (node.displayText || "").replace(/\*\*/g, "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, DIFF_PREFIX_LEN);
+}
+function seqMatchKey(node) {
+  return ragSetOf(node).join(",") + "§" + textPrefixOf(node);
+}
+function indexSeqs(text) {
+  var parsed = parseRenownDocument(text);
+  return parsed.topSequences.filter(function (n) { return !isMetaRecord(n); });
+}
+function diffSequences(textA, textB) {
+  var a = indexSeqs(textA), b = indexSeqs(textB);
+  var mapA = {}, mapB = {};
+  a.forEach(function (n) { mapA[seqMatchKey(n)] = n; });
+  b.forEach(function (n) { mapB[seqMatchKey(n)] = n; });
+  var added = [], removed = [], changed = [], unchangedCount = 0;
+  Object.keys(mapB).forEach(function (k) { if (!(k in mapA)) added.push(mapB[k]); });
+  Object.keys(mapA).forEach(function (k) {
+    if (!(k in mapB)) { removed.push(mapA[k]); return; }
+    var na = mapA[k], nb = mapB[k];
+    if (na.displayText === nb.displayText && ragSetOf(na).join(",") === ragSetOf(nb).join(",")) unchangedCount++;
+    else changed.push({ before: na, after: nb });
+  });
+  return { added: added, removed: removed, changed: changed, unchangedCount: unchangedCount };
+}
+
+// A §3-shaped table: NOT found by heading text — the portrait's own heading
+// ("What he wants from the stack") says "want", but Track E's wants-tide
+// derived readings rank the same wants under headings like "Ranked by will"
+// and "The portrait's hand ranking", neither of which does. The reliable
+// signal is the table's own header ROW, which every such table in this tree
+// names "want" (FORMAT.rn's own convention) — a "rank"/"…-rank" column
+// (portrait §3's "rank", the tide's "will-rank" and "hand-rank") supplies
+// the rank when present, else row position. The first qualifying table in
+// document order wins — for a wants-tide file, the tide's OWN will-ranked
+// table (Track E's first table) beats its embedded hand-rank copy, which is
+// exactly the comparison this feature exists for: hand count vs. tide.
+function extractWantsTable(rawText) {
+  var lines = rawText.split("\n");
+  var i = 0;
+  while (i < lines.length) {
+    if (!/^\s*\|.*\|\s*$/.test(lines[i])) { i++; continue; }
+    var tableLines = [];
+    while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { tableLines.push(lines[i]); i++; }
+    if (tableLines.length < 2) continue;
+    var rows = tableLines.map(function (r) {
+      return r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); });
+    });
+    var header = rows[0];
+    var body = /^[-:\s|]+$/.test(rows[1].join("|")) ? rows.slice(2) : rows.slice(1);
+    var wantCol = header.findIndex(function (h) { return h.toLowerCase() === "want"; });
+    if (wantCol === -1 || !body.length) continue;
+    var rankCol = header.findIndex(function (h) { return /(^|-)rank$/i.test(h.trim()); });
+    return {
+      header: header,
+      rows: body.map(function (r, i2) { return { rank: rankCol !== -1 && r[rankCol] ? r[rankCol] : String(i2 + 1), want: r[wantCol] || "" }; }),
+    };
+  }
+  return null;
+}
+function normalizeWant(s) {
+  return (s || "").toLowerCase().replace(/[*_`]/g, "").replace(/\s+/g, " ").trim();
+}
+function diffWantsTables(tableA, tableB) {
+  if (!tableA || !tableB) return null;
+  var mapA = {}, mapB = {};
+  tableA.rows.forEach(function (r) { mapA[normalizeWant(r.want)] = r; });
+  tableB.rows.forEach(function (r) { mapB[normalizeWant(r.want)] = r; });
+  var keys = {};
+  Object.keys(mapA).forEach(function (k) { keys[k] = 1; });
+  Object.keys(mapB).forEach(function (k) { keys[k] = 1; });
+  var out = Object.keys(keys).map(function (k) {
+    var a = mapA[k], b = mapB[k];
+    var rankA = a ? parseInt(a.rank, 10) : null;
+    var rankB = b ? parseInt(b.rank, 10) : null;
+    var status = !a ? "added" : !b ? "removed" : rankA === rankB ? "unchanged" : (rankB < rankA ? "up" : "down");
+    return { want: (a || b).want, rankA: rankA, rankB: rankB, status: status, delta: (rankA != null && rankB != null) ? (rankA - rankB) : null };
+  });
+  out.sort(function (x, y) { var ax = x.rankA == null ? 999 : x.rankA, ay = y.rankA == null ? 999 : y.rankA; return ax - ay; });
+  return out;
+}
+
+function diffItemHtml(node, cls) {
+  var c = classifySequence(node);
+  var label = c.movement ? MOVEMENT_LABEL[c.movement] : (c.isQuote ? "Quote" : "General");
+  return (
+    '<div class="diff-item diff-' + cls + '">' +
+    '<div class="diff-item-label">' + escapeHtml(label) + (c.confidence != null ? " · " + c.confidence.toFixed(2) : "") + "</div>" +
+    '<div class="diff-item-body">' + renderSequenceProse(node.displayText) + "</div>" +
+    renderChipRow(node.writtenTags) +
+    "</div>"
+  );
+}
+function diffColumn(title, nodes, cls) {
+  if (!nodes.length) return '<div class="diff-col"><h4>' + escapeHtml(title) + '</h4><p class="diff-empty-col">None.</p></div>';
+  return (
+    '<div class="diff-col"><h4>' + escapeHtml(title) + ' <span class="n">' + nodes.length + "</span></h4>" +
+    nodes.map(function (n) { return diffItemHtml(n, cls); }).join("") +
+    "</div>"
+  );
+}
+function diffChangedSection(pairs) {
+  if (!pairs.length) return "";
+  var html = '<div class="diff-changed-section"><h4>Changed <span class="n">' + pairs.length + "</span></h4>";
+  pairs.forEach(function (p) {
+    html += '<div class="diff-changed-pair">' + diffItemHtml(p.before, "removed") + diffItemHtml(p.after, "added") + "</div>";
+  });
+  html += "</div>";
+  return html;
+}
+function renderWantsDiff(rows) {
+  var html = '<div class="wants-diff"><h4>Wants-rank diff <span class="n">' + rows.length + '</span></h4><div class="table-wrap"><table><thead><tr><th>want</th><th>rank A</th><th>rank B</th><th>change</th></tr></thead><tbody>';
+  rows.forEach(function (r) {
+    var change = r.status === "added" ? "new in B" : r.status === "removed" ? "dropped in B" : r.status === "unchanged" ? "—" : (r.delta > 0 ? "↑" + r.delta : "↓" + Math.abs(r.delta));
+    html += '<tr class="wd-' + r.status + '"><td>' + escapeHtml(r.want) + "</td><td>" + (r.rankA == null ? "—" : r.rankA) + "</td><td>" + (r.rankB == null ? "—" : r.rankB) + "</td><td>" + change + "</td></tr>";
+  });
+  html += "</tbody></table></div></div>";
+  return html;
+}
+function renderDiff() {
+  var out = document.getElementById("diffOutput");
+  var ai = parseInt(document.getElementById("diffA").value, 10);
+  var bi = parseInt(document.getElementById("diffB").value, 10);
+  if (isNaN(ai) || isNaN(bi) || !docs[ai] || !docs[bi]) {
+    out.innerHTML = '<p class="diff-empty">Choose two readings to compare.</p>';
+    return;
+  }
+  var da = docs[ai], db = docs[bi];
+  var html = '<div class="diff-summary"><span>' + escapeHtml(docOptionLabel(da)) + '</span><span class="diff-arrow" aria-hidden="true">&rarr;</span><span>' + escapeHtml(docOptionLabel(db)) + "</span></div>";
+  if (ai === bi) {
+    html += '<p class="diff-empty">Comparing a reading to itself — no differences.</p>';
+  } else {
+    var seqDiff = diffSequences(da.text, db.text);
+    html += '<div class="diff-columns">' + diffColumn("Added in " + db.label, seqDiff.added, "added") + diffColumn("Removed from " + da.label, seqDiff.removed, "removed") + "</div>";
+    html += diffChangedSection(seqDiff.changed);
+    html += '<p class="diff-meta">' + seqDiff.unchangedCount + " unchanged, matched by rags and text prefix.</p>";
+    var wantsDiff = diffWantsTables(extractWantsTable(da.text), extractWantsTable(db.text));
+    if (wantsDiff) html += renderWantsDiff(wantsDiff);
+  }
+  out.innerHTML = html;
+}
+function refreshDiffSelectors() {
+  var opts = docs.map(function (d, i) { return '<option value="' + i + '">' + escapeHtml(docOptionLabel(d)) + "</option>"; }).join("");
+  var selA = document.getElementById("diffA"), selB = document.getElementById("diffB");
+  selA.innerHTML = opts;
+  selB.innerHTML = opts;
+  if (docs.length > 1) selB.value = "1";
+}
+function initDiffView() {
+  var btn = document.getElementById("diffToggle");
+  var panel = document.getElementById("diffView");
+  var docEl = document.getElementById("doc");
+  var railEl = document.getElementById("rail");
+  btn.addEventListener("click", function () {
+    var opening = panel.hidden;
+    panel.hidden = !opening;
+    btn.setAttribute("aria-pressed", String(opening));
+    docEl.hidden = opening;
+    railEl.hidden = opening;
+    if (opening) {
+      document.getElementById("colophon").hidden = true;
+      document.getElementById("empty").hidden = true;
+      renderDiff();
+    } else {
+      renderColophon(current ? current.doc.colophonNode : null);
+      document.getElementById("empty").hidden = docs.length > 0;
+    }
+  });
+  document.getElementById("diffA").addEventListener("change", renderDiff);
+  document.getElementById("diffB").addEventListener("change", renderDiff);
+  document.getElementById("diffSwap").addEventListener("click", function () {
+    var a = document.getElementById("diffA"), b = document.getElementById("diffB");
+    var tmp = a.value; a.value = b.value; b.value = tmp;
+    renderDiff();
+  });
+}
+
+/* ---------- document loading ---------- */
+function computeCounts(bodySeqs) {
+  // a clean, non-overlapping partition of the masthead buckets: every body
+  // sequence lands in exactly one. Only a ^verbatim quote counts as
+  // "verbatim" (FORMAT.rn's own emphasis on byte-for-byte attribution); a
+  // ^recorded quote is still a fact and folds into "facts" like any other.
+  // Falsifiers fold into "judgments" — every falsifier is a judgment
+  // structurally and the masthead names no separate bucket for them.
+  var c = { facts: 0, judgments: 0, verbatimQuotes: 0, ideas: 0, strays: 0 };
+  bodySeqs.forEach(function (s) {
+    if (s.isIdeaCard) c.ideas++;
+    else if (s.isStray) c.strays++;
+    else if (s.isQuote && s.verbatim) c.verbatimQuotes++;
+    else if (s.isJudgment) c.judgments++;
+    else if (s.isFact) c.facts++;
+  });
+  return c;
+}
+
+function loadDoc(text, label, kind) {
+  kind = kind || "portrait";
+  var parsed = parseRenownDocument(text);
+  var built = buildDocument(parsed, { idBase: String(docs.length) });
+  current = { parsed: parsed, doc: built, kind: kind };
+
+  document.getElementById("doc").innerHTML = built.html;
+  originalDocHTML = built.html;
+  document.getElementById("empty").hidden = true;
+
+  renderOutline(built.outline);
+  renderLegend(built.bodySeqs);
+  renderColophon(built.colophonNode);
+  var counts = computeCounts(built.bodySeqs);
+  renderMasthead(built.headerNode, counts, kind, label);
+
+  if (!satTouched) setSatUI(effectiveIsDark() ? 2 : 1);
+  state.hue = "all"; state.rag = null; state.q = "";
+  document.getElementById("searchBox").value = "";
+  document.getElementById("valueSlider").value = "0";
+  document.getElementById("valueNum").textContent = "0.00";
+  state.value = 0;
+  document.querySelectorAll("#hueSeg button").forEach(function (b) {
+    b.setAttribute("aria-pressed", String(b.dataset.hue === "all"));
+  });
+
+  syncRagUI();
+  applyFilters();
+  applyRegisterOrder();
+  document.title = (built.headerNode ? (built.headerNode.fields.fields.subject || label).split(/\s+—\s+/)[0] + " — " : "") + "The Biographer";
+}
+
+function docOptionLabel(d) {
+  return (d.kind === "derived" ? "derived · " : "") + d.label;
+}
+function refreshSwitcher() {
+  var sel = document.getElementById("switcher");
+  if (docs.length <= 1) { sel.hidden = true; return; }
+  sel.innerHTML = docs.map(function (d, i) { return '<option value="' + i + '">' + escapeHtml(docOptionLabel(d)) + "</option>"; }).join("");
+  sel.hidden = false;
+}
+function addDocument(label, text, kind) {
+  docs.push({ label: label, text: text, kind: kind || "portrait" });
+  refreshSwitcher();
+  refreshDiffSelectors();
+  document.getElementById("switcher").value = String(docs.length - 1);
+  loadDoc(text, label, kind);
+}
+
+function initSwitcher() {
+  document.getElementById("switcher").addEventListener("change", function (e) {
+    var i = parseInt(e.target.value, 10);
+    loadDoc(docs[i].text, docs[i].label, docs[i].kind);
+  });
+}
+
+/* ---------- open file / drag-drop ---------- */
+function initFileOpen() {
+  var openBtn = document.getElementById("openBtn");
+  var input = document.getElementById("fileInput");
+  openBtn.addEventListener("click", function () { input.click(); });
+  input.addEventListener("change", function () {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { addDocument(file.name, String(reader.result)); };
+    reader.readAsText(file);
+    input.value = "";
+  });
+
+  var dropzone = document.getElementById("dropzone");
+  var dragDepth = 0;
+  window.addEventListener("dragenter", function (e) {
+    if (!e.dataTransfer || !e.dataTransfer.types || e.dataTransfer.types.indexOf("Files") === -1) return;
+    e.preventDefault();
+    dragDepth++;
+    dropzone.hidden = false;
+  });
+  window.addEventListener("dragover", function (e) {
+    if (!e.dataTransfer || !e.dataTransfer.types || e.dataTransfer.types.indexOf("Files") === -1) return;
+    e.preventDefault();
+  });
+  window.addEventListener("dragleave", function () {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) dropzone.hidden = true;
+  });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    dragDepth = 0;
+    dropzone.hidden = true;
+    var file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () { addDocument(file.name, String(reader.result)); };
+    reader.readAsText(file);
+  });
+}
+
+/* ---------- boot ---------- */
+function boot() {
+  initTheme();
+  buildHueControl();
+  buildSatControl();
+  initValueControl();
+  initSearch();
+  initRagFilterDelegation();
+  initChipsToggle();
+  initIdeaSort();
+  initFileOpen();
+  initSwitcher();
+  initDiffView();
+
+  var blocks = document.querySelectorAll('script[type="text/renown"]');
+  blocks.forEach(function (b) {
+    docs.push({ label: b.dataset.file || "portrait.rn", text: b.textContent.replace(/^\n/, ""), kind: b.dataset.kind || "portrait" });
+  });
+  refreshSwitcher();
+  refreshDiffSelectors();
+  if (docs.length) {
+    document.getElementById("switcher").value = "0";
+    loadDoc(docs[0].text, docs[0].label, docs[0].kind);
+  } else {
+    document.getElementById("empty").hidden = false;
+  }
+}
+document.addEventListener("DOMContentLoaded", boot);
+
+</script>

@@ -1,0 +1,253 @@
+#!renown/1.1
+# Will and memoir, evaluated: the mathematics, economics, and physics that bear on one substrate read two ways
+
+## Status
+
+DRAFT — a theory review, not a proposal. Written 2026-09-02 by Claude Fable 5.1 on
+Sarthak's directive of 01:55 EDT: "I want every mathematicali economics, and physics
+theory/system that can be used to evaluate the new proposed soverain2 stack's memore
+and will engine to be used, and whenever the math proves new things or disproves
+current hypotheses, for that to be noted. I want all possible ideas that the
+economics and physics research/literatures suggest to be noted as future directions."
+Companion: `plans/PLAN_arc-hue-one-substrate_20260902.rn`, which builds the object
+this document evaluates. Nothing here changes a shipped type.
+
+{<**What is evaluated.** One renown record per house — sequences carrying `^mem`, `^moir`, `^at`, `^author`, `^influence(...)` edges with materiality shares, and `^mem(outcome)` mint events — read two ways: as a memoir (memore, in Hue) and as a ledger (the will engine, in Arc). The ruling this document takes as given, verbatim: "I want memore and will engine to both use renown files as what defines a memoir object and something that allocates or earns will, and for memore and will engine to be different ways of evaluating the same underlying data structure." (Sarthak, 2026-09-02). The mechanics evaluated are the ratified ones in `principles/will.rn`: mint only at confirmed outcomes, backward flow along declared influence edges, half-life decay per tide with one pinned rate, exact rationals, per-house ledgers never pooled. ^scope ^fact ^object-under-evaluation>}
+
+{<**Rag convention.** Every claim carries `^confidence[x]`. Theorems are marked `^theorem` with a proof sketch; results that qualify or refute a claim already in this tree are marked `^disproves` or `^qualifies` and name the document and section they bear on; future directions are marked `^future` and `^field(...)`. Literature is cited by author and year in prose; nothing is cited that the analyst could not name from memory with confidence, and where a citation is uncertain it says so. ^convention ^fact>}
+
+---
+
+## 1 — The object, stated so the theorems can attach
+
+{<Let `S` be the finite set of sequences in a house's record. Containment gives a forest: each sequence has at most one parent (`parent: SequenceId | null`), sequences nest and never partially overlap. Influence gives a second relation on the same set: a decision sequence declares `^influence(n[s])` for each narrative `n` that shaped it, with share `s` a rational in `[0,1]`. Influence edges point backward in time, so the influence relation is a DAG. Mint events are sequences `^mem(outcome)` carrying a value kind and a signal weight; the mint vector `m` is nonzero only there. ^definition ^fact ^confidence[1]>}
+
+{<The two evaluations are folds. The memoir fold consumes containment: the meaning of a sequence is its own value combined with the folded values of its children and its rags — `will-transmission-proposal.rn` §2 states this as `meaning(s) = value(s) ⊕ Σ meaning(children) ⊕ Σ meaning(rags)`. The ledger fold consumes influence: the will of a node is its own mint plus the share-weighted will of every node that declared it — `will(n) = mint(n) ⊕ Σ share(k,n) · will(k)` over declaring `k`, decayed across tides. Both are stated in that proposal; what follows is what can be proved about them. ^definition ^fact ^two-folds ^confidence[0.95]>}
+
+The linear form of the ledger fold, used throughout (outside any sequence; the claims about it are the sequences below):
+
+```
+S[k,n] = share declared by k on n          (row sums ≤ 1; undeclared influence = missing mass)
+w      = m + Sᵀ w                           (will at a node = own mint + shares of its declarers' will)
+w      = (I − Sᵀ)⁻¹ m = Σ_{j=0}^{L} (Sᵀ)^j m   (L = length of the longest influence path)
+w_t    = r · w_{t−1} + L_t m_t              (tide recurrence: carried will decays by r, fresh mint flows)
+```
+
+---
+
+## 2 — Mathematics
+
+### 2.1 Linear algebra and graph theory: the flow is a finite Neumann sum
+
+{<**T1 — Nilpotency makes the flow exact, finite, and one pass.** Because influence edges point backward in time, the share matrix `S` is nilpotent: `S^{L+1} = 0` where `L` is the longest influence chain. Hence `(I − Sᵀ)` is invertible for every share assignment with no spectral condition, its inverse is the finite sum `Σ_{j≤L} (Sᵀ)^j`, and computing `w` is one pass in topological order costing one multiplication per edge. With rational shares and mints the result is rational, and reduced rationals make it byte-identical on replay. This proves the constitution's "one pass over a DAG in reduced rational arithmetic" and gives it a name: the Leontief inverse (Leontief 1936, 1941) of the declared-share matrix, equivalently Katz–Bonacich centrality (Katz 1953; Bonacich 1987) on the reversed influence graph with the mint vector as seed and no attenuation parameter needed. ^theorem ^judgment ^confidence[0.95] ^t1>}
+
+{<**Corollary, and a claim in this tree qualified.** `print-design-review.md` §9.4 warns that "per-path summation double-counts — badly, and in the worst case exponentially" and asks a reviewer to confirm that "one pass" means per-node. With multiplicative shares the two agree exactly: the `j`-th term of the Neumann sum is precisely the sum over all length-`j` paths of the product of shares along each path, so per-path summation with multiplied weights and per-node accumulation in topological order are the same number. The double-counting hazard is real only for unit-weight path counting. The section's request is answered by algebra rather than by reading the implementation: any implementation that computes `(I − Sᵀ)⁻¹ m` by either method is correct; only an implementation that counts paths without multiplying shares is wrong. ^qualifies ^judgment ^confidence[0.9] ^print-design-review-9-4>}
+
+{<**T2 — Per-tier dissipation.** Write tier `j` for `(Sᵀ)^j m`, the will that has flowed `j` hops back from the outcomes. If every node's declared shares sum to at most one (row sums of `S` at most one), then the total mass at tier `j+1` is at most the total mass at tier `j`: `1ᵀ(Sᵀ)^{j+1} m = (S1)ᵀ (Sᵀ)^j m ≤ 1ᵀ (Sᵀ)^j m`, since `(Sᵀ)^j m ≥ 0` and `S1 ≤ 1`. Equality holds exactly when every declaring node's shares sum to one; the shortfall at a node is the undeclared influence the constitution calls "a missing edge, never a repaired one." This is READMEv2's sentence — "Will can be conserved or lost in every successive tier" — as a theorem, and it is a theorem about the backward arrow only: under a forward arrow the "inspired works" a source would distribute to do not exist at the tide the source is looked at, so no tier is definable at any tide. Causality, before conservation, decides the direction. ^theorem ^judgment ^confidence[0.9] ^t2 ^tier ^bears-on(readme-v-2-b-1)>}
+
+{<**Will is credit, not mass.** T2 must not be read as conservation of one quantity: a node keeps its will and also passes its full shares backward, so total attributed credit `1ᵀw = Σ_j tier_j` can exceed the mint by up to `L+1` times. Kirchhoff's picture (1845) is the honest one if will at a node is read as the current flowing through it — a current is measured at every node it passes, the declared shares are a current divider at each node, and undeclared share is leakage to ground. Per-tier mass is non-increasing; the sum over tiers is a multiplier, not a conserved total. ^theorem ^judgment ^confidence[0.85] ^t2b ^kirchhoff>}
+
+{<**T3 — The tide is linear and bounded; the engine cannot produce cumulative advantage by itself.** The recurrence `w_t = r w_{t−1} + L_t m_t` is linear in the mint history, so will is a superposition of responses to individual mints: a unit mint at tide `s` contributes `r^{t−s} L_s e` at tide `t` — an impulse response, in signal-processing terms an exponential moving average with `α = 1 − r`. Under constant mint `m` per tide and a fixed graph the will converges to `L m / (1 − r)`, which at `r = ½` is twice one tide's flow; will is bounded by the largest per-tide mint times `(L+1)/(1 − r)`. Preferential attachment and the Matthew effect (Merton 1968; de Solla Price 1976; Barabási and Albert 1999) require positive feedback from stock to inflow; the engine has none — mint is exogenous, set by the evaluator's revealed acts. Any concentration of will over a season therefore comes from the mint distribution or from a feedback loop outside the engine (ranking → reading → engagement → outcome), never from the flow or the decay. ^theorem ^judgment ^confidence[0.9] ^t3 ^linearity ^no-matthew-from-engine>}
+
+{<**T4 — The tide series is invertible: mint history is recoverable from will history.** Because `L_t` is invertible (T1), `m_t = (I − Sᵀ_t)(w_t − r w_{t−1})` exactly. A will ledger and a mint ledger carry the same information given the pinned rate and the graph; storing events as primary and deriving will (the current design) is the right choice, and any two tide series that disagree can be diffed back to the tide and node where a mint differs. Auditability is a theorem, not a policy. ^theorem ^judgment ^confidence[0.9] ^t4 ^invertibility>}
+
+{<**T5 — Will values are canonical, not merely deterministic.** `print-design-review.md` §9.3 draws the line "the forest answer is canonical; the influence answer is deterministic but not canonical: change the tie-break rule and you get a different, equally deterministic answer." That is correct for set-valued questions on a DAG — the maximal influencers of a node are not unique — and for rankings among equal wills. It is not correct for the will values themselves: `(I − Sᵀ)` is invertible, so `w` is the unique solution of a linear system and no tie-break enters it. The boundary in §9 should be restated: canonicity fails on the DAG for maximal-element and ranking questions and holds for the flow. ^qualifies ^judgment ^confidence[0.9] ^t5 ^print-design-review-9-3>}
+
+### 2.2 Order theory and incidence algebras
+
+{<**The forest results stand, and the DAG has its own trivial inverse.** On the containment forest, written and inherited tag multisets are Möbius-interconvertible because every interval is a chain (Rota 1964; `print-design-review.md` §9.4 second item). On the influence DAG the unweighted Möbius function is recursive and non-zero off the diagonal, so that inversion does not transfer — but the weighted flow needs no Möbius function at all: its zeta is `(I − Sᵀ)⁻¹` and its Möbius is `(I − Sᵀ)`, which is T4 in incidence-algebra clothing. The caution "anything downstream that assumes uniqueness" remains right for scope-like questions and wrong for flow values. ^theorem ^judgment ^confidence[0.85] ^mobius ^qualifies>}
+
+{<**Declarations are monotone, and Knaster–Tarski says why the migration story is safe.** Adding a typed-tag declaration shrinks the set of compiling documents; deleting one enlarges it; the map from declaration sets to compiling corpora is antitone, so the "loosely first, strictly where it earns it" migration never oscillates and the strictest consistent vocabulary is a fixed point (Knaster 1928; Tarski 1955). The will engine inherits this: a vocabulary of value kinds only ever adds kinds ("every value-kind addition is permanent"), so the set of mintable events grows monotonically and replay at a past tide under a past vocabulary is well-defined. ^theorem ^judgment ^confidence[0.8] ^monotone>}
+
+### 2.3 Category theory: two algebras, one carrier, one pass
+
+{<**T6 — Memoir and ledger are two algebras over one carrier, and the banana-split law fuses them.** For catamorphisms over the same functor, the pair of two folds is itself one fold: `⟨cata φ, cata ψ⟩ = cata ⟨φ ∘ F π₁, ψ ∘ F π₂⟩` (Fokkinga; Meijer, Fokkinga and Paterson 1991). The containment forest is the initial algebra of `F(X) = Text × List(Rag) × List(X)`, so meaning is the unique homomorphism out of it — which is exactly why forest answers are canonical (freeness). The influence DAG has sharing and is not free, so a fold over it is a fold over a chosen topological order — a left fold over a list, deterministic, with the fold result independent of the choice whenever the algebra is order-independent, which the linear flow is. The design consequence is precise: make the shared carrier the topologically ordered sequence list with influence references resolved as rags on the nodes; then memoir and tide are two left folds over one list, the memoir algebra takes the tide algebra's value as its ranking, and the law says one traversal computes both. That is the ruling — "different ways of evaluating the same underlying data structure" — as a theorem with a construction. ^theorem ^judgment ^confidence[0.85] ^t6 ^banana-split ^design-consequence>}
+
+{<**Where the analogy in `print-proposal.rn` §5.1 stands after T6.** That section said memore is "strictly more general" than renown because a DAG generalises a forest and the relation "is not an isomorphism." Correct, and T6 sharpens it: the two structures share a carrier only after topological sorting, and only the containment half is free. What the fusion buys is not an isomorphism but a single pass and a single pinned evaluator for both prints. ^qualifies ^judgment ^confidence[0.8] ^print-proposal-5-1>}
+
+### 2.4 Probability and stochastic processes
+
+{<**T7 — Will under random mint is shot noise, and Campbell's theorem gives its noise floor.** If mints on a work arrive as a Poisson process with rate `λ` per tide and independent values with mean `μ` and second moment `μ₂`, the decayed sum has mean `λ μ / (1 − r)` and variance `λ μ₂ / (1 − r²)` (Campbell 1909, discrete form: the filtered-Poisson variance is `λ μ₂ Σ r^{2k}`). Two works whose wills differ by less than about two standard deviations are not distinguishable by the ledger; a ranking that reports them as ordered reports noise. This is the first quantitative statement about how much of a will ranking is signal, and it is computable from the ledger alone. ^theorem ^judgment ^confidence[0.8] ^t7 ^campbell ^noise-floor>}
+
+{<**The absorbing-chain reading.** With row sums of `S` at most one, `Sᵀ` is a substochastic transition on the reversed graph: a unit of credit minted at an outcome walks backward, is absorbed with probability `1 − rowsum` at each node (undeclared influence), and reaches roots — memories with no inbound influence — with the remainder. `(I − Sᵀ)⁻¹` is the fundamental matrix of that absorbing chain (Kemeny and Snell 1960); its entries are expected visit counts, and T2b's multiplier is the expected number of nodes a unit of credit is counted at before absorption. ^theorem ^judgment ^confidence[0.85] ^markov>}
+
+### 2.5 Signal processing and sampling
+
+{<**T8 — Tide cadence sets timing resolution, and the worst within-tide error is `1 − r`.** Events inside one tide are indistinguishable to the ledger; an event at the start of a tide and one at its end decay identically thereafter, so the relative error in later will attributable to unknown within-tide timing is at most `1 − r` — one half at the default rate. The Nyquist reading (Nyquist 1928; Shannon 1949): totals per tide are never aliased, timing is quantised to the tide. A house whose engagement rate is faster than its tide should tide more often, or accept that recency within a tide is invisible; the decay rate and the tide length are one parameter seen twice, and the constitution's "one knob" is really the half-life in real time. ^theorem ^judgment ^confidence[0.85] ^t8 ^cadence ^one-knob>}
+
+### 2.6 Information theory
+
+{<**T9 — The provenance ladder is the data-processing inequality.** For a Markov chain author → transform₁ → transform₂, `I(author; transform₂) ≤ I(author; transform₁)` (Cover and Thomas, standard). Provenance descending monotonically along any transform path — `projection-proposal.rn` §4.0's "can never be raised by one" — is that inequality applied to fidelity to the author's intent; "no transform path may launder a derived rendering into an authored one" is its anti-laundering corollary. A transcoding in this reading is a sufficient statistic, an invertible or information-preserving map (Braille on text is a bijection); a translation is lossy. ^theorem ^judgment ^confidence[0.85] ^t9 ^dpi>}
+
+{<**What information theory cannot decide, said plainly.** Neutrality — whether a transform "introduces a claim about meaning" — is not an information quantity; a lossless map can be interpretive and a lossy one neutral. So T9 proves the ladder's monotonicity and the laundering ban, and does not supply the transcode/translate criterion. `sprint-revision-proposal.rn` §1.1's specification-reproducibility criterion and its Q4 ("declared, not enforced") stand as the honest position; the mathematics adds a second necessary condition (no information gain along the path) and no sufficient one. ^qualifies ^judgment ^confidence[0.85] ^sprint-revision-1-1>}
+
+---
+
+## 3 — Economics
+
+{<**Revealed preference is the axiom, and Afriat gives it a test.** The O1 ruling — "the human developer ... has revealed preferences for what is merged, accepted, and ultimately merged and deployed in production" — is Samuelson's programme (1938). Afriat's theorem (1967; Varian 1982) says a finite set of choices is rationalizable by a utility function if and only if it satisfies the generalized axiom of revealed preference, an acyclicity condition. The superuser's accept/reject decisions among candidate works, with each decision's candidate set recorded, can be tested for GARP; a violation means the mint gate is not the expression of one consistent preference, which is the strongest possible falsifier of the constitution's premise and is cheap to run over `design-questions/` and the merge record. ^future ^judgment ^confidence[0.75] ^field(economics) ^garp-test>}
+
+{<**Declared shares are an attribution rule; Shapley is the axiomatic one.** The Shapley value (1953) is the unique attribution satisfying efficiency, symmetry, null player, and additivity. Declared materiality satisfies efficiency only when shares sum to one, and deliberately breaks symmetry — the actor declares. Shapley needs a characteristic function, the value of every coalition of influences, which is counterfactual and unavailable for human acts. For agent acts it is available by ablation: re-run the act with a narrative removed. That makes "ablation Shapley" a computable cross-check on declarations for the fleet, and the gap between declared and ablated shares a measure of declaration honesty. ^future ^judgment ^confidence[0.7] ^field(economics) ^shapley-ablation>}
+
+{<**Input-output economics names the multiplier.** In Leontief's system, gross output equals `(I − A)⁻¹` applied to final demand, and a sector's column sum in the inverse is its output multiplier. Here mint is final demand, will is gross output, and a work's column sum in `(I − Sᵀ)⁻¹` is its influence multiplier — how much total credit one unit minted at it generates across everything it drew on. Value added corresponds to mint at the node; the tier decomposition is the round-by-round expansion. Reporting multipliers per work would tell a reader which works are hubs of derivation rather than which merely earned. ^future ^judgment ^confidence[0.8] ^field(economics) ^leontief-multiplier>}
+
+{<**Will is a demurrage currency, and the wall makes its incentive effect moot for agents.** Gesell's Freigeld (1916; the Wörgl experiment of 1932–33; Keynes, General Theory ch. 23) is money that loses value while held, designed to raise velocity. Will decays by half-life and can only be renewed by fresh engagement; structurally it is a demurrage token that cannot be transferred. But demurrage changes behaviour only if the holder can see the loss, and the constitution walls the ledger from the agents it values precisely so they cannot climb it. So for agents, decay is not an incentive; it is a recency weighting on recall. For human readers of a public surface, who do see rankings, the demurrage effect is live and untested. The two readers should be modelled separately. ^qualifies ^judgment ^confidence[0.8] ^field(economics) ^gesell ^bears-on(will-rn-gradient)>}
+
+{<**The closest existing measures, and where will departs.** Katz (1953) and Bonacich (1987) centrality are `(I − βA)⁻¹` applied to a seed; PageRank (Page, Brin, Motwani and Winograd 1998) normalises by out-degree and needs damping to converge on cyclic graphs; CiteRank (Walker, Xie, Yan and Maslov 2007) ages the seed vector exponentially by publication date. Will is Katz–Bonacich with declared weights instead of a uniform `β`, on a DAG so no damping is needed, with an exogenous seed that is confirmed outcomes rather than citations, aged by tide. The one departure that matters is the seed: every citation metric mints at citation; will mints at confirmation. That is the claim `will-transmission-proposal.rn` §3 makes, and T3 locates exactly where its force lies — in the mint gate, not in the flow or the decay, which the citation metrics share. ^finding ^judgment ^confidence[0.85] ^field(economics) ^citation-metrics>}
+
+{<**Mechanism design: the informativeness principle and Goodhart.** Holmström (1979): reward should condition on every signal informative about effort and on nothing else. Minting only at confirmed outcomes conditions on the most informative signal available and refuses declarations, which is the principle applied — at the cost of late and noisy rewards (T7 quantifies the noise). Goodhart (1975) is the constitution's own sentence, "the ledger is the gradient: an agent that can read its own relevance ledger can climb it"; the wall is the commitment device. The relational-contracts literature (Baker, Gibbons and Murphy 1994) suggests the complement the stack does not yet have: subjective evaluation by the sixth agent, recorded as narrative and never as mint. ^finding ^judgment ^confidence[0.75] ^field(economics) ^mechanism-design>}
+
+{<**Social choice: Arc must carry ledgers, not aggregate rankings.** Any cross-house protocol that produces one ranking from many houses' rankings is a social-choice rule, and Arrow (1951) and Gibbard–Satterthwaite (1973; 1975) bound what such rules can be: no aggregate of three or more alternatives satisfies the standard fairness axioms, and every non-dictatorial deterministic aggregate is manipulable by declaration. The constitution's "value is always per-house — no house's ledger is ever pooled into another's implicitly" is therefore not only a privacy rule; it is the only position the impossibility results leave open. Arc's protocol should transmit allocations and evidence between houses and let each house re-derive; it should never serialise a global rank. ^theorem ^judgment ^confidence[0.85] ^field(economics) ^arrow ^arc-design-constraint>}
+
+{<**Gift economy.** Mauss (1925) on obligation and Hyde (1983) on the gift that must keep moving describe will better than any market model: a gift that stops moving dies, and will that is not renewed by engagement decays to nothing. Hyde's distinction between a gift and a commodity is the distinction between will and a transferable token: the stack's "no fixed assets traded and no currency transacted with" (READMEv2) and the non-transferable "soulbound" tokens of Weyl, Ohlhaver and Buterin (2022) are the same design arrived at from different sides. ^finding ^judgment ^confidence[0.75] ^field(economics) ^gift>}
+
+{<**Discounting.** Half-life decay is exponential discounting (Samuelson 1937). Human recall and human valuation are better fit by hyperbolic discounting (Ainslie; Laibson 1997): old but important lessons are under-weighted by an exponential relative to how a person actually remembers them. Whether the memoir should rank by exponential will or by a hyperbolic transform of it is an empirical question the portrait tide could answer on one reader. ^future ^judgment ^confidence[0.7] ^field(economics) ^hyperbolic>}
+
+{<**Capital accounting.** `w_t = r w_{t−1} + I_t` is the perpetual-inventory equation for a capital stock with depreciation `1 − r`; will is a depreciating asset built by investment events. Standard national-accounts reporting — gross investment, depreciation, net stock — would give a house three numbers per tide that a reader already knows how to read. ^future ^judgment ^confidence[0.7] ^field(economics) ^capital>}
+
+{<**Public goods and matching.** Quadratic funding (Buterin, Hitzig and Weyl 2019) matches many small contributions super-linearly. A multi-house Arc could match cross-house attention by the same rule, but it introduces a second knob and a manipulable sum; recorded as a direction, not a recommendation. ^future ^judgment ^confidence[0.55] ^field(economics) ^quadratic>}
+
+{<**Proper scoring rules.** A moir is a prediction that a lesson will hold; a confirmed outcome is its resolution. Brier (1950) and the logarithmic score are proper: they reward calibration, and `packages/renown-calibrate` already exists. Will could be defined as a proper score of the moirs that predicted the outcome rather than as a declared share — a stricter, incentive-compatible attribution that needs no declaration at all. This is the most consequential single direction in the economics list, and it is not the constitution's current design. ^future ^judgment ^confidence[0.7] ^field(economics) ^scoring-rules>}
+
+{<**Attention as the scarce resource.** Simon (1971): "a wealth of information creates a poverty of attention." The attention amendment already treats page views as a pool that mints only against outcomes. Its dimensional consequence is stated in §4. ^finding ^judgment ^confidence[0.8] ^field(economics) ^attention>}
+
+---
+
+## 4 — Physics
+
+{<**Conservation and dissipation, with an H-theorem.** Absent mint, `V_t = 1ᵀ w_t` satisfies `V_t = r V_{t−1}`, strictly decreasing for `r < 1`: total will is a Lyapunov function of the mint-free system, and growth enters only through the source term. That is the constitution's "decay never mints" as a dynamical statement, and it is the whole of the second-law analogy that is honest — no entropy is defined and none is needed. ^theorem ^judgment ^confidence[0.9] ^field(physics) ^lyapunov>}
+
+{<**Radioactive decay and superposition.** Half-life decay is first-order kinetics; T3's superposition is the statement that the tide is a linear time-invariant system whose Green's function is `r^{t−s}` times the flow. Two consequences follow that the tree has not stated: the response to a burst of mint is the same as the sum of responses to its parts (no interaction between outcomes), and the "tier" expansion of a single mint over successive hops is a Bateman-like chain (Bateman 1910) with the share matrix in place of decay constants — each tier is a daughter product of the tier before it. ^theorem ^judgment ^confidence[0.8] ^field(physics) ^superposition>}
+
+{<**What will is not: diffusion.** Heat flow on a graph is symmetric, conservative, and governed by the Laplacian; it is tempting to call backward flow "diffusion of credit" and it would be wrong on all three counts — the flow is directed, credit is multiplied at each tier rather than conserved, and the operator is `(I − Sᵀ)⁻¹`, not `e^{−tL}`. Any downstream document that borrows diffusion intuition (smoothing, equilibration, mixing time) has borrowed the wrong physics. ^disproves ^judgment ^confidence[0.85] ^field(physics) ^not-diffusion>}
+
+{<**Gauge: which numbers are invariant under the tie-break.** Replay pins a stable VersionId order for ties. T5 shows will values do not depend on it; rankings among equal wills and set-valued answers do. Call the tie-break a gauge choice and call gauge-invariant quantities observables: per-node will, per-house totals, tier masses, multipliers, and the noise floor are observables; "the top narrative" when two are tied is not. A tide print should report observables as facts and gauge-dependent orderings as judgments — the mem/moir split applied to the engine's own output. ^theorem ^judgment ^confidence[0.8] ^field(physics) ^gauge ^design-consequence>}
+
+{<**Statistical mechanics: temperature is already in the vocabulary.** The stack speaks of zero-temperature models and pinned evaluators. Ranking by will is the `T → 0` limit of a Boltzmann distribution over narratives with will as negative energy; at any positive temperature the softmax gives a recall distribution whose entropy measures how concentrated relevance is. Relevance entropy per house per tide is a one-number diagnostic — near zero, one lesson dominates; near maximal, nothing has earned standing — and it needs no new mechanism, only a reported statistic. ^future ^judgment ^confidence[0.7] ^field(physics) ^entropy>}
+
+{<**Dimensional analysis.** Will has the unit of one confirmed outcome of unit signal weight at the tide it occurred; `r` is dimensionless per tide; the half-life in real time is the only dimensional parameter. The attention amendment assigns one attention event the weight `r³` in mint units, which fixes an exchange rate between an anonymous view and a confirmed outcome — one view is worth what a substantive engagement three tides ago is worth — and that rate is a modelling choice the dimensions do not force. A units audit of every value kind against this base unit would find any kind whose weight is a hidden second knob. ^future ^judgment ^confidence[0.75] ^field(physics) ^units>}
+
+{<**Sampling.** T8 is the physics of the tide: the tide is the sampling interval, the half-life the time constant, and within-tide timing is the information the sampler discards. ^finding ^judgment ^confidence[0.85] ^field(physics) ^sampling>}
+
+{<**Memory in the nervous system.** Ebbinghaus (1885) measured retention as an exponential-like forgetting curve renewed by review, and the spacing effect says each successful renewal lengthens the next interval; Hebb (1949) made synaptic strength grow with use and decay without it. Memore's decay-plus-renewal is the Ebbinghaus shape and a narrative is a Hebbian weight. The spacing effect points at a real tension: a renewal-dependent half-life is a second knob and the constitution forbids one, so the stack has chosen the simpler model on purpose and should say that it did. ^finding ^judgment ^confidence[0.7] ^field(physics) ^ebbinghaus ^one-knob-tension>}
+
+---
+
+## 5 — What the mathematics proves
+
+Outside any sequence; each row is one result argued above.
+
+| id | result | bears on |
+|---|---|---|
+| T1 | acyclic influence ⇒ nilpotent shares ⇒ exact finite Neumann sum, one pass, rational | `will.rn` "one pass over a DAG"; §2.1 |
+| T1c | per-path summation with multiplied shares equals per-node accumulation | `print-design-review.md` §9.4, qualified |
+| T2 | per-tier mass non-increasing when declared shares sum ≤ 1; equality iff complete declaration | READMEv2 "tier"; `will.rn` §Open "tier" |
+| T2b | total credit is a multiplier of mint, not a conserved total; Kirchhoff current-through-node reading | any "conservation" claim about will |
+| T3 | tide is linear and bounded; no cumulative advantage from the engine alone | `will-transmission-proposal.rn` §3 |
+| T4 | mint history is recoverable from will history | audit design; event-primary storage |
+| T5 | will values are canonical (unique linear solution); only set-valued and tie questions need a gauge | `print-design-review.md` §9.3, qualified |
+| T6 | memoir and ledger are two algebras over one topologically ordered carrier; banana split fuses them into one pass | the 2026-09-02 ruling; the build plan |
+| T7 | Campbell noise floor for will under Poisson mint | ranking confidence bands |
+| T8 | within-tide timing error ≤ 1 − r; tide length and half-life are one knob | `will.rn` §one-parameter |
+| T9 | provenance monotonicity is the data-processing inequality | `projection-proposal.rn` §4.0 |
+| L | absent mint, total will is a Lyapunov function | `will.rn` "decay never mints" |
+| A | cross-house aggregate rankings are Arrow- and Gibbard–Satterthwaite-bound; per-house is the only open position | Arc protocol design |
+
+---
+
+## 6 — What is disproved or qualified
+
+{<**D1.** The exponential double-counting hazard of `print-design-review.md` §9.4 is not a hazard of per-path summation as such; it is a hazard of unweighted path counting. With multiplied shares, per-path and per-node agree (T1c). ^disproves ^judgment ^confidence[0.9]>}
+
+{<**D2.** READMEv2's forward-flowing Arc paragraph is non-causal — a work cannot distribute at mint time to derivatives that do not yet exist — and carries no tier law; the same file's own tier sentence is a theorem only under the backward arrow (T2). The mathematics sides with the signed constitution and the Arc section. ^disproves ^judgment ^confidence[0.9] ^readme-v-2-b-1>}
+
+{<**D3.** The claim that will differs from citation metrics in resisting cumulative advantage is true of the mint gate and false of the flow: Katz, PageRank and CiteRank share the flow-and-decay shape, and T3 shows decay-plus-flow alone produces no Matthew effect in any of them. `will-transmission-proposal.rn` §3 should locate its claim at the seed vector. ^qualifies ^judgment ^confidence[0.85]>}
+
+{<**D4.** "The ledger is the gradient" describes an incentive that decay would carry only for a holder who can see the ledger; under the wall, agents cannot, so decay's justification is recall recency, not behaviour. The README's "Relevance is will" framing is the honest one and `will.rn` §What decays should not be read as an incentive clause for agents. ^qualifies ^judgment ^confidence[0.8]>}
+
+{<**D5.** `print-design-review.md` §9.3's "deterministic but not canonical" over-generalises: will values are canonical (T5); the non-canonicity is confined to maximal-element questions and tied rankings. ^qualifies ^judgment ^confidence[0.9]>}
+
+{<**D6.** The spine/tissue derivation of the provenance lattice was withdrawn in `sprint-revision-proposal.rn` §1; T9 supplies the theorem that does hold (monotonicity by data processing) and shows the neutrality criterion is outside information theory, which confirms Q4's "declared, not enforced." ^qualifies ^judgment ^confidence[0.85]>}
+
+{<**D7.** `readme-renown-deprecated-aspirational.rn`'s "distributive scalars" (`tag4 − tag3 = tag1`, "10% more confident") was already refuted by the probabilistic proposal on scale-type grounds; the evidence calculus (Good 1950; Turing's decibans) makes the refutation exact — differences are meaningful in log-odds, not in probability — and it is reaffirmed here because will's ranking is linear in mint and must not be read as a probability. ^qualifies ^judgment ^confidence[0.9]>}
+
+{<**D8.** The shipped memore decays relevance by record count (`projection-proposal.rn` §11.2a). A record-count clock is not time-invariant: the same history replayed at a different activity rate yields different relevance, so the README's "replayed at a past tide, byte-identical" is false of the shipped package and true only of a tide-clocked engine. The build plan's migration test is the fix. ^disproves ^judgment ^confidence[0.9] ^memore-as-shipped>}
+
+{<**D9.** Any diffusion intuition about backward flow is wrong on direction, conservation and operator (§4). No document in the tree currently makes the error; this entry exists so none does. ^disproves ^judgment ^confidence[0.85]>}
+
+---
+
+## 7 — Future directions from the literatures
+
+Each item is a direction, not a recommendation; the field it comes from is its rag. Items marked knob would add a second tunable parameter and are recorded against the one-knob rule rather than proposed.
+
+{<Ablation Shapley for agent acts: re-run with a narrative removed, compare marginal contribution to declared share, report the gap as declaration honesty. ^future ^field(economics) ^judgment ^confidence[0.7]>}
+
+{<GARP test over the merge and ruling record: does the superuser's revealed preference satisfy the acyclicity that makes it a preference at all. ^future ^field(economics) ^judgment ^confidence[0.75]>}
+
+{<Proper-scoring will: define a moir's earned will as its Brier or log score at the outcomes it predicted, removing declaration from attribution entirely. ^future ^field(economics) ^judgment ^confidence[0.7]>}
+
+{<Leontief multipliers per work as a reported statistic — which works are hubs of derivation. ^future ^field(economics) ^judgment ^confidence[0.8]>}
+
+{<Perpetual-inventory accounts per house per tide: gross mint, depreciation, net stock. ^future ^field(economics) ^judgment ^confidence[0.7]>}
+
+{<Hyperbolic-versus-exponential fit of the decay curve against one reader's actual recall, using the portrait tide as the corpus. ^future ^field(economics) ^judgment ^confidence[0.65]>}
+
+{<Demurrage on public surfaces: measure whether visible decay changes subscriber behaviour on sarthak.one, the one place the Gesell effect can act. ^future ^field(economics) ^judgment ^confidence[0.6]>}
+
+{<Arc as ledger transport, never rank aggregation, with the Arrow bound cited in its constitution. ^future ^field(economics) ^judgment ^confidence[0.85]>}
+
+{<Quadratic matching of cross-house attention — recorded as a knob. ^future ^field(economics) ^knob ^judgment ^confidence[0.5]>}
+
+{<Relational-contract complement: the sixth agent's subjective evaluations as narratives with provenance, never as mint. ^future ^field(economics) ^judgment ^confidence[0.7]>}
+
+{<Prediction-market settlement: treat "confirmed outcome" as a resolved contract with a settlement record, so that a disputed confirmation has a place to be disputed. ^future ^field(economics) ^judgment ^confidence[0.6]>}
+
+{<Campbell confidence bands on every ranking; refuse to order two works inside the band. ^future ^field(physics) ^judgment ^confidence[0.8]>}
+
+{<Tide-cadence rule: choose the tide from the house's engagement rate so within-tide timing loss is bounded, and state the half-life in real time as the one knob. ^future ^field(physics) ^judgment ^confidence[0.8]>}
+
+{<Observables versus gauge in the tide print: facts for invariants, judgments for orderings under ties. ^future ^field(physics) ^judgment ^confidence[0.8]>}
+
+{<Relevance entropy per house per tide as a one-number diagnostic. ^future ^field(physics) ^judgment ^confidence[0.7]>}
+
+{<Leakage metric from the current-divider reading: undeclared share summed over a tide, reported as declaration completeness. ^future ^field(physics) ^judgment ^confidence[0.8]>}
+
+{<Units audit of every value kind against the base unit, to find hidden second knobs. ^future ^field(physics) ^judgment ^confidence[0.75]>}
+
+{<Impulse-response reporting: what one mint did over the following tides, as a chart, per outcome — the Green's function made visible. ^future ^field(physics) ^judgment ^confidence[0.7]>}
+
+{<Bateman-chain view of a single mint across tiers as an explanatory print, not a mechanism. ^future ^field(physics) ^judgment ^confidence[0.55]>}
+
+{<Spacing-effect half-life (renewal-dependent decay) — recorded as a knob. ^future ^field(physics) ^knob ^judgment ^confidence[0.55]>}
+
+{<Fused evaluator: implement memoir and tide as one left fold over the topologically ordered record, with a property test that the fused result equals the two separate folds (T6). ^future ^field(mathematics) ^judgment ^confidence[0.85]>}
+
+{<Nilpotency and row-sum invariants as conformance tests: a record whose share matrix is not nilpotent or whose rows exceed one fails to compile. ^future ^field(mathematics) ^judgment ^confidence[0.85]>}
+
+{<Exact inversion as an audit tool: recover mints from a will series and diff against the event log (T4). ^future ^field(mathematics) ^judgment ^confidence[0.8]>}
+
+{<A rational scale type for renown modifiers so a tide print can carry `13/32` exactly instead of two meta-tags — owed to the spec, decided by its owner. ^future ^field(mathematics) ^judgment ^confidence[0.75] ^owed-to-spec>}
+
+{<An F-algebra specification of the record and both folds, machine-checked; `renown-mathematical-review.rn` already recommended Lean for the annotation calculus, and the two folds are smaller than that. ^future ^field(mathematics) ^judgment ^confidence[0.6]>}
+
+{<Incremental tides by self-adjusting computation or attribute-grammar re-evaluation, so a new mint updates only the nodes downstream of it. ^future ^field(computer-science) ^judgment ^confidence[0.7]>}
+
+{<Multi-house records as append-only logs merged by writ, with a convergence proof that two houses replaying each other's exported events reach identical tides. ^future ^field(computer-science) ^judgment ^confidence[0.65]>}
+
+{<Memoir compile as consolidation: an Ebbinghaus reading of "what an agent reads at the start of a session" — the memoir is the sleep in which the day's memories are ranked. Kept because it is the stack's own metaphor made testable. ^future ^field(cognitive-science) ^judgment ^confidence[0.5]>}
+
+---
+
+## 8 — Boundary
+
+{<Nothing above proves that will measures value, that a memoir is truthful, or that the economy is fair. It proves that the object as specified is exact, finite, linear, invertible, bounded, canonical in its values, fusible into one pass, and correctly oriented — and it locates, in each literature, the one place where the stack's design differs from the nearest existing thing: the seed is confirmed outcomes, the token cannot move, the ledger is per house, and the knob is one. Every direction in §7 is a way to test those choices, not a reason to change them. ^epistemic-boundary ^judgment ^confidence[0.9]>}
+
+{<record: analysis
+schema: soverain/analysis@1
+subject: mathematical, economic and physical evaluation of memore-in-Hue and the will engine-in-Arc as two evaluations of one renown substrate
+author: Claude Fable 5.1 (Claude Code), 2026-09-02
+status: DRAFT — for Sarthak's reading; theorems T1–T9, L, A proved by sketch; D1–D9 recorded against the documents they bear on
+depends: principles/will.rn | will-transmission-proposal.rn | print-design-review.md | projection-proposal.rn | sprint-revision-proposal.rn | READMEv2.md | packages/memore | fleet/src/will
+companion: plans/PLAN_arc-hue-one-substrate_20260902.rn
+^analysis ^theory-review ^one-line-to-change>}

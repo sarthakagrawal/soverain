@@ -1,0 +1,50 @@
+# Renown — the strongest "alone" of the six
+
+Both README.md and READMEv2.md carry a section called "Renown alone" that
+makes the sharpest version of this Track's claim. README.md's own wording:
+{<"Renown depends on nothing else in Soverain — no Harkness, no Writ, no AI
+anywhere in the loop." ^quote(readme) ^verbatim>} This door checks that
+sentence the same way it checks the other five: run the smallest program
+that uses the package, by itself, and see whether it exits zero.
+
+```ts
+import { parseDocument, stripDocument, markdownProfile } from "REPO/packages/renown-core/src/index.ts";
+
+const documentId = "door-renown.rn" as never;
+const source = "I went {<to the store ^wink5 today>}.\n";
+
+const parsed = parseDocument(source, { documentId, profile: markdownProfile });
+if (!parsed.ok) throw new Error("door-renown: parse failed");
+
+const stripped = stripDocument(source, { documentId, profile: markdownProfile });
+if (!stripped.ok) throw new Error("door-renown: strip failed");
+
+console.log("sequences:", parsed.graph.sequences.size);
+console.log("compiled:", JSON.stringify(stripped.output));
+
+if (stripped.output !== "I went to the store today.\n") {
+  throw new Error(`door-renown: unexpected compile output ${JSON.stringify(stripped.output)}`);
+}
+```
+
+{<`parseDocument` builds the sequence forest described in READMEv2's
+Overview — a parent pointer, a literal value, and the rag ids written on it,
+for every span between `{<` and `>}` — and `stripDocument` runs the same
+parse and then emits the plain-text reading with every brace and every rag
+removed. Both are ordinary functions over a string; neither touches a
+filesystem, a database, or a network by itself. ^fact>}
+
+## Does it stand alone
+
+{<Checked directly: `packages/renown-core/package.json` lists exactly one
+dependency, `arktype`, and zero packages from this repository. No other
+door in this directory can say that — every other primitive that ships as a
+`packages/*` package here depends on the shared kernel-tier infrastructure
+at minimum. Renown is the one case where "alone" needs no footnote. ^fact>}
+
+{<The index used for `renown track` and the O(1) tag lookups the README
+describes elsewhere is a separate concern from parsing and compiling — this
+door does not touch `~/.renown/index.db` at all, because `parseDocument` and
+`stripDocument` do not either. Indexing is a real, larger feature of this
+primitive that a twenty-line door cannot responsibly claim to cover.
+^judgment ^confidence[0.75]>}

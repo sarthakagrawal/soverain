@@ -1,0 +1,80 @@
+# d2f — Days 2 Frontier, the launch list
+
+{<This directory holds the launch list for "Days 2 Frontier" (D2F), Sarthak's
+five-day performance-art launch of 36 works, structured on "The Twelve Days
+of Christmas" over five categories. The list is INPUT: Sarthak decided it,
+this directory records it, and nothing here re-derives what he chose to
+launch or in what order the categories nest. What IS derived — `day` and
+`ordinal` for every launch — is computed, not authored, because both follow
+mechanically from (category, index) once the Twelve-Days rule is fixed.
+^scope ^d2f>}
+
+## Files
+
+- `launches.rn` — {<the 36 launch records, one `{<record: launch schema:
+  d2f/launch@1 …>}` sequence each, in the format of `progress/FORMAT.rn` +
+  `progress/records.rn`. Every record carries the fields Sarthak actually
+  gave — `id`, `category`, `category_name`, `index`, `title`, and, only
+  where he gave them, `tagline`, `trilogy`, `trilogy_slot`, `genre`. `status`
+  is one of `named` (a real title exists), `draft-title` (Sarthak gave a
+  working title or said a name is "in progress"), or `unnamed` (no title at
+  all, whether or not a genre/format description exists). `notes` keeps
+  Sarthak's own words where he gave context beyond a bare title. `day` and
+  `ordinal` are never authored here — see `spine/derive.mjs`. ^rule
+  ^launch-schema>}
+- `config.rn` — {<one `d2f/config@1` record: `launch_start` (a calendar date,
+  or the literal `UNSET`), the tide periods, `days` (5, the categorized
+  launch window), and `capstone_day` (6, the day #36 — circumpolar.is —
+  launches on). The launch date is deliberately undecided; nothing in this
+  directory hardcodes a date, and `spine/derive.mjs` runs correctly, with no
+  dates in its output, while `launch_start` stays `UNSET`. ^decision
+  ^no-hardcoded-date>}
+- `spine/derive.mjs` — {<a pure Node script, zero dependencies, that parses
+  `launches.rn` and `config.rn`, computes `day` and `ordinal` for every
+  record under the Twelve-Days rule, resolves calendar dates from
+  `launch_start` when it is set, and writes a deterministic `launches.json`
+  (stable key order, sorted by ordinal, no timestamps — byte-identical
+  across repeated runs against the same inputs). It refuses to run — throws
+  and exits nonzero before writing anything — if the triangular invariant
+  fails: wrong record count, a category total that does not match
+  `k × (capstone_day − k)`, a day total that does not match the triangular
+  count `n(n+1)/2`, a duplicate id, or a capstone that is not exactly one
+  record on `capstone_day`. ^invariant ^refuses-on-failure>}
+- `spine/derive.test.mjs` — {<tests for the above, written before the code
+  they test, runnable by both `node --test` and `bun test` (plain
+  `node:test` / `node:assert` imports, no bun-only API). ^tdd>}
+
+## The Twelve-Days rule, in one line
+
+{<On day `n` (`n` = 1..5), every category `k ≤ n` contributes exactly `k`
+works. A category's works are consumed in day order: the first `k` works
+(by `index`) land on day `k`, the next `k` on day `k+1`, and so on through
+day 5. In closed form, for a category-`k` record at 1-indexed `index` `i`:
+`day = k + floor((i − 1) / k)`. See `spine/derive.mjs` for the proof this
+reproduces every day total (1, 3, 6, 10, 15) and every category total (5,
+8, 9, 8, 5) Sarthak specified, and `spine/derive.test.mjs` for the
+executable check. ^formula ^proven-against-spec>}
+
+The capstone (`circumpolar.is`, category `capstone`) is not subject to this
+formula — {<it is Sarthak's 36th work by fiat, landing on `capstone_day`
+(day 6) regardless of the Twelve-Days arithmetic, because its done-when is
+its own and was never "35 sent". ^exception ^capstone>}
+
+## Recorded inconsistencies in Sarthak's draft
+
+{<This directory ingests Sarthak's draft as given. Two places in the draft
+collide with each other or with themselves; both are recorded on the
+affected launch records (search `^collision` and `^ambiguous` in
+`launches.rn`) rather than silently resolved:
+
+1. The name `soverain3` is used twice for two different day-2-category
+   things: the OSS project on day 3 (`oss-soverain3` — "an open source
+   software library that contains the 5 primitives") and one of the five
+   institutions on day 5 (`institution-soverain3`). Both records are kept,
+   both are tagged `^collision`, and neither name was changed.
+2. The octans trilogy's day-4 ("experimental") slot is given a name,
+   "nested", but Sarthak also mentioned "shore" as a possible alternative
+   for the same slot. The record keeps "nested" as `title` with `status:
+   draft-title` and both names in `notes`, tagged `^ambiguous`.
+
+^inconsistency ^never-silently-fixed>}

@@ -1,0 +1,12 @@
+FROM docker.io/oven/bun:1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+USER 65532:65532
+WORKDIR /scratch
+
+# Provisioning must resolve and record the resulting image digest. The floating
+# base tag is never accepted by verify-project.sh as an activation input;
+# SOVERAIN_VERIFY_IMAGE must name the locally built digest.

@@ -1,0 +1,77 @@
+#!renown/1.1
+# Track D closing note — rulings out of drafts; the default in the question
+
+{<record: track-report
+schema: soverain/track-report@1
+track: d
+plan: plans/PLAN_portrait-one-shot_20260902.rn
+owns: fleet/src/rulings-from-drafts.ts | fleet/src/questions-lint.ts | fleet/test/rulings-from-drafts.test.ts | fleet/test/questions-lint.test.ts | design-questions/candidates/** | design-questions/build-viewer.ts | design-questions/build-viewer.test.ts | design-questions/viewer.html | design-questions/README-candidates.rn | fleet/reports/one-shot/d.rn
+^track-report ^track-d>}
+
+## 1 — Files
+
+{<`fleet/src/rulings-from-drafts.ts` (new, ~650 lines): `fleet rulings-from-drafts <draft…> [--questions design-questions] [--threshold 0.35] [--top 3] [--write] [--json] [--help]`, dispatched from `fleet/src/cli.ts`'s already-wired `ONE_SHOT_VERBS` table (confirmed unedited — see §4). Exports its pure functions (`parseQuestionRecord`, `splitSentences`, `tokenize`, `buildIdf`, `cosine`, `focusedCosine`, `matchScore`, …) for direct unit testing, not just through `run`. ^fact>}
+
+{<`fleet/src/questions-lint.ts` (new, ~290 lines): `fleet questions-lint [--questions design-questions] [--json] [--help]` — the "defaults in effect" table. ^fact>}
+
+{<`fleet/test/rulings-from-drafts.test.ts` (new, 20 cases) and `fleet/test/questions-lint.test.ts` (new, 12 cases): hermetic, `mkdtempSync` scratch dirs; the git-history cases build real scratch repositories and pass `env` explicitly to `spawnSync` (never `execFileSync`, which the repo-wide `test-preload.ts` does not wrap — see its own comment: it wraps `spawn`/`spawnSync` only) so the hermetic-env stripping actually applies. ^fact>}
+
+{<`design-questions/build-viewer.ts` (new, ~650 lines) and `design-questions/build-viewer.test.ts` (new, 11 cases): `bun run design-questions/build-viewer.ts` regenerates `viewer.html` from the current `design-questions/*.rn` and `design-questions/candidates/*.rn` files. `design-questions/viewer.html` is regenerated (24 records, 5 candidate files, real run in §3). `design-questions/README-candidates.rn` (new) documents the `soverain/candidate-answer@1` shape and passes `renown check --profile markdown`. `design-questions/candidates/*.rn` — 5 files, 7 records total, all pass `renown check --profile markdown`. ^fact>}
+
+## 2 — Tests
+
+{<`bun test fleet/test/rulings-from-drafts.test.ts fleet/test/questions-lint.test.ts design-questions/build-viewer.test.ts` — 43 pass, 0 fail, 124 `expect()` calls, ~0.27s. `bunx tsc -p fleet --pretty false` reports zero errors, in this track's files and every other file the command covers (`fleet/src/**`, `fleet/test/**` — a clean run today, unlike Track A's report of the same command). `design-questions/build-viewer.ts`/`.test.ts` sit outside `fleet/`'s tsconfig `include`, so that command does not cover them; a standalone `tsc --noEmit --strict` pass against the same compiler options as `tsconfig.base.json` reports zero errors on both files too. ^fact>}
+
+## 3 — Real-run findings
+
+### 3.1 — `fleet rulings-from-drafts READMEv2.md --write`
+
+{<7 candidates filed across 5 records, 0 skipped as malformed, exit 0. Every filed `.rn` passes `renown check --profile markdown`; re-running the identical command a second time reported "0 written, 7 already on file" (idempotent, byte-identical files — confirmed by direct comparison). ^fact>}
+
+| qid | draft:line | relation | score |
+| --- | --- | --- | --- |
+| w3-memore-representation | READMEv2.md:19 | corroborates | 0.36 |
+| w3-memore-representation | READMEv2.md:751 | corroborates | 0.38 |
+| w3-memore-representation | READMEv2.md:792 | corroborates | 0.35 |
+| w4-renown-dependency-promise-scope | READMEv2.md:17 | corroborates | 0.41 |
+| w2-vscode-save-history-location | READMEv2.md:347 | answers | 0.46 |
+| s1-svrn-is-the-sva-folder | READMEv2.md:40 | corroborates | 0.35 |
+| s5-svrn-physical-acts | READMEv2.md:40 | answers | 0.37 |
+
+{<Score distribution (7 candidates): min 0.35, max 0.46, mean 0.38, median 0.37 — all within 0.11 of the default threshold, which is the expected shape for a threshold picked to admit real matches without flooding (§4 explains why the threshold needed a different similarity measure under it, not a different number, to admit the acceptance case at all). ^fact>}
+
+{<The acceptance case: line 19's sentence — 'Memore "memoir" objects are implemented as renown files; the underlying memory or memories are treated as a single sequence, the "mem" or list of "mems", and the first order modifying rags or sequences constititute the moir.' — is filed against `w3-memore-representation` at `relation: corroborates`, because that record's `status` is `answered` on this branch (its `answer:` line changed mid-session, from someone else's concurrent edit to this same file — see §4 — but its `status` did not, so the classification is unaffected and was verified against both versions). The line number is 19, not 23 as the assigning message estimated; the plan text itself (`§71`) names no line number, only the quoted substring, which is the actual acceptance criterion and is met exactly. ^fact>}
+
+{<The five other candidates are plausible on inspection, not just above-threshold: w4's hit is README's own "Renown produces the … markup language" sentence against a record about Renown's dependency scope; w2's hit ("Writ runs git under the hood, but never *your* git") against a record about where VS Code save history lives; s1 and s5 both hit the same sentence (Soverain init's "svrn" folder default) because both records are literally about the SVRN extension's identity and physical setup. No candidate reads as a false positive. ^judgment ^confidence[0.85]>}
+
+### 3.2 — `fleet questions-lint`
+
+{<Real run, real `design-questions/`: 3 `kind: question` records with `status: open` (w2, w5, w6), 0 violations, exit 0. All three dates resolved via git (`git log --diff-filter=A`), not the `phase:` fallback — all three happen to have been added in the same commit, 2026-08-29. ^fact>}
+
+| record | in effect since | default |
+| --- | --- | --- |
+| w2-vscode-save-history-location | 2026-08-29 (git) | Git commits stay — the extension's save-commits change is excluded from any merge |
+| w5-writ-brief-rulings-ratification | 2026-08-29 (git) | Only the proposal — the two ADRs stay uncommitted with Status Proposed |
+| w6-writ-and-memore-public-names | 2026-08-29 (git) | Nothing publishes and both packages stay private with their internal names |
+
+{<Every `kind: physical-ask`/`sign-off` record with `recommendation: none` (w9, s5, c3's siblings) is correctly out of scope — ADR-0041's three-way reading, and the "not `none`" rule, are `kind: question`-only per FORMAT.rn's own amendment text; widening the check would flag legitimate physical-asks as violations for a rule never written to cover them. Confirmed by fixture in `fleet/test/questions-lint.test.ts`. ^fact>}
+
+### 3.3 — A real bug found and fixed in the inherited viewer, not just extended
+
+{<The hand-authored `viewer.html` this track was told to keep the parser of contained a real defect: `parseRecord`'s regex required a record to close with the bare literal `^design-question>}`, but real records legitimately close with more — `w4-renown-dependency-promise-scope.rn` ends `^design-question ^answered ^narrow-reading ^relayed-verbatim>}`. Before the fix, `w4`'s bytes were embedded (present in the page's source, satisfying a naive "every record embedded" check) but its card never rendered — 23 of 24 records shown, silently, with no error anywhere. Verified in a real browser both before (23 cards, `w4` absent, confirmed by DOM query) and after (24 cards, `w4` present, zero console errors) the fix; `design-questions/build-viewer.test.ts` carries a regression test that extracts and directly invokes the built page's own `parseRecord` against a decorated-close fixture. `RECORD_RE` in this track's own build-time parsers already used the permissive form; only the copied CLIENT script had the bug. ^fact ^finding>}
+
+## 4 — DISTANCE
+
+{<departs from the brief: three points, each forced and each disclosed at the point it happens, not discovered by an outsider later. (1) The match score is `sqrt(cosine * focusedCosine)`, not bare TF-IDF cosine — measured against the real 23-record, 239-sentence corpus, bare cosine tops out at 0.31 for the best genuine `w3` match and never clears the plan's own default `--threshold 0.35` anywhere in `READMEv2.md`, which fails the plan's own acceptance line; `focusedCosine` alone (normalize the sentence side by its overlap-restricted norm, so a sentence's own unrelated vocabulary is not held against it) over-corrects (73 of 5497 pairs clear 0.35, several on one incidental shared word). The geometric mean of both — still built entirely from the same TF-IDF vectors and the same union-corpus idf — clears the acceptance case (0.36) while keeping the flagged set small (7) and, by inspection (§3.1), free of false positives; the reasoning and the measured numbers are in `matchScore`'s own header comment, load-bearing-tagged. (2) The spec's sketch writes the bears-on rag as `^bears-on(<qid>)`; `@soverain/renown-core`'s modifier grammar is scalar/interval/set decimals only, with no named-modifier form — confirmed by reading `types.ts` before writing a single candidate record, not discovered by a failing `renown check` afterward — so `^bears-on` ships bare and the qid lives on the `question:` line the schema already specifies. (3) `questions-lint` gained an undocumented `--questions <dir>` flag (the brief's usage line shows only `[--json]`) for the same reason Track A's report names for its own `--repo`: `run(argv)` has no other channel for a hermetic test to hand it a fixture directory instead of the real one. Everything else — the five-field TF-IDF corpus, the exact candidate-answer schema, append-only-deduplicated-on-draft+line, the relation rule, the defaults table, the Artifact constraints — is the letter of the brief. ^judgment ^confidence[0.85]>}
+
+{<record: track-report-close
+schema: soverain/track-report@1
+track: d
+status: done
+tests: 43 pass, 0 fail
+real-runs: rulings-from-drafts over READMEv2.md (7 candidates filed, w3 acceptance case confirmed at relation corroborates), questions-lint (3 open questions, 0 violations), build-viewer (24 records + 5 candidate files embedded, one inherited rendering defect found and fixed)
+^track-report ^close>}
+
+## Landed-tree note, 2026-09-02 (appended by the orchestrator after the Fable gate)
+
+{<The `quote:` field of a candidate folds the draft's hard line breaks into single spaces — disclosed in the module header — so a candidate whose sentence wraps across two lines of the draft (the w3 candidate from READMEv2.md:792 spans 792–793) is not a raw byte substring of the file; every word's bytes are unchanged and an unwrapped substring check finds it. Say "folded", not "exact", when reading that field. ^fact ^gate-correction ^folded-quote>}

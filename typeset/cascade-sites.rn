@@ -1,0 +1,70 @@
+#!renown/1.1
+# Cascade sites — the first cascade law
+
+{<This is the first `soverain/cascade-rule@1` record `fleet cascade` reads for
+real (plan Track I, ADR-0047): a checkpoint on `sarthak.one` obliges a
+checkpoint on every one of its six persona sites, because — in his own words,
+quoted byte for byte below — a push to `sarthak.one` must propagate even when
+a given persona site's own content did not change, since the propagation
+itself is what the build process needs. ^context ^fact>}
+
+{<record: cascade-rule
+schema: soverain/cascade-rule@1
+from: sarthak.one
+to: persona-1 | persona-2 | persona-3 | persona-4 | persona-5 | persona-6
+reason: it could also be built into writ that checkpoints on sarthak.one itself require new checkpoints on the other 6 sites, and even if no changes are found, they must be pushed again because that affects the build process
+^cascade-rule>}
+
+## Naming: `persona-1` … `persona-6`, and why
+
+{<`prompts/2026-08-29-1300-persona-sites-as-writ-use-case.md` — the prompt the
+`reason:` line above is quoted from, byte for byte — never names the six
+persona sites. It says "6 persona sites", "the other 6 sites", and "the other
+persona websites" throughout, and nowhere gives any of the six its own name.
+The one phrase that reads name-shaped, "the site that is poetry only", is a
+HYPOTHETICAL used to illustrate a future content-policy change ("also wants to
+add narratives"), not a proper name assigned to one of the six — the prompt
+never says WHICH site, if any, is the poetry one. Per Track I's own
+instruction ("name the persona sites only if he names them there, else
+persona-1…persona-6 and say so"), this record therefore uses the placeholders
+`persona-1` through `persona-6` in file order, and this paragraph is the
+required saying-so. Renaming a placeholder to a real site once he assigns one
+is a one-line edit to the `to:` field above, nothing structural. ^decision
+^naming ^verbatim>}
+
+## Reading it with `fleet cascade`
+
+{<A checkpoint on `sarthak.one` — the moment his own writing repository is
+committed — is the trigger; the six persona sites are the transitive closure
+`fleet cascade` computes from this one record, cycle-safe by construction
+(see `fleet/src/cascade.ts`'s header). Nothing here runs a build or a push:
+the verb's entire contract is to say WHICH desks now owe a checkpoint,
+leaving the checkpoint itself — `writ keep <desk>` — to whichever agent or
+process owns that desk. ^fact ^scope>}
+
+```
+$ bun run fleet/src/cli.ts cascade --rules typeset/cascade-sites.rn --checkpoint sarthak.one --emit
+checkpoint: sarthak.one
+rules considered: 1
+obliges (6): persona-1, persona-2, persona-3, persona-4, persona-5, persona-6
+writ keep persona-1
+writ keep persona-2
+writ keep persona-3
+writ keep persona-4
+writ keep persona-5
+writ keep persona-6
+```
+
+{<This output is byte-identical on every run — cascade reads only the bytes
+of `--rules` and the `--checkpoint` argument, never git, the clock, or the
+filesystem beyond that one file (`fleet/src/cascade.ts`'s `^contract
+^byte-identical`). ^fact ^byte-identical>}
+
+## When a persona site gets its own name
+
+{<If Sarthak later names the six — or adds a seventh, or retires one — this
+record is the one place that changes: a new `{<record: cascade-rule ...>}`
+does not replace this one, it can join it (Track I's cascade verb reads every
+cascade-rule record in a file, and `obligationsFor` unions them). Nothing
+downstream of `fleet cascade` needs to change shape when a placeholder becomes
+a real name; only the `to:` line does. ^judgment ^confidence[0.8] ^extension>}

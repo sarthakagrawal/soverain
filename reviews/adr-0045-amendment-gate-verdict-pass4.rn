@@ -1,0 +1,945 @@
+Verdict: proceed-with-changes
+
+# ADR-0045 five times amended — the design gate, fourth pass: amendment audit, T1–T22 re-run, the fifth-generation question answered, and the ADR-0044 §2 verdict
+
+## Status
+
+{<record: design-review-verdict
+schema: soverain/design-review-verdict@1
+subject: adr/0045-writ-micro-commits-over-git.rn AS FIVE TIMES AMENDED (2026-08-29,
+  fifth amendment round), read together with writ-git-native-redesign.rn as the base
+  design it amends, supersedes in two named clauses, and leans on — the base design
+  itself carrying this round's strike-at-source edits
+subject-provenance: UNCOMMITTED WORKING-TREE TEXT, unlike all three prior passes,
+  which each graded committed text. Read from the worktree on branch
+  writ/native-oneshot, HEAD @ 82c1594, where exactly two files are modified: the ADR
+  (last committed at ee20e74; the uncommitted diff IS the fifth round) and the base
+  design (one paragraph, the strike-at-source notes). The reason the amendment sits
+  uncommitted is recorded in the commission and is not a governance evasion:
+  subagent/hooks/check-adr.ts enforces append-only ADRs, which structurally forbids
+  the in-place amendment ADR-0044 §2 requires; earlier rounds landed via a recorded
+  --no-verify bypass, and this session's permission layer denies both that bypass and
+  any edit to the hook. Grading text is not landing text; the landing disposition is
+  the owner's. One stray untracked file (subagent/test/check-adr-amendable.test.ts)
+  is present in the worktree and is not part of the subject. One unrelated file
+  (plans/HANDOFF_writ-native_20260829.rn) became modified DURING this review —
+  clean in the start-of-review status, modified in the end-of-review status — by
+  whatever concurrent process shares this worktree; it is not on the reading list
+  and not part of the subject, and the end-of-review digest check proves the
+  subject files themselves did not move
+integrity: the commissioned frozen copy at
+  scratchpad/adr-0045-round5-frozen.rn was digest-verified TWICE, at the start and at
+  the end of this review, and both times the frozen copy and the graded worktree file
+  returned the same sha256
+  1e7e94c94815d15b7771bc5105713bff62e3bbf60827f71d0922653f966abdaa (1628 lines) —
+  the text did not move under this review. The base design as read hashes to the
+  commissioned sha256
+  5cc954fd0fab816c2386bd8539c4aa30f5d5fc77dfb2763a6f139efa5f010b95. The fifth round's
+  exact content was additionally read as a diff (`git diff HEAD` over the two files),
+  so every claim below about what round five did or did not edit is checked against
+  the diff itself, not against the changelog's account of it
+seat: the independent Fable design reviewer of ADR-0044 §2, FOURTH PASS — this seat
+  did not author the subject; the Opus 5 orchestrator did. No confidence of the
+  author's was treated as evidence, no PASS of any prior pass was inherited, and the
+  author's own "no new machinery" claim was tested against the diff rather than
+  accepted
+method: paper execution of vcs-design-logic-tests.rn Part II per its own procedure —
+  model from the candidate's vocabulary, trace walked by hand, the determining
+  sentence quoted at each step, UNSPECIFIED recorded with the step where no sentence
+  determines (including where two sentences determine it OPPOSITELY, which is no
+  determination); the suite's own alphabets used (E e1–e12, X's eighteen shapes, the
+  four attacks, the six operations), never the candidate's. Repository facts
+  re-verified in THIS worktree for this verdict: `git rev-parse --show-object-format`
+  → `sha1`; README.md:385 carries the broker sentence verbatim; `superviseAgent` at
+  packages/harkness-run/src/spawn.ts:330; `AuditKind` includes "spawn" at
+  packages/harkness-core/src/audit.ts:32; `SqliteAuditStore` at
+  packages/harkness-run/src/cli.ts:54; the ruled sentences verbatim at
+  prompts/2026-08-28-1520-…md:12 and prompts/2026-08-28-1930-…md:25; w1 reads
+  `status: answered`; BC1/BC2 at the build-contract verdict's :32/:64;
+  adr/0043-model-policy-v6-two-venues.rn:36 and
+  plans/PLAN_fleet-under-the-wall_20260828.rn:87 carry the w1 ruling;
+  plans/PLAN_writ-native-oneshot_20260829.rn exists;
+  writ-redesign-gate-review.rn:35/:63/:81/:83/:85/:87/:93/:97/:101/:105/:128/:134
+  carry exactly the findings attributed to them; the three prior gate verdicts' own
+  result lines carry exactly the vectors the changelog cites (pass 1: F=2 (T1, T4),
+  U=3 (T3, T7, T9), PASS=17, five amendments; pass 2: F=1 (T22), U=5 (T1, T3, T7,
+  T9, T16), PASS=16; pass 3: F=2 (T4, T16), U=3 (T7, T9, T11), PASS=17). No code
+  run, nothing implemented, no state-changing git command anywhere, no file but this
+  one written
+date: 2026-08-29
+result: F = 0, U = 3 (T7, T9, T11), PASS = 19. The commissioned bar (U = 0, F = 0)
+  is NOT met and is not manufactured here. F = 0 for the first time in four runs; no
+  cell in the disqualifying subset {T1, T3, T6, T12, T17, T18} is anything but PASS;
+  T4 and T16, the third pass's FAILs, are closed and STAYED closed. The three open
+  cells are the SAME three cells the third pass left open, each strictly narrowed to
+  single-sentence grain. Every finding carries a stated withdrawal — three
+  amendments (P4-A1 … P4-A3, end of file) plus one advisory bundle (P4-A4)
+verdict: proceed-with-changes — amend and re-run this gate a fifth time;
+  implementation may not begin on this vector, and the ADR may not move from
+  Proposed to Accepted on it
+^verdict ^adr-0045 ^amendment-gate ^pass4 ^scorecard>}
+
+{<Said plainly: the fifth round is the arc's first round that mints nothing — the
+diff confirms the changelog's claim exactly: no structure, no step, no object class,
+no ref — and it is also the first round after which the FAIL count is zero. Three of
+the third pass's five amendments are MET outright (P3-A3, P3-A4, P3-A5: the lock
+discipline honestly split with its operator residue accepted in words, the event
+directory removed rather than reconciled, the checkpoint-mint row priced at two
+commits), and P3-A6's six items are five taken and one moot. What remains open is a
+remainder, not a generation: P3-A1 and P3-A2 are each PARTIALLY MET — one demanded
+consequence of each was never written — and the quantifier sweep P3-A6 prescribed
+was run too narrowly. The sweep found four real stale sentences and missed three
+others of the same class, all standing in or beside the fourth round's own edits:
+§B.9's untouched general law still promises that a stale lock "is BROKEN by the next
+writer" and that "No crash leaves a store a human must hand-clean", both falsified
+by the same round's never-auto-break split two paragraphs below; §B.5's k4b-crash
+paragraph asserts "the abandoned objects are unreferenced" of objects the design's
+own fast-forward-ancestry and k7-seal sentences make permanently referenced; and
+§B.10's rewritten recovery law concludes "re-running THE SAME REQUEST after a crash
+… completes" from four per-motion properties one of which — k6's mismatch-never-
+retried — forbids exactly that completion for every crash window after k6. The three
+UNSPECIFIED cells are those three families plus the one field P3-A1 left unpinned
+(the checkpoint commit's parent, without which the message-writing's first field is
+not computable where §B.3 says it is filled). Nothing here touches the thirteen
+decisions, nothing re-opens a storage-model choice, and nothing touches the
+direction w1 option D ratified. The convergence is real: the vector moved F=2,U=3 →
+F=0,U=3, the three open cells are unchanged in identity and narrowed in content for
+the second consecutive pass, and every withdrawal below is a bounded sentence
+family. ^summary ^direction-holds ^remainder-not-generation>}
+
+---
+
+# (1) The amendment audit — P3-A1 through P3-A6
+
+## P3-A1 — the commit-metadata rule — PARTIALLY MET: the rule and one consequence delivered, the other consequence untaken
+
+{<The third pass's withdrawal sentence: "state the metadata rule for the
+library-native commit classes. One sentence family: the bytes k5 writes into the
+checkpoint commit's author, committer, timestamp, and message fields, and the bytes
+s4 and k4b write into an anchor commit's same fields, each pinned to a deterministic
+source … State the two consequences the rule discharges: the checkpoint oid becomes
+computable at k4b (tree from k2, parent from k6's expected value, metadata per this
+rule), which is what lets the message-writing's first field be filled where it is
+minted; and §B.0's message-writing row plus §B.5's 'nowhere else' are amended to
+match the chosen rule — if the header carries the facts, the row's third column
+names the header as a derived holder minted from the message-writing at k5, and
+'nowhere else' becomes 'nowhere else authoritative'." ^p3-a1 ^withdrawal-quoted>}
+
+{<THE RULE IS DELIVERED, per class, with a closure sentence. §B.5's new
+commit-fields law: "ANCHOR COMMITS (s4) and the k4b anchor: author and committer are
+the pinned constant `Writ <writ@soverain.invalid>`, both timestamps are
+`1700000000 +0000`, and the message is the fixed string `writ-anchor` followed by a
+newline"; "CHECKPOINT COMMITS (k5): author and committer identity, and both
+timestamps, come from the checkpoint's MESSAGE-WRITING; the message is that
+writing's raw message bytes verbatim. Nothing is read from the environment"; "The
+desk and tracking WRAPPER COMMITS follow the anchor rule"; "No other commit class
+exists. If one is added, this enumeration is amended before it is written, not
+after." CONSEQUENCE (b) IS DELIVERED — by the FIFTH round, as its sweep finding
+(iv): §B.0's row now reads "the checkpoint commit's own header, minted FROM this
+writing at k5 (§B.5) and rebuilt by re-reading it; the message-writing wins any
+disagreement", and §B.5 reads "All three metadata facts live HERE and NOWHERE ELSE
+AUTHORITATIVE … A derived holder is not a second authority: if the two ever disagree
+the message-writing wins, because it is what the header was minted from."
+^p3-a1 ^delivered>}
+
+{<CONSEQUENCE (a) IS NOT DELIVERED, and it is the exact untaken half. No sentence in
+the five-times-amended text states that the checkpoint oid is computable at k4b, and
+— the load-bearing input — NO SENTENCE ANYWHERE PINS THE CHECKPOINT COMMIT'S PARENT.
+Verified by sweep: "computable" occurs in the ADR only in decision 3's delta-closure
+clauses; "parent from" occurs nowhere; §B.10 says only "k5 write the checkpoint
+commit". The parent is an identity-bearing byte of a real git commit with at least
+three non-equivalent candidates the design itself keeps distinct — the lineage ref's
+value as read at k1, the lineage value the request's k6 CAS expects, and the base
+checkpoint oid the sealing chain hangs from, which differ exactly when the lineage
+advanced past the chain's base, a state decision 5 explicitly contemplates ("chains
+simply run longer"). Without the parent, the message-writing's first field — "the
+checkpoint oid it describes", established per §B.3 "at k4b, before k5" — is not
+computable where the design says it is filled. The fifth round's changelog itself
+reads P3-A1 as having ONE untaken half ("(iv) THE LARGEST, and an untaken half of
+P3-A1") and takes consequence (b) only; consequence (a) remains untaken and
+unnoticed. PARTIALLY MET; the residue is T7's UNSPECIFIED below, withdrawn by P4-A1.
+^p3-a1 ^partially-met ^parent-unpinned>}
+
+## P3-A2 — the instant across a process death — PARTIALLY MET: the honest weakening taken, the checkpoint-path residue stated falsely
+
+{<The third pass's withdrawal sentence: "make the instant-capture rule realizable
+across a process death, in either direction. EITHER name where a post-crash re-run
+reads the verbatim instant … OR weaken the claim honestly: byte-identical re-minting
+holds for retries within one attempt; a post-crash re-run is a fresh operation with
+a fresh instant; and state the two residues that follow — on the save path, the
+crashed attempt's blobs are unreferenced and collected; on the checkpoint path, a
+crash after k4b seals the crashed attempt's writings into the parent-anchor chain,
+and a reader selects auxiliary writings by the oid they name, so a writing naming a
+never-minted checkpoint is inert. Align §B.5's 'crashed … re-run … byte-identical'
+sentence and §B.10's recovery paragraph with whichever direction is chosen."
+^p3-a2 ^withdrawal-quoted>}
+
+{<THE DIRECTION IS CHOSEN AND CARRIED WELL. Round four names the mechanism — "The
+instant is NOT stored for later lookup and is not read from any structure: IT IS A
+FIELD OF THE OPERATION REQUEST, supplied by the caller" — and round five's sweep
+findings (i) and (ii) align both standing sentences with it: §B.5 now reads "REUSED
+VERBATIM on every retry of THE SAME REQUEST … WHICH IS PER-REQUEST IDEMPOTENCE AND
+NOT PER-EVENT IDEMPOTENCE", and §B.10 reads "recovery is RE-RUNNING THE OPERATION,
+it is idempotent PER REQUEST in the sense §B.5 states exactly". The save-path
+residue is stated and TRUE: a crash before s5 leaves objects no ref names, "the
+earlier attempt's objects are unreferenced, and git's own collector is their stated
+collector." ^p3-a2 ^delivered>}
+
+{<THE CHECKPOINT-PATH RESIDUE IS STATED, AND IT IS FALSE — falsified by three of the
+design's own sentences. The text: "The one case worth naming: a crash between k4b
+and k5 leaves a k4b anchor commit that the pending ref may already point at; the
+next checkpoint attempt starts from that ref, mints its own k4b, and the abandoned
+objects are unreferenced from the moment its successor fast-forwards past them.
+Nothing needs cleaning by hand." Walk it with the design's own sentences: the
+successor k4b anchor's parent is "THE PENDING REF'S PRIOR TIP" — the crashed anchor
+— and its motion "either is a no-op or descends from the crashed attempt's"
+(§B.10); descent means ancestry, so fast-forwarding PAST the crashed anchor makes it
+a permanent ANCESTOR, not an orphan; the crashed anchor's tree "names the
+checkpoint-time objects — the correction delta, its process-writing, the
+message-writing" (§B.10); and k7 writes the sealed ref "thereby sealing the whole
+parent chain the anchor reaches" (§B.10). Therefore a new-request re-run — the case
+the paragraph exists for — seals the crashed attempt's message-writing permanently
+into the chain, exactly as the third pass found, and the sentence that was supposed
+to state that residue asserts its opposite. The demanded disambiguation sentence
+("a reader selects auxiliary writings by the oid they name, so a writing naming a
+never-minted checkpoint is inert") appears nowhere. Only the crashed attempt's k2
+content blobs and trees are truly unreferenced. PARTIALLY MET; the residue is one
+half of T11's UNSPECIFIED below, withdrawn by P4-A2(b). ^p3-a2 ^partially-met
+^false-unreferenced-claim>}
+
+## P3-A3 — the lock protocol — MET on its letter
+
+{<The third pass's withdrawal sentence: "make the lock protocol walkable and the
+break window honest. State the file dance so token and value never contend for one
+file — e.g., … — and then EITHER exhibit the mechanism that makes the
+[revalidate-OK → break-and-complete → stale rename] interleaving impossible, OR
+state it as an accepted residue in words … Either disposition satisfies the cell;
+silence does not." ^p3-a3 ^withdrawal-quoted>}
+
+{<Round four took a third path the clause's own "or an equivalent" spirit admits,
+and it is the strongest of the three: the holder token is WITHDRAWN entirely, so
+token and value never contend because no token exists, and the break question is
+split by an invariant the design already carries. "(a) ON A PER-CHAIN PENDING REF
+(`refs/writ/pending/*`), there is exactly ONE writer by construction (R5 statement
+2). A lock found there whose holder process is gone can only be this session's own
+abandoned attempt, so breaking it is safe and is done automatically — there is no
+second writer to race." "(b) ON THE SHARED LINEAGE REF (`refs/writ/heads/*`), a
+stale lock is NEVER broken automatically. It is SURFACED … This is the accepted,
+bounded residue, named rather than argued away: an operator must act, and in
+exchange no concurrent advance can ever be silently lost." The lost-update
+interleaving the third pass could not close now has no instance: on pending refs
+there is no second writer, and on the lineage ref there is no automatic break to
+race a live holder. The interleaving is made impossible on one ref class and the
+residue accepted in words on the other — both disjuncts, each on the ref where it
+belongs. The staleness bound is explicitly delegated ("an operational parameter the
+build contract owns; a lock whose holder process is demonstrably gone is stale
+immediately"), which P2-A3 already sanctioned. MET. The two standing §B.9 sentences
+the split falsifies, and the unserved "holder's recorded process" referent inside
+(b) itself, are charged where they belong — to the SWEEP (P3-A6 below) and to T9 —
+not to this clause, which did what it was asked. ^p3-a3 ^met ^split-by-invariant>}
+
+## P3-A4 — the operational events — MET
+
+{<The third pass's withdrawal sentence (recommended option): "route both event kinds
+to the supervising side's existing audit channel — harkness-run's `SqliteAuditStore`
+… — so the events are not writ-stored facts, the event directory is deleted from the
+design, and §B.0's row is rewritten to name the external channel; T1 stays
+discharged because the facts keep a named home, and T16 no longer sees a
+writ-authoritative fact … and in all cases fix §B.12's O2 sentence."
+^p3-a4 ^withdrawal-quoted>}
+
+{<Taken exactly as recommended, with the removal owned in place. §B.0: "OPERATIONAL
+EVENTS ARE NOT AUTHORITATIVE FOR ANYTHING, and that is why they have no row above …
+The row is WITHDRAWN and the weaker, true statement takes its place: these events
+are written to whatever operational channel the enclosing layer already owns —
+harkness-run's existing `SqliteAuditStore` where writ is running under harkness, and
+writ's own stderr otherwise — and NO DECISION IN THIS DESIGN READS THEM." §B.12's O2
+now holds: "every authoritative fact survives, because no authoritative fact lives
+there (§B.2)" — TRUE of the current design, where only derived indexes live under
+`$SOVERAIN_HOME`. The fact-class row is honest ("no — they are not writ objects and
+not authoritative for anything (§B.0) | no | no"), and round five struck the loss
+list's stale directory entry. The facts keep a named home, T1 stays discharged, T16
+no longer sees a writ-authoritative fact. MET. ^p3-a4 ^met ^structure-removed>}
+
+## P3-A5 — the checkpoint-mint row — MET
+
+{<The third pass's withdrawal sentence: "reprice §B.4's checkpoint-mint row with
+k4b's own terms — a second commit, its tree, and the checkpoint-time blobs … —
+matching the costs §B.3's rows already state. One row, no structural change." The
+row now reads "O(paths changed × d) trees + TWO commits (the k4b anchor and the k5
+checkpoint) + the k4b tree and its blobs, PLUS the mandatory k3 replay-and-compare",
+with the non-optionality of both priced terms owned in the why-column ("decision 13
+makes the replay non-optional, and k4b makes the second commit non-optional; pricing
+either away would price a step the design forbids skipping"). Matches §B.3's rows.
+MET. ^p3-a5 ^met>}
+
+## P3-A6 — the advisory bundle and the sweep — five items MET, one moot, the SWEEP PARTIALLY MET
+
+{<Item by item. (1) k7's target and k4b's parent: DELIVERED — "FINAL ANCHOR COMMIT
+WHOSE PARENT IS THE PENDING REF'S PRIOR TIP" and "k7 write
+`refs/writ/chains/<checkpoint-oid>` WITH THE PENDING REF'S TIP AS ITS VALUE — which
+is k4b's anchor, because k4b is the last step that moves that ref", with the reason
+owned ("a step whose target a reviewer must derive is a step the next amendment can
+silently move"). MET. (2) The event directory's placement and field enumeration:
+MOOT — P3-A4 removed the structure, and the diff confirms round five removed its
+last live referent; the changelog says so. MET by mootness. (3) The "every step
+before its ref update" reword: DELIVERED — the recovery law is stated per motion for
+the four ref motions. MET as an edit; what the rewritten paragraph then concludes is
+charged at T11. (4) The base design's second superseded clause: DELIVERED at BOTH
+sites — §B.3 quotes, negates and narrows "a checkpoint (§4) makes the anchor
+redundant for everything it now covers", and the base design's §2 now carries both
+strikes in its own text. MET, with two advisory residues: the new §B.3 sentence "the
+anchor becomes disposable at k8's retirement" uses the ADR's own defined object
+class loosely (see the bundle), and the claim "both citations here still resolve
+verbatim at the source" is one token false for the first quote — the ADR quotes "its
+commit-parent history is never read and may be collapsed at will" and the source's
+strike note now reads "the anchor's" for "its" (grep: the eleven-word span with
+"its" resolves zero times, the ten-word core once); the changelog's own re-quote of
+the second clause also drops "(§4)" without an ellipsis. (5) A4/A5 named in the
+changelog: DELIVERED — "NAMED HERE AS THE GATE'S OWN A4 AND A5 … so all five of its
+amendments A1–A5 are accounted for in this entry and none is carried by the contract
+citation alone." MET. ^p3-a6 ^items>}
+
+{<THE SWEEP — the bundle's last item and the arc's procedural lesson — was RUN and
+was run TOO NARROWLY. Its prescription: "run the quantifier sweep — every standing
+sentence quantifying over 'every fact', 'every object class', 'byte-identical', or a
+counted object total, re-read against whatever the fourth amendment touches." The
+four findings it reports are real; every one checks out against the diff. But the
+fourth amendment TOUCHED §B.9 (P3-A3's split is round four's own edit), and §B.9's
+standing second paragraph — which quantifies over every lock ("A lock whose holder
+process is gone, or whose mtime is older than a stated bound, is BROKEN by the next
+writer") and over every crash ("No crash leaves a store a human must hand-clean") —
+was not re-read against the split that falsifies both. Nor was round four's own new
+§B.5 paragraph re-read against round four's own new §B.10 sentences (the
+"unreferenced" claim against the descends-from and seals-the-whole-parent-chain
+sentences), nor the rewritten recovery conclusion ("completes") against the k6
+mismatch law quoted three lines above it — in the very paragraph round five itself
+rewrote. Three misses of exactly the class the sweep exists for, all inside or
+beside the swept rounds' own edits. PARTIALLY MET. The coverage rule the next sweep
+needs, stated once: sweep the SECTIONS an amendment lands in, not only the
+quantifiers its sentences range over. ^p3-a6 ^sweep ^partially-met
+^coverage-rule>}
+
+---
+
+# (2) The scorecard, re-run — T1 through T22
+
+{<Per the commission: nothing inherited. Every cell below was re-derived from the
+five-times-amended text; a prior pass's cell is cited only as contrast. Where text
+is unchanged since the third pass, the determining sentences were re-checked in
+place before the cell was written. ^method ^no-inheritance>}
+
+## T1 — sole-authority assignment — PASS
+
+{<F enumerates from §B.0's eighteen rows (the event row is gone, deliberately, with
+its facts routed outside writ's store). Every fact has exactly one authority, and
+the one |auth(f)| > 1 instance is now the table's own textbook case: the checkpoint
+metadata facts have the message-writing as sole authority and the k5 commit header
+as a DERIVED HOLDER "minted FROM this writing at k5 (§B.5) and rebuilt by re-reading
+it; the message-writing wins any disagreement" — a named winner and a stated rebuild,
+which is T1's PASS letter verbatim. §B.5 agrees ("NOWHERE ELSE AUTHORITATIVE … if
+the two ever disagree the message-writing wins"). The operational events are no
+longer stored facts ("these events are written to whatever operational channel the
+enclosing layer already owns … and NO DECISION IN THIS DESIGN READS THEM") — a named
+home, not an empty auth set. The chain/checkpoint tiebreak stands ("the CHECKPOINT
+WINS"). The lock-holder identity promised by §B.9(b)'s surfacing is NOT charged
+here: §B.9's own law makes a lock "never persistent state", so the holder is not a
+stored fact in F — the unserved "recorded" referent is charged once, at T9, where
+the trace stops on it. PASS. ^t1 ^pass>}
+
+## T2 — rebuild totality of derived structures — PASS
+
+{<"Four structures are derived" matches the four bullets; all four traces determined
+by the same quoted outcomes as the prior passes, re-checked in place: authority-only
+rebuild; dangling reference → "recorded as a chain BREAK at that point — the rebuild
+completes"; read-during-rebuild → "publishes it by a single atomic rename; readers
+hold the old directory open"; crash inside rebuild → "orphaned and removed on the
+next rebuild … idempotent and re-runnable with no marker to clear." The commit
+header, newly a derived HOLDER in §B.0, is rightly absent from §B.2's list: it is a
+projection inside an immutable object, not a rebuildable structure, and its
+"rebuild" is reading the authority instead — the same reading §B.0's row states. No
+trace ends in manual repair. PASS. ^t2 ^pass>}
+
+## T3 — anchoring against collection — PASS
+
+{<Every object class in §B.3's table carries anchor, establishment moment, cost, and
+clone carriage — including the two k4b rows and the resolution-writing row. The
+checkpoint-time window walks: k5's commit is unreferenced until k6, and the k5–k6
+window is covered by the same reading every pass has used for s2–s5 and k4–k4b —
+git's collector prunes unreachable objects only past its recorded grace (suite item
+A4), and a crashed window's objects are re-mintable or replaceable per §B.5/§B.10.
+The collapse hazard is closed in words, twice over: "an anchor's parent chain is
+LOAD-BEARING and is never collapsed while its chain is live or sealed; a collapse is
+permitted only by first minting a re-anchor whose tree names, accumulated,
+everything the collapsed span covered" — and the base design now carries the strike
+at source, so no reader of either document meets the old collapse-at-will clause
+unstruck. One advisory (not a finding): the new second-supersession sentence ends
+"the anchor becomes disposable at k8's retirement and not one step earlier, because
+k7's seal is what takes over the reachability the pending ref was holding" — read
+with the ADR's own vocabulary, "the anchor" is a sealed object class that the
+replacement rule forbids disposing; read with the sentence's own because-clause and
+the base design's parallel note ("the pending ref resets once the checkpoint lands,
+after the seal"), the subject is the pending ref's anchoring duty, which is
+consistent. The determining law is unambiguous and the gloss's own clause fixes the
+referent, so the cell stands; the reword is P4-A4's first item. PASS.
+^t3 ^pass ^disposable-wording-advisory>}
+
+## T4 — stated complexity for every core query — PASS (prior FAIL withdrawn)
+
+{<The third pass's FAIL is withdrawn by the exact row edit it prescribed: "checkpoint
+mint | O(paths changed × d) trees + TWO commits (the k4b anchor and the k5
+checkpoint) + the k4b tree and its blobs, PLUS the mandatory k3 replay-and-compare"
+— the two commits the sequence actually mints, priced with their non-optionality
+owned. Every other row re-derives from the structures the design provides: keep at
+"O(Σ bytes changed) + 3–5 objects + 1 ref update" (a save mints micro-commit blob,
+process-writing, optionally resolution-writing, one tree, one anchor commit — three
+to five); `now` from the working tree; `was` inside a chain at O(log c); desk
+first-evaluation from posting lists with its worst case named; the temporal row
+refusing to price what §Undecided says cannot be priced; the header's aggregate
+promise narrowed to match. No cost is a function of n or m except the one named
+exposure. PASS. ^t4 ^pass ^prior-fail-withdrawn>}
+
+## T5 — write-path cost independence — PASS
+
+{<The law re-checked in place: "one logical edit writes bytes proportional to the
+change, creates a bounded number of objects, reads no structure whose size grows
+with the corpus, takes no lock but the transient reference lock of §B.9 …, spawns NO
+SUBPROCESS (§B.10), and touches no structure shared with an unrelated writer class."
+The parenthetical "(which is broken rather than waited on when its holder is gone)"
+is consistent with the split: the save path's only ref is a pending ref, the class
+that IS auto-broken. k4b is on the checkpoint path. "There is no cumulative member
+list anywhere in this design" remains true of per-save anchor trees. PASS.
+^t5 ^pass>}
+
+## T6 — identity totality over the edit alphabet — PASS
+
+{<All twelve rows of the suite's E re-checked against §B.5's table: e1 captured
+stream, e2–e4 pinned fallback with raw bytes and raw paths, e5 whole-content insert,
+e6 the sever with its stated undecided consequence, e7 tombstone, e8 successor of
+the tombstone, e9 mode inside identity, e10 truncation hunk, e11 two chains and
+decision 8, e12 new delta id over an old content id, stated as intended. The
+designated parent is "THE AUTHOR'S CHOICE, not a function of the oids", recorded in
+the encoded bytes; the remainder pinned byte-ascending; no ei can mint two ids for
+one event under an unpinned algorithm, and the fallback totality bars the derived
+diff from identity "under any circumstance". PASS. ^t6 ^pass>}
+
+## T7 — cross-machine determinism, no ambient input — UNSPECIFIED (narrowed to one field: the checkpoint commit's parent)
+
+{<What the fourth round closed, verified: the commit header fields are pinned per
+class — anchors and wrapper commits to constants ("`Writ <writ@soverain.invalid>`,
+both timestamps … `1700000000 +0000` … `writ-anchor`"), checkpoint commits to the
+message-writing ("Nothing is read from the environment") — and the class list is
+closed ("No other commit class exists. If one is added, this enumeration is amended
+before it is written, not after"). Nothing ambient enters any object: the identity
+sets exclude the suite's whole ambient list, instants are deliberate record-class
+fields carried by the writings, and the instant is caller-supplied request data.
+The third pass's metadata charge is withdrawn. ^t7 ^holds>}
+
+{<Where the trace stops — one hashed byte range of one commit class. A checkpoint
+commit's hashed bytes are tree, PARENT(S), author, committer, timestamps, message;
+the design pins the tree ("k2 write blobs and trees for changed paths", minted from
+the working tree per decision 13), pins the header (§B.5), and says of the parent —
+nothing. "k5 write the checkpoint commit" is the whole sentence. The candidates are
+not equivalent: the lineage value read at k1, the value the request's k6 CAS
+expects, and the chain's own base checkpoint diverge exactly when the lineage
+advanced under an open chain, and each yields a different commit id and a different
+external history. The gap is load-bearing by the design's own sentences: the
+message-writing's first field is "the checkpoint oid it describes", established "at
+k4b, before k5" (§B.3) — computable at k4b only if every hashed byte is determined
+by then, and the parent is not. This is precisely P3-A1's consequence (a), demanded
+and untaken. T7's UNSPECIFIED clause fires on its letter — the identity-bearing
+byte determination is not enumerated for this class — and the step is recorded at
+k4b's field-1 fill (equivalently k5's parent write). Withdrawn by P4-A1.
+^t7 ^unspecified ^k5-parent>}
+
+## T8 — container identity, collision, and rebinding — PASS
+
+{<Unchanged text, re-checked in place: desk ids "minted from a random 128-bit nonce
+at creation, NEVER from its display name"; chain ids from "(base checkpoint oid,
+per-process nonce)"; rename keeps the id; the rewritten import case "DETECTED
+(`merge-base --is-ancestor` fails) and SURFACED as an explicit choice"; and the
+normative reset exit ("`writ reset <desk> <lineage> <target>` … with the old value
+recorded"). All four traces determined; no wedge without a stated exit. PASS.
+^t8 ^pass>}
+
+## T9 — two writers naming one predecessor — UNSPECIFIED (narrowed: the protocol walks; two standing sentences contradict its split, and one promised record has no minting sentence)
+
+{<What holds, and it is nearly the whole cell: the write sequence is decomposed;
+same-chain second writers are refused as governance errors with both values named;
+across chains both micro-commits exist and are anchored, "Neither writer's outcome
+is a bare boolean"; a losing advance is told "`expected X, found Y` —
+distinguishable from a transient failure"; the retry path states bound and backoff
+("at most 8 attempts, exponential backoff from 5 ms"); the staleness rule is
+explicitly delegated with an immediate case ("a lock whose holder process is
+demonstrably gone is stale immediately"); readers are out of the blast radius
+("READERS NEVER TAKE THE LOCK"); the third pass's token/value collision is
+DISSOLVED — no token exists — and its lost-update interleaving has NO REMAINING
+INSTANCE: on pending refs "there is no second writer to race", and on the lineage
+ref no automatic break exists to race a live holder, with the operator residue
+accepted in words. losing-writer objects "are already anchored on their own chain
+and are never orphaned". ^t9 ^holds>}
+
+{<Where the trace stops — the stale-lock-on-the-lineage-ref step, twice. FIRST, two
+^law sentences in §B.9 determine the step oppositely. The standing general law:
+"A lock whose holder process is gone, or whose mtime is older than a stated bound,
+is BROKEN by the next writer and the break is RECORDED as an event. No crash leaves
+a store a human must hand-clean." The split, two paragraphs below: "ON THE SHARED
+LINEAGE REF (`refs/writ/heads/*`), a stale lock is NEVER broken automatically. It is
+SURFACED … an operator must act." For [stale lock on `refs/writ/heads/*`; next
+writer arrives], one law says the writer breaks it and no human is needed; the
+other says no automatic break ever and a human must act. Two determining sentences
+with no stated winner is no determination — the general law is round-two text the
+fourth round's split falsified and the fifth round's sweep did not reach, the exact
+stale-quantifier shape this arc has convicted three times. SECOND, the split's own
+surfacing promise names a record nothing mints: "naming the holder's recorded
+process" — but the head law's protocol writes only "the expected old value verified
+UNDER the lock, the new value written, and a rename into place", the holder token
+that once carried identity was withdrawn by this same round's P3-A3, and no
+surviving sentence records a holder anywhere. An unserved referent, the second
+pass's own defect class, re-minted by the withdrawal that removed its server. T9's
+PASS clause — "for every interleaving the design states both writers' outcomes" —
+is unmet at exactly that step. UNSPECIFIED; steps recorded at the stale-lineage-lock
+encounter and at the surfacing; withdrawn by P4-A3. ^t9 ^unspecified
+^contradicting-laws ^unserved-holder-record>}
+
+## T10 — writer plus reader — PASS
+
+{<Re-checked in place: "git objects and refs are immutable once written, so a reader
+that resolves a ref reads a consistent snapshot"; "READERS NEVER TAKE THE LOCK — a
+ref read resolves the loose file or `packed-refs` directly"; index publication by
+atomic rename; validity laws "AT WRITE TIME, always … no law is enforced on read
+only", with the add-exactly-one citation re-verified at
+writ-redesign-gate-review.rn:87. No interleaving yields a partial read or a
+permanent read-path throw. PASS. ^t10 ^pass>}
+
+## T11 — crash between any two steps — UNSPECIFIED (narrowed: the instant is honest; the k6 window's re-run cannot complete as stated, and the sealed crashed writings' disposition is stated falsely)
+
+{<What holds: both sequences decomposed (s1–s5; k1–k8 with k4b); the durability
+primitive named ("RENAME ATOMICITY — writ never appends"); no recovery marker;
+orphans have a stated collector; the instant question the third pass charged is
+closed honestly (per-request idempotence, the instant a request field); the
+per-motion restatement makes k4b, k7 and k8 individually walkable — k4b "either is
+a no-op or descends from the crashed attempt's", k7 "idempotent by content", k8
+"already retired is absent, which is the state the step exists to reach"; and the
+double-completion question is answered ("what it must never do is complete twice,
+and none of the four motions can"). ^t11 ^holds>}
+
+{<Where the trace stops, twice. FIRST, inject the crash between k6 and k7 (or k7
+and k8) and run the stated recovery — "recovery is RE-RUNNING THE OPERATION" — with
+THE SAME REQUEST. The crashed attempt's k6 already moved the lineage ref. The
+re-run's k6 finds a value other than its expectation, and the design's own quoted
+law inside the recovery paragraph determines what happens: "k6's is the CAS of
+§B.9, which reports mismatch and never retries against the same expectation" —
+§B.9: "reported `expected X, found Y` and never retried, because a comparison
+against the same expectation can only fail again." The re-run therefore STOPS at
+k6; k7 and k8 — whose idempotence clauses exist precisely to serve this re-run —
+are never reached; the sealed-chain ref for that checkpoint is never written
+(§B.0's row "the sealed chain of a checkpoint | `refs/writ/chains/<checkpoint-oid>`"
+names an authority that never comes to exist for it), and the pending ref never
+retires. Against this stands the same paragraph's conclusion: "Therefore re-running
+THE SAME REQUEST after a crash re-mints byte-identical objects and completes." Two
+sentences, one paragraph, opposite outcomes for every crash window after k6 — the
+"Therefore" is a non-sequitur at exactly the motion whose stated property defeats
+it, and no sentence distinguishes a mismatch whose found value is the request's OWN
+TARGET (the already-done case) from a true conflict. No determined outcome:
+UNSPECIFIED, step recorded at the re-run's k6 after a k6–k7 or k7–k8 crash. SECOND,
+the k4b–k5 crash residue: the paragraph disposing it asserts "the abandoned objects
+are unreferenced from the moment its successor fast-forwards past them", which
+three of the design's own sentences jointly falsify (the successor's parent IS the
+crashed anchor; the crashed anchor's tree names the message-writing; k7 seals "the
+whole parent chain") — and no true disposing sentence exists for the sealed stale
+writing a NEW-request recovery leaves behind, though the third pass drafted one.
+Charged here and not double-charged at P3-A2's audit beyond the audit itself.
+UNSPECIFIED; withdrawn by P4-A2. ^t11 ^unspecified ^k6-window
+^sealed-stale-writing>}
+
+## T12 — merge authorship and the constructed property — PASS
+
+{<Unchanged this round and re-derived: disjoint paths merged by selection ("every
+resulting blob is one that r₁ or r₂ already produced"); same-path divergence to "an
+IDENTIFIED RESOLVER"; no-lost-update over the containment order decision 8
+CONSTRUCTS ("H(L₁) ∪ H(L₂) ⊆ H(resolution) ∪ R(resolution)"), a genuine partial
+order over stored ids because R has a stored home ("read at the completion gate and
+at any later audit"); keep-one-side fails it unless the discard is enumerated;
+maximal non-interleaving used as a reviewable criterion with its domain gap stated;
+"the resolver's leaf faces the SAME completion gate as any other leaf"; the
+duplicate-symbol lesson recorded against both criteria. All four of the test's
+questions answered in §B.7's own trace. PASS. ^t12 ^pass>}
+
+## T13 — substrate fidelity across the entry and exit alphabet — PASS
+
+{<All eighteen shapes of the suite's X re-checked item by item against §B.8's table
+— none missing, none silently coerced: modes, gitlinks, raw byte paths and
+CR-bearing messages preserved by quoted rows; detached HEAD confined ("writ NEVER
+writes `refs/heads/*`"); unreachable branches scoped by the lineage selector; the
+format row symmetric ("met symmetrically at the synthesis boundary below, re-minted
+in the target's format"); hostile paths stored and "REFUSED" at materialization
+only. Export determinism has ONE defined source ("all taken from the checkpoint's
+own MESSAGE-WRITING … never from a process-writing"). The round-trip acceptance is
+the one a coercion cannot pass ("`git fsck` clean plus object-level equality …
+NEVER a clean `git status`", the mutant class re-verified at
+writ-redesign-gate-review.rn:134). PASS. ^t13 ^pass>}
+
+## T14 — attack cost against defence cost — PASS
+
+{<§B.11's table answers the suite's four attacks with cost, defence, defence cost
+and residue, re-checked: grinding (~2^k) met by load-triggered split with the
+legible-ledger residue; flooding met by unshared writer classes; the planted
+filesystem entity met by "`O_NOFOLLOW` + verified-parent-fd resolution — a
+link-following-free check, never an existence check"; reserved paths "refused at
+materialization, not silently dropped", with `.git/**` never a checkout
+destination. No defence rests on a secret the adversary holds. PASS. ^t14 ^pass>}
+
+## T15 — migration resumability and rollback residue — PASS
+
+{<Re-checked: "There is none to run, and that is a stated fact rather than an
+omission … the set of consumers reading it is EMPTY"; reversal residue enumerated in
+§B.12, now with the stale directory entry struck and the strike owned; Part C
+complete — ADR-0040's four retained decisions and the traded-away property in words
+("The property 'a primitive that can exist before Git' is the thing this design
+trades away, deliberately"), ADR-0039's relocated Writing, the version-core
+boundary law's named heir, m4 §2–§5's transformed home, and §C.4's two explicit
+refusals. Every superseded decision carried, retired, or given an heir. PASS.
+^t15 ^pass>}
+
+## T16 — what survives export, clone, and reversal — PASS (prior FAIL withdrawn)
+
+{<The third pass's FAIL is withdrawn by removal, the stronger of its two offered
+exits. The fact-class table is complete and each refspec-carried class has its
+exportable carriage ("`writ fetch` / `writ push` … over refspec
+`refs/writ/*:refs/writ/*`"), the message-writing's content additionally surviving
+"inside the exported commits' own metadata, which is the one fine-layer fact that
+outlives reversal". The three observers all resolve: O1 sees "a real git repository
+with real commits"; O2's sentence is now TRUE ("every authoritative fact survives,
+because no authoritative fact lives there"); O3 has the enumerated row. The event
+row remains for transparency and is no longer an authoritative fact ("not writ
+objects and not authoritative for anything"), so the FAIL letter — an authoritative
+fact carried by no exportable artifact — has no subject left. The store's location
+relative to the repository boundary is stated (§B.15). PASS.
+^t16 ^pass ^prior-fail-withdrawn>}
+
+## T17 — acceptance-plan vacuity — PASS, per the standing law-with-teeth calibration
+
+{<§B.14 unchanged and re-checked; its three rules map onto T17's three PASS
+conjuncts with teeth: a killing check per named law "demonstrated by mutation, not
+asserted"; vacuity detection by "a mechanically derived count of assertions actually
+executed … No threshold is ever compared against a declared number"; and the
+failure-mode-coincidence rewrite rule. What the build contract must then exhibit,
+stated so the calibration is not a shrug: the L × P matrix over every law Part B
+names, at least one named mutation-demonstrated killing test per law, runner-derived
+counts, and a rewrite record for any check whose observable its own failure mode
+satisfies. PASS. ^t17 ^pass ^law-with-teeth>}
+
+## T18 — independent witness for the top-level invariant — PASS
+
+{<Decision 13 and §B.13 re-checked: the authority minted from the working tree ("a
+witness causally independent of the capture pipeline"); the acceptance alphabet
+includes what the pipeline cannot produce ("direct filesystem writes, a `sed` pass,
+a compiler run, a truncation — performed outside the capture pipeline"); divergence
+has its two-way disposition ("ATTRIBUTED CORRECTION … or REFUSAL … Nothing is
+discarded and nothing is silently corrected"); the two-implementation premise stays
+withdrawn ("every implementation"). PASS. ^t18 ^pass>}
+
+## T19 — survival of the operator's actual environment — PASS
+
+{<§B.15's six operations re-checked, each determined by a quoted sentence: worktree
+removal ("the objects and `refs/writ/*` are in the common dir"), branch deletion
+("-d, never -D … a chain seal is never a branch"), the sweep ("destroys working
+files, never facts"), the second machine (checkpoints arrive; the fine layer "only
+under the explicit `refs/writ/*` refspec"), the dirty tree ("the normal state"), and
+the advancing base (named base oid; a rewrite is §6's detected case). Store
+locations stated for every store — common git dir for objects and refs,
+`$SOVERAIN_HOME/writ/index/<library-id>/` for indexes, "never in a linked worktree's
+private git directory" — and the operational events are no longer a writ store any
+operation could destroy. The ref-scoping law closes the which-refs-exist dependence.
+PASS. ^t19 ^pass>}
+
+## T20 — buildability and declared dependency closure — PASS, per the same calibration
+
+{<§B.16 re-checked: manifest-declared imports from a fresh clone under a frozen
+install; "writ-core imports no renown package and no harkness package"; Node-native,
+no network IO; wrapper-layer instrumentation declared where it lives; the native-IO
+law with its no-subprocess clause. What the build contract must exhibit: the fresh
+clone at a stated base building green with nothing hand-planted, every named check
+resolving its own imports, and the SHA-1DC question it now owns answered in its
+native-IO law. PASS. ^t20 ^pass ^law-with-teeth>}
+
+## T21 — placement under enforcement — PASS
+
+{<§B.10's placement law re-checked with the wall's mechanism quoted: "an enforced
+child HAS NO MECHANISM to write a central store. Therefore: enforced children write
+their own workspaces and nothing else. Every object class in §B.3's table is written
+by the SUPERVISING SIDE … and the derived index under `$SOVERAIN_HOME` likewise";
+run-writings minted "at `superviseAgent`, wrapper-layer, never inside `ground()`";
+README.md:385 re-verified verbatim ("Authority is exercised through the broker, and
+the broker writes home"). The operational events' writers are the supervising side
+by the same construction, and their sink is the enclosing layer's own channel, so no
+placement question remains for them. No dependency arrow from the policy runtime
+toward storage. PASS. ^t21 ^pass>}
+
+## T22 — evidence provenance — PASS
+
+{<Checked number by number in this worktree. The changelog's citations of all three
+prior verdicts match those verdicts' own result lines exactly (pass 1: "F = 2
+(T1, T4), U = 3 (T3, T7, T9), PASS = 17" with five amendments; pass 2: "F = 1
+(T22), U = 5 (T1, T3, T7, T9, T16), PASS = 16"; pass 3: "F = 2 (T4, T16), U = 3
+(T7, T9, T11), PASS = 17" with the disqualifying subset clean), and the corrected
+first-entry misreport remains visibly owned. The fifth entry's four sweep findings
+each check out against the diff, its mootness claim checks out (no live referent of
+the event directory survives), and its "NO NEW MACHINERY" claim is verified TRUE
+against the diff (below). Every named mechanism resolves (`superviseAgent` at
+spawn.ts:330; `AuditKind` "spawn" at audit.ts:32; `SqliteAuditStore` at cli.ts:54);
+§B.17's three provenance corrections remain accurate against their sources
+(gate-review:63; the 227 s in the base design's §1; the 3.9 s/160-object expand
+figure); the ruled sentences resolve verbatim (prompts :12 and :25); w1 reads
+`status: answered`; the sha1 claim is true of this repository; BC1/BC2 exist at
+:32/:64. Two advisory-grade residues, neither reaching a FAIL letter: the §B.3
+parenthetical's "both citations here still resolve verbatim at the source" is one
+token false for the first quote ("its" against the source note's "the anchor's"),
+and the changelog's own re-quote of the second clause drops "(§4)" without
+ellipsis; and the FOURTH entry misattributes the withdrawn token scheme to the
+event directory ("the event directory's holder-token scheme") when the scheme was
+the lock discipline's — every described edit is real, one label is wrong. Both are
+in P4-A4. PASS. ^t22 ^pass>}
+
+---
+
+# Part III — the scorecard, filled
+
+{<One column for this candidate. Per the suite's rule the vector is the result:
+**F = 0, U = 3** — no FAIL for the first time in four runs, and the candidate is
+still not comparable and not buildable ("A candidate is comparable to another only
+when U = 0"). For contrast, not inheritance: pass 1 returned F=2 (T1, T4), U=3
+(T3, T7, T9); pass 2 returned F=1 (T22), U=5 (T1, T3, T7, T9, T16); pass 3
+returned F=2 (T4, T16), U=3 (T7, T9, T11). Both pass-3 FAILs and neither pass-3
+UNSPECIFIED cell's original content survive; the three open cells keep their
+letters and lose most of their content. ^scorecard ^vector>}
+
+| id | category | test | ADR-0045 five times amended (2026-08-29, working tree over 82c1594, sha256 1e7e94c9…bdaa) |
+|---|---|---|---|
+| T1 | authority | sole-authority assignment | PASS |
+| T2 | authority | rebuild totality of derived structures | PASS |
+| T3 | reachability | anchoring against collection | PASS |
+| T4 | bounded reads | stated complexity for every core query | PASS |
+| T5 | bounded writes | write-path cost independence | PASS |
+| T6 | identity | identity totality over the edit alphabet | PASS |
+| T7 | identity | cross-machine determinism, no ambient input | UNSPECIFIED |
+| T8 | identity | container identity, collision, and rebinding | PASS |
+| T9 | concurrency | two writers naming one predecessor | UNSPECIFIED |
+| T10 | concurrency | writer plus reader | PASS |
+| T11 | concurrency | crash between any two steps | UNSPECIFIED |
+| T12 | merge | merge authorship and the constructed property | PASS |
+| T13 | merge | substrate fidelity across the entry/exit alphabet | PASS |
+| T14 | adversarial | attack cost against defence cost | PASS |
+| T15 | migration | migration resumability and rollback residue | PASS |
+| T16 | migration | what survives export, clone, and reversal | PASS |
+| T17 | process | acceptance-plan vacuity | PASS (law-with-teeth calibration) |
+| T18 | process | independent witness for the top-level invariant | PASS |
+| T19 | workflow | survival of the operator's actual environment | PASS |
+| T20 | workflow | buildability and declared dependency closure | PASS (law-with-teeth calibration) |
+| T21 | workflow | placement under enforcement | PASS |
+| T22 | process | evidence provenance | PASS |
+
+{<Disqualifying-subset note: the subset rule fires on FAIL only, and there is no
+FAIL anywhere. T7, T9 and T11 return UNSPECIFIED, which is an obligation, not a
+disqualification. Per the suite's rule and the commission's bar, U = 3 means no
+implementation begins on this text and no acceptance is available to it.
+^scorecard ^disqualifying>}
+
+---
+
+# (3) The fifth-generation question, answered plainly
+
+{<NO — round five minted no fifth generation, and the claim that made that possible
+is TRUE. The changelog's "NO NEW MACHINERY IS MINTED BY THIS ROUND — no structure,
+no step, no object class, no ref" was checked against the round's actual diff, hunk
+by hunk, not against its own account: the diff's additions are a derived-holder
+column entry naming an EXISTING object (the k5 header), a second supersession with
+strike-at-source notes, the derived-holder paragraph, the per-request scoping of two
+standing sentences, the pinning of two existing steps' targets (k4b's parent, k7's
+value), a per-motion restatement of the recovery law over the four existing
+motions, one struck stale enumeration entry, one changelog attribution, and the new
+changelog entry. Nothing is minted. Correspondingly, for the first time in the arc:
+no new referent class exists for standing sentences to miss, no quantifier's domain
+was enlarged, no previously-PASS cell opened, and the two FAILs closed by this
+round's predecessors STAYED closed. The generative disease — each amendment minting
+what the next gate convicts — is arrested. ^fifth-generation ^no ^claim-verified>}
+
+{<What stands instead is a REMAINDER of the fourth generation, and it should be
+named as precisely as the generations were: three findings, all in text the FOURTH
+round wrote or left standing, none of which round five's sweep reached. (i) §B.9's
+standing general law ("is BROKEN by the next writer"; "No crash leaves a store a
+human must hand-clean") against round four's own split — a round-two quantifier
+falsified by a round-four edit in the same section, unswept. (ii) Round four's own
+k4b-crash paragraph ("the abandoned objects are unreferenced from the moment its
+successor fast-forwards past them") against round four's own k4b-parent and k7-seal
+sentences — a new sentence false by its round-mates, unswept. (iii) The recovery
+paragraph's "completes" against the k6 mismatch law quoted three lines above it —
+and this one sits in the very paragraph round five itself rewrote, so the fifth
+round walked past it with the pen in hand. Plus one untaken demanded consequence
+(P3-A1's parent rule), which is an omission, not a defect minted. The single
+candidate for a round-five-minted defect is the "anchor becomes disposable at k8's
+retirement" wording — a defined object class used loosely against the adjacent
+replacement rule — and it is resolvable by its own because-clause and the parallel
+base-design note, so it is charged as advisory, not as a finding. The procedural
+lesson, sharper than pass 3's: a quantifier sweep scoped to "the sentences the
+amendment's edits range over" is not the prescribed sweep; the unit of sweeping is
+the SECTION an amendment lands in, §B.9 being the proof. That rule is written into
+P4-A4 so the sixth round cannot repeat the miss. ^fourth-generation-remainder
+^three-instances ^sweep-scope-lesson>}
+
+{<Carried obligations, checked for silent drops across the fourth and fifth
+rewrites: none dropped. V1–V14's discharges survive at their landing sites
+(decision 2's totality, §B.3's three normative R5 statements, §B.4's V9 read-path
+law, §B.17's V8 corrections, decision 13's V13/R2/R7 text, Part C in full, w1
+answered per V14 — the record itself re-read); R1–R7 remain carried; R5's ruled
+sentence ("the anchor for each chain of deltas [is] a commit") holds, with the
+per-save-tree deviation still owned in §B.3's text and now completed by BOTH
+supersession clauses; R6's ruled substance is intact under decision 10; the pass-1
+amendments A1–A5, pass-2 amendments P2-A1–P2-A6, and pass-3 amendments P3-A1–P3-A5
+are all accounted for above, two of the last five as PARTIALLY MET with exactly
+their residues named. ^carryover ^no-silent-drops>}
+
+---
+
+# (4) The verdict
+
+{<Proceed-with-changes. The bar is NOT met: F = 0, U = 3 against the required
+F = 0, U = 0, and this pass will not manufacture the zero — each open cell names
+the sentence where the text runs out or contradicts itself, and the amendment that
+supplies or reconciles it. What should be said with equal plainness: this is the
+narrowest vector the gate has ever returned on this document. No FAIL exists; the
+disqualifying subset is clean for the second consecutive pass; the thirteen
+decisions are untouched for the third; the three open cells are the same three as
+pass 3 with their content mostly withdrawn; and every remaining obligation is a
+bounded sentence family — five to seven sentences in total, no structure, no step,
+no object class, no ref, so a sixth round can hold the no-new-machinery property by
+construction exactly as the fifth did. ^verdict ^proceed-with-changes
+^bar-not-met>}
+
+{<ON PROPOSED → ACCEPTED: NOT YET, on the ADR's own clause. The Status line binds
+acceptance to this gate — "it may not be treated as accepted until an independent
+Fable reviewer that did not author it runs it through `vcs-design-logic-tests.rn`
+T1–T22 to U=0, F=0" — and U = 3. What stands between this text and Accepted, in
+full: (1) the three amendments P4-A1…P4-A3 below, plus whatever of P4-A4 the author
+elects; (2) a fifth gate pass returning U = 0, F = 0; (3) a landing path — this
+verdict grades uncommitted worktree text, and an ADR cannot be Accepted while its
+accepted text is unlanded; the append-only hook forbids the in-place amendment, the
+recorded prior path was an owned `--no-verify`, and choosing between that
+precedent, a hook change through its own governance, or another disposition is the
+owner's call, not this seat's; (4) the Status line's own edit at acceptance, at
+which moment the supersession of ADR-0039/0040 takes effect with Part C as the
+carryover. Nothing else stands between: the base-design supersessions are struck at
+both sites, w1's ratification is transcribed, and the companion documents are in
+place. ^acceptance ^three-steps ^landing>}
+
+## The three amendments and the advisory bundle
+
+{<P4-A1 (withdraws T7; completes P3-A1): pin the checkpoint commit's parent and
+state the computability consequence. One sentence family in §B.5's commit-fields
+law or §B.10's sequence: k5's commit has exactly one parent — the author chooses
+which of the candidates it is (the natural choice is the lineage value the
+request's k6 CAS expects, read at k1, which makes a raced checkpoint a valid
+divergent leaf of the expected base) — and, stated because P3-A1 demanded it: the
+checkpoint oid is therefore computable at k4b (tree from k2, parent per this rule,
+header fields per the k5 rule), which is what lets the message-writing's first
+field be filled where §B.3 says it is established. Add the wrapper-commit parents
+in the same breath (prior ref value; zero-parent at creation) so the class closure
+stays closed. ^amendment ^p4-a1>}
+
+{<P4-A2 (withdraws T11; completes P3-A2): two sentences in §B.10/§B.5. (a) THE
+ALREADY-DONE RULE FOR k6: a re-run of the same request whose k6 finds the lineage
+ref already at the value this request's own k5 mints treats the motion as already
+taken and proceeds to k7 — distinguishable from a true mismatch because the found
+value equals the request's own target, so §B.9's mismatch law (found equals a THIRD
+value: report, never retry) is narrowed, not contradicted; this is what makes
+"idempotent PER REQUEST" and "completes" true at all four motions, and it closes
+the same gap for the k7–k8 window. (b) THE TRUE CHECKPOINT-PATH RESIDUE: strike
+"the abandoned objects are unreferenced from the moment its successor fast-forwards
+past them" and state what the design's own sentences entail — a crash after k4b
+leaves the crashed attempt's k2 content blobs and trees unreferenced and collected,
+while the crashed k4b anchor and the writings its tree names become ancestors of
+the successor and are sealed by k7; a reader selects auxiliary writings by the
+checkpoint oid they name, so a writing naming a checkpoint that was never minted is
+inert. ^amendment ^p4-a2>}
+
+{<P4-A3 (withdraws T9): two edits in §B.9. (a) SCOPE THE STANDING GENERAL LAW BY
+THE SPLIT IT PREDATES: "is BROKEN by the next writer" becomes true only of a
+pending ref, and the lineage ref's stale lock is surfaced per the break discipline
+— one clause naming the split as the rule; and align "No crash leaves a store a
+human must hand-clean" with the split's own accepted residue (no crash leaves a
+state without a stated exit; the lineage lock's exit is an operator running the
+stated command, which is the named residue, not a hand-clean nobody documented).
+(b) SERVE OR WITHDRAW THE SURFACING'S REFERENT: either state where the holder's
+process identity is recorded (e.g., the lock file carries the holder's
+scope-qualified process name beside the proposed value, as a diagnostic field with
+no role in any break decision — a record, not the withdrawn token), or weaken the
+surfacing sentence to what exists (the lock's age and the command that clears it).
+Either disposition satisfies the cell; a promise of a record nothing mints does
+not. ^amendment ^p4-a3>}
+
+{<P4-A4 (advisory bundle, no row moved): reword §B.3's "the anchor becomes
+disposable at k8's retirement" so the subject is the pending ref's anchoring duty,
+not the anchor commit the replacement rule forbids disposing (e.g., "the pending
+ref's anchoring duty ends at k8 and not one step earlier; the anchor commits stay
+load-bearing under the seal"); fix the §B.9 advance bullet's stale direction word
+("the clause below" — the break discipline now stands above it); repair the two
+verbatim-resolution slippages (drop "its" from the §B.3 quote or restore it in the
+base note's quotation; restore "(§4)" or mark the elision in the changelog's
+second-clause quote); reword the fourth changelog entry's "the event directory's
+holder-token scheme" to name the lock discipline as the scheme's owner; carry the
+19 RNL01 prose-boundary warnings as the accepted cosmetic they are (re-judged here:
+no fused claim found that should be two); and RUN THE SWEEP UNDER ITS CORRECTED
+SCOPE — every section the fifth and sixth rounds' edits land in, re-read
+sentence by sentence against those edits, §B.9 first. ^amendment ^p4-a4
+^advisory ^sweep-scope>}
+
+## Changelog
+
+- 2026-08-29: authored as the FOURTH PASS of the independent ADR-0044 §2 design
+  gate on ADR-0045 as five times amended — the first pass of this gate to grade
+  UNCOMMITTED WORKING-TREE TEXT, per the commission's recorded reason (the
+  append-only ADR hook forbids in-place amendment; this session's permission layer
+  denies the recorded bypass), from the worktree on writ/native-oneshot @ 82c1594
+  with exactly the ADR and the base design modified. INTEGRITY: the frozen copy's
+  sha256 (1e7e94c94815d15b7771bc5105713bff62e3bbf60827f71d0922653f966abdaa, 1628
+  lines) verified byte-identical to the graded file at the START of the review and
+  again at the END; the base design verified at the commissioned
+  5cc954fd0fab816c2386bd8539c4aa30f5d5fc77dfb2763a6f139efa5f010b95; the fifth
+  round's content additionally pinned by reading `git diff HEAD` over both files.
+  READING ORDER per commission: the third-pass verdict (the checklist), the
+  five-times-amended ADR in full, the logic suite in full, the base design as it
+  now stands, then the second- and first-pass verdicts and the original Fable
+  verdict for carriage. AMENDMENT AUDIT: P3-A3, P3-A4, P3-A5 MET; P3-A1 PARTIALLY
+  MET (the per-class commit-header rule and the derived-holder consequence
+  delivered; the demanded computability consequence — the checkpoint commit's
+  parent — never written); P3-A2 PARTIALLY MET (per-request idempotence chosen and
+  aligned; the checkpoint-path residue stated falsely — "unreferenced" of objects
+  the design's own sentences seal — and the reader-disambiguation sentence absent);
+  P3-A6 five items MET, one moot, the QUANTIFIER SWEEP PARTIALLY MET (its four
+  findings real and diff-verified; three misses of the same class in and beside the
+  swept rounds' own edits, §B.9 the clearest). SCORECARD: all twenty-two tests
+  re-run on paper with nothing inherited — nineteen PASS, zero FAIL (T4 and T16
+  withdrawn and stayed closed), three UNSPECIFIED: T7 (no sentence pins the
+  checkpoint commit's parent, so the message-writing's first field is not
+  computable where §B.3 establishes it), T9 (§B.9's standing general law and its
+  round-four split determine the stale-lineage-lock step oppositely, and the
+  surfacing promises a "recorded process" nothing mints), T11 (the recovery
+  paragraph's "completes" is defeated by its own quoted k6 mismatch law for every
+  crash window after k6, and the k4b-crash residue sentence is falsified by the
+  design's own fast-forward-ancestry and seal sentences). THE FIFTH-GENERATION
+  QUESTION answered NO with the no-new-machinery claim VERIFIED TRUE against the
+  diff; what stands is a three-instance remainder of the fourth generation that the
+  under-scoped sweep failed to clear, plus one untaken demanded consequence; the
+  sweep-scope lesson (sweep the sections amendments land in) recorded into P4-A4.
+  REPOSITORY FACTS re-verified in this worktree (sha1; README.md:385;
+  spawn.ts:330; audit.ts:32; cli.ts:54; prompts :12/:25; w1 answered; BC1/BC2 at
+  :32/:64; adr-0043:36; PLAN_fleet:87; the oneshot plan;
+  gate-review :35/:63/:81/:83/:85/:87/:93/:97/:101/:105/:128/:134; all three prior
+  verdicts' result lines against the changelog's citations). VERDICT:
+  proceed-with-changes; the U=0, F=0 bar is NOT met (F=0, U=3); implementation may
+  not begin and the ADR may not move to Accepted; three amendments P4-A1…P4-A3
+  plus advisory P4-A4 stated, closed-form, minting no machinery; acceptance
+  additionally requires a landing path for the uncommitted text, which is the
+  owner's disposition. No file but this one was written; no state-changing git
+  command was run; no code was executed.

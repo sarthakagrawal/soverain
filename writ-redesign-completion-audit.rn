@@ -1,0 +1,163 @@
+# Writ redesign implementation audit
+
+## Status
+
+{<The agent-authorized implementation candidate for `writ_redesign.rn` is
+complete in this working tree, and the nineteen protected payloads are complete
+as inert exact bytes under
+`fleet/type-change-candidates/staging/writ-redesign/`. The redesign is neither
+activated nor published: no staged protected byte has been copied to its live
+path and no protected commit, push, activation, promotion, deployment, or npm
+publication occurred. ^status ^candidate-complete ^activation-pending
+^publication-pending ^protected>}
+
+{<This is development-checkout evidence, not ADR-0022 ceremony evidence. The
+checkout is dirty with preserved user work and cannot be the frozen candidate
+required by the protected-change controller. ^constraint ^evidence-limit>}
+
+## V0 — rulings and contract
+
+{<ADR-0039 fixes Version as Writ's primitive; ADR-0040 fixes the standalone
+local utility; ADR-0019 records the Version-pinned RND amendment; DECISIONS
+records their joint consequence. The staged `v-interfaces.rn` supersedes m4
+§1 and §6 while retaining m4 §2–§5. All authored Renown files check with zero
+diagnostics. ^evidence ^phase0 ^decision ^contract>}
+
+## V1 — Version
+
+{<`@soverain/version-core` implements the three-tuple, brands, ArkType
+validators, pure BLAKE3-256, canonical binary encoding, order, heads, deltas,
+application, and invariant checks without filesystem, process, Git, Renown, or
+another Soverain dependency. The frozen sample tuple encodes to the expected
+wire bytes and has VersionId
+`435e2ca4c3764b0b8d389ab92f08f1e89332907af1bb409c6f06353486ddfde0`.
+The focused suite passes eleven tests, including upstream BLAKE3 vectors,
+chunk boundaries, malformed encodings, generated canonical-tuple/VersionId
+equivalence, branched maximal heads, all generated ancestor/descendant Möbius
+round trips, and the six invariant classes. ^evidence ^phase1 ^determinism
+^invariant>}
+
+## V2 — Shelf and Git edges
+
+{<MemoryShelf, FileShelf, and GitShelf pass the same byte, tuple, head, CAS,
+down-set, track, keep, history, status, and restore scenarios. FileShelf uses
+content-address verification, exclusive publication, synchronized
+authoritative files, symbolic-link rejection, and a rebuildable SQLite
+projection. GitShelf uses ref compare-and-swap and excludes its own refs from
+adoption history. ^evidence ^phase2 ^shelf ^integrity>}
+
+{<The literal Soverain2 acceptance round trip imported 857 commits, 7,305
+reachable raw Git objects, and 67 refs from SHA-1 HEAD
+`9431e41a7f56ca132e5cc0be5ff3db963f277345`; adopted-history export reproduced
+the same HEAD, every imported ref and object id, a clean worktree, and a clean
+`git fsck --full --no-dangling`. Focused fixtures also pass SHA-1 and SHA-256
+clean-index checks. ^evidence ^phase2 ^git-round-trip>}
+
+{<A conflicting two-parent Git merge now proves the single-antecedent ruling
+directly: adoption retains the first parent as the Desk antecedent, continues
+the resolved writing from the secondary parent's member Version, retains the
+raw two-parent record, and exports the exact merge OID. A separate native Shelf
+branch fixture derives the secondary parent from member lineage and emits a
+four-commit Git DAG whose head has the expected left and right parents. Both
+exports pass Git fsck and clean-status checks. ^evidence ^phase2 ^merge-parent
+^single-antecedent ^git-bridge>}
+
+{<The legacy `snapshotDesk` protected implementation remains unchanged in the
+live tree. Its tested Version-head replacement is staged as the nineteenth
+protected payload; the free `deskHistory` implementation already projects Git
+through an in-memory Shelf and preserves exact rev-list order across merges.
+^constraint ^compatibility ^protected>}
+
+## V3 — standalone Writ
+
+{<`packages/writ` implements track, keep, now, was, between, back, desk, adopt,
+init, and config-track; every verb accepts JSON, dates compile before I/O, exit
+codes are 0/1/2, no push or network path exists, and the default is FileShelf.
+The permanent installed-bin gate builds the distribution, resolves a stock Node
+24-or-newer executable, creates the symlink layout used by an installed bin,
+and gives the child a PATH containing only `node` and `writ`; a direct Git
+lookup proves `ENOENT`. Through that bin, track, keep, was, back, and init
+succeed; Git later reads and fscks the emitted one-commit repository. The gate
+also caught and fixed the package-symlink launch guard by comparing real entry
+paths. ^evidence ^phase3 ^node ^no-git ^installed-bin ^no-push>}
+
+{<The package's internal name is `@soverain/writ` and its executable is
+`writ`. Registry publication spelling and removal of the protected m4 facade
+remain post-activation human/cutover work, not an invented registry claim.
+^constraint ^publication ^cutover>}
+
+{<The literal `npm i -g writ` registry command is not claimed by this audit.
+The source brief reserves the registry spelling to the user, the protected
+package manifest is not active, and no package was published. The durable gate
+proves the built executable and installed-bin layout independently of that
+human publication decision. ^evidence-limit ^blocked-by ^human ^publication>}
+
+## V4 — inversion
+
+{<Renown Identity exposes Lineage as authority and retains GitHistory only as
+a compatibility adapter; existing attribution fixtures produce identical
+bindings. Legacy revision migration reads every commit reachable from
+`refs/renown/revisions` in parent-before-child order, imports every writing,
+preserves all discovered documents and sequence UUIDs, verifies every migrated
+document before retiring the ref, and opens from FileShelf after `.git` is
+removed. The focused lineage and multi-document migration suites pass.
+^evidence ^phase4 ^lineage ^migration>}
+
+{<Harkness appends validated decision writings to the Writ record before its
+SQLite projection. A missing projection rebuilds from the record; a divergent
+projection is rejected and never becomes authority. VS Code keeps captured
+save bytes in Writ without moving Git HEAD or consuming unrelated staging; the
+live protected claim still names Git commits, while its exact staged replacement
+recognizes Writ history and passes the candidate harness. ^evidence ^phase4
+^harkness ^save-history ^derived>}
+
+## V5 — Memore
+
+{<Each agent memory record is a Desk; memories and influence edges use
+VersionIds; now selects the concerned members of a Desk head; novel selects the
+whole order; tide selects the historical record and Desk heads. Relevance uses
+reduced exact rationals and stable VersionId tie-breaking. Two fresh FileShelf
+instances over the same bytes render byte-identical memoir text and JSON at the
+same past tide, and recall by VersionId succeeds. ^evidence ^phase5 ^memore
+^determinism>}
+
+## Verification matrix
+
+{<The complete project-reference build passes. Each of the seven isolated
+staged public surfaces typechecks. The candidate ledger test passes three tests
+and 135 assertions, including SHA-256 and mode checks for all nineteen bytes,
+base-byte equality for every live protected modification target, absence of
+every live protected addition, the staged save claim, and the staged Desk
+projection. All changed and new `.rn` documents and all changed and new
+TypeScript code profiles check with zero Renown diagnostics; `git diff --check`
+passes. ^evidence ^typecheck ^candidate ^renown>}
+
+{<The repository-wide Bun run executed 1,784 tests: 1,766 passed in the managed
+sandbox. Seventeen loopback-only failures then passed when allowed to bind
+`127.0.0.1`. The sole remaining live-tree failure is the expected protected
+VS Code Git-commit claim; the staged replacement and its exact-byte harness
+pass. The redesign-focused cross-package run passes 136 tests and 4,052
+assertions. No implementation test failed. ^evidence ^test ^sandbox
+^protected>}
+
+## Preservation and activation boundary
+
+{<The user's pre-existing modified `README.md`, modified
+`products/renown-vscode/renown-vscode.vsix`, untracked
+`.cowork-snapshot.tar.gz`, and source `writ_redesign.rn` remain outside the
+implementation payload. No protected live path differs from HEAD. ^evidence
+^preservation>}
+
+{<Activation requires a clean base containing only the reviewed free payload,
+a frozen candidate with the nineteen staged paths, a distinct fresh-context
+auditor, the allowlisted gates, a human hardware-signed exact-candidate receipt,
+and execution by `fleet/src/protected-change.ts`. Any changed byte restarts
+audit and approval. The controller stops before push, activation, promotion,
+or deployment. ^blocked-by ^ceremony ^human-approval ^constraint>}
+
+## Changelog
+
+- 2026-08-21: replaced indirect merge and bin evidence with conflicting-merge,
+  native-parent-synthesis, installed-symlink, and fresh full-suite proofs;
+  separated executable evidence from the human-reserved registry claim.
+- 2026-08-21: recorded V0–V5 implementation evidence, full verification, user-work preservation, and the protected activation boundary.

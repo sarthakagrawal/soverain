@@ -1,0 +1,888 @@
+#!renown/1.1
+# The citation economy: what a corpus owes to confirmation
+
+{<record: proposal
+schema: soverain/proposal@1
+id: citation-economy
+subject: impact-factor counting mints at declaration; a corpus run on will
+  mints only at confirmed downstream outcomes — the claim, its assumptions,
+  and Arc's protocol as that claim's wire format
+kind: paper
+provenance: authored
+status: DRAFT — the paper before any code. Nothing here is built, and §2 is a
+  design, not an implementation report; §2.4 says exactly which of it exists.
+authored: 2026-09-02, Claude Opus 5, Track L of
+  plans/PLAN_portrait-one-shot_20260902.rn
+derives-from: will-transmission-proposal.rn §3 and §4 | principles/will.rn
+  (ACCEPTED, signed 2026-08-31) | adr/0027-tide-carryover-and-decay.rn |
+  fleet/src/will/{contracts,evaluator,tide,attention,decay}.ts |
+  reviews/readme-v2-review.rn §2 B1 | plans/PLAN_six-primitives_20260901.rn T3.1
+cured: no
+depends: arc | renown
+audience: outside review of the argument, and T3.1's author when the protocol
+  is ruled rather than proposed
+first-consumer: none — recorded per the demand-pull discipline; the build gate
+  is T3.2 (the wall, plus a named consumer that blocks)
+^proposal ^citation-economy ^paper>}
+
+## 0 — Abstract
+
+{<Bibliometrics counts citations. A citation is a declaration: it costs the
+citer almost nothing, it is made before anyone knows whether the cited claim
+held, and once made it is never withdrawn. Every metric built on counting —
+the journal impact factor, the h-index, and the eigenvector family that
+refines them — therefore creates standing at the moment of declaration. This
+paper states the alternative that the soverain stack's will engine already
+implements for software: value is created only at a confirmed outcome, and
+then flows BACKWARD along the influence edges the outcome's author declared,
+losing a fixed fraction per tier and a fixed fraction per tide. A citation,
+under that rule, is an edge and nothing more until something downstream of
+the citing work is itself confirmed. The paper states the thesis with its
+assumptions (§1); gives Arc's protocol as the claim's wire format — six
+message shapes, thirteen invariants, and a worked example carrying one
+confirmed outcome back two tiers in exact rationals at r = 1/2 (§2); places
+the claim against the bibliometric literature (§3); offers three falsifiable
+predictions (§4); and names what would change the author's mind (§5).
+^abstract ^judgment ^confidence[0.85]>}
+
+{<Method note, stated up front because it bounds everything below. Everything
+attributed to Sarthak is reproduced byte for byte from `prompts/` or from
+`principles/will.rn`, typos included, under `^quote(sarthak) ^verbatim`;
+nothing attributed to him was generated, and where his words are wrapped in
+the source they are reproduced with the source's own line breaks so the bytes
+match. Sentences quoted from `principles/will.rn` that are Fable's drafting
+rather than his are quoted normally, with the source's soft line-wrapping
+normalised — that licence extends to no sentence under `^quote(sarthak)`.
+Every other sentence is the author's and carries `^fact` with its source
+or `^judgment ^confidence[x]`. Claims about the shipped engine were read from
+the files named in the record header and are `^fact`. The related-work section (§3) was written without network
+access, from the author's own knowledge: the MECHANISMS described there are
+load-bearing and the author stands behind them; the bibliographic details —
+years, journals, exact titles — are recollection and should be checked before
+this document is cited. ^method ^judgment ^confidence[0.9] ^load-bearing>}
+
+## 1 — The thesis
+
+### 1.1 — Sarthak's claim, in his words
+
+{<The paper formalises one sentence. It is his, from the prompt that
+commissioned `will-transmission-proposal.rn`: ^context ^fact
+^source(prompt-transmission)>}
+
+{<"I realized that what I was building drew on the soverain2 stack's work, and in particular I believe that memore can be just not a way to represent agent memory, but a way to conceptualize how human knowledge is transmitted -- it would create a way to documetn what claims are facts and what are judgemnts about those facts." — Sarthak, prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md ^quote(sarthak) ^verbatim>}
+
+{<And the mechanism he names for it, from the same prompt, one clause later:
+^context ^fact
+^source(prompt-transmission)>}
+
+{<"it also uses's soverain2's preference for functional programming and recursive definitions; because this means that the will economy that memore creates over documents it generates can actually be understood as the movement of will throughout an entire corpus as will" — Sarthak, prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md ^quote(sarthak) ^verbatim>}
+
+### 1.2 — The two rules, stated so they can be told apart
+
+{<**Rule D — mint at declaration.** A work's standing is a function of how
+often it has been cited. The citation event creates the standing. Nothing
+downstream needs to happen; the citing work may be wrong, unread, retracted,
+or never built upon, and the standing it conferred is unaffected. This is the
+rule the journal impact factor implements literally, and the rule every
+eigenvector refinement of it inherits: the refinements change how the credit
+is spread, never when it is created. ^rule ^mint-at-declaration ^fact
+^source(section-3)>}
+
+{<**Rule C — mint at confirmation.** A declared influence edge creates no
+value — with one exception in the shipped vocabulary that §2.5 states and does
+not explain away. Value is created only when a confirmed outcome lands on some work, and
+it is then paid BACKWARD along the edges that work's author declared: outcome
+to the work, work to the works it declared as influences, and on down,
+multiplied by an attenuation factor at each tier and by a decay factor at each
+tide. This is `principles/will.rn`, ratified and signed on 2026-08-31, applied
+to a corpus of claims instead of a corpus of commits. ^rule ^mint-at-confirmation
+^fact ^source(will-constitution)>}
+
+{<The constitution states Rule C twice, and both statements are load-bearing
+here. On minting: "Will mints only at confirmed outcomes on the evaluator's
+ledger" and "An agent's claim mints nothing; the superuser's revealed act
+mints." On direction: "Minted will flows backward along declared influence
+edges only: result to decision, decision to the narratives and principles it
+declared, and on down." The wording is Fable's, in a document Sarthak edited
+and signed; the paraphrase risk is why both are quoted rather than restated.
+^fact ^source(will-constitution)>}
+
+{<The one sentence in `principles/will.rn` that is unambiguously his own
+rather than Fable's is the attention amendment, reproduced with the constitution's own
+line breaks so it is a byte match against `principles/will.rn`: ^context ^fact
+^source(will-constitution)>}
+
+{<"people won't get a chance to like anything on these sites, so
+simply coming is a sign of interaction. just like likes, pageviews make
+something more valuable, but that value is divided upon internegatives,
+citations, confirmed mentions, sales, downloads of tools." — Sarthak,
+principles/will.rn, 2026-08-31 ^quote(sarthak) ^verbatim>}
+
+{<That sentence is Rule C for a website: a page view is a declaration of
+interest and is worth nothing on its own; it acquires value only by being
+divided among confirmed outcomes that occurred while it was accruing. The
+generalisation this paper makes is small — replace "page view" with
+"citation" and "sale" with "replication" and the rule is unchanged. The
+generalisation's INTEREST is not small, because Rule D is the rule the
+scientific literature actually runs on. ^finding ^judgment ^confidence[0.85]
+^load-bearing>}
+
+{<**Why backward is the only causal direction, and a place this stack itself
+slipped.** `reviews/readme-v2-review.rn` §2 B1 records READMEv2's Overview
+paragraph reversing it: will is earned there by page views and likes and then
+"distributed among all inspired work", forward, from source to derivative. The
+review's argument against that reading is the one this paper depends on — "at
+the tide a work is looked at, the works it will inspire do not exist yet, so
+there is nothing to distribute to". Forward flow needs a receiver that has not
+been written yet; backward flow needs only ancestors, which by construction
+already exist. That asymmetry is not a preference: it is why the influence
+graph is acyclic, why the fold terminates, and why "conserved or lost in every
+successive tier" is a sentence about the backward arrow whether or not its
+author meant it that way. The slip is instructive precisely because it
+happened here, in a document written after the constitution was signed —
+Rule D is the intuitive rule, and a corpus drifts back to it unless the
+direction is written into the type. ^finding ^judgment ^confidence[0.85]
+^load-bearing ^source(readme-v-two-review)>}
+
+### 1.3 — Assumptions, each named because each is a way the thesis fails
+
+{<**A1 — Confirmation is observable independently of citation.** If the only
+evidence that a work was replicated, re-derived, or successfully built upon is
+that someone cited it saying so, then the mint gate is a declaration gate with
+extra steps and Rule C collapses into Rule D. This is the thesis's weakest
+joint and the author does not think it is fully answerable in the abstract: it
+is a property of a domain's instrumentation, not of the mechanism. Software
+has it (a merge, a deploy, a download are recorded outside the citing text);
+much of scholarship does not yet. ^assumption ^judgment ^confidence[0.75]
+^load-bearing>}
+
+{<**A2 — Influence is declared, not inferred.** The economy scores only what
+the citer wrote down. `principles/will.rn`: "an undeclared influence is a
+missing edge, never a repaired one." A corpus with systematically
+under-declared influence is scored wrong, and the error is not random — it
+favours whoever declares more carefully, which correlates with field, era, and
+seniority rather than with merit. ^assumption ^fact ^source(will-constitution)>}
+
+{<**A3 — Declaration is self-limiting because it dilutes.** Naming ten
+influences gives each a tenth: the attribution budget is fixed and every
+declaration dilutes the others. This is the design's only defence against
+citation inflation, it is implemented (`attributionWeights` in
+`fleet/src/will/evaluator.ts` normalises materiality weights against a fixed
+`attributionBudget`), and it has never been tested at corpus scale.
+^assumption ^fact ^source(will-evaluator)>}
+
+{<**A4 — Time ordering is available and honest.** The influence graph is
+acyclic because edges point backward in time. The shipped engine enforces the
+weaker, checkable version of this — a work may only influence a target of
+strictly lower revision, and an edge that violates it is dropped and reported
+as missingness. Backdated evidence therefore does not corrupt the graph, but
+it does change past answers; `replayTide` reports non-identity rather than
+papering over it. ^assumption ^fact
+^source(will-evaluator,will-tide)>}
+
+{<**A5 — Every number is somebody's.** Value is per-house: "no house's ledger
+is ever pooled into another's implicitly." There is no field-wide number and
+no view from nowhere; a corpus-level ranking is one evaluator's ranking,
+named. Anyone who wants a single objective standing for a work will not find
+it here, and that refusal is deliberate. ^assumption ^fact
+^source(will-constitution)>}
+
+{<**A6 — One parameter.** The decay rate r is the only system tunable; every
+other weight is derived from it (ADR-0027 §3, and the r-cubed fix in
+`fleet/src/will/decay.ts`). §2.4 records that the shipped engine already
+carries a second free weight that is not derived from r, which is either a
+defect or an unstated amendment. ^assumption ^fact
+^source(adr-tide-decay,will-decay)>}
+
+### 1.4 — What the paper does not claim
+
+{<It does not claim that Rule C produces a BETTER ranking, only a different
+one with a stated causal story: under Rule C every unit of standing traces
+through a finite chain of attenuations to a confirmed act, and under Rule D it
+does not trace to anything. "Better" is a claim about a domain's purposes,
+which this paper does not adjudicate. It also does not claim that the
+mathematics bears on the theological reading Sarthak gave the same shape in
+`will-transmission-proposal.rn` §4; that document draws the boundary and this
+one inherits it without re-deriving it. ^scope ^judgment ^confidence[0.9]
+^epistemic-boundary>}
+
+## 2 — Arc's protocol as the claim's wire format
+
+{<This section is the deliverable T3.1 of `plans/PLAN_six-primitives_20260901.rn`
+asks for, in the register that plan asks for: design, not code, with a ruling
+grammar, and no implementation. It answers three of T3.1's six questions
+directly — the value-kind vocabulary for a network, serialization in exact
+rationals with byte-identical replay across hosts, and the demand-pull clause
+— and leaves the cross-house rule, the read model, and the Rough Harbor
+attribution import to the design question itself, because each of those is a
+ruling about authority rather than a consequence of the thesis. ^scope ^fact
+^source(plan-six-primitives)>}
+
+{<Why the thesis needs a wire format at all: Rule C is a claim about WHEN
+value is created, and a claim about when is only checkable if the events that
+create it are separable, ordered, and replayable by someone who did not
+generate them. Rule D needs no protocol because a count needs no provenance.
+That asymmetry is itself an argument for Rule C — it is the only one of the
+two that can be audited. ^finding ^judgment ^confidence[0.8]>}
+
+### 2.1 — Six message shapes
+
+{<Every shape is a renown record sequence. Field names that already exist in
+`fleet/src/will/contracts.ts` are carried over unchanged, so that the protocol
+is a serialization of the shipped engine rather than a second vocabulary. M1,
+M2 and M5 are that: `WillInfluenceEvent`, `WillValueEvent` and `TideRecord` on
+the wire, with exactly three renames — `evaluatorPrincipal` becomes `house`,
+`eventId` becomes `messageId`, and `correctsEventId` follows it. M3, M4 and M6
+are NEW: no flow record, no pinned attenuation record and no replay message
+exist in any form today, and §2.4 says so again where it counts. Every scalar
+is a reduced rational written as two decimal strings, never a float — the
+engine's `Rational` is already this shape. ^design ^fact ^source(will-contracts)>}
+
+{<**M1 — declared influence.** The citation. It creates no value. It is the
+only message that may name a target, and it is the only edge along which any
+later flow may travel. ^design ^message ^judgment ^confidence[0.9]>}
+
+```
+{<record: message
+schema: arc/declared-influence@1
+messageId:        opaque, stable, content-addressed over this record
+house:            the emitting lens house (was: evaluatorPrincipal)
+actorPrincipal:   who declared it, inside that house
+emitter:          the append-only stream this message belongs to
+sequence:         positive integer, gap-free per emitter
+observedAt:       RFC3339 UTC
+work:             workId | revision | digest      -- the CITING work
+target:           work(workId | revision | digest) | principle(principleId | revision | digest)
+relation:         applied | adapted | consulted | waived | contradicted
+materiality:      primary | substantial | supporting
+otherInfluences:  list of opaque ids the citer names but does not resolve
+rationale:        free text, never scored, carried for the reader
+sourceReceipt:    scheme | digest
+visibility:       scope | sensitivity(public | internal | restricted)
+idempotencyKey:   opaque
+correctsMessageId: messageId | none
+^message ^declared-influence>}
+```
+
+{<**M2 — confirmed outcome.** The only message that mints. Its `kind` is
+drawn from a permanent vocabulary; §2.5 proposes the three additions a
+knowledge network needs and the rule for adding a fourth. ^design ^message
+^judgment ^confidence[0.9]>}
+
+```
+{<record: message
+schema: arc/confirmed-outcome@1
+messageId:        opaque, content-addressed
+house:            the lens house whose ledger this outcome lands on
+work:             workId | revision | digest      -- the CONFIRMED work
+kind:             a ValueKind (see §2.5)
+evidenceClass:    observed | asserted | predicted | causally-identified
+value:            rational (numerator, denominator as decimal strings)
+unit:             the ledger unit; the policy's unitScales maps it to a weight
+emitter, sequence, observedAt, sourceReceipt, visibility, idempotencyKey,
+                  correctsMessageId  -- as M1
+^message ^confirmed-outcome>}
+```
+
+{<**M3 — backward flow.** The settlement message: one record per edge
+traversal, emitted by the house that ran the evaluation, so that a receiving
+house can verify the arithmetic without being handed the ledger that produced
+it. This is the message the wall precondition constrains, and §2.4 records
+that nothing like it exists today. ^design ^message ^judgment ^confidence[0.8]>}
+
+```
+{<record: message
+schema: arc/flow@1
+messageId:        opaque, content-addressed
+house:            the evaluating house
+fromWork:         workId | revision | digest      -- the work value left
+toWork:           workId | revision | digest      -- the work value arrived at
+viaMessageId:     the arc/declared-influence@1 this flow travelled
+originOutcome:    the arc/confirmed-outcome@1 messageId this unit traces to
+tier:             non-negative integer; 0 is the confirmed work itself
+allocation:       rational -- this edge's share of the attribution budget
+attenuated:       rational -- allocation multiplied by the tier factor
+amount:           rational -- what actually arrived at toWork
+attenuationId:    the arc/attenuation@1 record this flow was computed under
+^message ^flow>}
+```
+
+{<**M4 — per-tier attenuation.** Not a message about an event but the pinned
+law a flow was computed under, sent with the flow so the receiver can check
+it. It is a separate record because it must be pinned and replayable, exactly
+as the decay rate is. ^design ^message ^judgment ^confidence[0.8]>}
+
+```
+{<record: message
+schema: arc/attenuation@1
+attenuationId:    opaque, content-addressed
+rate:             rational -- the tide decay rate r
+perTier:          rational -- MUST equal rate (see the finding in 2.4)
+maxTier:          non-negative integer -- flow is truncated past this tier
+derivation:       "perTier = r; tier k receives at most r to the power k"
+^message ^attenuation>}
+```
+
+{<**M5 — decay per tide.** The periodic settlement. Its fields are the shipped
+`TideRecord`'s, renamed only where "principal" becomes "house". ^design
+^message ^fact ^source(will-tide)>}
+
+```
+{<record: message
+schema: arc/tide@1
+tideId:           opaque, content-addressed over house | asOf | tideIndex | priorTideId
+house:            the evaluating lens house
+tideIndex:        positive integer, one greater than the prior tide's
+asOf:             RFC3339 UTC; strictly after the prior tide's asOf
+priorTideId:      tideId | none
+decayRate:        rational -- pinned INPUT, never read live
+carried:          rational -- r multiplied by the prior tide's will
+freshMint:        rational -- this tide's full-ledger will minus the prior cutoff's
+attentionMint:    rational -- claimed attention pools, tracked separately
+will:             rational -- max(0, carried + freshMint + attentionMint)
+components:       ValueKind -> rational
+status:           complete | insufficient
+policyDigest, scorerDigest, inputDigest:  what the replay pins against
+^message ^tide>}
+```
+
+{<**M6 — replay.** The check that makes the protocol falsifiable on the wire:
+a second host recomputes a tide from its pinned inputs and compares canonical
+bytes. Honest by construction — if the ledger gained backdated evidence since
+the tide ran, replay reports non-identity rather than smoothing it. ^design
+^message ^fact ^source(will-tide)>}
+
+```
+{<record: message
+schema: arc/replay@1
+tideId:           the tide being replayed
+byHost:           the host that recomputed it
+pinnedInputs:     policyDigest | scorerDigest | inputDigest | decayRate | priorTideId
+recomputedDigest: digest of the canonical bytes this host produced
+identical:        yes | no
+divergence:       when identical is no, the first differing canonical field path
+^message ^replay>}
+```
+
+### 2.2 — Invariants
+
+{<The invariants are the protocol. A host that satisfies all thirteen is
+running Rule C; a host that drops any one of the first three is running Rule D
+with extra ceremony. Each is stated so a conformance fixture can be written
+against it before any code exists. ^design ^judgment ^confidence[0.85]
+^load-bearing>}
+
+| # | invariant | where it already holds |
+|---|---|---|
+| I1 | Only `arc/confirmed-outcome@1` creates value. `arc/declared-influence@1` creates none, ever. | `evaluateWill`: only value events enter `directValues` |
+| I2 | A flow may name an edge only where a declared-influence message exists with that (work, target) pair. | `evaluateWill`: `outgoing` is built from influence events alone |
+| I3 | Flow is backward: the target's revision is strictly lower than the citing work's; a violating edge is dropped and reported as missingness. | `evaluateWill` revision-ordering check |
+| I4 | Dilution: at any work, allocations over its declared edges plus its named-but-unresolved `otherInfluences` sum to the attribution budget. | `attributionWeights` |
+| I5 | Repetition does not multiply: repeated declarations to one target collapse to the strongest by materiality, ties broken by (emitter, sequence, messageId). Deterministic, not canonical. | `attributionWeights`, whose exclusion reads "repeated citation ... did not multiply attribution" |
+| I6 | Attenuation: value arriving at tier k is multiplied by the pinned per-tier factor k times and truncated past `maxTier`. | `evaluateWill` `hopAttenuation` / `maxDepth` |
+| I7 | Decay never mints: carried will is r times the prior tide's, and total will is `max(0, carried + freshMint + attentionMint)`. | `computeTideRecord` |
+| I8 | Attention is worth nothing alone: a pool mints only if a confirmed outcome landed on the same work in the same tide window, and each attention event weighs r cubed. | `attentionPools` / `claimAttentionPools` |
+| I9 | Every number on the wire is a reduced rational as two decimal strings. No floats anywhere, including in transport. | `fleet/src/will/rational.ts` |
+| I10 | Replay is byte-identical from pinned inputs, and honest when it is not. | `replayTide` |
+| I11 | No message may carry a person or an agent as the subject of an evaluation. Works and memories only; the four prohibitions ride on every policy. | `REQUIRED_WILL_PROHIBITED_USES` |
+| I12 | A value-kind, once added, is permanent: a kind that later proves gameable cannot be retracted from a ledger that has already minted on it. | `principles/will.rn` |
+| I13 | A participant may read its own allocations and never the ledger that produced them. Until that separation is enforced, every number is advisory and labelled. | not enforced anywhere yet — the wall precondition |
+
+{<I11 and I12 are the two invariants a bibliometrics reader will find
+strangest and they are the two this paper would least like to lose. I11 says
+the protocol cannot express an h-index, because an h-index's subject is a
+person; the constitution forbids that outright — "Will evaluates works and
+memories, never people or agents" — and never softens it. I12 says
+the vocabulary is a ratchet: you may add "replication" as a confirmable
+outcome, and you may never remove it once a ledger has minted on it, so the
+cost of a bad kind is permanent and the bar for adding one is correspondingly
+high. ^finding ^judgment ^confidence[0.85] ^load-bearing
+^source(will-constitution)>}
+
+### 2.3 — A worked example: one confirmed outcome, two tiers, r = 1/2
+
+{<Three works and two declared edges. A (revision 1) is the origin. B
+(revision 2) declares A as an influence, `applied`, materiality `primary`,
+`otherInfluences` empty. C (revision 3) declares B the same way. One confirmed
+outcome lands on C: `kind: verified-reuse`, `evidenceClass: observed`,
+`value: 1`, in a unit the policy scales at 1. The decay rate is r = 1/2 and
+per-tier attenuation is r (the derivation §2.4 argues for; the shipped default
+is numerically the same). All arithmetic is exact. ^example ^fact
+^source(will-evaluator)>}
+
+{<**Tier 0 — the confirmed work.** C holds the outcome's own value: 1.
+^example ^fact>}
+
+{<**Tier 1 — C pays B.** C's attribution denominator is the sum of materiality
+weights over its strongest edges plus one supporting weight per named external
+influence: primary = 4, no others, so the denominator is 4. The allocation on
+the edge C to B is the attribution budget times 4/4, which is 1. The amount
+that arrives is the value at C times the allocation times the per-tier factor:
+1 times 1 times 1/2 = **1/2**. ^example ^fact>}
+
+{<**Tier 2 — B pays A.** B's own direct value is 0; its vector at this tier is
+the 1/2 it just received. Its denominator is again 4 and its allocation again
+1. The amount that arrives at A is 1/2 times 1 times 1/2 = **1/4**. ^example
+^fact>}
+
+| tier | work | arrives | as a fraction of the outcome |
+|---|---|---|---|
+| 0 | C (confirmed) | 1 | 1 |
+| 1 | B | 1/2 | one half |
+| 2 | A | 1/4 | one quarter |
+
+{<**What the corpus total does, and why it is not conservation.** Nothing is
+debited from C when it pays B: the corpus total after this single outcome is
+1 + 1/2 + 1/4 = 7/4. The flow dissipates per tier but the source is not
+drained, so a confirmed outcome of value v raises the corpus total by v times
+the geometric sum over tiers reached. With per-tier factor a and truncation at
+`maxTier` d, that amplification is exactly (1 minus a to the power d+1) over
+(1 minus a) — at a = 1/2 and the shipped d = 4, exactly 31/16 = 1.9375, and it
+is bounded above by 2 however deep the chain runs. READMEv2's phrase
+"conserved or lost in every successive tier" names a real per-tier dissipation
+law but not a conservation law; the amplification factor is the honest
+statement of what it is. ^finding ^judgment ^confidence[0.9] ^load-bearing>}
+
+{<**Dilution, in one line each.** If C had also declared D as `substantial`,
+the denominator becomes 4 + 2 = 6, C's allocation to B becomes 2/3, B receives
+1/3 and A receives 1/6. If instead C names one unresolved external influence,
+the denominator becomes 4 + 1 = 5, the allocation becomes 4/5, B receives 2/5
+and A receives 1/5. Every declaration dilutes the others, including the ones
+the citer cannot resolve — which is the design's answer to padded reference
+lists. ^example ^fact ^source(will-evaluator)>}
+
+{<**Decay, from A's side.** A's 1/4 enters as fresh mint in the tide whose
+window contains the outcome, and is carried decayed thereafter: 1/8, 1/16,
+1/32. With no further confirmation anywhere downstream of A, its inherited
+standing falls below one hundredth of the minted unit by the fifth tide after
+the outcome, and below one thousandth by the eighth. Under Rule D the same
+citation chain would have contributed a fixed +1 to A's count, permanently, on
+the day B was published — before anyone knew whether B was right. That gap is
+the whole paper. ^finding ^judgment ^confidence[0.9] ^load-bearing>}
+
+### 2.4 — What exists today, and what does not
+
+{<**Exists, and was read for this paper.** The two evidence shapes
+(`WillInfluenceEvent`, `WillValueEvent`) with materiality, evidence class,
+receipts and idempotency; the backward-flow pass with per-hop attenuation and
+depth truncation (`evaluateWill`); the tide with carry, fresh mint, attention
+mint and exact-rational decay (`computeTideRecord`); honest replay
+(`replayTide`); the twelve value kinds; the four prohibitions; exact rational
+arithmetic throughout. The mechanics of Rule C are built. ^fact
+^source(will-contracts,will-evaluator,will-tide)>}
+
+{<**Does not exist.** There is no wire: the engine is in-process TypeScript
+over a local store, and no message in §2.1 has ever been serialized, sent, or
+replayed on a second host. There is no cross-house transmission and no
+cross-house rule (T3.1's first two questions are open). There is no scholarly
+value-kind vocabulary — the twelve kinds are software and commerce shaped
+(§2.5). There is no wall, so every number the engine produces is advisory and
+labelled by the constitution's own order. And `packages/memore` is not on
+main, so the README's own `relevance()` example does not resolve against a
+shipped package: the citation economy's flagship consumer does not exist yet.
+^fact ^hazard
+^source(will-engine,readme,plan-one-shot)>}
+
+{<**A finding, offered as a correction to the engine and not as a change.**
+`hopAttenuation` is a policy field with its own value, defaulted to 1/2 in
+`shadowTidePolicy`, and it is NOT derived from the decay rate. At the default
+r = 1/2 the two coincide and nothing is visibly wrong; the moment r is tuned
+away from 1/2 — which ADR-0027 §3 explicitly permits and even specifies a
+tuning objective for — attenuation stays at 1/2 and becomes a second free
+parameter, which `principles/will.rn` forbids in terms: "No second knob may be
+added." The fix is the same one already applied to the weakest touch weight:
+derive it. Setting per-tier attenuation equal to r is numerically identical at
+the default, has the clean reading that one tier of distance costs what one
+tide of silence costs, and stops being a knob the moment r moves. `maxDepth`
+is a separate question — a truncation, not a weight — and this paper does not
+claim it must be derived. ^finding ^judgment ^confidence[0.8] ^load-bearing
+^source(will-tide,adr-tide-decay,will-constitution)>}
+
+{<**A second finding, smaller.** `principles/will.rn` records as open that
+"'Tier' is still defined in no schema, code or ADR beyond what the
+attention-pool amendment newly suggests." That is no longer accurate about the
+code: `hopAttenuation` and `maxDepth` in `fleet/src/will/contracts.ts`, applied
+per hop in `evaluateWill`, are a tier mechanism with a dissipation law and a
+truncation depth. The constitution's recommendation — "do not build tier as
+its own mechanism" — is good advice that the engine has already partly
+disregarded, and the honest move is to say so rather than to keep the question
+open. ^finding ^judgment ^confidence[0.85]
+^source(will-constitution,will-evaluator)>}
+
+### 2.5 — The value-kind vocabulary a knowledge network needs
+
+{<T3.1 and `will-transmission-proposal.rn` §6 Q1 both ask what a scholarly
+corpus's confirmed outcomes are. The twelve shipped kinds are software and
+commerce shaped. Three additions carry the whole scholarly case, and each is
+proposed here rather than ruled: **replication** — an independent party ran the
+procedure and got a compatible result; **independent re-derivation** — an
+independent party reached the claim by a different route; **adoption** — the
+claim was built into a downstream artifact that itself later confirmed. Each
+is an outcome someone else performs and that leaves a record outside the
+citing text, which is exactly what A1 requires; each is a poor fit for
+"verified reuse", which is about running the same artifact rather than
+re-establishing the same claim. The permanence rule (I12) applies unchanged: a
+kind added is a kind kept. ^design ^judgment ^confidence[0.75]>}
+
+{<**A tension this thesis has to own, and does not get to resolve.** The
+shipped `ValueKind` list contains `downstream-citation`, and the shadow policy
+weights it at 1/2 — so the engine as built DOES mint on a citation, at half
+the weight of a unit outcome. The constitution's own enumeration of what mints
+("merged, accepted, deployed, revenue realized, verifiably reused, subscribed
+to, RSVP'd to, downloaded as a tool") does not contain it, and Sarthak's
+attention sentence lists "citations" among the things attention's value is
+divided upon, so the kind is deliberate rather than an oversight. Read
+strictly, that is Rule D admitted through the vocabulary door, in the one
+design that exists to keep it out. Three readings are available and the paper
+does not get to pick for the reader: (i) a citation recorded on the CITED
+work's ledger is evidence that somebody else took an action, outside the
+citing work's own text, and is therefore a confirmation of a weak kind — which
+is exactly what a weight of 1/2 says; (ii) it is a defect, except that I12
+forbids retracting a kind a ledger has minted on, so the defect is permanent
+if it is one; (iii) it is the only confirmation instrument most of the
+literature has today (A1's problem), kept on purpose and priced low. The
+author's reading is (iii) justified by (i), at confidence 0.6, and this is the
+single place a reviewer should push hardest. ^finding ^judgment
+^confidence[0.6] ^load-bearing ^hazard
+^source(will-contracts,will-tide,will-constitution)>}
+
+{<A fourth candidate — **survival**, the claim was retold across a
+generational boundary and is still asserted — is named and NOT proposed,
+because it cannot be distinguished from cumulative advantage (§3.3) with any
+instrument the author can describe. Under Rule C, "it is still being repeated"
+is a declaration, not a confirmation, and admitting it would reintroduce
+exactly the failure the thesis is about. ^decision ^judgment ^confidence[0.8]>}
+
+## 3 — Related work
+
+### 3.1 — The journal impact factor
+
+{<Eugene Garfield introduced citation indexing for science in the mid-1950s
+(Garfield, "Citation Indexes for Science", Science, 1955) and the journal
+impact factor grew out of the Institute for Scientific Information's need to
+choose which journals to index. In its modern form it is a mean: citations in
+the current year to items a journal published in the two preceding years,
+divided by the count of those items. Its mechanism is Rule D in its purest
+form — a citation is counted the day it appears, the count never falls, and
+nothing about the cited work's fate enters the number. The best-known critique
+is Per Seglen's ("Why the impact factor of journals should not be used for
+evaluating research", BMJ, 1997), whose central point is statistical rather
+than moral: citation distributions within a journal are extremely skewed, so a
+mean is a poor summary and a journal's factor says almost nothing about any
+paper in it. The San Francisco Declaration on Research Assessment (DORA, 2012)
+turned that into a policy ask. Garfield himself repeatedly warned against
+using the measure to evaluate individuals. ^related-work ^fact
+^source(recollection)>}
+
+{<What this paper adds to that critique is a different axis. Seglen's argument
+is that the impact factor is the wrong STATISTIC of the right quantity. The
+argument here is that the quantity itself is minted at the wrong moment: even
+a perfect per-paper citation count, with no averaging and no skew, would still
+create standing at declaration. ^judgment ^confidence[0.85] ^load-bearing>}
+
+### 3.2 — Eigenfactor, PageRank, and the eigenvector family
+
+{<Pinski and Narin (1976) proposed weighting a journal's citations by the
+standing of the citing journals, solved as an eigenvector problem. Brin and
+Page's PageRank ("The Anatomy of a Large-Scale Hypertextual Web Search
+Engine", 1998; and the 1999 Stanford technical report) is the same idea on the
+web link graph: the stationary distribution of a random surfer, with a damping
+factor mixing in a restart. Eigenfactor (Bergstrom, 2007, and the Eigenfactor
+metrics of West and Bergstrom) applies the random-walk formulation to the
+journal citation network with a five-year window and self-citations removed.
+^related-work ^fact ^source(recollection)>}
+
+{<The eigenvector family is the closest prior art to §2's mechanism and the
+comparison is worth getting exactly right, because it is easy to get wrong.
+The FLOW DIRECTION is not the difference: mass moves from the citing node to
+the cited node in PageRank too, which in a citation graph means toward older
+work, the same way will flows backward along declared edges. The per-hop
+dissipation is not the difference either: PageRank's damping factor plays
+almost exactly the role of per-tier attenuation. Two things are the
+difference. First, the SOURCE: PageRank's mass enters through the restart
+vector — every node receives some unconditionally, simply for existing — so it
+mints at existence and declaration, while will mints only at a confirmed
+outcome and a node with no confirmation anywhere downstream receives nothing
+at all. Second, CONSERVATION: PageRank is a probability distribution and sums
+to one, so credit is zero-sum and a new paper necessarily dilutes every
+existing one; will is not conserved (§2.3: one outcome of value 1 raises the
+corpus total by up to 31/16 at the shipped depth), so a new confirmation
+enriches the corpus rather than redistributing it, and the only thing that
+takes standing away is time. ^finding ^judgment ^confidence[0.8] ^load-bearing>}
+
+{<A third, quieter difference: PageRank's damping factor is a free parameter,
+conventionally 0.85, chosen by whoever runs the computation and not derived
+from anything. The one-parameter rule of `principles/will.rn` is a direct
+refusal of that freedom, which is why §2.4's finding about `hopAttenuation`
+matters more than its size suggests: a second free knob would put this design
+back in the company of the metrics it is trying to improve on. ^judgment
+^confidence[0.8]>}
+
+### 3.3 — Citation cascades and cumulative advantage
+
+{<Derek de Solla Price observed the skew of the citation network ("Networks of
+Scientific Papers", Science, 1965) and then gave it a mechanism ("A general
+theory of bibliometric and other cumulative advantage processes", 1976): a
+paper's chance of being cited grows with the citations it already has.
+Robert K. Merton had named the sociology of it as the Matthew Effect ("The
+Matthew Effect in Science", Science, 1968), and Barabási and Albert
+rediscovered the mechanism as preferential attachment for networks generally
+("Emergence of scaling in random networks", Science, 1999). The literature on
+citations to retracted papers — that they continue for years after retraction
+— is the sharpest empirical case that Rule D has no mechanism for withdrawing
+standing. ^related-work ^fact ^source(recollection)>}
+
+{<Under Rule C cumulative advantage does not disappear, and the paper should
+not pretend otherwise: a confirmed work is genuinely more likely to be built
+on, and being built on is how it earns again. What changes is that the
+advantage is BOUNDED and REVOCABLE. Bounded, because standing that is not
+renewed by fresh confirmation decays geometrically to nothing, so a work
+cannot coast. Revocable, because the shipped vocabulary already contains
+negative kinds — `refund`, `revert`, `correction` — and a retraction is
+straightforwardly fresh negative evidence rather than an event the metric
+cannot see. Whether that difference is large enough to matter on a real corpus
+is Prediction 1. ^finding ^judgment ^confidence[0.8]
+^source(will-contracts)>}
+
+### 3.4 — The h-index
+
+{<Jorge Hirsch's index ("An index to quantify an individual's scientific
+research output", PNAS, 2005): a scholar has index h if h of their papers have
+at least h citations each. Its virtues are real — it is insensitive to a
+single blockbuster and to a long tail of uncited work, and it is trivially
+computable. Variants such as Egghe's g-index adjust its treatment of the
+highly-cited head. ^related-work ^fact ^source(recollection)>}
+
+{<The h-index is the sharpest contrast case in this section, and not because
+of its counting rule. Three properties put it outside what §2's protocol can
+express. It mints at declaration, like everything else here. It is monotone
+non-decreasing in time: an h-index can never fall, so there is no decay, no
+lapse, and no way for a career to stop earning. And its SUBJECT is a person —
+which `principles/will.rn` forbids in the plainest sentence in the document:
+"Will evaluates works and memories, never people or agents". A protocol built
+on Rule C cannot compute an h-index, not because the arithmetic is hard but
+because there is no message in which a person is the subject of an evaluation.
+That is a deliberate expressive limit and this paper regards it as the
+design's best feature. ^finding ^judgment ^confidence[0.9] ^load-bearing
+^source(will-constitution)>}
+
+## 4 — Three falsifiable predictions
+
+{<**Prediction 1 — the two economies disagree, and disagree most at the top.**
+In any corpus where a declaration signal (citations) and an independent
+confirmation signal (replication, adoption, downstream success) are both
+recorded, rank the works twice: once by citation count, once by
+confirmation-minted will at r = 1/2. The rank disagreement between the two
+orderings will be LARGER among the most-cited decile than among the median
+decile. The mechanism predicting it: highly-cited works include a large class
+whose citations are boilerplate — methods papers, canonical references,
+citations of record — which Rule C treats as edges carrying whatever the
+citing work later confirmed, which for boilerplate is usually nothing.
+**Falsified by:** a corpus where rank disagreement is flat or decreasing in
+citation count. That would mean Rule C is a re-description of Rule D and the
+thesis, while perhaps still true, does not matter. ^prediction ^falsifiable
+^judgment ^confidence[0.7]>}
+
+{<**Prediction 2 — the clock is domain-specific, and separates domains.**
+ADR-0027 §3 specifies a tuning objective for r: next-tide revealed-preference
+fit, the rate whose decayed rankings best agree with the following tide's
+actual revealed preferences. Fit r that way on corpora from different domains
+and the fitted rates will separate systematically by how long confirmation
+takes in the domain: software merge and deploy corpora will fit r at or below
+1/2 (fast confirmation, fast obsolescence), scholarly citation corpora will
+fit r above 1/2 (slow confirmation, slow decay). **Falsified by:** fitted rates
+that do not separate by domain, or fits that are unstable across resamples of
+the same corpus. Instability would be the more interesting failure: it would
+mean the one parameter is not identifiable from the ledger, and ADR-0027's
+tuning guardrail is unimplementable as written. ^prediction ^falsifiable
+^judgment ^confidence[0.6]>}
+
+{<**Prediction 3 — the credited neighbourhood is small.** Because flow is a
+product of per-tier factors, value reaching tier k is at most the per-tier
+factor to the power k, and the shipped `maxDepth` truncates at 4. At r = 1/2 a
+work five hops from every confirmation receives nothing, and a work four hops
+away receives at most one sixteenth of the outcome. So: on a real corpus, the
+works that gain standing under Rule C will lie within four declared hops of a
+confirmed outcome, and the deep foundational works that eigenvector metrics
+reward through unbounded transitive credit will NOT appear near the top.
+**Falsified by:** a corpus where confirmation-minted will concentrates on works
+more than four hops from any confirmed outcome — which would not falsify Rule
+C but would falsify the shipped truncation, and `maxDepth` would have to
+answer for it. ^prediction ^falsifiable ^judgment ^confidence[0.75]>}
+
+## 5 — What would change my mind
+
+{<**The strongest objection, and it is A1.** If confirmation cannot be
+observed independently of citation in the domains that matter, Rule C is Rule
+D with extra bookkeeping: the "replication" is itself a claim someone made in
+a paper, and the mint gate is being opened by a declaration wearing a
+different hat. Show me a domain where every candidate confirmation signal
+turns out to reduce to somebody's assertion in a citing text, and the thesis
+is empty for that domain. The author's current belief is that software escapes
+this (a merge is a fact about a repository, not a claim in a document) and
+that scholarship escapes it only where infrastructure exists — registered
+replications, shared artifacts, adoption logs — which is a minority of the
+literature today. ^falsifier ^judgment ^confidence[0.75] ^load-bearing>}
+
+{<**Prediction 1 failing.** If the two rankings agree at the top on real data,
+the mechanism is right and irrelevant, and the honest conclusion is that Rule
+D is a good enough approximation of Rule C at the scale anyone cares about.
+^falsifier ^judgment ^confidence[0.8]>}
+
+{<**`downstream-citation` turning out to be load-bearing.** If a real ledger's
+rankings depend materially on the `downstream-citation` kind — if removing it
+changes the top-k more than removing any other kind — then the engine is
+running Rule D with a discount and this paper is describing an aspiration
+rather than a mechanism. That is a one-experiment question and nobody has run
+it. ^falsifier ^judgment ^confidence[0.65]>}
+
+{<**Dilution failing at scale.** A3 assumes that a fixed attribution budget
+makes over-declaration self-limiting. If real citing behaviour adapts — if
+authors simply declare more edges and the dilution is absorbed because
+everyone does it — then the defence is nominal and Rule C inherits citation
+inflation in a new coordinate system. This is testable and has not been
+tested. ^falsifier ^judgment ^confidence[0.7]>}
+
+{<**Per-tier attenuation refusing to be derived.** §2.4 proposes setting it to
+r. If some ranking property that the engine's consumers depend on turns out to
+require attenuation and decay to be independent, then the one-parameter rule
+is already broken in substance and either the rule or the engine must give.
+The author would rather find that out from a failing test than from a
+paragraph. ^falsifier ^judgment ^confidence[0.7]>}
+
+{<**A forest, not a DAG.** The paper leans on the distinction
+`will-transmission-proposal.rn` §1.1 and §1.3 draw — quoting a
+`print-design-review.md` that is not on this branch, so the quotation there is
+the only form of it this tree holds: containment is a forest and gives
+canonical answers, influence is a DAG and gives deterministic ones. If a real corpus's declared influence turned
+out to be single-parent, the forest theorem would transport, scope answers on
+influence would be canonical, and the tie-break rule of I5 would be
+unnecessary machinery. The author does not expect this and would be glad to be
+wrong, because canonical is better than deterministic. ^falsifier ^judgment
+^confidence[0.85]>}
+
+{<**Sarthak overruling the attention reading.** `principles/will.rn` flags
+that the attention-pool amendment was implemented ADDITIVELY — attention sets
+an extra magnitude on top of an outcome's signal-weighted value — where the
+ratifying proposal reads literally as REPLACEMENT. If he rules for
+replacement, I8 changes, M2 and M5 change with it, and §2.3's magnitudes are
+wrong. That is a ruling, not a discovery, and the paper is written so it can
+absorb it in one section. ^falsifier ^fact ^source(will-constitution)>}
+
+## 6 — Corrections
+
+{<Three readings in this document's own drafting were wrong and were
+corrected before it was finished; all three are recorded because a reader is
+likely to make the same mistakes, and because a paper about not minting at
+declaration should not quietly mint its own conclusions.
+^corrections ^judgment ^confidence[0.9]>}
+
+{<**C1 — PageRank's direction.** The first draft of §3.2 distinguished will
+from PageRank by flow direction, saying PageRank pushes credit forward from
+source to derivative. That is wrong: in PageRank mass moves along the link
+from the linking page to the linked page, which in a citation graph is from
+the citing work to the cited work — the same direction will's backward flow
+travels. The real differences are the source of the mass (a restart vector
+that mints unconditionally, versus a confirmed outcome) and conservation (a
+normalized distribution, versus a dissipating non-conserved flow). The
+corrected text is what stands in §3.2. ^correction ^judgment ^confidence[0.9]>}
+
+{<**C2 — attenuation is not the decay rate.** The first reading of the engine
+treated `hopAttenuation` as the decay rate r appearing again per hop, because
+`shadowTidePolicy` sets both to 1/2. They are separate fields: r is a tide
+record field pinned per tide, `hopAttenuation` is a policy field pinned per
+policy, and nothing derives one from the other. Correcting that produced
+§2.4's finding, which is the most substantive thing in this paper that is
+about the code rather than about the literature. ^correction ^judgment
+^confidence[0.85] ^source(will-tide,will-contracts)>}
+
+{<**C3 — the thesis had a counterexample in its own engine.** §1.2's first
+draft stated Rule C without qualification: in this design, nothing mints at a
+declaration. Then `fleet/src/will/contracts.ts` turned out to carry
+`downstream-citation` as a value kind, weighted 1/2 in the shadow policy — a
+citation that mints. The claim was not withdrawn, because the three readings
+in §2.5 are all live and the author's own reading survives; but the
+unqualified form was wrong and the qualified form is weaker. It is written up
+in §2.5 rather than buried here because it is the paper's most attackable
+point and hiding it in a corrections section would be the wrong shape.
+^correction ^judgment ^confidence[0.85]
+^source(will-contracts,will-tide)>}
+
+## 7 — Decisions recorded
+
+{<**D1 — schema reuse.** This document uses the existing `soverain/proposal@1`
+record shape with `kind: paper` rather than minting a `soverain/paper@1`. A
+new schema for one document is a cost with no consumer, and the sibling
+document this one extends (`will-transmission-proposal.rn`) uses the same
+shape. ^decision ^judgment ^confidence[0.9]>}
+
+{<**D2 — `arc/*@1` names are proposed, not claimed.** The six message schemas
+in §2.1 are design names in a paper. Nothing registers them, nothing validates
+against them, and T3.1's ruling may rename all six. They are written as record
+sequences inside fenced blocks so that they are read by a person and never
+indexed as live records of this document. ^decision ^judgment ^confidence[0.9]>}
+
+{<**D3 — the attenuation fix is proposed here and changed nowhere.** §2.4
+argues that per-tier attenuation should be derived from r. This paper does not
+touch `fleet/src/will/`; the finding is written down so that whoever owns the
+engine can rule on it. Under the demand-pull discipline a paper is not a
+consumer. ^decision ^judgment ^confidence[0.9]>}
+
+{<**D4 — the related-work section is recollection, and says so.** §3 was
+written without network access. Every mechanism described there is the
+author's own and is asserted; every year, journal and title is recollection
+and is marked as such in the method note and on each `^related-work`
+sequence's source. The alternative — omitting the section, or citing nothing —
+would have been worse for the reader and less honest, not more.
+^decision ^judgment ^confidence[0.85]>}
+
+{<**D5 — sources are meta-rags, resolved by the table in §8.** A renown
+meta-rag name is a rag name: a path with slashes and dots is not one. Rather
+than drop the machine-readable source, every `^fact` names its source as a
+short `^source(<name>)` meta-rag and §8 resolves the names to paths, so
+`renown query --inspect '^source'` answers and nothing has to be read out of
+prose. ^decision ^judgment ^confidence[0.85]>}
+
+## 8 — Sources
+
+{<Every `^source(<name>)` meta-rag in this document resolves here. A sequence
+carrying more than one source names them as a comma-separated meta list.
+^sources ^fact>}
+
+| `^source(...)` | resolves to |
+|---|---|
+| `adr-tide-decay` | `adr/0027-tide-carryover-and-decay.rn` |
+| `plan-one-shot` | `plans/PLAN_portrait-one-shot_20260902.rn` |
+| `plan-six-primitives` | `plans/PLAN_six-primitives_20260901.rn` |
+| `prompt-transmission` | `prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md` |
+| `readme` | `README.md` |
+| `readme-v-two-review` | `reviews/readme-v2-review.rn` |
+| `recollection` | the author's own knowledge, written without network access — see the method note in §0 |
+| `section-3` | §3 of this document |
+| `will-constitution` | `principles/will.rn` |
+| `will-contracts` | `fleet/src/will/contracts.ts` |
+| `will-decay` | `fleet/src/will/decay.ts` |
+| `will-engine` | `fleet/src/will/` (the directory) |
+| `will-evaluator` | `fleet/src/will/evaluator.ts` |
+| `will-tide` | `fleet/src/will/tide.ts` |
+
+{<Not cited above but read in full while writing, and named so a reader can
+check the same ground: `will-transmission-proposal.rn` (the claim this paper
+makes publishable), `fleet/src/will/attention.ts` (the attention pool and its
+additive-versus-replacement design note), and `portraits/FORMAT.rn` (the
+quotation discipline §0's method note applies).
+^method ^fact>}
+
+---
+
+{<record: closing
+schema: soverain/proposal@1
+subject: the citation economy, as the publishable claim of
+  will-transmission-proposal.rn §3
+kind: paper
+cured: no
+depends: arc | renown
+audience: outside review of the argument
+first-consumer: none — T3.2's build gate stands (the wall, and a named
+  consumer that blocks)
+^naming ^one-line-to-change>}

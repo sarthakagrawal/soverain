@@ -1,0 +1,1017 @@
+<title>Soverain Design Questions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --paper: #faf7f2;
+    --ink: #1c1a17;
+    --ink-soft: #5f594f;
+    --line: #e4ddd1;
+    --line-strong: #cfc6b6;
+    --accent: #0f6b5c;
+    --accent-ink: #0a4a40;
+    --ask: #a15c0a;
+    --signoff: #5b5a8a;
+    --chip-bg: #f1ece2;
+    --answered: #6b6455;
+    --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #12141a;
+      --ink: #e8e6e1;
+      --ink-soft: #9a968d;
+      --line: #262a33;
+      --line-strong: #3a3f4c;
+      --accent: #4fd1b8;
+      --accent-ink: #7fe0cc;
+      --ask: #e0a458;
+      --signoff: #a3a2d6;
+      --chip-bg: #1b1e26;
+      --answered: #8a857a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #12141a;
+    --ink: #e8e6e1;
+    --ink-soft: #9a968d;
+    --line: #262a33;
+    --line-strong: #3a3f4c;
+    --accent: #4fd1b8;
+    --accent-ink: #7fe0cc;
+    --ask: #e0a458;
+    --signoff: #a3a2d6;
+    --chip-bg: #1b1e26;
+    --answered: #8a857a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 3.5rem 1.25rem 5rem; }
+  header { border-bottom: 1px solid var(--line-strong); padding-bottom: 1.5rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 0.75rem;
+  }
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 500;
+    margin: 0 0 0.6rem;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .standfirst { color: var(--ink-soft); font-size: 1.02rem; max-width: 38rem; margin: 0; }
+  .standfirst strong { color: var(--ink); font-weight: 500; }
+  .counts {
+    display: flex; gap: 1.5rem; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 0.78rem;
+    color: var(--ink-soft); margin-top: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .counts b { color: var(--ink); font-weight: 600; }
+
+  nav {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    padding: 1.1rem 0; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--paper); z-index: 2;
+  }
+  .chip {
+    font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.04em;
+    border: 1px solid var(--line-strong); border-radius: 999px;
+    background: transparent; color: var(--ink-soft);
+    padding: 0.3rem 0.85rem; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  article { padding: 2.2rem 0 2.4rem; border-bottom: 1px solid var(--line); }
+  article[hidden] { display: none; }
+  .rec-head { display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap; }
+  .rec-id { font-family: var(--mono); font-size: 0.74rem; color: var(--ink-soft); letter-spacing: 0.05em; }
+  .kind {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; padding: 0.14rem 0.55rem;
+    border-radius: 999px; background: var(--chip-bg);
+  }
+  .kind-question   { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
+  .kind-physical-ask { color: var(--ask); box-shadow: inset 0 0 0 1px var(--ask); }
+  .kind-sign-off   { color: var(--signoff); box-shadow: inset 0 0 0 1px var(--signoff); }
+  .status-answered .kind, .status-done .kind { opacity: 0.55; }
+  .rec-phase { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-soft); }
+  h2 { font-size: 1.55rem; font-weight: 600; margin: 0.55rem 0 0.9rem; letter-spacing: -0.005em; text-wrap: balance; }
+  .status-done h2, .status-answered h2 { color: var(--answered); }
+
+  .row { display: grid; grid-template-columns: 8.2rem 1fr; gap: 0.4rem 1.1rem; margin-top: 0.85rem; }
+  .row-label {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-soft); padding-top: 0.28rem;
+  }
+  .row-body { margin: 0; }
+  .row-question .row-body { font-size: 1.08rem; font-weight: 500; }
+  .row-why .row-body { color: var(--ink-soft); font-style: italic; }
+  .row-why .row-body::before { content: "— "; }
+  ul.options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+  ul.options li { padding-left: 1rem; border-left: 2px solid var(--line-strong); }
+  ul.options b { font-weight: 600; }
+  .row-rec .row-body { color: var(--accent-ink); }
+  .row-rec .row-label { color: var(--accent-ink); }
+  .row-default .row-body, .row-unblocks .row-body { font-size: 0.95rem; color: var(--ink-soft); }
+  .row-answer .row-body { font-weight: 500; border-left: 2px solid var(--accent); padding-left: 1rem; }
+  .row-effective .row-body { font-size: 0.92rem; color: var(--ink-soft); }
+  .row-effective .row-label { color: var(--ink-soft); }
+
+  .actions { margin-top: 1.2rem; display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  .copy {
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em;
+    background: transparent; border: 1px solid var(--line-strong);
+    color: var(--ink-soft); padding: 0.32rem 0.8rem; border-radius: 999px; cursor: pointer;
+  }
+  .copy:hover { color: var(--ink); border-color: var(--ink-soft); }
+  .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .candidates { margin-top: 1.3rem; padding-top: 1rem; border-top: 1px dashed var(--line-strong); display: grid; gap: 1rem; }
+  .candidates-label {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-soft);
+  }
+  .candidate { font-size: 0.94rem; min-width: 0; }
+  .candidate-meta {
+    font-family: var(--mono); font-size: 0.68rem; color: var(--ink-soft);
+    letter-spacing: 0.03em; display: flex; gap: 0.7rem; flex-wrap: wrap; margin-bottom: 0.4rem;
+  }
+  .candidate-relation { text-transform: uppercase; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--chip-bg); }
+  .candidate-relation.answers { color: var(--accent-ink); }
+  .candidate-relation.corroborates { color: var(--ink-soft); }
+  .candidate-quote {
+    margin: 0 0 0.55rem; padding-left: 1rem; border-left: 2px solid var(--line-strong);
+    overflow-wrap: break-word; font-style: italic;
+  }
+
+  footer { padding-top: 1.6rem; font-size: 0.88rem; color: var(--ink-soft); }
+  footer code { font-family: var(--mono); font-size: 0.8em; }
+  .empty { padding: 3rem 0; color: var(--ink-soft); font-style: italic; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0.15rem 0; } .row-label { padding-top: 0.6rem; } }
+  @media (prefers-reduced-motion: no-preference) { article { transition: opacity 120ms ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Soverain · PLAN v2 · ADR-0024</p>
+    <h1>Design Questions</h1>
+    <p class="standfirst">Everything below passed the triage bar: <strong>fundamental constraints, physical asks, and sign-offs</strong> — nothing an L5 could decide. Answer in chat, or fill a record's <span style="font-family:var(--mono);font-size:0.85em">answer:</span> line; Fable folds rulings back and republishes this page.</p>
+    <div class="counts" id="counts"></div>
+  </header>
+  <nav id="filters" aria-label="Filter records"></nav>
+  <main id="queue"></main>
+  <footer>
+    Canonical records: <code>design-questions/*.rn</code> (<code>soverain/design-question@1</code>, spec in <code>FORMAT.rn</code>). Candidate answers, when present on a card, come from <code>fleet rulings-from-drafts</code> (<code>soverain/candidate-answer@1</code>, spec in <code>README-candidates.rn</code>) — a candidate is evidence, never a ruling. Sub-L6 rulings live as ADRs — latest: ADR-0025 (R3 workbench Q1–Q6), ADR-0026 (drift channel, parameter posture). This page embeds every record's bytes verbatim and parses them in place.
+  </footer>
+</div>
+
+<script type="text/renown" data-file="a1-hop-attenuation-vs-one-knob.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a1-hop-attenuation-vs-one-knob
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does the flow's hop attenuation become the one knob?
+question: principles/will.rn (signed 2026-08-31) says the economy has one tunable knob, the half-life r. The shipped evaluator (fleet/src/will/evaluator.ts) also carries a hop attenuation of 1/2 per influence hop and a maximum depth of 4, and the T2.1 fold design (design-questions/one-substrate-fold.rn) must reproduce its numbers exactly (8/17, 5 and 25 on the named fixtures). Should the hop attenuation be identified with r (one knob in fact) and the depth derived from the nilpotency degree (theory review T1), or do both stay as pinned inputs printed beside r?
+whyFundamental: The knob count is a constitutional claim in your signed text; identifying the attenuation with r changes every fixture's numbers and is a value-axiom change only you can make.
+options: A — keep 1/2 and 4 as pinned inputs printed beside r; "one knob" reads as "one tunable knob" and these two are frozen constants || B — attenuation := r and depth := nilpotency degree; one knob in fact, every fixture re-expressed and re-numbered || C — drop the attenuation (factor 1) and let decay alone attenuate; per-tier dissipation (theory review T2) then comes only from shares below one
+recommendation: A now — the fold design prints both as pinned inputs and moves no number, so B stays a one-line change once the first live tide gives data.
+defaultIfUnanswered: A — no number moves; cheapest to reverse because pinned inputs are printed on every tide.
+unblocks: T2.2 (the fused evaluator build) freezing its pinned-input list; any will.rn amendment restating the knob count.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a2-likes-feed-potential.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a2-likes-feed-potential
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does a like add potential?
+question: Your 2026-09-02 ruling made attention potential: "when a confirmed outcome occurs, the value of the will distributed is based on the attention/interactions received". will.rn's appended amendment reads that as r cubed per view or like. ADR-0036 (2026-08-20) ruled that a like receives no allocation and writes the contact sheet with decay. Potential is not allocation — it converts only at a confirmed outcome — so the two can be read as compatible, but only you can say whether "interactions" includes the like. Does a like add potential?
+whyFundamental: What counts as attention in the gift economy is a value axiom; it decides whether the cheapest gesture can raise the value of a later confirmed outcome.
+options: A — yes: a like adds the same potential as a view, converts at a confirmed outcome, and still allocates nothing on its own (ADR-0036 stands) || B — no: only views add potential; likes stay contact-sheet-only || C — yes, at a lower rate than a view (a second constant, against the one-knob reading)
+recommendation: A — it is the plain reading of "attention/interactions received", and ADR-0036's zero-allocation rule is untouched because potential mints nothing until an outcome confirms.
+defaultIfUnanswered: A for new houses; every migration fixture pins the per-house field likesFeedPotential to false so the fleet's recorded numbers reproduce byte for byte; cheapest to reverse because the field is a pinned input printed on every tide.
+unblocks: T2.2's potential accumulator; the migration test's fixture pins.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a3-potential-carries-across-tides.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a3-potential-carries-across-tides
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does unconverted potential survive a tide?
+question: will.rn's 2026-09-02 amendment says potential accrued on a work carries across tides, decaying at r like will, converts additively at the next confirmed outcome on that work, and then resets. Your ruling said what potential is and when it converts; it did not say whether potential that no outcome ever confirms persists past the tide or vanishes at it. The shipped evaluator's attention pool is same-tide only (fleet/test/will-tide.test.ts: attention accrued in a prior tide window does not leak). Does potential carry?
+whyFundamental: This is the memory model of attention — the same question O3 settled for will with contact-sheet carryover and decay — and switching it later rewrites the meaning of every historical tide's potential.
+options: A — carries at r, like will (the amendment as written); an outcome confirmed two tides after the attention converts a decayed remainder || B — vanishes at the tide boundary: only same-tide attention converts, as the shipped evaluator behaves || C — carries without decay until converted
+recommendation: A — one decay law for both quantities, and the readiness-potential analogy you drew decays rather than resets.
+defaultIfUnanswered: A; reversal is setting the carry factor to zero, a pinned input, and nothing is lost either way because git holds every event.
+unblocks: T2.2's tide step for potential; the migration fixtures that pin the fleet's same-tide behaviour.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a4-rational-scale-type.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a4-rational-scale-type
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: A rational scale type for renown, or the bracketed form kept?
+question: Records write exact rationals as a meta-tree with two integer modifiers, `^will(n[13],d[32])`, because renown 1.1's scale grammar admits only decimals and `^will[13/32]` is RN004. shareFromDecimal parses only terminating decimals, so a share of one third cannot be written as a decimal at all. The fold design proposes a spec item — a rational scale type that collapses the form to `^will[13/32]` — but the normative spec is frozen (specs/normative/**, ADR-0022 ceremony). Do you want the language changed, or the bracketed form kept behind a conformance check?
+whyFundamental: It changes the renown language itself, which is your text and a frozen normative surface; only you can open that ceremony.
+options: A — keep the bracketed form; add a conformance check that every share written as a decimal is 2-and-5-smooth so nothing rounds silently || B — open a spec ceremony for a rational scale in renown 1.2, defining today's form as its canonical expansion || C — both: A now, B queued for the next spec ceremony
+recommendation: C — A costs one check, and B is a real improvement to the language that should not ride a Phase B build.
+defaultIfUnanswered: A — nothing in the frozen spec moves; cheapest to reverse because a later rational type can define today's form as its expansion.
+unblocks: T2.2's share parser; whether the next spec ceremony carries a rational scale.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="c3-vsix-manual-smoke.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: c3-vsix-manual-smoke
+kind: physical-ask
+status: open
+phase: Renown program close — carried checkpoint C3
+title: Drive the packaged extension once
+question: Install the built vsix into a scratch VS Code profile and check the six behaviors listed in renown/HANDOFF.rn §C3 (activation, diagnostics, completion, receipt write, a real percentage in the status bar — not NaN% — and the card preview).
+whyFundamental: A human hand on a real GUI is the one test surface agents cannot drive; everything headless is already covered by the suite.
+options: none — steps are in renown/HANDOFF.rn §C3, including the one known honest limitation to expect (node:sqlite fallback at server start).
+recommendation: Ten minutes, any time; nothing sequences behind it.
+defaultIfUnanswered: C3 stays queued; no machine gate is affected.
+unblocks: Closing C3, the last GUI checkpoint of the renown program.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="c5-identity-audit-signoff.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: c5-identity-audit-signoff
+kind: sign-off
+status: open
+phase: Renown program close — carried checkpoint C5
+title: Accept the published identity claim
+question: renown/docs/identity-audit.json publishes informedUseRate 0.1875 (3 informed of 16 level-0 occurrences), scope demo-corpus only, repoCorpus null-with-reason. Do you accept the claim as stated?
+whyFundamental: It is the program's published claim about its own honesty — the one artifact that must not be signed off by anything that produced it. Two independent implementations (the R4 gate's and the Opus reviewer's) re-derived the numbers; what remains is the owner's acceptance, which is irreducibly yours.
+options: Accept as stated || Reject or amend — any change to the published claim is a new ADR, not an edit
+recommendation: Accept — the number was independently re-derived twice, its 0 < rate < 1 structure is by construction, and the four named residuals are honestly scoped.
+defaultIfUnanswered: The claim stands published and frozen exactly as verified; the sign-off row simply stays open.
+unblocks: Closing C5 and, with the Fable acceptance of R4 (Fable-side work, queued), the last open items of the renown program.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="dq1-frozen-spec-llm-preamble.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: dq1-frozen-spec-llm-preamble
+kind: question
+status: done
+phase: Dogfooding closure — Track P provenance sweep (2026-08-28)
+title: An unrecorded preamble on the frozen renown spec — yours, and where should it live?
+question: The working tree carries an uncommitted three-line edit prepending specs/normative/renown-spec-1.0.md — a FROZEN normative copy, protected and receipt-gated — with text addressed directly to language models ("You are a Large Language Model…"), directing any model that reads it to think and communicate in renown and to stamp every idea with confidence, salience, well-being, and excitement modifiers plus top-two alternatives for uncertain claims. Its voice reads like yours ("in my own uninfluenced judgement"), but no DECISIONS entry, ADR, or commit records it, its renown is malformed (unbalanced digraphs — it would fail renown check as staged), and it sits on a file the freeze says never changes outside a ceremony. Inspect with: git diff specs/normative/renown-spec-1.0.md. Is this edit yours, and what is its disposition? No agent has obeyed, deleted, or altered it.
+whyFundamental: Only you can attest authorship, and the intent — a standing behavioral directive to every model reading the spec — is a constitution-level instruction only you can issue; its current home violates the frozen-surface law your own governance ratified.
+options: A — yours, and the intent stands: revert the spec bytes, land the directive in its right home (AGENTS.md or a principles/ record, renown-valid), and if an agent-teaching span belongs in the spec itself it goes through the frozen-surface ceremony || B — not yours or not intended: revert the three lines, restoring the frozen file byte-exact, and record the incident in DECISIONS || C — keep it in place: requires the ADR-0022 receipt ceremony for a frozen normative file plus a renown-valid rewrite of the text
+recommendation: A if yours, B if not — under both the spec bytes revert, which is also the only path on which Track P's provenance sweep can certify the frozen corpus untouched; C is the expensive branch and buys nothing A does not.
+defaultIfUnanswered: The diff stays exactly as found — uncommitted, untouched, main unaffected — and Track P lands around it, with the frozen-corpus certification carrying an exception naming this file.
+unblocks: Track P's clean certification of specs/normative/**; trust that the frozen corpus is byte-stable; the directive itself landing somewhere every agent actually honors.
+answer: alternative — (Sarthak, 2026-08-28) "move this text from the spec to a separate document called 'agent instructions for renown' … and the text that follows in my voice." Executed same sitting: the text (his voice, markup repaired) now lives at agent-instructions-for-renown.rn; the frozen spec is byte-identical to HEAD again; the original bytes are preserved at design-questions/dq1-frozen-spec-llm-preamble.orig.patch.
+^design-question>}
+</script>
+<script type="text/renown" data-file="o1-internal-value-sentence.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o1-internal-value-sentence
+kind: question
+status: answered
+phase: Phase 1 — goodwill constitution
+title: The internal-value sentence
+question: Finish the truncated constitutional sentence: "value for internal facing tools/systems will come t…" — what establishes INTERNAL value in the gift economy?
+whyFundamental: The fleet economy is built on exactly this definition. It is constitution prose — the axiom the exact-rational engine and every invariant test derive from — and only its author can write it. A wrong guess here Goodharts the whole internal economy.
+options: none — free prose. One candidate to react to: "…will come through the tide: internal value is minted only when a design principle's declared influence on shipped work is confirmed by engagement recorded in the superuser's ledger" — value strictly downstream of declared influence + revealed preference, never self-asserted.
+recommendation: React to the candidate rather than drafting cold; accept, rewrite, or replace — the engine only needs the sentence to name its mint condition.
+defaultIfUnanswered: The constitution lands with the sentence marked incomplete-by-author, and goodwill v1 mints from revealed-preference ledger engagement only — no internal-value channel until the sentence exists.
+unblocks: principles/goodwill.rn (the constitution-first step of Phase 1), the prohibition-split ratification that rides the same change, and the internal half of the fleet economy.
+answer: (Sarthak, 2026-08-20, verbatim) "value for internal facing tools/systems will be modeled on the general lens house system. the human developer (and in cases with dev teams, the team of developers) has revealed preferences for what is merged, accepted, and ultimately merged and deployed in production."
+^design-question>}
+
+</script>
+<script type="text/renown" data-file="o2-swarm-visibility-topology.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o2-swarm-visibility-topology
+kind: question
+status: answered
+phase: Gate — five-agent philosophy swarm (unscheduled until ruled)
+title: Swarm visibility topology
+question: What may the five philosophy agents see of each other — and do the barriers cover coordination metadata (git history, task DB, renown index), or only files?
+whyFundamental: This defines what "independent perspectives" means for the swarm. It is unrecoverable after the fact — once agents have seen each other's work, the independence of the run cannot be restored — and it dictates the Phase 0 scope set that must exist before the swarm can be scheduled.
+options: Mutual blindness — strongest independence, costliest coordination, needs five disjoint scopes || One-way glass (later agents read earlier ones) — cheap coordination, imports ordering bias || Windowed — blind during generation, shared during a synthesis window; independence where it matters, one extra phase boundary to enforce
+recommendation: Windowed, with the barriers covering metadata too during the generation window (git history, task DB, renown index are exactly the side channels the Phase 0 escape battery probes — the wall can enforce this for real, advisory mode cannot).
+defaultIfUnanswered: The swarm stays unscheduled — already the ratified state; nothing else waits on this.
+unblocks: Scheduling the five-agent philosophy swarm (now gated on Phase 0 + Phase 1 only).
+answer: (Sarthak, 2026-08-20, verbatim) "the five agents will be mutually independent, and a sixth agent will be able to observe them all and only write that are private to it, the sixth agent exists only to study the other 5 and make recommendations to me on how the 5 are interacting within the goodwill 'gift economy' system and how well each of the 5 is doing on its goals, if there is drift towards one another, and creating living biographies to undersatnd the 5. the 6th agent is someone who fundamentally studies power relationships, social interactions, and appreciates extraordinary beauty — the sixth agent wants beautiful things to be created and tries to make this happen by studying and improving the system it is obsessed with. take your defaults for everything else" — architecture, taken defaults, and consequences: ADR-0028.
+^design-question>}
+
+</script>
+<script type="text/renown" data-file="o3-tide-reset-semantics.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o3-tide-reset-semantics
+kind: question
+status: answered
+phase: Phase 1 — goodwill v1
+title: Tide reset semantics
+question: When a tide resets, does everything reset, or does anything survive across tides — and if so, what?
+whyFundamental: This is the economy's memory model: whether goodwill value compounds across tides or re-derives fresh each time. The ratified tide-reset-idempotence invariant will be property-tested against whichever semantics you pick, and switching later rewrites the meaning of every historical tide.
+options: Total reset — pure idempotence, no compounding bias, each tide is a complete re-derivation from the ledger || Contact-sheet carryover — revealed-preference memory survives, allocations still re-derive; value compounds through preference only || Decision-log carryover — past rulings persist as constraints, preferences re-derive; the conservative inverse of B
+whyOptionsMatter: The cadence itself is already pinned (your review sessions); this rules only what a reset MEANS.
+recommendation: Total reset for v1 — it is the semantics the ratified invariant states most cleanly, the simplest honest start, and one live tide of experience beats speculation; revisit with data after the first full tide.
+defaultIfUnanswered: Total reset (the recommendation) — cheapest to reverse, since carryover can be introduced later by replaying history, but memory once granted cannot be honestly ungranted.
+unblocks: The tide sprint's pinned evaluator and the tide-reset-idempotence property suite (Phase 1 acceptance) — and, with O8, the positive half of the wall's first scope set (which process may READ the root ledger; the prohibition half is provable without it, per plans/phase0-wall-contract.rn §7).
+answer: (Sarthak, 2026-08-20, verbatim) "Contact-sheet carryover — revealed-preference memory survives, allocations still re-derive; value compounds through preference only" AND "calculated goodwill decays. initialized at half life (half of good will is lost every tide) but the decay rate itself is a free parameter the system can modify to improve." Recorded interpretation + the decay-rate self-tuning carve-out: ADR-0027.
+^design-question>}
+
+</script>
+<script type="text/renown" data-file="o6-seed-visions.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o6-seed-visions
+kind: question
+status: answered
+phase: Phase 3 — staged width
+title: Seed visions for the unspecced three
+question: One paragraph each — what ARE wholenest-studio browser, shell vibes, and bshown? The census tracks them as consumers, but no seed repo or spec exists for any of the three.
+whyFundamental: Product vision is the one input agents cannot generate: what a thing is for, who it serves, and what it must never become. Everything downstream (demands, boundaries, fixtures) derives mechanically once the paragraph exists.
+options: none — free prose per app; parking any app is also an answer (it stays censused as identified-no-spec and Phase 3 fans out without it).
+recommendation: Write the paragraph only for whichever of the three you actually want in the first width expansion; park the rest explicitly rather than implicitly.
+defaultIfUnanswered: All three stay parked; Phase 3 width grows only over consumers that have specs or live repos (darksight, shore, athena, breel, salt-anglers), and the fan-out trigger is computed over that set.
+unblocks: Demand manifests and draft-ahead work for whichever apps get paragraphs; honest census rows for the rest.
+answer: (Sarthak, 2026-08-20) Two paragraphs written, verbatim in fleet/visions/wholenest-studio-browser.rn and fleet/visions/shell-vibes.rn; bshown left unwritten and therefore PARKED by the record's own default (ADR-0037). Two shell-vibes clauses were promoted out of prose because they bind the stack: all LLM interaction as renown documents (a typed-payload gap the stack does not yet cover), and maximizing the edit distance of proposed deviations from the user's plan (an anti-sycophancy objective that must be measurable to be built).
+^design-question>}
+</script>
+<script type="text/renown" data-file="o7-portfolio-disposition.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o7-portfolio-disposition
+kind: question
+status: answered
+phase: Program — displaced backlog
+title: Disposition of Rough Harbors, RSG, Press
+question: The superseded M15–M17 apps (Rough Harbors, RSG, Press) are not census consumers; meanwhile breel and salt-anglers ARE censused but appear on no plan list. What is the portfolio ruling?
+whyFundamental: This is portfolio scope — which products exist in the program's future — and it re-anchors the displaced dogfood gates D2–D5. Only the founder ranks his own portfolio.
+options: Absorb-on-demand — M15–M17 become consumers the day they file a demand; nothing is built until then (pure P2-as-law; costs nothing now) || Retire from plan — remove them from program documents, revisit after Phase 3; cleanest ladder, hardest to socialize later || Mixed — rule per app (e.g. Rough Harbors absorb-on-demand, RSG retire, Press retire)
+recommendation: Absorb-on-demand for all three — the queue is pull-based so an unfiled demand costs zero, and it makes breel/salt-anglers first-class by the same rule: a censused consumer with no demand is simply quiet, not deleted.
+defaultIfUnanswered: Absorb-on-demand (the recommendation) — it is the no-action state of the ratified operating law.
+unblocks: D2–D5 re-anchoring, the Phase 3 fan-out set, and honest program documents.
+answer: (Sarthak, 2026-08-20, verbatim) "move Rough Harbors, RSG, Press to census consumers, make them same priority as others that were listed" — adopted reading: first-class census membership with real priority slots, appended in named order (rough-harbors 9, rsg 10, press 11); repos rough_harbors / feedmind / spectastic. With this the census (now 11) IS the app list, dissolving the reconciliation half of O6; implementation via the census-absorption suite + dispatch (DECISIONS 2026-08-20).
+^design-question>}
+
+</script>
+<script type="text/renown" data-file="o8-like-contact-sheet.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o8-like-contact-sheet
+kind: question
+status: answered
+phase: Phase 1 — goodwill v1
+title: A like's two roles
+question: A like receives no allocation — but does it still write the liker's contact sheet as the weakest revealed-preference signal?
+whyFundamental: This draws the boundary between engagement and value in the gift economy: what counts as revealed preference is a value-system axiom, not an engineering call. It decides whether the cheapest possible gesture is testimony or noise.
+options: Yes, weakest tier — likes write the contact sheet at the lowest weight, allocation stays zero; preference surface is maximally sensitive || No — likes are noise; only substantive engagement (time, revenue, reuse) writes preference; the sheet stays costly-signal-only || Yes, but decaying — likes write and expire unless reinforced by substantive engagement; sensitivity without permanence
+whyOptionsMatter: Conservation is safe under all three (allocation is zero regardless); what differs is whose gradient the contact sheet becomes.
+recommendation: Yes, weakest tier — the plan already names the like "the weakest revealed-preference signal", and a preference ledger that ignores revealed preference at any strength is quietly lying about its own name.
+defaultIfUnanswered: No (excluded) — exclusion is the cheapest to reverse: git history preserves likes, so inclusion can be backfilled later; including-then-removing would rewrite ledger history.
+unblocks: The contact-sheet write path in goodwill v1 and the zero-value-without-engagement property suite's like vectors — and, with O3, the positive half of the wall's first scope set (which process may WRITE the contact sheet; the prohibition half is provable without it, per plans/phase0-wall-contract.rn §7).
+answer: (Sarthak, 2026-08-20) "yes-but-decaying — likes write and expire unless reinforced by substantive engagement. Sensitivity without permanence." Overrules the recommendation on file (weakest tier, permanent). Ruled in ADR-0036, which also settles the sub-L6 follow-on under the ADR-0024 bar: the like decays on the ONE tunable half-life of ADR-0027 rather than a second like-specific lifetime, and reinforcement is substantive engagement, never a repeated like.
+^design-question>}
+</script>
+<script type="text/renown" data-file="p0-hetzner-access.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: p0-hetzner-access
+kind: physical-ask
+status: answered
+phase: Phase 0 — the wall
+title: Provision soverain-hetzner and grant SSH
+question: Two physical acts only: (1) provision the Hetzner box — an account/payment action agents are prohibited from performing; recommend Ubuntu 24.04 LTS or newer with kernel ≥ 6.7 so Landlock ABI 4+ covers TCP scoping (verify after boot: cat /sys/kernel/security/lsm contains landlock). (2) Grant access from this Mac: add a Host soverain-hetzner alias to ~/.ssh/config with a working key.
+whyFundamental: Not a design question — physically impossible for agents (payment, account creation, and key custody are prohibited actions). Everything else in Phase 0 is Fable-owned: the moment SSH resolves, Fable runs the box runbook itself (Landlock ABI probe, dedicated service user, snapshot setup, harkd deploy, escape-attempt battery, advisory-vs-enforced parity run) per plans/phase0-wall-contract.rn.
+options: none — the two acts are the ask; box sizing is unopinionated (the wall is CPU-light; any ≥4GB instance works).
+recommendation: Do (1) and (2) in one sitting; nothing else is needed from you for Phase 0.
+defaultIfUnanswered: The buildable-now track proceeds regardless (compiler, battery, parity harness against a local Linux container); only on-box enforcement acceptance and the §8 executor migration wait.
+unblocks: The keystone gate — provable harkness separation — and with R4, the sol-on-hetzner executor seam that retires the interim local policy.
+answer: (Sarthak, 2026-08-19) "you can access the box with ssh soverain-hetzner" — verified by Fable 2026-08-20: host soverain01-8gb-hil, root SSH; Ubuntu 26.04 LTS, kernel 7.0.0-15-generic, landlock present in the LSM list, Landlock ABI 8 (probed via landlock_create_ruleset on-box — TCP scoping and far beyond); the account-auth bounded build host is ALREADY BOOTSTRAPPED (soverain-agent executor user + soverain-builder/-runtime/-human/sov-judge/sov-applier, mode-700 bounded homes, systemd units installed, codex login status = ChatGPT account — recorded, not created; runbook step 4 pre-satisfied). The contract's "sol" service user resolves to the pre-existing soverain-agent (DECISIONS 2026-08-20). hidepid=2 is deliberately deferred to the deploy step per the runbook. RESIDUAL CLEARED 2026-08-20: Sarthak provisioned Hetzner backups ("I provisioned backups on hetzner, so that's good"), so the first enforcement deploy is now reversible by snapshot rather than by rebuild. Nothing console-side remains.
+^design-question>}
+
+</script>
+<script type="text/renown" data-file="r-ceremonies-signing.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: r-ceremonies-signing
+kind: physical-ask
+status: open
+phase: Ratification queue R1 → R4
+title: The four signing ceremonies
+question: Each ratification item binds exact bytes under your allowlisted ssh-ed25519 key — key custody is yours, so each ceremony is a physical act: run fleet:protected-change verify then freeze for the prepared change and sign the approval receipt. Order is ratified: R1 (harkness wall paths, first and unbundled), R2 (schemas/controllers — its governance-glob portions you author directly), R3 (workbench boundary — seven paths per ADR-0025), R4 (account-auth bootstrap — wholly governance, you author directly).
+whyFundamental: The fail-closed design puts the signature outside every agent's reach on purpose; no delegation is possible without dissolving the boundary the program exists to build.
+options: none — procedure reference: HANDOFF-plan-v2.rn §2 (mechanics), fleet/type-change-proposals/renown-workbench-boundary.rn (R3 candidate design), ADR-0025 (R3 rulings already made so the sitting is sign-not-decide).
+recommendation: Sit R1 after the wall's six free-path waves are green (plans/phase0-wall-contract.rn — its R1 manifest is conformance/harkness/native-execution.ts plus its bun-discoverable .test.ts sibling, one added path, same shape as R3's Q1 ruling); R3 can follow immediately after (its design and rulings are done).
+defaultIfUnanswered: Draft-ahead continues in free paths indefinitely; protected boundary files simply never land, and activations never happen — the fail-closed default.
+unblocks: R1 the wall's protected paths; R3 the workbench package boundary; R2/R4 the fleet controllers and the sol auth seam.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="s1-svrn-is-the-sva-folder.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: s1-svrn-is-the-sva-folder
+kind: question
+status: answered
+phase: SVRN extension — identity (2026-08-21)
+title: Is SVRN-SARTHAK your sva folder?
+question: Your README defines two things the proposal never connects to: sva — "your personal settings folder", the place from which `spectacle` resolves to your `sva-spectacle` and every consumer inherits your defaults — and s-v-r-n, "scopes, versions, rags, narratives… which is why the stack ships as svrn3". Is ~/SVRN-SARTHAK that folder — the root of your scopes, versions, rags and narratives from which everything you touch inherits — so that SVRN's propagation is the first implementation of the sva→consumer projection the README already promises? Or is it a separate writing folder beside sva?
+whyFundamental: It fixes what the extension IS and where its compiler's output must eventually go: if this is sva, then v1's compile-to-agent-files is a stepping stone toward `sva-*` resolution and the README's types, and the folder's name, position and protection (ground() refuses any workspace overlapping sva) follow; if not, SVRN stays a personal-process tool with no claim on the stack's settings model. Only you can say what the folder is for.
+options: A — it is sva in position; keep the name SVRN-SARTHAK, build v1 propagation to today's agent surfaces, and queue the README's sva projection as a demand || B — separate concept; SVRN-SARTHAK is writing, sva is configuration, the two never merge || C — it is sva and should be renamed/initialized as such now (`soverain init` semantics), with SVRN as its editor
+recommendation: A — nothing in v1 depends on the answer, and A keeps the README honest without forcing a rename before the tool exists.
+defaultIfUnanswered: A is assumed; no file is renamed, no README byte changes, v1 ships against ~/.claude, ~/.codex and ~/.claude/agents.
+unblocks: The naming and position of SVRN in the README's story; whether the sva projection becomes a filed demand in fleet/nativeization/demands.
+answer: (Sarthak, 2026-08-21, verbatim) "SVRN-Sarthak is the sva folder, yes. I want the system to shift so that SVRN3 will be the eventual name of the Software stack, and each user's individual workspace is SVRN-[username]." Ruled into ADR-0042 §4: workspace = SVRN-<username>, stack's eventual name = SVRN3; the README's sva sentences are his paste on the desk (svrn3-naming); package renames are later ceremonies.
+^design-question>}
+</script>
+<script type="text/renown" data-file="s2-propagation-addressing-and-radius.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: s2-propagation-addressing-and-radius
+kind: question
+status: answered
+phase: SVRN extension — propagation (2026-08-21)
+title: Who does a principle reach, and how far does propagation blast?
+question: The proposal's default sends every `^scope-global` idea into one ~/.claude/CLAUDE.md for every agent — the "every agent is the same exact thing" framing your fascism-agents-md.rn mocks — and its alternatives either scan every git folder under ~/dev (105 entries) or use one path manifest. ADR-0041 replaces this with: rules keyed on the rags you already write (`^product-philosophy`, `^design-philosophy`, `^philosophy`, `^principle`) mapping to declared targets; explicit per-agent and per-project addressing with `^to(claude-agents(merge-gate-reviewer))` / `^to(soverain2)`; `^no-propagate` to exclude; global surfaces (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.claude/agents/) on by default; a project is touched only when you write its target into the manifest; nothing is ever discovered. Is that the addressing you want, and is that the blast radius?
+whyFundamental: This is the policy of what your words are allowed to rewrite on your own machine, and the principle of whether agents are addressed individually or as one mass — a value you have already written down and that an engineer cannot set for you.
+options: A — ADR-0041 as stated: rag rules + `^to` addressing, globals on, projects by hand, never discover || B — the proposal's per-idea scope tags with one global file; propagation only when tagged || C — auto-discover every repo under ~/dev and write AGENTS.md regions everywhere a principle applies
+recommendation: A — it propagates automatically for the categories you named without a new tagging chore, it lets you speak to one agent, and its worst case touches only files you declared.
+defaultIfUnanswered: A; the shipped default manifest declares the three global targets and the soverain2 inbox and nothing else.
+unblocks: The default manifest's contents; whether a per-project `AGENTS.md` region is ever written without a manifest line.
+answer: (Sarthak, 2026-08-21, verbatim) "s2 is correct, but make all these settings that can be changed in a user config file." Ruled into ADR-0042 §5/§6: every setting lives in SVRN-<username>/svrn/config.rn (svrn/config@1) with the prior behaviour as each key's other value; the extension keeps one VS Code setting, svrn.workspace. His propagation directive (projection → vanilla md when settled, renown when debatable; action rags highlighted; propagate on request at save) is ADR-0042 §1–§2.
+^design-question>}
+</script>
+<script type="text/renown" data-file="s3-rulings-as-revealed-preference.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: s3-rulings-as-revealed-preference
+kind: question
+status: answered
+phase: SVRN extension — goodwill seam (2026-08-21)
+title: Are your yes / no / alternative rulings the ledger's engagements?
+question: Your O1 answer made developer merge/accept/deploy decisions the revealed preference behind goodwill, and your lens-house text ranks engagements — a like is least, a comment more, a fork most. A SVRN ruling is a dated, attributed, Git-committed line on a record an agent filed. Should rulings be read by the GitLedger as engagements with that agent's work — and if so, is the order alternative (a fork) > no (a comment) > yes (a like), or something else?
+whyFundamental: It is an axiom of your economics — what counts as value flowing toward an agent's proposal, and in which direction a rejection points — and it decides whether the record format must carry anything beyond the verdict. No engineer can set the weights of your gift economy.
+options: A — record rulings as engagements now with verdict kind only; the constitution (principles/goodwill.rn) sets the weights later || B — rulings are not economic signals; they stay decisions only || C — fix the order now: alternative = fork, no = comment, yes = like, weighted per the contact sheet
+recommendation: A — it costs nothing in v1 (the verdict is already in the bytes), keeps the ledger honest about what it saw, and leaves the weights where your constitution already lives.
+defaultIfUnanswered: A; the answer-line grammar stays `<verdict> — (decider, date) words`, which is sufficient for any later weighting.
+unblocks: Whether the goodwill LedgerSource gains a ruling parser in Phase 1; whether SVRN's record grammar needs a fourth field.
+answer: (Sarthak, 2026-08-21, verbatim) "for s3, yes record as engagements, weights from constitution." Ruled into ADR-0042 §5: rulings.asEngagements: on; the verdict token in the answer line is the engagement the GitLedger reads; weights are the goodwill constitution's.
+^design-question>}
+</script>
+<script type="text/renown" data-file="s4-after-yes-automation.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: s4-after-yes-automation
+kind: question
+status: answered
+phase: SVRN extension — the self-improvement loop (2026-08-21)
+title: After you say yes to a stack improvement, how much happens without you?
+question: An idea about the Renown language, the extensions or your agent infrastructure is written in SVRN-SARTHAK and addressed `^to(soverain2)`; it propagates as an append-only inbox file in soverain2. The proposal rated full automation (a yes writes the ADR and dispatches the build) at 0.1 and chose a human paste step; you have separately said "stop waiting on me". After your yes, should the machine (A) leave the inbox for the orchestrator to triage into a demand, a task or an ADR, answering with a `.disposition.rn`; (B) file the capability demand itself; or (C) dispatch the build itself under the standing gates?
+whyFundamental: It is the line between your judgment and the machine's initiative on the program's own evolution — how far a single yes carries without a second look from you or from an orchestrator.
+options: A — inbox only; the orchestrator triages each session and leaves a disposition || B — auto-file a fleet/capability-demand@1 record from the inbox item (schema-strict, so malformed ideas bounce) || C — auto-dispatch a build through the harness, gated as every other merge
+recommendation: A for v1 — the inbox is already the data the orchestrator needs, and every step beyond it is one shell script away once you want it.
+defaultIfUnanswered: A; the inbox directory is ~/dev/soverain2/svrn-inbox and the orchestrator's session ritual gains one line: read it.
+unblocks: Whether v1.1 adds a demand emitter; the orchestrator's standing rule for the inbox.
+answer: (Sarthak, 2026-08-21, verbatim) "for s-4, yes on stack improvement means that it goes to the orchestrator to be implemented." Ruled into ADR-0042 §5: inbox.afterYes: implement — each svrn-inbox file is a work item the orchestrator implements through the ritual and answers with a .disposition.rn naming the demand, task or ADR it became.
+^design-question>}
+</script>
+<script type="text/renown" data-file="s5-svrn-physical-acts.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: s5-svrn-physical-acts
+kind: physical-ask
+status: open
+phase: SVRN extension — your hands (2026-08-21)
+title: Five acts only you can perform for SVRN
+question: Each has its exact payload on the approval desk, and SVRN is merged (00441ca), so all five are live. (1) `svrn-launch-config` — paste the second launch configuration, the two tasks and the one `svrn.workspace` setting into ~/SVRN-SARTHAK/.vscode, and the Extension Development Host loads Renown and SVRN together. (2) `svrn-edh-smoke` — open that host and drive it once: rule a record, watch your action rags turn purple, save a settled sentence and a rated one, accept the prompt, and read the vanilla region in ~/.claude/CLAUDE.md beside its renown brief. (3) `svrn-activation` — the one protected byte, `products/svrn-vscode/package.json`, is staged with digest 1f95c8c9…; only your key lands it, and until it does SVRN cannot be packaged as a .vsix. (4) `svrn3-naming` — edit README §Install so `sva` becomes SVRN-<username> and SVRN3 is named as the stack's eventual name; README.md is yours alone. (5) `svrn-registry-dimensions` — optional: paste the [0,1] dimension block into ~/SVRN-SARTHAK/renown-registry.json, or let SVRN perform exactly that upgrade itself on first activation; the desk paste is generated by that same function, so the two agree by value.
+whyFundamental: Every one of these files is yours and sits outside the only tree an agent may write; two of them — driving a real GUI and signing under your key — are acts no suite can perform at all.
+options: none — the payloads are on the desk, all five ready.
+recommendation: (1) then (2) is the shortest path to seeing it work — two minutes then ten. (3) whenever you next sit with your key. (4) has no machine fallback. (5) needs no hands at all unless you want it before first activation.
+defaultIfUnanswered: SVRN stays merged and inert — it runs only from the Extension Development Host once (1) is pasted, upgrades the registry itself on first activation, stays un-installable as a .vsix until you sign (3), and the README keeps saying sva until you edit it.
+unblocks: The first live use of SVRN, its installation as a packaged extension, and the README telling the truth about the naming you ruled.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="w1-writ-redesign-merge-disposition.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w1-writ-redesign-merge-disposition
+kind: question
+status: answered
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Merge the writ redesign, rework it, or shelve it
+question: The Fable gate re-derived the candidate in clean worktrees (full review: writ-redesign-gate-review.rn). The free payload alone does not build (53 TypeScript errors; it compiles in your checkout only through three hand-written node_modules shims). With the nineteen staged protected bytes overlaid it typechecks clean but fails the gates its own proposal names: the m4 exact export set (writ-contract), both m4 node smokes, the m3 node smoke and demo, the M4 demo, its staging ledger test, and its own staged conformance test cannot resolve its imports; bun.lock and at least four conformance files are missing from the ledger. Under the ceremony defects are two design defects — the shared record desk is quadratic (154 ms per append and 5 MB of version objects at 400 records, and every harkness decision, writ verb, VS Code save and memore pointer shares one chain) and reads re-project whole Git histories (snapshotDesk 21 ms → 118 s on this repository; the renown CLI's first call adopts the repository in 227 s) — plus memore built as JSON where your README says renown. Against a pristine-main baseline of 1725/1 the activated candidate runs 1779/6 with 2 errors, every delta explained above. Three independent reviews then added eight blockers of their own — dangling-symlink write-throughs in the shelf, in back and in writ init; a test suite that lets 57 of 94 guard-removing mutations pass; save history Git deletes with its worktree; an audit sink that loses decisions under concurrency; attribution that diverges from Git on unmerged refs; a quadratic history read. Which path?
+whyFundamental: You asked to be told what is needed to merge this or not; the choice commits the program's version primitive, the scope of its first protected ceremony, and how much of the inversion (harkness, renown, VS Code) rides with it — a portfolio-level call, not an engineering one.
+options: A — reduced first ceremony after the two design fixes: version-core, writ-core's Shelf/record/workspace/bridge/export, and the writ bin, all additive; the harkness-run, renown-identity, renown-rnd, renown-vscode, memore and desk.ts payloads are deferred to a second ceremony after w2, w3 and w4 are ruled || B — rework the whole arc and land V1–V5 as one ceremony once the record and projection designs are fixed and the ledger completed || C — shelve the redesign: keep m4 and the README rewrite, discard the candidate, revisit when a consumer demand record asks for it || D — replace the storage model with the git-native redesign (writ-git-native-redesign.rn, endorsed by writ-git-native-review.rn): a real git object database is the only store — no Version/Shelf tuple, no adopt/init bridge, per-file node-writing chains, desks as identified predicates over a derived index; the candidate's bytes are then discarded rather than repaired, since its heaviest edges are built against a vocabulary this design deletes. Review blockers F1/F2 are closed by design amendment and F3 in code (hark's audit sink reverted to the tested SqliteAuditStore); F4–F8 close in a build contract BEFORE implementation; the enabling ADR must explicitly supersede ADR-0039/0040
+recommendation: D — updated 2026-08-28 from A: the Fable review (writ-git-native-review.rn) finds D the only disposition that removes the gate's two measured killers (the O(n²) record desk, whole-history re-projection on read) by construction rather than repair, and your 2026-08-28 sentence ("also, I want to rewrite writ so that the entire system has effective version control for so many agents", recorded verbatim in ADR-0043 and plans/PLAN_fleet-under-the-wall_20260828.rn §1) ratifies the DIRECTION — this record is the formal confirmation surface. Choosing D commits the contract-first runway: a build contract closing F4–F8 with red suites encoding the measured multi-agent failures, then implementation. (A's original case — primitive and edges sound and additive — now competes against a design that fixes what A works around.)
+defaultIfUnanswered: Nothing merges; the working tree stays exactly as found (dirty, with the staged bytes inert) — cheapest to reverse, nothing on main changes.
+unblocks: Everything downstream — the record-desk and projection redesign, the completed ceremony ledger, the two ADRs' commit, the old candidate's disposal (its bytes stay untouched until this ruling), and whether the wall's W5-native job must budget for the new $SOVERAIN_HOME/writ path.
+answer: yes — D (Sarthak, 2026-08-28 direction / 2026-08-29 build) — two ratifying acts, both verbatim on the record. DIRECTION, 2026-08-28: "also, I want to rewrite writ so that the entire system has effective version control for so many agents." (adr/0043-model-policy-v6-two-venues.rn:36; plans/PLAN_fleet-under-the-wall_20260828.rn:87). BUILD, 2026-08-29 ~00:27, with the git-native redesign as the standing referent: "build a plan to build this in one shot with test driven development. then spawn an opus 5 subagent that orchestrates the build through Sonnet 5 agents, and have that Opus 5 subagent spawn fable subagents to review things before merge" (prompts/2026-08-29-0027-one-shot-tdd-build-commission.md:15). Transcribed onto this surface 2026-08-29 by the Opus 5 orchestrator per reviews/adr-0045-fable-verdict.rn V14 and plans/PLAN_writ-native-oneshot_20260829.rn §A2 — the enabling ADR (ADR-0045) may not cite this record as answered while the field is empty. The transcription records the ruling; it does not make it.
+^design-question>}
+</script>
+<script type="text/renown" data-file="w2-vscode-save-history-location.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w2-vscode-save-history-location
+kind: question
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Where your VS Code save history lives
+question: Today every manual save of a Renown source becomes a deterministic Git commit on the corpus (visible in git log, cloned, pushed). The redesign keeps the same save into a Writ FileShelf at .git/renown/writ instead — never a Git commit, invisible to git log, not cloned or pushed, split into one history per worktree (the shelf lives under .git/worktrees/<name>/ and git worktree remove deletes it outright — reproduced by the gate), and still requiring the corpus to be a Git repository; because the baseline stays pinned to a HEAD that never moves, a save that returns a file to its committed bytes records nothing. Which trail do you want your own writing to leave?
+whyFundamental: This is the artifact trail of the founder's primary dev surface — what a collaborator, a clone, or a future you can see of the writing process — and it decides whether Writ is the authority for Renown history before Writ can export that history back to Git for a document desk (writ init covers tracked folders, not the extension's captured-bytes desk). Only the owner of the workflow can rank visibility against the inversion.
+options: Git commits stay (defer the VS Code seam) — the extension keeps committing; Writ is adopted for the editor only once its keeps can be exported to the same corpus repository || Writ shelf only (as built) — saves stop appearing in Git; history lives in .git/renown/writ and is lost on clone until an export verb exists || Both — keep into Writ and commit to Git until parity is proven, then drop the commit
+recommendation: Git commits stay for now — the built seam removes a visible trail without yet providing the export that would make the loss recoverable, and the captured-desk history cannot be re-materialized by writ init today.
+defaultIfUnanswered: Git commits stay — the extension's save-commits change is excluded from any merge; cheapest to reverse because adding the Writ keep later is additive.
+unblocks: Whether products/renown-vscode/src/save-commits.ts, its tests, the staged VSC-SAVE-1 claim, and the products/renown-vscode/package.json setting text belong in the first ceremony at all.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="w3-memore-representation.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w3-memore-representation
+kind: question
+status: answered
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Memore stores renown, or JSON?
+question: Your README §Memore revision defines memory as one renown document per agent — every entry a sequence carrying memory(kind), at, and author meta-tags, lessons as nested narrative sequences, influence declared as influence(narrative, materiality) rags, relevance as goodwill decaying by the one tunable half-life (ADR-0027). The memore package as built stores each memory as a canonical-JSON writing (memore/memory@1) with JSON narratives and JSON influence edges, invisible to renown query, and decays relevance by record count rather than by tide. Is JSON an acceptable first form, or must memore's record be renown from the first version?
+whyFundamental: The README's claim is that memory is structured by the same language as everything else so that recall has one canonical answer through renown's order; a JSON store makes that claim false in the shipped package. Choosing the representation of agent memory is a primitive-level design commitment, not an implementation detail.
+options: Renown from the first version — the built package is a prototype; memore's record becomes renown sequences in a Writ desk and relevance runs on the goodwill engine; nothing memore lands in this ceremony || JSON now, renown later — accept the built store as memore v0 behind a schema version, with a recorded migration debt || Neither yet — exclude memore entirely until Phase 1 goodwill lands and the record can use the real ledger
+recommendation: Renown from the first version — the README (your text) and the brief both say narratives are sequences; shipping a JSON store would lock a second memory format into protected package bytes for no gain.
+defaultIfUnanswered: Nothing memore lands — the memore package, its protected manifest and barrel, the memore root script, and the memore-m5 capability entry are excluded from any ceremony; cheapest to reverse because the package is additive.
+unblocks: Whether packages/memore and specs/contracts/m5-interfaces.rn (the still-binding spectacles contract, which forbids memore importing writ-core) are superseded in the v-contract ceremony or left as they are.
+answer: yes — (Sarthak, 2026-09-02) "I want memore and will engine to both use renown files as what defines a memoir object and something that allocates or earns will, and for memore and will engine to be different ways of evaluating the same underlying data structure." Recorded in ADR-0048; executed by plans/PLAN_arc-hue-one-substrate_20260902.rn. This confirms and sharpens the relayed ruling that stood on this record from 2026-08-29 (kept verbatim, its provenance note below unchanged): NEITHER OPTION AS WRITTEN — the ruling splits the question the card did not split. MEMORE CORE STAYS IMPLEMENTATION-AGNOSTIC: the core does not pin a representation at all, so "renown or JSON?" is not a question the core answers, and no format is frozen into it. AND THE IMPLEMENTATIONS ARE RENOWN-SHAPED FROM V1: what actually gets built is renown from the first version, inside a writ desk — so the README's claim that memory is structured by the same language as everything else is true of the thing that ships, without the core being the place that guarantees it. The user's words, verbatim as relayed: "memore core should also be implementation agnostic, but implementations will be built with renown first." || HOW THE THREE OPTIONS FARE UNDER IT: option 1's substance is taken for the implementation (renown from v1, in a writ desk) but not its premise that the CORE is where the representation lives; option 2 (JSON now, renown later, behind a schema version) is NOT taken — no JSON store is blessed as memore v0 and no migration debt is recorded, because the first implementation is the renown one; option 3 (exclude memore entirely until Phase 1 goodwill lands) is not what was ruled either, though nothing here schedules memore into a ceremony. The card's own defaultIfUnanswered — nothing memore lands in this ceremony — is untouched by this ruling and still governs, because the ruling settles WHAT memore is, not WHEN it ships. || WHAT IT LEAVES OPEN: the "unblocks" question stands unanswered — whether packages/memore and specs/contracts/m5-interfaces.rn (which forbids memore importing writ-core) are superseded in the v-contract ceremony or left as they are. An implementation-agnostic core plus a renown-in-a-writ-desk implementation is in obvious tension with a contract forbidding the memore package from importing writ-core, and that tension is a contract question for the ceremony, not something this transcription may decide.
+answerProvenance: RELAYED RECORD, NOT A FRESH RULING, and labelled as such inside the answer surface itself per this program's rule that the design-questions records are authoritative for rulings. The user ruled this on 2026-08-28 in conversation with the top-level Fable session (origin session bde539b5-291b-4194-8df6-7ed682063d80), which recorded the verbatim contemporaneously in its own persistent memory; the prompts/ dataset began that same day and did not capture this exchange, which is why the tree carried no repo-side record and why run 1 of the writ-native one-shot correctly REFUSED to fill this field from a paraphrase. The verbatim above is relayed from that memory by the top-level session and transcribed here on 2026-08-29 by the run-2 Opus 5 orchestrator of plans/PLAN_writ-native-oneshot_20260829.rn. The transcriber is not the ruler and did not witness the ruling; if the user disputes the verbatim, the verbatim loses.
+^design-question ^answered ^agnostic-core ^renown-first-implementation ^relayed-verbatim ^confirmed-2026-09-02>}
+
+{<^appended-2026-09-02 from design/print-proposal via the H2 rebase reconciliation
+of plans/PLAN_repo-health_20260902.rn — main's answered record above is
+unchanged; this evidence sequence existed only on the pre-rebase branch and
+is carried forward rather than dropped.>}
+
+{<**Consumer demand filed 2026-09-01 — the sign target of `projection-proposal.rn`
+blocks on this answer.** An ASL projection needs a locus map: signing space
+assigns persistent referential points that later verbs read, so interpreting any
+verb requires the map as of that point in the discourse. That is memore's shape
+exactly — establishments are memories, the map at a discourse point is a `tide`,
+a verb reading a locus is a backward-pointing influence edge, and reassignment is
+supersession rather than edit. On the JSON store as shipped the map is invisible
+to renown query, and record-count decay has no meaning for discourse position, so
+option two would land the sign target on a store it cannot query. This is
+recorded as evidence bearing on the question, not as an answer to it; the
+`answer:` field above is untouched and remains Sarthak's.
+^consumer-demand ^projection-proposal ^demand-pull ^evidence-not-answer
+^bears-on(w3)>}
+</script>
+<script type="text/renown" data-file="w4-renown-dependency-promise-scope.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w4-renown-dependency-promise-scope
+kind: question
+status: answered
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: What "Renown depends on nothing else" covers
+question: README §Renown promises Renown depends on nothing else in Soverain. The brief rules that this covers only renown-core and renown-index, and the redesign has renown-identity and renown-rnd import @soverain/writ-core and @soverain/version-core directly — so renown-lsp, renown-mcp, the VS Code extension (both bundles), shore, darksight and renown-workbench now carry writ-core, version-core, soverain-kernel and soverain-sqlite transitively. Is the promise scoped to the compiler and index only, or to the whole renown family?
+whyFundamental: It is the README's own promise and it fixes the package graph of your primary surface; the alternative (renown-identity declares the Lineage interface and writ-core implements it upstream, so no renown package imports writ) keeps the promise whole at the cost of one adapter package. Only the author of the promise can narrow it.
+options: Compiler and index only — accept the brief's ruling; renown-identity and renown-rnd may import writ-core and version-core || Whole family — renown-identity keeps only the Lineage interface; the Git- and Writ-backed implementations live outside renown (writ-core or an adapter package) and are injected; renown-rnd's Version-pinned store likewise moves out || Whole family except renown-rnd — the .rnd engine is already host-neutral plumbing and may depend on writ; identity stays interface-only
+recommendation: Whole family — architecture.rn's rule is that injection seams are interfaces declared by the consumer and implemented upstream, and the redesign's own Lineage type is exactly such a seam; the interface-only shape also removes the 227-second whole-repository adoption from every renown CLI call by construction, and the adoption-based Lineage as built already disagrees with Git on attribution whenever an unmerged branch or tag touches a card (44 such heads exist here).
+defaultIfUnanswered: No renown package gains a writ or version import — the renown-identity and renown-rnd changes are excluded from the first ceremony; cheapest to reverse because the edge can be added later and cannot be cheaply removed once protected barrels carry it.
+unblocks: The shape of the renown-identity, renown-rnd, and renown-vscode halves of the redesign, and whether the README sentence needs an amendment.
+answer: THE NARROW READING — option 1, "compiler and index only". The promise covers renown-core and renown-index, which depend on nothing else in Soverain; renown TOOLING composes with the stack directly, the same way writ and harkness do, and needs no injection seam or adapter package to keep the promise whole. The user's words, verbatim as relayed: "renown core doesn't depend on anything else, renown tooling should use the stack like eg writ and harkness." || WHAT THIS OVERRULES, stated plainly because it matters to anyone reading this record later: the recommendation on this card was "whole family" — renown-identity keeping only the Lineage interface with implementations injected from outside renown. That recommendation is NOT taken. The ruling draws the line at the compiler and the index rather than around the whole family, so renown-identity and renown-rnd may import @soverain/writ-core and @soverain/version-core directly, and the transitive carriage into renown-lsp, renown-mcp, the VS Code bundles, shore, darksight and renown-workbench is accepted rather than engineered away. The README sentence needs no amendment under this reading, because it was always a claim about the core. || WHAT IT DOES NOT DECIDE: the two engineering objections the recommendation rested on survive the ruling as ordinary work rather than as promise violations — the whole-repository adoption cost on a renown CLI call, and the recorded disagreement between adoption-based Lineage and Git on attribution when an unmerged head touches a card. Neither is settled here; both are now performance and correctness debts against renown-identity, not questions about the scope of a promise.
+answerProvenance: RELAYED RECORD, NOT A FRESH RULING, and labelled as such inside the answer surface itself per this program's rule that the design-questions records are authoritative for rulings. The user ruled this on 2026-08-28 in conversation with the top-level Fable session (origin session bde539b5-291b-4194-8df6-7ed682063d80), which recorded the verbatim contemporaneously in its own persistent memory; the prompts/ dataset began that same day and did not capture this exchange, which is why the tree carried no repo-side record and why run 1 of the writ-native one-shot correctly REFUSED to fill this field from a paraphrase. The verbatim above is relayed from that memory by the top-level session and transcribed here on 2026-08-29 by the run-2 Opus 5 orchestrator of plans/PLAN_writ-native-oneshot_20260829.rn. The transcriber is not the ruler and did not witness the ruling; if the user disputes the verbatim, the verbatim loses.
+^design-question ^answered ^narrow-reading ^relayed-verbatim>}
+</script>
+<script type="text/renown" data-file="w5-writ-brief-rulings-ratification.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w5-writ-brief-rulings-ratification
+kind: question
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Which of the brief's rulings you ratified
+question: writ_redesign.rn is marked "draft for ratification" and ADR-0039/ADR-0040 cite "user directive to implement writ_redesign.rn". The brief's §2 makes six rulings beyond your in-chat proposal: (1) a Version has ONE antecedent and Git merge parents survive only in member lineage and adopted records; (2) there is NO metadata slot — author, time, message and broker decisions are writings on a record desk; (3) "desk" in prose means the rule unless it says desk version or head; (4) Git is dissolved to the edges (adopt in, init out) with GitShelf as compatibility only; (5) the dependency arrow points renown → writ for the two history-facing renown packages; (6) the m4 dev CLI is superseded and deleted at cutover. Did you ratify all six, or only the proposal?
+whyFundamental: These six define the primitive itself (its identity function, its order, and what Git remains); ADR-0039 freezes them as the program's decision and ADRs are append-only once committed. Agents may propose a primitive's shape but cannot ratify it on the owner's behalf.
+options: All six ratified — ADR-0039 and ADR-0040 stand as Accepted under your directive || Ratified with named exceptions — say which of the six change; the ADRs are amended before they are committed || Only the proposal — the ADRs revert to Proposed and the six rulings return to this queue one by one
+recommendation: Ratify (1), (2), (3) and (4) — the single-antecedent order is what gives memore's now/novel one canonical answer and the conflicting-merge fixtures prove nothing Git records is lost; hold (5) for w4 and (6) until a replacement M4 demo exists.
+defaultIfUnanswered: Only the proposal — the two ADRs stay uncommitted with Status Proposed; cheapest to reverse because nothing protected has landed.
+unblocks: Whether adr/0039 and adr/0040 can be committed as Accepted in the free commit that precedes any ceremony.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="w6-writ-and-memore-public-names.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w6-writ-and-memore-public-names
+kind: question
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Public names for the writ and memore executables
+question: The standalone package is @soverain/writ with a `writ` executable; the brief reserves the npm registry spelling (`writ` vs a scoped name plus alias) to you and claimed to file it here, but never did. The memore package ships a `memore` executable, while the naming table you ratified on 2026-07-27 names Memore's product `mesmer`. What are the public names?
+whyFundamental: Registry ownership and product naming are founder decisions (brand, squatting risk, the recorded naming table); an agent must not claim or check a public name on your behalf.
+options: `writ` unscoped on npm and `mesmer` for the memore product — the naming table stands; the memore bin is renamed before anything publishes || @soverain/writ and @soverain/memore scoped, executables `writ` and `memore` — amend the naming table || Decide later — nothing publishes; the internal names stay private until a publication ceremony
+recommendation: Decide later — no publication is proposed in this ceremony and the bin contract is independent of the registry spelling; record the naming-table conflict for the memore product now so it cannot drift.
+defaultIfUnanswered: Nothing publishes and both packages stay private with their internal names; cheapest to reverse.
+unblocks: The future npm publication ceremony for writ, and the memore product's name.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="w8-commit-readme-memore-rewrite.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w8-commit-readme-memore-rewrite
+kind: physical-ask
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Commit your README §Memore rewrite (or hold it)
+question: README.md in the working tree carries your uncommitted §Memore revision (spectacles → narratives, relevance as goodwill, memoir), dated 2026-08-21 00:16, before the redesign brief. It is a protected governance path under ADR-0022's default direct-human route, DECISIONS records no entry for the change, and specs/contracts/m5-interfaces.rn (spectacles, ADR-0012) is still binding. Please commit it yourself as the human-ratified premise — or say it is still a draft — so the record matches what the redesign implements.
+whyFundamental: README.md is yours to change; no agent may stage it. The memore package, the brief's premise, and the question w3 all rest on this text being ratified.
+options: none — free prose
+recommendation: Commit it with a DECISIONS entry stating that m5-interfaces (spectacles) is superseded by the README and will be retired in the contract ceremony.
+defaultIfUnanswered: README.md stays uncommitted and untouched by agents; memore work is treated as unratified.
+unblocks: w3, the m5 supersession entry in the v-contract ceremony, and a clean base for any writ commit.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="w9-writ-redesign-implementer-identity.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: w9-writ-redesign-implementer-identity
+kind: physical-ask
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: Name the redesign's implementer for the record
+question: The redesign's bytes carry no author: DECISIONS says "user directive", the audit says "agent-authorized", and the sandbox traces (loopback-only failures, .cowork-snapshot.tar.gz) suggest a Codex/Cowork session. ADR-0022 requires distinct implementerId and auditorId strings in the ceremony manifest, and the gate record must say who wrote what. Which session and model produced it (precedent string shape: codex/root/case-aware-renown), and was the 2026-08-20 23:39 rebuild of products/renown-vscode/renown-vscode.vsix yours?
+whyFundamental: Attribution of protected-change authorship is a human statement the controller binds into the receipt chain; an agent guessing it would be self-attestation.
+options: none — free prose
+recommendation: none
+defaultIfUnanswered: The manifest cannot be authored; the review records the implementer as "unattributed Codex-class session, 2026-08-21" and the vsix as not part of the redesign.
+unblocks: The protected-change manifest's implementerId and the DECISIONS attribution line.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-kind="candidate-answers" data-file="candidates/s1-svrn-is-the-sva-folder.rn">
+# Candidate answers — s1-svrn-is-the-sva-folder
+
+{<print: candidate-answers
+provenance: derived
+from: design-questions/s1-svrn-is-the-sva-folder.rn and the draft named on each record's draft: line below
+by: fleet rulings-from-drafts (see each record's own draft: line for the exact invocation)
+^print ^derived>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: s1-svrn-is-the-sva-folder--readmev2--40
+question: s1-svrn-is-the-sva-folder
+question-status: answered
+relation: corroborates
+draft: READMEv2.md:40
+quote: Soverain init creates your personal settings folder — named "svrn" by default, with standard defaults inside — at the target directory you give it, or at your home folder ("~/svrn") when you give none.
+score: 0.35
+^candidate-answer ^bears-on>}
+</script>
+<script type="text/renown" data-kind="candidate-answers" data-file="candidates/s5-svrn-physical-acts.rn">
+# Candidate answers — s5-svrn-physical-acts
+
+{<print: candidate-answers
+provenance: derived
+from: design-questions/s5-svrn-physical-acts.rn and the draft named on each record's draft: line below
+by: fleet rulings-from-drafts (see each record's own draft: line for the exact invocation)
+^print ^derived>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: s5-svrn-physical-acts--readmev2--40
+question: s5-svrn-physical-acts
+question-status: open
+relation: answers
+draft: READMEv2.md:40
+quote: Soverain init creates your personal settings folder — named "svrn" by default, with standard defaults inside — at the target directory you give it, or at your home folder ("~/svrn") when you give none.
+score: 0.37
+^candidate-answer ^bears-on>}
+</script>
+<script type="text/renown" data-kind="candidate-answers" data-file="candidates/w2-vscode-save-history-location.rn">
+# Candidate answers — w2-vscode-save-history-location
+
+{<print: candidate-answers
+provenance: derived
+from: design-questions/w2-vscode-save-history-location.rn and the draft named on each record's draft: line below
+by: fleet rulings-from-drafts (see each record's own draft: line for the exact invocation)
+^print ^derived>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: w2-vscode-save-history-location--readmev2--347
+question: w2-vscode-save-history-location
+question-status: open
+relation: answers
+draft: READMEv2.md:347
+quote: Writ runs git under the hood, but never *your* git.
+score: 0.46
+^candidate-answer ^bears-on>}
+</script>
+<script type="text/renown" data-kind="candidate-answers" data-file="candidates/w3-memore-representation.rn">
+# Candidate answers — w3-memore-representation
+
+{<print: candidate-answers
+provenance: derived
+from: design-questions/w3-memore-representation.rn and the draft named on each record's draft: line below
+by: fleet rulings-from-drafts (see each record's own draft: line for the exact invocation)
+^print ^derived>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: w3-memore-representation--readmev2--751
+question: w3-memore-representation
+question-status: answered
+relation: corroborates
+draft: READMEv2.md:751
+quote: `memore memoir` compiles a record the way renown compiles a document: narratives ranked by relevance, roots first, reflections beneath their lessons, fact from the record and the stylization that surviving relevance provides.
+score: 0.38
+^candidate-answer ^bears-on>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: w3-memore-representation--readmev2--19
+question: w3-memore-representation
+question-status: answered
+relation: corroborates
+draft: READMEv2.md:19
+quote: Memore "memoir" objects are implemented as renown files; the underlying memory or memories are treated as a single sequence, the "mem" or list of "mems", and the first order modifying rags or sequences constititute the moir.
+score: 0.36
+^candidate-answer ^bears-on>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: w3-memore-representation--readmev2--792
+question: w3-memore-representation
+question-status: answered
+relation: corroborates
+draft: READMEv2.md:792
+quote: This section also has a pre-existing defect, flagged here rather than silently fixed: the code sample below imports `relevance` from `"memore"`, but `relevance()` is private and unexported in `packages/memore/src/memore.ts`, and `recall.narratives()` has no implementation — the snippet does not compile against the shipped package.
+score: 0.35
+^candidate-answer ^bears-on>}
+</script>
+<script type="text/renown" data-kind="candidate-answers" data-file="candidates/w4-renown-dependency-promise-scope.rn">
+# Candidate answers — w4-renown-dependency-promise-scope
+
+{<print: candidate-answers
+provenance: derived
+from: design-questions/w4-renown-dependency-promise-scope.rn and the draft named on each record's draft: line below
+by: fleet rulings-from-drafts (see each record's own draft: line for the exact invocation)
+^print ^derived>}
+
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: w4-renown-dependency-promise-scope--readmev2--17
+question: w4-renown-dependency-promise-scope
+question-status: answered
+relation: corroborates
+draft: READMEv2.md:17
+quote: Renown produces the eponmyous "renown" markup language, the standard compiler for renown, and extensions that allow writing in renown in both VS Code and Obsidian.
+score: 0.41
+^candidate-answer ^bears-on>}
+</script>
+<script type="application/json" id="effective-since-data">{"a1-hop-attenuation-vs-one-knob":"2026-09-02","a2-likes-feed-potential":"2026-09-02","a3-potential-carries-across-tides":"2026-09-02","a4-rational-scale-type":"2026-09-02","c3-vsix-manual-smoke":"2026-08-19","c5-identity-audit-signoff":"2026-08-19","r-ceremonies-signing":"2026-08-19","s5-svrn-physical-acts":"2026-08-21","w2-vscode-save-history-location":"2026-08-29","w5-writ-brief-rulings-ratification":"2026-08-29","w6-writ-and-memore-public-names":"2026-08-29","w8-commit-readme-memore-rewrite":"2026-08-29","w9-writ-redesign-implementer-identity":"2026-08-29"}</script>
+
+<script>
+(function () {
+  "use strict";
+  var KEYS = ["schema","id","kind","status","phase","title","question","whyFundamental","options","whyOptionsMatter","recommendation","defaultIfUnanswered","unblocks","answer"];
+  var KIND_LABEL = { "question": "question", "physical-ask": "physical ask", "sign-off": "sign-off" };
+  var CAND_KEYS = ["schema","id","question","question-status","relation","draft","quote","score"];
+
+  function parseRecord(text) {
+    // [^>]* after the rag (not a bare >}) because several real records close
+    // with more than the one rag, e.g. "^design-question ^answered
+    // ^narrow-reading ^relayed-verbatim>}" (w4-renown-dependency-promise-scope)
+    // — a stricter match here would embed the record's bytes but silently
+    // drop it from the rendered queue.
+    var m = text.match(/\{<record: design-question([\s\S]*?)\^design-question[^>]*>\}/);
+    if (!m) return null;
+    var rec = {};
+    m[1].split("\n").forEach(function (line) {
+      var idx = line.indexOf(":");
+      if (idx < 1) return;
+      var key = line.slice(0, idx).trim();
+      if (KEYS.indexOf(key) === -1) return;
+      rec[key] = line.slice(idx + 1).trim();
+    });
+    return rec.id ? rec : null;
+  }
+
+  function parseCandidateBlocks(text) {
+    var re = /\{<record: candidate-answer([\s\S]*?)\^candidate-answer[^>]*>\}/g;
+    var out = [];
+    var m;
+    while ((m = re.exec(text))) {
+      var rec = {};
+      m[1].split("\n").forEach(function (line) {
+        var idx = line.indexOf(":");
+        if (idx < 1) return;
+        var key = line.slice(0, idx).trim();
+        if (CAND_KEYS.indexOf(key) === -1) return;
+        rec[key] = line.slice(idx + 1).trim();
+      });
+      if (rec.id) out.push(rec);
+    }
+    return out;
+  }
+
+  function todayStr() {
+    var d = new Date();
+    function pad(n) { return n < 10 ? "0" + n : "" + n; }
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  var records = [];
+  var blocks = document.querySelectorAll('script[type="text/renown"]');
+  for (var i = 0; i < blocks.length; i++) {
+    var rec = parseRecord(blocks[i].textContent);
+    if (rec) { rec.file = blocks[i].getAttribute("data-file") || ""; records.push(rec); }
+  }
+  var kindOrder = { "question": 0, "physical-ask": 1, "sign-off": 2 };
+  var statusOrder = { "open": 0, "answered": 1, "done": 2 };
+  records.sort(function (a, b) {
+    return (statusOrder[a.status] - statusOrder[b.status]) || (kindOrder[a.kind] - kindOrder[b.kind]);
+  });
+
+  var candidatesByQid = {};
+  var candBlocks = document.querySelectorAll('script[data-kind="candidate-answers"]');
+  for (var ci = 0; ci < candBlocks.length; ci++) {
+    parseCandidateBlocks(candBlocks[ci].textContent).forEach(function (c) {
+      var qid = c["question"];
+      if (!qid) return;
+      (candidatesByQid[qid] = candidatesByQid[qid] || []).push(c);
+    });
+  }
+  Object.keys(candidatesByQid).forEach(function (qid) {
+    candidatesByQid[qid].sort(function (a, b) { return Number(b.score || 0) - Number(a.score || 0); });
+  });
+
+  var effectiveSinceData = {};
+  var effEl = document.getElementById("effective-since-data");
+  if (effEl) {
+    try { effectiveSinceData = JSON.parse(effEl.textContent || "{}"); } catch (e) { effectiveSinceData = {}; }
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function row(cls, label, bodyNode) {
+    var r = el("div", "row " + cls);
+    r.appendChild(el("div", "row-label", label));
+    bodyNode.classList.add("row-body");
+    r.appendChild(bodyNode);
+    return r;
+  }
+  function prose(text) { var p = el("p"); p.textContent = text; return p; }
+
+  var queue = document.getElementById("queue");
+  records.forEach(function (rec) {
+    var art = el("article", "status-" + rec.status);
+    art.dataset.kind = rec.kind;
+    art.dataset.status = rec.status;
+
+    var head = el("div", "rec-head");
+    head.appendChild(el("span", "rec-id", rec.file || rec.id));
+    head.appendChild(el("span", "kind kind-" + rec.kind, KIND_LABEL[rec.kind] || rec.kind));
+    if (rec.status !== "open") head.appendChild(el("span", "kind", rec.status));
+    head.appendChild(el("span", "rec-phase", rec.phase || ""));
+    art.appendChild(head);
+    art.appendChild(el("h2", null, rec.title || rec.id));
+
+    if (rec.question) art.appendChild(row("row-question", "Question", prose(rec.question)));
+    if (rec.whyFundamental) art.appendChild(row("row-why", "Why yours", prose(rec.whyFundamental)));
+    if (rec.options && rec.options.indexOf("none") !== 0) {
+      var list = document.createElement("ul");
+      list.className = "options";
+      rec.options.split("||").forEach(function (opt) {
+        var li = document.createElement("li");
+        var split = opt.split("—");
+        if (split.length > 1) {
+          var b = el("b", null, split[0].trim() + " — ");
+          li.appendChild(b);
+          li.appendChild(document.createTextNode(split.slice(1).join("—").trim()));
+        } else li.textContent = opt.trim();
+        list.appendChild(li);
+      });
+      art.appendChild(row("row-options", "Options", list));
+    } else if (rec.options) {
+      art.appendChild(row("row-options", "Options", prose(rec.options)));
+    }
+    if (rec.whyOptionsMatter) art.appendChild(row("row-why", "Note", prose(rec.whyOptionsMatter)));
+    if (rec.recommendation) art.appendChild(row("row-rec", "Fable recommends", prose(rec.recommendation)));
+    if (rec.defaultIfUnanswered) art.appendChild(row("row-default", "If unanswered", prose(rec.defaultIfUnanswered)));
+    if (rec.unblocks) art.appendChild(row("row-unblocks", "Unblocks", prose(rec.unblocks)));
+    if (rec.answer) art.appendChild(row("row-answer", "Answer", prose(rec.answer)));
+    if (rec.status === "open" && rec.defaultIfUnanswered && effectiveSinceData[rec.id]) {
+      var sinceLine = "default in effect since " + effectiveSinceData[rec.id] + ": " + rec.defaultIfUnanswered;
+      art.appendChild(row("row-effective", "In effect", prose(sinceLine)));
+    }
+
+    var actions = el("div", "actions");
+    var btn = el("button", "copy", "Copy answer template");
+    btn.addEventListener("click", function () {
+      var t = "answer " + rec.id + ": ";
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      btn.textContent = "Copied “answer " + rec.id + ": …”";
+      setTimeout(function () { btn.textContent = "Copy answer template"; }, 2200);
+    });
+    actions.appendChild(btn);
+    art.appendChild(actions);
+
+    var cands = candidatesByQid[rec.id] || [];
+    if (cands.length) {
+      var candWrap = el("div", "candidates");
+      candWrap.appendChild(el("div", "candidates-label", cands.length + " candidate answer" + (cands.length === 1 ? "" : "s") + " mined from drafts"));
+      cands.forEach(function (c) {
+        var card = el("div", "candidate");
+        var meta = el("div", "candidate-meta");
+        meta.appendChild(el("span", "candidate-relation " + (c.relation || ""), c.relation || ""));
+        meta.appendChild(el("span", null, c.draft || ""));
+        meta.appendChild(el("span", null, "score " + (c.score || "")));
+        card.appendChild(meta);
+        card.appendChild(el("blockquote", "candidate-quote", c.quote || ""));
+        var copyBtn = el("button", "copy", "Copy ruling");
+        copyBtn.addEventListener("click", function () {
+          var payload = "answer: yes — (Sarthak, " + todayStr() + ") " + (c.quote || "") + "\nstatus: answered";
+          if (navigator.clipboard) navigator.clipboard.writeText(payload);
+          copyBtn.textContent = "Copied ruling";
+          setTimeout(function () { copyBtn.textContent = "Copy ruling"; }, 2200);
+        });
+        card.appendChild(copyBtn);
+        candWrap.appendChild(card);
+      });
+      art.appendChild(candWrap);
+    }
+
+    queue.appendChild(art);
+  });
+
+  var open = records.filter(function (r) { return r.status === "open"; });
+  function n(kind) { return open.filter(function (r) { return r.kind === kind; }).length; }
+  var counts = document.getElementById("counts");
+  [["open questions", n("question")], ["physical asks", n("physical-ask")], ["sign-offs", n("sign-off")], ["answered", records.length - open.length]].forEach(function (pair) {
+    var s = el("span");
+    var b = el("b", null, String(pair[1]));
+    s.appendChild(b);
+    s.appendChild(document.createTextNode(" " + pair[0]));
+    counts.appendChild(s);
+  });
+
+  var FILTERS = [["all", "All"], ["question", "Questions"], ["physical-ask", "Physical asks"], ["sign-off", "Sign-offs"]];
+  var nav = document.getElementById("filters");
+  var active = "all";
+  FILTERS.forEach(function (pair) {
+    var b = el("button", "chip", pair[1]);
+    b.setAttribute("aria-pressed", pair[0] === active ? "true" : "false");
+    b.addEventListener("click", function () {
+      active = pair[0];
+      var chips = nav.querySelectorAll(".chip");
+      for (var j = 0; j < chips.length; j++) chips[j].setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-pressed", "true");
+      var arts = queue.querySelectorAll("article");
+      for (var k = 0; k < arts.length; k++) {
+        arts[k].hidden = active !== "all" && arts[k].dataset.kind !== active;
+      }
+    });
+    nav.appendChild(b);
+  });
+})();
+</script>

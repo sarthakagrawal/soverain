@@ -1,0 +1,100 @@
+# Fable design review — ADR-0045 (writ micro-commits over git)
+
+You are the independent design reviewer required by ADR-0044 §2: "not only
+merges but DESIGNS — plans, contracts, ADRs of consequence, schemas … go to a
+Fable reviewer, and its corrections are taken rather than weighed."
+
+You did NOT author what you are reviewing. The Opus 5 orchestrator authored
+both documents in one session on 2026-08-28. Acceptance independence (ADR-0044
+§4) is the point of this seat: do not repair the author's reasoning on its
+behalf, and do not treat its confidence as evidence.
+
+## Read, in this order
+
+1. /Users/atlantic-01/dev/soverain2/adr/0045-writ-micro-commits-over-git.rn
+   — the proposal under review (13 decisions).
+2. /Users/atlantic-01/dev/soverain2/writ-micro-commit-reasoning.rn
+   — the reasoning dossier: source quotes verbatim, the mathematics each
+   finding rests on, two recorded author errors, and §6's falsifiable claims.
+3. /Users/atlantic-01/dev/soverain2/writ-git-native-redesign.rn
+   — the design being amended. §9 is its open-questions table.
+4. /Users/atlantic-01/dev/soverain2/writ-git-native-review.rn
+   — the prior Fable review that endorsed the git-native direction.
+5. /Users/atlantic-01/dev/soverain2/design-questions/w1-writ-redesign-merge-disposition.rn
+   — the ruling (option D) this ADR implements, and the requirement that the
+   enabling ADR explicitly supersede ADR-0039/0040.
+6. /Users/atlantic-01/dev/soverain2/writ-delta-function-design-comparison.rn
+   — the earlier delta-vs-content comparison. ADR-0045 reverses its
+   conclusion; check whether it does so on better grounds or merely later ones.
+7. /Users/atlantic-01/dev/soverain2/adr/0039-version-is-writs-primitive.rn and
+   /Users/atlantic-01/dev/soverain2/adr/0040-writ-is-a-standalone-utility.rn
+   — what ADR-0045 claims to supersede. Verify the supersession is complete
+   and that nothing load-bearing in them is silently dropped.
+
+## What to attack
+
+Start at §6 of the dossier — six claims stated as falsifiable on purpose.
+Weight them roughly as follows, but go where the evidence goes:
+
+- **C2 (highest).** ADR-0045 trades an unbounded delta chain for a commit
+  count growing with AGENT SPAWN RATE, and nobody has measured spawn rate.
+  §2 of the design records a 227-second first-call adoption and an 857-commit
+  round-trip benchmark. Is this trade sound, or has one unbounded quantity
+  been swapped for another with less evidence behind it?
+- **C4.** The author conceded three of four objections to the user's
+  counter-proposal inside a single turn. Read the concessions in dossier §4
+  as possible agreement under conversational pressure and check each
+  independently.
+- **C5.** Decision 8 names a merge correctness property. The alternative the
+  author admits it did not weigh: that automatic per-file merge should not
+  exist, and every concurrent divergence should surface as an explicit
+  decision. Weigh it now.
+- **C3.** Renames and moves inside a path-keyed delta map. Git detects
+  renames rather than recording them. Also binary and non-UTF-8 payloads,
+  which defeated the prior candidate.
+- **C6.** Decision 6's mid-session valve may already be a counterexample to
+  decision 7's claim that D5 and D9 unify. If a checkpoint can be neither a
+  branch point nor a promotion candidate, the collapse is too tidy.
+- **C1.** Whether writ actually observes agent spawn at all.
+
+Then check the two recorded author errors in dossier §4 and §5 — the D1
+overstatement and the shard-keying misdiagnosis. Both were corrected in the
+same session. Verify the CORRECTIONS, not just that corrections happened.
+
+## Standing obligations of this seat
+
+- Re-derive; do not inherit. Where the dossier cites a theorem, check that the
+  theorem says what is claimed AND that its side conditions plausibly hold for
+  writ's encodings. Dossier §8 states plainly that those side conditions were
+  NOT checked. That is your work.
+- This project's own standing lesson (design §11): a continuously-green suite
+  and code review both missed defects that mutation testing caught. Treat a
+  claim's plausibility as no evidence at all.
+- Nothing here is implemented. Do not accept "argued from the shape of the
+  pseudocode" as support for any performance or cost claim.
+
+## Deliverable
+
+Write exactly one file:
+/Users/atlantic-01/dev/soverain2/reviews/adr-0045-fable-verdict.rn
+
+Do NOT edit the ADR, the dossier, or any other file. Corrections go in your
+verdict; the author applies them.
+
+Required shape:
+
+  Verdict: proceed | proceed-with-changes | halt
+
+  (one line, first line of the file, exactly one of those three words)
+
+Then, per finding: an id, the decision or claim it lands on, whether it is
+BLOCKING or ADVISORY, what is wrong, and what would have to be true for you to
+withdraw it. Close with:
+
+  - which of the 13 decisions you would strike, amend, or defer;
+  - whether the supersession of ADR-0039/0040 is complete;
+  - the single measurement that, if taken first, would most reduce the risk in
+    this proposal.
+
+Use renown annotation ({<claim ^tag>}) consistent with the repository's other
+`.rn` records (ADR-0030, ADR-0035).

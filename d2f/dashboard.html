@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D2F — Days 2 Frontier</title>
+<style>
+:root{color-scheme:light;
+  --surface: #fcfcfb;
+  --panel: #ffffff;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --ink-3: #87857e;
+  --rule: #e6e5e0;
+  --accent: #184f95;
+  --s-unnamed: #86b6ef;
+  --s-draft: #3987e5;
+  --s-named: #184f95;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --surface: #1a1a19;
+  --panel: #232322;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #8d8b82;
+  --rule: #383835;
+  --accent: #9ec5f4;
+  --s-unnamed: #9ec5f4;
+  --s-draft: #5598e7;
+  --s-named: #1c5cab;
+}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --surface: #1a1a19;
+  --panel: #232322;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --ink-3: #8d8b82;
+  --rule: #383835;
+  --accent: #9ec5f4;
+  --s-unnamed: #9ec5f4;
+  --s-draft: #5598e7;
+  --s-named: #1c5cab;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);
+ font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Helvetica Neue",sans-serif;
+ -webkit-font-smoothing:antialiased}
+.wrap{max-width:940px;margin:0 auto;padding:32px 20px 96px}
+h1{font-size:26px;letter-spacing:-.02em;margin:0 0 2px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3);margin:36px 0 10px;font-weight:600}
+h3{font-size:16px;margin:0;font-weight:600;letter-spacing:-.01em}
+p{margin:0 0 8px}
+.sub{color:var(--ink-2);margin:0 0 22px}
+.start{border:1px solid var(--accent);border-left-width:3px;border-radius:8px;padding:14px 16px;margin:0 0 26px;background:var(--panel)}
+.start>b:first-child{display:block;margin-bottom:4px}
+.start p{margin:5px 0 0;color:var(--ink-2)}
+.start ul{margin:8px 0 0;padding-left:18px;color:var(--ink-2)}
+.start li{margin:3px 0}
+.hero{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end;margin:0 0 14px}
+.stat .n{font-size:40px;line-height:1;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.07em;margin-top:5px}
+.bar{display:flex;gap:2px;height:var(--h,22px);margin:10px 0}
+.seg{border-radius:2px}.seg:first-child{border-radius:4px 2px 2px 4px}.seg:last-child{border-radius:2px 4px 4px 2px}
+.seg:only-child{border-radius:4px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--ink-2);font-size:13px;margin:6px 0 0}
+.lg{display:flex;align-items:center;gap:6px}.lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.lg b{color:var(--ink);font-variant-numeric:tabular-nums}
+.days{display:grid;gap:5px;margin:14px 0 4px}
+.dayrow{display:grid;grid-template-columns:26px 1fr 26px;gap:9px;align-items:center}
+.dlab{font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.dn{font-size:11px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.cells{display:flex;gap:3px;flex-wrap:wrap}
+.cell{width:24px;height:24px;flex:none;border:0;border-radius:3px;padding:0;cursor:pointer;transition:outline-color .1s;
+ outline:2px solid transparent;outline-offset:1px}
+.cell:hover,.cell:focus-visible{outline-color:var(--ink)}
+.strip{display:grid;gap:8px;margin:12px 0}
+.strip .row{display:grid;grid-template-columns:112px 1fr 44px;gap:12px;align-items:center;font-size:13px}
+.strip .row>span:first-child{color:var(--ink-2)}
+.scale{width:var(--w)}
+.scale .bar{margin:0}
+.strip .row>b{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2);font-weight:500}
+.fold{border:1px solid var(--rule);border-radius:8px;margin:8px 0;background:var(--panel);overflow:hidden}
+.fold-h{display:flex;align-items:center;gap:10px;width:100%;padding:13px 15px;background:none;border:0;
+ cursor:pointer;text-align:left;color:inherit;font:inherit}
+.chev{color:var(--ink-3);transition:transform .12s;display:inline-block}
+.fold[data-open="true"] .chev{transform:rotate(90deg)}
+.count{margin-left:auto;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;
+ border:1px solid var(--rule);border-radius:99px;padding:2px 9px}
+.fold-b{display:none;padding:0 15px 15px;border-top:1px solid var(--rule)}
+.fold[data-open="true"] .fold-b{display:block}
+.bluf{font-size:15.5px;margin:13px 0 4px}
+.changed{color:var(--ink-2);font-size:13.5px}
+.call{font-size:13.5px;color:var(--ink)}
+.call b{color:var(--accent)}
+.descents{display:grid;gap:7px;margin-top:12px}
+.descent{display:block;text-align:left;width:100%;border:1px solid var(--rule);border-radius:6px;
+ padding:9px 12px;background:none;color:inherit;font:inherit;cursor:pointer}
+.descent:hover{border-color:var(--accent)}
+.descent b{display:block;font-size:13.5px}
+.descent span{display:block;color:var(--ink-2);font-size:12.5px;margin-top:2px}
+.rec{display:grid;grid-template-columns:88px 1fr;gap:5px 12px;margin:12px 0 0;font-size:13px}
+.rec dt{color:var(--ink-3)}.rec dd{margin:0;color:var(--ink-2)}
+.rec .notes{line-height:1.5}
+.badge{font-size:10px;text-transform:uppercase;letter-spacing:.06em;border-radius:99px;padding:1px 6px;
+ border:1px solid var(--rule);color:var(--ink-3);white-space:nowrap}
+.badge.derived{border-color:var(--accent);color:var(--accent)}
+.panel{border:1px solid var(--rule);border-radius:8px;padding:15px;background:var(--panel)}
+.panel ol{margin:8px 0 0;padding-left:20px;color:var(--ink-2)}
+.panel li{margin:3px 0}
+.warn{border-left:3px solid var(--accent);padding-left:13px;margin:14px 0;color:var(--ink-2);font-size:13.5px}
+label{font-size:13px;color:var(--ink-2);display:block;margin-bottom:6px}
+input[type=date]{font:inherit;padding:7px 10px;border:1px solid var(--rule);border-radius:6px;
+ background:var(--surface);color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}
+th,td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--rule)}
+th{color:var(--ink-3);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+td{color:var(--ink-2)}td:nth-child(2){color:var(--ink)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
+.tb{border:1px solid var(--rule);background:var(--panel);color:var(--ink-2);border-radius:6px;
+ padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.tb:hover{border-color:var(--accent);color:var(--ink)}
+#tip{position:fixed;pointer-events:none;opacity:0;transition:opacity .09s;background:var(--ink);
+ color:var(--surface);font-size:12px;padding:5px 9px;border-radius:5px;max-width:280px;z-index:9}
+.foot{color:var(--ink-3);font-size:12px;margin-top:44px;border-top:1px solid var(--rule);padding-top:14px}
+@media(max-width:640px){.cell{width:19px;height:19px}.strip .row{grid-template-columns:88px 1fr 38px}}
+</style></head><body>
+<div class="wrap">
+<div class="toolbar"><button class="tb" id="theme">Theme</button><button class="tb" id="expand">Expand all</button></div>
+
+<h1>Days 2 Frontier</h1>
+<p class="sub">36 works · 6 days · launch date <b>unset, by design</b></p>
+
+<div class="start"><b>Start here.</b>
+<p>Ten seconds: the list is complete and the structure is proven, but <b>no work has been written, and nothing here records sending.</b></p>
+<ul>
+  <li>The only number that can move today is titles &mdash; <b>26 of 36</b>.</li>
+  <li>Values are tagged <b>derived</b> (computed by the spine) or <b>authored</b> (Sarthak&rsquo;s own words). Nothing here is estimated.</li>
+  <li>Everything below is collapsed. Open only what you need.</li>
+</ul></div>
+
+<div class="hero">
+  <div class="stat"><div class="n">26<span style="color:var(--ink-3);font-size:22px">/36</span></div><div class="l">titled</div></div>
+  <div class="stat"><div class="n">0<span style="color:var(--ink-3);font-size:22px">/36</span></div><div class="l">written</div></div>
+  <div class="stat"><div class="n">0<span style="color:var(--ink-3);font-size:22px">/36</span></div><div class="l">sent</div></div>
+</div>
+<div class="bar" style="--h:26px" role="img" aria-label="7 unnamed, 3 draft title, 26 named"><span class="seg" style="flex:7;background:var(--s-unnamed)" data-t="Unnamed: 7 of 36"></span><span class="seg" style="flex:3;background:var(--s-draft)" data-t="Draft title: 3 of 36"></span><span class="seg" style="flex:26;background:var(--s-named)" data-t="Named: 26 of 36"></span></div>
+<div class="legend"><span class="lg"><i style="background:var(--s-unnamed)"></i>Unnamed <b>7</b></span><span class="lg"><i style="background:var(--s-draft)"></i>Draft title <b>3</b></span><span class="lg"><i style="background:var(--s-named)"></i>Named <b>26</b></span></div>
+<div class="days"><div class="dayrow"><span class="dlab">D1</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-primifesto-creative-sovereignty"
+         data-t="creative sovereignty — day 1, primifestos, named"
+         aria-label="creative sovereignty"></button></div><b class="dn">1</b></div><div class="dayrow"><span class="dlab">D2</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-primifesto-monochrome-destiny"
+         data-t="monochrome destiny — day 2, primifestos, named"
+         aria-label="monochrome destiny"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-harkness"
+         data-t="harkness — day 2, oss projects, named"
+         aria-label="harkness"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-writ"
+         data-t="writ — day 2, oss projects, named"
+         aria-label="writ"></button></div><b class="dn">3</b></div><div class="dayrow"><span class="dlab">D3</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-primifesto-into-indras-net"
+         data-t="into indra&#39;s net — day 3, primifestos, named"
+         aria-label="into indra&#39;s net"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-renown"
+         data-t="renown — day 3, oss projects, named"
+         aria-label="renown"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-soverain3"
+         data-t="soverain3 — day 3, oss projects, named"
+         aria-label="soverain3"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-art-crux-now"
+         data-t="a book of poetry — day 3, art — lodestar nonalogy, unnamed"
+         aria-label="a book of poetry"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-art-eridanus-now"
+         data-t="LAMb — day 3, art — lodestar nonalogy, named"
+         aria-label="LAMb"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-art-octans-now"
+         data-t="a non-fiction book — day 3, art — lodestar nonalogy, unnamed"
+         aria-label="a non-fiction book"></button></div><b class="dn">6</b></div><div class="dayrow"><span class="dlab">D4</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-primifesto-frontier-resilience"
+         data-t="frontier resilience — day 4, primifestos, named"
+         aria-label="frontier resilience"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-memore"
+         data-t="memore — day 4, oss projects, named"
+         aria-label="memore"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-oss-unnamed-day4"
+         data-t="UNNAMED — day 4, oss projects, unnamed"
+         aria-label="UNNAMED"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-art-crux-experimental"
+         data-t="a rap / music album — day 4, art — lodestar nonalogy, unnamed"
+         aria-label="a rap / music album"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-art-eridanus-experimental"
+         data-t="the fox and his lambo — day 4, art — lodestar nonalogy, named"
+         aria-label="the fox and his lambo"></button><button class="cell" style="background:var(--s-draft)" data-goto="launch-art-octans-experimental"
+         data-t="nested — day 4, art — lodestar nonalogy, draft title"
+         aria-label="nested"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-company-ai-harness"
+         data-t="an AI harness company — day 4, companies and organizations, unnamed"
+         aria-label="an AI harness company"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-lens-house"
+         data-t="lens house — day 4, companies and organizations, named"
+         aria-label="lens house"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-wholenest"
+         data-t="wholenest — day 4, companies and organizations, named"
+         aria-label="wholenest"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-rough-harbors"
+         data-t="rough harbors — day 4, companies and organizations, named"
+         aria-label="rough harbors"></button></div><b class="dn">10</b></div><div class="dayrow"><span class="dlab">D5</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-primifesto-pathfinders-struggle"
+         data-t="the pathfinder&#39;s struggle — day 5, primifestos, named"
+         aria-label="the pathfinder&#39;s struggle"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-oss-sprint"
+         data-t="sprint — day 5, oss projects, named"
+         aria-label="sprint"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-oss-unnamed-day5"
+         data-t="UNNAMED — day 5, oss projects, unnamed"
+         aria-label="UNNAMED"></button><button class="cell" style="background:var(--s-unnamed)" data-goto="launch-art-crux-future"
+         data-t="an animated musical film — day 5, art — lodestar nonalogy, unnamed"
+         aria-label="an animated musical film"></button><button class="cell" style="background:var(--s-draft)" data-goto="launch-art-eridanus-future"
+         data-t="boox, fam — day 5, art — lodestar nonalogy, draft title"
+         aria-label="boox, fam"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-art-octans-future"
+         data-t="Analog Futures — day 5, art — lodestar nonalogy, named"
+         aria-label="Analog Futures"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-tbh-ad"
+         data-t="tbh.ad — day 5, companies and organizations, named"
+         aria-label="tbh.ad"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-athena"
+         data-t="athena — day 5, companies and organizations, named"
+         aria-label="athena"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-company-learn-haven"
+         data-t="learn haven — day 5, companies and organizations, named"
+         aria-label="learn haven"></button><button class="cell" style="background:var(--s-draft)" data-goto="launch-company-school"
+         data-t="a school — day 5, companies and organizations, draft title"
+         aria-label="a school"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-institution-ursa2"
+         data-t="ursa2 — day 5, institutions, named"
+         aria-label="ursa2"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-institution-soverain3"
+         data-t="soverain3 — day 5, institutions, named"
+         aria-label="soverain3"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-institution-wh4"
+         data-t="wh4 — day 5, institutions, named"
+         aria-label="wh4"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-institution-take5"
+         data-t="take5 — day 5, institutions, named"
+         aria-label="take5"></button><button class="cell" style="background:var(--s-named)" data-goto="launch-institution-hardsix"
+         data-t="hardsix — day 5, institutions, named"
+         aria-label="hardsix"></button></div><b class="dn">15</b></div><div class="dayrow"><span class="dlab">D6</span><div class="cells"><button class="cell" style="background:var(--s-named)" data-goto="launch-capstone-circumpolar-is"
+         data-t="circumpolar.is — day 6, capstone, named"
+         aria-label="circumpolar.is"></button></div><b class="dn">1</b></div></div>
+<p class="changed" style="margin-top:8px">One cell per work, in launch order. Colour is the title's state; position is the schedule. Click any cell.</p>
+
+<div class="warn"><b>Read the two zeros honestly.</b> <code>launches.json</code> has no field for written or sent —
+<code>status</code> records only whether a title exists. Those counters are hard zeros, not measurements,
+until a <code>call</code> record exists to set them. A dashboard that inferred progress here would be lying.</div>
+
+<h2>Next 90 seconds</h2>
+<div class="panel" id="next-90-seconds">
+<p style="margin:0">The shortest path to moving the only number that can move today:</p>
+<ol><li><b>a book of poetry</b> — art — lodestar nonalogy, day 3 <span class="badge">unnamed</span></li><li><b>a non-fiction book</b> — art — lodestar nonalogy, day 3 <span class="badge">unnamed</span></li><li><b>UNNAMED</b> — oss projects, day 4 <span class="badge">unnamed</span></li><li><b>a rap / music album</b> — art — lodestar nonalogy, day 4 <span class="badge">unnamed</span></li><li><b>nested</b> — art — lodestar nonalogy, day 4 <span class="badge">draft-title</span></li></ol>
+<p style="margin:9px 0 0;color:var(--ink-3);font-size:12.5px">5 more after these.</p>
+</div>
+<p class="changed" style="font-size:12.5px;margin-top:7px"><i>Declared exception to the fold contract — an action panel, not a fold.</i></p>
+
+<h2>The installation</h2>
+<section class="fold" id="root" data-open="true">
+  <button class="fold-h" aria-expanded="true"><span class="chev" aria-hidden="true">▸</span><h3>Days 2 Frontier</h3>
+    <span class="count">36</span></button>
+  <div class="fold-b">
+    <p class="bluf">Thirty-six works over six days. Every title is decided or pending; no work is written, and nothing here tracks sending yet.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="7 unnamed, 3 draft title, 26 named"><span class="seg" style="flex:7;background:var(--s-unnamed)" data-t="Unnamed: 7 of 36"></span><span class="seg" style="flex:3;background:var(--s-draft)" data-t="Draft title: 3 of 36"></span><span class="seg" style="flex:26;background:var(--s-named)" data-t="Named: 26 of 36"></span></div>
+    <p class="changed">26 of 36 carry a real title. 10 still need one.</p>
+    <p class="call"><b>Yours:</b> Name the 7 unnamed and settle the 3 draft titles.</p>
+    
+    <div class="descents"><button class="descent" data-goto="days"><b>By day</b><span>6 days, sized 1 · 3 · 6 · 10 · 15 · 1 — triangular, then the capstone.</span></button><button class="descent" data-goto="cats"><b>By category</b><span>6 categories, sized 5 · 8 · 9 · 8 · 5 · 1.</span></button><button class="descent" data-goto="launch-capstone-circumpolar-is"><b>The capstone</b><span>circumpolar.is — its done-when is its own, not &quot;35 sent&quot;.</span></button></div>
+  </div>
+</section>
+
+<h2>By day</h2>
+<div class="strip"><div class="row"><span>Day 1</span><div class="scale" style="--w:6.67%"><div class="bar" style="--h:15px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div></div><b>1</b></div><div class="row"><span>Day 2</span><div class="scale" style="--w:20.00%"><div class="bar" style="--h:15px" role="img" aria-label="3 named"><span class="seg" style="flex:3;background:var(--s-named)" data-t="Named: 3 of 3"></span></div></div><b>3</b></div><div class="row"><span>Day 3</span><div class="scale" style="--w:40.00%"><div class="bar" style="--h:15px" role="img" aria-label="2 unnamed, 4 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 6"></span><span class="seg" style="flex:4;background:var(--s-named)" data-t="Named: 4 of 6"></span></div></div><b>6</b></div><div class="row"><span>Day 4</span><div class="scale" style="--w:66.67%"><div class="bar" style="--h:15px" role="img" aria-label="3 unnamed, 1 draft title, 6 named"><span class="seg" style="flex:3;background:var(--s-unnamed)" data-t="Unnamed: 3 of 10"></span><span class="seg" style="flex:1;background:var(--s-draft)" data-t="Draft title: 1 of 10"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 10"></span></div></div><b>10</b></div><div class="row"><span>Day 5</span><div class="scale" style="--w:100.00%"><div class="bar" style="--h:15px" role="img" aria-label="2 unnamed, 2 draft title, 11 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 15"></span><span class="seg" style="flex:2;background:var(--s-draft)" data-t="Draft title: 2 of 15"></span><span class="seg" style="flex:11;background:var(--s-named)" data-t="Named: 11 of 15"></span></div></div><b>15</b></div><div class="row"><span>Day 6</span><div class="scale" style="--w:6.67%"><div class="bar" style="--h:15px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div></div><b>1</b></div></div>
+<section class="fold" id="day-1" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 1</h3>
+    <span class="count">1</span></button>
+  <div class="fold-b">
+    <p class="bluf">Day 1 carries 1 work: every category k at or below 1 contributes exactly k.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div>
+    <p class="changed">1 of 1 titled.</p>
+    <p class="call"><b>Yours:</b> This day is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-1"><b>primifestos</b><span>1 work from this category lands today.</span></button></div>
+  </div>
+</section><section class="fold" id="day-2" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 2</h3>
+    <span class="count">3</span></button>
+  <div class="fold-b">
+    <p class="bluf">Day 2 carries 3 works: every category k at or below 2 contributes exactly k.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="3 named"><span class="seg" style="flex:3;background:var(--s-named)" data-t="Named: 3 of 3"></span></div>
+    <p class="changed">3 of 3 titled.</p>
+    <p class="call"><b>Yours:</b> This day is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-1"><b>primifestos</b><span>1 work from this category lands today.</span></button><button class="descent" data-goto="cat-2"><b>oss projects</b><span>2 works from this category lands today.</span></button></div>
+  </div>
+</section><section class="fold" id="day-3" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 3</h3>
+    <span class="count">6</span></button>
+  <div class="fold-b">
+    <p class="bluf">Day 3 carries 6 works: every category k at or below 3 contributes exactly k.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="2 unnamed, 4 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 6"></span><span class="seg" style="flex:4;background:var(--s-named)" data-t="Named: 4 of 6"></span></div>
+    <p class="changed">4 of 6 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 2 still open on this day.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-1"><b>primifestos</b><span>1 work from this category lands today.</span></button><button class="descent" data-goto="cat-2"><b>oss projects</b><span>2 works from this category lands today.</span></button><button class="descent" data-goto="cat-3"><b>art — lodestar nonalogy</b><span>3 works from this category lands today.</span></button></div>
+  </div>
+</section><section class="fold" id="day-4" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 4</h3>
+    <span class="count">10</span></button>
+  <div class="fold-b">
+    <p class="bluf">Day 4 carries 10 works: every category k at or below 4 contributes exactly k.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="3 unnamed, 1 draft title, 6 named"><span class="seg" style="flex:3;background:var(--s-unnamed)" data-t="Unnamed: 3 of 10"></span><span class="seg" style="flex:1;background:var(--s-draft)" data-t="Draft title: 1 of 10"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 10"></span></div>
+    <p class="changed">6 of 10 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 4 still open on this day.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-1"><b>primifestos</b><span>1 work from this category lands today.</span></button><button class="descent" data-goto="cat-2"><b>oss projects</b><span>2 works from this category lands today.</span></button><button class="descent" data-goto="cat-3"><b>art — lodestar nonalogy</b><span>3 works from this category lands today.</span></button></div>
+  </div>
+</section><section class="fold" id="day-5" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 5</h3>
+    <span class="count">15</span></button>
+  <div class="fold-b">
+    <p class="bluf">Day 5 carries 15 works: every category k at or below 5 contributes exactly k.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="2 unnamed, 2 draft title, 11 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 15"></span><span class="seg" style="flex:2;background:var(--s-draft)" data-t="Draft title: 2 of 15"></span><span class="seg" style="flex:11;background:var(--s-named)" data-t="Named: 11 of 15"></span></div>
+    <p class="changed">11 of 15 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 4 still open on this day.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-1"><b>primifestos</b><span>1 work from this category lands today.</span></button><button class="descent" data-goto="cat-2"><b>oss projects</b><span>2 works from this category lands today.</span></button><button class="descent" data-goto="cat-3"><b>art — lodestar nonalogy</b><span>3 works from this category lands today.</span></button></div>
+  </div>
+</section><section class="fold" id="day-6" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Day 6 — the capstone</h3>
+    <span class="count">1</span></button>
+  <div class="fold-b">
+    <p class="bluf">One work stands alone on the last day, exempt from the Twelve-Days arithmetic by Sarthak&#39;s fiat.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div>
+    <p class="changed">1 of 1 titled.</p>
+    <p class="call"><b>Yours:</b> This day is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="cat-capstone"><b>capstone</b><span>1 work from this category lands today.</span></button></div>
+  </div>
+</section>
+
+<h2>By category</h2>
+<div class="strip"><div class="row"><span>primifestos</span><div class="scale" style="--w:55.56%"><div class="bar" style="--h:15px" role="img" aria-label="5 named"><span class="seg" style="flex:5;background:var(--s-named)" data-t="Named: 5 of 5"></span></div></div><b>5</b></div><div class="row"><span>oss projects</span><div class="scale" style="--w:88.89%"><div class="bar" style="--h:15px" role="img" aria-label="2 unnamed, 6 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 8"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 8"></span></div></div><b>8</b></div><div class="row"><span>art</span><div class="scale" style="--w:100.00%"><div class="bar" style="--h:15px" role="img" aria-label="4 unnamed, 2 draft title, 3 named"><span class="seg" style="flex:4;background:var(--s-unnamed)" data-t="Unnamed: 4 of 9"></span><span class="seg" style="flex:2;background:var(--s-draft)" data-t="Draft title: 2 of 9"></span><span class="seg" style="flex:3;background:var(--s-named)" data-t="Named: 3 of 9"></span></div></div><b>9</b></div><div class="row"><span>companies and organizations</span><div class="scale" style="--w:88.89%"><div class="bar" style="--h:15px" role="img" aria-label="1 unnamed, 1 draft title, 6 named"><span class="seg" style="flex:1;background:var(--s-unnamed)" data-t="Unnamed: 1 of 8"></span><span class="seg" style="flex:1;background:var(--s-draft)" data-t="Draft title: 1 of 8"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 8"></span></div></div><b>8</b></div><div class="row"><span>institutions</span><div class="scale" style="--w:55.56%"><div class="bar" style="--h:15px" role="img" aria-label="5 named"><span class="seg" style="flex:5;background:var(--s-named)" data-t="Named: 5 of 5"></span></div></div><b>5</b></div><div class="row"><span>capstone</span><div class="scale" style="--w:11.11%"><div class="bar" style="--h:15px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div></div><b>1</b></div></div>
+<section class="fold" id="cat-1" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>primifestos</h3>
+    <span class="count">5</span></button>
+  <div class="fold-b">
+    <p class="bluf">Category 1 holds 5 works, spread across 5 days — 1 of them landing each day it appears.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="5 named"><span class="seg" style="flex:5;background:var(--s-named)" data-t="Named: 5 of 5"></span></div>
+    <p class="changed">5 of 5 titled.</p>
+    <p class="call"><b>Yours:</b> This category is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-1"><b>Day 1</b><span>1 work from here lands on day 1.</span></button><button class="descent" data-goto="day-2"><b>Day 2</b><span>1 work from here lands on day 2.</span></button><button class="descent" data-goto="day-3"><b>Day 3</b><span>1 work from here lands on day 3.</span></button></div>
+  </div>
+</section><section class="fold" id="cat-2" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>oss projects</h3>
+    <span class="count">8</span></button>
+  <div class="fold-b">
+    <p class="bluf">Category 2 holds 8 works, spread across 4 days — 2 of them landing each day it appears.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="2 unnamed, 6 named"><span class="seg" style="flex:2;background:var(--s-unnamed)" data-t="Unnamed: 2 of 8"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 8"></span></div>
+    <p class="changed">6 of 8 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 2 still open in this category.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-2"><b>Day 2</b><span>2 works from here lands on day 2.</span></button><button class="descent" data-goto="day-3"><b>Day 3</b><span>2 works from here lands on day 3.</span></button><button class="descent" data-goto="day-4"><b>Day 4</b><span>2 works from here lands on day 4.</span></button></div>
+  </div>
+</section><section class="fold" id="cat-3" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>art — lodestar nonalogy</h3>
+    <span class="count">9</span></button>
+  <div class="fold-b">
+    <p class="bluf">Category 3 holds 9 works, spread across 3 days — 3 of them landing each day it appears.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="4 unnamed, 2 draft title, 3 named"><span class="seg" style="flex:4;background:var(--s-unnamed)" data-t="Unnamed: 4 of 9"></span><span class="seg" style="flex:2;background:var(--s-draft)" data-t="Draft title: 2 of 9"></span><span class="seg" style="flex:3;background:var(--s-named)" data-t="Named: 3 of 9"></span></div>
+    <p class="changed">3 of 9 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 6 still open in this category.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-3"><b>Day 3</b><span>3 works from here lands on day 3.</span></button><button class="descent" data-goto="day-4"><b>Day 4</b><span>3 works from here lands on day 4.</span></button><button class="descent" data-goto="day-5"><b>Day 5</b><span>3 works from here lands on day 5.</span></button></div>
+  </div>
+</section><section class="fold" id="cat-4" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>companies and organizations</h3>
+    <span class="count">8</span></button>
+  <div class="fold-b">
+    <p class="bluf">Category 4 holds 8 works, spread across 2 days — 4 of them landing each day it appears.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="1 unnamed, 1 draft title, 6 named"><span class="seg" style="flex:1;background:var(--s-unnamed)" data-t="Unnamed: 1 of 8"></span><span class="seg" style="flex:1;background:var(--s-draft)" data-t="Draft title: 1 of 8"></span><span class="seg" style="flex:6;background:var(--s-named)" data-t="Named: 6 of 8"></span></div>
+    <p class="changed">6 of 8 titled.</p>
+    <p class="call"><b>Yours:</b> Title the 2 still open in this category.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-4"><b>Day 4</b><span>4 works from here lands on day 4.</span></button><button class="descent" data-goto="day-5"><b>Day 5</b><span>4 works from here lands on day 5.</span></button></div>
+  </div>
+</section><section class="fold" id="cat-5" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>institutions</h3>
+    <span class="count">5</span></button>
+  <div class="fold-b">
+    <p class="bluf">Category 5 holds 5 works, spread across 1 day — 5 of them landing each day it appears.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="5 named"><span class="seg" style="flex:5;background:var(--s-named)" data-t="Named: 5 of 5"></span></div>
+    <p class="changed">5 of 5 titled.</p>
+    <p class="call"><b>Yours:</b> This category is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-5"><b>Day 5</b><span>5 works from here lands on day 5.</span></button></div>
+  </div>
+</section><section class="fold" id="cat-capstone" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>capstone</h3>
+    <span class="count">1</span></button>
+  <div class="fold-b">
+    <p class="bluf">The capstone is its own category of one, launched by a short video introducing Sarthak publicly.</p>
+    <div class="bar" style="--h:22px" role="img" aria-label="1 named"><span class="seg" style="flex:1;background:var(--s-named)" data-t="Named: 1 of 1"></span></div>
+    <p class="changed">1 of 1 titled.</p>
+    <p class="call"><b>Yours:</b> This category is fully titled.</p>
+    
+    <div class="descents"><button class="descent" data-goto="day-6"><b>Day 6</b><span>1 work from here lands on day 6.</span></button></div>
+  </div>
+</section>
+
+<h2>Every work</h2>
+<section class="fold leaf" id="launch-primifesto-creative-sovereignty" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>creative sovereignty</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The primitive for harkness: scopes.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>1 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>1 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>primifestos <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>persuasive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      <dt>notes</dt><dd class="notes">The primitive for harkness: scopes. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-primifesto-monochrome-destiny" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>monochrome destiny</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The primitive for writ: versions.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>2 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>2 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>primifestos <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>persuasive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      <dt>notes</dt><dd class="notes">The primitive for writ: versions. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-harkness" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>harkness</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">a harness for harnesses</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>2 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>3 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-writ" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>writ</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">version control for version control</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>2 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>4 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-primifesto-into-indras-net" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>into indra&#39;s net</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The primitive for renown: sequences and rags.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>5 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>primifestos <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>persuasive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      <dt>notes</dt><dd class="notes">The primitive for renown: sequences and rags. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-renown" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>renown</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">markdown for markdown</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>6 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-soverain3" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>soverain3</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">an open source software library that contains the 5 primitives</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>7 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">The name &quot;soverain3&quot; is also used for one of the five institutions launched on day 5 (see institution-soverain3). Recorded as given — a naming collision in Sarthak&#39;s draft, not resolved or renamed here. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-crux-now" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>a book of poetry</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">crux trilogy, the &quot;now&quot; entry.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>8 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>descriptive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>crux · now <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">crux trilogy, the &quot;now&quot; entry. No proper title given, only the format — recorded as unnamed rather than invented. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-eridanus-now" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>LAMb</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">An epistolary novel.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>9 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>narrative <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>eridanus · now <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">An epistolary novel. Title compacted from &quot;Love, Always, Madly, bug&quot;. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-octans-now" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>a non-fiction book</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">octans trilogy, the &quot;now&quot; entry — learn by studying.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>3 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>10 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>expository <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>octans · now <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">octans trilogy, the &quot;now&quot; entry — learn by studying. No proper title given, only the format — recorded as unnamed rather than invented. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-primifesto-frontier-resilience" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>frontier resilience</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The primitive for memore: memoirs.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>11 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>primifestos <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>persuasive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      <dt>notes</dt><dd class="notes">The primitive for memore: memoirs. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-memore" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>memore</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">memory for memory</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>12 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-unnamed-day4" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>UNNAMED</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Second OSS slot paired with memore on day 4.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>13 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Second OSS slot paired with memore on day 4. Sarthak has not named what launches here. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-crux-experimental" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>a rap / music album</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">crux trilogy, the experimental entry.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>14 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>descriptive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>crux · experimental <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">crux trilogy, the experimental entry. No proper title given, only the format — recorded as unnamed rather than invented. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-eridanus-experimental" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>the fox and his lambo</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Experimental, Pale Fire-spirited: a fake historian studies the epistolary novel LAMb.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>15 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>narrative <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>eridanus · experimental <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">Experimental, Pale Fire-spirited: a fake historian studies the epistolary novel LAMb. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-octans-experimental" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>nested</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">A browser that lets you use AI as a research assistant and customize pages — learn by doing.</p>
+    
+    <p class="changed">Title: draft title. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>16 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>expository <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>octans · experimental <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">A browser that lets you use AI as a research assistant and customize pages — learn by doing. Sarthak also mentioned &quot;shore&quot; as a possible alternative name for this same slot; the draft does not resolve between the two, so both are recorded and &quot;nested&quot; is kept as the working title. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-ai-harness" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>an AI harness company</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">A take on Cursor.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>17 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">A take on Cursor. Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-lens-house" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>lens house</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">A proposed social network.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>18 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">A proposed social network. Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-wholenest" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>wholenest</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">A CMS, positioned to replace WordPress.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>19 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">A CMS, positioned to replace WordPress. Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-rough-harbors" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>rough harbors</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Category still needs to be fleshed out, per Sarthak.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>4 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>20 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-primifesto-pathfinders-struggle" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>the pathfinder&#39;s struggle</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The primitive for sprint: sprints.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>21 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>primifestos <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>persuasive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      <dt>notes</dt><dd class="notes">The primitive for sprint: sprints. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-sprint" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>sprint</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">linting for linting</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>22 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-oss-unnamed-day5" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>UNNAMED</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Second OSS slot paired with sprint on day 5.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>23 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>oss projects <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Second OSS slot paired with sprint on day 5. Sarthak has not named what launches here. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-crux-future" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>an animated musical film</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">crux trilogy, the &quot;what the genre could be&quot; entry — AI-generated animation over captured film.</p>
+    
+    <p class="changed">Title: unnamed. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>24 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>descriptive <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>crux · future <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">crux trilogy, the &quot;what the genre could be&quot; entry — AI-generated animation over captured film. No proper title given, only the format — recorded as unnamed rather than invented. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-eridanus-future" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>boox, fam</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Working title.</p>
+    
+    <p class="changed">Title: draft title. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>25 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>narrative <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>eridanus · future <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">Working title. Moves beyond Pale Fire — multiple timelines, generative AI creates infinite stories. It is actually a text-based video game, though Sarthak never describes it that way. The genre this trilogy closes on may be called &quot;boox&quot;. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-art-octans-future" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>Analog Futures</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">A video game teaching AI safety / the AI control problem — learn by playing.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>26 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>art — lodestar nonalogy <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>genre</dt><dd>expository <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>trilogy</dt><dd>octans · future <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      <dt>notes</dt><dd class="notes">A video game teaching AI safety / the AI control problem — learn by playing. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-tbh-ad" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>tbh.ad</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The Builder&#39;s House</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>27 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">A church; founding philosophy is the 5 manifestos. Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-athena" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>athena</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Category still needs to be fleshed out, per Sarthak.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>28 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-learn-haven" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>learn haven</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Category still needs to be fleshed out, per Sarthak.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>29 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-company-school" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>a school</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Name in progress.</p>
+    
+    <p class="changed">Title: draft title. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Give it a title.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>30 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>companies and organizations <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">Name in progress. Category still needs to be fleshed out, per Sarthak. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-institution-ursa2" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>ursa2</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Work 31 of 36, category institutions, landing on day 5.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>31 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>institutions <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-institution-soverain3" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>soverain3</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The name &quot;soverain3&quot; is also used for the category-2 OSS project launched on day 3 (see oss-soverain3): &quot;an open source software library that contains the 5 primitives&quot;.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>32 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>institutions <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">The name &quot;soverain3&quot; is also used for the category-2 OSS project launched on day 3 (see oss-soverain3): &quot;an open source software library that contains the 5 primitives&quot;. Recorded as given — a naming collision in Sarthak&#39;s draft, not resolved or renamed here. <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-institution-wh4" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>wh4</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Work 33 of 36, category institutions, landing on day 5.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>33 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>institutions <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-institution-take5" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>take5</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Work 34 of 36, category institutions, landing on day 5.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>34 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>institutions <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-institution-hardsix" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>hardsix</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">Work 35 of 36, category institutions, landing on day 5.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>5 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>35 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>institutions <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      
+    </dl>
+    
+  </div>
+</section><section class="fold leaf" id="launch-capstone-circumpolar-is" data-open="false">
+  <button class="fold-h" aria-expanded="false"><span class="chev" aria-hidden="true">▸</span><h3>circumpolar.is</h3>
+    </button>
+  <div class="fold-b">
+    <p class="bluf">The capstone/recap, launched via a short video introducing Sarthak publicly.</p>
+    
+    <p class="changed">Title: named. Nothing recorded about writing or sending.</p>
+    <p class="call"><b>Yours:</b> Write it. Only your call marks it sent.</p>
+    <dl class="rec">
+      <dt>day</dt><dd>6 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>ordinal</dt><dd>36 of 36 <span class="badge derived" title="computed by spine/derive.mjs from (category, index) — not authored">derived</span></dd>
+      <dt>category</dt><dd>capstone <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+      
+      
+      <dt>notes</dt><dd class="notes">The capstone/recap, launched via a short video introducing Sarthak publicly. Its done-when is its own — not &quot;35 sent&quot;. Explained through three nonalogies: lodestar (the 9 art works -&gt; lodestar infra, hiring), literal (the 8 companies + lodestar infra = 9 -&gt; literal zone, company-building), and lantern (governance: the 5 manifestos; the 6th is the 5 read forward as the book &quot;OAT — of all trades&quot;; the 7th is the 5 read backward as &quot;OAF — original, authentic, faithful&quot;; the 8th is the 5 institutions; the 9th is 5 of the 6 persona sites of sarthak.one — the policy persona will already have launched). <span class="badge authored" title="Sarthak's own words, ingested as given">authored</span></dd>
+    </dl>
+    
+  </div>
+</section>
+
+<h2>If the launch began on…</h2>
+<div class="panel">
+  <label for="dt">The launch date is deliberately unset. Pick one to see the six days resolve. Nothing is written back.</label>
+  <input type="date" id="dt">
+  <table id="proj"><thead><tr><th>Day</th><th>Date</th><th>Works</th><th>Cumulative</th></tr></thead><tbody></tbody></table>
+</div>
+
+<h2>Table</h2>
+<table><thead><tr><th>#</th><th>Title</th><th>Category</th><th>Day</th><th>Title state</th></tr></thead><tbody>
+<tr><td>1</td><td>creative sovereignty</td><td>primifestos</td><td>1</td><td>Named</td></tr><tr><td>2</td><td>monochrome destiny</td><td>primifestos</td><td>2</td><td>Named</td></tr><tr><td>3</td><td>harkness</td><td>oss projects</td><td>2</td><td>Named</td></tr><tr><td>4</td><td>writ</td><td>oss projects</td><td>2</td><td>Named</td></tr><tr><td>5</td><td>into indra&#39;s net</td><td>primifestos</td><td>3</td><td>Named</td></tr><tr><td>6</td><td>renown</td><td>oss projects</td><td>3</td><td>Named</td></tr><tr><td>7</td><td>soverain3</td><td>oss projects</td><td>3</td><td>Named</td></tr><tr><td>8</td><td>a book of poetry</td><td>art — lodestar nonalogy</td><td>3</td><td>Unnamed</td></tr><tr><td>9</td><td>LAMb</td><td>art — lodestar nonalogy</td><td>3</td><td>Named</td></tr><tr><td>10</td><td>a non-fiction book</td><td>art — lodestar nonalogy</td><td>3</td><td>Unnamed</td></tr><tr><td>11</td><td>frontier resilience</td><td>primifestos</td><td>4</td><td>Named</td></tr><tr><td>12</td><td>memore</td><td>oss projects</td><td>4</td><td>Named</td></tr><tr><td>13</td><td>UNNAMED</td><td>oss projects</td><td>4</td><td>Unnamed</td></tr><tr><td>14</td><td>a rap / music album</td><td>art — lodestar nonalogy</td><td>4</td><td>Unnamed</td></tr><tr><td>15</td><td>the fox and his lambo</td><td>art — lodestar nonalogy</td><td>4</td><td>Named</td></tr><tr><td>16</td><td>nested</td><td>art — lodestar nonalogy</td><td>4</td><td>Draft title</td></tr><tr><td>17</td><td>an AI harness company</td><td>companies and organizations</td><td>4</td><td>Unnamed</td></tr><tr><td>18</td><td>lens house</td><td>companies and organizations</td><td>4</td><td>Named</td></tr><tr><td>19</td><td>wholenest</td><td>companies and organizations</td><td>4</td><td>Named</td></tr><tr><td>20</td><td>rough harbors</td><td>companies and organizations</td><td>4</td><td>Named</td></tr><tr><td>21</td><td>the pathfinder&#39;s struggle</td><td>primifestos</td><td>5</td><td>Named</td></tr><tr><td>22</td><td>sprint</td><td>oss projects</td><td>5</td><td>Named</td></tr><tr><td>23</td><td>UNNAMED</td><td>oss projects</td><td>5</td><td>Unnamed</td></tr><tr><td>24</td><td>an animated musical film</td><td>art — lodestar nonalogy</td><td>5</td><td>Unnamed</td></tr><tr><td>25</td><td>boox, fam</td><td>art — lodestar nonalogy</td><td>5</td><td>Draft title</td></tr><tr><td>26</td><td>Analog Futures</td><td>art — lodestar nonalogy</td><td>5</td><td>Named</td></tr><tr><td>27</td><td>tbh.ad</td><td>companies and organizations</td><td>5</td><td>Named</td></tr><tr><td>28</td><td>athena</td><td>companies and organizations</td><td>5</td><td>Named</td></tr><tr><td>29</td><td>learn haven</td><td>companies and organizations</td><td>5</td><td>Named</td></tr><tr><td>30</td><td>a school</td><td>companies and organizations</td><td>5</td><td>Draft title</td></tr><tr><td>31</td><td>ursa2</td><td>institutions</td><td>5</td><td>Named</td></tr><tr><td>32</td><td>soverain3</td><td>institutions</td><td>5</td><td>Named</td></tr><tr><td>33</td><td>wh4</td><td>institutions</td><td>5</td><td>Named</td></tr><tr><td>34</td><td>take5</td><td>institutions</td><td>5</td><td>Named</td></tr><tr><td>35</td><td>hardsix</td><td>institutions</td><td>5</td><td>Named</td></tr><tr><td>36</td><td>circumpolar.is</td><td>capstone</td><td>6</td><td>Named</td></tr>
+</tbody></table>
+
+<p class="foot">Rendered by <code>spine/render-dashboard.mjs</code> from <code>launches.json</code>. Deterministic — re-run to refresh.
+Every fold passed the fold-contract lint (≤28-word sentence, one bar summing to its item count, a what's-changed line, a call, ≤3 descents with previews).
+One declared exception: next-90-seconds.</p>
+</div>
+<div id="tip"></div>
+<script>
+const DAYS=[{"d":1,"n":1},{"d":2,"n":3},{"d":3,"n":6},{"d":4,"n":10},{"d":5,"n":15},{"d":6,"n":1}];
+const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>[...(r||document).querySelectorAll(s)];
+$$(".fold-h").forEach(h=>h.addEventListener("click",()=>{const f=h.parentElement,o=f.dataset.open!=="true";
+ f.dataset.open=o;h.setAttribute("aria-expanded",o);}));
+function goto(id){const f=document.getElementById(id);if(!f)return;
+ if(f.classList.contains("fold")){f.dataset.open="true";$(".fold-h",f).setAttribute("aria-expanded","true");}
+ f.scrollIntoView({behavior:"smooth",block:"center"});}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-goto]");if(b)goto(b.dataset.goto);});
+$("#expand").addEventListener("click",e=>{const open=e.target.textContent.startsWith("Expand");
+ $$(".fold").forEach(f=>{f.dataset.open=open;$(".fold-h",f).setAttribute("aria-expanded",open);});
+ e.target.textContent=open?"Collapse all":"Expand all";});
+$("#theme").addEventListener("click",()=>{const r=document.documentElement;
+ const dark=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
+ r.setAttribute("data-theme",dark?"light":"dark");});
+const tip=$("#tip");
+document.addEventListener("pointerover",e=>{const t=e.target.closest("[data-t]");if(!t)return;
+ tip.textContent=t.dataset.t;tip.style.opacity="1";});
+document.addEventListener("pointermove",e=>{if(tip.style.opacity!=="1")return;
+ const p=12;let x=e.clientX+p,y=e.clientY+p;
+ if(x+tip.offsetWidth>innerWidth-8)x=e.clientX-tip.offsetWidth-p;
+ if(y+tip.offsetHeight>innerHeight-8)y=e.clientY-tip.offsetHeight-p;
+ tip.style.left=x+"px";tip.style.top=y+"px";});
+document.addEventListener("pointerout",e=>{if(e.target.closest("[data-t]"))tip.style.opacity="0";});
+const dt=$("#dt"),tb=$("#proj tbody");
+function proj(){tb.innerHTML="";if(!dt.value){tb.innerHTML='<tr><td colspan="4" style="color:var(--ink-3)">No date chosen.</td></tr>';return;}
+ const [Y,M,D]=dt.value.split("-").map(Number);let c=0;
+ DAYS.forEach((r,i)=>{const d=new Date(Date.UTC(Y,M-1,D+i));c+=r.n;
+  tb.insertAdjacentHTML("beforeend",'<tr><td>'+r.d+'</td><td>'+d.toISOString().slice(0,10)+' · '+
+   d.toLocaleDateString("en-US",{weekday:"short",timeZone:"UTC"})+'</td><td>'+r.n+'</td><td>'+c+'</td></tr>');});}
+dt.addEventListener("input",proj);proj();
+</script></body></html>

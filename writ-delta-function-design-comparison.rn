@@ -1,0 +1,174 @@
+# Writ: versions-as-deltas and sequences-as-functions — comparison notes
+
+## Status
+
+{<record: design-comparison
+schema: soverain/design-comparison@1
+subject: a design given verbally 2026-08-28 (versions as deltas in a doubly-linked
+chain; works as git-commit checkpoints; desk/work duality; desks and, in a future
+renown, sequences themselves, as versioned functions) — compared against
+writ-git-native-redesign.rn as amended this session (F1: node-writings; F2: predicate
+identity) and against the grammar-of-writ overview published this session
+date: 2026-08-28
+verdict: strong independent convergence on the two-layer shape (fine-grained chain +
+periodic checkpoint) and on the exact resolution to "a node cannot name its own
+successor"; one genuine, load-bearing disagreement — delta vs. full-content identity —
+with a proposed synthesis below; three real additions (desk/work duality, desks as
+versioned writings, sequences-as-pinned-functions) that strengthen rather than compete
+with what is already written
+^design-comparison ^writ>}
+
+## 1 — Independent convergence
+
+{<Two layers, not one. Both designs land on exactly the same shape: a fine-grained,
+cheap, immediate per-edit layer, and a coarser, deliberate, periodic checkpoint layer
+that git commits natively. "Works are an overlapping system using the git backing" and
+"works do not eliminate versions" describes precisely what §4–§5 of the amended
+proposal already builds — a checkpoint gathers references to writings already saved,
+never redoing the underlying work. Two independently-run design passes arriving at the
+same two-layer split is real evidence the split is forced by the problem, not a
+stylistic choice either author happened to make. ^convergence ^evidence>}
+
+{<The forward-pointer problem, resolved identically. "The link to the next version is
+initialized as a hashmap, each element of that hashmap is created when a new version is
+created on top of it" is, mechanism for mechanism, F1's fix: a node's own hash covers
+only its backward pointer(s) — "every version can only have one antecedent" here,
+exactly "the forward direction is never a field on a node-writing" there — and forward
+traversal is answered by a second, separately-populated, derived structure, filled in
+only as later nodes actually arrive. Neither document could hash a successor that
+doesn't exist yet; both independently concluded the fix is the same asymmetric
+structure. This is the single strongest point of agreement between the two designs, and
+it is agreement on the part of the design that was hardest to get right. ^convergence
+^evidence ^f1>}
+
+## 2 — Already solved, worth stating more plainly
+
+{<The multi-directory checkpoint. "Making a commit of 20 files from 4 different
+directories that might be engineered as different repos today... as easily if those 20
+files were in the same desk" is already what §1 (one store) plus real git trees (§4 of
+the amended text) deliver, structurally, at no extra cost: inside writ's own single
+library there is no such thing as "a different repo" — poetry and a code project are
+just two subtrees under one root, and a work spanning both is an ordinary commit
+touching two subtrees, no more expensive than touching one. The "4 different repos"
+framing exists only outside writ, on the user's disk, and is entirely a §6 (git
+interop) concern — one repo at a time, its own watermark — decoupled from what a work
+costs inside the library. Neither document states this connection explicitly enough;
+it should be one sentence in §3/§4 rather than left to be re-derived. ^resolved
+^clarify>}
+
+## 3 — The one real disagreement: delta identity vs. full-content identity
+
+{<The proposal's §2 (echoed in grammar-of-writ §2) deliberately rejected delta-chains
+as the stored, identity-bearing representation: "a diff is not unique the way bytes
+are, and two machines' diff algorithms disagreeing would have minted two different ids
+for the same edit." "A version is a delta on a file... hashing the thing it changes"
+is exactly that rejected shape, taken as the foundation rather than as a rejected
+alternative. This is not a terminology gap — it is a real fork with real consequences
+on both sides, and it deserves being argued rather than assumed. ^tension ^crux>}
+
+{<The disambiguating question neither text yet answers: is "the delta" a canonical,
+singular thing — the literal, deliberate edit operation an agent or person performed
+(insert at this offset; add this rag to this sequence) — or is it whatever a diff
+algorithm computes after the fact, comparing two independently-arrived-at full texts?
+The rejection in §1 applies fully to the second reading and does not obviously apply to
+the first: a captured, deliberate operation has no algorithmic choice to disagree
+about. This is the single question worth resolving before either "delta" or "full
+snapshot" gets written into an ADR. ^open-question ^crux>}
+
+{<Reading cost is the second half of the same crux, and RESOLVED the same way, with
+one precision worth keeping explicit. "Reads are defined to resolve from the nearest
+work plus a short replay, never from genesis" is confirmed — but given content stays
+full (below), no delta is ever applied to reconstruct anything: a single version's
+content is already O(1), direct lookup, no replay of any kind. What the rule actually
+bounds is a per-file HISTORY WALK (was(), between two points), which starts at a
+work's own tree entry for the file and reads backward only as far as asked, each step
+an O(1) read of an already-full node — never the whole-history re-projection pathology
+this redesign exists to remove (the original gate review's B4: 21 ms → 118 s on one
+repository), and never a delta-application replay either, since there is no delta to
+apply. Both rules are now written into writ-git-native-redesign.rn §2. ^resolution
+^ruled ^precision>}
+
+{<RESOLVED, 2026-08-28, in chat: the delta is a single canonical thing — the
+deliberate operation, not a post-hoc diff — closing the disambiguating question above.
+The proposed synthesis below is confirmed as written and folded into
+writ-git-native-redesign.rn §2. ^resolution ^ruled>}
+
+{<Synthesis, keeping what is real in both positions. Identity stays
+full-content fingerprinting (§2 as amended) — this is what avoids the non-uniqueness
+problem and keeps reads O(1) at any work. Works stay full, materialized checkpoints,
+never a replay target. The deliberate edit operation is ALSO captured — as a small,
+optional, non-identity-bearing auxiliary writing beside the node, in exactly the shape
+§9 already uses for run-writings and the shape §10 (of the amended proposal) already
+names as the house rule: "there is no metadata slot... anything said about a version...
+is itself a writing." This is not a compromise bolted on for diplomacy — it is already
+how git itself is built: object identity is always full-content (a blob's SHA never
+depends on a delta), and delta storage happens one layer down, in the packfile, chosen
+by git's own heuristic, decoupled from identity entirely. The synthesis asks writ to
+do deliberately, and expose for query, what git already does invisibly for compactness
+— capture the edit operation because it is worth recording (especially for renown-level
+analysis: "every edit that added a ^decision rag" becomes directly queryable from the
+auxiliary writing, no diff-and-classify step required), without ever making it the
+thing two machines have to agree on to agree on identity. ^recommendation ^synthesis>}
+
+## 4 — Real additions, worth adopting
+
+{<Desk/work duality. "A work as defining its own desk, and a desk as having an
+inherent work that represents all files at a given time" names something the amended
+proposal used implicitly (evaluating a desk's rule against the current index, §6,
+already produces exactly the kind of answer a checkpoint would seal) but never stated
+as a structural fact. Naming it is a real strengthening: a work is what you get by
+freezing a desk's predicate-evaluation at one instant, and a desk is the general
+question one specific work is a single frozen answer to. Concretely: CHECKPOINT(desk)
+(§5) can be defined, cleanly, as ASK(desk, index-as-of-now) followed by a seal — one
+operation reusing the other, rather than two separately-specified mechanisms that
+happen to look similar. ^addition ^adopt ^unifies-checkpoint-and-desk>}
+
+{<Desks are versioned too. "Desks are functions and are also tracked with versions" is
+a genuine completion of F2, not a competing idea. F2 already requires a desk's rule to
+be a stored, named, content-addressed writing — a declarative expression or a pinned
+spine. Once that is true, a desk's rule CHANGING over time (redefining "poetry" to
+include a new subfolder) is not a new mechanism to design; it is simply another
+instance of §3's per-file chain, applied to the writing that happens to hold a rule
+instead of prose. F2 did not say this explicitly; it should. ^addition ^adopt
+^completes(f2)>}
+
+## 5 — Adjacent, not competing: sequences and .rnd as functions
+
+{<".rnd files... possibly with redactions or hidden context" and "sequences are
+functions... that evaluate to a string, or... combine other sequences" describe a real
+elaboration of the .rnd concept — F7 already found that "one sequence per file" is a
+demonstrated property (the nativeization census's .rnd.parts) with no stated roadmap
+for the general prose corpus; this adds a genuinely new dimension (deliberate,
+per-reader redaction/visibility) that F7 never anticipated. This belongs to
+renown-rnd's own design surface more than to writ's — writ's job is unchanged either
+way (content-address whatever bytes a sequence's definition compiles to) — but it is
+substantial enough, and different enough in kind from a writ storage question, to
+deserve its own design document rather than being folded into this comparison's
+verdict. ^adjacent ^out-of-scope(writ) ^follow-on>}
+
+{<"Writ then becomes version control on functions" is compatible with, and is a real
+generalization of, the amended proposal's own F2 fix — not a change to writ's
+mechanism. A pure, no-argument function that always returns the same string is,
+extensionally, indistinguishable from just being that string; the real content of
+"sequences are functions" is that a sequence's DEFINITION (its recipe) is what has
+identity, and its evaluated output — where evaluation could vary by context — is a
+derived, cacheable fact, never a second source of truth. That is exactly F2's own
+pattern for desk predicates, one level more general: "a writing is either a fixed
+value, or a pinned function of other writings; either way it has one fingerprint
+(§2), and evaluating a function-writing is a derived operation, never independent
+identity." Nothing in §1–§9 needs to change for this generalization to hold — it needed
+saying, not building. ^addition ^compatible ^generalizes(f2) ^no-change-required>}
+
+## Changelog
+
+- 2026-08-28: authored from a verbal design given in chat, compared against
+  writ-git-native-redesign.rn (as amended with F1/F2 this session) and
+  grammar-of-writ; one crux (delta vs. full-content identity) named with a proposed
+  synthesis; three additions recommended for adoption; the sequences-as-functions
+  idea flagged as renown-rnd's design surface, not writ's.
+- 2026-08-28 (later, same day): the delta/full-content crux and its read-path
+  corollary RULED by the user in chat — confirmed as proposed, folded into
+  writ-git-native-redesign.rn §2. A further, sharper question raised on the same
+  turn — one global reverse-index map vs. a map sharded per predecessor, mirroring
+  FileShelf's own hash-prefix sharding of content storage — is analyzed in chat with
+  a recommendation (sharded), not yet ruled.

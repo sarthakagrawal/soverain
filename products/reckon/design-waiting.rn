@@ -1,0 +1,66 @@
+{<record: design
+id: reckon-waiting-model
+title: Why a chain is links, and why readiness is never stored
+decided: 2026-08-29
+^design ^reckon ^waiting-model>}
+
+# The question
+
+{<A task can be not-yet-startable for two different reasons: a date has not
+arrived, or the task in front of it is not finished. A person asks for both in
+one breath — "remind me in December", "and after I sand the deck, prime it" —
+and the shapes are tempting to model as one thing: a LIST object holding an
+ordered set of tasks, with a cursor at the current step. The design question
+was whether reckon needs that object. ^question>}
+
+# The answer
+
+{<No. A chain is one field, `after`, repeated. Link n names link n-1 and
+nothing else; there is no third record holding the sequence together. What that
+buys is that every link is an ordinary task — `reckon list` finds it, `renown
+query` finds it, the completion history works on it, `x` in the list closes it
+— where a list object would have been a second kind of thing that every one of
+those surfaces would need to learn. ^answer ^a-chain-is-links-not-a-list>}
+
+{<It also removes the failure a list object makes possible: a list whose steps
+disagree with the tasks it points at. There is nothing to keep in step, because
+there is nothing else. Dropping a link is a plain drop; the tail reads its
+missing predecessor as gone, and is ready rather than stranded.
+^answer ^nothing-to-keep-in-step>}
+
+{<`defer` and `due` are kept APART on the record rather than folded into one
+date with a flag. They are two different promises — the day it wakes up, and
+the day it is wanted by — and a chain link routinely carries both: `prime it`
+wakes when the sanding is done and is wanted by Wednesday.
+^answer ^defer-is-not-due>}
+
+# Readiness is derived, on every read
+
+{<Whether a task is ready is computed from the corpus and the clock every time
+it is asked, and never written down. Both inputs move without anyone touching
+the record: the calendar advances, and the task in front gets finished by a
+different command. A stored `blocked` flag would go stale in exactly the case
+that matters — the morning the deferral expires — and a to-do tool that lies
+about what you can start is worse than one that offers nothing.
+^decision ^readiness-is-derived>}
+
+{<The cost is one pass over the task list per redraw, resolving `after` against
+a map built from the same pass. That is O(n) on a list a person can read, next
+to a class of bug that has no cheap detection. The pass runs over EVERY record
+rather than the filtered set, because a task waiting on one a filter happens to
+hide is still waiting on it. ^consequence ^cheap-enough>}
+
+# Saying so
+
+{<A task that wakes up while the app is open says so once, on one line above
+the block, in the transcript with everything else the session did. Not a bell,
+not a banner: the property that makes a follow-up tolerable is that it is a
+sentence you scroll past, and the property that makes it useful is that the row
+it names is now in the list underneath it. A minute-long tick notices dates
+arriving while nobody is typing, and redraws only when it has something to say.
+^decision ^a-notice-is-one-line>}
+
+{<Waiting tasks are HIDDEN by default and counted out loud. `3 shown of 12 · 2
+waiting` is the whole mechanism: the list stays the list of what can be started,
+and the number is what stops a hidden task from being a lost one.
+^invariant ^say-what-is-hiding-things>}

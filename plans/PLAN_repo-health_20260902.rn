@@ -1,0 +1,146 @@
+#!renown/1.1
+# PLAN — repo health: every file tracked, every mergeable branch merged, one checkout per branch
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-09-02 (Claude Fable 5.1, Claude Code) — for an Opus 5 orchestrator under ADR-0044 model policy v7
+status: DRAFT — executable on Sarthak's word; the steps marked his-act need him
+ruling: Sarthak, 2026-09-02 01:55 EDT, verbatim — "make a plan to fix repo health -- I want all files tracked ,work that can be merged in to be merged in"
+inventory: taken 2026-09-02 01:55–02:10 EDT from the checkout at /Users/atlantic-01/dev/soverain2; every number below is from that inventory and is stale the moment a session commits
+governs: the working tree, .worktrees/, refs/heads, refs/stash, .gitignore, origin/main; protected and governance paths only through their own routes
+^plan ^repo-health ^model-policy-v7>}
+
+## 0 — Diagnosis: what "untracked" is made of
+
+{<The checkout is not on main. It is on `design/print-proposal`, 7 commits ahead of main and 29 behind it. Main is checked out in `.worktrees/fleet-status`, where other sessions merged the will rename, reckon, the writ one-shot's Phase A, and Days 2 Frontier; main is 109 commits ahead of `origin/main` and has not been pushed since 2026-08-31 at the latest. Every session that worked in this checkout since the branch diverged has left its files here, untracked, while sessions in other worktrees committed theirs to main. That is the whole shape of the problem: not sloppiness, but six worktrees each believing it is the repository. ^diagnosis ^fact ^root-cause>}
+
+The inventory, outside any sequence; the claims about it are the sequences after it.
+
+| state | count | what it is |
+|---|---|---|
+| untracked here, absent on main | 148 files | work created in this checkout and never committed anywhere: prompts (30), fleet staging of the blocked writ-redesign payload (29), packages (47, the same payload's package bytes), the root proposals of 2026-08-31 to 09-02 (calendar, shore, lee, harness, rough-harbors, chorus, maya-memore, six-primitives, will-transmission), READMEv2.md, portraits (3), reviews (1), plans (2), ADR-0039/0040, ideas (3), `.renown/analysis` (8), `_to_delete` (8), `.cowork-snapshot.tar.gz`, `renown-viewer.html`, one script, one product file |
+| untracked here, identical on main | 28 files | copies of files another worktree already committed to main (w1/w2/w5/w6/w8/w9, five plans, five reviews, four prompts, the writ redesign documents, `fleet/src/agent-ledger.ts`): resolved by syncing this branch with main, not by committing |
+| untracked here, differs from main | 2 files | `design-questions/w4-renown-dependency-promise-scope.rn` and `plans/writ-native-build-contract_20260829.rn`: reconcile by hand |
+| modified tracked here | 29 files | all differ from main: the writ-redesign payload (renown-identity ×6, writ-core ×4, renown-vscode ×6 incl. a rebuilt `.vsix`), three ADR bodies, `design-questions/viewer.html`, `fleet/src/capabilities.ts`, two type-change proposals, `package.json`, `tsconfig.json`, `specs/rename-ledger.rn`, one task file, `sprint-revision-proposal.rn` (not on main at all) |
+| dirty worktrees | 5 | `fleet-status` (on main; 73 entries, see §1), `56f281e3` (61 stale untracked root files), `goodwill-core` (41: codex work of 2026-08-19), `shell-vibes-propose-review-schelling` (18), `narrowing-delegation` (12) |
+| dangling worktrees | 5 | gitdir files pointing at deleted scratchpads: `writ-native`, `gate-pass4`, `docs-to-main`, `docs-v2`, `ledger-wt` |
+| stashes | 4 | one on main ("orchestrator desk payload regen"), three codex preserves on `codex/case-aware-renown` |
+| unmerged branches | 27 | 10 live candidates (§3), 15 codex explorations of 2026-08-18/19, 2 stale task branches |
+| main vs origin | 109 ahead, 0 behind | a fast-forward push |
+
+{<Typecheck: this checkout and the `fleet-status` worktree both exit 0 under `tsc -b`. A pristine detached checkout of main could not be typechecked honestly from here because the root `node_modules` carries hand-planted shims for `@soverain/renown-core` and friends (the standing hazard recorded 2026-08-21); main's health must be established in a clean clone with its own install, which is the gate's job in §2, not this inventory's. ^fact ^typecheck ^clean-clone-required>}
+
+## 1 — Three findings that change the procedure
+
+{<**The main worktree is stale, not dirty.** `.worktrees/fleet-status` sits on main, but its files show 37 renames of `fleet/examples/will/*` back to `fleet/examples/goodwill/*`, deletions of `d2f/*` and `d2f-coordinate-rotation-proposal.rn`, and a modified README.md. Those are the will rename and the D2F merge running BACKWARD — the working tree there predates the merges that other sessions made to main from elsewhere, so `git status` reports old files as edits. Resetting that tree would be correct if every entry is staleness and destructive if any entry is new work. Procedure, not a guess: stash there, reset to main, then test each stashed hunk against main's history — a hunk that reproduces an older main blob is staleness and is dropped; anything else is salvaged onto a `wip/` branch. README.md is protected: its stashed bytes are compared against `git show <older main>:README.md`; if they match an older README exactly, nothing was authored; if not, the diff is kept as a patch file on the wip branch and routed to Sarthak, never applied. ^finding ^fact ^stale-main-worktree ^protected>}
+
+{<**Two ADR bodies carry annotation edits the hook will reject.** ADR-0022 (+5/−4) and ADR-0033 (+1/−1) were wrapped in renown sequences in place — ADR-0030 annotation, not content change — but the ADR hook binds bodies append-only from ratification and rejects any body edit. ADR-0019's +29/−0 is a dated appendix and passes. Sub-L6 call, decided here: revert the two in-place wrappings and re-express them as appended sequences that quote the wrapped lines; a hook change to admit annotation-only edits is a governance-control change and is his to approve, so it is filed, not done. ^decision ^fact ^adr-hook ^reversible>}
+
+{<**The writ-redesign payload in this checkout is the 2026-08-21 BLOCKED one, and the git-native redesign that superseded it has since landed on main** (`track-l/agent-ledger` merged; `writ/phase-a-closure` and `writ/native-oneshot` carry the rest). The 29 modified files and the 76 staged bytes under `fleet/type-change-candidates/staging/writ-redesign/` and `packages/` are therefore not candidates for main; they are evidence. They are committed to a `wip/writ-redesign-2026-08-21` branch, tagged, and never merged — tracked, as ruled, without landing what the gate refused. ^decision ^fact ^blocked-payload ^tracked-not-landed>}
+
+## 2 — Steps, in order
+
+{<Every step is a task record. Executors: Sonnet 5 for mechanical git work under a narrowing-only envelope; Fable gates every merge from a fresh clone (ADR-0044); steps marked his-act are Sarthak's. Nothing is deleted before it is tagged; nothing lands on main from a dirty tree; protected paths move only by their own routes. ^rule ^confidence[0.95]>}
+
+{<record: task
+id: H0
+title: snapshot every dirty tree before anything else
+executor: sonnet-5
+outputs: in each dirty worktree except `fleet-status`, one commit on its own branch: `wip(<branch>): snapshot uncommitted work 2026-09-02` with `git add -A` (respecting .gitignore); in `fleet-status`, the stash-reset-classify procedure of §1 with salvage to `wip/fleet-status-2026-09-02` and any README.md delta as `wip/README.md.patch`; in this checkout, nothing yet (H1 does it deliberately)
+done-when: `git status --porcelain` is empty in every worktree except this one; every wip branch is tagged `snapshot/2026-09-02/<branch>`
+reversal: the tags; nothing was deleted
+^task ^h0 ^confidence[0.9]>}
+
+{<record: task
+id: H1
+title: this checkout — commit in coherent sets, payload apart
+executor: sonnet-5 (mechanical) after the orchestrator partitions
+outputs: (a) delete the 28 untracked files that are byte-identical to main (they return on H2's sync); (b) `wip/writ-redesign-2026-08-21`: the 29 modified files' payload members plus the staged bytes under `fleet/type-change-candidates/staging/writ-redesign/` and the 47 untracked `packages/` files, committed from a branch off main via `git stash push -- <paths>` and `git stash pop`, tagged `snapshot/2026-09-02/writ-redesign-payload`; (c) on `design/print-proposal`, commits by set: `docs(prompts)`: the 30 prompt captures; `docs(portraits)`: portraits/ and the memory-adjacent viewer; `docs(reviews)`: reviews/readme-v2-review.rn; `docs(plans)`: the two plans and the theory review; `docs(proposals)`: the nine root proposals, READMEv2.md, six-primitives-analysis, will-transmission; `docs(adr)`: ADR-0039/0040 (hook-checked), ADR-0019's appendix; `chore(analysis)`: `.renown/analysis/`, `ideas/`, `renown-viewer.html`, the script; `chore(to-delete)`: `_to_delete/` and `.cowork-snapshot.tar.gz` tracked once, with a note that deletion is his act; (d) the two ADR in-place wrappings reverted and re-expressed as appendices per §1; (e) `design-questions/viewer.html` with the w3 fold and every w* embed, `specs/rename-ledger.rn`, `package.json`, `tsconfig.json`, `fleet/src/capabilities.ts`, the two type-change proposals, `sprint-revision-proposal.rn`, the task file — each read before commit and committed with its owning set
+done-when: `git status --porcelain` here is empty; every commit passes the hooks; `bun run renown check` passes on every `.rn` in the sets
+reversal: git; nothing force-pushed
+^task ^h1 ^confidence[0.85]>}
+
+{<record: task
+id: H2
+title: sync this branch with main and reconcile the two differing files
+executor: sonnet-5
+outputs: `git rebase main` on `design/print-proposal` (7 commits, docs-only; conflicts expected only in `design-questions/viewer.html` and the two differing files); w4 and the writ-native build contract reconciled by keeping main's bytes and appending this checkout's additions as dated sequences
+done-when: the branch contains main; `tsc -b` exits 0; the full suite in a clean clone matches pristine main plus exactly the tests these commits add (none expected)
+gate: fable
+^task ^h2 ^confidence[0.85]>}
+
+{<record: task
+id: H3
+title: merge the live candidates, each through the gate
+executor: opus-5 orchestrates; fable gates; sonnet-5 rebases
+outputs: in this order — `design/print-proposal` (docs; the print, projection, sprint-revision, portraits, reviews, plans); `d2f/launch-list` (4 commits after its own merge: darksight markdown authoring, the BLUF dashboard); `writ/phase-a-closure` (1 commit, 11 behind: ADR-0045 Accepted, Phase A closed); `writ/adr-amendable-hook` (5 files, the pass-6 verdict docs; the hook change itself already on main at 09a2107 — confirm by diff and drop the duplicate); `writ/native-docs-to-main` (5 files, the w3/w4 relayed records and the contract's advisories — reconcile with H2's w4); `writ/native-oneshot` (61 added files, 6 modified, 108 behind: Phase B of the git-native writ — gated as a build, not as docs: clean clone, suite delta, mutation pass, protected-glob zero); `feature/reckon` (1 commit, 109 behind — reckon is already on main via `reckon`; confirm the commit is a duplicate and archive it); `codex/goodwill-core`, `codex/shore-first-fleet-synthesis`, `feature/renown-local-ai` — reviewed for salvage only: each predates the will engine, the fleet gate, and ADR-0020's later form; anything worth keeping is cherry-picked under the gate, the rest archived
+done-when: each merge has a Fable verdict record naming re-derived counts; main's suite is green in a clean clone after each; `git branch --no-merged main` lists only archive branches and wip snapshots
+gate: fable per merge
+^task ^h3 ^confidence[0.75]>}
+
+{<record: task
+id: H4
+title: archive, then delete
+executor: sonnet-5
+outputs: `archive/<branch>` tags on the 15 codex explorations (shell-vibes ×8, soverain-rewrite ×7 — the 2026-08-18/19 multi-persona runs, 52 to 114 commits each), `feature/renown-local-ai`, the two stale task branches, and every wip snapshot; the four stashes converted to branches with `git stash branch stash/<n>` and tagged the same way; then the branches and stash entries deleted
+done-when: `git tag -l 'archive/*' | wc -l` equals the count of deleted branches plus stashes; `git stash list` is empty; every deleted branch's tip is reachable from a tag (`git merge-base --is-ancestor`)
+reversal: `git checkout -b <branch> archive/<branch>`
+^task ^h4 ^confidence[0.9]>}
+
+{<record: task
+id: H5
+title: worktrees — prune, then remove what has no live branch
+executor: sonnet-5
+outputs: `git worktree prune` (the five dangling); removal of every worktree whose branch is merged, archived, or a snapshot; survivors: this checkout (rebased onto main or switched to it — see H7), `reckon` (its branch is live tooling per the reckon memory), and one worktree per branch still in flight
+done-when: `git worktree list` shows the survivors only; `.worktrees/` entries drop from 38 to the survivor count
+reversal: `git worktree add` from the branch or tag
+^task ^h5 ^confidence[0.9]>}
+
+{<record: task
+id: H6
+title: push
+executor: his-act, or Fable on his word (he has delegated the origin reconcile before, 2026-08-20)
+outputs: `git push origin main` (fast-forward, 109 commits), then every `archive/*` and `snapshot/*` tag, then the surviving branches
+done-when: `git status -sb` on main reads no ahead count; `git ls-remote --tags origin | wc -l` matches local
+^task ^h6 ^his-act ^confidence[0.95]>}
+
+{<record: task
+id: H7
+title: one checkout, one branch — the rule that stops this recurring
+executor: opus-5 (AGENTS.md line is governance — filed for Sarthak); sonnet-5 (the script)
+outputs: `scripts/repo-health.ts` reporting untracked count, modified count, dirty worktrees, dangling worktrees, stashes, unmerged branches, and ahead/behind origin, as a `bun test` that fails above thresholds (untracked 0 at session end, dirty worktrees 0, ahead-of-origin ≤ 20); a line proposed for AGENTS.md: sessions commit on their own branch at turn end, never work in the main worktree, and run the health script at session start; the main worktree becomes read-only in practice by making `.worktrees/fleet-status` a `--detach` checkout that no session edits
+done-when: the script runs green after H1–H6; the AGENTS.md line is on the approval desk
+^task ^h7 ^confidence[0.8]>}
+
+## 3 — Branch disposition, one line each
+
+Outside any sequence; the reasons are the H3 and H4 records.
+
+| branch | ahead / behind main | disposition |
+|---|---|---|
+| design/print-proposal | 7 / 29 | rebase, gate, merge (H2, H3) |
+| d2f/launch-list | 4 / 29 | gate, merge |
+| writ/phase-a-closure | 1 / 11 | gate, merge |
+| writ/adr-amendable-hook | 7 / 104 | confirm hook already on main; merge the docs; archive the rest |
+| writ/native-docs-to-main | 4 / 107 | reconcile w4, merge |
+| writ/native-oneshot | 59 / 108 | build gate (clean clone, mutations, protected globs), then merge — the largest single item |
+| feature/reckon | 1 / 109 | duplicate of merged `reckon`; archive |
+| codex/goodwill-core | 2 / 242 | salvage review, archive |
+| codex/shore-first-fleet-synthesis | 1 / 255 | salvage review, archive |
+| feature/renown-local-ai | 17 / 274 | salvage review, archive |
+| codex/shell-vibes-* (8) | 88–114 / 245 | archive tags, delete branches |
+| codex/soverain-rewrite-* (7) | 7–82 / 245 | archive tags, delete branches |
+| task/1805f5c9, task/56f281e3 | 1 / 425, 1 / 172 | archive tags, delete branches and the 56f281e3 worktree |
+| wip/* snapshots (H0, H1) | — | tagged; never merged; deleted after H4 |
+
+## 4 — What "all files tracked" means, stated so it can be overruled
+
+{<Everything authored or derived is tracked: prose, code, records, analyses, viewers, the prompts dataset, `.renown/analysis`, `_to_delete/`, the snapshot tarball. What stays ignored is machine state whose bytes no one authored and whose churn would bury the record: `node_modules/`, `dist/`, `*.tsbuildinfo`, `.worktrees/`, the harness SQLite database and its WAL, `.task-*`, `TASK_STATUS.md` (regenerated from the database), `__pycache__`, Rust `target/`. That is the existing `.gitignore` unchanged; `.renown/analysis/` is NOT in it and is tracked from H1 on, which retires the "corpus-local gitignored state" note in the dogfooding plan. If he means the database too, it is one line and 3.8 MB per commit — filed as a question with the default no. ^decision ^ignore-policy ^confidence[0.85] ^his-override>}
+
+## 5 — What needs him
+
+{<H6 push; the README.md delta in the main worktree if any of it is authored; the ADR-hook question (admit annotation-only body edits, or keep append-only); deletion of `_to_delete/` after it is tracked once; the AGENTS.md line in H7. Everything else is agent work under the gate. ^his-acts ^confidence[0.9]>}
+
+## Changelog
+
+- 2026-09-02: v1 from the inventory of the same night. {<Numbers are the inventory's; a session that commits before H0 changes them and the orchestrator re-runs the inventory before H1. ^status ^confidence[1]>}

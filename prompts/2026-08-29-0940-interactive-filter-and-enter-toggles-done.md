@@ -1,0 +1,1 @@
+I want to be able to filter the view in the terminal REPL app I see. do that, so that I can interactively filter my view and modify those tasks and work on them. also, let me complete/mark undone for binary tasks by pressing enter, and show that in the square brackets

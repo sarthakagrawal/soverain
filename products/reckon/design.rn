@@ -1,0 +1,82 @@
+{<record: design
+id: reckon-completion-model
+title: Why completion is a rag AND a Writ version
+decided: 2026-08-29
+^design ^reckon ^completion-model>}
+
+# The question
+
+{<A to-do tool must answer two different questions about the same thing. "What
+is half-done right now" is a question about VALUES, and wants an index. "When
+did this become half-done" is a question about TIME, and wants a history. The
+design question was whether to model completion as a renown rag with a value in
+[0,1], or as a new Writ version of the task record. ^question>}
+
+# The answer
+
+{<Both, and they are not redundant — they are two coordinates of one structure,
+joined by reading the rag AT each version. Reckon writes `^completion` into the
+record and takes a Writ version on every save; `completionHistory` walks the
+versions of one record and parses each one, and `completionAcross` reads every
+record at one revision. Neither direction needed a new primitive. ^answer ^both>}
+
+{<This is not a novel technique in this stack. `@soverain/renown-identity`'s
+`binding.ts` already resolves which definition version was active at a
+historical Writ version by exactly this move — walk lineage, read the historical
+bytes, re-parse with renown-core. Reckon applies an established pattern rather
+than inventing one, which is the whole point of building it as a strict
+consumer. ^answer ^precedent ^not-novel>}
+
+# The boundary, stated rather than discovered later
+
+{<There is NO index over history, and reckon does not pretend otherwise.
+`@soverain/renown-index` indexes a working tree: its `documents` table is keyed
+by (corpus, path) with no version column, so the index answers "what is
+`^completion` now" and can never answer "what was it". The three query shapes
+therefore have three different costs, and reckon's API makes the expensive one
+look expensive. ^boundary ^no-history-index>}
+
+{<Cheap, indexed: "which tasks are under half done" — a `renown query --written
+'^completion[0,0.5)' --overlap` against the working tree, O(1) for exact matches
+and an R*-tree probe for ranges. Cheap, bounded: "how did THIS task move" —
+`completionHistory`, bounded by that one record's version count. Expensive, and
+deliberately un-indexed: "which tasks were under half done last Tuesday" —
+`completionAcross`, which snapshots the desk at that revision and parses every
+record, O(tasks). Adding a version axis to the index would make the third cheap
+and would also be a new primitive; that is the trade reckon declines.
+^boundary ^three-costs ^declined-trade>}
+
+# Consequences worth knowing
+
+{<Completion is a modifier, so it inherits renown's modifier algebra for free. A
+scalar is a point claim (`^completion[0.5]`); an INTERVAL is honest uncertainty
+(`^completion[0.4,0.6]`) and matches field-mode queries exactly as a scalar
+does — a to-do tool that can say "somewhere between a third and a half done"
+without lying is a small thing that a status enum simply cannot express.
+^consequence ^intervals>}
+
+{<Per-task rungs live as a meta-tag, `^completion[0.5](rungs{0,0.25,0.5,1})`.
+Meta-tags describe the tag and never flow upward, which is exactly right: one
+task's ladder must not become another's. This is what "intermediate values can
+be defined later or per task" costs — one meta-tag, no schema change.
+^consequence ^rungs ^per-task-ladder>}
+
+{<A bare suffix modifier admits only an INTEGER. `^prio0.8` lexes as the bare
+name `prio` with modifier `0`, leaving `.8` behind as prose; the fractional form
+must be written `^prio[0.8]`, where a degenerate interval canonicalizes to a
+scalar. This was found by probing `parseRagLexeme`, not by reading, and it is
+locked in by a test — it is the kind of thing that would otherwise corrupt every
+record silently. ^consequence ^grammar ^integer-only-bare-modifier>}
+
+{<Dates are not renown values, so `^due` carries days since 1970-01-01 UTC on an
+`interval`-scale dimension, and the human-readable `due:` line is rewritten from
+the same value on every save so the two cannot drift. The payoff is that "due in
+the next week" is an interval query on the R*-tree rather than a scan.
+^consequence ^dates ^epoch-day>}
+
+{<A decision is a task whose completion is gated on a RULING rather than on
+work, and its fields are `soverain/design-question@1`'s verbatim — question,
+options, recommendation, defaultIfUnanswered, answer — with the same ruling
+grammar (`<yes|no|alternative> — (<decider>, <date>) <words>`). Ruling a
+decision sets completion to 1, because the work the record names is the
+deciding, not whatever the decision unblocks. ^consequence ^decisions ^shared-schema>}

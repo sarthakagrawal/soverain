@@ -1,0 +1,65 @@
+# ADR-0041: SVRN — the development-process extension, designed for a one-shot sol build
+
+## Status
+
+Accepted (Fable design ruling under the ADR-0024 triage bar, 2026-08-21; the
+L6 survivors are filed as `design-questions/s1`–`s5` and each carries the
+cheapest-to-reverse default this ADR assumes)
+
+## Context
+
+Sarthak's objective, verbatim from `~/svrn-sarthak/svrn-extension-proposal.rn`
+(his words, not the proposing agent's): his home folder for writing and
+designing products is `~/SVRN-SARTHAK`, authored entirely in Renown; his whole
+development workflow is writing there in VS Code; principles, product
+instructions, agent definitions and philosophy authored there must propagate
+into every other project he touches with no manual copying; decisions that
+need his judgment must reach him inside VS Code, inside that folder, as a
+fixed three-way choice — yes, no, or propose an alternative — through a new,
+separate extension called SVRN, while the Renown extension stays the
+language-authoring tool.
+
+An agent-authored proposal (pending, unratified) answered that objective with
+seven ideas and five decisions. The Fable evaluation of it is recorded in
+`plans/PLAN_svrn-extension_20260821.rn` §1. Four findings drive this ADR:
+
+{<The proposal is not valid Renown under the registry it proposes to extend: 29 `^salience[0.x]` modifiers sit on a dimension his `renown-registry.json` declares ordinal, integers-only, 0–100, so `checkDeclarations` raises RN006 on every idea and every alternative, and the Renown save-commit validator refuses the snapshot — consistent with the absence of any `docs(renown-save): revise svrn-extension-proposal` commit in his history. ^evidence ^defect>}
+
+{<The README already names what this folder is. "Scopes, versions, rags, narratives: s-v-r-n — which is why the stack ships as svrn3" (README §Memore), and `sva` is "your personal settings folder" (README §Install), the place from which `spectacle` resolves to your `sva-spectacle`. The proposal connects to neither, and so invents a second propagation mechanism where the stack has already promised one. ^evidence ^alignment>}
+
+{<The proposal's default propagation target — one `~/.claude/CLAUDE.md` for every agent — is the exact framing Sarthak mocks in `fascism-agents-md.rn` ("we treat every AI agent, process, as fundamentally the same exact thing"). Addressing must be per agent and per project, not per file. ^evidence ^constraint>}
+
+{<A new product's `package.json` matches the protected glob `products/*/package.json` (`fleet/src/protected.ts` tests added paths too), so SVRN cannot be born on a free path alone: exactly one byte must be staged for an ADR-0022 ceremony, and everything else must build and test without it. ^constraint ^governance>}
+
+## Decision
+
+**1 — One decision schema, two homes, three verdicts.** {<The canonical decision record stays `soverain/design-question@1` (design-questions/FORMAT.rn), which has already carried O1–O8 and w1–w9. SVRN reads it from two homes: `design-questions/*.rn` in every registered project, and inline anywhere in a `.rn` under the SVRN-SARTHAK corpus — a record is any sequence whose value begins `record: design-question` and carries `^design-question`. The proposal's separate `^decision-request`/`^option-*`/`^ruling` format is not adopted. ^decision ^schema>}
+
+{<The three-way choice is a presentation over the record, not a new field: the proposition is the record's `recommendation`. Yes = adopt the recommendation; No = reject it (the record's `defaultIfUnanswered` stands); Alternative = his words verbatim. A ruling rewrites exactly two lines of the record in place — `answer: <yes|no|alternative> — (Sarthak, <date>) <words>` and `status: answered` — and preserves every other byte; Git, through the Renown extension's save commit, holds the history. `status: done` remains an agent's act after folding. ^decision ^ruling-grammar>}
+
+{<`recommendation` becomes mandatory for `kind: question`: an agent that files a question must take a position, because without one there is nothing to say yes to. SVRN offers only "Propose alternative" on a record whose recommendation is `none`, and flags it. `options:` remains the home of alternatives; the proposal's `^alt-1`/`^alt-2` sibling-sequence convention is permitted prose in proposals but is not read by SVRN. ^decision ^format-amendment>}
+
+**2 — Propagation is addressed, rule-based, and declared in one manifest.** {<A sequence propagates when a rule in `svrn/propagation.rn` (in the corpus) maps one of its written rags to targets, or when it carries the meta-rag `^to(<target-id>)`; `^no-propagate` excludes it. Rules are keyed on the rags Sarthak already writes (`^product-philosophy`, `^design-philosophy`, `^philosophy`, `^principle`, `^agent-definition`) — no new per-idea scope vocabulary, and "scope" is not reused because Harkness owns that word. ^decision ^addressing>}
+
+{<Targets are declared, never discovered. Three kinds: `markdown-region` (a file with one generated region between `<!-- SVRN:BEGIN -->` and `<!-- SVRN:END -->`), `agent-definition` (a directory of per-agent files; the region lives in the body below the frontmatter; a file is created only from an `agent` record that supplies the frontmatter), and `proposal-inbox` (an append-only directory of content-addressed `.rn` files). Default manifest: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.claude/agents/`, and `~/dev/soverain2/svrn-inbox/`. Nothing under `~/dev` is scanned; a project is touched only when its target is written into the manifest by hand. ^decision ^blast-radius>}
+
+{<Generated content is the sequence verbatim — Renown preserved, never stripped — followed by a provenance line naming the source file and sequence id, in deterministic order (source path, then byte offset). Bytes outside the markers are preserved byte-exact; a missing region is appended after exactly one blank line; a lone or duplicated marker refuses the target with a named diagnostic rather than guessing; a target whose rendered region is unchanged is not written. ^decision ^region-law ^invariant>}
+
+{<The trigger is SVRN's own `onDidSaveTextDocument` listener for `.rn` files under the corpus root, plus a `SVRN: Propagate Now` command and the `svrn propagate` CLI. The proposal's trigger — a Renown `saveCommits.validators` entry — is rejected: validators receive a snapshot path, exist to validate, and a side-effecting validator would be a misuse of the seam. ^decision ^trigger>}
+
+**3 — SVRN never touches Git, never writes the registry, never writes code.** {<Rulings and manifest edits are document edits saved through the editor; the Renown extension's deterministic save commit records them, and its declaration validator is why SVRN's rags (`^design-question`, `^to`, `^no-propagate`, `^agent-definition`) stay either undeclared-and-free or declared by Sarthak's own paste. Registry additions (the rating dimensions) are an approval-desk paste item, not an SVRN act. Self-improvement ideas ruled yes land as inbox files in soverain2 for the orchestrator to triage; SVRN dispatches nothing. ^decision ^boundary>}
+
+**4 — Where it lives and how it is born.** {<Source at `products/svrn-vscode/` in soverain2 (the only tree agents may mutate, and the only tree the box snapshots), with exactly one protected byte — `products/svrn-vscode/package.json` — staged at `fleet/type-change-candidates/staging/svrn-vscode/` under a ledger and a staging test, and a proposal record at `fleet/type-change-proposals/svrn-vscode.rn` naming it. No `src/index.ts`. Stack packages are imported by relative path to their public `src/index.ts`, the `packages/harkness-native` precedent. The product typechecks through its own free-path `tsconfig.json`, wired as a root script and guarded by a test that runs it. ^decision ^placement ^governance>}
+
+{<Headless by construction: every behaviour lives in `src/core/**` as pure functions over strings, graphs and an injected filesystem root, and the editor is reached only through a hand-written port (`src/host.ts`) whose real adapter is `require("vscode")`. Views are native tree views (brutalist, no webview), the decisions view in a `svrn` container of the Secondary Side Bar beside Renown's. The extension depends on `soverain.renown-vscode` (`extensionDependencies`); Renown depends on nothing of SVRN. ^decision ^testability ^architecture>}
+
+**5 — Who builds, who approves.** {<User directive: this build is engineered in one shot by sol (gpt-5.6-sol, effort max requested; the box currently launches xhigh — the recorded drift) through the ADR-0033 seam, and approved by a Fable gate per ADR-0038 before it reaches main. This extends ADR-0032 §4's ladder by directive for this one product; it does not reopen it. The red suite is a separate first commit in sol's candidate so the gate can re-run it against main and prove red-for-the-right-reason, not claimed red. ^decision ^policy-amendment>}
+
+## Consequences
+
+- `design-questions/FORMAT.rn` gains the §1 amendments (mandatory recommendation; the ruling grammar; inline records). The viewer needs no change.
+- The proposal's D1 (registry domains) is not a question: the exact JSON paste is on the approval desk with the evidence that nothing in the corpus writes a numeric salience today, so retyping `salience` to (0,1] is non-breaking. D2 (alternative syntax) is settled by §1. D3 (targeting) and D4/D5 (boundary, self-improvement routing) are settled above with their L6 residue filed as s2 and s4.
+- {<SVRN's propagation compiler is the first consumer of the shape Memore promises — narratives and SOPs injected into an agent's prompt surface — implemented as explicit rules, with no relevance or goodwill computation. When memore lands, rules become one input among its rankings; nothing here forecloses that. ^constraint ^forward>}
+- {<Rulings are recorded as engagements: every yes/no/alternative is a dated, attributed line in a Git-committed `.rn`, which is what the goodwill `GitLedger` (Phase 1, O1 answered) ingests as revealed preference. Weights are the constitution's, not SVRN's. ^constraint ^goodwill>}
+- The activation ceremony for the one byte is a `sign` item on the approval desk, not ready until the build merges; until then SVRN runs only from the Extension Development Host with the staged manifest copied by hand — a physical act on the desk.
+- Reversal: a superseding ADR; s1–s5 answers that contradict a default here overturn that default cheaply because each default was chosen as the cheapest to reverse.

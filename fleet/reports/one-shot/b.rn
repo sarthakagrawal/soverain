@@ -1,0 +1,64 @@
+#!renown/1.1
+# Track B — closing note
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: B
+title: two registers, provenance as a type, bequest
+plan: plans/PLAN_portrait-one-shot_20260902.rn §2 "Track B"
+implementer: Claude Sonnet 5
+worktree: .worktrees/portrait-one-shot (branch portrait/one-shot)
+^closing-note ^track-b>}
+
+## Files owned, and what happened to each
+
+| path | state |
+|---|---|
+| `fleet/src/registers.ts` | NEW — 533 lines: `fleet registers`, both prints |
+| `fleet/src/provenance.ts` | NEW — 260 lines: `fleet provenance`, RNP01/02/03 |
+| `fleet/src/bequest.ts` | NEW — 278 lines: `fleet bequest`, sealed/open/compile |
+| `fleet/test/registers.test.ts` | NEW — 8 tests, 52 `expect()` calls |
+| `fleet/test/provenance.test.ts` | NEW — 9 tests, 24 `expect()` calls |
+| `fleet/test/bequest.test.ts` | NEW — 8 tests, 29 `expect()` calls |
+| `fleet/fixtures/registers/mini-portrait.rn` | NEW — the registers fixture (heading, fact/judgment/stray/quote/table) |
+| `portraits/prints/sarthak-2026-09-02.literary.md` | NEW — real print, generated |
+| `portraits/prints/sarthak-2026-09-02.technical.md` | NEW — real print, generated |
+| `provenance-rag.rn` | NEW — the declaration, three codes, monotone law, worked examples |
+| `bequest-rag.rn` | NEW — the grammar, three worked examples, the verb |
+| `fleet/reports/one-shot/b.rn` | this note |
+
+{<Nothing outside this list was written. `fleet/src/cli.ts` was read only — it already wires `registers`, `provenance`, and `bequest` into `ONE_SHOT_VERBS`. `portraits/sarthak-2026-09-02.rn` was read only, never edited, per the brief's own rule. ^fact ^ownership>}
+
+## Tests and typecheck
+
+{<`bun test fleet/test/registers.test.ts fleet/test/provenance.test.ts fleet/test/bequest.test.ts` — **25 pass, 0 fail, 105 `expect()` calls**, ~0.1s. `bunx tsc -p fleet --pretty false` — **zero errors in any file this track owns**; at the moment this note was written the full fleet project typechecked with zero errors across every track's files. ^fact ^headline>}
+
+{<A genuine, non-cosmetic bug was caught and fixed by the tests, not just the real run: the technical register's slot-preserving reorder moves SEQUENCE content between fixed positions, but a blockquote's `>` marker is PROSE that precedes a sequence rather than part of its span. The first real run silently un-quoted a reordered quote (visible by grepping the output for the missing `>`). The fix makes blockquote-ness a property computed once per sequence from its own source line — independent of whichever slot it lands in after reordering — folds the `>` into the sequence's own span so the prose stream never carries an orphaned marker, and a regression test (`registers.test.ts`, "the quote sits AFTER both judgments... its own \"> \" must travel with it") pins the fix. Verified against the real portrait: all 9 real `^quote(sarthak)` instances (a 10th grep hit is a prose MENTION of the rag inside an idea card, not an occurrence of it) keep their `>` in the generated technical print. ^fact ^bug-caught>}
+
+{<ADR-0030 self-check: a final sweep (counting `{<` against `>}` per file, and confirming every caret-tagged comment paragraph opens with `{<`) caught four header-comment paragraphs across the three files — added during the mid-session type-boundary fix — that ended in `^decision ^why` without ever opening with `{<`, so they were prose that merely LOOKED like renown, not sequences a corpus tool would ever find. All four are fixed; the sweep now reports balanced counts (12/12, 4/4, 6/6) in `registers.ts`/`provenance.ts`/`bequest.ts` and zero orphaned caret-tails. ^fact ^self-correction>}
+
+## The real runs
+
+{<Both prints generated from `portraits/sarthak-2026-09-02.rn` via the wired CLI (`bun run fleet/src/cli.ts registers … --register literary|technical --out …`), both pass `bun run packages/renown-index/src/cli.ts check <file> --profile markdown`, and both are byte-identical on a second, independent invocation (diffed, not merely asserted). The literary print reads as continuous prose — rags gone, blockquotes intact, every paragraph one line, the record header incidentally squashed into two dense lines along with everything else (an accepted, documented side effect of uniform paragraph-unwrapping, not a special case). The technical print carries a trailing rag-chip on every sequence, sorted within each of the portrait's headings and sub-headings: hand-verified §1 renders its twelve facts/quotes first, then its seven judgments in strict descending confidence order (0.85, 0.8, 0.8, 0.8, 0.75, 0.7, 0.7), and all six of the portrait's `^stray` sequences render inside `<details><summary>stray · salience <x></summary>` exactly once each. ^fact ^real-run>}
+
+{<`fleet provenance` ran for real over both generated prints (`portraits/prints/**`) — **0 violations, 2/2 files ok** — and, since `portraits/derived/**` existed by the time this track finished (Track E's `memoir-2026-08-20.rn`, `memoir-2026-09-02.rn`, `wants-tide-2026-08-20.rn`, `wants-tide-2026-09-02.rn`), over that directory too — **0 violations, 4/4 files ok**. Six real files, one clean census. ^fact ^real-run ^cross-track>}
+
+{<`fleet bequest` has no real corpus target: no file in this repository uses `^bequest` yet — it is a brand-new mechanism this track introduces, not one this track discovers already in use. It is validated instead by 9 tests covering tide-sealed, tide-open, outcome-sealed, outcome-confirmed, three distinct malformed shapes (missing condition, two conditions, unrecognized condition name), `--compile`'s byte-level cut-then-strip, and byte-determinism on replay. This is reported as real-but-untried-on-the-corpus, not stubbed: the verb is complete and tested to the same bar as the other two; it simply has nothing of its subject's to run on yet. ^fact ^scope>}
+
+## Sub-L6 decisions (recorded, not asked)
+
+{<Technical reordering is SLOT-preserving: within a heading, only sequence content is reclassified and resorted (structural, then facts in original order, then judgments by confidence descending, then strays); the reordered content is written back into the ORIGINAL slot positions, so a table between two judgments stays between whichever two sequences now occupy those slots rather than every table jumping to the section's top. ^decision ^confidence[0.75]>}
+
+{<A quote (`^verbatim`/`^recorded`) counts as a FACT for ordering purposes, matching `portraits/FORMAT.rn`'s own rule that a quote "is a fact by construction." ^decision ^confidence[0.9]>}
+
+{<Chips render the canonicalized name/modifier pair (`^confidence 0.85`), not the raw lexeme substring (`confidence[0.85]`) — this matches the brief's own worked example verbatim and was not a free choice. ^decision ^confidence[0.95]>}
+
+{<A heading is any ATX line at any depth: a `###` primitive subsection under `## 4` reorders independently of its siblings, since the brief says "within each heading" without qualifying which level. ^decision ^confidence[0.7]>}
+
+{<`EMPTY_ENVIRONMENT`, not `loadRegistryEnvironment`, for every parse in this track: none of the three verbs reads `declarationsUsed`, and this repository has no root `renown/registry@{1,2}` file to load anyway (`fleet/src/will/influence-scan.ts` already made this finding for a different track). ^decision ^confidence[0.85]>}
+
+{<A repository-wide typecheck hazard, found and fixed only for this track's own three files: a file that imports `@soverain/renown-core` by RELATIVE path while also importing `astDocument`/`DocumentParser` from `renown-index` (which resolve `@soverain/renown-core` by BARE specifier internally) gets two structurally-identical, nominally-distinct type universes under `tsc` — `Modifier`, `DocumentId`, `ParseOutcome`, `RenownDiagnostic` all fail to unify. Switching to the bare specifier looked like the fix (and matches `packages/renown-index/test/ast.test.ts`'s own precedent) but is WRONG inside a worktree: the shared/symlinked `node_modules` resolves that bare specifier to the MAIN checkout's copy of the package, not this worktree's own — verified by the resolved path in `tsc`'s own error output losing the `.worktrees/portrait-one-shot` prefix entirely. The safe fix kept the brief's relative-import instruction and cast once at each boundary instead (documented inline in all three `nativeParser` helpers and at the `Modifier`/`compareDecimal`/diagnostics seams in `registers.ts`). `fleet/src/attest.ts`, `fleet/src/biographer.ts`, and `fleet/src/lens.ts` showed the identical error shape at various points during this session and were clean by the final sweep — evidently fixed independently by their own tracks; this note flags the general hazard in case it resurfaces. ^finding ^hazard ^cross-track ^confidence[0.9]>}
+
+## Distance
+
+{<departs from the brief: one thing, a widening. The brief's exact words for the technical/literary reordering and chip rendering left the interleaving of non-sequence prose (tables, the record header) with reordered sequences genuinely unspecified — I chose slot-preservation over "prose floats to the top of the section" because it changes less of the document's visual rhythm than the alternative, and recorded it as a decision rather than silently picking one. Everything else — the print header shape, the three provenance codes and their monotone law, the bequest grammar's two condition forms, the exit-code conventions — was either given verbatim in the brief or taken directly from its own worked examples, so there was little else to depart from. The nearest thing to a real risk taken is the mid-session reversal on bare-specifier imports: I implemented it, watched it silently start reading the WRONG worktree's package copy, diagnosed that from the resolved paths in `tsc`'s own error text rather than assuming my first fix was correct, and reverted to a safer boundary-cast design — daring that didn't survive contact with the evidence, corrected before it shipped rather than after. ^judgment ^confidence[0.8] ^distance>}

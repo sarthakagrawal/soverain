@@ -1,0 +1,12 @@
+#!/bin/bash
+# ─── Post-commit hook: regenerate TASK_STATUS.md ─────────────────────────
+# Runs after every successful commit. Never fails the commit (|| true).
+# Does NOT auto-commit the generated file (would cause infinite loop).
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Only regenerate if the task database exists
+if [ -f "$REPO_ROOT/subagent_tasks.sqlite" ]; then
+  bun "$REPO_ROOT/subagent/orchestrator-commands/generate-plan.ts" \
+    --output "$REPO_ROOT/TASK_STATUS.md" 2>/dev/null || true
+fi

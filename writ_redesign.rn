@@ -1,0 +1,218 @@
+# writ redesign — the version, and the versions of versions
+
+{<record: plan
+schema: plan/writ-redesign@1
+authored: 2026-08-21, against main @ 9a37412 with the uncommitted README §Memore revision (narratives) read as the proposal's premise
+proposal: the user's in-chat brief of 2026-08-21 — versions as writ's primitive, desks as versions of versions, writ as an installable replacement for git, memore's now and novel modes, a version structure independent of renown
+companion types: renown-types.rn §1–§2 (the three-element tuple this plan imitates on purpose)
+status: draft for ratification; supersedes nothing until ADR-0039 lands
+^plan ^writ ^draft>}
+
+The README already names the primitive and then never defines it: "Scopes, versions, rags, narratives: s-v-r-n." Harkness has its scope, renown its rag, memore its narrative — and writ, the only primitive built so far on someone else's object model, has a verb where its noun should be. {<This plan gives writ its noun. A version is the value of a writing at a moment; a desk is a version whose members are versions; writ is the utility that keeps versions of versions; and memore's two modes are two ways of reading the same order — from its head, or whole. ^decision ^thesis>}
+
+## 1 — The proposal, read back
+
+Six claims, restated so each can be ruled on separately:
+
+1. memore's primitive is the narrative; narratives mix to writ versions. (Landed in the README revision; taken as given.)
+2. writ has no primitive of its own and currently extends git; it should be installable and usable *instead of* git.
+3. writ's primitive is the version, distinct from the utility.
+4. The "w" in writ is versions of versions, and a version of versions is a desk.
+5. memore gains a *now* mode — the narrative that emerges from a writ desk — and a *novel* mode — a narrative applied to all versions.
+6. The version data structure must not depend on renown, because renown itself currently depends on git.
+
+## 2 — Review: what holds, what collides, and the rulings
+
+**What already agrees with the proposal.** {<writ-core already keeps the two halves the proposal needs and never named them: `DeskDefinition` (the rule, a kernel Book) and `DeskSnapshot` (what satisfied it at a commit, content-addressed by `snapshotDesk`). The proposal's "desk as a version of versions" is the snapshot half given a type of its own; the Book stays the rule that produces the next one. ^evidence ^fit>} {<Every git effect in writ-core already flows through one injected `GitRunner` seam (m4 §1), so git is a backend today in fact, if not in name. ^evidence ^fit>} {<The README's process type pins `p-substrate` to `desk`; a desk that is literally a version of versions gives that coordinate a denotation instead of a gesture. ^evidence ^fit>}
+
+**Where the proposal collides with the record, and how each is ruled.**
+
+- {<Collision: the README §Writ says "a desk is a tag on all files, filtered based on user-defined conditions" — a predicate — while the proposal says a desk is a version. Ruling: both, by intension and extension. `desk(...)` constructs the rule; every evaluation of the rule is a Desk version; `enact(desk)` is its head. The word "desk" in prose means the rule unless it says "desk version" or "head". ^ruling ^naming>}
+- {<Collision: the README §Renown promises "Renown depends on nothing else in Soverain", and claim 6 asks that versions not depend on renown. Ruling: the dependency is one-directional and it points at writ, never from the compiler. `renown-core` and `renown-index` — the compiler and the index, the "Renown alone" story — stay dependency-free. Only the two history-facing packages, `renown-rnd` and `renown-identity`, take a version seam; they are the packages that spawn git today, so the promise is not weakened — it is finally made true of the parts that broke it. ^ruling ^dependency-direction>}
+- {<Collision: the m4 contract §6 pins a four-verb dev CLI (`init`, `desk create`, `desk snapshot`, `commit --repos`) whose `commit` crosses N *git* repositories. Ruling: the standalone `writ` supersedes m4 §6 under a new contract; `cross-repo.ts` survives as the git bridge, not as the front door. ^ruling ^supersedes>}
+- {<Collision: git commits have a parent list; a three-element version tuple has one antecedent. Ruling: one antecedent, like a sequence has one parent. Divergence and reunion are recorded where they actually happen — on the members — and a desk's second parent is derivable as the set of desk versions that most recently contained the members' other antecedents. `writ init` synthesizes git's parent list from that; `writ adopt` folds git's parent list into member lineage. ^ruling ^single-antecedent ^merge-parent ^member-lineage ^risk>} {<Why accept the risk: renown's forest property ("sequences nest but never partially overlap") is what gives every scope query one canonical answer; a version order with one antecedent per node inherits the same property, and memore's now/novel modes are defined on it. Two parents at the desk level would cost the theorem to keep a habit. ^rationale>}
+- {<Collision: the audit loop says decisions are "metadata on writings, exactly like `commit` and `lastOpened`", but the tuple has no metadata slot. Ruling: there is no metadata. Anything said about a version — author, time, subject, a broker's decision — is itself a writing, appended to a record desk and therefore versioned. A commit message is a writing; a denial is a writing. The tuple stays three long and its identity stays a pure function of its content. ^ruling ^no-metadata>}
+- {<Collision: the memore record is "one renown document per agent"; memories must now name the versions they concern, but a rag modifier is numeric and a version id is not. Ruling: the link is structural, not lexical — the audit entry's fields carry the `VersionId`, and the memory sequence is itself a version of the record writing, so its own identity is a version id already. No rag is coined for ids. ^ruling ^constraint>}
+
+**What the proposal gets exactly right and the plan leans on.** {<"Versions of versions" is not a slogan, it is a type restriction: Desk relates to Version the way Rag relates to Sequence and Narrative relates to Sequence — the same tuple with its coordinates narrowed. Once that is written down, git's three object kinds (blob, tree, commit) collapse into one shape, the way renown collapsed text and tag into one shape. ^evidence ^aesthetic>}
+
+## 3 — The three approaches, and the one chosen
+
+{<Three designs were weighed. They nest: each is the previous one plus a further commitment, and the plan is the whole arc, phased so the program can stop after any rung and still hold something whole. ^decision ^arc>}
+
+1. **The Tuple** — define `Version` as the svrn three-element tuple, `Desk` as its restriction, give writ its own content-addressed shelf with git as one adapter, and ship `writ` as a bin. Conservative in what it touches, radical in what it renames.
+2. **The Order** — take the tuple's antecedent relation seriously as a partial order: heads are maximal antichains, history is a down-set, a snapshot and a diff are two coordinates of one structure related by Möbius inversion on the antecedent order — the same theorem the README states for written and inherited rags. Memore's *now* and *novel* become the principal filter at a head and the whole order, respectively.
+3. **The Inversion** — reverse the host relation: renown's revision pins (`refs/renown/revisions`, `pinnedBlob`) and blame become version ids and antecedent walks; git is dissolved to the edges (`adopt` in, `init` out); the memore record and the audit loop are desks; `writ` is the thing one installs instead of git.
+
+{<Chosen: all three, as phases V1 → V5 below — the Tuple is V1–V2, the Order is the semantics fixed in V1 and exercised by V5, the Inversion is V3–V4. ^decision ^chosen>}
+
+## 4 — The version
+
+{<A version is the same shape as a sequence because the README's one rule demands it: "every sequence has an antecedent and can be modified by a rag." A version has an antecedent and is made of versions. ^decision ^type ^version ^writ>}
+
+```typescript
+// @soverain/version-core — depends on arktype and nothing else in Soverain
+declare const versionIdBrand: unique symbol
+declare const contentIdBrand: unique symbol
+declare const ruleIdBrand: unique symbol
+declare const deskIdBrand: unique symbol
+
+/** blake3 of the canonical encoding of the tuple itself — identity is content. */
+export type VersionId = string & { readonly [versionIdBrand]: true }
+/** blake3 of a writing's bytes. */
+export type ContentId = string & { readonly [contentIdBrand]: true }
+/** the kernel's deskDefinitionDigest of the Book that selected the members. */
+export type RuleId = string & { readonly [ruleIdBrand]: true }
+/** a DeskId is also a VersionId, as a RagId is also a SequenceId. */
+export type DeskId = VersionId & { readonly [deskIdBrand]: true }
+
+export type Version = readonly [
+	antecedent: VersionId | null,
+	value: ContentId | RuleId,
+	members: readonly VersionId[],
+]
+
+// A desk is a version of versions: its antecedent is a desk, its value is the
+// rule that selected its members, and its members are versions. Desk is a
+// restriction of Version exactly as Rag is a restriction of Sequence.
+export type Desk = Version & readonly [
+	antecedent: DeskId | null,
+	value: RuleId,
+	members: readonly VersionId[],
+]
+
+// A writing's version is the other restriction: bytes, and nothing beneath.
+export type Writing = Version & readonly [
+	antecedent: VersionId | null,
+	value: ContentId,
+	members: readonly [],
+]
+```
+
+The elements mean, in the words renown-types.rn uses for its own:
+
+1. `antecedent` points to the version immediately before this one in the same line. Only a first version may use `null`.
+2. `value` is the value in the version's own space. For a writing it is the address of its bytes; for a desk it is the address of the rule that chose its members. Desk membership comes from the referent of `value`, not from the member count — an empty desk is still a desk, as `{<hello>}` and `^hello` are told apart by an edge and not by spelling.
+3. `members` are the versions this version is a version *of*. Empty for a writing; for a desk, the versions that satisfied its rule at that moment.
+
+{<Identity: `VersionId = blake3(canonical(tuple))`, with `canonical` the kernel's existing canonical encoding extended to the tuple. No clock, no author, no message is inside the hash, so two machines that saw the same bytes under the same rule mint the same id, and a historical tide replays byte for byte. ^decision ^identity ^canonical ^wire-format>}
+
+{<Invariants, each a property test in V1: the antecedent relation is acyclic and every chain is finite; a desk's antecedent is a desk; a writing's members are empty; every member id is resolvable in the shelf the version lives in; canonical encoding round-trips; two versions are equal iff their ids are equal. ^decision ^invariants ^invariant>}
+
+**The correspondence with git, so the bridge is a table and not a negotiation:**
+
+| git | version | note |
+|---|---|---|
+| blob | `Writing.value` | bytes by content address |
+| tree | `Desk` whose rule is a folder glob | folders are desks already (README §Writ: "folder names automatically become desks") |
+| commit | `Desk` whose members are the tree's member versions at that moment | the message is a writing in the record desk, not a field |
+| parent list | `antecedent` + member lineage | §2's single-antecedent ruling |
+| ref / branch head | `head(desk)` | the maximal element of the desk's line |
+| tag | a desk whose rule is a single id | |
+| reflog | the record desk | everything said about versions is a writing |
+
+**The order.** {<Let ≤ be the reflexive transitive closure of `antecedent`. The order is a forest, like renown's containment order. For a desk D: `head(D)` is the unique maximal element of D's line; `was(D)` is the down-set of `head(D)`; `now(D)` is the set of writings that are members of `head(D)`; `novel` is the whole order under the library root. A snapshot is a function on elements; a delta is the same function after Möbius inversion along ≤ — a version *stores* its value and *derives* its diff, exactly as a sequence stores its written rags and derives its inherited set. ^decision ^order ^mathematics>}
+
+## 5 — The shelf: where versions live
+
+{<The shelf is the store seam, and it replaces `GitRunner` as the seam every effect flows through. A shelf can put and get writings by content id, put and get versions by version id, read and advance a desk's head by compare-and-swap, and enumerate the down-set of an id. Nothing else. ^decision ^seam>}
+
+```typescript
+export interface Shelf {
+	putBytes(bytes: Uint8Array): ContentId
+	getBytes(id: ContentId): Uint8Array | null
+	putVersion(version: Version): VersionId
+	getVersion(id: VersionId): Version | null
+	head(desk: RuleId): DeskId | null
+	advance(desk: RuleId, from: DeskId | null, to: DeskId): boolean  // CAS
+	was(id: VersionId, limit?: number): readonly VersionId[]         // down-set, newest first
+}
+```
+
+Two shelves ship, and a third is the bridge:
+
+- {<`FileShelf` — writ's own object store under `~/.soverain/writ/`: `bytes/<ab>/<cdef…>` for content, `versions/<ab>/<cdef…>` for canonical tuples, `heads/<rule-id>` for CAS heads, one append-only `record/` desk for everything said. Zero config; the SQLite index beside it is derived and rebuildable, in the renown-index tradition. This is the default the day `writ` is installed without git present. ^decision ^file-shelf>}
+- {<`GitShelf` — the existing library, read and written as versions through the correspondence table. Every `writ-core` test that passes today passes against `GitShelf` unchanged; this is how the current library is never migrated, only re-read. ^decision ^git-shelf ^compatibility>}
+- {<`writ adopt <repo>` reads a git repository into any shelf; `writ init <desk>` writes a desk's line out as a git repository, as the README already promises. Round trip is the acceptance test: adopt then init reproduces the source commit OIDs when the record desk carries the original author, time, and message writings. ^decision ^bridge>}
+
+{<No shelf grants. writ-core keeps its m4 §0 law verbatim — no `allows`, no `ground`, no harkness import; turning a Desk into a resource rule remains soverain-lifts' named job. ^constraint ^carried>}
+
+## 6 — The utility: `writ` instead of `git`
+
+{<`writ` is a bin installed from a package of the same name, with `@soverain/writ-core` as its library. It has no bun-only path: the bin runs on node ≥ 24 because a person installing it instead of git has not installed bun. ^decision ^install ^stock-node ^installed-bin>}
+
+The verbs are chosen so that each is the name of the thing it returns, and the comparison to git is one column wide:
+
+| writ | returns | git habit it replaces |
+|---|---|---|
+| `writ track <path>` | the desk the path became | `git init` + `git add` |
+| `writ keep [-m <writing>]` | the new head of the ambient desk | `git commit` |
+| `writ now [desk]` | `now(D)`: what is current, and what is unkept | `git status` |
+| `writ was [desk \| path] [--at <date>]` | `was(D)`: the line, newest first | `git log` |
+| `writ between <a> <b>` | the Möbius delta between two versions | `git diff` |
+| `writ back <id> [path]` | the working copy restored to a version | `git checkout`, `git restore` |
+| `writ desk <name> [--rule …]` | a rule, and its head | `git branch`, `git tag` |
+| `writ adopt <repo>` | the repo's history as versions | `git clone` (inward) |
+| `writ init <desk>` | a git repository of the desk's line | `git init` + replay (outward; unchanged from README) |
+| `writ config track …` | the track rules | `.gitignore`, `.gitattributes` |
+
+{<Flags compile before they run — a date flag is a unix timestamp, a natural-language date is computed in the local timezone — carried verbatim from the README. Every verb has `--json`; exit codes keep the m4 line: 0 ok, 1 writ did the work and the answer is no, 2 the invocation was never viable. ^constraint ^carried>}
+
+{<There is no `writ push`. The library never leaves the machine; a desk leaves only as a git repository through `writ init`, and that repository is the user's to push. This is the README's default kept as a missing verb rather than a refused one. ^decision ^no-push>}
+
+## 7 — The seams, one primitive at a time
+
+- **harkness.** {<Every broker decision is appended to the record desk as a writing whose text names the grounded scope, the proposed action, the deciding branch, the policy pin, and the `VersionId` of the writing it concerned (the prospective writing's would-be id, for creations). `desk({ decisions: … })` selects on those writings. Nothing in harkness-core changes; the audit loop changes where it writes, not what. ^decision ^audit-loop>}
+- **renown.** {<`renown-identity`'s `GitHistory` seam becomes `Lineage`: `repoRoot` → the shelf, `blameLine` → the antecedent walk that first introduced the line's bytes, `log` → `was`, `fileAtCommit` → `getBytes(getVersion(id).value)`, `isAncestor` → ≤. `renown-rnd`'s `pinnedBlob`/`currentBlob`/`looseBlob` become `VersionId`s and `refs/renown/revisions` is retired: a pinned revision is reachable because it is in the shelf, and the shelf does not collect. ADR-0019 is amended, not reversed — the visible-head model, CAS publication, and explicit Compare/Apply all stand; only the store beneath them moves. `renown-core` and `renown-index` are untouched. ^decision ^renown-seam ^supersedes>}
+- **memore.** {<The per-agent record is a desk. A memory is a version of that record; a narrative is a sequence inside it, as the README now says. Relevance is unchanged — goodwill flows along influence edges over memories, and memories are now addressable by version id, so the tide's replay pins the record's head. ^decision ^memore-seam>}
+- **sprint.** {<`desk(sprint)` — everything a sprint has ever touched — is the decision filter over the record desk, unchanged in meaning and now a Desk in type. ^decision ^carried>}
+- **soverain.** {<`p-substrate: "desk"` denotes the rule; `enact()` on the substrate coordinate yields `head(desk)` — the narrowest reading of the substrate is what is on it right now. ^decision ^process-type>}
+
+## 8 — memore's two modes
+
+{<*now* is the narrative of a desk's head: the narratives carried by memories whose concerned writings are members of `head(D)`, ranked by relevance. It answers "what has been learned about what is on this desk right now." ^decision ^now>}
+
+{<*novel* is the narrative of the whole order: the narratives carried by memories over every version under the library root, ranked by relevance, with reflections beneath their lessons. It answers "what has been learned, at all." A memoir is a novel stylized by surviving relevance. ^decision ^novel>}
+
+```bash
+memore memoir EngineBuilder --now poetry       # lessons about what is on the poetry desk now
+memore memoir EngineBuilder --novel            # lessons over every version ever kept
+memore memoir EngineBuilder --now poetry --tide 2026-08-14   # the same, replayed at a past head
+```
+
+{<The two modes are the two ends of one order and nothing in between is special-cased: `--now` takes the principal filter at a head, `--novel` takes everything, and `--at <date>` takes the head as it stood then. Any other cut is a desk, and a desk is already a flag. ^rationale ^order>}
+
+## 9 — The V ladder
+
+{<Phases are named V0–V5 so they never collide with the wall's W-waves. Each phase ends in a gate that re-derives rather than trusts, per the standing rule. Model policy v5 applies: Fable holds the approval seat, Opus orchestrates, Sonnet 5 implements. ^decision ^phases ^owner(fable)>}
+
+- **V0 — ruling.** {<ADR-0039 "the version is writ's primitive" (§4 verbatim) and ADR-0040 "writ is a standalone utility" (§5–§6). A new contract `specs/contracts/v-interfaces.rn` supersedes m4 §1 and §6 and leaves §2–§5 in force. DECISIONS gains one entry. ^phase0 ^adr>} {<README §Writ and §Memore are governance surfaces (ADR-0035 class 1): the rewrite of those sections — the Quickstart's verbs, the desk definition, the now/novel subsection — is authored by the user, with this plan's §4, §6, §8 offered as the draft. ^constraint ^governance>}
+- **V1 — `@soverain/version-core`.** {<The tuple, brands, ArkType validators, canonical encoding, blake3 ids, the ≤ helpers (`head`, `was`, `between`), and the invariant property tests of §4. No I/O, no git, no renown. Mirrors renown-core's posture: the package a stranger can read in an afternoon. ^phase1>}
+- **V2 — the shelf.** {<`Shelf`, `FileShelf`, `GitShelf`, `adopt`, and the round-trip receipt of §5. writ-core's existing suite runs green against `GitShelf`; `deskHistory` and `snapshotDesk` are reimplemented over `was` and `head` with their outputs byte-identical to today's. ^phase2 ^history ^compatibility>}
+- **V3 — the bin.** {<`packages/writ` ships the `writ` bin of §6 on node ≥ 24; the m4 dev CLI is deleted in the same change; a fresh-clone gate demo installs the bin on a machine with no git and tracks, keeps, and restores a folder. ^phase3 ^no-git>}
+- **V4 — the inversion.** {<`Lineage` replaces `GitHistory` in renown-identity; renown-rnd pins version ids and retires the revision ref, with a previewed migration that imports existing `refs/renown/revisions` blobs into the shelf; the VS Code extension's save-history commits become `writ keep`; the harkness audit loop appends to the record desk. ADR-0019 amended in the same change. ^phase4 ^save-history ^save ^migration ^retirement-order>}
+- **V5 — now and novel.** {<`memore memoir --now/--novel/--at`; recall keyed by version id; the tide pins the record head. Acceptance is the README's own sentence: a past tide replays byte-identically. ^phase5>}
+
+{<Ordering: V1 → V2 → V3 are strict; V4 and V5 both depend on V2 and are independent of each other and of V3. V4 is the only phase that touches a receipt-gated protected surface (the authorship-loop contracts), and so runs as an ADR-0022 ceremony. ^constraint ^ordering ^protected-surface>}
+
+## 10 — Acceptance, stated so a stranger can check it
+
+- {<V1: `VersionId` is stable across machines for the same tuple; the six invariants of §4 hold under property testing; `between(a, b)` composed with `apply` over `was` reconstructs every stored value — the Möbius pair round-trips. ^acceptance ^phase1>}
+- {<V2: adopt-then-init over the soverain2 repository itself reproduces its commit OIDs; every existing writ-core test passes unchanged against `GitShelf`; `FileShelf` passes the same suite. ^acceptance ^phase2>}
+- {<V3: on a fresh machine without git, `npm i -g writ && writ track ~/poetry && writ keep -m "first" && writ was poetry` prints one version; `writ init poetry` then yields a repository git itself can read. ^acceptance ^phase3 ^stock-node ^no-git>}
+- {<V4: renown-identity's existing attribution fixtures produce identical bindings through `Lineage`; an `.rnd` manifest pinned under ADR-0019 opens, compares, and applies after migration with no member identity lost. ^acceptance ^phase4>}
+- {<V5: `memore memoir --now poetry --tide <past>` is byte-identical across two runs and two machines sharing one shelf. ^acceptance ^phase5>}
+
+## 11 — What this touches that is not the program's to touch
+
+- {<The npm name `writ` may be taken; whether the bin publishes as `writ` or `@soverain/writ` and is aliased is the user's call and a registry check no agent should make on their behalf. Filed to the design-questions viewer, the only question surface. ^blocked-by ^human ^package-name ^publication>}
+- {<README §Writ and §Memore: governance, human-authored. The draft text is §4, §6, §8 above. ^blocked-by ^governance>}
+- {<Reversal of the whole arc: V1–V2 are additive and `GitShelf` is the present library; deleting `FileShelf` and the bin returns writ to today. V4 is the one irreversible-by-default step, which is why it is a ceremony. ^reversal>}
+
+## 12 — Confidence, by claim
+
+{<That Desk ⊂ Version is the right type: the restriction falls out of the existing snapshot/definition split, and the git table in §4 is total. ^confidence[0.9,1]>} {<That single-antecedent desks lose nothing git's parent list records: the derivation is sound, but the ergonomics of reading a merge from member lineage are untested. ^confidence[0.7,0.85] ^risk>} {<That renown's dependency promise survives the inversion: true by package boundary, and only as long as renown-core never imports the shelf — a conformance export sweep, not a sentence, should guard it. ^confidence[0.85,0.95] ^constraint>}
+
+## Changelog
+
+- 2026-08-21: authored against the user's brief; three approaches weighed, the arc chosen; V0–V5 laddered; two human blockers filed.

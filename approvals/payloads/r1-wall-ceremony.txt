@@ -1,0 +1,71 @@
+# WHAT "R1" AND "EXACT-BYTE CEREMONY" MEAN, IN PLAIN WORDS
+# ---------------------------------------------------------------------
+# Some files in this repo are PROTECTED: agents may never land them.
+# They change only at a "ceremony" — a sitting where YOU approve the
+# exact bytes (verified by digest, hence "exact-byte") and create a
+# signed commit. R1 is the FIRST ceremony in the ratified queue. It
+# lands two files:
+#
+#   conformance/harkness/native-execution.ts        (the statement)
+#   conformance/harkness/native-execution.test.ts   (its runner)
+#
+# Together they are the permanent, protected definition of what "the
+# kernel sandbox works" MEANS: the escape battery (a caged process
+# tries to break out four ways — filesystem, /proc, git history,
+# renown index — and the kernel must refuse each) and the parity check
+# (honor-system mode and kernel mode must give byte-identical
+# answers). Once landed, no agent can ever quietly weaken that
+# definition — changing it takes another ceremony under your key.
+# (The ceremony manifest also names packages/harkness-core/* as part
+# of the ratified set; the default landing touches only the two files
+# above — a manifest permits paths, it does not oblige bytes in them.)
+#
+# WHY THIS CARD IS "NOT READY" — the proof is done; the paperwork is not.
+#
+# DONE, on the real box, 2026-08-28, under the landed (harder-to-fool)
+# theorem driver rather than the old twin-stamp one:
+#   - both native suites: 48 tests / 0 fail, as the `sol` service user
+#     on a real ABI-4 Landlock kernel
+#   - the negative control that was still owed from the last gate: on a
+#     REAL kernel denial the audit-record theorem holds, and the same
+#     observation with its policy digest skewed FAILS at the comparison
+#     step naming exactly that field — so the comparison is live, not
+#     decorative
+#   - the two ceremony files are staged at
+#       fleet/nativeization/staging/harkness-native/
+#     and were assembled at their FINAL path and run there: 9/9, with
+#     the native arms genuinely executing rather than skipping
+#
+# STILL TO DO, and it is mine, not yours — minting the change-id:
+#   1. write the exact-byte manifest (pins base commit, both payload
+#      digests, the gate set, an expiry and a nonce)
+#   2. have a FRESH agent with a different identity audit the frozen
+#      bytes — the controller refuses a manifest whose implementer and
+#      auditor are the same
+#   3. record the gate evidence the manifest names
+# The moment that change-id exists this card flips to ready and the
+# three commands below become real.
+#
+# WHEN IT REACHES YOU, the sitting is the standard three commands —
+# this card will then carry a real change-id:
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/<change-id>/
+
+# The generated script re-runs the allowlisted gates, stages ONLY the
+# approved files, creates the signed commit with these trailers (from
+# the ratified governance demand), and stops before push:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+#   Subject: fleet: enforce consumer-led nativeization [ADR-0022]
+#
+# R1 IS SIGN-ONLY: every design question inside it is already ruled;
+# nothing at the sitting is a decision.
+#
+# AFTER R1: the wall's final acceptance receipt can be emitted (its
+# schema landed 2026-08-28 at commit 50e7809 — that half is done), and
+# the box can begin launching real agents inside kernel-enforced
+# scopes — the terra fleet you asked for runs behind exactly this
+# definition.
