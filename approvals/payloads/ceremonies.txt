@@ -1,0 +1,36 @@
+# R3 IS BEING STAGED RIGHT NOW — you said "stage r3", and that work has started.
+# Nothing for your key yet; this card will carry a real change-id when it does.
+#
+# WHAT STAGING MEANS, and why it is not instant: the R3 ceremony lands SEVEN
+# boundary paths, and four of them do not exist yet —
+#   packages/renown-workbench/{package.json,src/index.ts,src/types.ts,src/schema.ts}
+#   products/darksight/package.json
+#   conformance/renown/workbench.ts + workbench.test.ts   (the ADR-0025 Q1 addition)
+# Draft-ahead builds those bytes off-boundary; the ceremony is what lands them ON
+# the boundary. Then the candidate is frozen, a fresh-context agent with a distinct
+# identity audits the frozen bytes, and the manifest binds exact paths, modes,
+# digests, a pinned base commit, allowlisted gate ids, an expiry, and a nonce.
+#
+# WHEN IT REACHES YOU, the sitting is three commands:
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/<change-id>/
+
+# It reruns the fixed allowlisted gates, stages ONLY the approved paths, creates the
+# signed commit with authorship and approval trailers, records the nonce, and stops
+# before push. Required trailers:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+#   Subject: renown: provide Darksight native workbench [ADR-0022]
+#
+# R3 is SIGN-ONLY: all six of its design questions are already ruled (ADR-0025), so
+# nothing at the sitting is a decision — only verification and your signature.
+#
+# THE OTHER THREE, unchanged:
+#   R1  needs the wall's waves green; only W1 of six is built. NOT READY.
+#   R2  split — schemas, gate.ts, promotion.ts, linux-promotion-entry.ts and the two
+#       systemd units are DIRECT-HUMAN bytes; the rest is an ordinary ceremony.
+#       (The manifest discrepancy is closed — you pasted it.)
+#   R4  wholly governance, direct-human-authored. No receipt route exists.

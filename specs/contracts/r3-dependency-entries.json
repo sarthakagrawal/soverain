@@ -1,0 +1,55 @@
+{
+  "$comment": "Wave-R3 dependency-registry additions (ADR-0010, r3-interfaces §0.1). Fragment file: the orchestrator merges these keys into dependency-registry.json BEFORE committing the R3 scaffolds (check-deps gate; the registry file itself is governance-guarded, so the architect does not edit it directly). Pins registry-verified 2026-08-13.",
+  "capabilities": {
+    "lsp-server-framework": {
+      "production": "vscode-languageserver",
+      "dev": null,
+      "reason": "The write-time definition service (renown-implementation-plan §1.2.2, r3-interfaces §1) is an LSP server over stdio: capability negotiation, incremental text sync, completion/hover/diagnostics/inlay/codeAction/executeCommand message plumbing. Hand-rolling the LSP surface was declined — it is orders of magnitude larger than the 5-method MCP subset we do hand-roll — and this is the reference Microsoft implementation (pure JS, protocol 3.17, ESM builds in v10). Used only by @soverain/renown-lsp.",
+      "alternatives_considered": ["hand-rolled JSON-RPC + LSP framing (declined: surface size)", "vscode-jsonrpc alone (declined: reimplements the protocol layer the server package already ships)"],
+      "bundle_cost": "~350kB installed incl. vscode-languageserver-protocol; local-first server process, never shipped to browsers; bundled into the extension's dist/server.js",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "The server module isolates all protocol wiring in renown-lsp/src/server.ts behind startLspServer/createServerState; features consume plain state + pinned conversion helpers, so a transport swap replaces one module without touching features/receipts"
+    },
+    "lsp-textdocument-store": {
+      "production": "vscode-languageserver-textdocument",
+      "dev": null,
+      "reason": "Incremental TextDocument store matching the languageserver TextDocuments manager (position/offset bookkeeping for didChange sync). Tiny companion package from the same upstream; required for correct incremental sync in @soverain/renown-lsp.",
+      "alternatives_considered": ["hand-rolled full-sync document map (declined: loses incremental sync; upstream pair is the supported path)"],
+      "bundle_cost": "~15kB installed; server-side only",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Interface surface used is TextDocument.getText/offsetAt/positionAt; replaceable by a full-sync hand-rolled store behind the same three calls"
+    },
+    "lsp-client-vscode": {
+      "production": "vscode-languageclient",
+      "dev": null,
+      "reason": "The VS Code extension (products/renown-vscode, r3-interfaces §2) launches and talks to the renown-lsp server; this is the only supported LSP client library for VS Code extensions (v10 floors the editor at ^1.91.0, which sets engines.vscode and the @types/vscode pin). Used only by the extension; bundled into dist/extension.js.",
+      "alternatives_considered": ["hand-rolled client over vscode-jsonrpc (declined: reimplements capability negotiation + middleware for zero gain)"],
+      "bundle_cost": "~250kB bundled into the vsix; runs in the extension host, never in the server or CLI",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "The extension is contract-thin (client wiring + two commands + status bar, r3 §2.2); any client-library swap is confined to src/extension.ts"
+    },
+    "vscode-api-types": {
+      "production": null,
+      "dev": "@types/vscode",
+      "reason": "Ambient types for the 'vscode' extension-host API (products/renown-vscode only). Tilde-pinned ~1.91.0 so available typings never exceed the engines.vscode floor (^1.91.0) — using newer types than the engine allows un-runnable API calls to typecheck.",
+      "alternatives_considered": ["none (implied by targeting the VS Code extension host)"],
+      "bundle_cost": "dev-only, not shipped",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Advance the tilde pin in lockstep with engines.vscode when the floor moves (a manifest-owner task change)"
+    },
+    "vscode-extension-packaging": {
+      "production": null,
+      "dev": "@vscode/vsce",
+      "reason": "Packages products/renown-vscode into a self-contained .vsix at every gate (r3-interfaces §2.5 adjudication: devDep + pinned package script + headless unzip-listing verification, rather than packaging only at C3 handoff — a reproducible artifact beats a procedure). package path only; publish flows never run in this repo.",
+      "alternatives_considered": ["build the vsix manually at C3 handoff time only (declined: not gate-reproducible)", "hand-rolled zip assembly (declined: vsix manifest/validation rules are vsce's job)"],
+      "bundle_cost": "dev-only, not shipped. Caveat (ADR-0010): lists keytar (native) as an OPTIONAL dependency used only by publish/credential flows — never loaded by `vsce package`; the ADR-0003 §2 zero-native-dependency law governs shipped runtime deps and is not breached; bun install tolerates optional-dep build failure",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Drop the devDep and revert to C3-time manual packaging; the pinned outcome (vsix listing floor, r3 §2.5) is tool-agnostic"
+    }
+  }
+}

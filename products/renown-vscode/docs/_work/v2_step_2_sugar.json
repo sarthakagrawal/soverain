@@ -1,0 +1,31 @@
+{
+  "step": 2,
+  "action": "Extend the sugar to grammar v2, including whole-line wrapping.",
+  "file": "products/renown-vscode/src/sugar.ts",
+  "new_pure_exports": [
+    "desugarLine(line): whole-line v2 decision -- sentence-aware rag-list attachment + untagged-prose wrapping; supersedes desugarListLine in the WIRING only, desugarListLine itself is unchanged (still pinned by VSC-SUGAR-4 and test/sugar.test.ts's \"a line with no list ... is left alone\" case)",
+    "isStructuralLine(line): markdown heading / list-marker recognizer",
+    "isEntityCardSource(fullText): structural read of the entity-card template (# handle + \"Current definition:\")",
+    "exemptLineNumbers(text, documentId): calls the REAL markdownProfile.partition (the same partition parseDocument itself runs) rather than a hand-written fence scanner -- 'work it out from the host profile', literally",
+    "wrapDocument(text, documentId): the whole-document sweep, used by the save-time hook; pure, idempotent by construction (any already-canonical line is a no-op)"
+  ],
+  "exclusion_set_fixture": {
+    "built_as": "conformance/renown-e2e/vscode-doc-claims.ts VSC-AUTHOR-4 checker, inline fixture",
+    "covers": ["a markdown heading", "a list marker line", "a blank line", "a fenced code block (both delimiter lines and contents)", "an indented code line", "an already-canonical {<...>} line", "a full entity-card document"],
+    "result": "none of the 7 excluded forms changed; the one ordinary-prose line in the same fixture DID change",
+    "verified_by": "VSC-AUTHOR-4 claim checker (executes wrapDocument for real, asserts byte-identical untouched lines)"
+  },
+  "idempotency": {
+    "claim": "running wrapDocument a second time over its own output returns changed:false and byte-identical text",
+    "verified_by": "VSC-AUTHOR-5 claim checker"
+  },
+  "line_edited_after_wrap_consideration": "desugarLine's first check is `line.includes(SEQ_OPEN) || line.includes(SEQ_CLOSE)` -> null (leave alone). An author editing INSIDE an already-wrapped line (e.g. adding a word inside {<...>}) never re-triggers the whole-line wrap, because the line still carries the delimiters -- consistent with tiers 1-3's existing 'inside a sequence, nothing is rewritten' rule.",
+  "paste_consideration": "the keystroke listener's branch is now driven by `change.text.includes(\"\\n\")` rather than an exact `===\"\\n\"` check, so a multi-line paste is swept the same way, one line at a time, over just the COMPLETE lines the paste introduced (pastedLines.length - 1); the paste's own final, still-unterminated line is deliberately left for either a later Enter or the save-time sweep.",
+  "final_line_of_file_consideration": "a file's last line with no trailing newline never receives an Enter keystroke and so the keystroke hook cannot reach it; the new workspace.onWillSaveTextDocument sweep (wrapDocument over the whole buffer) is the mechanism that catches it -- this is why step 2's wrapDocument exists as a whole-document function, not just a per-line helper.",
+  "verified_forms": [
+    "the design doc's own worked example: \"Haven't you seen the movie?; christian, comedy, clever, recursive\" -> {<Haven't you seen the movie? ^christian ^comedy ^clever ^recursive>}, 4 rags, verified via the parser probe",
+    "\"Two lists?; a, b. Middle prose. Third?; c, d.\" -> {<Two lists? ^a ^b>} {<Middle prose.>} {<Third? ^c ^d>}, 4 rags across 3 sequences, verified via the parser probe",
+    "multi-word phrase coining with core-grammar-safe normalization (\"b2b synergy\" -> ^b-2-b-synergy), verified via the parser probe recognizing it as one rag"
+  ],
+  "behavior_change_noted": "installSugar's decoration section (tier 2) no longer early-returns the WHOLE function when createTextEditorDecorationType is unavailable; each of the three sections (keystroke rewrites, dimmed delimiters, save sweep) is now independently feature-detected, matching the module's own documented policy ('Every VS Code API this module touches is feature-detected') more literally than the original code did."
+}

@@ -1,0 +1,32 @@
+# CORRECTED — `--profile` only ATTACHES to a profile that already exists, which is
+# why "Profile 'renown-smoke' not found." An isolated scratch instance is cleaner
+# anyway: separate user-data and extensions directories, nothing touching your real
+# VS Code.
+#
+# STEP 1 IS ALREADY DONE. The extension is installed and verified on your machine:
+#   /tmp/renown-smoke/ext/soverain.renown-vscode-0.6.0
+#
+# So just run this:
+
+cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke/corpus
+code --user-data-dir /tmp/renown-smoke/user \
+     --extensions-dir /tmp/renown-smoke/ext \
+     /tmp/renown-smoke/corpus
+
+# (To reinstall from scratch later, the verified install command is:
+#  code --user-data-dir /tmp/renown-smoke/user --extensions-dir /tmp/renown-smoke/ext \
+#       --install-extension ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix )
+
+# CHECK, IN ORDER — six things:
+#   1. the extension activates with no error toast
+#   2. diagnostics appear on annotated documents
+#   3. completion at a handle occurrence offers the active definition
+#   4. accepting a completion adds a line to .renown/receipts/lsp.jsonl
+#   5. the audit status bar shows a REAL percentage — not NaN%
+#   6. the card preview panel renders
+
+# KNOWN honest limitation: under the packaged Node-runtime fallback the language
+# server may fail at start via a transitive node:sqlite import. That is the known
+# path — record what you see rather than treating it as a new defect.
+
+# Then reply: C3: <what you saw>
