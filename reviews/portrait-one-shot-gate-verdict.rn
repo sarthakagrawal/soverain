@@ -1,0 +1,125 @@
+#!renown/1.1
+# Merge gate verdict — `portrait/one-shot` (7ac785d) into `main` (f2ec33c)
+
+{<record: gate-verdict
+schema: soverain/gate-verdict@1
+branch: portrait/one-shot
+head: 7ac785d3d794848602e24d6370bf9b9c9c5717a3
+base: f2ec33c5a05cbe9d3d37100cc8d436d522617905
+worktree: .worktrees/portrait-one-shot
+adr: adr/0047-portrait-one-shot.rn
+gate: context-isolated Fable 5.1 subagent (ADR-0044 §3, ADR-0038 §1) that authored none of the branch
+date: 2026-09-02
+verdict: APPROVE
+^gate-verdict ^portrait-one-shot ^approve>}
+
+## Verdict
+
+{<APPROVE. Every number in the orchestrator's accounting was re-derived on this worktree rather than inherited, and every load-bearing one reproduces: the suite and its failure set, the protected surface, the dataset bytes, the w3 record, the derived prints, the two viewers, the two typechecks, and the closing-note counts of three tracks drawn at random. Nothing blocks. Two findings are major — a paraphrase tagged verbatim in an agent-authored door, and the same defect class in a carried source document — because they are exactly the fabricated-attribution hazard this one-shot was commissioned to kill, and the branch's own compiler catches both when pointed at the branch's own record. Each has a one-line fix; none changes what main would be after the merge beyond what the branch already says about itself. ^verdict ^approve ^judgment ^confidence[0.9]>}
+
+## Merge gate report
+
+| # | Criterion | Status | Notes |
+|---|---|---|---|
+| 1 | Tests pass | PASS (to baseline) | 3001 pass / 12 skip / 9 fail over 3022 tests in 251 files; the nine failures are byte-identical to the baseline's nine (`diff` of the sorted names is empty); tree clean after the run |
+| 2 | Performance checks | N/A | none defined for this branch's surface |
+| 3 | Contract compatibility | PASS | 0 of 171 diff paths match any of the four protected-surface lists; 68/68 changed `.rn` pass `renown check --profile markdown`; `tsc -p fleet` and `tsc -p packages/sprint-core` exit 0 |
+| 4 | Migrations included and tested | PASS (gate probe) | `fleet/src/agent-ledger.ts` v1 to v2 adds the `daring` table behind an upgrade branch; the committed tests cover only the fresh-schema path, so the gate probed a v1 database built from main's schema: it opens, gains `daring`, `user_version` becomes 2, `recordDaring` round-trips (N9) |
+| 5 | Observability on critical paths | PASS | every verb is a deterministic CLI spine returning 0/1/2 with diagnostics on stderr; no network, no model, no external service |
+
+## Findings
+
+### F1 — major — `doors/arc.rn` line 40 tags a paraphrase of READMEv2 as verbatim
+
+{<The sequence reads: READMEv2's own rule: "Value is minted only at confirmed outcomes, never at declarations." and carries `^quote(readme-two) ^verbatim`. READMEv2.md contains no such sentence (exact grep over READMEv2.md and README.md: zero hits; the nearest substance is READMEv2.md line 804, "will mints at the result and flows backward along the influence edges", in different words). Evidence: `bun run fleet/src/cli.ts attest doors/arc.rn --sources READMEv2.md` exits 1 with the row `| 40 | readme-two | RNQ01 unattested quotation | README.md:747 (nearest) |`. The branch's own verbatim compiler catches it; the orchestrator ran `attest` only over the plan's three named files, never over the branch's own new documents. ^finding ^major ^fact ^evidence>}
+
+{<Smallest fix: retag the sequence `^recorded` (paraphrase is legal under it), or quote READMEv2.md line 804's actual bytes. ^fix>}
+
+### F2 — major — `six-primitives-analysis.rn` line 34 quotes him verbatim from a prompt the dataset never captured
+
+{<The sequence "What was proposed, verbatim from the prompt: Auteur — rename for the Harkness scopes. Renown — same markup language. …" (a 646-byte quotation) carries `^quote(sarthak) ^verbatim ^confidence[1]`. No file under `prompts/` on this branch or in the authority checkout (including its newer 2026-09-02 02:53 prompt), nor READMEv2.md, nor `sprint-revision-proposal.rn`, contains "rename for the" or "same markup language"; a repository-wide grep finds the phrase only in this file. Evidence: `attest six-primitives-analysis.rn` exits 1 with `| 34 | sarthak | RNQ01 unattested quotation | READMEv2.md:16 (nearest) |`. The file is carried byte-identical from the authority working tree, not authored on this branch, but ADR-0047 §6 lands it on main and it is a document about him. ^finding ^major ^fact ^evidence>}
+
+{<Smallest fix: record the RNQ01 beside the will-transmission findings (an appended line in `fleet/reports/one-shot/a.rn` or DECISIONS.rn); the missing capture — the 2026-09-01 prompt that named the six primitives — is the concurrent session's to file under `prompts/`, never the gate's to reconstruct. ^fix>}
+
+### F3 — minor — four literal NUL bytes in `fleet/src/rulings-from-drafts.ts`
+
+{<Lines 405, 424, 588 and 590 use a raw 0x00 byte as a composite-key separator inside template strings. `file` reports "binary data" and `grep -c '{<'` returns 0 although the header carries thirteen sequences — any grep-based ADR-0030 sweep (this gate's first pass included) reads the file as sequence-less. Runtime is correct (suite green); it is the same disease Track C removed from the old viewer. Evidence: a python control-byte scan over all 171 diff paths: exactly one file, four bytes. ^finding ^minor ^fact ^evidence>}
+
+{<Smallest fix: replace each raw byte with the JavaScript escape sequence backslash-u-0000 — the identical code unit, four edits, no behaviour change. ^fix>}
+
+### F4 — minor — Track A's explanations for two RNQ01s fail when re-run with the sources they name
+
+{<`fleet/reports/one-shot/a.rn` §3.2 says line 142 of `will-transmission-proposal.rn` would attest with `--sources README.md` and that line 332's sentence is "real and verbatim … just outside the scanned set". Re-run with both sources supplied, both rows are STILL RNQ01. Line 142: README.md line 397 reads `*Knock, and the door will be opened.*` — the quote strips the italic asterisks, so it is not byte-exact. Line 332: `principles/will.rn` hard-wraps the pageviews sentence at different columns than the quoting blockquote, and the compiler by spec unwraps only the quoting document; the words match only after whitespace-normalising both sides. The third explanation (line 267's leading ellipsis) is right. The compiler's verdicts were correct; the note's mechanism claims were untested. ^finding ^minor ^honesty ^fact ^evidence>}
+
+{<Smallest fix: append the re-run result to a.rn §3.2. Design note for the RNQ ceremony: a hard-wrapped `.rn` source can never attest a multi-line quotation under the current unwrap rule. ^fix>}
+
+### F5 — minor — the landed tree falsifies four closing-note sentences and ADR-0047 §6's tracked list
+
+{<The orchestrator added `calendar-proposal.rn`, `projection-proposal.rn` and `print-design-review.md` (all byte-identical to the authority working tree) and carried the w3 fold after the tracks closed, so a.rn ("4 of the portrait's own sources do not exist"), j.rn ("projection-proposal.rn does not exist anywhere in this worktree"), l.rn F5 ("print-design-review.md is not on this branch") and e.rn D-2 ("w3 has no dated parenthetical") are each false on the tree being merged, and ADR-0047 §6's list of tracked sources omits those three files. Evidence: `git cat-file -e f2ec33c:<file>` fails for all three; `git diff --name-status f2ec33c..HEAD` shows them added; `cmp` against the authority copies is clean. ^finding ^minor ^fact ^evidence>}
+
+{<Smallest fix: one appended amendment to ADR-0047 §6 (the check-adr hook forbids in-place edits of a committed Accepted ADR) or one DECISIONS line; the notes are dated snapshots and need at most a one-line "superseded at landing" header. ^fix>}
+
+### F6 — minor — one candidate quote is not the draft's exact bytes
+
+{<`rulings-from-drafts` folds a line break plus indent into one space (line 247, disclosed in its header), so the w3 candidate from READMEv2.md line 792 carries a `quote:` whose sentence is hard-wrapped across lines 792 and 793 in the draft: raw substring false, whitespace-normalised true. The plan's spec says "the sentence's exact bytes" and d.rn calls the card's quote "verbatim"; the other six candidates are single-line and exact. ^finding ^minor ^fact ^evidence>}
+
+{<Smallest fix: say "folded" in `design-questions/README-candidates.rn` and d.rn, or store the raw span beside the folded one. ^fix>}
+
+## Notes
+
+{<N1 — Counts. DECISIONS.rn and dev_status.rn report 2971 pass / 42 skip / 9 fail; that was the pre-commit tree. The thirty extra skips were `fleet/test/prompts-immutable.test.ts` declining untracked prompts, exactly as the DECISIONS entry anticipated; committed, they pass — run alone the file is 41 pass / 0 skip. DECISIONS' "sixty-six new or changed .rn files" is 68 counting DECISIONS.rn and dev_status.rn themselves. ^note ^fact>}
+
+{<N2 — The portrait's `sources:` header names `sprint-revision-proposal.rn`, which is on neither main nor this branch (it lives on design/print-proposal); `attest` reports it as the one unresolved source. ^note ^fact>}
+
+{<N3 — The carried w3 record's parenthetical says "the same sentence had already been written into READMEv2.md line 19"; READMEv2.md line 19 carries a different sentence of the same substance ('Memore "memoir" objects are implemented as renown files …'); his 232-byte quote is a byte-exact substring of the 01:55 prompt (line 7) and of nothing in READMEv2.md. Concurrent session's authorship, carried byte-identical as instructed. ^note ^fact>}
+
+{<N4 — The authority checkout holds `prompts/2026-09-02-0253-potential-will-and-execute-repo-health-then-arc-hue.md`, absent here; it post-dates the branch cut and is the concurrent session's to commit. ^note ^fact>}
+
+{<N5 — `dependency-registry.json` does not mention `products/reckon` while `bun.lock` now does; reckon landed on main before this branch, so the gap is pre-existing, not this branch's. `bun install --frozen-lockfile` was not run (forbidden to the gate); the lock's workspace list equals the on-disk workspaces and reckon's three dependencies match its package.json. ^note ^fact>}
+
+{<N6 — `attest`'s span rule (the longest straight-double-quoted run in the sequence) is spec-literal and mis-selects when a sequence also carries code containing quotes; observed on the arc door's neighbouring sequences. A note for the RNQ ceremony, not a defect against the plan. ^note ^judgment ^confidence[0.8]>}
+
+{<N7 — dev_status says both Artifacts were republished; a republish is not verifiable from the tree. Both build scripts are byte-deterministic (rebuilt here: sha256 unchanged, `git status --porcelain` empty), so the republish is mechanical whenever it happens. ^note ^fact>}
+
+{<N8 — Replays whose `by:` line echoes the `--out` path as typed (registers, lexicon, assign) differ from the committed prints on that line only when regenerated into another path; the tide, memoir, hue, daring, viewer and README-report replays are byte-identical to the committed files. ^note ^fact>}
+
+{<N9 — The agent-ledger v1 to v2 upgrade branch has no committed test (the nine ledger tests open fresh databases). The gate's scratch probe built a v1 database from main's schema text, opened it with the branch's `AgentLedger`, and observed the `daring` table added, `user_version` 2, and a round-trip `recordDaring`. Worth one test before a real v1 ledger meets it. ^note ^fact>}
+
+{<N10 — The verbatim sweep over the branch's own record: 25 `^quote` sequences in 12 of the 67 added or changed `.rn` files (prompts and the portrait excluded). Attested: the portrait 9/9, `citation-economy.rn` 3/3, four doors after unwrap, the assign people fixture. Failing by design: the attest and registers test fixtures. Failing for real: F1, F2, and the three already recorded in will-transmission-proposal.rn. ^note ^fact>}
+
+## Re-derived numbers
+
+| quantity | orchestrator's claim | re-derived by the gate |
+|---|---|---|
+| commits over main | 2 | 2 (386c457, 7ac785d); 171 files, +33750 / −156 lines |
+| tests / files | 3022 / 251 | 3022 / 251 (185.9 s) |
+| pass / skip / fail | 2971 / 42 / 9 (pre-commit) | 3001 / 12 / 9 |
+| failure set | the baseline's nine | identical — `diff` of sorted `(fail)` names is empty |
+| tree after suite, verbs, rebuilds, tsc | — | `git status --porcelain` empty every time |
+| protected-surface hits | 0 | 0 of 171 paths across the four manifest lists (Bun.Glob, matcher self-tested) |
+| `prompts/*.md` vs authority working tree | byte-identical | 35/35 `cmp` clean; 35/35 exactly one commit |
+| portrait / w3 vs authority | byte-identical | sha256 36283331… and 882cef62… equal on both sides |
+| w3 answer quote in the 01:55 prompt | — | byte-exact, line 7 (232 bytes) |
+| other `design-questions/*.rn` records changed | none | none (w3 modified; five candidates and README-candidates added) |
+| `.rn` renown check | 66 | 68/68 ok, 0 lints |
+| `tsc -p fleet` / `-p packages/sprint-core` | clean | exit 0 / exit 0 |
+| ADR-0030 sequences in added `.ts` of 50+ lines | — | 22/22 (one visible only past its NUL bytes, F3) |
+| `attest` portrait | 9: 8 attested, 1 recorded | same; exit 0 |
+| `attest will-transmission-proposal.rn` | 3 RNQ01, 2 after unwrap | same; exit 1 |
+| `third-outcomes` | 4 of 5, exit 1 | same; `--json` count 4 |
+| `questions-lint` | 3 open, 0 violations | same; exit 0 |
+| `daring` commission vs plan | departs 76%, hugs 28% | output byte-identical to the committed report |
+| `portrait-tide --at 2026-08-20` twice | byte-identical | identical, and equal to the committed print; 2026-09-02 likewise |
+| `biographer` both dates | byte-identical | equal to both committed memoirs |
+| `provenance` prints + derived | 0 violations / 6 files | same; exit 0 |
+| `galley list` | 37 galleys | 37 (30 under `.worktrees/`) |
+| viewer rebuilds | unchanged | sha256 unchanged for both viewers and `readme-executes.report.json` |
+| viewer embeds | 5 / 24 + 5 | 5 (1 portrait + 4 derived) / 29 (24 records + 5 candidate files); disk bytes verbatim inside each block |
+| viewer externals | fonts only | one fonts.googleapis.com link each; 0 NUL; every executable script parses |
+| derived prints | provenance, no clock | 15 files open with `provenance: derived`; 0 timestamp hits |
+| track a / c / g tests | 32/76, 14/38, 49/106 | same (pass / expect calls) |
+| README blocks | 50; 9 of 38 execute; allowlist 29 | same |
+| old viewer NUL bytes (c.rn) | 8 at four spots | 8 at exactly the cited offsets |
+| readme-rags | 28 sequences; `git apply --check` ok | 20 / 5 / 1 / 2 = 28; exit 0 |
+| wants.rn / moirs / fidelity titles / mems / cascade | verbatim | 11/11, 38/38, 34/34, 5/5 quoted spans, 216-byte reason exact |
+| verbatim sweep of the branch's record | not run | 25 quotations, 2 new RNQ01 (F1, F2) |

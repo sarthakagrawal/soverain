@@ -1,0 +1,1 @@
+In a filtered view, sort tasks by both due date and priority. Allow me to sort by just one of those, or if I choose both, to sort by buckets where there's due date, and within the due date by priority.

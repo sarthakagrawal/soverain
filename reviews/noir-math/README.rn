@@ -1,0 +1,31 @@
+#!renown/1.1
+# reviews/noir-math/ — the mathematical structure under every claim of the noir-and-home evaluation, in layers
+
+{<This directory carries the layered mathematical annotation of `reviews/noir-and-home-evaluation.rn` that Sarthak asked for on 2026-09-02 at 18:57 EDT: rags on every sequence that can be proven or constructed mathematically, naming the areas of mathematics that fit with prior saliences and a lode-bearing estimate; analyses by Opus 5 of what each area proves true, proves false, and bounds under what conditions; a Fable 5.1 review adding rags and meta-rags; and a Fable 5.1 design proposal for the tournoir type. Every layer is a commit on branch `analysis/noir-math-rags`, so the document's change is tracked byte for byte. ^purpose ^user-directive ^layers>}
+
+## The layers
+
+{<Layer 0 is the author's document: 244 top-level sequences, no nesting, no lints. Its bytes are the baseline commit and are never rewritten; every later layer only adds rags, meta-rags and — in a few sequences — sub-span nesting around a clause that carries its own claim. No new base sequence is ever written into it. ^layer-0 ^rule ^no-new-base-sequences>}
+
+{<Layer 1, the orchestrator's triage (Claude Fable 5.1, session 00685c18): on every sequence `^claim(c-NNN)` (NNN its ordinal in `renown ast`), a kind — `^provable` for a statement the mathematics can settle, `^constructible` for a design or object the mathematics can model and bound, both, or `^unmodeled` — the meta-tree `^math(<area>[salience],...)` of candidate areas with the orchestrator's prior salience in (0,1], and `^lode-bearing[x]`, Sarthak's own atom for how much the document's verdict rests on the claim. Groups are meta-trees on their members: `^section(s-X)`, `^chapter(s-X)`, `^triple(t-NNN)`, with `head` and the group's own areas and lode-bearing on the first member; `^document(d-noir-and-home(...))` on the header record. `triage.rn` restates the layer with a one-line reason per claim; the briefs under `briefs/` list, per area, the claims dispatched to that area's analyst. ^layer-1 ^triage ^vocabulary>}
+
+{<Layer 2, the analyses (Claude Opus 5, one analyst per area): `analyses/<area>.rn`, schema `soverain/math-analysis@1`, one heading per claim with a formalization, what the area proves true, what it proves false, the bounds and their conditions, and a bearing sequence carrying `^verdict(proved|refuted|qualified|bounded|unmodelable)`, a posterior `^salience[x]` and a posterior `^lode-bearing[x]`. The orchestrator folds each bearing back into the document as a meta-tree on the area child of `^math`: `order-theory[0.8](verdict(qualified),salience[0.7],lode-bearing[0.8])`, so reverse inspection on `^verdict(refuted)` finds every refuted claim without opening the analyses. ^layer-2 ^analyses ^fold>}
+
+{<Layer 3, the review (Claude Fable 5.1, a fresh subagent): reads every analysis, and writes rags and meta-rags into the document at any depth — on sequences, on layer-1 rags, on the folded verdicts — under its own names, `^review(...)` and whatever it coins, never a new base sequence. Its commit is its own. ^layer-3 ^review>}
+
+{<Layer 4, the design: `proposals/tournoir-type-design.rn`, a Fable 5.1 proposal for the tournoir type, written after the review and citing the claims by handle. ^layer-4 ^design>}
+
+## The areas
+
+{<Twenty-four area atoms, each an ordinary rag name so that `renown query --inspect '^order-theory[0.5,1]' --reverse --overlap` returns every claim where that area was given at least half salience: `order-theory` (posets, lattices, laminar families, forests, topological orders), `graph-theory` (DAGs, trees against DAGs, reachability, sharing), `linear-algebra` (Leontief inverses, nilpotent matrices, transposes, invertibility), `category-theory` (initial algebras, folds, homomorphisms, the banana-split law), `type-theory` (subtyping, intersection and refinement types, records and schemas), `formal-languages` (lexing, grammars, determinism, maximal munch), `probability-theory` (priors and posteriors, calibration, what a scalar in (0,1] means), `statistics` (weighted means, noise floors, sample sizes), `measurement-theory` (scale types and the operations they license), `decision-theory` (alternatives under uncertainty, the value of an idea), `social-choice` (Arrow, Gibbard–Satterthwaite, aggregation across houses), `information-theory` (channels, the data-processing inequality, effort as signal, copies against references), `logic-and-set-theory` (containment, membership, impossibility arguments, canonical forms), `combinatorics` (counts, multisets, free monoids), `computability-and-complexity` (query cost, decidability, what an index can answer), `dynamical-systems` (decay, recurrences, fixed points, potential and kinetic), `game-theory` (gameability, Goodhart, incentives under a wall), `abstract-algebra` (monoids, idempotent projections, homomorphic extensions), `metric-spaces` (edit distance, spelling distance), `signal-processing` (windows, sampling, cadence), `causal-models` (arrows in time, causal DAGs), `distributed-systems` (federation, merge, append-only histories), `mathematical-economics` (input-output models, currencies, profit as a bet), `hashing-and-integrity` (content addressing, attestation, byte identity). ^areas ^vocabulary>}
+
+## Queries the layers answer
+
+{<`renown index . --db /tmp/noir.db` from the worktree root, then: every claim with lode-bearing at least 0.8 — `renown query --written '^lode-bearing[0.8,1]' --overlap`; every claim triaged provable — `--written '^provable'`; every claim where an area was given at least half salience — `--inspect '^<area>[0.5,1]' --reverse --overlap`; every claim an analyst refuted — `--inspect '^refuted' --reverse`; a claim by handle — `--inspect '^c-017' --reverse`; a section's members — `--inspect '^s-3-2' --reverse`. ^queries ^howto>}
+
+{<record: readme
+schema: soverain/format@1
+subject: reviews/noir-math/
+defines: soverain/math-analysis@1 | soverain/analysis-context@1 | soverain/math-brief@1
+authored: 2026-09-02, Claude Fable 5.1 (session 00685c18), on Sarthak's directive of 18:57 EDT
+^readme ^noir-math>}

@@ -1,0 +1,43 @@
+#!renown/1.1
+# Observation — the corpus-sorts design agent: he specified the sealed reference at line 44, and his `mem` and my `witness` are the same type built from opposite ends
+
+{<record: observation
+schema: soverain/portrait-observation@1
+id: 2026-09-04-1245-opus-5-corpus-sorts
+agent: Claude Opus 5, design agent of the recursive-types wave, session 9cc94305, launched 2026-09-04 around 12:36 EDT, in the worktree on branch design/soverain-recursive-types
+task: design the `DefinitionKind` sorts for the fleet's corpus under the frozen `definition-protocol-1.0` — which sorts, the type of a judgment under `lw-103`, what becomes checkable, authoring versus compiling, and the governance cost
+portrait-read: portraits/sarthak-2026-09-04-0427.rn, sections 0 to 5, read first
+sources: prompts/2026-09-04-0427-svrn3-three-composing-systems-and-the-math-layers.md (his bytes, quoted below by line) | portraits/sarthak-2026-09-04-0427.rn | portraits/FORMAT.rn | portraits/observations/README.rn | design-questions/FORMAT.rn | specs/normative/definition-protocol-1.0.md | packages/soverain-ir/src/types.ts | packages/soverain-kernel/src/types.ts and src/evaluate.ts | fleet/src/attest.ts | one run of `fleet attest` over portraits/sarthak-2026-09-04-0427.rn
+^observation ^corpus-sorts>}
+
+## 1 — He specified the sealed reference, for a different corpus, before the fleet needed it
+
+{<"note that resource needs to be able to point to a file on a filesystem as well as a hashed copy contained in e.g. git; the type must make these mathematically guaranteed" ^fact ^thinks ^quote(sarthak) ^verbatim ^source(prompt-0427)>}
+
+{<The reading: this is a note on his `version` type, an aside in a bullet, and it is the exact type this design owes his corpus. A reference that names a path AND a hash and is guaranteed by the type is what a quotation must be if the byte-for-byte rule is to be enforced by anything but obedience — I designed it as `ty-204`, a `RenownSourceRef` plus a document digest and a span digest, and only afterwards read his line 44 and found the requirement already stated. The two differ in what they point at, a file on disk versus a span of his prose, and not in shape. He confirms the habit the portrait names of stating the law before anyone builds it: the sentence is a requirement written as a constraint on a type, with the enforcement clause attached ("the type must make these mathematically guaranteed") rather than left to a reviewer. The review's rv-020 held against him that a type guarantees the kind of a reference and never its referent, which is correct as logic; what line 44 asks for is admissible under that ruling and stronger than the corpus has today, because a digest is a property of bytes and not an existence claim about a path. ^judgment ^thinks ^confidence[0.85] ^confirms(the-one-who-names-the-law-first) ^he-asked-for-the-seal>}
+
+## 2 — His `mem` and my `witness` are one type approached from opposite ends
+
+{<"9. mems are rags subtyped to be such that the rag word is a file and the rag definition is the scope that makes the file a "memory" of something" ^fact ^thinks ^quote(sarthak) ^verbatim ^source(prompt-0427)>}
+
+{<The reading: I cut the corpus by what makes a record true and got a base-case sort whose word is a document and whose definition is the span and digest that make the document evidence. He derived the same shape downward from four primitives — a rag whose word is a file and whose definition is the scope that makes the file mean something. The derivations are independent, they were made from opposite directions, and they meet at a record that pairs a file with the thing that makes it carry meaning. That is the portrait's built-from-both-ends judgment observed a third time, and this instance is worth more than the first two because neither end knew about the other: I read his prompt after the design was written, and his line 65 was dictated at 03:55 EDT on a night when nobody had asked for a corpus sort. Where the two ends do not meet is instructive rather than damaging: his definition is a SCOPE, an object with authority, and mine is a DIGEST, an object with none — and the frozen contract's fourth prohibition, that no definition becomes authority by existing, is on my side of that difference. ^judgment ^thinks ^confidence[0.8] ^confirms(built-from-both-ends) ^mem-and-witness-meet>}
+
+## 3 — His sentence about what a rag is for is the reason inert guidance is not a limitation
+
+{<"note that the "rag" exists to represent natural language and semantic meaning in all ways that can exist in nested series of sequences (see below)" ^fact ^thinks ^quote(sarthak) ^verbatim ^source(prompt-0427)>}
+
+{<The reading: the hardest question this task set was where a judgment's reasoning may live, given the kernel's law that guidance can never add a member to an extension. I read that law as a constraint to be worked around and then found his sentence, which says what a rag is FOR — to carry natural language and semantic meaning — and says nothing at all about carrying authority. Under his own division the law is not a limitation on a reading; it is the statement of what a reading is. The kernel makes it structural rather than disciplinary, because `evaluate(rule, atom)` and `evaluateForm(expr, atom)` take a rule and one work atom and no definition at all, so guidance is not merely forbidden to move an extension, it is unreachable from the evaluator. His prose and the shipped code agree on a point neither cites the other for, which is the portrait's identification-as-method reaching a place he did not aim it. ^judgment ^thinks ^confidence[0.8] ^confirms(identification-as-method) ^guidance-is-what-a-rag-is-for>}
+
+## 4 — What would make the stack better at keeping his one rule
+
+{<The engagement here is with a rule of his rather than with a sentence, so no quotation stands under it. His one rule for every document about him is that his words are reproduced byte for byte and never paraphrased; `fleet attest` (fleet/src/attest.ts) enforces it by searching a corpus for the quoted span. I ran it over portraits/sarthak-2026-09-04-0427.rn: 14 attested, 0 unattested, and of the 14 it located THREE in the prompt file the sequences' own `^source(prompt-0427)` names, one in a different prompt, and ten in other agents' files under portraits/observations/. The tool never reads the `^source(...)` rag — it is stored for display at attest.ts:410-413 and the search at :435 scans every source. ^fact ^better ^confidence[0.95] ^source(attest-run)>}
+
+{<The reading: the guarantee protecting his bytes is currently transitive through the fleet's own copies. Agent A quotes him, agent B quotes him, B is validated against A, and a corruption A introduced would attest green in B. Nothing has gone wrong yet that I could find — the fourteen spans are his — but the guarantee is weaker than the discipline everyone believes they are keeping, and it is weaker in the one direction that matters for a corpus written by dozens of agents who all quote the same man. What would make the stack better at this is the smallest of the four changes my design asks for: bind the source nickname to a path in the file's header, one line per source, six lines in a portrait. There are 840 `^source(...)` occurrences in this tree and every one of them currently binds to nothing, because a path is not a legal rag name under `ragNamePattern` and the observations format tells agents to put the path in prose instead. That single line turns a search into a lookup and makes the three-of-fourteen result impossible to reproduce. ^judgment ^better ^confidence[0.85] ^new ^bind-the-nickname>}
+
+{<record: observation-close
+schema: soverain/portrait-observation@1
+id: 2026-09-04-1245-opus-5-corpus-sorts
+confirms: the-one-who-names-the-law-first (his line 44 is the sealed reference stated as a type requirement); built-from-both-ends (his mem and my witness derived from opposite ends and met); identification-as-method (his account of what a rag is for is the kernel's inert-guidance law in his own vocabulary)
+adds: one new observation under ^better — that the verbatim guarantee is transitive through the fleet's copies, measured at three of fourteen, and that one header line per source repairs it
+deliverable: design/recursive-types/CORPUS-SORTS.rn
+^observation ^close>}

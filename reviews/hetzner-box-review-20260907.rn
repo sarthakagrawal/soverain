@@ -1,0 +1,126 @@
+#!renown/1.1
+# The Hetzner box, reviewed as it stands — a well-built gate that has never once said yes
+
+{<record: review
+schema: soverain/review@1
+id: hetzner-box-review-20260907
+subject: soverain01-8gb-hil (5.78.180.35, `ssh soverain-hetzner`) — a fresh first-hand audit of what exists on the box, how well it works, and what is missing for it to work at all
+reviewed: 2026-09-07, Claude Opus 5, live over ssh; every number below was read off the host this session
+authority: analysis only; this record mutates nothing on the box and no ADR, plan or protected path
+verdict: the control plane is real, careful and correct in its security posture; the verification gate is structurally incapable of returning a pass, has returned 0 of 27, and the box has been idle four days; two defects (an unbounded memory budget and a gate with no baseline) explain every failure, and the autonomous loop the box exists for has never executed once
+sources: ssh soverain-hetzner (systemd, journal, /var/lib/soverain-build, /srv, doctor, host-audit) | plans/hetzner-sol-autonomous-loop.rn | plans/phase0-wall-contract.rn | deploy/hetzner/*.sh | adr/0043-model-policy-v6-two-venues.rn | dev_status.rn:370-400
+^review ^hetzner ^infrastructure ^audit>}
+
+## 0 — Verdict first
+
+{<Everything built on this box is built well and nothing on it works. The bounded build host is a genuinely careful piece of systems engineering — four role users, a compiled launcher pinning one model, a verifier that runs with no network, no capabilities and no reachable authority tree, and a hostile-write canary that proves it: seven writes attempted at `/srv/soverain2`, `/root`, `/etc/systemd/system`, `/etc/credstore.encrypted` and the fleet paths, seven denied, zero escaped. That part earns its keep. ^verdict ^judgment ^confidence[0.9] ^the-cage-holds>}
+
+{<The gate that cage exists to serve has never returned a pass. Twenty-seven jobs have run since 2026-08-20. Every one of them carries `"passed": false`. Eleven never produced a `result.json` at all. Of the sixteen that reached verification, twelve were killed by the OOM killer and four exited on test failures that were not theirs. The box has been idle since 2026-09-03 03:27 UTC — no timer, no queue drainer, no active unit, nothing scheduled. ^verdict ^judgment ^confidence[0.95] ^zero-of-twenty-seven>}
+
+{<Two defects account for all of it, and they compound. The verifier has no memory bound and runs the whole-repo suite in one unit on a 7.7 GiB machine; and the gate is "the whole suite must be green" against a baseline that is not green, so the verdict never depended on the candidate in the first place. Neither is a hard problem. Both are load-bearing: until they are fixed the box cannot say yes to anything, however good the work sent to it. ^verdict ^judgment ^confidence[0.9] ^two-defects>}
+
+{<The third finding is quieter and matters more. `deploy/hetzner/` implements a complete `soverain/loop@1` handshake — checkpoint push, review poll, kill switch, all keyed on `telemetry/checkpoints/NNNN/` and `telemetry/reviews/NNNN.json` on origin/main. There is no `telemetry/` directory in the working tree or in any commit on any branch of this repository. The loop has never run. The plan's own header still reads "design + deployable artifacts, nothing executed", and three weeks after the box went live that sentence is still literally true. ^verdict ^judgment ^confidence[0.95] ^the-loop-never-ran>}
+
+## 1 — What exists
+
+### 1.1 The host
+
+{<Ubuntu 26.04, kernel 7.0.0-15-generic, 2 vCPU, 7.7 GiB RAM, 8 GiB swapfile, 75 GB disk at 56% (40 GB used), up 52 days. Landlock is in the active LSM list — `lockdown,capability,landlock,yama,apparmor,ima,evm` — so the wall's kernel premise holds. ^fact ^confidence[1.0] ^host>}
+
+{<Nine non-system accounts in two generations. The July steward generation — `sov-admin`, `sov-steward`, `sov-verifier`, `sov-coordinator` — whose units are all masked to `/dev/null` but whose 14 GB of scratch and 287 MB probe tree are still on disk. The August build generation — `soverain-human`, `soverain-agent`, `soverain-builder`, `soverain-runtime` — which is the live one. `sol` ≡ `soverain-agent` as the phase-0 contract says. ^fact ^confidence[0.95] ^two-generations>}
+
+### 1.2 The bounded build control plane
+
+{<Seven programs under `/usr/local/libexec/soverain-build/`: `orchestrate`, `launch-codex`, `check-agent-diff`, `verify-build`, `finalize-run`, `account-broker`, `boundary-canary`. Three templated units — `soverain-codex-build@`, `soverain-build-verify@`, `soverain-build-job@` — plus a submit CLI, a doctor and a host auditor at `/usr/local/sbin/`. The toolchain is pinned and matches: node v24.16.0, bun 1.3.10, codex-cli 0.145.0, authenticated `Logged in using ChatGPT`. ^fact ^confidence[1.0] ^control-plane>}
+
+{<The verify unit's confinement is the strongest thing on the box: `PrivateNetwork=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `CapabilityBoundingSet=` empty, `ProcSubset=pid`, `ProtectProc=invisible`, and explicit `InaccessiblePaths=` over `/srv/soverain2`, the fleet staging and active trees, `/etc/soverain-fleet` and both credstores. The verifier also unsets eight provider API-key variables before it runs. A candidate cannot see the authority tree, the credentials, or the network. ^fact ^confidence[0.95] ^confinement>}
+
+{<`check-agent-diff` runs twice — before and after the suite — and both passes are recorded. Every job's `policy-verification.log` reads `PASS agent diff: N exact manifest paths, no governance paths, symlinks, or remotes`. The diff policy works, and it is the one gate on this box that has actually been doing its job. ^fact ^confidence[0.9] ^diff-policy-works>}
+
+### 1.3 The wall venue and the fleet skeleton
+
+{<`/srv/wall` is Sol's own venue: a non-git copy of the repo (Aug 29, `DECISIONS.rn` at 206 KB) and four Rust crates under `native/` — `harkd`, `harkness-policy`, `harkness-probe`, `launcher`. Two release binaries exist (`harkd`, `launcher`); the probe has debug builds only. Nothing under `/srv/wall` is a git repository, so none of that work has a commit on it and none of it can be reviewed from here. ^fact ^confidence[0.9] ^wall-venue ^wall-is-not-a-repo>}
+
+{<The fleet fabric is scaffolding only. `soverain-fleet-consumer@` and `soverain-fleet-promote` are installed and disabled; `/srv/soverain-fleet/{staging,active}` and `/srv/fleet/venues` are all empty. Nothing has ever been staged or promoted. ^fact ^confidence[0.9] ^fleet-empty>}
+
+## 2 — How effectively it is working
+
+### 2.1 The tally
+
+{<Twenty-seven jobs, zero passes. Eleven W1 jobs (2026-08-20) have `agent-result.json` but no `result.json` — they never reached a verdict. Sixteen reached the verification stage: twelve `oom-kill`, four `exit-code`. Every `result.json` on the box reads `"stage": "verification", "passed": false`. The last job of any kind completed 2026-09-03 03:27 UTC. ^fact ^confidence[1.0] ^the-tally>}
+
+{<The queue log tells the same story in miniature. `sol-queue.log` records three drainer passes on 2026-08-20, the last of which ends `FAIL ... rc=1 :: "passed": false` / `gave up on ...` nine times in a row, then `drainer done`. The drainer has not run since, and there is no timer that would run it. ^fact ^confidence[0.95] ^the-drainer-gave-up>}
+
+### 2.2 Defect one — the verifier has no memory budget
+
+{<`verify-build` runs `bun test --max-concurrency 1` over the whole repository inside a single systemd unit that declares no `MemoryMax=`, no `MemoryHigh=` and no `MemoryAccounting=`. `--max-concurrency` bounds bun's own scheduler; it does not bound the subprocesses the suite itself spawns. The journal for `sol-anchor-v4` shows roughly fifty concurrent `bun.exe` processes SIGKILLed in one second, and the unit's own epilogue reports `7.1G memory peak, 7.7G memory swap peak` before `Failed with result 'oom-kill'`. On a 7.7 GiB host that is the whole machine plus the whole swapfile. ^fact ^confidence[0.95] ^no-memory-budget>}
+
+{<This is not a tuning problem to be solved by patience. The unit competes with the host for all of RAM and all of swap, wins until the kernel intervenes, and the intervention is indistinguishable in the record from a verdict: the job's `result.json` says `"passed": false` either way. Twelve of the sixteen verdicts on this box are that. ^judgment ^confidence[0.9] ^oom-reads-as-a-verdict>}
+
+### 2.3 Defect two — the gate has no baseline, so the verdict is not about the candidate
+
+{<Two jobs prove it. `sol-w2-salt-anglers` changed one file; `sol-wall-w3-launcher` changed eleven, on a different day, from a different baseline. Their unique failing-test sets are 136 and 135 names, and the symmetric difference between them is exactly one test. The gate returns the repository's ambient redness, not the candidate's effect. ^fact ^confidence[0.95] ^identical-failure-sets ^the-decisive-measurement>}
+
+{<`sol-anchor-v2` (2026-09-02, newest baseline) fails 184 of 2996 tests with 7 errors. There is no recorded run of the suite at any candidate's baseline commit, so nothing on this box can attribute a single failure to the agent that was sent there. A gate that cannot attribute cannot pass and cannot fail — it can only report the weather. ^judgment ^confidence[0.9] ^cannot-attribute>}
+
+### 2.4 Defect three — the sandbox is missing what the suite reaches for
+
+{<Inside the ambient redness sits a class of failure the sandbox itself causes. Fifteen failures name it outright: `A Chromium browser is required for Darksight's parity-critical browser story` — there is no chromium, chromium-browser or google-chrome on the host. Nineteen more read `error: Executable not found in $PATH: ` with an empty name, and their tests report `r.status` as `undefined` — the suite spawns a child, the child never starts, and the assertion fails on a shape rather than a value (`Expected: 0, Received: undefined`). `PrivateNetwork=yes` accounts for a further share. ^fact ^confidence[0.85] ^sandbox-shaped-failures>}
+
+{<A test that cannot run should skip with a reason. These do not: they fail, and a failure caused by a missing browser is byte-identical in the log to a regression the agent introduced. That is the worst possible failure mode for a gate whose only job is to tell those two apart. ^judgment ^confidence[0.85] ^skips-not-failures>}
+
+### 2.5 The health check is itself unreliable
+
+{<`soverain-build-doctor` returns 4 FAIL among 50 checks. Three of the four are defects in the doctor, not conditions on the host. ^fact ^confidence[0.9] ^doctor-cries-wolf>}
+
+{<`bounded full-access launcher policy is absent` — false. The doctor runs `grep -Fq 'approval_policy="never"'` against a C source file, where the string is necessarily written `approval_policy=\"never\"`. The policy is present at `bootstrap/linux/src/codex-launcher.c:115` and the bypass flag at `:120`. The check can never pass as written. ^fact ^confidence[0.9] ^false-fail-launcher>}
+
+{<`latest host audit has blockers` — false. The doctor reads `/var/lib/soverain-build/host-audit.json`, last written 2026-08-20, carrying the stale blocker `codex login status did not confirm ChatGPT account authentication`. The auditor writes `/var/lib/soverain-host-audit/host-audit.json`, dated 2026-09-03T03:07:25Z, `"passed": true`, `"blockers": []`, three benign warnings. Two paths; the doctor reads the dead one. ^fact ^confidence[0.9] ^false-fail-audit>}
+
+{<`installed control-plane file digest mismatch` — degenerate. Exactly one file in the manifest fails: `/var/lib/soverain-build/codex-home/config.toml`, which Codex rewrites on every run. An agent-mutable runtime file was placed in an integrity manifest, so the check is guaranteed to fail forever and tells you nothing when it does. ^fact ^confidence[0.9] ^false-fail-digest>}
+
+{<`authority is stale` — true, and the one that matters. `/srv/soverain2` is at `dddd523`; `origin/main` answers `99d6e58`; the local tree is twenty-nine commits ahead of the box. Nothing on the box pulls. Every job since 2026-09-02 has been judging work against a three-day-old authority. ^fact ^confidence[0.95] ^authority-stale>}
+
+{<Three false alarms in four is the real damage. A health check that is wrong three times out of four teaches its reader to skip the output, and the one true finding — a stale authority — is exactly the one that gets skipped with it. ^judgment ^confidence[0.85] ^the-cost-of-crying-wolf>}
+
+### 2.6 What the record says versus what the box does
+
+{<`dev_status.rn:391` reads "**the box is LIVE**" and lists as remaining "R1 ceremony + console snapshots". Reachable and authenticated it certainly is. But "live" there is being read as "working", and no artifact on this host has ever passed its own gate. The same entry pins the blocker as the `0700` build-root permission in `host-audit.sh`; that fix has landed — `/var/lib/soverain-build` is `drwx--x--- root:soverain-agent`, i.e. `0710` — and it is no longer what stops the box. The status line is describing a world three weeks gone. ^judgment ^confidence[0.85] ^status-drift>}
+
+### 2.7 Hygiene
+
+{<`PasswordAuthentication yes` on a public-IP host where `sov-steward` holds `/bin/bash`. Root is `prohibit-password`, so the immediate exposure is bounded, but this should be off. There is no nftables ruleset at all; only `22/tcp` and three mosh UDP ports are listening, so the blast radius is small — but nothing enforces that, it is merely true today. ^fact ^confidence[0.9] ^ssh-and-firewall>}
+
+{<A reboot has been pending since 2026-09-05 with five packages upgradable; unattended-upgrades is enabled and staging kernel work nothing is taking. Three orphan `mosh-server` processes have been running 52 days, holding UDP 60002/60003/60005. Journals are 1.2 GB. Reclaimable disk: ~14 GB of July steward scratch, 1.8 GB of dead candidate worktrees, 429 MB of consumer-sources, 287 MB of duplicate probe tree, 25 MB of an Aug-20 publish tree still written in the pre-renown `.md` era — roughly 17 of the 40 GB in use. ^fact ^confidence[0.9] ^hygiene>}
+
+## 3 — What needs to exist
+
+The first two change the outcome; everything after is scaffolding around them.
+
+{<**A baseline the gate compares against.** Run the same suite, in the same sandbox, at the candidate's `candidateBaselineCommit`, and record it. The verdict then becomes two questions a machine can answer: does any test that passed at baseline fail now, and do the job's own named tests pass. Until this exists the box has no way to say yes to anything, and the twenty-seven `"passed": false` records are not evidence about twenty-seven pieces of work. ^recommendation ^priority[1] ^confidence[0.9] ^baseline-comparison>}
+
+{<**A verification budget the hardware can hold.** Add `MemoryAccounting=yes`, `MemoryHigh=4G`, `MemoryMax=5.5G` to `soverain-build-verify@.service` so the unit fails loudly and locally instead of taking the host down, and shard the suite by directory into sequential runs. That is the cheap fix and it is worth doing today. The honest fix is more machine: one suite pass takes ten minutes of wall clock on 2 vCPU, and a gate that costs ten minutes per attempt will never be run often enough to be trusted. ^recommendation ^priority[1] ^confidence[0.85] ^memory-budget>}
+
+{<**A conformance profile for the sandbox.** Every test that needs a browser, a network or a spawned toolchain binary must either be given what it needs — a vendored Chromium, an explicit PATH the children inherit — or skip with a stated reason under the sandbox's constraints. A skip is information; a failure that means "this box lacks Chromium" is noise wearing a regression's clothes. ^recommendation ^priority[2] ^confidence[0.85] ^conformance-profile>}
+
+{<**A doctor worth reading.** Match the launcher policy against the compiled binary's `strings` rather than escaped C source; read the audit path the auditor actually writes; drop agent-mutable runtime files from the integrity manifest. Three edits, under an hour, and they restore the only instrument on the box that reports its own health. ^recommendation ^priority[2] ^confidence[0.9] ^fix-the-doctor>}
+
+{<**An authority refresher.** A `soverain-authority-sync.timer` doing `git fetch && git merge --ff-only origin/main` against `/srv/soverain2`, gated on the doctor's own clean-tree precondition, and refusing to start a job when the authority is behind. Twenty-nine commits of drift accumulated silently because nothing was watching. ^recommendation ^priority[2] ^confidence[0.9] ^authority-sync>}
+
+{<**A queue with a heartbeat, and a retry policy that can tell an infrastructure failure from a verdict.** The only scheduler is a hand-run drainer that last ran on 2026-08-20 and gave up on everything. An OOM kill and a red suite currently produce the same `"passed": false`; the first should retry with a smaller shard, the second should never retry. And there is no way to learn from this Mac that the box is idle — a status file the Mac polls over ssh would have surfaced four days of silence on the first morning. ^recommendation ^priority[2] ^confidence[0.85] ^queue-and-heartbeat>}
+
+{<**The loop's first real run, or its honest retirement.** `checkpoint-push.sh`, `poll-for-review.sh` and `fable-review.sh` implement a complete two-party protocol that has executed zero times. Either create `telemetry/`, push checkpoint 0001 from the box and answer it from this Mac — which is a single afternoon and would prove the whole design — or mark `plans/hetzner-sol-autonomous-loop.rn` designed-not-adopted. Deployable artifacts that have never been deployed decay into fiction, and the plan's own status header has been telling the truth about that the entire time. ^recommendation ^priority[1] ^confidence[0.85] ^run-the-loop-or-retire-it>}
+
+{<**A review venue on the box, or the acceptance that there is none.** ADR-0043's two-venue model puts engineers under the wall and owners above it, but the box hosts Codex alone: `/srv/fleet/venues` is empty and no Claude runs there. Every review still happens by hand on this Mac, at whatever hour Sarthak is awake. The verifier can be made perfect and the loop still will not close, because the half of the handshake that answers has no scheduled home. This is the largest missing piece and the one no amount of fixing the gate addresses. ^recommendation ^priority[1] ^confidence[0.8] ^no-review-venue ^the-largest-gap>}
+
+{<**A retention policy in `finalize-run`.** Archive each job's diff and logs, then drop the candidate worktree past a threshold. Twenty-seven candidates at roughly 65 MB each is 1.8 GB accrued in three weeks with nothing pruning it. ^recommendation ^priority[3] ^confidence[0.85] ^retention>}
+
+{<**Host hygiene, fifteen minutes.** `PasswordAuthentication no`; an nft ruleset admitting 22 and the mosh range from known sources; take the pending reboot; `journalctl --vacuum-size=200M`; kill the three 52-day-old mosh servers; reclaim the July steward scratch. ^recommendation ^priority[3] ^confidence[0.9] ^hygiene-fixes>}
+
+## 4 — What this review does not know
+
+{<Whether the 136-test baseline redness is genuine TDD red — specs written ahead of implementation, which this repository does deliberately — or breakage. Distinguishing them needs the baseline run recommended above, which is precisely the thing that does not exist. This review asserts only that the gate cannot tell, not that the tests are wrong. ^limit ^confidence[0.9] ^unknown-baseline-cause>}
+
+{<What the four Rust crates under `/srv/wall/native` actually do or whether they pass their own tests. They are outside git, outside the build harness, and were not run this session. The Harkness receipts recorded elsewhere as green were not re-derived here. ^limit ^confidence[0.9] ^wall-not-exercised>}
+
+{<Whether the eleven W1 jobs failed before verification or were abandoned. They have `agent-result.json` and no `result.json`, which is consistent with both a crashed orchestrator and a deliberate stop, and the journal for 2026-08-20 has rotated past the point of deciding. ^limit ^confidence[0.8] ^w1-unresolved>}

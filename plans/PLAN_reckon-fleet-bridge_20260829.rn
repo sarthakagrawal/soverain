@@ -1,0 +1,170 @@
+# PLAN — the fleet in reckon: merged work as evidence, waiting work as a decision
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-08-29 (Opus 5 orchestrator under ADR-0044 model policy v7)
+revised: v2 — REPLANNED after a Fable review returned REPLAN on v1, and after
+  two owner rulings mid-review (the definition pane follows the cursor; a
+  sub-task is a rag modifying a task's rag). v1's two central mechanisms — a
+  token-membership lint and `^parent(<id>)` child records — are both withdrawn,
+  the first as uncomputable and the second as a worse model than the language
+  already provides
+subject: wiring scripts/fleet-status.ts into reckon so finished work closes
+  things in line, waiting work arrives as a DECISION whose sub-tasks are rags,
+  every headline is a 25-word question whose assumptions are hoverable, and
+  answering dispatches a headless Sonnet 5 orchestrator
+governs: products/reckon and fleet/, nothing else
+^plan ^reckon ^fleet-bridge ^replan>}
+
+## 0 — What is actually there, and what v1 got wrong about it
+
+{<Verified, not assumed: reckon's sibling plan is not merely planned — Phases A
+and B are MERGED on the `reckon` branch and Phase C is in flight; reckon itself
+is NOT on main, gated on ADR-0046 which is still Proposed; and that ADR rules
+that reckon declares NO public API, consumed by running it and nothing else.
+Any seam this plan designs is therefore an ADR-0046 successor argued from a
+real caller, not a TypeScript import. ^evidence ^gates>}
+
+{<The two misses that made v1 replan-grade. First, reckon ALREADY HAS A
+DECISION KIND whose fields are `soverain/design-question@1` verbatim —
+question, options, recommendation, answer, with a ruling grammar and `/rule`.
+v1 described that record in §2 and §4 and invented it twice without noticing it
+existed. Second, `kindMarks` treats EVERY `^word` in a title as a KIND: v1's
+"reuse the caret machinery unchanged" would have minted kinds from marked
+assumption words, dropped the user into assign-mode, and — once any such word
+had a brief — FIRED LLM RUNNERS on opening a fleet task. The rendering
+machinery is reusable; the record semantics are not. ^evidence ^v1-defects>}
+
+## 1 — The headline rule, corrected: a curated vocabulary, not a token dump
+
+{<v1 claimed a headline is deterministically checkable by marking every token
+absent from three sources. MEASURED, that rule marks precisely the wrong words:
+README plus the prompt corpus hold 2,126 unique words, and the terms this
+request most wants defined are already among them — `review` 11 occurrences,
+`merge` 6, `anchor` 4, `candidate` 1, `sol` 1 — while `rung` and `tier`, which
+a reader would not need defined, appear 0 times and would be forced to carry a
+mark. One occurrence in any sense exempts a word forever, and sense is
+invisible to token membership. The corpus also grows by standing instruction,
+so the check is not reproducible across days. The rule is withdrawn.
+^evidence ^withdrawn ^why>}
+
+{<What is deterministic, and all that is: the headline is a question; it is 25
+words or fewer under a written-down tokenizer; every marked word resolves to a
+defining sequence; and every content word outside a VERSIONED, HAND-CURATED
+vocabulary document — each entry citing where in the three sources its sense
+lives — carries a mark. The checkable artifact is that document pinned at a
+Writ version, never 120KB of prose. ^decision ^lint ^curated-vocabulary>}
+
+{<Stated plainly rather than dressed as machinery: WHICH sense a word carries,
+and whether the question is genuinely answerable from the three sources, are
+model judgments made at generation time. The definition pane is the human
+check on both. A plan that called this deterministic would be claiming a
+guarantee the mechanism cannot give. ^constraint ^honesty>}
+
+## 2 — Marking assumptions without firing the assignment system
+
+{<Assumption marks reuse the caret's RENDERING — positional offsets and
+injected emphasis, so `format.ts` stays pure — and none of its record
+semantics. The headline lives in the decision record's `question:` field, from
+which kinds are never derived, and marks serialize as `^assumes(word)`
+meta-rags that `kindsOf`, assign-mode and dispatch all ignore. A test asserts
+the shape of the failure v1 would have shipped: a bridge-minted headline enters
+no assign-mode and fires no runner. ^decision ^one-sigil-one-meaning
+^no-misfire>}
+
+## 3 — Sub-tasks are rags, per the owner's ruling
+
+{<The owner's model, adopted whole: every task is already a rag — one word or
+hyphenated words — so a sub-task is A RAG MODIFYING THAT RAG, and renown's
+structure supplies the rest for free. Several rags at the same tier are
+sub-tasks whose order does not matter; a project with a required order is a
+SEQUENCE CONTAINING SEQUENCES, ordered by containment; and because rags carry
+their own rags, nesting needs nothing new. ^decision ^subtasks-are-rags
+^owner-ruling>}
+
+{<This is strictly better than v1's `^parent(<id>)` child records and replaces
+them entirely. It uses the meta-tree reckon ALREADY reads — `metaTree(...)`
+serves `rungs` and `project` today — so ordering, sibling independence and
+nesting are expressed in the language the store is written in rather than in a
+foreign-key convention bolted beside it. It also dissolves v1's round-trip
+defect, where `^parent(id)` would have been read back as a bare tag and the id
+silently lost on the next save. ^decision ^reuses-existing ^defect-dissolved>}
+
+{<Rungs remain a LADDER and are not touched: how far one task has come, 0 to 1,
+never flowing upward. Sub-tasks are things; rungs are distance. Agent-proposed
+work still defaults to rungs wherever they are definable, because a phase
+boundary is where a human wants to look. ^constraint ^rungs-are-not-subtasks>}
+
+## 4 — The fleet task is a decision task
+
+{<A `candidate X AWAITING-REVIEW` fact mints a DECISION — reckon's existing
+kind — whose `question:` is the 25-word headline, whose `options:` are the
+numbered choices, and whose sub-tasks are the rags of §3. Nothing new is built
+for the interaction the request describes; it already exists and v1 failed to
+look. ^decision ^reuse-the-decision-kind>}
+
+{<One designed change, and it must be designed rather than inherited: today
+ruling a decision sets completion to 1. Here, ANSWERING DISPATCHES and does not
+close — merge evidence closes, per the owner's own definition that completed
+means merge done. Child-fraction is a read-time display derivation only, never
+written to the record, following the codebase's own `^readiness-is-derived`
+precedent; otherwise a derived value drifts from what `renown query` reads.
+^decision ^three-authorities-reconciled>}
+
+## 5 — The definition pane follows the cursor
+
+{<Owner ruling: a pane that follows the cursor, not hover — this is a
+keystroke REPL with no mouse tracking, and a design assuming a pointer would
+not have run. As the cursor moves over a marked word the pane shows THE
+SEQUENCE THAT DEFINES ITS RAG, rendered as an ordinary definition. The pane
+reads the same `vocabulary.rn` entry the agent is held to, so the human's
+definition and the agent's are one artifact and cannot drift. ^decision
+^definition-pane ^one-definition>}
+
+## 6 — What the digest must emit before any of this works
+
+{<`scripts/fleet-status.ts` emits a COUNT — `AWAITING-REVIEW 3 files` — and
+file names never cross the wire. The owner's own example asks to see WHAT is
+awaiting review, so the digest gains per-candidate file lines. Noted because it
+is not free: the fact block changes shape, so the append-on-change dedupe key
+rolls once. ^constraint ^digest-gap>}
+
+{<Every line shape the digest emits is classified in one table — which mints,
+which closes, which is never a row — with a stated join key across the three
+namespaces (branch names, candidate names, task slugs), mint-if-absent identity
+so a recurring fact does not duplicate a task on day two, and an answer for
+each transition: a dirty count that changes, a candidate that vanishes without
+a merge, and an unreachable box. Without the join key this is a feed, not a
+bridge. ^constraint ^fact-table>}
+
+## 7 — The seam, under ADR-0046
+
+{<The orchestrator never writes `tasks/*.rn` and never imports reckon: it runs
+the BIN with a `--json` contract, which is the only consumption ADR-0046
+blesses, and P5's ADR is that ADR's successor argued from this first real
+caller. Protection is read-side as well as write-side — refuse on an unexpected
+`schema:` before writing, not only after — and a staleness guard, because a
+headless writer and a live REPL share one store: refuse the write when the
+record's Writ version moved since read. ^decision ^bin-not-api ^staleness>}
+
+## 8 — Phases
+
+```
+P1  digest gains file lines; the fact->obligation table; mint decisions
+P2  the curated vocabulary document + the four deterministic checks
+P3  sub-task rags over the meta-tree; read-time child derivation
+P4  the definition pane; numbered options; citable free response
+P5  the Sonnet orchestrator, the bin seam, its ADR, the journal
+```
+
+{<P1-P2 land on the `reckon` branch, not main — reckon is gated on ADR-0046 and
+saying otherwise would promise a delivery that cannot happen. ^scope ^gate>}
+
+## 9 — Risks
+
+{<The named risk of v1 — a generator that marks nothing — survives in a
+different form: a curated vocabulary that is never curated. Its answer is that
+the vocabulary is versioned and its entries cite their source, so an unmaintained
+one is visibly stale rather than silently permissive. The second risk is that
+answering-does-not-close (§4) surprises someone used to `/rule` closing a
+decision; it is a designed divergence and belongs in the ADR. ^risk>}

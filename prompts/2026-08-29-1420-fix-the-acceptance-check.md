@@ -1,0 +1,1 @@
+fix this: It does grep -qi accepted over the whole ADR file, so ADR-0046 would have satisfied it while still marked Proposed — its Context contains the phrase "an accepted ADR reference". I didn't rely on that (the Status genuinely says Accepted now), but the check is weaker than it looks, and adrStatusIsProposed is already the right tool to fix it with.

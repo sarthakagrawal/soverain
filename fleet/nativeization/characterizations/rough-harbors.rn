@@ -1,0 +1,196 @@
+#!renown/1.1
+# Rough Harbors nativeization characterization
+
+{<record: consumer-characterization
+consumerId: rough-harbors
+outcomeId: rough-harbors.reknown-base-app
+censusPriority: 9
+characterizationResult: spec-only consumer; candidates and failing fixtures proposed, not filed
+evidenceRoot: /var/lib/soverain-build/consumer-sources/rough_harbors
+evidenceCommit: 064654ce70fbdaab3e98a2e3b98de1372d57e943
+^fleet-nativeization-characterization>}
+
+## Replica and evidence inventory
+
+The read-only evidence repository contains design prose only. It has no package manifest, product source tree, test suite, deployment, or executable Harkness, Renown, Writ, Memore, Sprint, or consumer-local replica. Its history contains one root commit, `064654ce70fbdaab3e98a2e3b98de1372d57e943` (`Initialize Rough Harbors`, 2026-07-22). At characterization time its working tree had one pre-existing modification, `README.md` (six changed lines relative to that commit); this report treats the observed working-tree documents as evidence and does not treat the modification as an implementation.
+
+- `/var/lib/soverain-build/consumer-sources/rough_harbors/README.md` is the concise product proposal. It defines Correspondence, explicit Ship's Log creation/save behavior, Memore `position` and `remarks`, Harbor/Eight/Ship semantics, payments, controlled Matrix interoperability, and the Ocean.
+- `/var/lib/soverain-build/consumer-sources/rough_harbors/README-AI.md` is the detailed product/system design. Sections 9.1 through 9.4 separate Harkness, Renown, Writ, and Memore responsibilities; section 13 defines authorization-filtered search; sections 18 and 19 define release scope and sequencing; section 20 supplies the acceptance prose.
+- `/var/lib/soverain-build/consumer-sources/rough_harbors/MATRIX-BACKEND-AND-BUILD-PLAN-AI.md` is a feasibility and build plan. It explicitly says the repository is design-only, assigns Matrix live communication, Harkness enforcement, Renown compilation, Writ provenance, Memore Ship's Log, projection, and compatibility responsibilities, and records unresolved saved-message semantics.
+- `/var/lib/soverain-build/consumer-sources/rough_harbors/plan.md` is a proposed Phase 0-1 prototype plan. It sketches future contracts and denial, E2EE, recovery, failure, and upgrade evidence, but it supplies no fixtures or executable acceptance command.
+- The authority-side census record at `fleet/nativeization/nativeization-census.rnd.parts/renown-1-1-record-consumer--4c07de63.rn` is therefore honest in carrying `acceptanceCommands: none` and `requiredCandidates: none`; it is registry evidence, not a consumer replica.
+
+All `sourcePaths` below are repository-relative paths under the evidence root. Every suggested command names a deliberately absent future fixture: it is the concrete first failing fixture to create in the consumer repository, not a claim that the current design-only repository can execute it.
+
+## Proposed candidates
+
+### 1. Renown base authoring and rendering (top candidate)
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.renown-base-app
+owner: renown
+disposition: native-soverain-capability
+sourcePaths: README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md
+suggestedAcceptanceCommand: bun test test/nativeization/renown-base-app.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/renown-base-app.test.ts` should feed golden and hostile authored messages through only public Renown exports resolved from `SOVERAIN2_ROOT`. It should require deterministic validation and compilation to retained Renown source, compiler version, source hash, Markdown, plain-text fallback, and sanitized HTML; unsafe raw HTML, links, media, and mentions must be rejected or sanitized. The same fixtures must prove that compilation grants no capability, that Managed content can be server-validated, and that Sealed content can be compiled on an authorized client without disclosing plaintext to a server. The fixture fails until the canonical public boundary supplies the complete pipeline; a consumer-local parser, compiler, schema, or deep import is not an acceptable pass.
+
+### 2. Harkness authorization boundary
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.harkness-authorization
+owner: harkness
+disposition: native-soverain-capability
+sourcePaths: README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md | plan.md
+suggestedAcceptanceCommand: bun test test/nativeization/harkness-authorization.test.ts test/acceptance/authorization.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/harkness-authorization.test.ts` should drive a table of public and private principals, roles, entitlements, privacy modes, Harbor/Ocean scopes, actions, and service identities through public Harkness decisions at the gateway boundary. It must return deterministic allow/deny decisions with stable reason codes, deny incomplete or stale context, prevent ordinary Matrix credentials and billing/search/Writ workers from widening authority, and prove revocation and expiry at use time. Direct Matrix calls must exercise the same denial boundary. The fixture fails until native policy and enforcement interfaces exist; UI checks, Matrix room membership alone, or a consumer-local Harkness authority are prohibited substitutes.
+
+### 3. Writ encrypted event provenance
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.writ-event-provenance
+owner: writ
+disposition: native-soverain-capability
+sourcePaths: README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md
+suggestedAcceptanceCommand: bun test test/nativeization/writ-event-provenance.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/writ-event-provenance.test.ts` should replay accepted Matrix events, duplicates, reordered deliveries, redactions, erasures, and worker outages against public Writ projection exports. It must produce one encrypted envelope and deterministic manifest per canonical event, retain relation and policy provenance without permanent plaintext, destroy the per-event content key on approved erasure, expose lag, rebuild idempotently, and never block live messaging. Sealed bodies must remain ciphertext. The fixture fails until canonical Writ provides the generic identity, envelope, verification, and erasure operations; direct Git plumbing or a product-local Writ format is prohibited.
+
+### 4. Memore Ship's Log Spectacles
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.memore-ships-log
+owner: memore
+disposition: native-soverain-capability
+sourcePaths: README.md | README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md | plan.md
+suggestedAcceptanceCommand: bun test test/nativeization/memore-ships-log.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/memore-ships-log.test.ts` should prove that only explicit `CreateShipLog` and `SaveMessage` commands create a private Memore Spectacle, that retrying either command is idempotent, and that no ordinary message, projector, model, or background worker creates one. Golden fixtures must preserve exactly the user-authored `position` and free-form `remarks`, optional immutable canonical source provenance and saved content, owner-only visibility, encrypted synchronization, global Cabin display, and the originating Harbor projection. Ocean or external sources remain global-only. The saved-message constructor ambiguity recorded by the evidence must be frozen by the fixture before filing; a consumer-local copy of Memore types is prohibited.
+
+### 5. Authorization-filtered per-user search
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.per-user-search
+owner: writ
+disposition: consumer-domain
+sourcePaths: README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md
+suggestedAcceptanceCommand: bun test test/nativeization/per-user-search.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/per-user-search.test.ts` should index controlled Managed events, local Sealed events, private Ship's Log objects, redacted records, blocked senders, expired entitlements, and stale projections across Room, Harbor, Ocean, Cabin, and Ecosystem tiers. Queries may return only candidate identifiers; retrieval must reauthorize each result and merge labeled device-local Sealed results with server Managed results while exposing incomplete sync. Revocation between query and retrieval must suppress content. This stays Rough Harbors domain logic over native authorization and provenance primitives: Writ is not the visibility authority, and neither an index hit nor an old projection may grant access.
+
+### 6. Matrix communications boundary
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.matrix-boundary
+owner: fleet
+disposition: external-tool-protocol
+sourcePaths: README.md | README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md | plan.md
+suggestedAcceptanceCommand: bun test test/nativeization/matrix-boundary.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/matrix-boundary.test.ts` should run the pinned Matrix client/application-service protocol adapters with separate public and non-login-capable private transport principals, two devices, and an external account. It must prove E2EE send/recovery/revocation, that no private Matrix credential reaches browser storage, traffic, logs, or crashes, that ordinary tokens cannot discover or access Rough Harbors resources, and that external traffic can create only a persistently labeled and quarantined Letter request until explicit acceptance. Dependency outages, replay, credential rotation, and supported-version upgrade/rollback must fail closed. Matrix remains an external protocol, not a forked or vendored Soverain authority.
+
+### 7. Rough Harbors product domain
+
+{<record: proposed-nativeization-candidate
+candidateId: rough-harbors.product-domain
+owner: harkness
+disposition: consumer-domain
+sourcePaths: README.md | README-AI.md | MATRIX-BACKEND-AND-BUILD-PLAN-AI.md
+suggestedAcceptanceCommand: bun test test/nativeization/rough-harbors-domain.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: `test/nativeization/rough-harbors-domain.test.ts` should use property/state-machine fixtures for exactly-one immutable Harbor-or-Ocean Ship scope, role and Eight transitions, immutable Managed/Sealed mode, Correspondence mode persistence, external Letter labeling, and exact 10/20/70 ledger conservation with refund and rounding replay. It should inject native Renown, Harkness, Writ, and Memore ports and prove the domain behavior without defining canonical copies of their types. These Harbor, Ocean, Ship, Eight, Correspondence, payment, and presentation rules remain consumer-owned; only separately proven generic primitive behavior is eligible for deletion.
+
+## Proposed outcome refinement
+
+The census goal line should change because `Reknown`, `Mesmer atomization`, and `Written as per-user search` do not match the evidence's names or authority boundaries. In particular, README-AI.md makes Writ and search separate asynchronous projections and requires retrieval-time reauthorization. Do not edit the census during characterization; the exact proposed replacement is:
+
+`goal: Matrix remains the canonical live communications substrate; Renown is the canonical editable source and safe-rendering pipeline for authored text; Writ is the asynchronous encrypted provenance projection; Ship's Log creates private Memore Spectacles only through explicit per-user create/save actions; per-user search reauthorizes every result; acceptance per README-AI.md section 20.`
+
+When the census is later amended through its owning workflow, its `requiredCandidates` should include all seven candidates above. Native activation demands apply to the four `native-soverain-capability` candidates; the per-user search and product-domain candidates remain consumer-owned, and the Matrix candidate remains an external protocol boundary.
+
+## Capability-demand DRAFT
+
+Top candidate: `rough-harbors.renown-base-app`.
+
+status: draft-not-filed
+
+```text
+{<record: capability-demand
+schema: fleet/capability-demand@1
+demandId: rough-harbors.renown-base-app-demand
+outcomeId: rough-harbors.reknown-base-app
+candidateId: rough-harbors.renown-base-app
+consumerId: rough-harbors
+owner: renown
+nativeBoundary: public Renown validation, compilation, safe-rendering, source-identity, and compiler-identity exports
+failingFixture: test/nativeization/renown-base-app.test.ts
+prohibition: No consumer-local Renown parser, compiler, schema, canonical type replica, deep import, or compilation-derived authority
+acceptanceCommand: bun test test/nativeization/renown-base-app.test.ts
+^fleet-capability-demand>}
+```
+
+This is intentionally not fileable yet. The fixture does not exist, the candidate and refined outcome are not in the census, and `consumerOutcomeDigest` and `capabilityDemandDigest` are intentionally omitted; the filing controller must compute them only after the outcome and fixture are frozen.
+
+## README-AI.md section 20 acceptance mapping
+
+The current repository has no executable acceptance. The following five exact commands are the section-level commands the eventual census could carry after the named fixtures are authored; the candidate-specific commands above should also be carried so native boundaries cannot hide behind broad product suites.
+
+{<acceptanceId: RH20-CORRECTNESS
+acceptanceCommand: bun test test/acceptance/correctness.test.ts
+mapsSection: README-AI.md section 20 Correctness
+^fleet-nativeization-characterization>}
+
+- Every event resolves to one canonical room/scope, and every Ship to one immutable Harbor-or-Ocean scope: assert canonical identity plus rejection of a second parent.
+- Duplicate Matrix/application-service delivery, search/Writ replay, and Ship's Log command retry create no duplicates: assert stable identifiers and one stored result after repeated and reordered inputs.
+- Platform, stewardship, and participating-member allocations, refunds, and rounding equal the ledger base: use property fixtures over boundary values and replay.
+- Privacy mode cannot change in place: exhaust the state machine and require replacement/rotation rather than mutation.
+
+{<acceptanceId: RH20-AUTHORIZATION
+acceptanceCommand: bun test test/acceptance/authorization.test.ts
+mapsSection: README-AI.md section 20 Authorization
+^fleet-nativeization-characterization>}
+
+- Patron/member/Harbor/Ocean combinations: table-test direct Matrix join attempts, patrons against member-only Ships, members against patrons-only Ships, and Harbor membership against explicitly joined Ocean Ships.
+- Ordinary Matrix tokens: denial-test discover, sync, join, read, and send endpoints for every Rough Harbors Harbor and Ship.
+- Expiry: advance the documented grace clock and require denial for all future access.
+- Search, Correspondence, and Writ: query stale/unauthorized projections, then require retrieval-time denial; require every Ship's Log object to be owner-only.
+- Billing credentials: enumerate administrative interfaces and prove they cannot retrieve message bodies.
+
+{<acceptanceId: RH20-PRIVACY
+acceptanceCommand: bun test test/acceptance/privacy.test.ts
+mapsSection: README-AI.md section 20 Privacy
+^fleet-nativeization-characterization>}
+
+- Sealed bodies and explicit private saves: scan server logs, queues, search, and Writ projections for plaintext and require a separately encrypted private save.
+- Private notes: synchronize only ciphertext outside authorized devices and reject server-side plaintext recovery.
+- Eight rotation: require a new room and fresh encryption sessions, with no old-history leakage.
+- Erasure: remove plaintext projections, destroy the Writ content key, and prove retained ciphertext is no longer decryptable.
+
+{<acceptanceId: RH20-RESILIENCE
+acceptanceCommand: bun test test/acceptance/resilience.test.ts
+mapsSection: README-AI.md section 20 Resilience
+^fleet-nativeization-characterization>}
+
+- Writ, Ship's Log, and search outages: fault each independently while messaging continues, then assert measured and visible projection lag.
+- Payment and role reconciliation: replay and reorder inputs and require one converged result.
+- Partial Ship creation: inject a failure at every transaction boundary and require convergence or roll-forward without a discoverable unauthorized room.
+
+{<acceptanceId: RH20-USABILITY
+acceptanceCommand: bun test test/acceptance/usability.test.ts
+mapsSection: README-AI.md section 20 Usability
+^fleet-nativeization-characterization>}
+
+- Managed/Sealed and directory/join distinctions: browser-test that both distinctions are visible before send, payment, discovery, or join actions.
+- Harbor/Ocean distinction: require every cross-Harbor group conversation to appear only in Ocean navigation and never under multiple Harbors.
+- Eight pause/leave: require completion without public explanation or disclosure.
+- Contact requests: require no read receipt before acceptance.
+- Correspondence: require mutual exclusion of Letters and Messages and persistence of the last selected mode.
+- External Matrix: require persistent labeling and Letters-only placement before and after acceptance; disabling requests must block new outside conversations and the client must expose no configurable general Matrix inbox.

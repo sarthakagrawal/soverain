@@ -1,0 +1,66 @@
+# Hue — a door with nothing behind it but Renown
+
+READMEv2's Hue section ships an OSS library called Memore, with its own
+types (`narrative`, `recall`, `spectacle`) and a package import in every
+code sample — `import { narrative, recall } from "memore"` and similar.
+{<None of that is runnable on `main` today: there is no `packages/memore`
+directory anywhere in this repository. ^fact>} This is the one door of the
+six where the honest answer to "does the primitive stand alone" is "there
+is no primitive here to stand." {<A door that faked a memore import to
+make its block look like the other five would be lying about the one thing
+this Track exists to check. ^judgment ^confidence[0.95]>}
+
+What does exist, and what this door actually runs, is a ruling READMEv2
+states about the *shape* of a memoir rather than about any package. Its
+exact words: {<"Memore "memoir" objects are implemented as renown files;
+the underlying memory or memories are treated as a single sequence, the
+"mem" or list of "mems", and the first order modifying rags or sequences
+constititute the moir." ^quote(readme-two) ^verbatim>} — typo in
+"constititute" and all, unedited. A ruling about file shape can be checked
+without the library that was supposed to ship it, using the one primitive
+that is guaranteed to be there: Renown itself.
+
+```ts
+import { parseDocument, markdownProfile, writtenTags } from "REPO/packages/renown-core/src/index.ts";
+
+// there is no memore package on main; READMEv2 rules that a memoir object IS
+// a renown file, so the memoir is written by hand, in renown, and read back
+// with renown-core alone — no memore import exists to do it for you.
+const documentId = "door-hue-memoir.rn" as never;
+const memoir = [
+  "{<bun test — 41 passed, 2 failed: parser/unicode.test.ts ^mem>}",
+  "{<^moir[0.7] a test that fails on unicode and passes on ascii is a lexer bug until proven otherwise>}",
+].join("\n");
+
+const parsed = parseDocument(memoir, { documentId, profile: markdownProfile });
+if (!parsed.ok) throw new Error("door-hue: parse failed");
+
+const found: string[] = [];
+for (const [id, record] of parsed.graph.sequences) {
+  if (record.virtualKind !== null || parsed.graph.ragIds.has(id)) continue;
+  for (const tag of writtenTags(parsed.graph, id)) {
+    if (tag.name === "mem" || tag.name === "moir") found.push(`${tag.name}: ${record.sequence[1]}`);
+  }
+}
+
+console.log(found.join("\n"));
+if (found.length !== 2) throw new Error("door-hue: expected one mem and one moir");
+```
+
+{<The mem is the memory sequence itself, carrying `^mem`; the moir is the
+nested sequence carrying `^moir` with a confidence modifier — "the first
+order modifying rags or sequences," in READMEv2's own words, quoted above.
+Reading them back is nothing but `parseDocument` plus `writtenTags`, the
+same two calls the Renown door in this directory uses. There is no
+memoir-specific reader anywhere in this repository; this door's script IS
+the reader, in twenty-four lines. ^fact>}
+
+## Does it stand alone
+
+{<No, not as a library, because there is nothing on `main` to import: no
+`packages/memore`, no `narrative()`, no `recall()`, no `spectacle()`. What
+stands alone is the convention — memoir-as-renown-file — and it stands
+alone only because Renown does. Calling that "Hue running as an individual
+system" would overstate what this door shows; the honest claim is narrower:
+the one ruling READMEv2 makes about Hue's file format is checkable today,
+with tools that belong to a different primitive. ^judgment ^confidence[0.9]>}

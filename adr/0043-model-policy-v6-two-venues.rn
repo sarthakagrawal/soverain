@@ -1,0 +1,101 @@
+# ADR-0043: Model policy v6 — two venues, one gate
+
+## Status
+
+Accepted (user directive 2026-08-28, chat rulings quoted verbatim below; implemented
+by `plans/PLAN_fleet-under-the-wall_20260828.rn`). Amends ADR-0038; supersedes the
+staffing halves of ADR-0029 and PLAN v2 §8; leaves ADR-0033's seam intact.
+
+## Context
+
+{<The policy lineage to date: v3 (ADR-0029) had sol specify and Fable build, with
+Sonnet retired; v4 (ADR-0032, amended by ADR-0033) scoped Fable to two builds with
+sol engineering the Linux-native waves on the box and Fable reviewing here; v5
+(ADR-0038) gave Fable the approval seat over every merge and gave orchestration to
+Opus. Since then the wall's primitive was proven on soverain-hetzner (runbook §5
+steps 1–6 receipted, both native suites green on the real kernel), the
+migration-parity-receipt schema landed (50e7809), and the program is ready to staff
+a product fleet on the box. ^evidence ^lineage>}
+
+The ruling this ADR records, verbatim (Sarthak, 2026-08-28, chat):
+
+{<"can this be run so that fable accesses the soverain hetzner box through ssh and
+spawns sol 5.6 max agents using the enforced harkness landlock system and creates 5.6
+sol max agents with harkness scopes, and where every such agent's definition is saved,
+the files they work on are saved, and the rate of success that work being merged is
+saved? I want an extremely accessible/queryable database to track the effectiveness of
+harkness scopes and agents. Have the 5.6 sol max agents call terra agents for the
+engineering work, instead of opus 5 agents calling sonnet agents." ^verbatim>}
+
+{<"and then, for the soverain2 stack engineering, still have fable orchestrate taht as
+well, creating Opus 5 agents for individual projects that then run a test driven
+development process for sonnet 5 agents as I had described" ^verbatim>}
+
+{<"keep this context-isolated Fable subprocess still approves every merge" ^verbatim>}
+
+{<"also, I want to rewrite writ so that the entire system has effective version control
+for so many agents." ^verbatim>}
+
+{<"I should be able to have way more than 2 concurrent terra agents" ^verbatim>}
+
+## Decision
+
+**1 — Two venues, one gate.** {<The BOX venue (soverain-hetzner) runs the product
+fleet: sol-max owner agents (gpt-5.6-sol, max effort) calling terra engineer agents,
+every process launched through the proven Landlock pipeline (compileTemplate → harkd
+ground → launcher) under a per-agent harkness scope, memory-capped, with every run —
+agent definition, scope, files touched, exit, gate verdict, merged-or-not — recorded
+in the queryable agent-effectiveness ledger. The LOCAL venue (this Mac) runs
+soverain2 stack engineering: Opus 5 agents own individual workstreams and author the
+TDD red suites; Sonnet 5 agents implement. ^decision ^two-venues>}
+
+**2 — Fable orchestrates both venues AND holds the approval seat.** {<One Fable
+session orchestrates planning, dispatch, triage, and the merge act in both venues;
+a SEPARATE, context-isolated Fable subprocess approves every merge, in both venues,
+before it lands. Author-context and gate-context are never shared — ADR-0038's
+independence rule survives intact; its "Fable does not orchestrate and does not
+merge" sentence is superseded by this clause. The orchestrating Fable never approves
+its own work. ^decision ^orchestration ^gate>}
+
+**3 — Supersessions, named.** {<Superseded: ADR-0029's Sonnet retirement and its
+sol-writes-no-code confinement to specification (sol now OWNS box products and calls
+terra engineers under enforced scopes); PLAN v2 §8's "All implementation: gpt5.6 sol
+max on the soverain-hetzner machine" (staffing is now per-venue as in clause 1);
+ADR-0038 §2's orchestration sentence (clause 2). Standing: ADR-0033's seam — any
+Rust change in launcher/harkd is engineered by sol on the box and reviewed by Fable
+locally; the branch, not the machine, remains the seam. ADR-0032's acceptance-
+independence law and the ADR-0022/0024 governance surfaces are untouched.
+^decision ^supersedes>}
+
+**4 — Terra honesty.** {<The terra model id is UNVERIFIED in this program's records.
+The Track B driver pins the verified id in its own config after a one-prompt smoke
+run under the launcher; if the id does not exist, the fact is surfaced and no model
+is substituted silently. ^constraint ^terra>}
+
+**5 — Definition pins, verified this sitting.** {<`~/.claude/agents/`
+frontmatter was checked against v6 (the ADR-0038 lesson: the tier is pinned at the
+definition, not the call site): merge-gate-reviewer pins `model: fable, effort: max`
+— the approval seat, correct; project-planner / system-architect / tdd-developer pin
+`model: opus, effort: max` — the local-venue workstream owners, correct. No
+definition contradicts v6; no edit was needed. ^evidence ^pins>}
+
+## Consequences
+
+- {<The agent-effectiveness ledger (Track L of the implementing plan) becomes the
+  policy's measurement instrument: merge-success rate by agent, scope, product,
+  owner tier, and venue. The pre-registered owner-tier experiment (one product owned
+  by a local Opus agent instead of a box sol-max owner, same terra engineers) runs
+  only on Sarthak's opt-in from the desk, and the ledger scores it. ^decision
+  ^measurement>}
+- {<Concurrency is bounded by hardware, not policy: the box holds 10–15 concurrent
+  thin-client agents under the per-agent memory cap and the global heavy-command
+  semaphore; 2 cores bound throughput of local work, not agent count. The ledger's
+  queue-wait metric is the resize signal, and the resize decision is Sarthak's.
+  ^constraint ^capacity>}
+- The demand queue (`fleet/capability-demand@1`) stays the ONLY product→stack
+  interface; no box agent writes soverain2 stack code.
+- {<Fable capacity now carries orchestration of both venues plus the standing
+  gate claim of ADR-0038. If gate capacity is exhausted, the merge waits or the
+  substitution is recorded as a deviation, never taken silently — unchanged.
+  ^risk ^constraint>}
+- Reversal: user directive.

@@ -1,0 +1,409 @@
+Verdict: proceed-with-changes
+
+# Independent Fable review — the writ-native build contract
+
+{<record: design-review-verdict
+schema: soverain/design-review@1
+reviewer: independent Fable reviewer (did not author the subject), per ADR-0044 §2
+subject: plans/writ-native-build-contract_20260829.rn (authored 2026-08-29, Opus 5 orchestrator)
+inputs read in full: the subject; adr/0045-writ-micro-commits-over-git.rn AS AMENDED
+  2026-08-29 (read from main @ 0a524ae — the working tree is currently checked out at
+  998de0c on track-l/agent-ledger and the ADR file is absent from disk; the contract's
+  depends-on path resolves on main and the review used those bytes);
+  writ-git-native-review.rn F4–F8; vcs-design-logic-tests.rn Part I (A/B/C) and Part II
+  T17/T20; fleet/config/protected-surface.manifest.json and fleet/src/protected.ts's
+  actual glob matcher; writ-redesign-gate-review.rn at every cited line; README.md:385;
+  packages/harkness-core/src/ground.ts:166-168; packages/harkness-run/src/spawn.ts;
+  packages/writ-core/test/native/ (two suites already authored)
+verdict: proceed-with-changes — 7 blocking, 8 advisory
+date: 2026-08-29
+^verdict ^adr-0044 ^writ-native>}
+
+{<Scope discipline: this review grades the CONTRACT — its faithfulness to the amended
+ADR, its buildability, its §7 matrix, its placement, its silences, and its evidence.
+The ADR is under its own parallel gate and is not re-reviewed here; where the contract
+restates ADR sentences that cannot jointly hold, that is filed against the contract,
+because the contract is the document implementation begins from. ^scope>}
+
+---
+
+## Blocking findings
+
+### BC1 — the store's host repository and its object format cannot both be what the contract says
+
+{<Lands on: §1 (F8 closure, "The library is created with `--object-format=sha256`")
+against §2.3 ("ALL REFS AND OBJECTS LIVE IN THE COMMON GIT DIRECTORY — `git rev-parse
+--git-common-dir`") and the §7 rows for D10 ("every minted oid is 32 bytes") and §B.15
+("`git worktree remove` destroys no fact"). BLOCKING. ^finding ^blocking ^bc1>}
+
+{<What is wrong. The two sentences name one store and give it two incompatible
+identities. The common-git-dir law is the whole defense against B19/w2 (save history
+deleted with its worktree) and against the zero-awareness goal's O1 observer — it puts
+writ's refs and objects INSIDE the tracked repository. A git repository is mono-hash
+(catalog item A5), and the tracked repository this program will dogfood on is SHA-1:
+`git rev-parse --show-object-format` in this repository returns `sha1`, verified during
+this review. A SHA-256 micro-commit blob cannot live in a SHA-1 repository's object
+database; conversely, if the library is a separate SHA-256 repository, §2.3's
+common-dir sentence, the store-location test row, and B.3's "checkpoint commit — in a
+plain clone? YES" all silently change referent from the user's repository to a library
+nobody clones. The F8 text's own phrase "export re-mints objects in the TARGET
+repository's own format" treats the tracked repo as a target, i.e. a second repository
+— while §2.3 treats it as the store itself. The contract freezes both by first test and
+reconciles nothing; an implementer discovers the contradiction at `writ track` on any
+existing repository, which is every repository that matters. ^finding ^evidence>}
+
+{<Withdrawal sentence: add to §2.3 one of — "the library IS the tracked repository's
+common git directory and ADOPTS THAT REPOSITORY'S object format; decision 10's SHA-256
+choice governs libraries writ itself creates for roots that have no repository, and the
+D10/objects.test rows are scoped to state the oid width from the host's format" — or —
+"the library is a writ-created SHA-256 repository at <named location>, distinct from
+every repository it tracks; a tracked repository is an export target; §2.3's
+common-dir, the store-location row, and B.3's clone column are re-read against the
+LIBRARY's own directory" — and re-point every §7 row the choice touches. ^withdrawal>}
+
+### BC2 — the native, lock-free ref compare-and-swap does not exist; the no-lock-files law is unimplementable as stated
+
+{<Lands on: §2.3 ("WRIT TAKES NO LOCK FILES ANYWHERE … no mechanism" for the B15
+stale-lock defect; "git's own CAS with the expected old value; at most 8 attempts,
+exponential backoff"), §1 F8's read/write division ("refs … with the compare-and-swap
+discipline", `packed-refs` READ-only), §3 s5/k6/k8, and the §7 rows "§B.9 no lock
+files anywhere" and "§B.16 zero git subprocesses". BLOCKING. ^finding ^blocking ^bc2>}
+
+{<What is wrong, in three parts. (1) "Git's own CAS" on a files-backend ref IS a lock
+file: `<ref>.lock` created O_CREAT|O_EXCL, old value verified under the lock, rename
+into place. With subprocesses banned on the write path (the §B.16 row counts s5), writ
+must implement that protocol natively — and a writ process killed between O_EXCL and
+rename leaves a stale `.lock` that fails every later update, which is byte-for-byte the
+B15 defect (writ-redesign-gate-review.rn:83) the contract claims "has no mechanism".
+There is no portable lockless value-compare-and-swap on POSIX file content; blind
+write-temp-and-rename is atomic replacement, not CAS — two racers both succeed and one
+update is silently lost, which is B16's indistinguishable-loss disease. The 8-attempt
+exponential-backoff policy itself betrays the lock: retrying a CAS with the SAME
+expected value after a genuine value change can never succeed, so what the backoff is
+for is lock contention — a leg the contract's text says cannot exist. (2) Ref
+RETIREMENT (k8) is impossible under the declared read-only `packed-refs` support: the
+contract blesses the user's own `git gc`, `git gc` runs `pack-refs --all --prune`,
+which packs `refs/writ/*` and deletes the loose files; unlinking a loose pending ref
+then resurrects the packed value, so a sealed chain's pending ref never dies. Deleting
+a packed ref requires rewriting `packed-refs` under its own transient lock. (3) The §7
+row "the store creates no lock file on any write path (filesystem sweep)" will fail
+against the only sound implementation, forcing the implementer to choose between an
+unsound store and a red gate. ^finding ^mechanism>}
+
+{<Withdrawal sentence: replace the no-lock-files law with the implementable one —
+"ref updates use the transient O_EXCL `<ref>.lock` protocol git itself uses, natively;
+a lock is never persistent state: a lock whose holder is dead or older than <stated
+bound> is broken and the break recorded, so no crash leaves a store a human must
+hand-clean; lock contention retries with backoff, a value mismatch is reported
+`expected X, found Y` and never retried; `packed-refs` REWRITE under its transient
+lock is in scope for ref retirement and deletion" — and rewrite the §7 no-lock row to
+kill that law's guards: "no lock survives a crashed holder" (crash a holder, assert the
+next writer succeeds) rather than "no lock file exists". ^withdrawal>}
+
+### BC3 — the canonical form admits two encodings of one logical edit, and the already-authored suite pins a rule the contract does not state
+
+{<Lands on: §2.1's CANONICAL FORM, and the §7 rows for D2 invertibility ("d∘inv(d)
+canonicalizes to identity") and D3(c) groupoid closure ("δ⁻¹ ∘ δ canonicalizes to the
+identity delta"). BLOCKING. ^finding ^blocking ^bc3>}
+
+{<What is wrong. §2.1's stated rules — ascending offsets, non-overlap, no
+empty-AND-empty hunk, adjacent merge — do not eliminate a hunk whose removed and
+inserted byte strings are EQUAL. Such a hunk is producible by a real capture stream
+(an editor rewriting a line to itself) and is the mechanical result of composing d with
+inv(d): composing remove-"ab"-insert-"cd" with remove-"cd"-insert-"ab" yields
+remove-"ab"-insert-"ab", which under §2.1 as written is canonical and non-identity. So
+canon(compose(inv(d), d)) ≠ identity delta, and both named matrix rows are
+unsatisfiable by any implementation faithful to §2.1's text — or satisfiable only by an
+implementation that quietly does more than the normative text says. The proof that this
+gap is live already exists in the tree: the authored red suite
+(packages/writ-core/test/native/delta.test.ts:114, "canonicalize drops a hunk whose
+removed bytes equal its inserted bytes") pins exactly the missing rule — the first test
+froze an encoding the contract never wrote down, and the normative §2.1 and its pinning
+suite currently disagree. ^finding ^evidence>}
+
+{<Withdrawal sentence: add to §2.1's canonical form — "a hunk whose removed and
+inserted byte strings are byte-equal is deleted" — and state that the D2/D3(c) inverse
+laws hold up to this completed form; note beside e12 that a returned-to-prior-bytes
+FILE still mints its non-empty per-save deltas (e12 is two saves, not one no-op hunk),
+so no ADR row is contradicted by the rule. ^withdrawal>}
+
+### BC4 — the designated-parent law has no representation: §2.2 encodes exactly one predecessor and the contract never says where the others live
+
+{<Lands on: §2.2's wire encoding (one `oid predecessor`) against ADR-0045 decision 3's
+domain condition ("the stored delta at a merge node is against its FIRST predecessor in
+the node's own sorted predecessor list … the other predecessors are recorded for
+lineage without carrying a delta") and the §7 row "D3 designated-parent rule at
+multi-predecessor nodes". BLOCKING. ^finding ^blocking ^bc4>}
+
+{<What is wrong. The encoding admits no multi-predecessor node: there is no
+predecessor count, no second oid, and no auxiliary writing named as carrying "the
+other predecessors … recorded for lineage". If multi-predecessor nodes exist at the
+micro-commit level, the pinned encoding cannot express the law and schemaVersion 1 is
+wrong on day one. If they exist only at multi-parent CHECKPOINT commits (the reading
+§B.8's merge-commit row suggests), then the encoding is fine — but the contract states
+no per-path walk rule across a multi-parent checkpoint, and a chain based on a merge
+checkpoint takes deltas against the merge commit's own resolved tree, so what "the
+stored delta at a merge node is against the first predecessor" MEANS is undefined in
+contract terms. Either way the §7 row's named test cannot be written against anything
+§2 defines, so it cannot die when the law is deleted — a row that discharges nothing.
+^finding>}
+
+{<Withdrawal sentence: state which level multi-predecessor nodes exist at, and give the
+fact a home — either extend §2.2 with "u32 predecessorCount, oid*" (first entry the
+designated parent) or state "multi-predecessor nodes are multi-parent checkpoint
+commits only; a per-path history walk crossing one continues into the FIRST parent, the
+other parents are lineage-recorded by the checkpoint commit itself, and no micro-commit
+ever has more than one predecessor" — then re-point the D3 row at a test that
+constructs a multi-parent checkpoint and kills the walk rule. ^withdrawal>}
+
+### BC5 — writ-minted commit metadata is undefined, and §3's recovery law is false without a determinism rule for it
+
+{<Lands on: §3's RECOVERY law ("re-running the operation after a crash re-mints
+byte-identical objects"), s4 (anchor commit), k5 (checkpoint commit), §2.3's wrapper
+commits for desks/tracking, and §7's crash rows ("one case per step s1–s5 and k1–k8,
+each re-run to completion"). BLOCKING. ^finding ^blocking ^bc5>}
+
+{<What is wrong. A git commit's hashed content includes author, committer, and two
+timestamps. The contract pins export-commit metadata (from the checkpoint's auxiliary
+writings — correct, F8's second half) but says NOTHING about the metadata of the
+commits writ itself mints internally: anchor commits, checkpoint commits, and the
+desk/tracking wrapper commits. If any of them takes the wall clock or ambient user, a
+crashed save retried at s4 mints a DIFFERENT anchor commit id — "re-mints
+byte-identical objects" is then false, the crash suite §7 cites cannot pass honestly,
+and `refs/writ/chains/<checkpoint-oid>` keys on an oid that varies by retry instant.
+The ADR's own B.5 sentence — "Export commit metadata is the one place a timestamp
+legitimately enters an object" — already forbids a live clock in these commits, and the
+contract, whose job is the implementable enumeration, never says what enters instead.
+^finding>}
+
+{<Withdrawal sentence: add to §3 — "every writ-minted commit (anchor, checkpoint,
+wrapper) takes a pinned writ author/committer identity and a timestamp drawn from the
+operation's own recorded instant (the process-writing's, recorded once at s1/k1 and
+reused verbatim on retry) or zero for anchors, so a crash retry re-mints byte-identical
+commits" — and add the §7 row that kills it (two mints of one save with different wall
+clocks, one commit id). ^withdrawal>}
+
+### BC6 — §7 does not yet satisfy its own T17: named laws with no row, and rows that cannot die
+
+{<Lands on: §7 (the matrix and the retrodiction paragraph), against
+vcs-design-logic-tests.rn T17's PASS criterion ("every l ∈ L has at least one ci that
+provably fails when l is removed") and ADR-0045 §B.14(a). BLOCKING. ^finding
+^blocking ^bc6 ^t17>}
+
+{<Laws named by the ADR or by this contract that have NO killing row. (1) §B.4's
+READ-PATH LAW — "`now` is answered by the working tree, NEVER by reconstruction",
+"`between` … never from genesis", O(1) amortized sequential replay: no row; this is
+the law V9 existed to move into the normative record, and it retrodicts B29 (766 MB
+RSS to answer `now`), which the retrodiction paragraph also omits. (2) §B.6 CONTAINER
+IDENTITY, in its entirety — desk id from a random nonce and never from the display
+name, rename keeps the id, re-import-after-rewrite detected and surfaced, and the
+`writ reset` verb whose ABSENCE the ADR names as what made the prior wedge permanent:
+no rows, and B26 (the re-adoption wedge, a recorded measured failure) appears nowhere
+in the retrodiction list. (3) §1 F5's seam laws — run id survives its minting process,
+session-lineage id inherited by continuation and fresh on re-grounding ("a checkable
+property", the contract's own words), token cost recorded ABSENT and never estimated:
+no rows anywhere; Phase D1 has only the two writ-side runwriting rows. (4) §C.1
+carryovers — no-network, runnable under Node without Bun, the exit-code contract: no
+rows, though §4 asserts them as constraints. (5) Import's three cases and the export
+refusals (detached-HEAD / watermark-descent, §B.8): the module map names them; no
+rows. (6) §B.12 reversal residue (delete `refs/writ/*` and `$SOVERAIN_HOME/writ/`,
+an ordinary repository remains): no row. (7) The e-alphabet rows e7/e8/e10/e11/e12
+(tombstone, re-creation over a tombstone, truncation, two-writers-across-chains told
+each other's tip, same-content-new-delta-id): defined in §2, tested nowhere by name.
+^finding ^missing-rows>}
+
+{<Rows whose named test would NOT die under deletion of the law. (a) "D5 integration
+precondition — with no spawner call, no checkpoint is minted and the chain simply runs
+on": an absence asserted given an absence; no writ-core mutation can make it fail, so
+it kills nothing — the 57-of-94 shape. (b) "§B.10 no recovery marker exists — a retry
+after any crash needs no cleanup": kills only a marker that BLOCKS; a marker that
+exists and does not block survives the sweep; the law is "no marker exists" and needs
+the same filesystem-sweep form the lock row uses. (c) "§B.3 — a plain clone omits
+refs/writ/*": tests git's fetch defaults, not writ's code; no writ mutation reaches
+it. ^finding ^vacuous-rows>}
+
+{<Withdrawal sentence: add a row for every law enumerated above, replace (a) with a
+test that a spawner-integrated caller path is the ONLY minting path (delete the
+integration call, assert no checkpoint object class appears), rewrite (b) as a
+filesystem sweep for any writ-created marker across all crash cases, and either drop
+(c) or mark it an environment pin outside the mutation budget; §7 is discharged when
+every law named ANYWHERE in this contract — §1's closures included — names a test that
+dies. ^withdrawal>}
+
+### BC7 — the F5 seam's data path is the unwritten sentence, and it is the exact door C23 came through
+
+{<Lands on: §1 F5 ("A wrapper-layer instrumentation module in harkness-run supplies
+exactly those five, at `superviseAgent`, and nothing in writ-core knows it exists"),
+§4's harkness-side constraint ("imports NOTHING from writ-core"), and §B.3's row
+placing the run-writing in "the anchor commit's tree of the supervising side's own
+chain". BLOCKING. ^finding ^blocking ^bc7>}
+
+{<What is wrong. The run-writing is a WRIT object — encoded by `native/runwriting.ts`,
+anchored in a writ chain — and the five fields plus the read-set are captured in
+harkness-run, which imports nothing from writ-core. The contract never says how the
+captured facts cross from the wrapper to the writ process that mints the blob: a file
+at a stated path? a CLI invocation? a callback injected by the orchestration layer?
+Every one of those is a different dependency graph, and the last time this seam was
+left to an implementer's choice the dependency arrow landed INSIDE the broker runtime
+and lived a week buildable by no real install — C23, which this contract itself cites
+as "the defect this constraint exists to prevent from recurring". A constraint states
+what must not happen; only a mechanism states what does. ^finding>}
+
+{<Withdrawal sentence: one sentence in §4 or §1-F5 naming the transport and its
+direction — for instance, "at `superviseAgent` the wrapper serializes the run-record
+(five fields, write-set, read-set with completeness flag) to a stated artifact in the
+supervising side's own workspace, and the supervising side's writ invocation consumes
+it; harkness-run imports nothing, writ-core imports nothing, the orchestration layer
+is the only caller of both" — plus the §7 row that dies when the direction inverts.
+^withdrawal>}
+
+---
+
+## Advisory findings
+
+### AD1 — the builtins-only import closure is forced but never stated
+
+{<Lands on §4 and §8. `packages/writ-core/package.json` is protected and untouched, so
+no new dependency can ever be declared for anything under `native/` — which means every
+import must resolve to `node:*` builtins or to relative paths inside the package. That
+closure is derivable but unwritten, and the historical failure mode for an implementer
+who discovers a missing dependency mid-build is a hand-planted `node_modules` directory
+(B1, C2). Sentence: "every import under `native/` is a `node:*` builtin or a relative
+path; a build that wants a package it cannot declare is a design change, not a shim."
+The needed primitives — zlib, SHA-256, fs, path — are all builtins, so the constraint
+costs nothing today. ^advisory ^ad1>}
+
+### AD2 — the anchor tree's contents: say "this save's objects only", and name the entries
+
+{<Lands on §3 s3 ("the anchor tree naming the chain's new objects") against ADR §B.3's
+ambiguous "the chain's accumulated new objects". If an implementer reads "accumulated"
+as ALL objects so far, each anchor tree is the full member list plus one — the EXACT B5
+quadratic mechanism, rediscovered inside the design built to kill it; the bench would
+catch it, but late and expensively. Also unstated: the tree's entry NAMES (a git tree
+maps names to oids; the naming scheme feeds BC5's determinism). Sentence: "the anchor
+tree names ONLY the objects this save minted, each entry named by its own oid hex;
+earlier objects stay reachable through the parent anchor chain." ^advisory ^ad2>}
+
+### AD3 — "flat within noise" is not a gate until the rejection rule is numeric
+
+{<Lands on §6. "Per-append cost is FLAT in N (within noise)" and "a quadratic fit must
+be rejected by the data" name no procedure: three sizes cannot carry a significance
+test, and a generous noise estimate satisfies the observable — T17(c)'s own shape, an
+observable satisfiable by its failure mode. Sentence: pin the numeric rule, e.g.
+"per-append cost at N=16000 divided by per-append cost at N=1000 must be ≤ 1.5, and
+total bytes must fit linear with residual below <stated bound>; the harness computes
+both from the runner's own output." ^advisory ^ad3>}
+
+### AD4 — the lineage id has no mint rule anywhere; the chain id's rule is in the ADR but not the contract
+
+{<Lands on §2.3. `refs/writ/heads/<desk-id>/<lineage>` is the one shared mutable point
+in the design and the contract never says what a lineage id IS or who mints it (the
+ADR is equally silent; chain id — base oid plus per-process nonce — is ADR §B.6 and
+worth restating where the ref layout is pinned, with its byte form). Sentence each.
+^advisory ^ad4>}
+
+### AD5 — schemaVersion has no forward rule
+
+{<Lands on §2.2. `u16 schemaVersion=1` and no statement of what a reader does with 2.
+Sentence: "a reader refuses an object whose schemaVersion exceeds its own, loudly,
+naming both — never a lossy best-effort decode" (the B28 lesson, one level up).
+^advisory ^ad5>}
+
+### AD6 — composition's coordinate space is named wrongly
+
+{<Lands on §2.1. "d₂ ∘ d₁ merges two hunk lists in the successor coordinate space" —
+the composite is a delta from d₁'s predecessor to d₂'s successor, and §2.1's own
+canonical form says offsets are coordinates in the PREDECESSOR content, so the
+composite's offsets must be re-based into d₁'s predecessor coordinates. The property
+rows would catch a wrong implementation; the sentence should still not point the wrong
+way. ^advisory ^ad6>}
+
+### AD7 — jump-delta placement is implied, never stated
+
+{<Lands on §4 (`native/reconstruct.ts`). Jump-deltas are derived and disposable
+(ADR B.2), so they belong under `$SOVERAIN_HOME/writ/index/<library-id>/` with the
+other derived structures — but the contract never says so, and a jump-delta written as
+a git object would either dangle (collected) or need anchoring (identity-adjacent).
+One sentence placing them with the derived index. ^advisory ^ad7>}
+
+### AD8 — observation: two red suites were authored before this gate returned
+
+{<packages/writ-core/test/native/delta.test.ts and objects.test.ts exist (authored
+2026-08-29 01:04), while `src/native/` is empty. Both are free-path, both are the
+§5 red-first artifacts, no engine byte exists — so no boundary is crossed; but the
+contract's Status says implementation awaits this review, and the suites have already
+frozen encoding decisions the contract text does not contain (BC3's evidence). The
+suites should be re-read against the amended contract after these findings land, not
+treated as already-pinned ground truth. ^advisory ^ad8 ^process>}
+
+---
+
+## Closures, the matrix, and the one change
+
+### 1 — Are F4–F8 genuinely closed?
+
+{<F4 — CLOSED. The placement law is restated as a binding implementation constraint,
+not inherited; the mint point is fixed at `superviseAgent`
+(packages/harkness-run/src/spawn.ts:330, verified); the README sentence is quoted
+verbatim and is at README.md:385 exactly, verified; ground.ts and scope.ts stay
+untouched. The caveat is BC7: the constraint is stated, the mechanism is not.
+^closure ^f4>}
+
+{<F5 — CLOSED AS A STATEMENT, NOT YET AS A TESTABLE CONTRACT. The provenance
+correction is faithful (PROVENANCE_AUTHOR/TOOL/CREATED_AT are pinned constants at
+ground.ts:166-168, verified); the two-exist-five-do-not enumeration matches the
+review's text and the tree (AuditKind at audit.ts:32, `agentCommand ?? "claude"` at
+spawn.ts:331, spawnSync parsing nothing — all verified; one nuance: groundingRevision
+IS persisted per audit row in audit-store.ts, and it is the per-process MINT that
+resets, which the wording elides but does not falsify). What keeps this from full
+closure: none of the seam's five field laws has a §7 row (BC6), and the seam's data
+path is unwritten (BC7). ^closure ^f5>}
+
+{<F6 — CLOSED. `^unblocks(w4)` is live in writ-git-native-redesign.rn:74 with the
+changelog entry at :159, verified; the contract claims no answer to w4; the
+attribution-scoping half is carried as ADR §B.15's lineage-selector law with a §7 row.
+Genuine. ^closure ^f6>}
+
+{<F7 — CLOSED. The deferral is explicit, the condition named; ".rnd roadmap" occurs
+once outside documents quoting the finding, and readme-roadmap.rn is four empty
+headings (Taro, Trow, Memore, Sprint), both verified; SPLIT-NEVER-WRAP is recorded
+with its mechanism. Genuine. ^closure ^f7>}
+
+{<F8 — CLOSED ON PAPER, NOT YET BUILDABLE AS WRITTEN. The format is chosen, export
+determinism is stated (and has a §7 row), the native-IO division of labour is explicit
+and the no-packfile-write boundary is well drawn. But the two heaviest blocking
+findings sit exactly on this closure: the chosen SHA-256 collides with the
+common-git-dir store law on every SHA-1 host repository including this one (BC1), and
+the ref half of "native IO with no lock files" names a primitive that does not exist
+(BC2). F8 is closed when those two sentences exist. ^closure ^f8>}
+
+### 2 — Would §7's matrix survive a mutation sweep?
+
+{<Not yet. Three rows kill nothing as named (D5-integration, B.10-no-marker,
+B.3-clone-omits), two rows are unsatisfiable or unwritable against §2 as it stands
+(D2/D3(c) inverse-composition under BC3; D3 designated-parent under BC4), and at least
+seven law groups named by the ADR or by this contract have no row at all (BC6's list —
+the read-path law, container identity with the reset verb, the F5 seam laws, the C.1
+carryovers, import's three cases, reversal residue, and five e-alphabet rows). The
+discipline around the matrix — negative probes, mechanical assertion counts, the
+gate-side two-mutation spot check — is the right instrument and is why these gaps are
+enumerable at all. With BC3/BC4 repaired and BC6's rows added, the answer becomes yes.
+^matrix ^t17>}
+
+### 3 — The single change that would most reduce risk
+
+{<BC1's sentence: name the library's host repository and the format rule that follows
+from it. Every byte this contract governs — where objects land, what an oid is, what
+the D10 and B.15 rows test, what `writ track` does on the first real repository it
+meets, what export synthesis even means — inherits from that one unmade decision, and
+it is the only finding here that changes the SHAPE of the build rather than adding a
+sentence or a row to it. Decide it first; BC2 through BC7 are then amendments to a
+stable target. ^one-change>}
+
+{<Evidence provenance, checked in full per the review instruction: gate-review lines
+35, 41, 73, 77, 83, 101, 122 (and 128, 134) each contain exactly the numbers and
+sentences the contract attributes to them; README.md:385 is the broker sentence
+verbatim; the harkness-core constants and `superviseAgent` resolve as cited; the
+§7 retrodiction mappings resolve to real matrix rows for every listed item, with the
+omissions (B20, B26, B29) filed under BC6. No citation in the contract failed to
+resolve. ^provenance ^t22>}

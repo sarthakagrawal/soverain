@@ -1,0 +1,201 @@
+# Lee: the sheltered side — the rename, and the forecast layer
+
+## Status
+
+DRAFT — proposal, not ratified. Produced 2026-08-31 alongside
+`shore-proposal.rn`, which reassigns the name `Shore` to the consumer app.
+This document covers what changes about the EXISTING product: its name, one new
+build, and the gate between it and Shore. Everything `products/shore` already
+does — five builds, most PASS — is unchanged by this proposal and is not
+restated here. `specs/rename-ledger.rn` is authoritative for the mechanics.
+
+---
+
+## 1 — Why the metaphor is the architecture
+
+{<A lee is the sheltered side, the side the wind does not reach. Read with
+`shore-proposal.rn` the pair says "surely" — Dennett's "surely" operator, the
+blinking light over the weak point of an argument — and the two readings do
+different work. The pun names what the SYSTEM is for. The lee names where the
+BOUNDARY runs. ^naming ^two-readings>}
+
+{<The boundary, stated once: **data flows lee-ward freely and sea-ward only
+through a gate.** Lee may read anything it has been granted. Shore may receive
+from Lee only what §4 permits. That sentence is not a policy written on top of
+the metaphor — it is the metaphor, and it happens to be exactly the posture
+`products/shore` already implements in code: loopback-only, no account, no
+backend, append-only grants, an egress policy, revocation, mode-0600 packets,
+and a server that refuses non-loopback binds as a tested behaviour.
+^decision ^the-boundary ^already-implemented>}
+
+{<This is the reason the rename is not cosmetic. Today one word covers both the
+thing that faces the sea and the thing sheltered from it, and the README has to
+carry the distinction in prose — "Shore is a boundary, not a memory store and
+not an authority. It never promotes an observation into Memore, Harkness, or
+execution." After the rename the distinction is in the names, and the sentence
+becomes a description rather than a warning. ^rationale ^why-rename>}
+
+## 2 — The rename
+
+{<`products/shore` → `products/lee`, `SHORE_HOME` → `LEE_HOME`, `~/.shore` →
+`~/.lee`, `.shore-runtime/` → `.lee-runtime/`, and every pointer listed in the
+ledger. Two hazards are restated here because they are the ones that will
+actually bite, and the ledger is not where someone will be looking when they
+run the rename. ^decision ^scope>}
+
+{<**Hazard 1 — the freed name is reassigned, so a miss is silent.** Every other
+rename in this repository's history breaks loudly when a pointer is missed. This
+one does not: an un-rewritten "Shore" keeps resolving, and now denotes the
+consumer app. The rename is therefore ONE commit, verified by ABSENCE — after
+it, zero occurrences of "shore" outside the ledger and two dated ADR notes, with
+a test asserting it. A partial Shore rename is worse than no rename.
+^hazard ^one-commit>}
+
+{<**Hazard 2 — `lee` is a substring of `fleet`.** `fleet/*.ts` alone holds 339
+occurrences: `FleetDecisionPacket`, `FleetSnapshot`, `scanFleet`. Any
+substring or case-insensitive rename tool run here corrupts the fleet package.
+Match on word boundaries and on the exact identifiers in the ledger, never on
+the three letters. ^hazard ^do-not-sed>}
+
+{<**The data root needs a fallback, not just a rename.** Real corpora live at
+`~/.shore`. The CLI must fall back to `~/.shore` when `~/.lee` is absent and say
+so once, rather than starting empty and appearing to have lost everything. The
+runtime cache is keyed by `sha256(store.root)`, so it invalidates itself and the
+old directory is simply deletable. ^decision ^migration ^fallback>}
+
+{<ADR-0020's title carries the old name and is amended with a dated note rather
+than rewritten, per the practice ADR-0042 set with ADR-0041. A frozen decision
+is not edited to chase a rename. ^decision ^dated-note>}
+
+## 3 — Build 6: the forecast layer
+
+{<The problem this answers, in his words: calibration and forecasting "don't
+have a clear input surface, and they require someone to WANT to learn things
+about themself." The answer is not another input surface. It is that the
+predictions already exist and are being thrown away. ^claim ^harvest-not-ask>}
+
+{<**Extractor.** A record that carries `^due` is a claim about the future, and
+reckon already stores `^due` as days since 1970-01-01 UTC on an interval-scale
+dimension, so "claimed done by X" is an R*-tree query rather than a scan. A
+record carrying `^completion[0.4,0.6]` is already a stated credence with honest
+width. ADR-0042 made 0–1 modifiers first class on Sarthak's own directive, for
+"probability, confidence, salience" — the substrate exists; the reader does not.
+^decision ^extractor>}
+
+{<**Outcome, for free.** For anything reckon tracks, the outcome is already in
+git: `completionHistory` walks the Writ versions of one record and says when it
+actually reached 1. No new store, no new record type, and the cost is bounded by
+that record's version count. ^decision ^outcome-from-history ^no-new-primitive>}
+
+{<**Outcome, for the rest.** A forecast about the external world — a bill
+passing, a launch shipping — has no record whose history resolves it, and that
+is precisely the gap `products/shore/COMPLETION_AUDIT.rn` already names:
+"Append-only future prediction outcome | HUMAN GATE | needs a protected
+relation/record; no field is overloaded." This build's ONLY new record type is
+that one, and it is already scoped, already gated, and already understood to
+need a protected relation rather than an overloaded field. ^decision ^the-one-gate>}
+
+{<**Scorer.** Proper scoring by bin, segmented — and Build 5 (Tide Table)
+already does the segmentation by scorer version, domain, coverage and resolver
+role, already excludes partly/unclear outcomes, and already hides undersampled
+bins. Build 6 feeds an existing surface rather than building a second one.
+^decision ^reuse-tide-table>}
+
+{<Nothing in Build 6 touches the network, and nothing in it writes user data
+except the outcome record. A reader over a granted corpus is Lee's declared job,
+so the forecast layer sits INSIDE the boundary without spending any part of it.
+^consequence ^costs-no-constraint>}
+
+## 4 — The gate: what may cross to Shore
+
+{<Lee holds claims, exact UTF-8 spans, pinned blob digests, excerpts and
+resolutions — the whole point of the grant model is that these do not leave.
+Shore is networked. So what crosses is a VIEW, never a corpus.
+^decision ^view-not-corpus>}
+
+{<Permitted: aggregate calibration — bin boundaries, counts, scores, the
+segments Tide Table already computes, and the identifiers of a person's own
+open predictions. Refused: claim text, span bytes, excerpts, blob digests,
+resolver identities, and any row thin enough to identify a single claim, which
+is what Tide Table's undersampled-bin floor already exists to prevent.
+^decision ^permitted ^refused>}
+
+{<The crossing uses the discipline Lee already implements for publication: a
+content-addressed packet, an exact preview, and a matching approval digest.
+Nothing new is invented for the gate — the same mechanism that gates an
+optional command judge gates the view. ^decision ^reuse-the-packet>}
+
+## 5 — The game
+
+{<The adversarial view — the one that surfaces the claims you are most wrong
+about — is not a feature of Build 6. It is what "Shore Lee" NAMES, so it is the
+default view rather than a tab: Dennett's rule turned on yourself, hunting your
+own surelys rather than someone else's. That is what makes a calibration
+product something a person opens for pleasure rather than out of duty, and it is
+the only honest answer to "why would anyone want this". ^decision ^default-view>}
+
+## 6 — The risk worth measuring before building
+
+{<A due date is a PLAN, not a forecast. People set dates they do not believe,
+and a scorer fed on bare `^due` rags measures intention and calls it
+calibration — which would be a worse failure than no scorer, because it would
+produce confident numbers about nothing. ^blocker ^plans-are-not-forecasts>}
+
+{<The defensible corpus is records carrying an EXPLICIT interval or an explicit
+confidence rag, and that is a much smaller set than "everything with a date".
+So the first task of Build 6 is not code: it is counting how many such records
+exist today. If the answer is small, the forecast layer has the same
+input-surface problem it was built to escape, and the fix is a capture
+affordance in divewatch and reckon — one keystroke to widen a claim into an
+interval — before any scorer is written. ^decision ^count-first>}
+
+## 7 — Sequencing
+
+{<1. Count the explicit-uncertainty corpus. (§6. No code.)
+2. The rename, in one commit, verified by absence.
+3. The extractor and the history-derived outcome path — scores over reckon
+   records only, nothing new stored.
+4. Feed Tide Table; look at whether the numbers say anything.
+5. The gated append-only prediction-outcome record, through its human review.
+6. The gate to Shore, using the existing packet-and-approval mechanism.
+7. The adversarial view, as Shore's default.
+^decision ^sequence ^count-first>}
+
+## 8 — Open questions
+
+{<record: design-question
+id: lee-q1-corpus-size
+question: How many records today carry an explicit uncertainty interval or
+  confidence rag, as opposed to a bare due date?
+options: enough to score | too few, capture affordance needed first
+recommendation: measure before writing the scorer. This is the single fact that
+  decides whether Build 6 is a reader or a reader plus a capture redesign
+defaultIfUnanswered: assume too few and build the capture affordance first
+answer:
+^design-question ^measure-first ^blocks-build-6>}
+
+{<record: design-question
+id: lee-q2-gate-granularity
+question: Does the view crossing to Shore include a person's own OPEN
+  predictions, or only closed aggregates?
+options: aggregates only | aggregates plus open-prediction identifiers
+recommendation: aggregates plus identifiers. Without the open ones Shore cannot
+  show "you said this would be done today", which is most of the daily value,
+  and an identifier plus a due date is not an excerpt
+defaultIfUnanswered: aggregates only
+answer:
+^design-question ^gate>}
+
+{<record: design-question
+id: lee-q3-bshown
+question: Does bshown (formerly mita) fold into Lee, stay parked, or return
+  separately?
+options: fold in | stay parked | return separately
+recommendation: ADR-0037 parked it "by default rather than by silence" and says
+  a later paragraph reopens it cheaply. Its Memoir primitive — a literal Mem
+  plus an attributed, challengeable Moir — is the same supports/contradicts
+  shape Lee already implements, so folding is plausible and should be argued in
+  a paragraph rather than assumed
+defaultIfUnanswered: stay parked
+answer:
+^design-question ^bshown ^adr-0037>}

@@ -1,0 +1,1098 @@
+# Version-control design logic tests — the program's standing gate
+
+## Status
+
+{<record: logic-test-suite
+schema: soverain/logic-test-suite@1
+subject: a standing, implementation-free instrument for judging any candidate version-control
+  system for this program's workload (a swarm of agents editing one corpus), built from the
+  failures this repository's own records document across three tried approaches — raw git as
+  substrate, the Version/Shelf writ candidate blocked at the merge gate 2026-08-21, and the
+  git-native redesign now amended by ADR-0045 and under Fable review
+authored: Opus 5 subagent, 2026-08-28, commissioned by the user via Fable
+method: every catalog item re-derived from the document that records it and cited file:line;
+  nothing taken from any summary, including the summaries inside the reviews themselves; no
+  code was run, no build was attempted, and no file but this one was written
+status: reviewed and landed 2026-08-28 — the Fable review was applied in place (corrections
+  recorded in the Changelog); this is the program's standing gate for version-control candidates
+^logic-test-suite ^writ ^version ^gate ^reviewed>}
+
+{<This document has two halves and one purpose. Part I is a verified catalog of every
+version-control failure this repository records, in three classes. Part II turns that catalog
+into twenty-two logic tests — tests a reviewer executes on paper against a candidate's DESIGN
+TEXT, before any code exists, each ending in a PASS / FAIL / UNSPECIFIED verdict mechanical
+enough that two independent reviewers reach the same one. Part III is the scorecard those
+verdicts fill, one row per test, one column per candidate. Part IV shows the suite retrodicting
+the blocked candidate from its own design document, because a gate that cannot retrodict is not
+a gate. ^purpose ^scope>}
+
+{<UNSPECIFIED is not a passing grade and not a neutral one. Every measured killer in this
+program's history entered through a sentence the design never wrote: the blocked candidate's
+save history went where `git worktree remove` deletes it because its design named a location for
+the library and none for the editor's captured desk (writ_redesign.rn:134 against
+writ_redesign.rn:193; the destruction reproduced at writ-redesign-gate-review.rn:93). An
+UNSPECIFIED verdict is an obligation on the design text, discharged by amendment before the
+candidate is comparable to any other. ^constraint ^unspecified>}
+
+## How a candidate is run through this suite
+
+{<Inputs: the candidate's design documents and any ADR that ratifies them; nothing else. No
+implementation, no benchmark, no prototype. Where a test asks for an enumeration the design does
+not contain, the verdict is UNSPECIFIED — the reviewer does not supply the missing sentence, and
+does not accept one supplied in conversation rather than in the text. ^method ^inputs>}
+
+{<Procedure per test: (1) build the test's abstract model from the candidate's own vocabulary;
+(2) walk the stated trace by hand, one step at a time; (3) at each step, quote the design
+sentence that determines what happens; (4) when no sentence determines it, stop and record
+UNSPECIFIED with the step number. A verdict without quoted sentences is not a verdict.
+^method ^procedure>}
+
+{<Output: the Part III scorecard — one row per test, one column per candidate — plus, for every
+FAIL and UNSPECIFIED, the amendment that would withdraw it. This mirrors the withdrawal
+discipline the program's own design reviews already use (reviews/adr-0045-fable-verdict.rn:62,
+:86, :121, :149, :178, :212, :249), which is what makes a blocking finding actionable rather
+than merely adverse. ^method ^output ^precedent>}
+
+---
+
+# Part I — the failure catalog
+
+{<Counts: 14 items in class A (git's own failures and limits for this workload), 39 in class B
+(the blocked Version/Shelf candidate; ids run B1–B40 with B30 unassigned — ids are stable, the
+count is the listing's), 26 in class C (process and workflow around version
+control) — 79 verified items. Every item below is sourced to the document that records it. Items
+the seed list did not name are marked ^new. ^catalog ^counts>}
+
+## Class A — git's own failures and limits for this workload
+
+- {<A1 — no stored rename record. Git detects renames "only heuristically, after the fact, by
+  content similarity between a deletion and an addition"; the design calls rename identity "one
+  of the hardest unsolved problems in every VCS that has tried it" (writ-git-native-redesign.rn:124).
+  Consequence named later: in a path-keyed delta map a rename is a delete plus an add, the chain
+  link severs, and the add side has no predecessor rule (reviews/adr-0045-fable-verdict.rn:304-326).
+  ^class-a ^rename>}
+- {<A2 — per-file history is a whole-graph question. Discovering which commits are relevant to
+  one file's history "requires walking the whole commit graph and diffing each commit against its
+  parent" (writ-git-native-redesign.rn:48). This is the limit both redesigns exist to route
+  around. ^class-a ^read-cost>}
+- {<A3 — git's three-way merge is not associative (writ-micro-commit-reasoning.rn:290). Recorded
+  as one of the sentences first-class patches make statable at all. ^class-a ^merge>}
+- {<A4 — unreachable objects are collectible, by default, on ordinary commands. "auto-gc arms on
+  ordinary commands once loose objects pass gc.auto (default 6700), prune takes unreachable
+  objects past gc.pruneExpire (default two weeks), a clone carries only reachable objects"
+  (writ-git-native-review.rn:63-65); restated against micro-commits at
+  reviews/adr-0045-fable-verdict.rn:73-76. ^class-a ^gc>}
+- {<A5 — a git repository is mono-hash. "SHA-1 or SHA-256 repo-wide, chosen at creation, with no
+  per-object multihash anywhere in git's object format" (reviews/adr-0045-fable-verdict.rn:135-137),
+  so the identity trade — "a SHA-1 library is the compatible choice and the weaker id; a SHA-256
+  library strains §6's whole interop story" — is forced and cannot be dissolved by hash agility
+  (writ-git-native-review.rn:215-221). ^class-a ^identity>}
+- {<A6 — a synthesized commit's id includes author, committer, timestamp and message, so stable
+  OIDs across machines and re-exports need a stated metadata rule; without one "every exporter
+  mints different history" (writ-git-native-review.rn:223-227). ^class-a ^export-determinism>}
+- {<A7 — packfile delta chains make read cost machine-dependent. `git gc` delta-compresses blobs
+  into chains bounded by `pack.depth` (default 50), and base selection is "a greedy windowed
+  heuristic where the optimum is a minimum-cost branching, so the same logical history packed
+  with different window/depth has different read costs" (writ-micro-commit-reasoning.rn:176-184).
+  ^class-a ^packfile ^new>}
+- {<A8 — packfile delta efficiency arrives at repack, not at write: "between repacks every save is
+  a full zlib'd blob, so repack cadence is an operational parameter of a continuously-saving
+  editor integration" (writ-git-native-review.rn:237-239). ^class-a ^packfile ^new>}
+- {<A9 — git's crash-consistency floor is rename atomicity only. "it never appends to an object
+  file — it writes a temp file and renames, depending only on rename atomicity. Shards that APPEND
+  depend on a strictly stronger property than the substrate the design is built on"
+  (writ-micro-commit-reasoning.rn:196-202). ^class-a ^crash ^new>}
+- {<A10 — `git worktree remove` deletes `.git/worktrees/<name>/**` outright, including anything a
+  tool put there (writ-redesign-gate-review.rn:93). ^class-a ^worktree>}
+- {<A11 — git-as-subprocess costs roughly 24 ms per object, which made one whole-repository
+  adoption take 227 seconds (writ-redesign-gate-review.rn:41 for the 227 s; :105 for the
+  3.9 s / 160 objects ≈ 24 ms figure; the two are joined at writ-git-native-redesign.rn:18). The
+  implementation law drawn from it: "writ speaks the object format natively; a git binary appears
+  only where the user's own git already lives" (writ-git-native-review.rn:227-229).
+  ^class-a ^subprocess>}
+- {<A12 — loose-object accumulation is bounded by save grain, not by git. Git "tolerates a large
+  number of small loose objects between repacks perfectly well … but blob creation at a genuinely
+  continuous grain would accumulate loose objects faster than necessary for no benefit"
+  (writ-git-native-redesign.rn:50). ^class-a ^grain ^new>}
+- {<A13 — unborn HEAD and detached HEAD are legal repository states any bridge must handle; they
+  appear in the seven shapes the gate prescribed for equivalence testing
+  (writ-redesign-gate-review.rn:136), and the detached case is where the blocked candidate's
+  export rewrote a real branch (writ-redesign-gate-review.rn:126). ^class-a ^states>}
+- {<A14 — "history" is two different legitimate relations. `git log -- <path>` walks HEAD's
+  ancestry only, while a scan over refs walks every ref; a system that picks the second and
+  compares itself to the first will disagree on any ref outside HEAD's ancestry
+  (writ-redesign-gate-review.rn:97). ^class-a ^ancestry ^new>}
+
+## Class B — the blocked Version/Shelf candidate
+
+{<Ceremony and buildability. B1 — the free payload does not build on a clean base: 53 tsc errors
+under a frozen install, compiling in the dirty checkout only through three hand-written
+directories under `node_modules/@soverain/` that nothing `bun install` produces
+(writ-redesign-gate-review.rn:21). B2 — the activated candidate fails the very gates its own
+proposal names: the writ-contract exact export set, `conformance/node-smoke-m4.mjs`,
+`conformance/node-smoke-m3.mjs`, `checkpoints/m3-demo.sh`, `checkpoints/m4-demo.sh`, and its own
+staging ledger test (:27). B3 — the nineteen-path ledger omits at least five paths (:29). B4 —
+two of the nineteen staged protected payloads are wrong as staged: payload 18 cannot resolve its
+bare `@soverain` imports and never executes, and payload 19's save claim fails against the
+candidate's own source while "the staging harness checked only its three new substrings and never
+ran the claim — a vacuous pass of the R4 class" (:31, corroborated at :87). ^class-b ^ceremony>}
+
+{<Storage and cost. B5 — the record desk is quadratic and shared: `appendRecord` builds each
+record-desk version as the full member list plus one, measured 18 → 50 → 154 ms per append and
+0.8 → 1.9 → 5.0 MB of version objects at 100 → 200 → 400 records, with one `RECORD_RULE_ID`
+serving the harkness audit loop, every writ verb, VS Code saves, memore pointers and adopt
+receipts (writ-redesign-gate-review.rn:35). B6 — `keep` appends twice, so 150 records cost 4.5 s
+and 380 KiB (:87). B7 — reads re-project entire histories: `snapshotDesk` 21 ms → 118,401 ms on
+this repository, `deskHistory` re-projecting per entry, and a five-entry history query taking
+21.5 minutes (:41). B8 — `deskHistory` is quadratic in commits: 10 commits 380 ms / 49 git calls
+against 7,392 ms / 939 calls; 30 commits 1,261 ms / 149 calls against 64,401 ms / 7,619 calls,
+fitting ≈8.4·n² spawns (:122). B9 — `systemLineage`'s first call adopts the whole repository —
+227 s — and `expand --identity-class` does it twice per invocation, ≈350 s (:41, :105). B29 —
+`walk()` loads the entire tracked tree into memory even for the read-only `now` verb (766 MB RSS
+over 640 MB of files), and `keep` costs ≈2 ms per file, 20,000 small files taking 39.5 s and 1 GB
+RSS against MemoryShelf's 1.2 s (:130). ^class-b ^cost ^measurement>}
+
+{<Concurrency and robustness. B15 — a stale lock bricks a desk permanently: `advance` takes an
+`O_EXCL` lock file and returns false on `EEXIST` with no staleness check, and `appendRecord`'s
+sixteen attempts have no backoff, so a writer killed mid-advance makes every later append fail in
+23 ms until someone deletes the file by hand (writ-redesign-gate-review.rn:83). B16 — four
+concurrent writers × 25 appends: 6 of 100 appends fail loudly, and 693 version objects exist for
+94 reachable records, because `advance` returns false identically for a real CAS loss and for
+transient contention (:85); restated as "6% loud failures, 72% orphaned objects" in the fleet plan
+(plans/PLAN_fleet-under-the-wall_20260828.rn:300-306). B17 — the record desk's add-exactly-one law
+is enforced on read only, so any writer that advances the rule by two members makes `readRecords`
+and `appendRecord` throw forever, and there are five independent writers (:87). B18 — the broker's
+audit sink drops decisions under concurrency: four processes × 25 appends kept 70, 25 and 9 of 100
+decisions across three runs, and a contended append throws out of the broker surface, against a
+contract that says nothing throws through it (:95). B14 — the derived index is not disposable: a
+write throws after the object already landed, every retry throws again, one head naming a missing
+version makes the index permanently unrebuildable after the good index was renamed aside, and
+`.recovery` copies accumulate without bound (:81, :87). B39 — `heads()` returns an unresolvable id
+when it is the sole candidate but throws when there are two (:87). ^class-b ^concurrency ^crash>}
+
+{<Data loss and workflow. B19 — the authoritative save history is stored where git deletes it:
+the shelf resolves to `.git/worktrees/<name>/renown/writ`, `git worktree remove` deletes it
+outright, the queue JSON beside it is unlinked on success, and one repository therefore holds N
+disjoint save histories, one per worktree, with more than twenty worktrees present
+(writ-redesign-gate-review.rn:93; the decision filed as design-questions/w2-vscode-save-history-location.rn:8).
+B20 — saves stay baselined on a git HEAD that no longer moves, so saving A→B→C→A records nothing
+for the third save and the desk keeps saying C while the file on disk is A (:99). B33 —
+`GitShelf`'s line-continuity check, unprotected by any test, allows `advance(rule, null, d1)` to
+jump the head and orphan `d0` (:77). ^class-b ^data-loss>}
+
+{<Security and substrate fidelity. B13 — a dangling symlink defeats the guard at three sites, one
+shape: `shelf.ts:66` writes an outside file through a planted `index.sqlite` link
+(writ-redesign-gate-review.rn:79), `workspace.ts:458` makes `back` write outside its destination
+root (:118), and `git-export.ts:142` makes `writ init` write outside its export target (:120).
+B31 — `keepCaptured` accepts `.git/**` and `back` writes it: a restore into a real repository
+"wrote .git/config and installed an executable hook" (:132). B27 — exporting an adopted
+detached-HEAD repository rewrites `refs/heads/main` to the detached commit, leaving the branch's
+true tip as a dangling commit, and adopted export coerces symlink mode 120000 to a regular file
+and drops 160000 gitlinks (:126). B28 — any repository with a non-UTF-8 tree path becomes
+unreadable: a fatal decoder makes `adopt` throw where the prior implementation decoded lossily and
+succeeded (:124). B32 — export ordering mutants survived their suites: `encodeTree` sorting
+without the implicit slash and `writeIndex` sorted by `localeCompare` both produce repositories
+that fail `git fsck` (`treeNotSorted`, unordered stage entries) while `git status` stays empty, so
+status-only assertions cannot see it (:134). ^class-b ^security ^fidelity>}
+
+{<Identity and attribution. B26 — the re-adoption wedge: `adopt` and `trackPath` mint the same
+`RuleId` for the same folder name, so an adopted `~/src/poetry` and a tracked `~/notes/poetry`
+share one head; a keep then wedges any re-adoption, the same wedge follows any non-fast-forward
+rewind, there is no verb to reset a desk head, and `projectGitHistory` has already written objects
+before it throws (writ-redesign-gate-review.rn:128). B21 — Lineage attribution diverges from the
+git seam whenever any ref outside HEAD's ancestry touches a card; reproduced on an unmerged branch
+and again under a tag-only branch, in a repository with 67 refs of which 44 are unmerged `task/`
+and `codex/` heads (:97). B10 — Lineage is not an inversion at all: `blameLine` still runs
+`git blame` and maps the SHA to a desk id, so the "authority" is a projection recomputed from git
+on demand, persisted nowhere (:43). B35 — `LineageVersion.recordedAt` is local-offset from `was()`
+but UTC from `blameLine()`, and memore's `--tide YYYY-MM-DD` is machine-timezone dependent against
+its own byte-identical-replay claim (:111). B36 — the `commit` field is a 64-hex Writ id on one
+path and a 40-hex git sha on another, with no discriminator (:111). B34 — `runLegacyGit` silently
+ignores its `env` argument, so `gitSafeEnv` and `sanitizeGitEnv` are no-ops and `GIT_EXEC_PATH` is
+dropped (:43, :111). ^class-b ^identity ^attribution>}
+
+{<Migration, consumers, and boundaries. B22 — the RND migration wedges permanently after any
+failure: the recovery file is written before the manifests and never removed on rollback, `apply`
+refuses whenever it exists, and there is no force, resume, or CLI knob; a hard kill mid-rewrite
+leaves one document at @3, two at @2 and the index at @1 — "a corpus that neither opens nor
+resumes" (writ-redesign-gate-review.rn:101). B23 — the whole `reknown/document@3` surface has zero
+consumers and migrating breaks the shipping extension's only `.rnd` reader (:103). B24 — the
+git-failure guard was dropped from the identity CLI, so with an empty PATH the CLI throws where it
+used to degrade to pins-only (:105). B25 — memore's tide cut is non-monotone: a later tide returns
+fewer memories, silently (:107). B11 — memore is not what the README or the brief describe, and
+contradicts a still-binding contract that says the package must never import writ-core (:47).
+B37 — harkness-run takes a hard dependency on the history store, inverting the declared-by-consumer
+seam rule, and `synchronizeDerived` compares the whole record against the whole table on every
+open (:59). B38 — renown-identity imports `@soverain/version-core` and `@soverain/writ-core` while
+declaring neither: verified directly at packages/renown-identity/src/binding.ts:23 and :30 against
+the `dependencies` block of packages/renown-identity/package.json, which lists only `arktype`,
+`@soverain/renown-core` and `@soverain/renown-index`; the barrel exports no `Lineage` type
+(recorded at writ-git-native-review.rn:41-43). ^class-b ^migration ^boundaries>}
+
+{<Evidence integrity. B12 — test vacuity: the gate records 57 of 94 guard-removing mutations
+surviving (writ-redesign-gate-review.rn:73), with itemised sub-sweeps at :77 (21 of 37, including
+two named contract laws with zero coverage) and :109 (15 of 20 seam mutations), and a further
+uncounted sweep at :134. B40 — the audit overclaims: five distinct claims are false or unsupported
+— completeness of the nineteen payloads, "no implementation test failed", "the complete
+project-reference build passes" (true only under the hand-planted shims), Lineage-as-authority, and
+the staged save claim's harness pass — and the 857-commit round trip is "a one-off with no durable
+test" (:63); "The audit is useful as an index of what was built; it is not evidence."
+^class-b ^evidence>}
+
+## Class C — process and workflow failures around version control
+
+- {<C1 — a dirty checkout cannot be the frozen candidate a controller requires: "This is
+  development-checkout evidence, not ADR-0022 ceremony evidence" (writ-redesign-completion-audit.rn:14-16);
+  the program keeps a whole method document for operating on one
+  (genAI-tradeoffs/proposed_plans/protected-dirty-baseline-reconciliation.rn:13-21, :49-54).
+  ^class-c ^dirty-tree>}
+- {<C2 — hand-planted `node_modules` directories made a dirty checkout build what a clean clone
+  cannot (writ-redesign-gate-review.rn:21), and the same shim class survived a week inside
+  harkness-run before being found and reverted (writ-git-native-redesign.rn:162). ^class-c ^shim>}
+- {<C3 — a blanket `.worktrees/*` sweep deletes a live executor's worktree out from under it and
+  orphans the process; learned when a cleanup loop raced a remediation dispatch
+  (DEVELOPMENT_PLAN.rn:287-291). ^class-c ^worktree ^new>}
+- {<C4 — a test suite was left behind in a discarded worktree because the harness wrote it there
+  and nothing committed it (DEVELOPMENT_PLAN.rn:282-286). ^class-c ^worktree ^new>}
+- {<C5 — ref proliferation is the standing state, not an anomaly: 67 refs, 44 unmerged, and that
+  state changed a semantic answer (writ-redesign-gate-review.rn:97). ^class-c ^refs>}
+- {<C6 — branch deletion must use `-d`, never `-D`, "so an unmerged branch refuses deletion and
+  surfaces lost work" (plans/wave-b-finish.rn:56). ^class-c ^refs ^new>}
+- {<C7 — died-post-commit recovery is a standing ritual with its own procedure: verify the
+  branch's gated commits, merge manually, clean up (DEVELOPMENT_PLAN.rn:307-314; the same rule at
+  architecture.rn:268). ^class-c ^recovery ^new>}
+- {<C8 — the vacuous-pass class in the acceptance path itself: a pinned pipe form that "would have
+  gone green while proving nothing" and whose envelope pin "would have been satisfied by the
+  failure mode itself"; a claim whose artifact does not exist at the gate that checks it; a suite
+  that reports zero tests, making a threshold gate pass on zero (DECISIONS.rn:84).
+  ^class-c ^vacuity ^new>}
+- {<C9 — an under-counted `number_of_tests` silently admits a partially failing suite, because the
+  gate passes on `passing >= number_of_tests` (DEVELOPMENT_PLAN.rn:292-296); when two subtasks
+  share one suite the gate cannot detect a failure inside the earlier subtask's scope
+  (DECISIONS.rn:86). ^class-c ^vacuity ^new>}
+- {<C10 — "a verification pass that mutates the corpus invalidates every later measurement in that
+  pass" — a contaminated measurement was handed to the test author as measured reality and pinned
+  from there (DECISIONS.rn:86). ^class-c ^measurement ^new>}
+- {<C11 — adding any file under a fixture corpus inverts corpus-wide count and exact-set pins, and
+  the sweep for behavioural literals is a different search from the sweep for count pins — the
+  second is the one that keeps being skipped (DECISIONS.rn:96). ^class-c ^exact-set ^new>}
+- {<C12 — gate demos must run from a fresh clone; stale `dist/` masks surface-sweep inversions
+  in-repo (DEVELOPMENT_PLAN.rn:302-303). ^class-c ^fresh-clone ^new>}
+- {<C13 — a commit hook rejected ADR-0039 for a section-title mismatch, so nothing containing the
+  ADR could be committed until it was renamed (writ-redesign-gate-review.rn:51). ^class-c ^hook>}
+- {<C14 — the candidate's bytes carry no implementer identity, which the receipt regime requires
+  for the manifest (writ-redesign-gate-review.rn:63; design-questions/w9-writ-redesign-implementer-identity.rn:8, :12).
+  ^class-c ^attribution>}
+- {<C15 — base drift during review: main advanced 9431e41 → 58a23b0 by a concurrent session while
+  the gate ran (writ-redesign-gate-review.rn:178). ^class-c ^concurrency ^new>}
+- {<C16 — a documented gate ritual ("the seven delegation links") is required before a fresh clone
+  works, and its absence contaminated the first activated-suite run
+  (writ-redesign-gate-review.rn:146). ^class-c ^ritual ^new>}
+- {<C17 — a staging harness that checks substrings instead of running the claim it stages is
+  vacuous by construction (writ-redesign-gate-review.rn:31). ^class-c ^vacuity>}
+- {<C18 — an enabling ADR cites a design question as answered while the question's own record
+  still reads `status: open` with an empty `answer` field
+  (reviews/adr-0045-fable-verdict.rn:362-375, against design-questions/w1-writ-redesign-merge-disposition.rn:5
+  and :14). ^class-c ^surface ^new>}
+- {<C19 — citation drift inside the program's own designs: the "857-commit round-trip adoption
+  benchmark" was never a benchmark and lives inside a finding whose point is that the audit is not
+  evidence, and the 227-second figure measures a cost class the new substrate abolishes
+  (reviews/adr-0045-fable-verdict.rn:273-285). A second instance found here: the README sentence
+  cited as README.md:501 (writ-git-native-review.rn:184) is at README.md:503 in the current
+  working tree, the README being one of the uncommitted files. ^class-c ^citation ^new>}
+- {<C20 — a design's factual analogy false on inspection: provenance fields described as
+  "self-reported" are pinned compile-time constants, and five of a run-writing's seven fields
+  exist nowhere in any harkness package (writ-git-native-review.rn:155-174). ^class-c ^evidence ^new>}
+- {<C21 — a design cites a roadmap document that does not exist: "the phrase occurs in this
+  repository exactly once, in the proposal itself" (writ-git-native-review.rn:196-198).
+  ^class-c ^evidence ^new>}
+- {<C22 — placement under enforcement was inherited by accident rather than stated: under the
+  landed wall every path in a plan derives from the enforced workspace walk, absolute paths are
+  rejected, and the launcher refuses any anchor resolving outside the workspace, so an enforced
+  child has no mechanism to write a central store (writ-git-native-review.rn:138-145).
+  ^class-c ^wall ^new>}
+- {<C23 — an injection seam inverted: an implementation dependency pointed at the consumer's
+  runtime instead of being declared by it, and the inversion lived a week in the tree, buildable
+  by no real install (writ-redesign-gate-review.rn:59; reverted per writ-git-native-redesign.rn:162).
+  ^class-c ^seam ^new>}
+- {<C24 — a capability report silently changed meaning because it now names required paths that do
+  not exist live (writ-redesign-gate-review.rn:69). ^class-c ^report ^new>}
+- {<C25 — repository hygiene as a merge hazard: a sandbox cache tarball that is not the user's work
+  and must never be committed, a file breaking the naming convention, three redesign documents at
+  the repository root (writ-redesign-gate-review.rn:67, :174). ^class-c ^hygiene ^new>}
+- {<C26 — the plan-of-record and the status file were not synchronized, against the harness's own
+  rule (writ-redesign-gate-review.rn:68). ^class-c ^sync ^new>}
+
+## What could not be re-derived
+
+{<The 57-of-94 aggregate at writ-redesign-gate-review.rn:73 is verified as a recorded claim but is
+NOT re-derivable from the same document's itemised sweeps: :77 states 21 of 37, :109 states 15 of
+20, and :134 names killed and surviving mutants without counts — 36 of 57 across the two counted
+sweeps. The aggregate is therefore either drawn from fuller per-review data than the document
+prints, or is an arithmetic the document does not show. The item stands; its decomposition does
+not. ^limit ^evidence>}
+
+{<The 24 ms-per-object figure is measured on the `expand` path (3.9 s over 160 objects,
+writ-redesign-gate-review.rn:105), not on the 227-second adoption itself; the two are joined by
+later prose — the redesign's (writ-git-native-redesign.rn:18) and the endorsing review's ("the
+227-second adoption was ~24 ms of subprocess per object", writ-git-native-review.rn:226) — never by
+a measurement of the adoption's own per-object cost. Both numbers are real; the inference between
+them is asserted twice and measured once. ^limit ^evidence>}
+
+{<Nothing else in the seed list failed verification. Every other seeded item resolved to a
+document, a line, and a re-readable sentence. ^limit ^complete>}
+
+---
+
+# Part II — the logic tests
+
+## Category 1 — authority uniqueness
+
+### T1 — Sole-authority assignment
+
+{<Generalizes: the two-store drift class in its entirety — the re-adoption wedge, the
+detached-HEAD ref clobber, the non-UTF-8 throw and the symlink/submodule export corruption, all
+of which the endorsing review classifies as "a two-store drift defect … none is constructible when
+there is one store" (writ-git-native-review.rn:20-23, over
+writ-redesign-gate-review.rn:124, :126, :128); Lineage claimed as authority while being a
+projection recomputed from git and persisted nowhere (writ-redesign-gate-review.rn:43); and F1,
+where a chain is called "derived, rebuildable" while being the only record of what it records
+(writ-git-native-review.rn:50-60). ^generalizes>}
+
+{<Model. Let **F** be the set of facts the candidate stores: for each, a sentence of the form
+"which X holds at Y". Enumerate F from the design's own nouns — file content at a version,
+predecessor of a version, current leaf of a file, membership of a desk, cost of a run, decision of
+a broker, attribution of a line, position of a watermark. Let **S** be the set of storage
+structures the design names. Define auth: F → subsets of S by collecting, for each f, every design
+sentence that says some s ∈ S holds f. ^model>}
+
+{<Question the text must answer, per fact: which single structure holds it; for every other
+structure that also holds it, the rebuild function from the authority; and, where two structures
+can disagree, which wins. ^question>}
+
+{<PASS iff for every f ∈ F, either |auth(f)| = 1, or |auth(f)| > 1 with a named winner and a
+stated rebuild from the winner to each other holder. FAIL if two stated sentences assign authority
+over one fact to different structures with no stated winner, or if any structure the design calls
+"derived" cannot be rebuilt from something else the design calls authoritative. UNSPECIFIED if any
+f named in the design has |auth(f)| = 0, or if F cannot be enumerated from the text.
+^criterion>}
+
+### T2 — Rebuild totality of derived structures
+
+{<Generalizes: the index that is not disposable — a public write that throws after the object
+already landed, every retry throwing, one bad head making the index permanently unrebuildable
+after the good one was renamed aside, and `.recovery` copies accumulating without bound
+(writ-redesign-gate-review.rn:81, :87), against a contract clause that says the index is
+"disposable and rebuildable"; and the same shape anticipated for the git-native design at
+writ-git-native-review.rn:55-57. ^generalizes>}
+
+{<Model. For each derived structure D with claimed source A: rebuild: A → D. Four-step trace.
+(1) Delete D and call rebuild. (2) Call rebuild while A contains one dangling reference. (3) Call
+rebuild while a second process is reading D. (4) Crash inside rebuild after the old D has been
+moved aside and before the new one is published. ^model>}
+
+{<PASS iff the design states an outcome for all four steps, rebuild reads only A, and rebuild is
+idempotent and re-runnable after any crash inside it. FAIL if rebuild reads D or anything derived
+from D, or if any step's stated outcome is a state whose only exit is manual repair. UNSPECIFIED
+if any of the four steps reaches a state the design does not define. ^criterion>}
+
+## Category 2 — reachability and liveness
+
+### T3 — Anchoring against collection
+
+{<Generalizes: F1's gc hazard — unanchored objects are "unreachable objects in a real git
+repository, and real git collects those", with the defaults named (writ-git-native-review.rn:62-66)
+— and its recurrence one design later, where the reachability law was dropped when the fine-layer
+object changed and "under deltas the loss is strictly worse … collect one mid-chain object and
+everything after it to the next checkpoint is unreconstructible"
+(reviews/adr-0045-fable-verdict.rn:70-84); also the 693 version objects existing for 94 reachable
+records under four writers (writ-redesign-gate-review.rn:85). ^generalizes>}
+
+{<Model. Objects O, roots R, an anchor relation, and a collector G permitted to remove any o with
+no path from R, at any time after o is written. Trace: write o at t0; run G at t0+ε; then attempt
+the design's next stated operation on o. Repeat for every class of object the design mints
+(content, chain node, checkpoint, attestation, run record, decision, index page). ^model>}
+
+{<PASS iff the design names, for every object class it mints: the anchor that makes it reachable,
+the moment the anchor is established relative to the write, the cost of establishing it, and what
+a clone carries. FAIL if any object class is written with no stated anchor, or if the anchor is
+established after a window in which the design also permits the collector to run, or if the
+design's own headline cost claim contradicts the anchoring frequency the law requires — the exact
+falsification at reviews/adr-0045-fable-verdict.rn:80-83. UNSPECIFIED if durability is asserted
+without naming a reachability mechanism. ^criterion>}
+
+## Category 3 — bounded reads and writes
+
+### T4 — Stated complexity for every core query
+
+{<Generalizes: whole-history re-projection on read (`snapshotDesk` 21 ms → 118,401 ms; a
+five-entry history query at 21.5 minutes; writ-redesign-gate-review.rn:41), `deskHistory`
+quadratic in commits at ≈8.4·n² spawns (:122), and the 227-second first-call adoption paid by four
+renown CLI verbs (:41). Also the successor design's own residue: the replacement read-path law
+"appears only in dossier concession (b)" and not in the normative ADR
+(reviews/adr-0045-fable-verdict.rn:287-302). ^generalizes>}
+
+{<Model. Let **Q** be the candidate's own enumerated core operations — its verb table, its store
+interface, and every query a named consumer performs. Parameters: n = total versions in the
+library, m = total tracked files, k = size of the answer, d = path depth, c = chain length between
+checkpoints, r = number of refs, w = number of concurrent writers. Evaluate every stated cost at
+n = 10⁵, m = 10⁴, k = 5. ^model>}
+
+{<PASS iff every q ∈ Q carries a cost expression stated in the design text; no expression is a
+function of n or m alone; and each expression is derivable from the data structures the design
+itself gives. FAIL if any q's cost is a function of whole-history size or total tracked files, or
+if a stated cost contradicts the structure the design provides for it. UNSPECIFIED if Q is not
+enumerated in the text, or if any q ∈ Q has no stated cost. ^criterion>}
+
+### T5 — Write-path cost independence
+
+{<Generalizes: the quadratic record desk — each version built as the full member list plus one,
+18 → 50 → 154 ms per append and 5.0 MB at 400 records, shared by five writer classes
+(writ-redesign-gate-review.rn:35, :87) — and the flat desk whose `keep` cost O(total tracked
+files) in newly written member bytes, "strictly worse than git's own tree model on the identical
+axis" (writ-git-native-redesign.rn:42); plus `walk()` loading the whole tracked tree even for a
+read-only verb, and `keep` at ≈2 ms per file (writ-redesign-gate-review.rn:130). This test is an
+addition to the commissioned category list: the program's most expensive measured defect was on
+the write path, not the read path. ^generalizes ^added>}
+
+{<Model. A single logical edit to one file at depth d in a corpus of m files with n prior
+versions and w concurrent writers. Count: bytes written, objects created, structures read, locks
+taken, subprocesses spawned. ^model>}
+
+{<PASS iff the design states the write cost and that cost is independent of n, of m, and of w.
+FAIL if any of the three appears in the write cost, or if one write touches a structure shared by
+an unbounded number of unrelated writer classes. UNSPECIFIED if the write path's cost is not
+stated. ^criterion>}
+
+## Category 4 — identity determinism and totality
+
+### T6 — Identity totality over the edit alphabet
+
+{<Generalizes: V1, where identity is undefined for edits nobody captured — "external processes,
+sed, compiler output, binary payloads no textual tool mediates — there is no captured operation to
+hash", with the consequence that a derived-diff fallback returns the original non-uniqueness
+defect (reviews/adr-0045-fable-verdict.rn:41-60); the rename hazard (writ-git-native-redesign.rn:124;
+reviews/adr-0045-fable-verdict.rn:316-318); the delete/undelete question left open
+(writ-git-native-redesign.rn:126); the non-UTF-8 payload that made a whole repository unreadable
+(writ-redesign-gate-review.rn:124); and the node address `(chain position, blob sha)` under which
+"two files whose Nth version has identical bytes mint identical addresses"
+(writ-git-native-review.rn:73-76). ^generalizes>}
+
+{<Model. The edit alphabet **E**, fixed by this suite and not by the candidate:
+e1 tool-mediated text edit; e2 uncaptured external write (compiler, formatter, `sed`, `patch`);
+e3 binary write; e4 non-UTF-8 path or content; e5 file creation; e6 rename or move; e7 delete;
+e8 re-creation at a deleted path; e9 mode or type change (executable bit, symlink, submodule
+entry); e10 truncation to empty; e11 two writers editing one file concurrently; e12 an edit that
+returns a file to bytes it already had. For each ei: what object does the design mint, and what
+byte set is its identity a function of? ^model>}
+
+{<PASS iff every ei ∈ E is mapped to a minted object (or to an explicit, stated refusal) and the
+identity-bearing byte set is enumerated for each. FAIL if any ei can mint two different ids for
+one logical event depending on an unpinned algorithm, an implementation choice, or a machine; or
+if two distinct ei can mint one id for different events. UNSPECIFIED if any ei ∈ E is unmentioned
+in the design text. ^criterion>}
+
+### T7 — Cross-machine determinism, no ambient input
+
+{<Generalizes: the no-metadata identity law — "Identity contains no clock, author, message,
+repository path, or transport metadata" (adr/0039-version-is-writs-primitive.rn:29-33) — and its
+disappearance from the successor, where decision 1 says only "hashed at authoring" and the review
+requires the identity-bearing bytes enumerated with the exclusion restated
+(reviews/adr-0045-fable-verdict.rn:204-211); the run reference that must live beside the object,
+never inside it, "so replay across machines mints identical ids" (writ-git-native-review.rn:78-89);
+export-commit metadata determinism (writ-git-native-review.rn:223-227); and the two measured
+ambient leaks — `recordedAt` local-offset through one path and UTC through another, and a
+timezone-dependent `--tide` against a byte-identical-replay claim
+(writ-redesign-gate-review.rn:111). ^generalizes>}
+
+{<Model. Two machines M1 and M2 differing in clock skew, timezone, locale, hostname, filesystem
+case-sensitivity, path encoding, and installed toolchain. Both observe the same logical event and
+mint the object the design says they mint. ^model>}
+
+{<PASS iff the design enumerates the identity-bearing byte set for every object class and that set
+excludes clock, timezone, author, hostname, process id, absolute path, transport fact, and any
+reference to a run or session. FAIL if any identity-bearing field is ambient by that list, or if
+any exported artifact's id depends on metadata the design does not pin. UNSPECIFIED if the
+identity-bearing bytes are not enumerated per object class. ^criterion>}
+
+### T8 — Container identity, collision, and rebinding
+
+{<Generalizes: the re-adoption wedge in full — one `RuleId` minted for two distinct folders of the
+same name, an unexportable native keep, a permanent wedge on re-adoption after a keep or any
+non-fast-forward rewind, no verb to reset a desk head, and objects already written before the
+throw (writ-redesign-gate-review.rn:128); the "rewritten" import case the successor design does
+name and requires be surfaced as an explicit choice (writ-git-native-redesign.rn:68).
+^generalizes>}
+
+{<Model. Containers C (desks, tracked roots, branches, chains). Trace: (1) two distinct containers
+with equal display names; (2) a container renamed; (3) a container re-imported after its external
+source was rewritten so the last-synced point is no longer reachable; (4) a container whose head
+must be reset. ^model>}
+
+{<PASS iff each container's id is a function of something that distinguishes it, and the design
+states the outcome of all four steps, including at least one operation that returns a wedged
+container to a usable state. FAIL if two distinct containers can mint one id, or if any of the
+four traces reaches a state with no stated exit. UNSPECIFIED if the design provides no reset or
+rebind operation and does not state that the wedged state is terminal by design. ^criterion>}
+
+## Category 5 — concurrency traces
+
+### T9 — Two writers naming one predecessor
+
+{<Generalizes: 6 of 100 appends failing loudly under four writers, with `advance` returning false
+identically for a real CAS loss and for transient contention, and 693 version objects surviving
+for 94 reachable records (writ-redesign-gate-review.rn:85); the stale lock with no staleness check
+and sixteen attempts with zero backoff (:83); the audit sink keeping 70, 25 and 9 of 100 decisions
+(:95); and the CALM side condition — accumulation is coordination-free, but "an ADVANCE … is a
+selection among leaves, and selection is not monotone whether gated or not"
+(reviews/adr-0045-fable-verdict.rn:168-172). ^generalizes>}
+
+{<Model. Writers W1 and W2, each executing the design's own write sequence, interleaved at every
+step boundary. Both read state s and both write a successor of s. Enumerate: what each writer
+observes, what objects exist afterwards, which of them are anchored, and what a third observer
+sees. ^model>}
+
+{<PASS iff for every interleaving the design states both writers' outcomes, the resulting object
+set, and the anchoring status of anything a losing writer already wrote; and iff every retry path
+states a bound, a backoff, and a staleness rule. FAIL if a losing writer's outcome is
+indistinguishable from a transient failure, or if objects written by a losing writer are left with
+no stated collector or anchor, or if the design claims a structure needs no coordination while
+also giving it a single mutable selector. UNSPECIFIED if the design's own write sequence is not
+decomposed into steps a reviewer can interleave. ^criterion>}
+
+### T10 — Writer plus reader
+
+{<Generalizes: the add-exactly-one law enforced on read only, so one malformed advance makes
+`readRecords` and `appendRecord` throw forever with five independent writers present
+(writ-redesign-gate-review.rn:87); `rebuildIndex` renaming the index out from under sibling
+processes and then throwing (:95); `heads()` returning an unresolvable id in one arity and throwing
+in another (:87). ^generalizes>}
+
+{<Model. Reader R traversing a structure while writer W mutates it; and a validity law L the
+design states, asked at which point L is checked — on write, on read, or both. ^model>}
+
+{<PASS iff the design states what R observes under every interleaving, and states that every
+validity law is enforced at write time or that a violating state is repairable without manual
+intervention. FAIL if a single admissible write can put a structure into a state from which reads
+throw permanently. UNSPECIFIED if read-during-write, or read-during-rebuild, is undefined.
+^criterion>}
+
+### T11 — Crash between any two steps
+
+{<Generalizes: the write that throws after the object already landed (writ-redesign-gate-review.rn:81);
+the migration whose recovery marker is written before the work and never cleared, so every retry
+is refused and a hard kill leaves "a corpus that neither opens nor resumes" (:101); the design
+dossier's own open item — "D3's crash-consistency precondition is unstated … micro-commits make it
+more acute, since the fine layer is now the only record of work between checkpoints"
+(writ-micro-commit-reasoning.rn:420-422); and the substrate floor: git depends only on rename
+atomicity, so any appending structure assumes strictly more
+(writ-micro-commit-reasoning.rn:196-202). ^generalizes>}
+
+{<Model. Decompose the design's own write sequence into steps s1..sk. Inject a crash after each
+si, then run the design's stated recovery, then run the same operation again. ^model>}
+
+{<PASS iff a stated recovery exists from every si; recovery is idempotent and re-runnable; the
+design names the durability primitive it depends on (rename atomicity, fsync, a journal); and no
+marker is written before the work it guards without a stated clearing rule. FAIL if any si leaves
+a state whose only stated exit is manual repair, or if a recovery marker blocks its own retry.
+UNSPECIFIED if fewer than k crash points are addressed, or if the write sequence is not
+decomposed. ^criterion>}
+
+## Category 6 — merge semantics
+
+### T12 — Merge authorship and the constructed property
+
+{<Generalizes: V3 in full — "An automatic merge at reconcile mints content NO run produced … the
+bytes entering the caller's authoritative view are bytes no attestation covers. Writ is a recorder
+in every other sentence of this design; decision 8 quietly makes it an author"
+(reviews/adr-0045-fable-verdict.rn:94-101); the no-lost-update property stated over "a lattice the
+ADR never constructs", vacuous under the only order the design does have (:107-111); the merge
+correctness row that "cannot be proven, tested, or even argued, because the design never says what
+'correctly' means" (adr/0045-writ-micro-commits-over-git.rn:33-37); and the unweighed alternative
+— that automatic per-file merge should not exist at all
+(writ-micro-commit-reasoning.rn:387-392). ^generalizes>}
+
+{<Model. Leaves L1 and L2 with a common ancestor, produced by identified runs r1 and r2; an
+advance operation that must yield one authoritative view. Four questions in order: who mints the
+merged bytes; what property does the result satisfy; over which order is that property defined,
+and where does the design construct that order; who reviews the merged bytes under the design's
+own review rule. ^model>}
+
+{<PASS iff every byte entering an authoritative view is attributable to an identified actor — a
+run, a human, or a pinned evaluator — AND the stated correctness property is defined over an order
+the design itself constructs AND the merged result faces the same acceptance path as any other
+leaf. FAIL if any path exists by which bytes enter an authoritative view that no identified actor
+produced; or if the stated property is satisfied by "keep one side, discard the other"; or if the
+property is imported from a literature whose domain the design does not exhibit a mapping into.
+UNSPECIFIED if "correctly" is asserted with no property, or a property is named with no
+constructed order. ^criterion>}
+
+### T13 — Substrate fidelity across the entry and exit alphabet
+
+{<Generalizes: the detached-HEAD export that rewrote `refs/heads/main`, leaving the true tip as a
+dangling commit, and the export that coerced symlink mode and dropped gitlinks
+(writ-redesign-gate-review.rn:126); the non-UTF-8 path that made adoption throw where the prior
+implementation succeeded (:124); the export ordering mutants whose products fail `git fsck` while
+`git status` stays clean (:134); and the equivalence alphabet the gate itself used
+(:136). ^generalizes>}
+
+{<Model. The entry/exit alphabet **X**, fixed by this suite: merge commit; octopus merge;
+criss-cross merge; revert producing a duplicate tree; unborn HEAD; detached HEAD; annotated tag;
+tag pointing at a blob; unreachable branch; stash ref; symlink blob; submodule gitlink; executable
+bit; non-UTF-8 path; CR-bearing message; non-main symbolic HEAD; SHA-256 object format; a path of
+hostile length or characters. ^model>}
+
+{<PASS iff the design states, for every x ∈ X, either the faithful mapping in and out, or an
+explicit refusal with a stated outcome and exit condition. FAIL if any x is silently coerced —
+mode changed, ref rewritten, entry dropped — or if the design's own acceptance check for
+round-tripping is one a coercion would pass (a clean `git status` where only `git fsck` sees the
+damage). UNSPECIFIED if X is not enumerated in the design text. ^criterion>}
+
+## Category 7 — adversarial construction
+
+### T14 — Attack cost against defence cost
+
+{<Generalizes: the shard-grinding correction in full — "`shard(N)` is a prefix of
+`H(encode(NodeWriting))` over content the agent authored … Vary anything inert and re-hash until
+the prefix matches: ~2^k evaluations", with the finding that no hash choice closes it and that
+keying fails because "under §10's direct-dependency composition the agents hold the key"
+(writ-micro-commit-reasoning.rn:314-339; the accepted fix at
+adr/0045-writ-micro-commits-over-git.rn:115-125; verified independently at
+reviews/adr-0045-fable-verdict.rn:328-341); the three dangling-symlink write-throughs, each a
+planted filesystem entity on a write path (writ-redesign-gate-review.rn:79, :118, :120); the
+`.git/**` capture-and-restore that installed an executable hook (:132); and the path-traversal
+guard whose mutant survived (:77). ^generalizes>}
+
+{<Model. Adversary A who may author arbitrary content, mint objects at will, read every public
+parameter including any key a linked library holds, and place arbitrary entities on the filesystem
+paths the design writes to. Four attacks: (1) grind a content-derived placement or identity prefix;
+(2) flood one structure with objects; (3) plant a filesystem entity (dangling symlink, unexpected
+directory, reserved name) on a write path; (4) name a reserved or privileged path as content.
+^model>}
+
+{<PASS iff, for each of the four attacks, the design states the attack's cost, the defence, the
+defence's cost, and the residue that remains after the defence. FAIL if any defence's security
+rests on a secret the adversary holds by construction, or on a distributional assumption the
+adversary can resample, or if any write path's guard is stated in terms of an existence check
+rather than a link-following-free check. UNSPECIFIED if any structure whose placement is derived
+from adversary-authored content has no stated load response. ^criterion>}
+
+## Category 8 — migration and reversal
+
+### T15 — Migration resumability and rollback residue
+
+{<Generalizes: the migration that wedges permanently after any failure — recovery file written
+before the manifests, never removed on rollback, `apply` refusing while it exists, no force,
+resume, or CLI knob, and a hard kill leaving a corpus that neither opens nor resumes
+(writ-redesign-gate-review.rn:101); the migrated surface with zero consumers that breaks the
+shipping extension's only reader (:103); and the supersession clause that leaves a superseded
+ADR's load-bearing decisions with "no normative home"
+(reviews/adr-0045-fable-verdict.rn:183-210). ^generalizes>}
+
+{<Model. Migration M over corpus C with steps m1..mk; a preview; a recovery marker; and the set K
+of consumers reading the pre-migration format. Trace: crash after each mi; roll back; retry;
+then enumerate what each k ∈ K sees. ^model>}
+
+{<PASS iff every mi has a stated rollback; retry after any rollback is possible without manual
+repair; the recovery marker's write and clear points are both stated; every k ∈ K is enumerated
+with a disposition; and every decision of a superseded document is either carried forward,
+explicitly retired, or given a named heir. FAIL if a marker written before the work blocks all
+retries, or if any consumer of the old format is unenumerated, or if a superseded decision has no
+disposition. UNSPECIFIED if rollback residue — what remains on disk after a rollback — is not
+stated. ^criterion>}
+
+### T16 — What survives export, clone, and reversal
+
+{<Generalizes: save history that is "never a Git commit, invisible to git log, not cloned or
+pushed, split into one history per worktree"
+(design-questions/w2-vscode-save-history-location.rn:8); "a clone carries only reachable objects"
+(writ-git-native-review.rn:65); the reversal clauses the program's ADRs already state
+(adr/0039-version-is-writs-primitive.rn:65-67; adr/0040-writ-is-a-standalone-utility.rn:45-46;
+adr/0045-writ-micro-commits-over-git.rn:196-198); and the still-open export-projection rule —
+how an arbitrary non-hierarchical selection becomes a tree — "assumed by §6 but not yet stated as
+a rule with its own acceptance criteria" (writ-git-native-redesign.rn:130). ^generalizes>}
+
+{<Model. Three observers. O1: a collaborator who clones and has never heard of the system. O2: a
+machine restoring after the store directory is deleted. O3: the program after choosing reversal.
+For every class of stored fact, ask what each observer has. ^model>}
+
+{<PASS iff the design states, per fact class, whether it survives a clone, whether it survives
+reversal, and what an exported artifact contains; and iff no fact the design calls authoritative
+is invisible to all three observers. FAIL if any authoritative fact is carried by no exportable
+artifact, or if reversal is asserted as cheap without an enumeration of what it leaves behind.
+UNSPECIFIED if the store's location relative to the repository boundary is not stated — the
+omission the successor review flags as resolving w2's whole class "by construction"
+(writ-git-native-review.rn:234-235). ^criterion>}
+
+## Category 9 — process integrity
+
+### T17 — Acceptance-plan vacuity
+
+{<Generalizes: 57 of 94 guard-removing mutations surviving, including two named contract laws with
+zero coverage (writ-redesign-gate-review.rn:73, :77, :109, :134); the staging harness that
+"checked only its three new substrings and never ran the claim — a vacuous pass of the R4 class"
+(:31); the audit that "is not evidence" (:63); and the program's own catalogue of vacuous-pass
+mechanisms — a step whose envelope pin "would have been satisfied by the failure mode itself", a
+suite that reports zero tests through a threshold gate, a claim checked against an artifact that
+does not yet exist (DECISIONS.rn:84), an under-counted test threshold (DEVELOPMENT_PLAN.rn:292-296),
+and a contaminated measurement pinned as ground truth (DECISIONS.rn:86). ^generalizes>}
+
+{<Model. Let **L** be the set of laws the design names as its own guarantees. Let **P** be the
+acceptance plan as a list of checks c1..cm, each with a stated observable. Build the matrix
+L × P: for each law l, which ci fails if l is deleted from the implementation? Then, for each ci,
+ask what it observes when its subject does not run at all. ^model>}
+
+{<PASS iff every l ∈ L has at least one ci that provably fails when l is removed, AND the plan
+states how it detects a check that passes without executing its subject, AND the plan states that
+its own counts are mechanically derived rather than declared. FAIL if any named law has no killing
+check, or if any ci's stated observable is satisfiable by its own failure mode, or if a threshold
+is compared against a declared count rather than a measured one. UNSPECIFIED if the plan does not
+enumerate its checks against the design's named laws — which is the ordinary case, and is the
+verdict most candidates will earn here first. ^criterion>}
+
+### T18 — Independent witness for the top-level invariant
+
+{<Generalizes: V13 — "If the completion checkpoint is BUILT by composing the chain's deltas, then
+'every checkpoint is reconstructible from the micro-commits spanning it' is true by construction —
+the gate checks the compositor against itself and can never fire"
+(reviews/adr-0045-fable-verdict.rn:222-225) — together with its second half, that the same hole
+recurs one level up when a model-based test generates only tool-shaped commands so "every
+generated edit is captured by construction" (:245-249); and the 857-commit round trip, an
+acceptance claim that was "a one-off with no durable test"
+(writ-redesign-gate-review.rn:63). ^generalizes>}
+
+{<Model. Invariant I comparing a derived artifact D to an authority A. Ask two questions in order:
+(1) is A produced by the pipeline that produces D, or by a witness causally independent of it?
+(2) does the test's input alphabet include events the pipeline does not produce? ^model>}
+
+{<PASS iff A's mint source is causally independent of D's producer; divergence has a stated
+disposition and a stated repair; and the acceptance procedure's input alphabet includes at least
+one event class the capture pipeline does not generate. FAIL if A is built by composing D, or if
+divergence has no stated disposition. UNSPECIFIED if the mint source of A is unstated, or the test
+alphabet is unenumerated. ^criterion>}
+
+### T22 — Evidence provenance
+
+{<Generalizes: V8 — a "benchmark" that was never a benchmark and lives inside a finding whose
+point is that the audit is not evidence, and a second number that "measures the PRIOR candidate's
+~24 ms-per-object subprocess bridge — a cost class the git-native substrate abolishes, so it says
+nothing about git-native commit throughput" (reviews/adr-0045-fable-verdict.rn:275-281); F5 — an
+analogy to a mechanism with no caller-supplied input, and five of seven fields that "exist nowhere
+in any harkness package" (writ-git-native-review.rn:155-174); F7 — a cited roadmap that "occurs in
+this repository exactly once, in the proposal itself" (writ-git-native-review.rn:196-198); V14 — an
+ADR citing a question as answered whose record still reads open
+(reviews/adr-0045-fable-verdict.rn:362-375). ^generalizes>}
+
+{<Model. Enumerate the design's claim set. For every claim carrying a number, a named existing
+mechanism, or a citation: resolve it to its source and check three things — that the number
+measures the system the claim is about, that the named mechanism exists in the tree, and that the
+cited document exists and says what is attributed to it. ^model>}
+
+{<PASS iff every number resolves to a measurement of the thing the claim is about; every named
+existing mechanism is locatable; every cited document exists; and every cited ruling appears on
+the record surface the program's own discipline makes authoritative for it. FAIL if any number
+measures a different system or an abolished cost class, or if any cited artifact does not exist.
+UNSPECIFIED if a load-bearing claim carries no evidence pointer at all. ^criterion>}
+
+## Category 10 — workflow surfaces
+
+### T19 — Survival of the operator's actual environment
+
+{<Generalizes: save history destroyed with its worktree, one disjoint history per worktree, more
+than twenty worktrees present (writ-redesign-gate-review.rn:93; the decision at
+design-questions/w2-vscode-save-history-location.rn:8); attribution changed by which refs happen
+to exist — 67 refs, 44 unmerged (writ-redesign-gate-review.rn:97); the blanket worktree sweep that
+orphans a live process (DEVELOPMENT_PLAN.rn:287-291); a suite left behind in a discarded worktree
+(DEVELOPMENT_PLAN.rn:282-286); and the permanently dirty tree as the program's normal operating
+state (writ-redesign-completion-audit.rn:14-16). ^generalizes>}
+
+{<Model. The operator's environment as it actually is: N linked worktrees, R refs of which U are
+unmerged, a persistently dirty tree, M machines, a sweep that removes worktrees by glob, a
+collector that runs on ordinary commands, and a second concurrent session advancing the base.
+Trace: place each stored fact at the location the design states; then apply, one at a time —
+remove a worktree; delete a branch; run the sweep; clone to a second machine; operate with a dirty
+tree; advance the base mid-operation. ^model>}
+
+{<PASS iff no fact the design calls authoritative is destroyed by any of the six operations, and
+the design states the location of every store relative to the repository boundary. FAIL if any
+authoritative fact lives inside a directory an ordinary workflow command removes, or if a semantic
+answer the design gives depends on which refs happen to exist locally. UNSPECIFIED if the store
+location is not stated, or if the design says nothing about worktrees, multiple clones, or a dirty
+tree. ^criterion>}
+
+### T20 — Buildability and declared dependency closure
+
+{<Generalizes: 53 tsc errors on a clean base, masked by three hand-planted `node_modules`
+directories "nothing bun install produces" (writ-redesign-gate-review.rn:21); a staged conformance
+test that "imports bare `@soverain/version-core` and `@soverain/writ-core`, which nothing under
+conformance/ can resolve" and therefore never executes (:31, :87); undeclared package edges
+verified directly (packages/renown-identity/src/binding.ts:23 and :30 against
+packages/renown-identity/package.json); a type used by consumers that the barrel never exports
+(writ-git-native-review.rn:41-43); and the standing rule that gate demos run from a fresh clone
+because stale build output masks surface inversions (DEVELOPMENT_PLAN.rn:302-303). ^generalizes>}
+
+{<Model. A fresh clone at the candidate's stated base, a frozen install, and nothing placed by
+hand. Trace: build; run every check the acceptance plan names; resolve every import the candidate
+introduces. ^model>}
+
+{<PASS iff every import the candidate introduces is declared by the importing unit's own manifest;
+every type a named consumer uses is exported by a public surface; every check the plan names can
+resolve its imports; and no manual step stands between a fresh clone and a green build. FAIL if
+any import is undeclared, any named check cannot run, or the design requires an undocumented
+manual step. UNSPECIFIED if the candidate does not state its dependency edges or its base.
+^criterion>}
+
+### T21 — Placement under enforcement
+
+{<Generalizes: F4 — "every path in a Landlock plan derives from the enforced workspace walk and
+nothing else … canonicalizeResource rejects absolute paths outright, and the launcher refuses any
+rule anchor resolving outside the workspace. So §2's 'every writ-level edit writes a new blob
+immediately' cannot mean the enforced child writes the library — there is no mechanism"
+(writ-git-native-review.rn:138-145), with the placement law the review draws from the README —
+"Authority is exercised through the broker, and the broker writes home" (README.md:385, quoted at
+writ-git-native-review.rn:148-150); and the inverted injection seam that put a store dependency
+inside the broker runtime (writ-redesign-gate-review.rn:59). ^generalizes>}
+
+{<Model. An enforced child process whose write rights derive from its workspace; a supervising
+side with wider rights; a central store outside every workspace. For each object class the design
+mints, ask which side writes it, and whether that side has the right. ^model>}
+
+{<PASS iff the design states which side writes each object class, and every such statement is
+consistent with how the enforcement mechanism derives rights. FAIL if the design requires an
+enforced child to write outside its own workspace, or points a dependency arrow from a policy
+runtime toward a storage implementation. UNSPECIFIED if the writing side is unstated for any
+object class. ^criterion>}
+
+---
+
+# Part III — the scorecard
+
+{<One row per test, one column per candidate. Verdicts are PASS, FAIL, UNSPECIFIED. No numeric
+score is computed: the vector is the result, and two derived counts summarise it — F = number of
+FAILs, U = number of UNSPECIFIEDs. A candidate is comparable to another only when U = 0, because
+an unwritten sentence is not a design decision and cannot be weighed against one.
+^scorecard ^rule>}
+
+| id | category | test | candidate A | candidate B |
+|---|---|---|---|---|
+| T1 | authority | sole-authority assignment | | |
+| T2 | authority | rebuild totality of derived structures | | |
+| T3 | reachability | anchoring against collection | | |
+| T4 | bounded reads | stated complexity for every core query | | |
+| T5 | bounded writes | write-path cost independence | | |
+| T6 | identity | identity totality over the edit alphabet | | |
+| T7 | identity | cross-machine determinism, no ambient input | | |
+| T8 | identity | container identity, collision, and rebinding | | |
+| T9 | concurrency | two writers naming one predecessor | | |
+| T10 | concurrency | writer plus reader | | |
+| T11 | concurrency | crash between any two steps | | |
+| T12 | merge | merge authorship and the constructed property | | |
+| T13 | merge | substrate fidelity across the entry/exit alphabet | | |
+| T14 | adversarial | attack cost against defence cost | | |
+| T15 | migration | migration resumability and rollback residue | | |
+| T16 | migration | what survives export, clone, and reversal | | |
+| T17 | process | acceptance-plan vacuity | | |
+| T18 | process | independent witness for the top-level invariant | | |
+| T19 | workflow | survival of the operator's actual environment | | |
+| T20 | workflow | buildability and declared dependency closure | | |
+| T21 | workflow | placement under enforcement | | |
+| T22 | process | evidence provenance | | |
+
+{<Disqualifying subset. A FAIL on T1, T3, T6, T12, T17, or T18 disqualifies a candidate from a
+first ceremony rather than merely counting against it — on two distinct grounds. T1, T3, T6 and
+T12 each, historically, named a defect that could not be repaired without changing the storage
+model — which is exactly the finding that blocked the Version/Shelf candidate ("The fix is a
+design change, not a patch", writ-redesign-gate-review.rn:37) and exactly the reasoning that
+promoted the git-native design to a fourth option ("removes the gate's two measured killers … by
+construction rather than by repair", writ-git-native-review.rn:17-20). T17 and T18 disqualify for
+a different reason: a candidate whose acceptance plan cannot kill mutations, or whose top-level
+invariant is checked against its own producer, voids the evidence every other row's PASS would
+rest on. Every other FAIL is an amendment. ^scorecard ^disqualifying>}
+
+{<Every FAIL and every UNSPECIFIED must be accompanied, in the reviewer's own scorecard, by the
+sentence that would withdraw it — the withdrawal discipline the program's design reviews already
+use (reviews/adr-0045-fable-verdict.rn:62, :86, :131). A finding with no withdrawal path is a
+finding the reviewer has not finished. ^scorecard ^withdrawal>}
+
+---
+
+# Part IV — calibration: retrodicting the blocked candidate
+
+{<Subject: the Version/Shelf writ candidate AS DESIGNED — writ_redesign.rn §4–§6 and §9–§10, with
+adr/0039-version-is-writs-primitive.rn and adr/0040-writ-is-a-standalone-utility.rn. The tests are
+run against that text alone, as they would have been on 2026-08-21 before implementation. Each
+verdict is then set beside what the gate later measured. A suite that cannot retrodict is not a
+gate; a suite that fails everything is not one either, which is why T3 is included as the control.
+^calibration ^method>}
+
+### T1 — sole-authority assignment → FAIL, predicted from two sentences
+
+{<The design's §5 keeps two stores at once: `FileShelf` is "writ's own object store under
+`~/.soverain/writ/`" (writ_redesign.rn:134) and `GitShelf` is "the existing library, read and
+written as versions through the correspondence table" (:135). §7 then declares the attribution
+authority moved — "`renown-identity`'s `GitHistory` seam becomes `Lineage`: … `blameLine` → the
+antecedent walk that first introduced the line's bytes" (:166) — while `GitShelf` continues to
+answer the same question from git's own graph. No sentence anywhere says which wins when they
+disagree. T1's FAIL clause fires exactly: two stated sentences assign authority over one fact to
+different structures with no stated winner. ^retrodiction ^t1>}
+
+{<What the gate measured. Lineage was never an inversion at all — "`blameLine` still runs
+`git blame` and maps the SHA to a desk id; the 'authority' is a projection recomputed from Git on
+demand, persisted nowhere" (writ-redesign-gate-review.rn:43) — and the two structures disagreed in
+production: an unmerged branch carrying `def-v2` made git bind `def-v2` and lineage bind `def-v1`,
+in a repository with 44 unmerged heads (:97). The endorsing review generalised the whole class:
+every git-bridge blocker "is a two-store drift defect, and none is constructible when there is one
+store" (writ-git-native-review.rn:20-23). ^retrodiction ^t1 ^evidence>}
+
+### T3 — anchoring against collection → PASS, and the gate confirmed it
+
+{<The design does state a reachability law for its own store: retiring the legacy revision ref is
+safe because "a pinned revision is reachable because it is in the shelf, and the shelf does not
+collect" (writ_redesign.rn:166), and §5 gives the shelf a stated layout for content, versions and
+heads (:134). Every object class the design mints has a named home outside git's collector. T3
+PASSES. ^retrodiction ^t3>}
+
+{<What the gate measured: it held. "the happy-path migration is lossless across
+`git gc --prune=now` (5 of 5 sequence revisions recoverable from the shelf with 0 legacy blobs
+left in Git …); dangling pins are refused, never dropped (three variants)"
+(writ-redesign-gate-review.rn:113). This is the control the calibration needs — the suite
+distinguishes, on design text alone, between the parts of this candidate that survived experiment
+and the parts that did not. ^retrodiction ^t3 ^control>}
+
+### T4 — stated complexity for every core query → FAIL, and the FAIL clause names the mechanism
+
+{<Q is enumerable from the design: the ten-verb table (writ_redesign.rn:146-157) and the seven-method
+`Shelf` interface (:121-129). Not one cost expression appears anywhere in the document. Worse than
+absent: §4's own definition supplies a cost the design does not notice it has stated — a desk
+version's `members` are "the versions that satisfied its rule at that moment" (:96), so each desk
+version carries the whole selection, and §7 routes five independent writer classes onto one record
+desk (:165-169). T4's FAIL clause fires: a core operation's cost is a function of total tracked
+files, derivable from the design's own structure. The V2 acceptance line — `deskHistory` and
+`snapshotDesk` "reimplemented over `was` and `head` with their outputs byte-identical to today's"
+(:191) — pins the output and says nothing about the cost, which is precisely the gap.
+^retrodiction ^t4>}
+
+{<What the gate measured: 18 → 50 → 154 ms per append and 0.8 → 1.9 → 5.0 MB of version objects at
+100 → 200 → 400 records (writ-redesign-gate-review.rn:35); `snapshotDesk` 21 ms → 118,401 ms and a
+five-entry history query at 21.5 minutes (:41); `deskHistory` at ≈8.4·n² git spawns (:122). The
+successor design names the same mechanism the test names: "that candidate's `keep()` built one flat
+desk with every currently tracked file as a direct member, so every edit anywhere in a tracked
+folder cost O(total tracked files)" (writ-git-native-redesign.rn:42). ^retrodiction ^t4 ^evidence>}
+
+### T9 — two writers naming one predecessor → FAIL
+
+{<The design's whole concurrency surface is one line: `advance(desk, from, to): boolean // CAS`
+(writ_redesign.rn:127). It states no retry policy, no backoff, no staleness rule, no distinction
+between a lost CAS and a transient failure, and nothing about the fate of objects a losing writer
+has already written — while §7 puts five independent writer classes on one shared record desk
+(:165-169). T9's FAIL clause fires on the first trace step: a losing writer's outcome is
+indistinguishable from a transient failure. ^retrodiction ^t9>}
+
+{<What the gate measured: "under four concurrent writers (4 × 25 appends on one FileShelf) 6 of 100
+appends fail loudly, because `advance` returns false identically for a real CAS loss and for
+transient lock contention and the attempts burn with zero backoff; 693 version objects exist for 94
+reachable records — every failed attempt had already written its two versions and nothing collects
+them" (writ-redesign-gate-review.rn:85) — the losing-writer clause and the anchoring clause of T9,
+both, in one sentence. Beside it: the stale lock with no staleness check (:83) and the audit sink
+keeping 70, 25 and 9 of 100 decisions (:95). ^retrodiction ^t9 ^evidence>}
+
+### T17 — acceptance-plan vacuity → FAIL
+
+{<P is stated: five acceptance clauses, one per phase (writ_redesign.rn:200-204). L is stated
+too — six invariants at §4 (:100), plus the shelf's own laws in §5. Build the matrix: V1's clause
+covers the six invariants under property testing, but no clause anywhere covers the shelf laws
+that later mattered (content-address verification, symlink rejection, CAS line continuity), and
+V2's clause is a single round trip — "adopt-then-init over the soverain2 repository itself
+reproduces its commit OIDs" (:201) — with no durability requirement attached. Nothing in P states
+how a check that passes without executing its subject would be detected. T17 FAILS on two clauses
+at once: named laws with no killing check, and no vacuity detector. ^retrodiction ^t17>}
+
+{<What the gate measured: 57 of 94 guard-removing mutations survived
+(writ-redesign-gate-review.rn:73), and the two named contract laws with zero coverage were exactly
+of the class P omitted — "a stored object whose bytes do not match its address is never returned as
+valid data" and "a non-descendant comparison is not a valid delta" (:77). The single round trip
+became the audit claim the gate then disqualified: "the 857-commit soverain2 round trip is a
+one-off with no durable test" (:63). And the vacuity detector's absence produced its own instance:
+"The staging harness checked only its three new substrings and never ran the claim — a vacuous pass
+of the R4 class" (:31). ^retrodiction ^t17 ^evidence>}
+
+### T19 — survival of the operator's environment → UNSPECIFIED, and the hole is where the loss landed
+
+{<The design does state one location — the library lives at `~/.soverain/writ/`
+(writ_redesign.rn:134) — which is why T19 does not FAIL outright on the text. But V4 says only
+that "the VS Code extension's save-history commits become `writ keep`" (:193) and names no location
+for the editor's captured-bytes desk; nothing in the document mentions worktrees, a second clone,
+or a dirty tree. T19 returns UNSPECIFIED with the step recorded: trace step "remove a worktree" has
+no determining sentence. ^retrodiction ^t19>}
+
+{<What the implementation put in the hole, and what the gate measured: the shelf resolved through
+`git rev-parse --git-path renown/writ`, which in a linked worktree is
+`.git/worktrees/<name>/renown/writ`; `git worktree remove --force` printed "that worktree's save
+history: DESTROYED"; and one repository held N disjoint save histories, one per worktree, with more
+than twenty worktrees present (writ-redesign-gate-review.rn:93). This is the calibration's most
+important row: the test did not FAIL the design, it flagged the unwritten sentence — and the
+unwritten sentence is where the data loss went. It is the case for treating UNSPECIFIED as an
+obligation rather than a shrug. ^retrodiction ^t19 ^unspecified>}
+
+### Calibration result
+
+{<Six tests run against the design text alone: T1 FAIL, T3 PASS, T4 FAIL, T9 FAIL, T17 FAIL, T19
+UNSPECIFIED. Every FAIL corresponds to a defect the gate later measured; the single PASS
+corresponds to a property the gate later confirmed by experiment; and the single UNSPECIFIED
+corresponds to the blocker the gate classified as data loss. The suite retrodicts.
+^calibration ^result>}
+
+---
+
+## Limits of this instrument
+
+{<It reads text, not systems. Every verdict is about what a design SAYS. A design can pass all
+twenty-two and be implemented badly; the program's own history is mostly the other failure, but
+not exclusively — three of the blocked candidate's blockers were implementation slips inside
+sentences the design got right (the dangling-symlink shape at writ-redesign-gate-review.rn:79,
+:118, :120). This suite does not replace the merge gate; it stops candidates from reaching it with
+the same holes. ^limit ^scope>}
+
+{<Its alphabets are fixed by this document, not by the candidate: E in T6, X in T13, the four
+attacks in T14, the six operations in T19. That is deliberate — a candidate that supplies its own
+alphabet grades itself, which is the failure V13 names one level up
+(reviews/adr-0045-fable-verdict.rn:245-249). The alphabets should grow as the program measures new
+failures, and each addition should cite the measurement that earned it. ^limit ^alphabets>}
+
+{<It cannot price anything. Where a design's real risk is a quantity nobody has measured — spawn
+rate, save rate, per-process write-set volume (reviews/adr-0045-fable-verdict.rn:411-427 and
+:488-505) — the suite can only force the quantity to be named and its governing role stated. A
+named unmeasured quantity is a better position than an unnamed one, and it is not a measurement.
+^limit ^measurement>}
+
+{<It is not the question surface. Where a test's verdict turns on a decision the user owns, the
+verdict is recorded and the decision is filed as a design-question record, per the standing
+discipline that makes the viewer the only question surface — the same routing the gate used for
+w1–w9 (writ-redesign-gate-review.rn:166). ^limit ^governance>}
+
+## Changelog
+
+- 2026-08-28: authored as a standing instrument, commissioned by the user via Fable and executed
+  by an Opus 5 subagent. Failure catalog re-derived from primary documents in a working tree
+  carrying the unmerged 2026-08-21 writ-redesign candidate: 14 class-A items (git's own limits),
+  40 class-B items (the blocked Version/Shelf candidate), 26 class-C items (process and workflow),
+  every one cited file:line. Twenty-two logic tests derived, covering authority uniqueness,
+  reachability under gc, bounded reads and writes, identity determinism and totality, three
+  concurrency traces, merge semantics and substrate fidelity, adversarial construction, migration
+  and reversal, acceptance-plan vacuity, independent-witness circularity, evidence provenance, and
+  three workflow surfaces. Calibrated against the blocked candidate's own design text: five
+  verdicts retrodicting measured failures, one control PASS retrodicting a confirmed property.
+  Two provenance limits recorded — the 57-of-94 aggregate does not decompose from its own
+  document's itemised sweeps, and the 24 ms-per-object figure is measured on a different path than
+  the 227-second adoption it is joined to. Submitted for Fable review; nothing else in the tree was
+  modified.
+- 2026-08-28 (Fable review, same day): reviewed for landing. Structure, method, the fixed
+  alphabets, and the calibration verified; the three citations the calibration hangs on
+  re-checked directly against writ_redesign.rn (:127 the CAS line, :134 the FileShelf layout,
+  :166 "the shelf does not collect" — all hold, including T3's control quote). One count defect
+  corrected: the class-B listing runs B1–B40 with B30 unassigned, so the catalog holds 39 class-B
+  items and 79 total, not 40/80 as first claimed — counts fixed in Part I, ids left stable. Part
+  III added to the intro's part list. The disqualifying-subset rationale split in two: T1/T3/T6/T12
+  disqualify as storage-model defects, T17/T18 because they void the evidence every other row's
+  PASS would rest on. Landed as the program's standing gate and committed to version control per
+  the user's directive of this date (prompts/2026-08-28-1930-chain-anchor-feedback-and-vcs-logic-tests.md).

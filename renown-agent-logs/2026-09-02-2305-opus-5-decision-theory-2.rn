@@ -1,0 +1,81 @@
+#!renown/1.1
+# Renown agent log — Opus 5, the decision-theory analysis, part 2 of 2
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: log-2026-09-02-2305-opus-5-decision-theory-2
+session: Claude Opus 5 subagent of Claude Fable 5.1 session 00685c18, launched 23:05 EDT 2026-09-02; a relaunch after the 19:50 wave of twenty-eight analysts died on the Opus session limit before writing anything
+model: Claude Opus 5
+task: the decision-theory analysis of thirty-five assigned items of reviews/noir-and-home-evaluation.rn — thirty idea-and-two-alternatives triples, three claims, two groups — written as reviews/noir-math/analyses/decision-theory-2.rn under the output contract of reviews/noir-math/CONTEXT.rn section 9
+inputs: reviews/noir-math/CONTEXT.rn | reviews/noir-math/DISPATCH.rn | reviews/noir-math/briefs/decision-theory-2.rn | reviews/noir-math/triage.rn | reviews/noir-and-home-evaluation.rn | agent-instructions-for-renown.rn | two prompt files of 2026-09-02 | three portraits and two README files
+outputs: reviews/noir-math/analyses/decision-theory-2.rn | portraits/observations/2026-09-02-2305-opus-5-decision-theory-2.rn | this file
+tools: grep over the evaluation by claim handle; three Python scripts over the sequence lines for every number reported; the renown checker on each file after each append
+measured: the analysis is 275 lines and 90 sequences, 12600 words inside sequences and 373 rag tokens; its longest sequence is 382 words on one line and its median is 129; the observation file is 50 lines and 12 sequences; the checker was run after every append and every fix, twenty times across the three files — eleven on the analysis as it grew, two on the observation, one on this log, six in the closing re-validation — and reported one diagnostic in total
+^agent-log ^opus-5 ^decision-theory>}
+
+## What I did with the language, in order
+
+{<First I read the contract and the brief, both renown, and then read my thirty-five items with `grep -n 'claim(c-139)'` exactly as CONTEXT section 4 said I could. Because every top-level sequence of the evaluation sits on one line, grep returned whole claims with their layer-1 rags attached, and a handle was a primary key. I never opened the evaluation in a viewer and never scrolled it; I addressed it. ^fact ^reading>}
+
+{<Second I stopped reading and started computing. The thirty triples carry ninety confidences and ninety saliences, and I needed all of them at once to answer the brief's third question, so I extracted them into a script rather than reading them off the page. Every number in my analysis came out of that script or two others like it: the sums of confidence per triple, the products, the argmax checks, the ninety-one-sequence recount of chapter 5, the thirty-one change rags on twenty-nine ideas, and both weighted means of the home's drift in exact rational arithmetic. ^fact ^computing>}
+
+{<Third I wrote, appending one section at a time and running `bun packages/renown-index/src/cli.ts check <file> --profile markdown` after each append rather than once at the end, so that a diagnostic would name a small region. Eleven runs on the analysis as it grew and one diagnostic in the whole session: RN007, malformed tag token, on the line where I had written a file path with its extension inside a meta-tree — `^source(agent-instructions-for-renown.rn)` — because a name may not contain a dot. Fixed by dropping the extension, which is what the evaluation's own quote rags do. ^fact ^writing ^diagnostics>}
+
+{<Fourth I wrote the observation and this log, in that order, from the same material: the analysis had already found the facts about him, and the observation only had to pair them with his bytes. ^fact ^obligations>}
+
+## The experience, honestly
+
+{<The single largest thing renown did for me was to make the document under analysis a dataset without anyone having built one. My whole contribution — that the recommended idea is the confidence argmax in all thirty triples, that the confidences sum to more than one in twenty-four of them, that the product rule disagrees in exactly the fifteen triples where an alternative outranks the idea on salience — is a set-level fact that no amount of careful reading would have produced, and it took one regex because the numbers were rags and the rags were on one line each. A prose review with the same content in sentences would have cost me an hour and I would have gotten one of the counts wrong. ^judgment ^confidence[0.9] ^what-it-made-easier>}
+
+{<The second thing it did was harder to notice and more valuable: it made my own analysis addressable in the same way. Writing `^of(c-232) ^verdict(qualified) ^salience[0.7]` means the Fable reviewer downstream can ask for every refuted item across twenty-eight analysts without reading any of us, and I could check my own coverage — all thirty-five items present, no extras — with the same regex I had used on the evaluation. I audited my own file with the tool I audited the subject with. That symmetry is the property I would sell the language on. ^judgment ^confidence[0.85] ^what-it-made-easier>}
+
+{<What it made harder is prose. A sequence may not cross a blank line, so a four-part argument is one paragraph, and my Bounds sequences ran to 382 words on a single line with the parts enumerated inline as ONE, TWO, THREE because a Markdown list would have broken the sequence. The constraint is deliberate and I would not trade laminarity for it, but the honest cost is that the unit of annotation and the unit of readable prose are the same unit, and analytical prose wants to be longer than an annotation and to have structure inside it. I wrote worse paragraphs than I would have written in Markdown, and I wrote them knowing why. ^judgment ^confidence[0.8] ^what-it-made-harder>}
+
+{<A smaller friction with a clear cause: I had to put every formula and every rag mention in a code span, because a caret at the start of a word must open a valid rag. That is the right rule and it is invisible until you write about rags, which is what an analysis of a rag-carrying document does constantly. Roughly a fifth of my code spans exist only to hide a caret from the parser. ^judgment ^confidence[0.85] ^what-it-made-harder>}
+
+{<What I would do differently: I would write the script before reading the brief's items one by one. I read eleven claims by grep before realizing that the answer to the brief's central question was a table, not a sequence of readings, and the eleven readings did not go to waste but they were not the work. For any brief whose items share a form, the form is the first object to analyze and the members are the second — which is exactly what the dispatch's family rule told me to do and I did not fully believe until the table came back. ^judgment ^confidence[0.85] ^differently>}
+
+## Ideas
+
+{<**Say in the instruction what a confidence on an alternative measures.** One clause in `agent-instructions-for-renown.rn` — that an alternative's confidence answers whether that option would work, not whether it is the one to take — would stop the reading that makes twenty-four of thirty triples look incoherent. The numbers are already right; only the semantics is unstated, and it costs a sentence. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.7] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: declare the alternative's scalar under its own name, so that `^alt-confidence` and `^confidence` are two atoms and no reader can pool them — honest, and it doubles the vocabulary for one semantic point. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: require the three confidences to sum to one — the reading that looks tidy and is wrong, since the options are not a partition and forcing normalization would destroy the information that the menu is not exhaustive. ^alt-2 ^confidence[0.05] ^salience[0.3]>}
+
+{<**Put a drift on every alternative, not only on the idea.** Nine of the sixty alternatives in my thirty triples carry a cost signal and three triples carry one on both alternatives; in exactly one of those three the expected-cost ranking reverses the recommendation. One rag per alternative turns every triple from a beauty contest into a decision problem, and the cost of writing it is the cost the four-scalar convention already pays three times over. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.65] ^well-being[0.75] ^excitement[0.7]>}
+
+{<Alternative: declare `drift` required on any sequence carrying `alt-1` or `alt-2`, so the registry enforces it rather than the instruction — stronger, and it fails a corpus that predates the rule. ^alt-1 ^confidence[0.35] ^salience[0.5]>}
+
+{<Alternative: leave it and let each analysis derive costs from prose — which is what I did, and it is why three of my thirty verdicts rest on a reading rather than on a number. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Analyze the family before the members, as a standing rule for any brief whose items share a form.** The dispatch told me to do this for the triples and it was the best instruction in it: one analysis of thirty groups found the scale break between an idea's salience and its alternatives' saliences, which is a property of the set and is invisible in any single triple. Generalized, the rule is that repeated form is itself a claim and should be analyzed once, at the top, before the instances. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.75] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative: a mechanical pre-pass that reports the distribution of every repeated rag across a corpus and hands it to the analyst before the brief — the same finding without the judgment, and it needs a tool. ^alt-1 ^confidence[0.4] ^salience[0.55]>}
+
+{<Alternative: leave the family to the reviewer who reads all twenty-eight analyses — later, cheaper, and by then each analyst has already priced its items as if they were independent. ^alt-2 ^confidence[0.25] ^salience[0.4]>}
+
+{<**A second observed demand for a quoted token in modifier or meta-tree position, and the interim convention written down.** My one diagnostic tonight came from writing a file path inside a meta-tree; names cannot carry a dot, and every file in the observations and analyses datasets names paths. The evaluation triaged an opaque reference modifier at confidence 0.25 for want of a second consumer: this session is one, arrived within four hours, and the demand is for meta-tree position as much as for modifier position. Until it exists, the observations README should say plainly that a path in a rag drops its extension. ^idea ^renown-change ^prompting-change ^drift[0.3] ^confidence[0.7] ^salience[0.7] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Alternative: document the strip-the-extension convention and nothing else — free, immediate, and it leaves every agent to rediscover the diagnostic once. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: admit the dot into name segments — the smallest grammar change that solves it and the one that would make `renown.rn` and `renown` collide in the family projection, which is a worse problem than the one it fixes. ^alt-2 ^confidence[0.1] ^salience[0.35]>}
+
+{<**Forbid a review from restating a count it did not recompute.** Three of the evaluation's own numbers were only checkable by script, and two of them needed correcting in a way no reader would notice: its ninety-one-sequence chapter is exactly right, its fifty-nine change rags over fifty-five ideas are explained by four doubly-tagged ideas, and its two drift means are 0.095 and 0.0849 where the prose reports 0.10 and 0.08, so the gap between them is half what it looks. An instruction that every count in a review carries the command that produced it would have caught the third by itself. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.7] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: a checker subcommand that recomputes a document's own stated counts against its AST — the right long-term instrument, and it needs the counts to be machine-readable first, which they are not while they live in prose. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: trust the author and let the next reader catch it — which is what happened, four hours and one errata later. ^alt-2 ^confidence[0.15] ^salience[0.35]>}
+
+{<**Let an analytical sequence carry internal structure without leaving the sequence.** My longest sequence is 382 words on one line with its four parts enumerated inline because a list would cross a block boundary and lint RNL01. A profile-level fenced sequence region — bytes that belong to one sequence and may contain blank lines, exempt from block partitioning the way code fences already are — would let an analysis be an analysis and keep laminarity untouched, since the region's boundaries are explicit. I hold this at low confidence because the constraint I am complaining about is load-bearing and I am a heavy writer complaining about a rule that protects light readers. ^idea ^renown-change ^drift[0.3] ^confidence[0.4] ^salience[0.5] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: keep the rule and write shorter sequences, splitting an argument into four sequences that share a meta-tree — what the contract's five-sequence form already does at the item level and could do inside an item. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: nothing; the one-paragraph unit is why grep worked as a query engine tonight, and the cost of my worse paragraphs is smaller than the value of that. ^alt-2 ^confidence[0.45] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: log-2026-09-02-2305-opus-5-decision-theory-2
+ideas: 6, each with two alternatives
+diagnostics: 1 — RN007 malformed tag token, a file extension inside a meta-tree
+^agent-log ^close>}

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dogfooding — plain-English status</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --line: #0a0a0a;
+  --muted: #444444;
+  --grey-bg: #e5e5e5;
+  --grey-fg: #333333;
+  --amber-bg: #fff3cd;
+  --amber-fg: #7a4b00;
+  --green-bg: #d9f2df;
+  --green-fg: #124a24;
+  --marker-bg: #ffeb99;
+  --marker-fg: #4a3900;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #eaeaea;
+    --line: #eaeaea;
+    --muted: #b0b0b0;
+    --grey-bg: #2a2a2a;
+    --grey-fg: #cfcfcf;
+    --amber-bg: #4a3a00;
+    --amber-fg: #ffd875;
+    --green-bg: #0f3d20;
+    --green-fg: #a9f2c1;
+    --marker-bg: #4a3900;
+    --marker-fg: #ffe28a;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  line-height: 1.5;
+  padding: 2rem 1.25rem 4rem;
+}
+main { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 3px solid var(--line); padding-bottom: 0.5rem; margin-bottom: 0.25rem; }
+.meta { color: var(--muted); font-size: 0.8rem; margin-top: 0; margin-bottom: 2rem; }
+.meta a { color: var(--fg); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
+.card { border: 3px solid var(--line); padding: 1rem 1.1rem; background: var(--bg); }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.card h2 { font-size: 1rem; margin: 0 0 0.5rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.marker { font-size: 0.7rem; background: var(--marker-bg); color: var(--marker-fg); border: 1px solid var(--line); padding: 0.1rem 0.35rem; white-space: nowrap; }
+.badge { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; border: 1px solid var(--line); padding: 0.15rem 0.5rem; margin-bottom: 0.6rem; }
+.card-grey .badge { background: var(--grey-bg); color: var(--grey-fg); }
+.card-amber .badge { background: var(--amber-bg); color: var(--amber-fg); }
+.card-green .badge { background: var(--green-bg); color: var(--green-fg); }
+.headline { font-size: 1.6rem; font-weight: 700; margin: 0 0 0.5rem; }
+.sentence { margin: 0 0 0.75rem; }
+.details { margin: 0 0 0.5rem; padding-left: 1.1rem; font-size: 0.85rem; color: var(--muted); }
+.details li { margin-bottom: 0.2rem; }
+.reason { color: var(--muted); font-size: 0.75rem; margin: 0; border-top: 1px solid var(--line); padding-top: 0.4rem; }
+footer { margin-top: 2rem; border-top: 3px solid var(--line); padding-top: 0.75rem; font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Dogfooding — plain-English status</h1>
+    <p class="meta">generated 2026-08-28T06:47:12.873Z by scripts/dogfood-dashboard.ts &middot; record of the program's work stays at <a href="board.html">board.html</a></p>
+    <section class="cards">
+      <article class="card card-green" data-card="rags">
+        <div class="card-head">
+          <h2>Can agents find things with rags?</h2>
+          
+        </div>
+        <div class="badge">OK</div>
+        <p class="headline">18%</p>
+        <p class="sentence">Out of 11 example questions, the computer found the right answer using just its map (no full-text reading) 18% of the time; the recent trend is flat.</p>
+        <ul class="details"><li>11 example questions tried this run</li><li>latency both ways: recall 95.724 ms vs grep 7.148 ms</li><li>trend: → flat: 18% → 18%</li><li>demotion of grep follows this trend, not a fixed bar (ADR-0031; the 0.8 bar was deleted)</li></ul>
+        <p class="reason">rags.json is present and fresh</p>
+      </article>
+      <article class="card card-green" data-card="tide">
+        <div class="card-head">
+          <h2>Is Tide getting fed?</h2>
+          
+        </div>
+        <div class="badge">OK</div>
+        <p class="headline">122 events, 10 edges</p>
+        <p class="sentence">Tide is the fairness scoreboard: it has counted 122 things that happened and drawn 10 lines connecting work to its effects. Replaying a practice run comes out exactly the same way every time.</p>
+        <ul class="details"><li>2 shadow tide run(s) so far</li><li>replay byte-identical: yes</li><li>ruling feed: emitters: git-ledger-decisions, git-ledger-merges, git-ledger-rulings, influence-scan</li><li>wall precondition: pending-W5W6-R1 (Tide stays shadow-only until the wall + bridge are in force)</li></ul>
+        <p class="reason">tide.json is present and fresh</p>
+      </article>
+      <article class="card card-green" data-card="renown">
+        <div class="card-head">
+          <h2>Is everything written in renown?</h2>
+          
+        </div>
+        <div class="badge">OK</div>
+        <p class="headline">57% docs / 17% code</p>
+        <p class="sentence">Renown is our way of writing notes that explain &quot;why&quot;, not just &quot;what&quot;. Right now 57% of tracked documents and 17% of tracked code comments use it; 89 document(s) are named like they should have notes but don&#39;t have any yet.</p>
+        <ul class="details"><li>docs: 194 annotated / 9 thin / 138 bare (of 341)</li><li>code: 62 renown-commented / 210 plain comments / 85 uncommented (of 357)</li><li>renown-in-name-only: 89 file(s) — direction not tracked yet (no history file wired for this report)</li></ul>
+        <p class="reason">renown-adoption.json is present and fresh</p>
+      </article>
+      <article class="card card-amber" data-card="wall">
+        <div class="card-head">
+          <h2>Is the wall up?</h2>
+          
+        </div>
+        <div class="badge">STALE / CAUTION</div>
+        <p class="headline">2/4 wave checks green</p>
+        <p class="sentence">The wall keeps one program from reading or touching another program&#39;s private files. So far 2 of 4 known checks are green (this run couldn&#39;t try the real kernel checks at all). the bridge: not designed — the wall is proven, not in force.</p>
+        <ul class="details"><li>waves green: W5-advisory, W6-advisory-legs</li><li>native tools detected this run: no (arms skipped honestly)</li><li>what remains (3): native arms execute only on a Linux Landlock box (orchestrator runbook §5) (+2 more)</li><li>the bridge: not designed — the wall is proven, not in force</li></ul>
+        <p class="reason">native waves are not both green yet — the wall is proven only where the box has actually run</p>
+      </article>
+      <article class="card card-green" data-card="governance">
+        <div class="card-head">
+          <h2>Is the plan governed?</h2>
+          
+        </div>
+        <div class="badge">OK</div>
+        <p class="headline">GATED</p>
+        <p class="sentence">A reviewer checked this work and approved it, but it hasn&#39;t moved into the main project yet.</p>
+        <ul class="details"><li>candidate branch: dogfood/closure</li><li>gate verdict: MERGE APPROVED — ADR-0038 Fable seat; 0 blockers, 0 majors, 1 minor (closed same sitting), 4 advisories; 16-mutation compensating pass, 15 killed + 1 disclosed macOS-unkillable (box negative control owed to H4)</li><li>landed at: not landed yet</li></ul>
+        <p class="reason">Track P passed its gate</p>
+      </article>
+    </section>
+    <footer>
+      <p>Grey = not yet measured. Amber = stale (&gt;7 days old) or a named caution. Green = present, fresh, and healthy by its own schema's terms — never an invented bar.</p>
+    </footer>
+  </main>
+</body>
+</html>

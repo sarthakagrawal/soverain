@@ -1,0 +1,202 @@
+# Rough Harbors: making the Rule structural
+
+## Status
+
+DRAFT — proposal, not ratified. Produced 2026-08-31. **Rough Harbors is not a
+new product.** It exists under the `taiga` identity as a published system: a
+live public site (system pivot IMPLEMENTED 2026-08-10) whose Apply page
+recruits Navigators, and whose central artifact is the Rough Harbor Rule. This
+document proposes the SOFTWARE that makes that rule structural rather than
+honour-based, and states what that choice forces.
+
+Companion to `shore-proposal.rn` (the client), `lee-proposal.rn` (the sheltered
+side) and `divewatch-proposal.rn` (the calendar, which ships first).
+
+---
+
+## 1 — The rule, and what "structural" means
+
+{<The published rule: "Any idea shared in a boat may be attributed only to the
+Harbor — never to a person and never to a particular boat." It is explicitly a
+stronger Chatham House Rule, and its stated purpose is "attribution without
+exposure" — room to think aloud without turning a working thought into a
+personal position. ^context ^the-rule>}
+
+{<Today it is a promise between people. On Slack it CANNOT be anything else:
+every message is attributed to a person, permanently, searchably, exportably,
+and the export is the thing that breaks the rule years later without anyone
+deciding to break it. A community that adopts the Rough Harbor Rule and runs on
+Slack is one compliance request away from having never had it.
+^claim ^why-slack-cannot-hold-it>}
+
+{<**Ruled 2026-08-31: the app's differentiator is making the rule structural.**
+The record itself attributes to the Harbor. Not a display preference, not a
+retention policy, not a setting a future admin can flip — the author is not in
+the artifact that leaves the harbor. That is the one thing no existing team
+chat can offer, and it is a governance claim before it is a feature.
+^decision ^structural ^ruled>}
+
+## 2 — What structural attribution forces
+
+{<Matrix cannot do this by hiding a field. Every event carries a signed `sender`
+MXID; the event federates to every participating server and is permanent in the
+room DAG. A client that declines to render the sender changes nothing about what
+other servers hold. ^constraint ^the-event-model>}
+
+{<**Therefore the Harbor must BE the sender.** Messages are relayed by an
+application service that owns the harbor's user namespace and posts as a boat
+identity; the mapping from boat to person exists only inside that harbor's own
+server. Federation then carries exactly what the rule permits — the Harbor
+said this — because that is literally what the event says. ^decision ^harbor-is-the-sender>}
+
+{<**Which decides the homeserver: Synapse.** Of the three 2026 implementations
+only Synapse supports application services; Continuwuity explicitly lacks them,
+and Dendrite is in maintenance mode while Element concentrates on Synapse's Rust
+paths. The governance requirement picks the server — a pleasing result, because
+it means the choice is not a preference anyone can relitigate on performance
+grounds. ^decision ^synapse ^forced-not-chosen>}
+
+{<**And it settles the encryption question in the only honest direction.**
+Someone must strip the author, so someone must see it. A server-blind harbor
+and a harbor-attributed record cannot both exist. This is not a compromise of
+the rule — it IS the rule: the Harbor is the unit of trust because the Harbor is
+the unit of attribution, which is exactly what "the Navigators of a Harbor and
+the Members hold the boundary together" already says. What must never be
+ambiguous is that a member trusts the Harbor and not merely the software, and
+the product should say so in the join flow rather than implying a cryptographic
+guarantee it does not provide. ^decision ^e2e ^say-it-plainly>}
+
+{<Honest limits, stated here so they are not discovered by a member: the harbor
+operator can see authorship; a member who quotes themselves defeats the rule; a
+screenshot defeats the rule; and small rooms leak authorship statistically no
+matter what the record says. The software makes the rule the DEFAULT and makes
+violating it require an act. It does not make it a law of physics.
+^boundary ^what-it-cannot-do>}
+
+## 3 — The three layers
+
+{<The stack Sarthak stated on 2026-08-31, in his order: ^decision ^layering>}
+
+| layer | what it is | what it owns |
+|---|---|---|
+| **Rough Harbors** | the community network | transport, identity, governance — `posted` and `bottel` ride on it |
+| **Shore** | the client and the tools on top | first-class mail and messaging, `divewatch`, `reckon`, and `memore` for understanding your interactions with others |
+| **Lee** | the sheltered side | evidence, calibration, and whether you kept your own commitments |
+
+{<Read as one sentence: Rough Harbors carries it, Shore is where you work it,
+and Shore Lee is where you understand yourself — in terms of yourself, and in
+terms of your interactions with others. ^claim ^one-sentence>}
+
+{<This resolves the `bottel` / Rough Harbors overlap without a second messaging
+product, and the metaphor got there first: a bottle is thrown into the water and
+washes up at a harbor. **`bottel` is the client; a harbor is the server.**
+^decision ^bottel-is-the-client>}
+
+## 4 — A harbor of one
+
+{<**Ruled 2026-08-31: a solo Shore account IS a harbor of one.** Sarthak
+requires that Shore work as an individual thing while Path 3 makes the harbor
+its backend, and this resolves both: a personal Shore account is a harbor with
+one member — same Synapse, same identity, same sync, no second
+account system. Joining a community harbor then adds members and standards
+rather than adding infrastructure, which makes "build a harbor or join one"
+literally true on day one instead of aspirationally true later. Q2.
+^recommendation ^harbor-of-one ^unruled>}
+
+## 5 — Why calendar-first does not contradict harbour-first
+
+{<Path 3 was chosen — the harbor is Shore's backend — and `divewatch` was also
+ruled to ship first. These do not conflict, for one reason worth stating:
+**`divewatch` is the only Shore surface that needs no backend**, because Google
+Calendar already is one. Its accounts, sync and push exist; divewatch adds
+lenses on top and keeps them local. So the calendar ships against infrastructure
+that already exists, and it buys the time in which the harbor is built. Mail and
+messaging are the surfaces that actually need the harbor, and they are second
+and third. ^decision ^no-conflict ^calendar-buys-time>}
+
+## 6 — The identity question, ruled
+
+{<**Ruled 2026-08-31: Rough Harbors is a `taiga` product, and sarthak is a
+USER of it** — "sarthak is using rough harbors for a specific rough harbors
+project, which is fine." So there is no cross-identity coupling and no
+precedent to set: this is a person with one identity using a product built
+under another, which is what a product is for. ^decision ^ruled ^taiga-owns-it>}
+
+{<The ruling carries one engineering obligation, and it is the thing that keeps
+the sentence true. **Shore must work against ANY harbor, not only taiga's.** If
+Shore acquires knowledge of a particular homeserver — its schema, its admin
+API, a hardcoded domain — then "sarthak uses Rough Harbors" quietly becomes
+"Shore depends on taiga infrastructure", which is the coupling the ruling
+denies. The dependency lives at the PROTOCOL boundary: Shore is a Matrix client
+that speaks the Rough Harbors extensions, and it should be tested against a
+harbor it does not own. ^decision ^protocol-boundary ^the-obligation>}
+
+{<This is also what makes "build a harbor or join a harbor" real rather than
+aspirational, and it is the same discipline as §4's harbor of one — a harbor is
+a thing anyone can stand up, so Shore may not assume it is talking to a
+specific one. ^consequence ^anyone-can-stand-one-up>}
+
+## 7 — Sequencing
+
+{<1. `divewatch` — ships against Google, needs nothing here. (Its own §7.)
+2. Harbor v0: one Synapse, one application service, harbor-attributed rooms,
+   the join flow that states the trust boundary in plain words.
+3. `bottel` as the Matrix client inside Shore; a harbor of one is the default
+   account.
+4. `posted` — mail arrives read-only, and obligation triage turns "a reply is
+   owed" into a reckon record with a due date.
+5. Navigator tooling: the boundary the Rule asks Navigators and Members to hold
+   together, made operable.
+6. Lee Build 6 over the whole corpus, once there is one.
+^decision ^sequence>}
+
+## 8 — Open questions
+
+{<record: design-question
+id: rh-q1-structural
+question: Is the app's differentiator making the Rough Harbor Rule structural?
+options: yes | no — the app is a better Slack and the rule stays social
+recommendation: yes; without it the product competes on features with
+  incumbents, and with it there is a thing no incumbent can offer
+defaultIfUnanswered: yes
+answer: yes — (Sarthak, 2026-08-31) "yes to the Rough Harbors app's
+  differentiator making the Rule structural"
+^design-question ^closed>}
+
+{<record: design-question
+id: rh-q2-harbor-of-one
+question: Is a solo Shore account a harbor of one, or does Shore ship its own
+  identity and sync beside Matrix?
+options: harbor of one | Shore's own accounts | local-only until you join
+recommendation: harbor of one — one account system, and it makes the harbor's
+  value concrete from the first day rather than after recruitment
+defaultIfUnanswered: harbor of one
+answer: yes — (Sarthak, 2026-08-31) "yes a solo shore account is a harbor of one"
+^design-question ^closed>}
+
+{<record: design-question
+id: rh-q3-identity
+question: Does a `sarthak` product depend on `taiga` infrastructure, or does
+  Rough Harbors move?
+options: sarthak depends on taiga | Rough Harbors moves to sarthak | Rough
+  Harbors stays taiga and sarthak is simply a user of it
+recommendation: —
+defaultIfUnanswered: declare the dependency and keep Rough Harbors under taiga
+answer: alternative — (Sarthak, 2026-08-31) "rough harbors is actually a taiga
+  product — sarthak is using rough harbors for a specific rough harbors
+  project, which is fine". Not a dependency: a user. The obligation this
+  creates is §6 — Shore must work against any harbor
+^design-question ^closed ^taiga>}
+
+{<record: design-question
+id: rh-q4-federation-posture
+question: Do harbors federate with the wider Matrix network, or only with each
+  other?
+options: full federation | Rough Harbors harbors only | full federation with
+  harbor-attributed rooms refusing non-RH participants
+recommendation: the third. A harbor-attributed room cannot admit a server that
+  will not honour the attribution, because that server's copy of the event is
+  the leak; ordinary rooms can federate freely
+defaultIfUnanswered: harbor-attributed rooms refuse non-RH servers
+answer:
+^design-question ^federation ^leak-surface>}

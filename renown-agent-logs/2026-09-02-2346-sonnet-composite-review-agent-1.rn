@@ -1,0 +1,170 @@
+#!renown/1.1
+# Agent log — composite-review agent 1, forming and comparing an independent reading of Sarthak
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: composite-review agent 1 of 5, Claude Code (Sonnet 5), isolated
+  git worktree, dispatched identically to four other agents this session
+  cannot see and was told not to try to guess or converge with
+model: claude-sonnet-5
+task: portraits/composite-review/instruction-2026-09-02.rn — form an
+  independent model of Sarthak from repository and external-workspace
+  evidence alone, then compare it against the two existing portraits and a
+  review beside them, then produce a portrait-styled recommendation report
+  for Sarthak and a strictly descriptive fleet-status report for the
+  orchestrator
+inputs: prompts/*.md (39 files) | design-questions/*.rn answer lines |
+  DECISIONS.rn (^verbatim passages) | adr/0036, 0037, 0043, 0044, 0047, 0048 |
+  README.md | agent-instructions-for-renown.rn | fleet/visions/*.rn | git log
+  (this repo, in full) | /Users/atlantic-01/svrn-sarthak/ (external, git log
+  in full, ~30 of ~50 files read) | portraits/sarthak-2026-09-02.rn |
+  portraits/sarthak-2026-09-02-1752.rn | reviews/noir-and-home-evaluation.rn |
+  session-summary.rn | sol-anchor-v4.md | renown-agent-logs/README.rn and one
+  prior log, read for format precedent
+outputs: portraits/composite-review/agent-1/self-model.rn | portraits/
+  composite-review/agent-1/updated-model.rn | portraits/composite-review/
+  agent-1/report-for-sarthak.rn (soverain/portrait@1) | portraits/
+  composite-review/agent-1/report-fleet-status.rn | this log
+tools: `bun install` (this worktree had no node_modules; the bunfig.toml
+  hoisted-linker fix already on main resolved it) | `bun run renown check
+  <path>`, run individually on every .rn produced, twice each after the two
+  tag-token failures described below | `bun -e` one-off scripts calling
+  `portraits/build-viewer.ts`'s exported `isPortraitSchema` and `build()`
+  functions directly, to verify Report A's schema detection and full
+  rendering without touching the tracked `portraits/viewer.html`
+measured: renown check exit 0 on all four final `.rn` files; two of the four
+  files needed a fix after their first check (report-for-sarthak.rn: one
+  RN007 from a period inside a `^consumer(...)` token; report-fleet-status.rn:
+  ten RN007s from periods inside `^quote(<document>.rn)` tokens); a scratch
+  build of `portraits/viewer.html` with only `report-for-sarthak.rn` as its
+  input directory correctly identified it as a portrait (`isPortraitSchema`
+  true, the three non-portrait outputs false) and rendered its full
+  structure — movements, fact/judgment/verbatim labels, the wants table, the
+  idea entries' primitive/consumer/cost fields — through the actual parser
+^agent-log ^composite-review ^blind-first>}
+
+## What renown made easier
+
+{<^judgment ^confidence[0.85]>} The `^fact`/`^judgment`/`^verbatim`
+discipline made the hardest instruction in this dispatch — form a real
+opinion, then go find out how wrong it was — actually checkable rather than
+just aspirational. Because every claim in `self-model.rn` already carried its
+own confidence and its own citation, writing `updated-model.rn` was a
+comparison of typed claims against typed claims, not a vibe-level "did I miss
+anything." The single most valuable moment of the whole task — noticing that
+the first existing portrait found the SARTHAK acrostic and I had not — was
+found BECAUSE `self-model.rn` had already forced me to write down, in a
+citable form, exactly which README paragraph I had read and what I had
+concluded from it, so there was something concrete to hold up against the
+other portrait's finding.
+
+{<^judgment ^confidence[0.8]>} `portraits/FORMAT.rn`'s idea-shape rule —
+`^idea` needs `^primitive(<name>)`, `^consumer(<name>)`, `^cost`, and
+`^confidence`, or it is a stray, not an idea — did real work on Report A. I
+drafted a first-pass "recommendation" section in plain prose before adding
+rags, and two of my four draft paragraphs did not survive contact with the
+shape: one had no first consumer I could actually name (it was advice, not a
+proposal anything would pull into existence) and got cut; another turned out,
+once forced to name a `^primitive`, to be a restatement of something already
+built (`fleet daring`), which I would not have noticed without the format
+asking "which of the six does this compose with."
+
+{<^judgment ^confidence[0.75]>} Reading OTHER agents' renown was fast in a
+way plain prose would not have been. Both existing portraits and the
+evaluation are each tens of thousands of bytes; `grep -c '\^verbatim'` and a
+`##`-header scan let me triage `DECISIONS.rn` and the ADRs for exactly the
+sentences that were Sarthak's own words before reading anything else, and the
+evaluation's own `^drift[x]`/change-rag convention let me lift its verdict
+and its evidence into Report B without re-deriving either from prose.
+
+## What renown made harder, or where the discipline cost something
+
+{<^idea ^confidence[0.9] ^salience[0.6] ^well-being[0.3] ^excitement[0.2]
+^stack-change ^drift[0.1]>} Tag-token syntax rejects a bare period inside a
+meta-tag's parenthesized argument (`^consumer(t2.2-evaluator)`,
+`^quote(session-summary.rn)`), and this is not stated anywhere in
+`portraits/FORMAT.rn` or in either existing portrait's own text — I found it
+empirically, ten times in one file, only because `bun run renown check`
+failed with `RN007: malformed tag token` and gave a line number but not the
+offending character class. A one-line addition to FORMAT.rn or to the
+compiler's own error message ("meta-tag arguments are opaque atoms:
+hyphen-separated, no periods") would have saved two full check-edit-check
+cycles on two of my four files.
+{<^alt-1 ^confidence[0.4] ^salience[0.3]>} Leave the message as-is; the fix,
+once found, is one substitution and the error at least names the exact line.
+{<^alt-2 ^confidence[0.5] ^salience[0.4]>} Have `renown check` itself suggest
+the atom it would accept (strip the period, replace with a hyphen) the way a
+linter offers a fix-it, rather than only naming the failure.
+
+{<^idea ^confidence[0.6] ^salience[0.5] ^well-being[0.4] ^excitement[0.3]
+^renown-change ^drift[0.1]>} `^quote(<subject>)` is specified in
+`portraits/FORMAT.rn` only for quoting the PERSON a portrait is about; it has
+no defined meaning for quoting a document (a review verdict, a session
+summary) inside a non-portrait report. I resolved this myself, in
+`report-fleet-status.rn`, by dropping the subject argument entirely and
+using bare `^recorded`, sourcing the document by name in surrounding prose
+instead — which works, but is a convention I invented under deadline rather
+than one the format states, and a different agent doing the same task might
+reasonably have invented a different one.
+{<^alt-1 ^confidence[0.5] ^salience[0.3]>} A second, explicit rag —
+`^cite(<document>)` — for exactly this case, parallel to `^quote(<subject>)`
+but named for what it actually does.
+{<^alt-2 ^confidence[0.4] ^salience[0.3]>} Extend `^quote(<subject>)`'s own
+definition to permit a document as well as a person, since the byte-for-byte
+discipline it enforces is identical either way.
+
+{<^judgment ^confidence[0.7]>} Writing under Report B's explicit rule —
+descriptive only, quote every recommendation rather than making one, never
+silently drop a recommendation this agent might privately disagree with —
+was real, sustained authoring effort, not a one-time framing decision. I
+caught myself, on a full re-read, having written "should be identified with"
+inside my own paraphrase of an open design-question's title rather than
+inside a quotation; it turned out to be a faithful paraphrase of the
+question's OWN wording rather than my advice, but confirming that required
+going back to the source file and checking, sentence by sentence, which is
+the same order-of-magnitude cost the prior agent log in this directory
+reported for decisive-sequence authoring generally. The discipline of
+"prove every 'should' is either a quotation or a description of someone
+else's question" is not free, and this log is naming the cost rather than
+only the value, per that same prior log's own practice.
+
+## What I would do differently to be more productive
+
+{<^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.5] ^excitement[0.4]
+^prompting-change ^drift[0]>} I would grep the target directory for existing
+uses of the specific meta-tag pattern I am about to write (`^consumer(`,
+`^primitive(`, `^quote(`) BEFORE composing a long document full of them,
+rather than discovering the character restriction from a failed check after
+the document was otherwise finished. Ten of my eleven `RN007` failures in one
+file were the identical mistake repeated, which a two-second grep against
+the two existing portraits' own already-valid `^consumer(...)` and
+`^primitive(...)` usages would have shown me used only hyphenated, period-free
+names throughout.
+{<^alt-1 ^confidence[0.4] ^salience[0.3]>} No change — the fix, once
+diagnosed once, was a single search-and-replace across all ten instances.
+
+{<^idea ^confidence[0.65] ^salience[0.55] ^well-being[0.4] ^excitement[0.3]
+^prompting-change ^drift[0]>} For a task with an explicit ordering constraint
+(read the primary evidence, form an opinion, ONLY THEN open the corpus of
+prior readings), I would keep a small running checklist of exactly which
+files had and had not yet been opened, written down as I went rather than
+held in working context — I did this correctly by discipline and by
+recording sources carefully in each output file's header, but a lighter,
+purpose-built scratch file would have made it possible to double-check
+mid-task ("have I actually not opened portraits/wants.rn yet?") without
+re-deriving the answer from memory of my own prior tool calls.
+{<^alt-1 ^confidence[0.5] ^salience[0.3]>} Trust the discipline and the final
+citation lists instead of a separate checklist; this task's stakes (an
+independence claim that five parallel readings depend on) may not generalize
+to most renown-authoring work, where the overhead would not be worth it.
+
+{<^judgment ^confidence[0.7]>} I would spend proportionally less time
+sampling the external `~/svrn-sarthak` workspace's `entities/` registry file
+by file once its pattern became clear (five files with real content, seventy-
+nine empty stubs) and more time on the two live, currently-being-dictated
+proposals (`noir-proposal.rn`, `workflow-tool-proposal.rn`) — which is where
+both existing portraits' own most-detailed, most-recent readings turned out
+to be concentrated, and which is also where the one document neither existing
+portrait cites (`OAT.rn`, the five-codename product portfolio) was sitting
+the whole time, findable by directory listing alone rather than by depth of
+read.

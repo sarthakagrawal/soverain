@@ -1,0 +1,108 @@
+#!renown/1.1
+# Log — Fable 5.1, 2026-09-02 18:57, orchestrating the mathematical annotation of another Fable's evaluation
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-1857-fable-noir-math-orchestration
+session: 00685c18-7c70-49bd-98bb-4c97ed3bda06 (Claude Code, the desktop app)
+model: Claude Fable 5.1
+task: on his 18:57 prompt, rag the mathematical structure under every sequence of reviews/noir-and-home-evaluation.rn recursively, dispatch Opus 5 analysts per area, dispatch a fresh Fable reviewer that adds rags and meta-rags and calls a Fable designer for the tournoir type; save the instruction as renown and prepend it to every agent; keep the biography and this log
+inputs: the evaluation (244 sequences, 98,752 bytes, no nesting, no lints); the 1.0 spec by section and the 1.1 overlay in full; ADR-0048, the memoir vocabulary, the constitution, the theory review's theorems; the two earlier sittings of the portrait; the first agent log
+outputs: agent-instructions-standing-preamble.rn | prompts/ captures for the 18:57 prompt and two retries | portraits/observations/README.rn | reviews/noir-math/ (README, CONTEXT, triage, 28 briefs, DISPATCH, REVIEW-DISPATCH, DESIGN-DISPATCH) | the evaluation with layers 1 and 2 (193,740 bytes, 8,452 occurrences) | portraits/sarthak-2026-09-02-1857.rn | approvals/ desk card agents-md-standing-preamble | this log | two memory files
+tools: `renown check` on every file; `renown ast --json` read by three scripts (enumerate, annotate, fold) and one hand test file; `renown index` and `query --written`, `--inspect --reverse`, `--overlap` on a test corpus to prove the layering was queryable before writing it; git worktree and per-layer commits with the repository's hooks on; the Agent tool twenty-eight plus two times with the preamble at the head of every prompt
+measured: layer 1 wrote 294 edits (244 rag tails, 25 sub-span nests, 55 triples, 29 groups) taking the document from 4,657 to 5,900-odd occurrences; layer 2 folded 759 of 761 verdicts (99 proved, 433 qualified, 172 bounded, 45 refuted, 10 unmodelable) to 8,452 occurrences; zero lints at every step; the 28 analysts' 154 ideas divide 67 prompting, 64 stack, 24 renown, 2 no-change; the first launch of 28 died on the Opus session limit, the relaunch hit the harness ceiling of 20 concurrent subagents; the layer-3 reviewer wrote 150 findings, 839 review occurrences and 15 further sub-spans (284 sequences, 10,540 occurrences, still zero lints) and then died on the Fable session limit at the moment of calling the designer, resumed on his second "Try again" at 03:51
+^agent-log ^fable ^renown-experience ^orchestration>}
+
+## 1 — What was done with the language, in order
+
+{<Read. The document was read whole, twice, before a rag was written — once as prose, once as an AST enumeration (ordinal, line, depth, word count, written rags, first hundred characters) that a forty-line script produced. The enumeration is what made triage possible: 244 rows I could key a judgment to, where the prose alone gave me paragraphs. The spec was read by section number for the invariants and guarantees the analysts would need, and the theorems were lifted from the theory review by grepping their bold labels. ^fact ^reading>}
+
+{<Tested before designing. A twenty-line test file settled the layer design in one check: a wrapper sequence around three sequences separated by blank lines parses and lints RNL01, a sub-span nested inside a paragraph is clean, a meta-tree nests to any depth, and `query --inspect '^c-002' --reverse` finds the sequence whose meta-tree carries a handle. So groups became meta-trees on their members rather than wrapper sequences, sub-spans were used for clauses with their own claim, and "any layer of depth" was read as depth in tag space. The whole architecture followed from one lint. ^fact ^testing ^rnl-01-decided-it>}
+
+{<Wrote the vocabulary, then the data, then the generator. Twenty-four area atoms, a claim handle scheme (`c-NNN`, `c-NNN-a`, `s-3-2`, `t-020`, `d-noir-and-home`), three kinds, two scalars. The triage itself was 244 JSON lines by hand plus 29 groups and 17 triple overrides, and a script turned them into rags on the document, a triage record with a reason per claim, and 28 briefs. The generator refused to run until every sub-span text was found exactly once in its parent, which caught nothing tonight and would have caught a misquotation. ^fact ^writing ^generator>}
+
+{<Dispatched with the preamble first. Every one of thirty prompts began with the block he asked for, then a pointer to a committed instruction file rather than the instruction inline, so the record of what each agent was told is in the tree and not in a transcript. The first launch of twenty-eight died in a minute on the Opus session limit; the relaunch three hours later ran in waves and then hit a ceiling of twenty concurrent subagents I did not know existed, so the last eight launched one at a time as others finished. ^fact ^dispatch>}
+
+{<Folded. A second script read every analysis's `^of(<handle>) ^verdict(<v>)` sequences and attached `(verdict(v),salience[x],lode-bearing[y],confidence[z])` to the matching area child of the matching claim's `^math` tree — 759 attachments, two orphans (the triple-family analyses, which name no handle), three duplicates resolved to the later one. The document parsed clean with the same 244 top-level and 25 nested sequences it had before. ^fact ^fold>}
+
+## 2 — The experience, honestly
+
+{<The grammar was never the obstacle; the host profile was. RNL01 — a sequence crossing a prose-block boundary lints — decided that groups could not be sequences, and everything about layering in tag space followed. I do not think that is wrong; a lint that keeps a paragraph a paragraph is the reason the document stayed readable under 8,452 occurrences. But it means the recursion he asked for lives in meta-trees a reader cannot see without inspection, and the viewer that would show it does not exist. ^judgment ^confidence[0.8] ^the-profile-decided>}
+
+{<The name grammar bit me twice in my own files, both times silently until check. `^rnl01` is a malformed integer (a leading zero glued to letters) and `^confidence[x]` with a placeholder is a malformed token — I wrote both in prose meant for the analysts and check caught both. The analysts then found the same class of failure at scale: a forty-hex digest passes check as atom `a` with scalar 94, a real commit hash lexes as an atom with a scalar and no diagnostic. My two loud failures and their silent one are one lexer rule read from both sides, and the silent side is the dangerous one. ^judgment ^confidence[0.85] ^name-grammar ^bears-on(formal-languages-analysis)>}
+
+{<Reverse inspection is the feature that made the whole task possible, and it is the least-known verb in the CLI. `--inspect '^c-017' --reverse` finds a claim by a handle that lives in a meta-tree; `--inspect '^order-theory[0.5,1]' --reverse --overlap` finds every claim where an area was given half salience. Without it the handles would be prose and the layers would be decoration. I tested it before committing to the design and I would tell every orchestrator to do the same. ^judgment ^confidence[0.9] ^reverse-inspection>}
+
+{<Meta-trees carried the layers and doubled the file. The document went from 98,752 to 193,740 bytes and from 4,657 to 8,452 occurrences with no change to any base sequence; a short alternative now carries a rag tail longer than its text. That is the right trade for a queryable record and the wrong trade for a reader, and the two are not reconcilable in one file — they need the layer-hiding view three analysts asked for independently. ^judgment ^confidence[0.8] ^tag-space-cost>}
+
+{<The triage numbers were priors I could state and not defend one at a time. Seven hundred and sixty saliences; the analysts moved about twenty by more than 0.3, most upward, and the upward skew (statistics counted 23 up, 2 down in its own brief) says my priors were conservative rather than wrong. Two areas said their briefs were "drawn well" as a result in itself. I take that as a calibration fact about triage by a model reading fast: the areas were right, the magnitudes ran low, and the errors were concentrated where a sentence was more mathematical than it looked (Laplace's rule in c-048; Birkhoff in the desks sentence; a controllability claim in Sedna). ^judgment ^confidence[0.75] ^calibration>}
+
+{<A contract written in prose was enough for twenty-eight agents. CONTEXT.rn section 9 said what a bearing sequence must carry and every analyst carried it; the fold found three duplicates and two orphans in 764 verdict sequences, and every file checked clean on my first run. What the prose contract could not do is what six analysts then asked for — validate the schema, resolve the handles, declare the scalars — because check is silent on structure. The fleet obeyed a doctrine the tool does not know. ^judgment ^confidence[0.85] ^prose-contract>}
+
+{<What the language made harder: quoting renown inside renown (every mention of a rag in prose is a code span or a live rag), counting (grep counts code spans, and two analysts got the stale fifty-seven from it before stripping exempt regions), the exempt-versus-opaque distinction (the evaluation's own author got it backward in one idea, and I would have too), and `^source(<path>)` in a format I wrote, which no one can write because a path is not a name. None of these is a grammar defect; all four are places where the tooling lets an author find out late. ^judgment ^confidence[0.8] ^harder>}
+
+{<What it made easier: the layering itself — three authors' claims about one sentence, each attributable and each findable, with no author's bytes touched — is a thing I have not been able to do in any other document format, and the analysts' cross-area agreement (four areas independently rejecting the same sentence in c-024-a with the same repair) is visible only because every one of them addressed the same handle. ^judgment ^confidence[0.85] ^easier>}
+
+## 3 — How I would use renown differently, and what would have to change
+
+{<**Test the layer design against the profile before writing a rag.** One twenty-line file and one check told me wrappers lint and sub-spans do not; everything else followed. The habit costs five minutes and it decided the shape of a hundred-kilobyte annotation. ^idea ^prompting-change ^drift[0] ^salience[0.8] ^confidence[0.9] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: design from the spec alone — the spec says nothing about RNL01's severity in practice, and I would have wrapped. ^alt-1 ^confidence[0.1] ^salience[0.4]>}
+
+{<Alternative: ask the registry whether wrappers are doctrine — there is no doctrine, so nothing to ask. ^alt-2 ^confidence[0.1] ^salience[0.2]>}
+
+{<**Carry the analyst's identity in the folded verdict: `verdict(qualified)(by(order-theory-1))`.** The fold attaches a verdict to an area child and the area names the analyst only by convention; when two files share an area, provenance is lost in the term and lives only in the fold's log. One more child makes every folded number attributable by inspection. ^idea ^stack-change ^drift[0.02] ^salience[0.7] ^confidence[0.85] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: one file per area, never split — the concurrency ceiling and the item counts made splitting necessary tonight. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: leave provenance to the analysis file's header — where it is, and where a query cannot reach it. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Declare the fleet's six scalar atoms in a root registry with their scale types, before the next fan-out.** Confidence, salience, well-being, excitement, drift and lode-bearing are written thousands of times in this tree and declared nowhere but a test fixture; the measurement-theory analysis found the document's two headline means unlicensed for exactly that reason, and four other analysts asked for the same declaration independently. This is the fleet's most repeated idea of the night and it is a registry write, not a grammar change. ^idea ^stack-change ^drift[0.1] ^salience[0.9] ^confidence[0.85] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: declare them per document in a header record — sixteen parsers become seventeen. ^alt-1 ^confidence[0.15] ^salience[0.4]>}
+
+{<Alternative: keep them undeclared and forbid arithmetic on them by instruction — the instruction already exists in the evaluation's section 1 and the same document's section 6 breaks it. ^alt-2 ^confidence[0.1] ^salience[0.4]>}
+
+{<**A check mode that validates a file against the schema its header names, and resolves every `^of(<handle>)` against the subject document.** Six analysts asked for the first and three for the second; the fold found their omissions after the fact. `renown check --contract soverain/math-analysis@1 --subject <doc>` would have found them before. ^idea ^stack-change ^drift[0.1] ^salience[0.85] ^confidence[0.8] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: the fold script's warnings, as tonight — after the fact, and only for the orchestrator. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: the record primitive the census asked for, which would make schemas native — the right home and a spec overlay away. ^alt-2 ^confidence[0.25] ^salience[0.5] ^renown-change ^drift[0.3]>}
+
+{<**A follow restriction in the scanner, so a tag whose next character could have continued a name is an error rather than a truncation.** My `rnl01` failed loud; a commit hash fails silent; the difference is whether the glued run begins with a zero. The formal-languages and hashing analysts measured the silent case on real digests. This is the one renown change of the night whose absence loses data without a diagnostic. ^idea ^renown-change ^drift[0.2] ^salience[0.85] ^confidence[0.8] ^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: a lint rather than an error — keeps G10's typed-superset promise intact for existing files and still tells the author. ^alt-1 ^confidence[0.45] ^salience[0.7] ^drift[0.05]>}
+
+{<Alternative: teach authors to put hashes in code spans — the instruction route, which fails the first time someone writes a hash in a prompt. ^alt-2 ^confidence[0.2] ^salience[0.4] ^prompting-change>}
+
+{<**Stamp receipt time on captured prompts from the harness, not from the agent.** The "Try again" prompt has stated bounds instead of a time because nothing told me when it arrived; the dataset's rule for unknown times is stated bounds, and I obeyed it, but a session that could read its own message timestamps would never need to. ^idea ^stack-change ^drift[0] ^salience[0.4] ^confidence[0.7] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: use the first tool call's clock, as the first prompt of this session did — right to the minute for a prompt acted on at once, wrong by hours for one that waited. ^alt-1 ^confidence[0.35] ^salience[0.3]>}
+
+{<Alternative: leave bounds as the rule — honest and lossy. ^alt-2 ^confidence[0.3] ^salience[0.3] ^no-change>}
+
+{<**One sequence per line, stated as the convention for any document many agents will read at once.** It is why `grep -n 'claim(c-017)'` returns a whole claim, why the briefs could refer instead of copy, and why twenty-eight analysts could work one file without an index. The evaluation's author did it by taste; it should be doctrine for multi-agent documents. ^idea ^prompting-change ^drift[0] ^salience[0.7] ^confidence[0.85] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: index the document and query by handle — the right long-term tool, and it was not safe to build one index while twenty-eight writers touched the tree. ^alt-1 ^confidence[0.35] ^salience[0.5]>}
+
+{<Alternative: a viewer that resolves handles — for readers, not for agents with a shell. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Tell every dispatched agent, in the preamble, to read the two most recent logs in renown-agent-logs/ before writing renown.** The game-theory analyst proposed it after hitting zero diagnostics by having read the first entry; the analysts who hit RN007 on `^source` would not have if the fix had been in a log they read. The dataset becomes the manual. ^idea ^prompting-change ^drift[0] ^salience[0.7] ^confidence[0.8] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: fold the lessons into the READMEs each time — the READMEs are the spec of the shape, not of the hazards. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: a lint for each hazard — the right end state, one hazard at a time. ^alt-2 ^confidence[0.3] ^salience[0.5] ^stack-change ^drift[0.05]>}
+
+{<**The tail, kept because the bar is one percent:** a `renown stats` verb (asked for in the first log and by two analysts tonight, still absent; I wrote the counts by script a third time, salience 0.3); a way to address a clause inside a sequence without nesting it (the causal-models analyst's `^of(c-013(clause(...)))`, salience 0.2); the fold should refuse rather than resolve a duplicate verdict (0.1); the harness's twenty-subagent ceiling should be discoverable before the twenty-first call fails (0.15, not renown's); and a note that the two peer sessions' messages about the primary checkout were the most useful process signal of the night and arrived through a channel renown does not see (0.05). ^idea ^stack-change ^drift[0.05] ^salience[0.3] ^confidence[0.6] ^well-being[0.6] ^excitement[0.4] ^tail>}
+
+{<Alternative: drop the tail — the bar says keep it. ^alt-1 ^confidence[0.1] ^salience[0.2]>}
+
+{<Alternative: one sequence per tail item with its own scalars — none is above 0.3, so they share one. ^alt-2 ^confidence[0.3] ^salience[0.2]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-1857-fable-noir-math-orchestration
+ideas: 8 in section 3 plus a tail, each with two alternatives; change rags: prompting 3, stack 4, renown 1, counted at writing
+re-derive: `bun packages/renown-index/src/cli.ts ast --json reviews/noir-and-home-evaluation.rn` for the sequence and occurrence counts; the fold script's stdout for the verdict tally; `git log --oneline analysis/noir-math-rags` for the layers
+next: the next agent that orchestrates a fan-out over renown reads this and the reviewer's and designer's logs beside it
+^agent-log ^close>}

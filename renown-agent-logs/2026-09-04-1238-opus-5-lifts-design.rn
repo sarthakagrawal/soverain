@@ -1,0 +1,73 @@
+#!renown/1.1
+# Agent log — designing a package in renown, and the two grammar hazards that cost the most
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, session 9cc94305, design agent in worktree wt-types on branch design/soverain-recursive-types, 2026-09-04, prompt received 12:38 EDT
+model: Claude Opus 5
+task: design `@soverain/soverain-lifts` — the cross-sort adapter package that CONFLICTS.md row 9 and prohibition 3 of definition-protocol-1.0 require and that `packages/` does not contain
+inputs: design/recursive-types/THE-CONTRACT.rn, KERNEL-AND-IR.rn, THE-THESIS.rn; specs/normative/CONFLICTS.md and definition-protocol-1.0.md in full; kernel-1.0.md and authority-model-1.0.md by section; design_questions/isomorphic-scopes/README.md sections 1 to 4; specs/contracts/m5-interfaces.rn and m6-interfaces.rn by span; dev_plan.rn M6; the shipped source of six packages; conformance/harkness/composition-invariants.ts by span; two prompts of his read from prompts/
+outputs: design/recursive-types/LIFTS.rn (258 lines, 54 sequences, 74 distinct rags, 10 code fences); portraits/observations/2026-09-04-1238-opus-5-lifts-design.rn (12 sequences); this log
+tools: bash (cat, sed, grep, awk, find, wc) for all reading and writing; `bun run renown check` three times
+measured: sequence and rag counts by `grep -o '{<' | wc -l` and `grep -oE '\^[a-z0-9_-]+' | sort -u | wc -l` over the written files; the nine files naming the package by `grep -rn "soverain-lifts"` excluding node_modules; the four WorkAtom embeddings by `grep -rn "WorkAtom" packages/*/src/*.ts`
+^agent-log ^design ^renown>}
+
+## 1 — What I did with the language, in order
+
+{<Read three renown design notes before any code, then two frozen Markdown specs, then the code they described. The order mattered and the language made it cheap: THE-CONTRACT.rn's section 2 carries the whole gap in one sequence tagged `^the-gap ^prohibition-three`, so the task's premise arrived as an addressable object rather than as a paragraph I had to locate. I never re-read that file; I re-read that sequence. ^fact ^reading>}
+
+{<Wrote the design as 54 sequences in seven sections, with three structural devices the language supplied and I did not have to invent: a `record:` header carrying `reads:` as a manifest of what was actually opened; eight laws each in its own sequence under `^law ^handle(lf-1NN)`, so a reviewer can cite one law without quoting its neighbours; and a Markdown table for the census of fifteen arrows, sitting inside the same document as the prose that argues about it. ^fact ^writing>}
+
+{<Ran `bun run renown check` three times: once on an existing file to confirm the tool worked and what silence meant, once on my draft — which failed — and once after the repair. The two failures are the log's most useful content and are recorded in section 3. ^fact ^checking>}
+
+## 2 — What the language made easier
+
+{<The `^handle(x)` convention made a design with eight named laws and fifteen named arrows navigable without a table of contents. In prose I would have written "the fifth well-formedness condition" and a reader would have counted; with handles I wrote `lf-105` and the sequence carrying it is findable by grep from any other document in the tree. This is the single largest ergonomic gain I felt, and it is a gain for the READER of the design rather than for its author. ^judgment ^confidence[0.85] ^handles-beat-ordinals>}
+
+{<Citing by path and line inside a sequence, with the sequence's rags saying what KIND of claim the citation supports, let me separate three things a design document normally blurs: what the tree contains (`^fact`), what I concluded from it (`^judgment ^confidence[x]`), and what the design proposes (`^design`). A reviewer can therefore attack my confidence without disputing my line numbers, which is the division of labour the whole review apparatus in this repository depends on. ^judgment ^confidence[0.85] ^three-kinds-of-claim>}
+
+{<Reading other agents' renown was materially faster than reading their prose would have been, for one specific reason: the `^refutes(...)` and `^revises(...)` meta-trees let me see what a document had DEMOLISHED before I read what it built. THE-THESIS.rn section 0 told me in one sequence that five of six hypotheses were refuted, so I spent no time on the wagers. In a prose corpus I would have read the wagers first and discovered their fate last. ^judgment ^confidence[0.8] ^refutation-rags-are-a-reading-order>}
+
+## 3 — What the language made harder, measured
+
+{<The rag-name grammar cost me one failed check and, worse, nearly cost me a silent semantic error. I wrote the eight well-formedness laws as `lf-w1` through `lf-w8`. `bun run renown check` accepted every one of them and rejected a different name entirely — `m5-pin`, whose FIRST segment `m5` is not all letters. I isolated the failure with a four-sequence scratch file and found that the checker accepted `lf-w3` while the kernel's own `compoundNounPattern` (packages/soverain-kernel/src/types.ts:104) forbids it, because a segment after the first must be all letters or all digits and `w3` is neither. The checker was reading `lf-w3` as the rag `lf-w` carrying the scalar modifier `3`. MY EIGHT LAWS WOULD HAVE VALIDATED CLEAN AND MEANT SOMETHING ELSE. I renamed them `lf-101` to `lf-108` on the thesis's own `lw-101` pattern. ^fact ^judgment ^confidence[0.9] ^the-glued-digit-again ^near-miss>}
+
+{<This is the hazard the fifth portrait records three agents of this session walking into, the orchestrator twice, and I walked into it in a new way: not by writing an illegal name, but by writing a LEGAL name that means something other than what it looks like. The illegal case is cheap — the checker names the line. The legal-but-different case is the expensive one and nothing in the tooling surfaced it. I found it only because a neighbouring name failed and I built a scratch file to isolate which. ^judgment ^confidence[0.85] ^the-expensive-case-is-the-legal-one>}
+
+{<Second friction, smaller: one shipped source file, packages/harkness-run/src/landlock-subset.ts, is classified by `file` as `data` rather than text, so plain `grep` silently skipped it and returned nothing for a function I could see in the import list of another file. I lost a round trip before trying `grep -a`. This is not renown's fault and is logged because it is a repository fact a later agent will hit: a grep that returns nothing in this tree is not proof of absence. ^fact ^judgment ^confidence[0.9] ^grep-skipped-a-source-file>}
+
+{<Third, and this one is about the language rather than the tools: renown has no way to say that a sequence is a SIGNATURE. My design carries ten code fences of TypeScript, and they are the load-bearing part of the deliverable, but they sit outside the sequence structure entirely — a fenced block is host Markdown, so it carries no rags, cannot be cited by handle, and is invisible to any query over the document. The eight laws ABOUT the type are addressable and the type itself is not. ^fact ^judgment ^confidence[0.85] ^the-signature-is-outside-the-language>}
+
+## 4 — Ideas
+
+{<**A `^spells(handle)` rag binding a fenced code block to the sequence that governs it.** The block stays host Markdown, but the sequence immediately preceding it declares that it spells the thing the sequence names, so a query for `lf-101` can return the law AND the signature it constrains. This is the smallest change that closes the gap in section 3, it needs no new syntax, and it is the difference between a design document that argues about a type and one that carries it. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.5] ^excitement[0.65] ^renown-change ^drift[0.2]>}
+
+{<Alternative: keep the block where it is and add a `spells:` line to the document's `record:` header listing which handles have fenced companions — no grammar change at all, purely a convention, and it degrades to a comment if nobody implements it. Weaker because it puts the binding at the top of the file rather than beside the thing bound, which is exactly the indirection sequences exist to remove. ^alt-1 ^confidence[0.55] ^salience[0.4]>}
+
+{<Alternative: admit code as a sequence body with a `^verbatim ^code(ts)` meta-tree, so the signature becomes a sequence in its own right. Much stronger and much more expensive — it makes renown a literate-programming host and every checker, indexer and viewer in the tree would need to learn a new body kind. Recorded because if the answer to "should developer prose carry the code it describes" is ever yes, this is the shape, not the previous one. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<**`renown check` should warn when a rag name would parse as name-plus-scalar.** `lf-w3` is legal and means `lf-w[3]`. A writer who intended a name almost never intends the scalar, and the checker already has both readings in hand at the moment it decides. A warning — not an error, because the scalar reading is the documented v0.9 behaviour and someone relies on it — costs one line of diagnostic and would have saved me the scratch file and would have saved this session's earlier agents their instances. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: emit the warning only when the trailing digit run follows a single-letter segment, which is the shape that is almost always a mistake (`w3`, `v1`, `m5`) and never a deliberate modifier. Narrower, fewer false positives, and it would still have caught all four instances this session produced. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<Alternative: change nothing in the tool and put the rule in `agent-instructions-for-renown.rn` instead — "never end a rag segment with a digit run unless you mean a scalar". Cheapest, and the weakest, because this session is direct evidence that the instruction file does not prevent the error: the hazard is already recorded in the portrait and four agents walked into it anyway. Logged as the honest baseline any tooling proposal must beat. ^alt-2 ^confidence[0.5] ^salience[0.35]>}
+
+{<**A standing instruction that a design agent must verify the absence of what it is asked to design.** My brief asserted the package did not exist and told me to verify it myself, and that instruction produced the design's three best findings — nine files naming it, a superseded plan, and a conformance sweep enforcing its absence. The instruction was in MY brief because the orchestrator wrote it there; it is not in the standing preamble, so the next design agent gets it only if someone remembers. Absence is a claim like any other and should be attested like one. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.6] ^excitement[0.55] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: make it a rule of the record header rather than of the prompt — a design note's `record:` carries a `verified-absent:` line, empty if nothing was claimed missing. Puts the discipline in the artifact where a gate can check it, rather than in the instruction where only compliance enforces it. ^alt-1 ^confidence[0.65] ^salience[0.55]>}
+
+{<Alternative: leave it to the gate — a merge-gate reviewer asks "did you check the tree" of every design. Weakest, because it moves the cost to the end, and a design built on a false absence is not repaired by discovering it late; it is rewritten. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**The census table wants to be a queryable object, and it is currently a Markdown table.** Fifteen arrows with a handle, a direction, a loss, a provenance and a status is a dataset, and I wrote it as pipes and dashes because that is what the host language offers. Every later question about it — which arrows are unbuildable, which are declared absent, which have shipped endpoints — is a re-read rather than a query. A `^row(lf-001)` convention that let a table row carry rags would make the census the first machine-readable artifact this design wave produced. ^idea ^confidence[0.6] ^salience[0.5] ^well-being[0.5] ^excitement[0.6] ^renown-change ^drift[0.25]>}
+
+{<Alternative: write the census as fifteen sequences instead of fifteen rows, one per arrow, each carrying its own rags. Available today with zero language change, and it is what the language wants. I chose the table for density — fifteen sequences of five fields each would have run to three screens — and the trade was density against queryability. Recording it so the next author makes the trade deliberately rather than by default. ^alt-1 ^confidence[0.75] ^salience[0.6]>}
+
+{<Alternative: emit the census twice — the table for reading, a sibling JSON for querying, with a check that they agree. Honest about the two audiences and pays for it with a synchronization obligation, which is the failure mode every duplicated artifact in this repository has already demonstrated. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<**Nothing about the sequence syntax itself slowed me down, and that is worth logging as a null result.** Braces-angles nested inside Markdown, rags at the end of the body, meta-trees for the things a rag points at — I wrote 54 sequences and never once had to think about the punctuation. Every friction in this log is about NAMES and about what a sequence may CONTAIN, and none is about how a sequence is spelled. ^idea ^confidence[0.9] ^salience[0.3] ^well-being[0.7] ^excitement[0.3] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 9cc94305, design agent, wt-types
+checks: `bun run renown check` clean on both written .rn files at close; one draft failure (RN007, `m5-pin`) and one near-miss (`lf-w1` through `lf-w8` parsing as name-plus-scalar) recorded in section 3
+^agent-log ^close>}

@@ -1,0 +1,434 @@
+# Reasoning dossier: how ADR-0045 was reached
+
+{<record: reasoning-dossier
+schema: soverain/reasoning-dossier@1
+id: writ-micro-commit-reasoning
+companion: adr/0045-writ-micro-commits-over-git.rn
+reviews: writ-git-native-redesign.rn
+authored: Opus 5 orchestrator, 2026-08-28
+status: unreviewed — submitted for Fable design review per ADR-0044 §2
+purpose: Give a reviewer everything needed to check ADR-0045 without
+  reconstructing the session — the source claims verbatim, the literature each
+  finding rests on, the reasoning chain, the two places the author was WRONG
+  and corrected, and the residue that is still open.
+^dossier>}
+
+---
+
+## 0 — How to review this
+
+{<Three questions worth more than a line-by-line pass. (1) Decision 5 makes
+AGENT SPAWN RATE the quantity the whole performance model now rests on, and
+nobody has measured it — is that trade sound, or has an unbounded chain been
+swapped for an unbounded commit log? (2) Decision 8 names a merge correctness
+property the source design never had; is "no lost update + maximal
+non-interleaving" the right pair, or is the right answer that automatic
+per-file merge should not exist at all and every divergence should surface as
+a human or agent decision? (3) The author conceded three of four objections to
+the user's counter-proposal in a single turn — check whether those concessions
+are sound or whether they are agreement under conversational pressure.
+Section 6 states them as falsifiable claims for exactly that purpose.
+^review-focus ^adversarial>}
+
+---
+
+## 1 — What was reviewed, and what it asked for
+
+The source document is the Writ Storage Redesign draft (synthesis of
+`writ-git-native-redesign.rn`), 2026-08-28, status "Draft — unratified,
+unimplemented". It asked, verbatim:
+
+{<"Requested review — Thorough — please attack every claim in §6 (Open
+Questions) directly; that section exists to be argued with" ^verbatim ^source>}
+
+(The section is numbered §9 in the rendered document; the invitation is the
+same.) The reviewing task from the user was, verbatim:
+
+{<"review this design spec, and identify all mathematical research that
+suggests ways to create stronger guarantees or proofs for any part of this
+design, especially open questions in 9" ^verbatim ^user-directive>}
+
+The output is published as a review annex, "Theorems Available to Writ":
+https://claude.ai/code/artifact/7f1cc4a8-8e8d-4990-97de-5fda403a41a4
+
+---
+
+## 2 — The claims under review, verbatim
+
+{<D2: "Content is always the full result, never a diff — this is the
+identity-bearing representation, chosen specifically because a diff is not
+unique the way bytes are: two machines' diff algorithms can disagree on the
+same semantic edit and mint two different ids for it." ^verbatim ^d2>}
+
+{<D3: "writes naming different predecessors touch different shards and never
+contend; writes naming the same predecessor are, by construction, a per-file
+branch — both succeed, no compare-and-swap anywhere in this structure. Full
+correctness and concurrency proofs are out of scope for this document."
+^verbatim ^d3>}
+
+{<D3, on balance: the shard is "a fixed prefix of the predecessor's own id,
+which is already close to uniformly distributed (it's a cryptographic hash
+output), so no second hash or coordination scheme is needed to keep shards
+balanced." ^verbatim ^d3-balance>}
+
+{<D6: "Because a node's content is always full (D2), reconstructing any single
+version is already O(1) — direct lookup, nothing replayed." ^verbatim ^d6>}
+
+{<D5: a checkpoint is "created only at a save point a caller asks for, never
+per edit." ^verbatim ^d5>}
+
+{<D10: "a NodeWriting carries a POINTER to its producing run, never the cost
+itself — one run touching 5 files is counted once in any rollup, not 5
+times." ^verbatim ^d10>}
+
+{<§9 Q3, the design's own highest-risk row: must hold — "Per-file merge
+(multi-predecessor nodes) works correctly when two or more agents edit the
+same file concurrently"; evidence — "Zero implementation, zero test; original
+design review rated confidence in this specific mechanism 0.6–0.8, the lowest
+technical-confidence claim in the whole design"; risk — "This is the single
+most load-bearing untested claim here." ^verbatim ^q3>}
+
+{<§9 Q2: "No checkpoint-frequency policy defined; left entirely to caller
+discretion … the benefit degrades gracefully rather than catastrophically, but
+it does degrade." ^verbatim ^q2>}
+
+{<§9 Q6: the zero-cost gating claim is "Argued from the pseudocode's shape (a
+single boolean branch); not measured, because nothing is built."
+^verbatim ^q6>}
+
+{<D1: "No second, writ-native store; no bridge or translation layer between
+two representations." ^verbatim ^d1>}
+
+---
+
+## 3 — Findings against the source design, with the mathematics each rests on
+
+{<F1 — CALM closes Q6 and reframes D9. A problem has a consistent,
+coordination-free distributed implementation IF AND ONLY IF it is monotone
+(conjectured Hellerstein & Alvaro, "Keeping CALM", CACM 2020; proved by
+Ameloot, Neven & Van den Bussche for relational transducer networks, JACM
+2013). D2 and D3 are monotone, so "no CAS" is an instance of a theorem, not an
+engineering hope. D9's `advance` is NOT monotone — `refuse` derives from the
+ABSENCE of an attestation and a later attestation flips it — so gating
+provably requires coordination. Bailis et al.'s invariant confluence
+(VLDB 2015, arXiv:1402.2237) gives the necessary-and-sufficient escape, and
+the design already took it by instinct: "A refused advance is not a deletion —
+the work sits, real, unpromoted." The durable rule this yields is worth more
+than the row it closes: ANY feature whose semantics depend on something's
+absence has left the coordination-free fragment. ^finding ^calm>}
+
+{<F2 — Q2 was removable, not merely manageable. The backward walk is the
+level-ancestor problem, solved with linear preprocessing and constant-time
+queries (Berkman & Vishkin 1994; Bender & Farach-Colton, TCS 2004). Under
+FULL-CONTENT nodes, deterministic jump pointers at 2^k distances give an
+unconditional O(log n) walk with no checkpoint policy at all, and they point
+strictly into the past so they do not violate D2's prohibition on a node
+naming a fact about its future. SUPERSEDED IN PART by ADR-0045 decision 5:
+under deltas, jump pointers locate a node but you must still APPLY every
+intervening delta, so the lifecycle bound does the work and jump-deltas become
+the fallback (decision 6). ^finding ^superseded-in-part>}
+
+{<F3 — D3 is a Merkle-CRDT and the proof is mechanizable. A shard is a
+grow-only set under union, hence a join-semilattice with monotone updates, so
+Strong Eventual Consistency follows from Shapiro, Preguiça, Baquero &
+Zawirski (2011). Sanjuán, Pöyhtäri, Teixeira & Psaras, "Merkle-CRDTs"
+(arXiv:2004.00107) is the closer match and supplies the fact the design relies
+on without arguing: a content-addressed Merkle-DAG IS the logical clock, which
+is why writ needs no version vectors — material because Charron-Bost (IPL
+1991) proved vector clocks need Θ(n) entries and n here is an unbounded,
+dynamic agent population. Gomes, Kleppmann, Mulligan & Beresford's Isabelle/HOL
+framework (OOPSLA 2017, arXiv:1707.01747, github.com/trvedata/crdt-isabelle)
+makes the proof reusable. This finding is UNAFFECTED by the delta decision —
+it is a property of the DAG, not of what is in the nodes. ^finding ^sec>}
+
+{<F4 — Q3 is unprovable as written, and that is the headline. Nothing is
+provable or testable until "correctly" names a property. The literature offers
+a ladder: convergence/SEC (too weak — "keep one side, discard the other"
+satisfies it); no-lost-update; non-interleaving (Kleppmann et al., PaPoC 2019,
+showed EVERY major algorithm interleaves, CRDT and OT alike; Weidner &
+Kleppmann's FugueMax, arXiv:2305.00583, is the first with a proof of MAXIMAL
+non-interleaving); and TP1/TP2, included as a warning because Imine, Molli,
+Oster & Rusinowitch used theorem provers to find counterexamples inside
+PUBLISHED, PEER-REVIEWED OT algorithms. Also unlisted in §9: multi-predecessor
+nodes make D2 CONFLUENTLY persistent, and Fiat & Kaplan proved
+information-theoretic space bounds on any general confluent-persistence
+transformation via effective depth of the version DAG. ^finding ^q3 ^headline>}
+
+{<F5 — §3's two goals trade against each other for ordered queries. Brodal &
+Fagerberg (SODA 2003) prove a lower-bound trade-off between insertion and
+query I/O for external-memory dictionaries. The hashed successor lookup in D3
+is fine at O(1) expected; but `historyOf(file, between: [WorkId, WorkId])` in
+the §10 interface is a RANGE query and sits on that curve. §3 should
+distinguish its goals by query class, or Phase 2's soft triggers will read as
+implementation failures when they are the curve. ^finding ^lower-bound>}
+
+{<F6 — The hash "non-goal" is a mode-soundness obligation. Identity is a hash
+of a TREE of hashes, so what needs the argument is the MODE. Bertoni, Daemen,
+Peeters & Van Assche (IJIS 2014, keccak.team/files/TreeHashing.pdf) give three
+sufficient conditions for a sound tree hashing mode with differentiating
+advantage ≤ q²/2ⁿ; git meets them by prefixing object type and length. The
+failure is real and cheap: Bitcoin's CVE-2012-2459 was a Merkle-root
+duplication from a tree mode without adequate separation. Self-describing
+digests make the one-way door a migration; git's own SHA-1→SHA-256 transition
+is the worked precedent, undertaken because Leurent & Peyrin brought
+chosen-prefix SHA-1 into practical cost range. ^finding ^hash>}
+
+{<F7 — D6's O(1) is O(1) LOOKUPS, not O(1) work. Once D1 makes git the store,
+`git gc` delta-compresses blobs into packfiles with chains bounded by
+`pack.depth` (default 50), so reconstruction costs O(chain length) inflations.
+Sharper: git chooses delta bases with a greedy windowed heuristic where the
+optimum is a minimum-cost branching, so the same logical history packed with
+different `window`/`depth` has different read costs — machine-dependent
+non-determinism of the kind D2 rejected deltas to avoid, one layer down. Phase
+2 must fix pack settings or it measures the packer. ^finding ^packfile>}
+
+{<F8 — D7's rule language is where its cost story lives. "Never an anonymous
+closure" is understated: by Rice's theorem no total procedure decides any
+non-trivial semantic property of a closure, so behavioural content-addressing
+of closures is impossible in principle. Restricting `AttributeExpression` to
+conjunctive queries makes desk containment decidable (Chandra & Merlin, STOC
+1977); staying in monotone Datalog keeps D7 inside CALM's coordination-free
+fragment; and DBSP (Budiu, Chajed, McSherry, Ryzhyk & Tannen, PVLDB 2023, best
+paper, Lean-verified core) mechanically derives a correct incremental
+evaluator for any expressible query. Left open, desk evaluation cost is
+unbounded in principle. ^finding ^d7>}
+
+{<F9 — D3's concurrency is argued in algebra and executes on a filesystem.
+Pillai et al. (OSDI 2014) showed persistence properties vary widely across
+Linux filesystems; Bornholt et al. (ASPLOS 2016) give litmus tests and
+axiomatic crash-consistency models. Note what git itself assumes: it never
+appends to an object file — it writes a temp file and renames, depending only
+on rename atomicity. Shards that APPEND depend on a strictly stronger property
+than the substrate the design is built on. ^finding ^crash-consistency>}
+
+{<F10 — The deferred audit trail has an off-the-shelf answer. Crosby &
+Wallach's history trees (USENIX Security 2009), the construction under
+Certificate Transparency, give append-only logs with O(log n) inclusion AND
+consistency proofs verifiable by a party trusting only the hash function. That
+serves both §8's deferred audit promise and D8's "rewritten" detection.
+^finding ^audit>}
+
+{<F11 — Phase 2's hard trigger yields an absence of evidence unless
+instrumented. PCT (Burckhardt, Kothari, Musuvathi & Nagarakatte, ASPLOS 2010)
+detects a depth-d bug with probability ≥ 1/(nk^(d−1)) per run, turning "we saw
+no corruption" into a stated bound. Elle (Kingsbury & Alvaro, PVLDB 2020,
+arXiv:2003.10554) infers Adya-style anomalies by cycle detection from observed
+histories. One thing NOT to promise: checking linearizability is NP-complete
+(Gibbons & Korach) and writ does not need it — it needs SEC, which is weaker
+and cheaper to check. ^finding ^evidence-tooling>}
+
+{<F12 — D10's guarantee stops at whole runs. Union-then-sum is exact only when
+a scope is a union of WHOLE runs; a desk holding two of five touched files
+over-counts if charged c(r) and under-counts if charged nothing, and the desks
+no longer sum to the total. Shapley (1953) gives the unique allocation under
+efficiency, symmetry, dummy and additivity — and additivity is the
+generalization of D10's own exact-ℚ summation, so D10 ALREADY commits to it.
+Shapley needs c(S) for every subset, which writ cannot observe, so the real
+choice is the cost model: `c(S)=c(N)` gives equal split; `c(S)=Σw_i` gives
+direct attribution; `c(S)=F+Σw_i` gives `w_i + F/|N|`. The DUMMY axiom exposes
+a field defect — a file merely READ must be charged zero, and `RunWriting`
+records no read-set. Aumann–Shapley (1974), axiomatized by Billera & Heath and
+by Mirman & Tauman (both 1982), covers the non-linear-cost case.
+^finding ^d10>}
+
+---
+
+## 4 — The delta counterfactual, and how the author was wrong about it
+
+The user asked what happens if versions are literal deltas with full content
+only at checkpoints. The author's first answer argued to KEEP full content, on
+four grounds. The user then put a counter-proposal, verbatim:
+
+{<"what if you make the nested hashmaps that contain deltas immutable — so
+when a delta is authored, it is immutably hashed … identical content meaning
+identical contentID doesn't seem necessary when we are tracking versions of
+files. for agent swarms, an agent really just needs to understand what IT is
+doing … the moment that external party needs a canonical version of the file
+should create a checkpoint. In fact, every time an agent is spawned to work on
+something, it should create checkpoint — it is literally checking out branch
+of the library that it needs to work within" ^verbatim ^user-directive
+^counter-proposal>}
+
+{<CONCEDED (a) — dedup. The objection assumed content identity is needed where
+versions are WRITTEN. It is needed where they are COMPARED ACROSS AGENTS, and
+that is the checkpoint. Checkpoints are git trees, so blob identity and
+subtree sharing remain available natively at the layer where the question is
+asked. Two supposed losses also fail: the same captured edit against the same
+predecessor hashes identically, so retries stay idempotent and duplicate edits
+coalesce; and unchanged files across checkpoints are deduplicated by D4's
+trees regardless of the fine layer. Residue: detecting that two divergent
+chains converged on identical content costs reconstruct-and-compare rather
+than an id check — bounded by chain length, incurred at reconcile.
+^concession ^dedup>}
+
+{<CONCEDED (b) — reconstruction cost. Spawn-checkpointing removes the premise.
+Chain length becomes saves-by-one-agent-in-one-session; §2's measured
+pathology (21 ms → 118,401 ms) required WHOLE-HISTORY replay. Checked rather
+than assumed: SEQUENTIAL audit replay emits every intermediate state in one
+forward pass, so it is O(1) amortized per version, no worse than full content;
+RANDOM ACCESS costs O(chain length), so a twenty-probe bisect at fifty saves
+per session is a few thousand delta applications. The author looked for an
+objection here and did not find one. ^concession ^reconstruction>}
+
+{<REDUCED (c) — the second representation. The author claimed deltas
+reintroduce what D1 abolishes. Overstated. D1's defect class — ref clobbering,
+decode failure, export corruption, re-adoption collisions — is a property of
+two stores with INDEPENDENT AUTHORITY over the same fact. Delta objects live
+in the same object database under the same identity discipline, and the
+checkpoint remains sole authority for content; the relationship is a reflog's
+to commits. Interop survives: a clone yields real checkpoint commits. What
+remains is an obligation, not an objection — the round-trip invariant of
+ADR-0045 decision 13. ^concession ^d1-overstated>}
+
+{<STANDS — the merge algebra is the real prize, and it was ranked third when
+it should have been first. §9's highest-risk row has no statable correctness
+property BECAUSE full-content nodes give merge no algebraic structure: it is
+an opaque function from two states to a third. First-class patches let the
+sentences be written at all — whether two patches commute (Darcs; Pijul);
+whether merge is a pushout and what to do when it is not (Mimram & Di Giusto,
+"A Categorical Theory of Patches", MFPS 2013 — the free conservative finite
+cocompletion); whether merge is associative, which git's three-way merge is
+not; whether the result is maximally non-interleaving. Q3 does not shrink. It
+gets LOCATED — every checkpoint is now a merge point — and it gets a
+vocabulary. The spec must not describe this as risk reduction.
+^stands ^merge-algebra>}
+
+{<ALSO STANDS — the rejection rationale in D2 is wrong on its own terms. A
+diff is non-unique when DERIVED by diffing two contents; it is deterministic
+when CAPTURED from the edit performed, and agents edit through tools that know
+what they inserted and where. The source design half-concedes this already by
+capturing the edit operation as an auxiliary writing. ADR-0045 decision 2
+inverts the split rather than abandoning it. ^stands ^rationale-defect>}
+
+---
+
+## 5 — The shard-grinding correction, in full
+
+{<The author first published this as an irreducible trade: "keying the shard
+function defeats it but destroys cross-repository determinism of the layout."
+That framing was WRONG about which constraint binds, and the correction is
+recorded here because a reviewer should see the error, not only the fix.
+^correction ^published-error>}
+
+{<Mechanism. `shard(N)` is a prefix of `H(encode(NodeWriting))` over content
+the agent authored — a public, deterministic function of bytes the agent
+chooses. Vary anything inert and re-hash until the prefix matches: ~2^k
+evaluations, milliseconds at any plausible k. Two-step, since the shard keys
+on the PREDECESSOR: an agent first mints nodes ground into target shard S,
+then fans out under them. ^mechanism>}
+
+{<Why hash strength is irrelevant. D3's balance argument establishes
+uniformity of H over inputs chosen WITHOUT REFERENCE TO H. Grinding chooses
+inputs BY SAMPLING H. Collision- and preimage-resistance concern finding
+specific structure; "resample until the low bits match" needs neither and
+costs 2^k against a perfect random oracle exactly as against a weak hash. No
+choice of hash function closes this. ^mechanism ^no-crypto-fix>}
+
+{<Why the textbook fix fails HERE. The standard answer is a keyed bucket
+function — universal hashing (Carter & Wegman 1979), in practice SipHash under
+a per-process key, as every major runtime adopted after the 2011 hash-flooding
+disclosures (Klink & Wälde, 28C3). The determinism objection is real but
+SECONDARY, and weaker than the author first claimed: if D3's index is derived
+and disposable as §6 requires of the attribute index, nothing cross-repository
+depends on the layout and a local key costs only rebuild-on-adoption. THE
+BINDING OBJECTION IS THE THREAT MODEL: keying works only if the key is secret
+FROM THE AGENTS, and under §10's `@soverain/writ-core` direct-dependency
+composition the agents link the library and hold the key. Deriving the key
+from repository-immutable data makes it clone-stable but readable by any agent
+in the repository — defending against outsiders, the wrong adversary.
+^correction ^threat-model>}
+
+{<What closes it. Load-triggered splitting, already needed for the benign
+hot-node case. A shard is a grow-only set, so sub-shards keyed by SUCCESSOR id
+union to the same lattice element: no coordination, no CAS, convergence proof
+untouched, cost is a scatter-gather on read. Consistent hashing with bounded
+loads (Mirrokni, Thorup & Zadimoghaddam, SODA 2018, arXiv:1608.01350) then
+bounds max load within (1+ε) of average REGARDLESS OF HOW KEYS WERE CHOSEN,
+because it is enforced by observed load rather than assumed from a
+distribution. One mechanism, adversarial and benign cases both, no secret.
+^correction ^fix>}
+
+{<Free second mitigation the design already owns: grinding is cheap only if
+MINTING is cheap, and every ground candidate written is a real object carrying
+a pointer to its producing run. Four thousand junk nodes are four thousand
+visible writes. The cost ledger is an anti-grinding measure — the first case
+where D9/D10's accounting layer DEFENDS the storage layer rather than
+observing it. ^correction ^ledger-defence>}
+
+---
+
+## 6 — Claims a reviewer should try hardest to break
+
+{<C1 — "Spawn-checkpointing bounds chain length." FALSIFIABLE BY: an agent
+topology where one long-lived supervisor makes thousands of saves without
+spawning, or where spawn is not observable to writ at all. Decision 6's valve
+is the intended answer; check that it is sufficient and that writ actually
+learns of spawns. ^falsifiable>}
+
+{<C2 — "The commit-count trade is good." FALSIFIABLE BY: a spawn rate at which
+git's own `gc`, packfile growth, or `log` traversal degrades before the delta
+chain would have. §2 already measured a 227-second first-call adoption and an
+857-commit round-trip benchmark; nobody has measured spawn rate. This is the
+single biggest UNMEASURED bet in ADR-0045. ^falsifiable ^biggest-risk>}
+
+{<C3 — "Byte-level deltas compose closed." FALSIFIABLE BY: a case where the
+captured edit stream is not expressible as copy/insert against the immediate
+predecessor — file moves and renames are the obvious candidate, since git
+handles renames by detection rather than record, and a rename inside a
+micro-commit's path-keyed map is a delete plus an add unless modelled. Also
+check binary and non-UTF-8 payloads, which defeated the prior candidate.
+^falsifiable ^rename-hazard>}
+
+{<C4 — "Concessions (a) and (b) are sound." FALSIFIABLE BY: showing that
+cross-agent content comparison is in fact needed BETWEEN checkpoints, or that
+random-access reconstruction is on a hot path the author classified as cold.
+These were conceded quickly and deserve an independent pass. ^falsifiable>}
+
+{<C5 — "No lost update + maximal non-interleaving is the right property pair."
+FALSIFIABLE BY: arguing that automatic per-file merge should not exist —
+that every concurrent divergence should surface as an explicit decision and
+writ should refuse to merge silently. That is a coherent alternative the
+author did not seriously weigh, and it would make decision 8 unnecessary
+rather than wrong. ^falsifiable ^alternative-not-weighed>}
+
+{<C6 — "D5 and D9 unify." FALSIFIABLE BY: a checkpoint that is legitimately
+neither a branch point nor a promotion candidate — an autosave, a crash
+boundary, the decision-6 valve firing mid-session. If those exist, there are
+three kinds of checkpoint and decision 7's collapse is too tidy. The valve in
+decision 6 may already be a counterexample to decision 7. ^falsifiable
+^internal-tension>}
+
+---
+
+## 7 — Still open after ADR-0045
+
+{<O1 — Spawn rate is unmeasured and now governs the performance model.
+^open>}
+{<O2 — Rename and move semantics inside a path-keyed delta map are
+unspecified (C3). ^open>}
+{<O3 — The hash function remains unchosen; decision 10 makes that
+non-load-bearing but not decided. ^open>}
+{<O4 — Harkness's per-decision audit trail remains deferred, with F10 naming
+the off-the-shelf construction. ^open>}
+{<O5 — The renown-identity working-tree rewrite against the BLOCKED model is
+migration debt no design decision reduces. ^open>}
+{<O6 — Whether a single per-desk cost number is required at all. Decision 12
+defaults to refusing to allocate until something is shown to need one.
+^open>}
+{<O7 — D7's `AttributeExpression` fragment is unnamed, leaving desk
+evaluation cost unbounded in principle (F8). ^open>}
+{<O8 — D3's crash-consistency precondition is unstated (F9), and micro-commits
+do not change that — they make it more acute, since the fine layer is now the
+only record of work between checkpoints. ^open ^worsened>}
+
+---
+
+## 8 — Provenance
+
+{<Nothing in this dossier was implemented or measured. No code was inspected.
+Every number quoted from §2 is the source design's own reported measurement of
+the PRIOR candidate, not an independent re-derivation. Literature citations
+were verified against primary sources for venue, authorship and the specific
+claim attributed; the SIDE CONDITIONS of each theorem were NOT checked against
+writ's specific encodings, and that check is the work ADR-0045 leaves to
+implementation. ^provenance ^limits>}

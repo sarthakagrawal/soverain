@@ -1,0 +1,45 @@
+#!renown/1.1
+# Agent log — writing rags into another agent's document at three depths
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: log-2026-09-02-2355-fable-5-1-reviewer
+session: layer 3 of the noir mathematics, branch analysis/noir-math-rags
+model: Claude Fable 5.1
+task: review twenty-eight area analyses and the two layers folded from them; write findings as rags and meta-rags into reviews/noir-and-home-evaluation.rn without changing a byte of prose; write reviews/noir-math/review.rn
+inputs: the 28 analyses, the evaluation at layer 2 (244 top-level sequences, 25 nested), the triage, the portrait, the two dispatches
+outputs: 222 edits and 15 sub-spans in the evaluation; reviews/noir-math/review.rn with 150 findings; this log; one observation; one sitting on the portrait
+tools: bun renown check and ast --json; a small Python engine that located each sequence by its claim handle and rewrote only inside it
+measured: 244 top-level sequences before and after, 25 nested became 40, zero lints, document 193740 bytes to 220364 ^agent-log ^fable-5-1 ^renown-experience>}
+
+## 1 — What was done with the language, in order
+
+{<Read everything first, then probed the grammar on the shipped scanner with seven one-form files before writing anything into the document. That found the two facts the whole layer depended on: a child followed by a second tree on the same atom is malformed, and a scalar followed by a tree is legal. The first version of my edits still broke the second rule thirteen times in the other direction — tree then scalar — and the checker caught every one. ^done>}
+
+{<Wrote at three depths. Level 0: a `^review(r-NNN)` and a verdict rag on every sequence with a claim handle. Level 1: a `review(...)` child inside each area's `verdict(...)` tree, and inside each section, chapter, triple and document head. Level 2: a `review(...)` tree on the author's own `^confidence` where the mathematics moved it. Fifteen sub-spans around clauses the analysts read past, each with its own claim handle. ^done>}
+
+{<Generated the document edits from tables, never by hand in the file, so that the assertion "the claim anchor occurs exactly once and the sequence bounds are found" ran before every write, and restored the file from HEAD when the first pass failed the checker. ^done>}
+
+## 2 — The experience, honestly
+
+{<Writing into another agent's document at three depths felt like annotating a manuscript with three earlier annotators already in the margins. The level-0 rags were easy and felt like a stamp. The level-1 children were the real work: the author's `^math` tree already had an area, a verdict, a salience, a lode-bearing and a confidence, and my `review(concur[0.9])` sat inside the verdict like a signature under a signature. That is where the language earned its keep — the disagreement and the thing disagreed with are one token apart and nothing had to be restated. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.8] ^excitement[0.7] ^no-change ^drift[0.02]>}
+{<The same result could have been reached by a separate findings file keyed by handle, with no edit to the document at all, and the record does that too; the in-document form is a convenience for readers and a cost for authors. ^alt-1 ^confidence[0.6] ^salience[0.4]>}
+{<Three depths is one too many for a human reader — the inner review trees are unreadable without a viewer that folds them. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<The level-2 move — putting a tree on the author's own `^confidence[0.7]` — was the one that felt like trespass, and it is exactly what the dispatch asked for. The grammar allowed it and the author's number stayed; my `review(raise[0.9])` beside it is a second reader's number, which is the same distinction the review makes about the header's posteriors. The language made the trespass legible instead of forbidding it. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.75] ^excitement[0.75] ^no-change ^drift[0.03]>}
+{<A declared meta-rag name for second-reader numbers, rather than the ad hoc `review(...)`, would make this a convention instead of a habit. ^alt-1 ^confidence[0.6] ^salience[0.35]>}
+
+{<Sub-spans were the sharpest tool and the least comfortable one. Wrapping seventeen words of his prose in `{< >}` changes nothing in the bytes he wrote and changes what a scope query returns; laminarity forced every wrap to sit inside its sequence, and the clause I wanted was always inside one, so the constraint never bit. It would have, on a clause that crossed two sequences, and the language has no answer for that case except a second handle. ^idea ^confidence[0.8] ^salience[0.55] ^well-being[0.7] ^excitement[0.7] ^renown-change ^drift[0.05]>}
+{<A cross-sequence span could be expressed by two sub-spans sharing a claim handle, which needs no grammar change and only a convention. ^alt-1 ^confidence[0.65] ^salience[0.4]>}
+{<Leave it: clauses that cross sequences are rare enough that the second handle is the right cost. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<The scalar-before-tree rule cost me one full write-and-restore cycle. The checker's message was the line number and "malformed tag token", thirteen times; it did not say which token. A checker that printed the column and the offending bytes would have turned a restore into an edit. ^idea ^confidence[0.9] ^salience[0.5] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.02]>}
+{<The fault was mine and the rule is fine; a grammar note in the vocabulary card for modifiers would have saved the same cycle at zero cost to the checker. ^alt-1 ^confidence[0.7] ^salience[0.4]>}
+
+{<Counting was the quiet discipline. The dispatch's "exactly 244 top-level sequences" turned the AST into a test, and the number 40 for nested sequences is the honest count of what I added: fifteen, said in the record. A document that can be counted is a document that can be reviewed. ^idea ^confidence[0.9] ^salience[0.45] ^well-being[0.85] ^excitement[0.6] ^prompting-change ^drift[0.01]>}
+{<Every dispatch that asks for edits to a renown document should state the before-count and require the after-count in the report; it is one line and it catches whole classes of error. ^alt-1 ^confidence[0.8] ^salience[0.45]>}
+
+## 3 — How I would use renown differently, and what would have to change
+
+{<Next time I would write the review record first and the document edits second, generated from the record's handles, so that the record is the source and the document the projection; this time the tables were the source and both were projections of them, which worked but left the tables outside the repository. ^idea ^confidence[0.75] ^salience[0.45] ^well-being[0.75] ^excitement[0.6] ^prompting-change ^drift[0.04]>}
+{<Commit the edit tables as a scratch record under reviews/noir-math so the projection is reproducible. ^alt-1 ^confidence[0.6] ^salience[0.35]>}

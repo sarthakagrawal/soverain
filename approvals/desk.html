@@ -1,0 +1,775 @@
+<title>The Approval Desk</title>
+<style>
+  :root{
+    --bg:#ffffff; --ink:#000000; --dim:#6b6b6b; --line:#000000;
+    --field:#f2f2f2; --stamp:#000000; --on-stamp:#ffffff; --warn:#b30000;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#000000; --ink:#f2f2f2; --dim:#8a8a8a; --line:#f2f2f2;
+    --field:#141414; --stamp:#f2f2f2; --on-stamp:#000000; --warn:#ff5252;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#000000; --ink:#f2f2f2; --dim:#8a8a8a; --line:#f2f2f2;
+    --field:#141414; --stamp:#f2f2f2; --on-stamp:#000000; --warn:#ff5252;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--mono);
+       font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:60rem; margin:0 auto; padding:0 1rem 6rem;}
+
+  header{border-bottom:4px solid var(--line); padding:2.2rem 0 1rem; margin-bottom:0;}
+  h1{font-size:clamp(1.6rem,5vw,2.4rem); margin:0; letter-spacing:-.02em; font-weight:700; text-transform:uppercase;}
+  .sub{color:var(--dim); margin:.6rem 0 0; max-width:46rem; font-size:13px;}
+  .meta{display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; margin-top:.9rem; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim);}
+
+  nav{display:flex; flex-wrap:wrap; gap:0; border-bottom:4px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:9;}
+  .chip{font:inherit; font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+        background:transparent; color:var(--ink); border:0; border-right:1px solid var(--line);
+        padding:.7rem 1rem; cursor:pointer;}
+  .chip:last-child{border-right:0;}
+  .chip[aria-pressed="true"]{background:var(--stamp); color:var(--on-stamp);}
+  .chip:focus-visible{outline:3px solid var(--warn); outline-offset:-3px;}
+
+  .card{border-bottom:1px solid var(--line); padding:1.6rem 0 1.8rem;}
+  .card[hidden]{display:none;}
+  .head{display:flex; gap:.8rem; align-items:flex-start; flex-wrap:wrap;}
+  .num{font-size:11px; letter-spacing:.1em; color:var(--dim); padding-top:.35rem;}
+  .act{background:var(--stamp); color:var(--on-stamp); font-size:11px; letter-spacing:.18em;
+       text-transform:uppercase; padding:.28rem .6rem; font-weight:700; white-space:nowrap;}
+  .notready{background:transparent; color:var(--warn); border:2px solid var(--warn);
+            font-size:11px; letter-spacing:.14em; text-transform:uppercase; padding:.22rem .5rem; font-weight:700;}
+  h2{font-size:clamp(1.05rem,2.6vw,1.35rem); margin:0; font-weight:700; letter-spacing:-.01em; flex:1 1 18rem; line-height:1.25;}
+  dl{margin:1rem 0 0; display:grid; grid-template-columns:7.5rem 1fr; gap:.3rem .9rem; font-size:13px;}
+  dt{color:var(--dim); font-size:11px; letter-spacing:.12em; text-transform:uppercase; padding-top:.15rem;}
+  dd{margin:0;}
+  .payload{margin-top:1.1rem; border:2px solid var(--line); background:var(--field);}
+  .bar{display:flex; justify-content:space-between; align-items:center; gap:.5rem;
+       border-bottom:1px solid var(--line); padding:.35rem .5rem .35rem .7rem;}
+  .path{font-size:11px; color:var(--dim); letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .copy{font:inherit; font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700;
+        background:var(--stamp); color:var(--on-stamp); border:0; padding:.32rem .8rem; cursor:pointer;}
+  .copy:active{transform:translateY(1px);}
+  .copy:focus-visible{outline:3px solid var(--warn); outline-offset:2px;}
+  pre{margin:0; padding:.9rem; overflow-x:auto; font-size:12.5px; line-height:1.55; white-space:pre;}
+
+  footer{border-top:4px solid var(--line); margin-top:2.5rem; padding-top:1rem; color:var(--dim); font-size:11px; letter-spacing:.06em; line-height:1.9;}
+  @media (max-width:640px){ dl{grid-template-columns:1fr; gap:.15rem;} dt{margin-top:.5rem;} }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>The Approval Desk</h1>
+    <p class="sub">Every act that only you can perform, with the literal bytes of the act — the JSON to paste, the command to run, the line to reply. Nothing here describes an action; each card carries it.</p>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <nav id="filters" aria-label="Filter by act"></nav>
+  <main id="desk"></main>
+  <footer id="colophon"></footer>
+</div>
+
+<script type="text/renown" data-file="approvals/items.rn">
+{<record: approval-item
+schema: soverain/approval-item@1
+id: claude-md-pointer
+act: paste
+ready: yes
+title: Repoint your global instructions at the renamed files
+why: ~/.claude/CLAUDE.md is yours; nothing in this repository may edit it.
+after: Agents stop being told to read three files that no longer exist under those names.
+blocking: nothing — but every future session reads the stale line
+payload: approvals/payloads/claude-md-pointer.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: c5-audit
+act: sign
+ready: yes
+title: C5 — accept the published honesty claim
+why: It is the program's published claim about itself; nothing that produced it may sign it off.
+after: C5 closes — the last sign-off of the renown program besides Fable's acceptance of R4.
+blocking: nothing sequences behind it
+payload: approvals/payloads/c5-audit.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: c3-smoke
+act: run
+ready: yes
+title: C3 — the extension is installed; open it and look
+why: A human hand on a real GUI is the one test surface an agent cannot drive.
+after: C3 closes — the last GUI checkpoint of the renown program.
+blocking: nothing sequences behind it
+payload: approvals/payloads/c3-smoke.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: dup-docs
+act: decide
+ready: yes
+title: Two analyses exist twice — say which copy is real
+why: Choosing between two divergent 200KB documents is a reading decision, and this one is delegable if you would rather it be.
+after: The sweep completes; the duplicate is deleted and the record is single-valued.
+blocking: nothing
+payload: approvals/payloads/dup-docs.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: ceremonies
+act: sign
+ready: no
+title: R1 to R4 — R3 is being staged now; nothing for your key yet
+why: Only you hold the signing authority; but a ceremony needs a frozen candidate and an independent audit before it can reach you.
+after: Each landed ceremony is the activation gate for its paths; draft-ahead work resumes with no further ruling.
+blocking: R3 staging is underway — four of its seven boundary paths do not exist yet and are being built
+payload: approvals/payloads/ceremonies.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: r1-wall-ceremony
+act: sign
+ready: no
+title: R1 — sign the two files that define "the sandbox works"
+why: The two conformance files are protected bytes only your key can land; the ceremony makes the wall's definition tamper-proof against every future agent.
+after: The wall's definition is frozen on the protected surface; with the receipt schema landed, Phase 0 can be formally accepted and kernel-scoped agent launches begin.
+blocking: one orchestrator step remains — minting the change-id: the on-box re-run under the landed theorem driver is DONE (48/0, plus the owed digest-skew control) and the ceremony bytes are staged and proven at their final path (9/9 on the real kernel), so what is left is the exact-byte manifest, an independent fresh-context audit, and the gate evidence; this card flips to ready the moment that change-id exists
+payload: approvals/payloads/r1-wall-ceremony.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-registry-dimensions
+act: paste
+ready: yes
+title: SVRN — add the rating dimensions to your corpus registry
+why: ~/SVRN-SARTHAK/renown-registry.json is yours and outside every agent's writable boundary; SVRN will perform this same upgrade itself once installed (your 0–1 directive, ADR-0042 §3) — pasting now only brings it forward.
+after: The agent proposal validates unchanged today; every idea can carry confidence, salience, probability, enjoyment and excitement on [0,1]; the registry names svrn/config.rn as the SVRN3 adapter.
+blocking: nothing machine-gated — if you do nothing, SVRN does it on first activation
+payload: approvals/payloads/svrn-registry-dimensions.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn3-naming
+act: paste
+ready: yes
+title: SVRN3 — say in the README that every workspace is SVRN-<username>
+why: README.md is the one governance document agents may not author outside a ceremony; three sentences in §Install are yours to change, and you decided the naming.
+after: The README states the workspace name and the stack's eventual name; nothing else renames until you call a rename ceremony.
+blocking: nothing
+payload: approvals/payloads/svrn3-naming.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-launch-config
+act: paste
+ready: yes
+title: SVRN — load both extensions in your Extension Development Host
+why: ~/SVRN-SARTHAK/.vscode is yours; a second --extensionDevelopmentPath, a watch task and the svrn.projects setting are the whole wiring.
+after: One launch runs Renown and SVRN together over your corpus with soverain2's open questions in the Decisions view.
+blocking: nothing now; the host shows SVRN only once its source exists on main (after the build merges)
+payload: approvals/payloads/svrn-launch-config.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-edh-smoke
+act: run
+ready: yes
+title: SVRN — rule one record and propagate one principle, then look
+why: A ruling written into a file you own, purple action rags in your editor, the save-time prompt, and a vanilla region plus its renown brief appearing in your own ~/.claude/ are things no suite can witness for you.
+after: SVRN has been used once for real; every later question reaches you inside VS Code.
+blocking: nothing — the build merged at 00441ca; do the svrn-launch-config paste first
+payload: approvals/payloads/svrn-edh-smoke.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-activation
+act: sign
+ready: yes
+title: SVRN — activate the one protected byte (products/svrn-vscode/package.json)
+why: A new product's manifest matches the protected glob products/*/package.json; only your key lands it, and nothing is installable as a .vsix until it is on main.
+after: svrn-vscode.vsix can be packaged and installed like Renown's; the Extension Development Host no longer needs the hand-copied manifest.
+blocking: nothing sequences behind it — the extension already runs from the Extension Development Host; this makes it installable as a .vsix
+payload: approvals/payloads/svrn-activation.txt
+^approval-item>}
+</script>
+<script type="text/plain" data-payload="claude-md-pointer">
+# In ~/.claude/CLAUDE.md, the C'est Penguin block names three files that were
+# renamed today. Replace that line with:
+
+- Read `README.md`, `CLAUDE.md`, `DECISIONS.rn`, `dev_status.rn`, `DEVELOPMENT_PLAN.rn`, `.cestpenguin/runtime/pending-proposals.md`, and `.cestpenguin/runtime/proposal-events.md` before taking action.
+
+# And in the two lines below it, `DECISIONS.md` -> `DECISIONS.rn`,
+# `dev_status.md` -> `dev_status.rn`, `DEVELOPMENT_PLAN.md` -> `DEVELOPMENT_PLAN.rn`.
+</script>
+<script type="text/plain" data-payload="c5-audit">
+# THE EXACT CLAIM, from renown/docs/identity-audit.json:
+
+  informedUseRate   0.1875   (3 informed of 16 level-0 occurrences)
+  receipts          4 records, 0 malformed, across 2 files
+  receiptJoins      3, every one joined at span grain
+  rawUses           13 counted, 1 judged
+  scope             demo-corpus ONLY
+  repoCorpus        null, with a stated reason — it claims nothing about this repository
+
+# Reply with one line:
+
+C5: accept as stated
+C5: reject  — <what is wrong>      (any change to a published claim is a new ADR, not an edit)
+
+# Two independent implementations re-derived these numbers. What remains is the
+# owner's acceptance, which cannot be delegated to anything that produced it.
+</script>
+<script type="text/plain" data-payload="c3-smoke">
+# CORRECTED — `--profile` only ATTACHES to a profile that already exists, which is
+# why "Profile 'renown-smoke' not found." An isolated scratch instance is cleaner
+# anyway: separate user-data and extensions directories, nothing touching your real
+# VS Code.
+#
+# STEP 1 IS ALREADY DONE. The extension is installed and verified on your machine:
+#   /tmp/renown-smoke/ext/soverain.renown-vscode-0.6.0
+#
+# So just run this:
+
+cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke/corpus
+code --user-data-dir /tmp/renown-smoke/user \
+     --extensions-dir /tmp/renown-smoke/ext \
+     /tmp/renown-smoke/corpus
+
+# (To reinstall from scratch later, the verified install command is:
+#  code --user-data-dir /tmp/renown-smoke/user --extensions-dir /tmp/renown-smoke/ext \
+#       --install-extension ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix )
+
+# CHECK, IN ORDER — six things:
+#   1. the extension activates with no error toast
+#   2. diagnostics appear on annotated documents
+#   3. completion at a handle occurrence offers the active definition
+#   4. accepting a completion adds a line to .renown/receipts/lsp.jsonl
+#   5. the audit status bar shows a REAL percentage — not NaN%
+#   6. the card preview panel renders
+
+# KNOWN honest limitation: under the packaged Node-runtime fallback the language
+# server may fail at start via a transitive node:sqlite import. That is the known
+# path — record what you see rather than treating it as a new defect.
+
+# Then reply: C3: <what you saw>
+</script>
+<script type="text/plain" data-payload="dup-docs">
+# Two analyses exist as BOTH a markdown and a renown file, with different contents.
+# The sweep refused to overwrite either. Which one is authoritative is a reading
+# decision, not a mechanical one.
+
+  design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.md   30,098 bytes
+  design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.rn   31,360 bytes
+  diff -u design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.md design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.rn | less
+
+  design_questions/contributions-and-conjectures/contributions-and-conjectures.md   213,396 bytes
+  design_questions/contributions-and-conjectures/contributions-and-conjectures.rn   275,966 bytes
+  diff -u design_questions/contributions-and-conjectures/contributions-and-conjectures.md design_questions/contributions-and-conjectures/contributions-and-conjectures.rn | less
+
+# Reply with one line per pair, e.g.:
+#   RAG-AS-RULE-ANALYSIS: keep .rn
+#   contributions-and-conjectures: keep .md, delete .rn
+# or 'you read them and decide' — this one is delegable.
+</script>
+<script type="text/plain" data-payload="ceremonies">
+# R3 IS BEING STAGED RIGHT NOW — you said "stage r3", and that work has started.
+# Nothing for your key yet; this card will carry a real change-id when it does.
+#
+# WHAT STAGING MEANS, and why it is not instant: the R3 ceremony lands SEVEN
+# boundary paths, and four of them do not exist yet —
+#   packages/renown-workbench/{package.json,src/index.ts,src/types.ts,src/schema.ts}
+#   products/darksight/package.json
+#   conformance/renown/workbench.ts + workbench.test.ts   (the ADR-0025 Q1 addition)
+# Draft-ahead builds those bytes off-boundary; the ceremony is what lands them ON
+# the boundary. Then the candidate is frozen, a fresh-context agent with a distinct
+# identity audits the frozen bytes, and the manifest binds exact paths, modes,
+# digests, a pinned base commit, allowlisted gate ids, an expiry, and a nonce.
+#
+# WHEN IT REACHES YOU, the sitting is three commands:
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/<change-id>/
+
+# It reruns the fixed allowlisted gates, stages ONLY the approved paths, creates the
+# signed commit with authorship and approval trailers, records the nonce, and stops
+# before push. Required trailers:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+#   Subject: renown: provide Darksight native workbench [ADR-0022]
+#
+# R3 is SIGN-ONLY: all six of its design questions are already ruled (ADR-0025), so
+# nothing at the sitting is a decision — only verification and your signature.
+#
+# THE OTHER THREE, unchanged:
+#   R1  UPDATE 2026-08-28: all six waves are green and box-proven (43/0).
+#       See the dedicated r1-wall-ceremony card on this desk — it carries the
+#       plain-English story, the current blocker, and the sitting's commands.
+#   R2  split — schemas, gate.ts, promotion.ts, linux-promotion-entry.ts and the two
+#       systemd units are DIRECT-HUMAN bytes; the rest is an ordinary ceremony.
+#       (The manifest discrepancy is closed — you pasted it.)
+#       (migration-parity-receipt-v1 landed 2026-08-28 at 50e7809 — 1 of its 5
+#        schemas is done.)
+#   R4  wholly governance, direct-human-authored. No receipt route exists.
+</script>
+<script type="text/plain" data-payload="r1-wall-ceremony">
+# WHAT "R1" AND "EXACT-BYTE CEREMONY" MEAN, IN PLAIN WORDS
+# ---------------------------------------------------------------------
+# Some files in this repo are PROTECTED: agents may never land them.
+# They change only at a "ceremony" — a sitting where YOU approve the
+# exact bytes (verified by digest, hence "exact-byte") and create a
+# signed commit. R1 is the FIRST ceremony in the ratified queue. It
+# lands two files:
+#
+#   conformance/harkness/native-execution.ts        (the statement)
+#   conformance/harkness/native-execution.test.ts   (its runner)
+#
+# Together they are the permanent, protected definition of what "the
+# kernel sandbox works" MEANS: the escape battery (a caged process
+# tries to break out four ways — filesystem, /proc, git history,
+# renown index — and the kernel must refuse each) and the parity check
+# (honor-system mode and kernel mode must give byte-identical
+# answers). Once landed, no agent can ever quietly weaken that
+# definition — changing it takes another ceremony under your key.
+# (The ceremony manifest also names packages/harkness-core/* as part
+# of the ratified set; the default landing touches only the two files
+# above — a manifest permits paths, it does not oblige bytes in them.)
+#
+# WHY THIS CARD IS "NOT READY" — the proof is done; the paperwork is not.
+#
+# DONE, on the real box, 2026-08-28, under the landed (harder-to-fool)
+# theorem driver rather than the old twin-stamp one:
+#   - both native suites: 48 tests / 0 fail, as the `sol` service user
+#     on a real ABI-4 Landlock kernel
+#   - the negative control that was still owed from the last gate: on a
+#     REAL kernel denial the audit-record theorem holds, and the same
+#     observation with its policy digest skewed FAILS at the comparison
+#     step naming exactly that field — so the comparison is live, not
+#     decorative
+#   - the two ceremony files are staged at
+#       fleet/nativeization/staging/harkness-native/
+#     and were assembled at their FINAL path and run there: 9/9, with
+#     the native arms genuinely executing rather than skipping
+#
+# STILL TO DO, and it is mine, not yours — minting the change-id:
+#   1. write the exact-byte manifest (pins base commit, both payload
+#      digests, the gate set, an expiry and a nonce)
+#   2. have a FRESH agent with a different identity audit the frozen
+#      bytes — the controller refuses a manifest whose implementer and
+#      auditor are the same
+#   3. record the gate evidence the manifest names
+# The moment that change-id exists this card flips to ready and the
+# three commands below become real.
+#
+# WHEN IT REACHES YOU, the sitting is the standard three commands —
+# this card will then carry a real change-id:
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/<change-id>/
+
+# The generated script re-runs the allowlisted gates, stages ONLY the
+# approved files, creates the signed commit with these trailers (from
+# the ratified governance demand), and stops before push:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+#   Subject: fleet: enforce consumer-led nativeization [ADR-0022]
+#
+# R1 IS SIGN-ONLY: every design question inside it is already ruled;
+# nothing at the sitting is a decision.
+#
+# AFTER R1: the wall's final acceptance receipt can be emitted (its
+# schema landed 2026-08-28 at commit 50e7809 — that half is done), and
+# the box can begin launching real agents inside kernel-enforced
+# scopes — the terra fleet you asked for runs behind exactly this
+# definition.
+</script>
+<script type="text/plain" data-payload="svrn-registry-dimensions">
+# OPTIONAL NOW, AUTOMATIC LATER: once SVRN is installed it performs exactly this
+# upgrade itself on activation (registry.continuousAssessment: on in svrn/config.rn),
+# additively and idempotently. These bytes are generated BY that same function, run
+# against your real registry — so pasting now and letting SVRN do it later agree exactly.
+#
+# In ~/SVRN-SARTHAK/renown-registry.json replace the whole "dimensions" and "tags"
+# blocks with these, and add the "adapters" block. Leave "schemaVersion", "entities"
+# and "propositions" exactly as they are — verified: all 60 entities and 1 proposition
+# survive this upgrade untouched.
+#
+# WHAT CHANGES (your directive: rags must allow modifiers from 0 to 1)
+#   confidence  [0,1]                      unchanged
+#   salience    ordinal integers 0-100  -> [0,1]   (nothing in your corpus writes a
+#               numeric salience today, so no existing byte becomes invalid)
+#   probability new, [0,1]
+#   enjoyment   new, [0,1]
+#   excitement  new, [0,1]
+#   adapters    svrn3 -> svrn/config.rn   (where your ACTION RAGS are declared, and how
+#               the Renown extension finds them to paint them purple)
+#
+# The first activation after a manual paste performs at most one formatting-only write; later activations are unchanged.
+
+  "dimensions": {
+    "confidence": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": {
+        "lo": "0",
+        "hi": "1",
+        "loClosed": true,
+        "hiClosed": true
+      },
+      "pool": "none"
+    },
+    "salience": {
+      "scale": "probability",
+      "integersOnly": false,
+      "domain": {
+        "lo": "0",
+        "hi": "1",
+        "loClosed": true,
+        "hiClosed": true
+      },
+      "pool": "none",
+      "encoding": "unit"
+    },
+    "probability": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": {
+        "lo": "0",
+        "hi": "1",
+        "loClosed": true,
+        "hiClosed": true
+      },
+      "pool": "none"
+    },
+    "enjoyment": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": {
+        "lo": "0",
+        "hi": "1",
+        "loClosed": true,
+        "hiClosed": true
+      },
+      "pool": "none"
+    },
+    "excitement": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": {
+        "lo": "0",
+        "hi": "1",
+        "loClosed": true,
+        "hiClosed": true
+      },
+      "pool": "none"
+    }
+  },
+  "tags": {
+    "confidence": {
+      "dimension": "confidence",
+      "modifierKinds": [
+        "scalar"
+      ]
+    },
+    "salience": {
+      "dimension": "salience",
+      "modifierKinds": [
+        "scalar"
+      ]
+    },
+    "probability": {
+      "dimension": "probability",
+      "modifierKinds": [
+        "scalar"
+      ]
+    },
+    "enjoyment": {
+      "dimension": "enjoyment",
+      "modifierKinds": [
+        "scalar"
+      ]
+    },
+    "excitement": {
+      "dimension": "excitement",
+      "modifierKinds": [
+        "scalar"
+      ]
+    }
+  },
+  "adapters": {
+    "svrn3": {
+      "manifest": "svrn/config.rn"
+    }
+  },
+</script>
+<script type="text/plain" data-payload="svrn3-naming">
+# README.md is yours (protected from agents). Three edits in §Install, so the README
+# says what you decided: every user's workspace is SVRN-<username>, and the stack's
+# eventual name is SVRN3.
+
+# 1. Replace the sentence that begins "On Mac, Windows, and Linux, to install Soverain and set up a folder" with:
+
+On Mac, Windows, and Linux, to install Soverain and create your personal SVRN workspace:
+
+# 2. Replace the paragraph that begins "Soverain init creates your personal settings folder" with:
+
+Soverain init creates your personal workspace — named "SVRN-<your username>" (for example `~/SVRN-sarthak`), with standard defaults inside — at the target directory you give it, or at your home folder when you give none. It is the root of your own scopes, versions, rags, and narratives: everything you write there that is declared to have effects propagates into the projects and agents you touch. "soverain init" and "sudo soverain" both install the soverain system at ~/.soverain. The stack ships as svrn3 — scopes, versions, rags, narratives — and SVRN3 is the name it is converging on.
+
+# 3. In the Linux note directly below, replace both occurrences of "the `sva` folder" / "in sva" with "your SVRN-<username> workspace".
+
+# Left alone on purpose: the `from "sva"` import alias in the code samples — the alias
+# is a separate decision (it could stay `sva`, become `svrn`, or become the workspace
+# name); say which when you want it changed.
+</script>
+<script type="text/plain" data-payload="svrn-launch-config">
+# 1. ~/SVRN-SARTHAK/.vscode/launch.json — add this configuration beside the Renown one:
+
+    {
+      "name": "SVRN + Renown: Run Both Local Extensions",
+      "type": "extensionHost",
+      "request": "launch",
+      "runtimeExecutable": "${execPath}",
+      "args": [
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/renown-vscode",
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/svrn-vscode",
+        "/Users/atlantic-01/svrn-sarthak"
+      ],
+      "outFiles": [
+        "/Users/atlantic-01/dev/soverain2/products/renown-vscode/dist/**/*.js",
+        "/Users/atlantic-01/dev/soverain2/products/svrn-vscode/dist/**/*.js"
+      ],
+      "preLaunchTask": "svrn: watch both local private extensions",
+      "env": {
+        "RENOWN_LSP_SERVER_PATH": "/Users/atlantic-01/dev/soverain2/packages/renown-lsp/src/server.ts"
+      }
+    }
+
+# 2. ~/SVRN-SARTHAK/.vscode/tasks.json — add these two tasks to the "tasks" array
+#    (the existing "renown: watch local private extension" task stays as it is):
+
+    {
+      "label": "svrn: watch local private extension",
+      "type": "process",
+      "command": "/Users/atlantic-01/.bun/bin/bun",
+      "args": ["build", "src/extension.ts", "--outfile", "dist/extension.js", "--target", "node", "--external", "vscode", "--format", "cjs", "--sourcemap=inline", "--watch", "--no-clear-screen"],
+      "options": { "cwd": "/Users/atlantic-01/dev/soverain2/products/svrn-vscode" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "svrn",
+        "fileLocation": "absolute",
+        "pattern": [
+          { "regexp": "^error: (.*)$", "message": 1 },
+          { "regexp": "^\\s+at (.+):(\\d+):(\\d+)$", "file": 1, "line": 2, "column": 3 }
+        ],
+        "background": { "activeOnStart": true, "beginsPattern": "^Bundled \\d+ modules", "endsPattern": "^\\s*extension\\.js\\s+" }
+      },
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "svrn: watch both local private extensions",
+      "dependsOn": ["renown: watch local private extension", "svrn: watch local private extension"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+
+# 3. ~/SVRN-SARTHAK/.vscode/settings.json — add exactly ONE line. SVRN contributes
+#    exactly one VS Code setting; everything else you decided lives in the workspace
+#    config file (your directive: "make all these settings changeable in a user config
+#    file"), which SVRN writes for you on "SVRN: Initialize Config":
+
+  "svrn.workspace": ""
+
+#    Leave it empty and SVRN finds the workspace itself — the folder holding
+#    svrn/config.rn, else one named SVRN-*, else one holding renown-registry.json.
+#
+#    Then edit ~/SVRN-SARTHAK/svrn/config.rn for the rest. Every key's OTHER value is
+#    the rollback, exactly as you asked:
+#      decisions.projects: ~/dev/soverain2      (whose design-questions join your queue)
+#      decisions.format: three-way | free        (yes/no/alternative, or one Answer box)
+#      propagation.onSave: ask | always | never  (ask = prompt only when action rags are present)
+#      propagation.mode: projection | verbatim   (verbatim = raw renown regions, the pre-compile behaviour)
+#      registry.continuousAssessment: on | off   (off = SVRN never touches your registry again)
+#      rulings.asEngagements: on | off
+#      inbox.afterYes: implement | triage | none
+#      decider: Sarthak
+
+# 4. Until the activation ceremony lands the manifest on main, the host needs the
+#    staged manifest copied into place IN YOUR CHECKOUT ONLY (your hands, your file —
+#    do not commit it; the ceremony commits it):
+
+cp ~/dev/soverain2/fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json \
+   ~/dev/soverain2/products/svrn-vscode/package.json
+</script>
+<script type="text/plain" data-payload="svrn-edh-smoke">
+# NOT READY until job sol-svrn-extension has merged (watch for "SVRN merged" in DECISIONS).
+# Then, with the svrn-launch-config paste done, press F5 on
+# "SVRN + Renown: Run Both Local Extensions" and check, in order — seven things:
+
+#   1. no error toast; a second icon ("svrn") sits beside "renown" in the Secondary Side Bar;
+#      renown-registry.json has gained probability/enjoyment/excitement and adapters.svrn3
+#      (the automatic upgrade — nothing of yours removed)
+#   2. Decisions lists soverain2's open records (the w-series) and nothing else
+#   3. click Yes on a w-series record you have already decided in your head:
+#        its file in ~/dev/soverain2/design-questions/ now reads
+#        status: answered  and  answer: yes — (Sarthak, <today>) …  — and nothing else changed
+#   4. run "SVRN: Initialize Config": svrn/config.rn appears in SVRN-SARTHAK; open any .rn —
+#      every ^product-philosophy, ^to, ^instruction occurrence is PURPLE (the action rags)
+#   5. in any .rn write  {<one sentence you believe about products. ^product-philosophy>}
+#      and  {<one hunch. ^product-philosophy ^confidence[0.6]>}  and save: SVRN asks
+#      "2 action rags … Propagate now?" — choose Propagate:
+#        ~/.claude/CLAUDE.md gains one region holding the FIRST sentence as plain text
+#        (no braces, no rags) whose last line points at ~/.claude/CLAUDE.svrn.rn,
+#        and that brief holds the SECOND sentence verbatim with its ^confidence[0.6];
+#        every byte above the region untouched; save again without changes: no prompt
+#   6. change propagation.onSave to never in svrn/config.rn, save a .rn: no prompt;
+#      change it back
+#   7. the status bar reads  SVRN: <n> open · in sync
+
+# Then reply:  SVRN-SMOKE: <what you saw>
+</script>
+<script type="text/plain" data-payload="svrn-activation">
+# READY WHEN THE BUILD MERGES. The staged byte and its digest now exist and are pinned:
+#
+#   payload path   products/svrn-vscode/package.json          add, mode 100644
+#   staged at      fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json
+#   sha256         1f95c8c90c50c9fb9fc8090c8c6765a3d7fe982e370c44b4a280f7da71ba4fea
+#   plus           bun.lock   modify   (the workspace entry `bun install` adds for the new product)
+#   proposal       fleet/type-change-proposals/svrn-vscode.rn
+#   gates          full-bun, typescript-build, build-health
+#   subject        svrn: activate the SVRN extension manifest [ADR-0042]
+#
+# WHY THIS ONE BYTE: `products/*/package.json` is a protected glob, and the matcher
+# catches ADDED paths too — so a new product cannot be born on a free path. Everything
+# else in the extension (all source, tests, docs, the CLI, the demo) is already on main;
+# this manifest is the only thing your key must land.
+#
+# BEFORE IT REACHES YOU: the candidate is frozen and a fresh-context agent with a
+# distinct identity audits the frozen bytes; the manifest binds exact paths, modes,
+# digests, a pinned base commit, allowlisted gate ids, an expiry, and a nonce.
+#
+# THE SITTING IS THREE COMMANDS:
+
+bun run fleet:protected-change -- verify --change svrn-vscode
+bun run fleet:protected-change -- freeze --change svrn-vscode
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/svrn-vscode/
+
+# It reruns the gates, stages ONLY the two approved paths, creates the signed commit
+# with the trailers, records the nonce, and stops before push. After it lands:
+
+cd ~/dev/soverain2/products/svrn-vscode && bun run package   # -> svrn-vscode.vsix
+
+# UNTIL THEN the extension runs from the Extension Development Host with the staged
+# manifest copied by hand — step 4 of the svrn-launch-config card.
+</script>
+<script>
+(function(){
+  "use strict";
+  var KEYS=["schema","id","act","ready","title","why","after","payload","blocking"];
+  var recs=[];
+  document.querySelectorAll('script[type="text/renown"]').forEach(function(b){
+    var re=/\{<record: approval-item([\s\S]*?)\^approval-item>\}/g, m;
+    while((m=re.exec(b.textContent))!==null){
+      var r={};
+      m[1].split("\n").forEach(function(line){
+        var i=line.indexOf(":"); if(i<1) return;
+        var k=line.slice(0,i).trim(); if(KEYS.indexOf(k)===-1) return;
+        r[k]=line.slice(i+1).trim();
+      });
+      if(r.id) recs.push(r);
+    }
+  });
+  function payloadFor(id){
+    var n=document.querySelector('script[data-payload="'+id+'"]');
+    return n?n.textContent.replace(/^\n/,"").replace(/\n$/,""):"";
+  }
+  function el(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!==undefined)n.textContent=x; return n;}
+
+  var ORDER={paste:0,decide:1,run:2,sign:3};
+  recs.sort(function(a,b){
+    if((a.ready==="no")!==(b.ready==="no")) return a.ready==="no"?1:-1;
+    return (ORDER[a.act]===undefined?9:ORDER[a.act])-(ORDER[b.act]===undefined?9:ORDER[b.act]);
+  });
+
+  function count(a){return recs.filter(function(r){return r.act===a;}).length;}
+  var ready=recs.filter(function(r){return r.ready!=="no";}).length;
+  document.getElementById("meta").textContent =
+    recs.length+" acts · "+ready+" actionable now · "+
+    count("paste")+" paste · "+count("decide")+" decide · "+count("run")+" run · "+count("sign")+" sign";
+
+  var desk=document.getElementById("desk");
+  recs.forEach(function(r,i){
+    var card=el("article","card"); card.dataset.act=r.act;
+    var head=el("div","head");
+    head.appendChild(el("span","num",String(i+1).padStart(2,"0")));
+    head.appendChild(el("span","act",r.act));
+    if(r.ready==="no") head.appendChild(el("span","notready","not ready"));
+    head.appendChild(el("h2",null,r.title||r.id));
+    card.appendChild(head);
+
+    var dl=document.createElement("dl");
+    [["why you",r.why],["after",r.after],["blocking",r.blocking]].forEach(function(p){
+      if(!p[1]) return;
+      dl.appendChild(el("dt",null,p[0]));
+      dl.appendChild(el("dd",null,p[1]));
+    });
+    card.appendChild(dl);
+
+    var text=payloadFor(r.id);
+    if(text){
+      var box=el("div","payload");
+      var bar=el("div","bar");
+      bar.appendChild(el("span","path",r.payload||""));
+      var btn=el("button","copy","copy");
+      btn.type="button";
+      btn.addEventListener("click",function(){
+        var done=function(ok){ btn.textContent=ok?"copied":"select it"; setTimeout(function(){btn.textContent="copy";},1600); };
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});
+        } else {
+          var s=window.getSelection(), rg=document.createRange();
+          rg.selectNodeContents(box.querySelector("pre")); s.removeAllRanges(); s.addRange(rg); done(false);
+        }
+      });
+      bar.appendChild(btn);
+      box.appendChild(bar);
+      var pre=document.createElement("pre"); pre.textContent=text; box.appendChild(pre);
+      card.appendChild(box);
+    }
+    desk.appendChild(card);
+  });
+
+  var nav=document.getElementById("filters");
+  [["all","everything"],["paste","paste"],["decide","decide"],["run","run"],["sign","sign"]].forEach(function(p,idx){
+    var b=el("button","chip",p[1]); b.type="button";
+    b.setAttribute("aria-pressed",idx===0?"true":"false");
+    b.addEventListener("click",function(){
+      nav.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed","false");});
+      b.setAttribute("aria-pressed","true");
+      desk.querySelectorAll(".card").forEach(function(c){c.hidden = p[0]!=="all" && c.dataset.act!==p[0];});
+    });
+    nav.appendChild(b);
+  });
+
+  document.getElementById("colophon").textContent =
+    "Set from approvals/items.rn (soverain/approval-item@1) with each payload embedded verbatim from approvals/payloads/, so the same bytes serve this page and the command line. Format in approvals/FORMAT.rn. Regenerated whenever the desk changes. A card marked NOT READY stays on the desk with the reason showing rather than being hidden until someone stages it.";
+})();
+</script>

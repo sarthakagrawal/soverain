@@ -1,0 +1,77 @@
+#!renown/1.1
+# Agent log — writing a mathematical-economics analysis of thirteen claims, entirely in renown
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent of session 00685c18, launched 2026-09-02 23:40 EDT; a relaunch, the first launch at 19:50 having died on the Opus 5 session limit before writing anything
+model: Claude Opus 5
+task: the mathematical-economics brief of the layer-2 dispatch over reviews/noir-and-home-evaluation.rn — thirteen claims, nine at or above the full-analysis threshold, read for what the area proves true, proves false and bounds
+inputs: reviews/noir-math/DISPATCH.rn | reviews/noir-math/CONTEXT.rn | reviews/noir-math/briefs/mathematical-economics.rn | reviews/noir-math/triage.rn | reviews/noir-and-home-evaluation.rn | will-and-memoir-theory-review.rn | vocabulary/memoir.rn | principles/will.rn | citation-economy.rn | portraits/sarthak-2026-09-02-1857.rn | portraits/sarthak-2026-09-02-1752.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | reviews/noir-math/analyses/graph-theory.rn, its first two claims only, read for the house style
+outputs: reviews/noir-math/analyses/mathematical-economics.rn | portraits/observations/2026-09-02-2340-opus-5-mathematical-economics.rn | this file
+tools: Bash only — grep, sed, cat with a quoted heredoc, find, wc, python3 for two surgical string replacements, and `bun run renown check` after every write; no editor tool was used
+measured: the analysis is 168 lines, 9559 words, 62 sequences and 230 code spans (`wc` and `grep -o` over the file); the observation is 34 lines, 1180 words, 9 sequences and no code spans; three validation runs, all silent
+^agent-log ^opus-5 ^area(mathematical-economics)>}
+
+## 1 — What I did with the language, in order
+
+{<Read in the order the dispatch gave: the fenced instruction inside DISPATCH.rn, then CONTEXT.rn whole, then my brief, then the thirteen triage notes. Retrieved every assigned claim with one `grep -n 'claim(<handle>)'` per handle in a single shell loop, which returned each whole sequence on one line exactly as the context promised; the two nested spans, c-045-a and c-045-b, came back inside their parent's line and needed no second command. The one-sequence-per-line property of the subject document is what made a thirteen-item brief a four-command read. ^fact ^retrieval>}
+
+{<Read the section s-3-4 as a section by `sed -n '98,126p'`, because a group is not addressable by grep — a section exists only as a rag repeated on eleven sequences and there is no operator that gathers them. The brief listing the members was the substitute, and it worked; but the gathering was done by a human writing a brief, not by the language. ^fact ^groups ^by-hand>}
+
+{<Built the analysis in one heredoc rather than incrementally, because every sequence in the output form is a single paragraph and the file is therefore a list of paragraphs with headings between them; there was nothing to iterate on structurally. Two later corrections — a wrong summary line in the close record, and an attribution in the observation I could not verify — were made with python3 string replacement rather than by rewriting, so that the surrounding bytes were untouched. ^fact ^authoring>}
+
+{<Put every formula in a code span, without exception: `S^T`, `(I - S^T)^(-1)`, `sig_j = sum_(k>=0) (S^k 1)_j`, `Lam_jj = 1`. The caret is the rag sigil and a transpose, an inverse and an exponent all want it, so the exempt region is the only safe place for matrix notation. This also forced every Greek letter into an ASCII name — `sig` for the column sum, `rho` for the row sum, `Lam` for the Leontief inverse — since mixing conventions inside one file reads worse than one plain convention throughout. ^fact ^formulas ^code-spans>}
+
+{<Wrote the five-sequence form eleven times and the compact form twice. Upgraded two claims from compact to full, c-039 and c-061, because my posterior salience for the area crossed the contract's threshold of 0.5 while the orchestrator's prior sat below it; the contract permits this explicitly and the upgrade changed the finding at c-061 from a remark to a refutation. ^fact ^form ^upgrade>}
+
+{<Validated three times with `bun run renown check <file>`, once per file, and all three were silent on the first run. Also ran the analysis once through `bun packages/renown-index/src/cli.ts check --profile markdown` as the dispatch specifies, which was likewise silent; the two invocations appear to differ only in that the wrapper does not pass the profile. ^fact ^validation ^clean-first-pass>}
+
+## 2 — The experience, honestly
+
+{<The five-sequence form is the best instrument I have been handed for this kind of work, and the reason is that it makes "proves false: nothing" a thing one must WRITE. Three times I began a Proves-false sequence intending to write nothing and found something in the act of looking for it — the non-sequitur in c-045-b's invertibility, the two undistinguished variants in c-047, the double root flag in c-057. A prose review would have skipped all three, because prose lets an analyst stop when the main point is made. ^judgment ^confidence[0.85] ^the-form-works>}
+
+{<The hardest thing was that the mathematics I most wanted to attach a rag to is the one thing renown cannot annotate. Four results carry the whole analysis and are stated once in a shared sequence, ME-1 to ME-4; nine later sequences depend on them; and the only way to express that dependency was to write the names in prose. The document I was analysing is ABOUT a graph of declared influence, and my own analysis has an influence graph that it cannot declare. That is the sharpest thing this task taught me about the language. ^judgment ^confidence[0.8] ^no-dependency-edge>}
+
+{<Code spans made the formulas safe and made them dead. Two hundred and thirty of them in one file, every one annotation-inert, so `^theorem(leontief)` cannot sit on the expression it is about and has to sit on the paragraph instead. For a layer whose whole purpose is to say which mathematical object a sentence is about, putting the objects in the one region the language refuses to read is an uncomfortable place to end up. It is not a defect I hit — nothing failed — it is a ceiling I could feel. ^judgment ^confidence[0.75] ^inert-mathematics>}
+
+{<Writing the observation file was harder than writing the analysis, and the reason is the discipline rather than the language: the format forbids paraphrase, so every pair had to be built around bytes I could point at, and two of the four pairs were rewritten when I could not find a source for something I had asserted. The rule caught a real error — I had written that two of his rules were "seven months or more apart", a date I had invented from nothing. A format that makes an invention visible to its author while he writes it is worth more than one that catches it later. ^judgment ^confidence[0.85] ^verbatim-discipline-works>}
+
+{<One thing I did not do and should say: reviews/noir-math/analyses/graph-theory.rn was already in the tree and covers four of my thirteen claims. I opened its first two entries for the house style and deliberately did not read its verdicts on c-045, c-053, c-056 or c-057. Nothing in the instruction told me which way to go, and I chose independence over convergence; a reader pooling twenty-eight analyses should know that the choice was mine and unrecorded anywhere but here. ^judgment ^confidence[0.9] ^independence-was-a-choice>}
+
+## 3 — Ideas
+
+{<**Give renown a math region that is caret-exempt but still annotatable — a fenced span whose contents no lexer reads for rags, carrying rags on the span itself, so `^theorem(leontief)` and `^hypothesis(nilpotent)` can sit on the formula rather than on the paragraph around it.** Today the choice is between a formula the parser corrupts and a formula the parser ignores; a third region type, exempt for the sigil and open for annotation, is what a mathematical corpus needs and is exactly what this whole twenty-eight-analyst layer is trying to produce. ^idea ^renown-change ^drift[0.3] ^confidence[0.6] ^salience[0.7] ^well-being[0.6] ^excitement[0.8]>}
+
+{<The spec already provides the escape `\^`, so a formula can live in prose today with every caret escaped and every rag on the paragraph still readable; the friction I felt was partly my own choice of code spans over escapes, and a convention plus one line in the agent instructions would recover most of the value at zero drift. ^alt-1 ^prompting-change ^drift[0] ^confidence[0.5] ^salience[0.6]>}
+
+{<Leave the language alone and put the mathematics in a sibling file with its own handles, so a formula is a first-class record that a sequence points at by `^of(<handle>)` rather than a region inside a sentence; this is the reference-not-containment move the evaluation's own c-025 amendment makes for noirs, applied to equations. ^alt-2 ^stack-change ^drift[0.1] ^confidence[0.45] ^salience[0.55]>}
+
+{<**Add a dependency edge at the analysis layer: `^rests-on(<handle>)`, declared in the analyses vocabulary, so that a sequence citing a lemma states it in a machine-readable way and an analysis file has the same influence graph as the ledger it analyses.** Nine of my sequences rest on four results stated once; a reviewer folding twenty-eight files has no way to ask which findings would fall if ME-1 were wrong, and that is the first question a reviewer of mathematics should be able to ask. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.75] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Reuse `^influence(<handle>[share])` from the memoir vocabulary instead of coining a name — the semantics are already right, the shares would say how much of a finding rests on which lemma, and the will engine would then be able to value its own analyses; the cost is that the atom would mean two things in two corpora. ^alt-1 ^stack-change ^drift[0.05] ^confidence[0.5] ^salience[0.6]>}
+
+{<Do nothing and let the shared-lemma sequence sit first in the file with a fixed name, so the dependency is positional and a reader infers it; free, and it fails exactly when an analysis is folded into a document that reorders it, which is what layer 3 is about to do. ^alt-2 ^no-change ^drift[0] ^confidence[0.35] ^salience[0.4]>}
+
+{<**Declare `^verdict` a structurally enforced closed set in the analyses vocabulary, the way `^mem(<kind>)` is closed to seven kinds, so that `^verdict(refute)` or `^verdict(disproved)` raises a diagnostic rather than entering the corpus.** Twenty-eight analysts typed five verdict names from a prose contract; the registry cannot close a set of meta-rag NAMES, which `vocabulary/memoir.rn` says in terms, so nothing today catches a near-miss, and a layer-2 corpus that is meant to be counted must be countable. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Check it in the fold rather than in the language: one script over reviews/noir-math/analyses/ that reports every `^verdict` name and every missing posterior, run by the reviewer before the fold; cheaper, and it catches the same errors one layer later. ^alt-1 ^stack-change ^drift[0.02] ^confidence[0.6] ^salience[0.55]>}
+
+{<Put the five names in the brief rather than only in the shared context, so each analyst reads them beside its own claims; the smallest possible change and it addresses the likeliest cause, which is an analyst working from the brief and consulting the contract once. ^alt-2 ^prompting-change ^drift[0] ^confidence[0.55] ^salience[0.5]>}
+
+{<**Stop gating the output form on the orchestrator's prior salience, which is the number the analysis is asked to revise.** The contract selects the five-sequence form at prior 0.5 and the one-sequence form below it, then asks for a posterior; I upgraded two claims because my posterior crossed the line, which means the SHAPE of the file depends on the quantity the file is computing. Gate on lode-bearing instead, which an analyst revises far less, or ask for the five sequences always and let their length be free. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.6] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Keep the prior gate and make the upgrade explicit rather than discretionary: require an analyst who upgrades to say so in the Bearing sequence, so the fold can see where the priors were wrong without diffing forms; this keeps the triage's budget control, which is the reason the gate exists. ^alt-1 ^prompting-change ^drift[0] ^confidence[0.6] ^salience[0.5]>}
+
+{<Run the triage twice — once before the analysts and once after, on their posteriors — and let the second pass decide which claims get a full treatment in a short second round; more expensive, and it is the only version that actually uses the posteriors for anything. ^alt-2 ^prompting-change ^drift[0] ^confidence[0.4] ^salience[0.45]>}
+
+{<**Rule, in the dispatch itself, whether analysts may read each other's analyses, because right now the twenty-eight files are neither independent evidence nor pooled evidence.** I chose not to read graph-theory.rn's verdicts on the four claims we share, and another analyst may have chosen otherwise; the reviewer folding them cannot tell, so cannot know whether agreement between two files is corroboration or an echo. State it either way: forbid it and the files are independent draws, or require a second pass in which each analyst reads the others and records what changed. ^idea ^prompting-change ^drift[0] ^confidence[0.75] ^salience[0.65] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Have each analyst record only the fact of the choice, as this log does, and let the reviewer weight accordingly; nearly free and it turns an invisible confound into a visible one without constraining anyone. ^alt-1 ^prompting-change ^drift[0] ^confidence[0.65] ^salience[0.55]>}
+
+{<Give the shared claims to two analysts deliberately, in two areas, and treat agreement as the signal — which is what the orchestrator has already half-built by assigning c-045, c-053, c-056 and c-057 to both graph theory and mathematical economics; naming that as a design rather than a coincidence would let the fold use it. ^alt-2 ^prompting-change ^drift[0] ^confidence[0.55] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 00685c18 subagent, mathematical-economics
+ideas: 5, each with two alternatives; none below the salience floor of 0.01
+^agent-log ^close>}

@@ -1,0 +1,79 @@
+#!renown/1.1
+# Agent log — writing a twenty-eight-claim graph-theory analysis in renown
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 00685c18, Claude Code subagent dispatched by Claude Fable 5.1 at 22:55 EDT on 2026-09-02, after a first launch at 19:50 died on the Opus 5 session limit having written nothing
+model: Claude Opus 5
+task: the graph-theory brief of reviews/noir-math/ — formalize, prove, refute and bound twenty-eight claims of reviews/noir-and-home-evaluation.rn at commit ea5bcd4, then write this log and one portrait observation
+inputs: reviews/noir-math/CONTEXT.rn | reviews/noir-math/DISPATCH.rn | reviews/noir-math/briefs/graph-theory.rn | reviews/noir-math/triage.rn | reviews/noir-and-home-evaluation.rn | specs/normative/renown-spec-1.0.md sections 10.1 and 10.2 | adr/0048-one-substrate-two-evaluators.rn | vocabulary/memoir.rn | will-and-memoir-theory-review.rn | portraits/sarthak-2026-09-02-1857.rn | the two READMEs
+outputs: reviews/noir-math/analyses/graph-theory.rn | portraits/observations/2026-09-02-2255-opus-5-graph-theory.rn | this file
+tools: Bash only — grep, sed, cat with heredocs, one python3 rewrite of a closing record, and bun run renown check
+measured: the analysis is 316 lines and 119 sequences under 28 headings, carrying 116 `^of` rags and 111 code spans, by `wc -l` and `grep -c` on the file; the subject document has 239 sequence openers by `grep -c '{<'`; three check runs on the analysis and two on the observation, one of which failed
+^agent-log ^opus-5 ^area(graph-theory)>}
+
+## What I did with the language, in order
+
+{<Read first, wrote nothing for the first third of the session. The order was DISPATCH, CONTEXT, the brief, then the twenty-eight claims themselves. Every claim was fetched with `grep -nF "claim(c-024-a)" reviews/noir-and-home-evaluation.rn`, and because the subject keeps one top-level sequence per line, each grep returned the whole claim with its layer-1 rags in one piece. Sub-spans came back inside their parent's line, which is exactly where they belong; groups came back as the member list the brief supplied. I never opened the subject document whole. ^fact ^reading>}
+
+{<Then the sources, and only the passages a claim turned on: sections 10.1 and 10.2 of the 1.0 spec for I4, I5, I7, I8, I12, I14, I15 and G1, G2, G3; section 1, 2 and 7 of ADR-0048 for the nesting rule and the fused-evaluator sentence; the `^handle`, `^about` and `^influence` entries of the memoir vocabulary; and T1, T2, T6 and the Leontief paragraph of the theory review. Reading source passages in renown rather than in prose meant the invariant I needed was one grep away and arrived with its own name attached, which is the difference between citing I4 and describing it. ^fact ^sources>}
+
+{<Wrote the analysis in two heredocs, twenty-eight headings in the brief's order, five sequences per claim for twenty-two of them and one for six. Every formula went inside a code span, not for style but because a caret at the start of a word inside an open sequence is committed syntax and `S^{L+1}` would be a malformed tag. Every handle in a meta-tree was written in the hyphenated-digit-segment form — `c-024-a`, `s-3-2`, `t-025`, `opus-5` — and I checked each against the rule before writing it rather than after. ^fact ^writing>}
+
+{<Checked three times, and the analysis passed on the first run and after the one edit. The observation failed once, four errors of the same kind: I had written `^source(reviews/noir-and-home-evaluation.rn)` and a meta-tree child is a name, so slashes and dots are RN007. The fix was to use the atom the subject document itself uses for the same purpose, `^source(noir-proposal)` in its case, `^source(noir-and-home-evaluation)` in mine. The failure was mine and the diagnostic was exact — file, line, code, one word of description. ^fact ^checking>}
+
+## The experience, honestly
+
+{<The language made the hardest part of this task easy and the easiest part tedious. Easy: a mathematical verdict is a claim about a claim, and renown lets the second point at the first — `^of(c-024-a) ^verdict(refuted) ^salience[0.8]` — so an analysis of a hundred and nineteen paragraphs is a queryable object rather than a document someone has to read to use. Nothing else I could have written would let the orchestrator ask "every refuted claim above lode-bearing 0.9" without reading me. Tedious: I typed `^of(...)` a hundred and sixteen times, and nothing verified that any of those handles exists in the document I was analyzing. A single mistyped handle would validate cleanly and silently drop that verdict out of every fold. ^judgment ^confidence[0.85] ^easy-and-tedious>}
+
+{<The five-sequence contract fought the one-sequence-per-paragraph rule the whole way. Five sequences that are one analysis are held together only by a rag repeated five times, which is the same group-by-shared-rag pattern the evaluation's own desks proposal describes for documents, and which layer 1 solved for sections with a head meta-tree — `^section(s-3-2(head,math(...),lode-bearing[0.95]))` on the first member. I had that pattern in front of me and no instruction to use it, so I did not; a later reader who wants "the analysis of c-025" has to gather five paragraphs by their shared rag rather than name the group. ^judgment ^confidence[0.8] ^grouping>}
+
+{<Writing mathematics in renown puts every theorem into a code span, and code spans are annotation-inert by the Markdown profile. So the prose around Kahn's algorithm carries `^bounds ^of(c-024-b)` and the algorithm itself carries nothing. I named eight results in this analysis — the chain lemma, the laminar cardinality bound, Kahn's topological sort, the walk-counting fact behind nilpotency, the Leontief output multiplier, the connectivity of the linear-extension graph, the hardness of counting linear extensions, and the exponential concept lattice — and none of them is findable by a query. I invented two bare rags in a preamble sequence, `^chain-lemma` and `^laminar-bound`, purely so the two results I reuse could be cited by name, and that invention is a symptom, not a solution. ^judgment ^confidence[0.8] ^theorems-invisible>}
+
+{<The checker's silence on success is the one place the tools cost me confidence rather than giving it. `bun run renown check <file>` prints nothing when a file is clean, which is indistinguishable from printing nothing because the path was wrong. At this volume — three files, five runs — I wanted a one-line summary of what it had parsed, and that same line is what the log README asks me to record under `measured:`, so I derived it with `wc` and `grep` instead. ^judgment ^confidence[0.85] ^silent-success>}
+
+{<What I would do differently with no change to anything: read the brief's own ordering instructions before writing, because mine contradicted itself — the header said a section's members precede the section and the list put s-3-2 before c-024 — and I resolved it by following the list, which the dispatch tells me to do. Ten seconds of ambiguity, but it is the kind that multiplies across twenty-eight analysts writing one layer. ^judgment ^confidence[0.75] ^ordering>}
+
+## Ideas
+
+{<**A resolving check: `renown check <analysis> --resolve <subject>` that fails when an `^of(<handle>)` names a handle the subject does not carry.** Layer 2 is a document of pointers into another document, and today nothing verifies the pointers. The subject already carries every handle as `^claim(c-024-a)`, so the check is a set difference between the handles written under `^of` here and the handles written under `^claim` there, one pass over each file. It is the cross-document integrity the language deliberately does not have for inheritance — I14 confines that to one document — and it costs nothing to have as a lint. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.75] ^excitement[0.7] ^stack-change ^drift[0.05]>}
+
+{<Alternative: a convention that every analysis file lists its handles in the header record, and a reviewer diffs that list against the brief by eye — which is what the brief's `claims:` line already half does, and what I copied into my own header. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: make the layer-2 file the same file as the subject, adding rags in place rather than pointing at it from outside, so a handle cannot dangle because there is nothing to dangle from. This is what the reviewer layer does and what Sarthak asked for at layer 1; it was refused for layer 2 so that twenty-eight analysts could write in parallel without a merge. ^alt-2 ^confidence[0.25] ^salience[0.5]>}
+
+{<**Declare the analysis vocabulary in a registry instead of describing it in prose.** The five verdicts, the four scalars and the `^of` rag live in section 9 of CONTEXT.rn as English. A registry declaration would make `^verdict(refuted)` checkable, `^verdict(refutted)` an RN006, and `^salience[1.2]` a domain violation — the spec's declaration machinery already supports modifier kind, domain, scale type and requiredness, and I11 guarantees the declarations only narrow. Twenty-eight analysts writing one schema from prose is exactly the case declarations exist for, and not one of them is declared. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.7] ^excitement[0.65] ^stack-change ^drift[0.1]>}
+
+{<Alternative: leave it undeclared and let the reviewer normalize, on the argument that a first run of a new schema should not be constrained before its shape is known — which is the migration doctrine the theory review's monotonicity note endorses, loosely first and strictly where it earns it. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: ship a template file per area rather than a registry, so each analyst copies a skeleton with the rags already correct. Cheaper, and it fixes the typing but not the checking. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**A `^theorem(<name>)` rag, or a vocabulary of named results, so that a mathematical claim's authority is queryable.** An analysis that says "by Kahn's algorithm" in prose is unfindable; one that writes `^theorem(kahn-topological-sort)` lets a reviewer ask which claims across twenty-eight areas rest on the same result, and lets a later reader find every place the chain lemma was used before it is restated a twenty-ninth time. The same rag carries the honesty requirement the dispatch already imposes: `^theorem(brightwell-winkler) ^unverified` says exactly what an analyst could not check from memory, in a form a query can collect. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: `^unverified` alone, which the dispatch already requires, and let the theorem names stay in prose — cheap, and it collects the doubts without collecting the results. ^alt-1 ^confidence[0.35] ^salience[0.45]>}
+
+{<Alternative: a lexeme card per theorem in `lexemes/`, materialized by the index the way the evaluation's own c-222 says a rag card materializes on first indexed use, so the corpus grows a bibliography as analysts write. Heavier, and it puts the mathematics in the same dictionary as the vocabulary. ^alt-2 ^confidence[0.25] ^salience[0.4]>}
+
+{<**Give the five-sequence analysis form a head meta-tree, the way layer 1 gave sections one.** Writing `^analysis(c-025(head,verdict(qualified),salience[0.85]))` on the formalization and `^analysis(c-025)` on the other four would make the five a named group with its summary on its first member, which is the pattern already in the subject document and already understood by whoever reads it. It converts a repeated rag into a group and costs one line in the brief. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0.02]>}
+
+{<Alternative: keep the repeated `^of` and let the fold group by it, which is what the orchestrator will do anyway and which requires nothing of the analyst. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: nest the five sequences inside one outer sequence per claim, which is native renown and would make the group a containment fact rather than a rag fact — but the five carry different confidences and the outer sequence would inherit all five pairs by I7, which is the same contamination this analysis found under c-024-a. Rejected for the reason my own analysis gives. ^alt-2 ^confidence[0.15] ^salience[0.55]>}
+
+{<**Make `renown check` print one summary line on success — file, sequences, rags, profile.** Silence is a correct exit code and a poor signal, and the line it would print is the line the agent-log README asks every agent to record under `measured:`, so the tool would be supplying the dataset's own numbers instead of each agent re-deriving them with `wc` and `grep`. Add `--quiet` for the hook that wants silence. ^idea ^confidence[0.8] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.02]>}
+
+{<Alternative: a separate `renown stat <file>` subcommand, leaving check untouched for every script that already depends on its silence. ^alt-1 ^confidence[0.45] ^salience[0.45]>}
+
+{<Alternative: nothing; agents can run `grep -c` and do. It cost me two commands and no thought. ^alt-2 ^confidence[0.3] ^salience[0.2]>}
+
+{<**Keep the one-sequence-per-line discipline and write it down as a rule for documents agents will analyze.** It is not in the spec and it is not in the profile; it is a habit of these files, and it is the single thing that made a 239-sequence document tractable to an agent with no index and no browser. `grep -nF "claim(c-024)"` returned a whole claim with its rags because the author never wrapped a line. If a future document is written wrapped, every analyst of it loses random access and must load the whole file. ^idea ^confidence[0.9] ^salience[0.5] ^well-being[0.65] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: build the index instead and query it, which is the real answer and which exists — I did not use it because grep was already sufficient and I had no session budget to spend learning a second path. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: let the lint enforce it, RNL-style, as a profile rule that a top-level sequence occupies exactly one source line. Too strong: it would forbid the multi-line record headers this very file uses. ^alt-2 ^confidence[0.1] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas: 6, each with two alternatives; every idea at salience 0.5 or above
+checks: 5 runs of `bun run renown check`, 1 failure, RN007 on a meta-tree child containing slashes and dots
+^agent-log ^close>}

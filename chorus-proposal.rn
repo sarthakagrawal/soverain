@@ -1,0 +1,314 @@
+# Chorus (working name): a claims-and-readings layer for polyvocal knowledge
+
+## Status
+
+DRAFT — proposal, not ratified. Supersedes the ingestion and traversal
+mechanism in `maya-memore-proposal.rn` (entity mitosis, holographic edges,
+cosine-argmax collapse) while keeping that document's problem statement.
+Produced from a design review conducted 2026-08-28 against the renown
+specification, ADR-0027, ADR-0039, and the shipped `products/shore` and
+`packages/memore` implementations. No package exists yet; nothing here is
+staged or protected.
+
+## 1 — What survives from Māyā-RAG, and what does not
+
+{<The diagnosis is correct and worth keeping: retrieval systems that
+deduplicate entities and rank by centrality erase minority and contradicting
+claims in favor of consensus. Standard RAG cannot hold two sources that
+disagree without picking a winner. ^decision ^keep>}
+
+{<The mechanism is rejected on three independent grounds, not merely a
+preference. First, contradiction is not a distance — no single embedding
+carries both "these two claims are about the same thing" and "these two
+claims disagree," and the source RFC's own antonym mitigation (push opposing
+claims to orthogonal vectors) asks for the vector geometry that means
+*unrelated*, not *contradicting*. Second, entity mitosis is order-dependent —
+HDBSCAN over an accumulating vector set gives different splits depending on
+arrival order — which breaks this stack's byte-identical-replay law
+(ADR-0027 §4). Third, "truth amplitude" and a query-collapsed probability of
+truth are exactly what renown's §5.3 and G15 forbid: a pooled value
+presented as a probability of truth with the inputs discarded. ^decision
+^rejection ^evidence>}
+
+{<Independent corroboration: `products/shore` reached the same conclusion
+from its own requirements — "Split and merge are deliberately disabled...
+the one-successor Shore resolution record cannot represent them honestly."
+Two unrelated designs converging on "do not let the store take an epistemic
+stance by mutating structure" is stronger evidence than either alone.
+^evidence ^corroboration>}
+
+## 2 — Core data model
+
+Four structures. Three map directly onto existing primitives; the fourth —
+compatibility — is the one piece this stack does not yet have.
+
+### 2.1 Claim
+
+A claim is a renown sequence, content-addressed via `@soverain/version-core`,
+written once and never mutated. It carries provenance the way every renown
+occurrence does — as rags, not as separate metadata bolted on:
+
+```renown
+{<Arthur served Rome as a mercenary captain
+^claims(subject=arthur, predicate=served, object=rome)
+^source(doc_roman_records) ^span[14822,14901] ^at[2026-08-28]>}
+```
+
+```typescript
+import type { ContentId, VersionId } from "@soverain/version-core";
+
+export type ClaimId = VersionId;
+
+export interface ClaimInput {
+  readonly subject: string;      // an entity handle; Chorus never resolves identity itself
+  readonly text: string;         // one proposition
+  readonly source: string;       // a grant, a document id, a URL — caller-defined
+  readonly span?: { readonly start: number; readonly end: number };
+  readonly digest?: ContentId;   // exact-byte anchor, Shore-Soundings-compatible (§5)
+}
+```
+
+{<A claim never carries an identity resolution. "Arthur" here is an opaque
+subject handle, exactly as renown's atomic names are opaque (spec §4.5) —
+two claims naming the same handle are not thereby claimed to be about the
+same entity. Identity is a reading's job (§2.3), never a claim's. ^decision
+^boundary>}
+
+### 2.2 Compatibility
+
+{<The one genuinely new primitive. A relation between two claims, produced
+by a pinned spine (never a freehand LLM call) or an author, and stored with
+its own provenance — never collapsed into either claim. ^decision ^new>}
+
+```typescript
+export type CompatibilityRelation = "supports" | "contradicts" | "refines" | "unrelated";
+
+export interface CompatibilityInput {
+  readonly left: ClaimId;
+  readonly right: ClaimId;
+  readonly relation: CompatibilityRelation;
+  readonly model: string;                                    // pinned spine identity
+  readonly confidence?: readonly [numerator: string, denominator: string]; // rational, never a float
+}
+```
+
+{<"Supports" and "contradicts" are not weighted by source count — two
+sources repeating one upstream claim must not out-vote one independent
+source, and Chorus makes no attempt to detect independence automatically.
+That judgment stays with the reading. ^constraint ^hazard>}
+
+### 2.3 Reading
+
+{<A reading is a Writ desk: a named, versioned, sealed selection of claims
+plus an equivalence relation over subject handles. Two readings may disagree
+about identity — "Arthur-the-Celtic-resistance-leader" and
+"Arthur-the-Roman-client-king" can both exist as readings over the same claim
+set — and neither reading mutates a claim or another reading. Splitting a
+subject is authoring a second reading, not an operation on the graph.
+^decision ^replaces-mitosis>}
+
+```typescript
+import type { DeskId, RuleId } from "@soverain/version-core";
+
+export interface ReadingInput {
+  readonly name: string;
+  readonly claims: readonly ClaimId[];
+  readonly equivalences?: readonly (readonly ClaimId[])[]; // subject handles this reading treats as one
+}
+
+export interface Reading {
+  readonly deskId: DeskId;
+  readonly ruleId: RuleId;
+  readonly name: string;
+  readonly claims: readonly ClaimId[];
+}
+```
+
+### 2.4 Query protocol
+
+{<Output is Belnap–Dunn four-valued — true, false, both, or neither — never
+collapsed to a single winner. "Both" is the polyvocal answer this whole
+proposal exists to keep alive; a generation layer downstream of Chorus is
+contractually forbidden from resolving it to one side without citing both.
+^decision ^contract>}
+
+```typescript
+export interface ChorusQuery {
+  readonly about: string;
+  readonly readings?: readonly string[]; // omitted = enumerate every reading with a matching claim
+}
+
+export type Stance = "true" | "false" | "both" | "neither";
+
+export interface ChorusAnswer {
+  readonly claim: ClaimId;
+  readonly stance: Stance;
+  readonly supporting: readonly ClaimId[];
+  readonly contradicting: readonly ClaimId[];
+}
+```
+
+Retrieval by *aboutness* (dense similarity) is a caller-side interpretation
+over claim text, exactly as renown's §8.2 describes — an embedding is a
+cached interpretation homomorphism, never part of a claim's stored identity.
+
+## 3 — Package placement (proposed, not decided)
+
+{<Proposed as `packages/chorus-core` (working name — see §8), depending on
+`@soverain/version-core` and `@soverain/writ-core` and using renown-core for
+sequence structure. Nothing in `memore` or `shore` needs to depend on it for
+Chorus to exist; the composition in §7 is at the workflow level, through Writ
+desks and renown rags, not through import edges. Whether Chorus's dependency
+direction is compatible with the m5 "spectacles" contract's constraints on
+what may import `writ-core` is unchecked here and listed as an open question
+(§8) rather than asserted. ^decision ^proposed ^unverified>}
+
+## 4 — Capability comparison
+
+| | **Shore** | **Memore** | **Chorus (proposed)** |
+|---|---|---|---|
+| Unit of record | a claim about one **named, consenting person**, from a granted Writ corpus | a memory of the **agent's own** act — thought, decision, or result | a claim about **any subject**, from any source, no consent required |
+| Who resolves it | the subject themself, in Hearing | nobody — it is a fact about what happened | nobody — claims are never resolved, only related |
+| Mutability | append-only; corrections are successor proposition versions of the *same* reading | append-only memory record | append-only claims **and** append-only readings; neither supersedes the other |
+| Contradiction | not modeled between external claims — only calibration of the subject's claims against evidence | not modeled — a memory is a fact, not a proposition with an opposite | first-class: a typed relation between two claims, with its own provenance |
+| Plurality of interpretation | one sealed reading per resolution round | none — one agent, one record | many simultaneous readings over the same claims, none authoritative |
+| Ranking | deterministic support score → bounded agreement bet, calibrated by Tide Table | goodwill/relevance via influence-edge decay (ADR-0027) | none — retrieval relevance only; stance is never ranked to a winner |
+| Substrate | Writ desk + renown sequences + version-core IDs | Writ desk + renown-shaped record (JSON today, per W3) | Writ desk + renown sequences + version-core IDs |
+| Consumes | a Writ grant, exact-span evidence (Soundings) | the audit loop's own record | any granted or ingested claim source, optionally including Shore grants |
+
+## 5 — Duplicative: real overlap needing a boundary decision
+
+{<Four overlaps, each named so it can be resolved before anything is built,
+not discovered mid-implementation. ^decision ^risk>}
+
+1. **Exact-span evidence.** Shore's Soundings (byte spans, digest-checked
+   excerpts, re-read idempotent) is precisely the claim-provenance primitive
+   §2.1 needs. Building it twice would put two divergent implementations of
+   "an exact, checked quote" in one stack. Resolution direction: factor
+   Soundings out of `products/shore` into a shared package both import, or
+   have Chorus's claim ingestion call Shore's existing exported surface if
+   one exists — not decided here.
+2. **Pinned-spine scoring.** Shore's Sealed Reading (deterministic score →
+   bounded bet, independently recomputed by a pinned Sprint spine before
+   publication) and Chorus's compatibility judgment (§2.2) are the same
+   shape: evidence in, a pinned spine out, a sealed, reproducible score. Two
+   independent "trust a spine's number" ceremonies is duplication of
+   process, even where the target differs.
+3. **Trust decay over time.** Memore's goodwill/influence decay and Shore's
+   Tide Table calibration both answer "how much should this still be
+   believed," on separate math, for different targets (memories vs.
+   person-claims). Worth a named boundary even though they need not merge.
+4. **The word "reading."** Shore already owns "Sealed Reading" as a
+   resolver-scoped view over one person's claims. §2.3 proposes "reading"
+   for a plural, simultaneous interpretation over any claim set. Same word,
+   two different arities (one-per-round vs. many-simultaneous). This needs a
+   rename or an explicit statement that a Shore reading is a special case of
+   a Chorus reading (single subject, single resolver, supersession instead
+   of coexistence) before both ship.
+
+## 6 — Additive: genuinely new capability
+
+1. **A compatibility relation between two claims from different sources,
+   where neither claim's subject is a consenting resolver.** Shore requires
+   a subject who can Hear and correct; Memore has no second claim to relate
+   to. Chorus is the only one of the three that can represent "source X and
+   source Y disagree about Z" when Z is an institution, an event, or a
+   person who was never granted a corpus.
+2. **Multi-source, multi-subject corpora.** Shore's grant is one person's
+   Writ history; Memore's record is one agent. Chorus claims can be sourced
+   from many grants and many ingested documents at once, about many
+   subjects, with no single consenting owner.
+3. **Coexisting, non-superseding interpretations.** Shore's corrections are
+   successor versions of one line — the new reading replaces the old one for
+   that person. Chorus's readings are deliberately plural: two readings can
+   disagree forever, by design, because "Arthur-the-resistance-leader" is
+   not a correction of "Arthur-the-client-king."
+4. **Retrieval diversified across readings**, so a neutral query does not
+   collapse toward the best-supported facet by construction (the failure the
+   source RFC's own cosine-argmax router guarantees). Nothing in Shore or
+   Memore does retrieval at all — Shore reads one sealed corpus, Memore
+   compiles one agent's memoir.
+
+## 7 — Workflows
+
+### 7.1 Research over a contested topic — Chorus and Memore, cleanly separated
+
+An agent researching a legal precedent queries Chorus for claims about the
+case, gets back a `both`-stance answer across two readings (the plaintiff's
+filings and the appellate commentary disagree on what the precedent
+controls), cites both in its output, and — separately — writes what it
+learned about *its own research process* into its `memore` record:
+
+```renown
+{<^memory(thought) ^at[2026-08-28T14:02Z] ^author(ResearchAgent)
+checking both readings before citing a precedent caught a case where the
+appellate commentary reversed the filing's framing
+	{<^narrative when a precedent claim looks settled, check for a second
+	reading before citing it as uncontested>}
+>}
+```
+
+{<Chorus never stores the agent's thought; Memore never stores the case
+claims. The boundary is not enforced by permissions — it falls out of what
+each primitive's unit of record is. ^decision ^boundary>}
+
+### 7.2 Shared provenance — Shore Soundings feeding a Chorus claim
+
+A journalist has a Shore grant over one named source's Writ corpus (their
+own prior statements) and an ingested batch of public documents with no
+consenting subject. The named source's statement and a document's claim
+about the same event both become Chorus claims, carrying their original
+provenance forward:
+
+```renown
+{<the named source stated they were not present ^claims(subject=named_source)
+^source(shore:grant_9f2/hearing) ^span[…]>}
+{<a contemporaneous document places them at the location
+^claims(subject=named_source) ^source(doc:incident_report) ^span[…]>}
+```
+
+A compatibility pass marks these `contradicts`. The named source can still
+Hear and correct their own claim through Shore — that channel is unaffected
+— but the contradiction itself, and the document's claim, live in Chorus,
+because the document has no Shore subject to resolve it.
+
+### 7.3 A reading choice becomes a memory
+
+An agent repeatedly favors one Chorus reading over another when answering a
+recurring question. Recording that choice as a decision with a declared
+influence, and later its outcome, lets Memore's existing goodwill machinery
+— unmodified — rank *which reading paid off*, the same way it ranks any
+other narrative:
+
+```renown
+{<^memory(decision) ^at[…] ^author(ResearchAgent)
+cited the appellate-commentary reading over the filing reading
+^influence(appellate_reading_preferred, primary)>}
+```
+
+{<Chorus supplies no ranking of its own readings; this is the one place
+Memore's relevance and a Chorus reading meet, and it is composition, not a
+new mechanism on either side. ^decision ^composition>}
+
+## 8 — Open questions
+
+{<Founder-level, not engineering — filed here rather than decided, matching
+the W6 precedent (public names are not an agent's call to make). ^constraint
+^owner>}
+
+- **Working name.** "Chorus" is used throughout this document and is not
+  proposed as final — it collides with nothing found in this repository, but
+  naming a new primitive is the same class of decision W6 left open for
+  `writ` and `memore`.
+- **The "reading" name collision with Shore** (§5.4) — rename one, or make
+  Shore's Sealed Reading an explicit special case of a Chorus reading.
+- **Whether Soundings and the pinned-spine-scoring ceremony get factored out
+  of `products/shore` into a shared package**, or Chorus depends on Shore
+  directly, or Chorus reimplements them and the duplication is accepted
+  (§5.1–5.2).
+- **Package placement and dependency legality against the m5 spectacles
+  contract** (§3) — unverified here.
+- **Whether this proposal should become a W-series design question** (a
+  `wN-*.rn` file under the existing protocol) for a founder ruling on
+  build-or-not, given the pattern set by W3/W6. Not filed by this document;
+  say the word and it will be.

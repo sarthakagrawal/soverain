@@ -1,0 +1,265 @@
+#!renown/1.1
+# Renown agent-authoring guides — synthesis, comparison, and retrieval debt
+
+{<record: report
+schema: soverain/renown-authoring-guides@1
+id: renown-authoring-guides-20260903
+observed-at: 2026-09-03
+scope: canonical Soverain2 checkout, three agent-experience logs, governing Renown specifications, active authoring and retrieval policy, dogfood measurements, optimal-set ledgers, and located retrieval-debt records
+authority: analytical synthesis only; governing specifications, accepted decisions, and repository policy retain their own authority
+outputs: three reviewed Renown-native guide editions capped at 50, 500, and 5000 words
+^report ^renown-authoring-guide ^evidence-base>}
+
+## 1. Outcome
+
+{<Use the three guides as a layer, not as competitors: keep the 50-word preflight visible, use the 500-word edition as the normal standalone instruction, and retrieve the long reference only for complex corpus design, auditing, or a failure the default guide does not resolve. The 500-word edition is the principal guide. ^recommendation ^guide-delivery ^model-strength>}
+
+{<All three editions share one operational core: design retrieval before prose; bound claim-sized sequences; annotate sparsely with a claim-kind rag and exact subject rags; reuse the corpus vocabulary; place modifiers according to what they qualify; run Renown and literal search together; record the debt when structure loses; and validate incrementally. They differ primarily in operational completeness and cognitive load. ^finding ^guide-core ^comparison>}
+
+{<The suitability assignments are informed design judgments, not experimental results. The three editions were synthesized by the same model from the same evidence corpus, and no controlled trial assigned models of different strengths to the variants. The Renown 1.0 specification itself warns that model size is not evidence and calls for held-out evaluation of syntax, semantics, query generation, and valid-but-wrong rates. ^assumption ^epistemic-boundary ^model-strength>}
+
+## 2. Evidence base and authority
+
+### 2.1 Canonical inventory
+
+{<The inventory uses the canonical checkout's tracked paths as its stable base. It excludes `.claude/worktrees/**`, attached `.worktrees/**` replicas, `node_modules/**`, Rust `target/**` trees, generated viewers, and other build products from corpus claims. Two deliberately consulted local sources sit outside that stable base: the ignored retrieval telemetry and the pre-existing untracked state-to-target plan. Both are labeled mutable and non-authoritative below. ^method ^inventory ^canonical-corpus>}
+
+{<The governing language authority is `specs/normative/renown-authority.json`: the frozen Renown 1.0 specification and type companion, the Renown 1.1 specification and type overlay, ADR-0004, ADR-0021, and the listed interface contracts. The root README is a useful public explanation but does not override those documents. This report is not a language authority. ^evidence ^authority ^renown-spec>}
+
+{<Renown 1.0 supplies the load-bearing semantics used here: a sequence is a laminar prose span; every rag occurrence has one target; level-zero rags written on nested text inherit upward as name-and-modifier pairs; meta-rags remain attached to one rag occurrence and are visible through inspection rather than text-scope search; names are opaque atoms; modifiers are finite numeric denotations; declarations narrow acceptance and license operations; and duplicates retain order, identity, and provenance. ^evidence ^renown-semantics ^inheritance ^meta-rags>}
+
+{<Renown 1.1 changes name grammar and family retrieval without weakening exact identity. A document opts in only with `#!renown/1.1` at byte zero. ASCII case becomes legal, exact names remain case-sensitive atoms, and `base_ascii_v1` supplies a separate family projection. Family lookup never creates inheritance, rewrites authored names, resolves senses, or substitutes for exact queries. ^evidence ^renown-1-1 ^family-query ^exact-identity>}
+
+### 2.2 Authoring and retrieval policy
+
+{<ADR-0030 and the repository policy require developer-facing prose to be authored as Renown, with code remaining code and Renown living in source comments. The starter claim vocabulary is `decision`, `rationale`, `constraint`, `assumption`, `risk`, `evidence`, `reversal`, `owner`, `blocked-by`, and `supersedes`; code comments add `invariant`, `why`, `hazard`, and `contract`. The binding rule is sparse annotation: mark what later work can mistake or depend on, not every sentence. ^evidence ^authoring-policy ^vocabulary>}
+
+{<ADR-0035 establishes `.rn` as the default extension for developer prose while preserving governance, frozen normative material, authority-named documents, fixture corpora, ecosystem-mandated README files, and the four end-user documents in Markdown. Source files retain their programming-language extensions. ^evidence ^ecosystem-boundary ^file-extension>}
+
+{<ADR-0031 establishes Renown-first discovery and same-pass debt recording, but its anticipated retirement of fallbacks is no longer active. The later 2026-08-28 retrieval-policy decision explicitly reverses that framing: Renown and grep run together permanently, and structure-alone trends are observations rather than demotion triggers. ^decision ^retrieval-policy ^reversal ^dual-search>}
+
+{<The rag-system doctrine adds a separate lifecycle rule. Machine-adopted rags are immediate but carry provenance as meta-rags: AI authorship, model, effort, provisional status, and policy pointer. Because meta-rags do not enter text-scope retrieval, provenance can remain inspectable without polluting the first-order retrieval surface. Every analysis is supposed to preserve returned and optimal sets before promotion or retirement is inferred. ^evidence ^rag-law ^provenance ^optimal-set>}
+
+### 2.3 Agent-experience dataset
+
+{<The dataset definition in `renown-agent-logs/README.rn` says the logs describe author experience rather than product output, are written during the session they describe, are append-only, and distinguish facts from judgments. All three dated reports were read: the Fable evaluation, the Opus-to-Sonnet fleet orchestration, and the Sonnet composite synthesis. ^evidence ^agent-logs ^dataset>}
+
+{<The Fable log's strongest practices are skeleton-first authoring, querying inputs before linear reading, exact vocabulary reuse, one quoted sentence per attested sequence, AST-based structural checks, and explicit fact-versus-judgment rags. Its clearest anti-pattern is sequence-per-sentence dictation: segmentation at punctuation added little signal when almost no rags were written. ^finding ^agent-experience ^authoring-practice>}
+
+{<The orchestration log reports that `decision`, `constraint`, and `evidence` made cold review and later correction tractable, while forcing claim classification earlier increased authoring cost. It also records two deployment venues where Renown could not run and fallback search was used. Those failures measure tool availability and workflow friction, not retrieval relevance, recall, or precision. ^finding ^agent-experience ^deployment-unavailability ^not-retrieval-quality>}
+
+{<The composite-synthesis log shows two recurring valid-looking mistakes that deterministic checking caught: a bare numeric meta argument such as `^convergent(5)`, and a sequence closed after a marker while its intended prose remained outside. Its practical recommendation is to check after each major section instead of deferring all syntax feedback to the end. ^finding ^agent-experience ^failure-mode ^incremental-validation>}
+
+### 2.4 Measurements, kept distinct
+
+{<The tracked five-query report `fleet/reports/dogfood/retrieval.json` records five attributed paired searches: structured search added at least one path on 5/5, grep added at least one on 4/5, exact agreement was 0/5, median path-set Jaccard overlap was 0.063, mean structured latency was 8.004 milliseconds, and mean grep latency was 167.434 milliseconds. The paired sample demonstrates complementarity. It has no relevance judgments or expected result sets, so it cannot establish comparative precision, recall, or superiority. ^measurement ^dual-search-sample ^complementarity ^not-precision>}
+
+{<The ignored source ledger `fleet/.local/retrieval-telemetry.jsonl` contains the five lines from which those values re-derive. It is mutable, local, and non-authoritative; one grep lane includes Rust build outputs and takes 821.549 milliseconds, which dominates the reported grep mean. The tracked report is a historical dogfood snapshot, not a general latency benchmark. ^evidence ^mutable-telemetry ^non-authoritative ^latency-caveat>}
+
+{<The independent expected-span benchmark uses eleven fixed queries from `packages/renown-recall/sprint/queries.json`. The tracked `rags.json` verdict is 0.182, meaning structure alone answered 2/11; six were `not-structure-alone`, and three were `expected-spans-absent`. Unlike the five-query sample, this benchmark has adjudicated expected spans. It measures the configured structure-alone criterion, not general semantic-search quality. ^measurement ^expected-span-benchmark ^structure-alone>}
+
+{<The two tracked history lines repeat the same 2/11 value across two corpus digests. The tracked optimal-set ledgers contain 60 repository records across ten unique query strings and six corpus digests plus six plan-corpus records for one query across three digests. All 66 have `optimal: null` and `judge: null`. They prove that returned sets and the absence of a judge were recorded; they provide no precision or recall estimate. ^measurement ^optimal-set-ledger ^unjudged>}
+
+{<The adoption snapshot re-derives to 194 of 341 tracked `.rn` files containing at least one literal sequence opener and 62 of 357 non-test source files containing a Renown sequence in comments. The document scanner explicitly counts literal openers rather than grammar-validated sequences. The numbers describe the 2026-08-28 snapshot and should not be treated as current coverage without rerunning the scanner. ^measurement ^renown-adoption ^snapshot>}
+
+{<The pre-existing untracked `plans/PLAN_soverain2-state-to-target_20260902.rn` was read only as mutable, non-authoritative evidence. Its status, branch, test, and retrieval measurements were not promoted into this report. Its seven retrieval-debt records are inventoried because the task requires every located debt, but their plan authority and snapshot claims remain exactly as weak as their untracked state. ^evidence ^mutable-plan ^non-authoritative>}
+
+## 3. Comparative assessment
+
+{<The 50-word edition is an always-visible preflight mnemonic. It is best for agents that already understand Renown or as a checklist attached to a larger instruction. It omits enough syntax, inheritance, registry, provenance, and failure handling that it is insufficient as the only instruction for a weak novice model. ^assessment ^guide-50 ^model-strength>}
+
+{<The 500-word edition is the default standalone guide. For weaker-to-mid-strength models, pair it with a fixed record template and a small allowlist of claim-kind rags so vocabulary selection does not consume the whole task. It is also compact enough for routine frontier-model work. ^recommendation ^guide-500 ^model-strength ^principal-guide>}
+
+{<The long edition is a reference for frontier models, auditors, and complex corpus design. Its extra value is not permission to annotate more text; it makes inheritance, meta-rag invisibility, typed modifiers, provenance, registry behavior, retrieval measurement, failure classes, and ecosystem boundaries explicit. Its cost is attention: presenting all of it on every small task can crowd out the task itself. ^assessment ^guide-5000 ^model-strength ^cognitive-load>}
+
+{<A delivery system should therefore expose the preflight continuously, inject the default guide for ordinary authoring, and retrieve only the relevant long-form section when an error, audit, corpus migration, typed dimension, machine adoption, or retrieval evaluation calls for it. ^recommendation ^layered-delivery ^guide-delivery>}
+
+## 4. Guide editions
+
+### Edition A — at most 50 words
+
+{<Search with Renown and ripgrep together. Wrap each load-bearing claim; add one claim-kind rag and exact subject rags. Reuse the registry. Put text qualities at level zero and rag qualities in parentheses. Record fallback debt. Run `bun run renown check FILE` after each section. ^guide-50 ^preflight>}
+
+### Edition B — at most 500 words
+
+{<Before writing, ask what a later agent must retrieve. Search the named corpus with Renown and ripgrep together, read the governing hits, and choose a small vocabulary from existing exact spellings. Start a new developer-prose file with `#!renown/1.1` at byte zero. Keep source files in their programming language and put Renown only in comments. ^guide-default(audience-agent,edition-500) ^retrieval-first ^preflight>}
+
+{<Wrap a claim-sized span in `{<` and `>}` only when it binds later work: a decision, constraint, assumption, risk, hazard, sourced measurement, reversal, owner, or blocker. Add a claim-kind rag plus subject rags that answer likely queries. Do not wrap every sentence, and do not use a sequence merely as punctuation. ^guide-default ^sequence-design ^sparse-annotation>}
+
+{<Treat names as exact opaque atoms. Reuse registry spellings and case; coin a new rag only when the concept is genuinely new. A level-zero rag describes text and inherits upward from nested sequences. A parenthesized meta-rag describes one rag occurrence, never inherits, and is found through inspection. Put confidence or provenance where its target belongs. ^guide-default ^rag-design ^inheritance ^meta-rags>}
+
+{<A rag has at most one numeric modifier: a finite scalar, interval, or set. Do not put words in brackets or use positional tuples. Distinct qualities get distinct names. A declaration may narrow the domain and licensed operations; it does not make a judgment true, turn a scalar into a vector, or pool duplicates. ^guide-default ^modifiers ^declarations>}
+
+{<Write a skeleton first when a record has required fields or repeated alternatives. After each major section, run the repository-local checker; inspect the AST when counts, nesting, or targets matter. Query the finished file for its principal claim, evidence, and blockers. If structural search is empty, stale, unavailable, or less useful than the parallel fallback, record the question, structured attempt, failure, missing rags, fallback result, and spans needing annotation in the same pass. ^guide-default ^workflow ^search-debt>}
+
+{<Keep authority straight. Specifications and accepted decisions outrank reports; generated registries and measurements describe a snapshot; ignored telemetry and untracked plans are mutable evidence. Validate quotations against their sources. Never infer retrieval quality from a missing executable. ^guide-default ^authority ^evidence-discipline>}
+
+{<Command templates below use the current repository-local entry point; replace uppercase placeholders. Their concrete forms are executed in this report's verification record. ^guide-default ^cli-contract>}
+
+```bash
+bun run renown check FILE
+bun run renown ast --json FILE
+bun run renown index CORPUS --db /tmp/renown-guide.sqlite --json
+bun run renown query --written '^decision' --root CORPUS --db /tmp/renown-guide.sqlite
+bun run renown query --scope '^decision' --root CORPUS --db /tmp/renown-guide.sqlite
+bun run renown query --inspect OCCURRENCE_ID --root CORPUS --db /tmp/renown-guide.sqlite
+```
+
+### Edition C — at most 5000 words
+
+{<Renown authoring begins with a retrieval contract: decide what a later reader should be able to ask and which span should answer. Search the explicitly named corpus using the best available structural query and a literal or code-aware search in parallel. Read authority before examples. Select existing exact rags before inventing new ones, and write down any question the structure could not answer. This makes authoring a repair to future retrieval rather than decorative tagging. ^guide-reference ^retrieval-first ^authoring-purpose>}
+
+#### Authority and host boundary
+
+{<In Soverain2, `specs/normative/renown-authority.json` names the governing specifications and contracts. Accepted ADRs and later decision reversals govern repository practice. A report, generated registry, local ledger, draft, or user guide may supply evidence or instruction but cannot silently override those authorities. When sources conflict, record the conflict and follow the higher or later authority. ^guide-reference ^authority>}
+
+{<Use `#!renown/1.1` as the exact first bytes of a new Renown document. A BOM, leading blank, whitespace, suffix, or later occurrence does not select 1.1. Headerless documents remain 1.0. The directive is control syntax and compiles away while its line boundary remains. ^guide-reference ^renown-1-1 ^directive>}
+
+{<A host profile decides where Renown syntax is live before Renown parses anything. In `.rn` and Markdown, prose is live and inline or fenced code is exempt. In supported source profiles, comments and selected docstrings are prose while program tokens are opaque. Do not point the Markdown language server directly at `.ts` or `.py`; source comments are scanned through code profiles. Opaque-byte preservation is not a theorem that comments or docstrings cannot affect a program. ^guide-reference ^host-profile ^ecosystem-boundary>}
+
+{<Developer-facing decisions, plans, contracts, analyses, handoffs, and code comments are Renown. Product UI text and end-user guides are outside the authoring mandate. New developer prose normally uses `.rn`; governance, frozen normative documents, authority-named paths, frozen fixtures, ecosystem-required README files, and named end-user documents keep the extensions their own contracts require. Protected-path policy still applies: Renown syntax grants no authority to edit a protected file. ^guide-reference ^authoring-policy ^protected-boundary>}
+
+#### Sequence design
+
+{<A sequence is the smallest contiguous prose span that owns a claim. Use one when later work can bind to, challenge, reverse, measure, or assign that claim. Typical earners are decisions, constraints, assumptions that could be mistaken for fact, hazards, sourced evidence, reversals, ownership, and blockers. Ordinary connective prose can remain unwrapped. If every sentence is a sequence, span boundaries merely repeat punctuation and retrieval signal collapses. ^guide-reference ^sequence-design ^sparse-annotation>}
+
+{<Sequences may be nested or disjoint but never partially overlap. Nest only when an inner claim is genuinely part of a larger claim and its rags should also put the containing claim in scope. A level-zero rag written on the child contributes its name and modifier to every containing text sequence. It does not overwrite the parent's same-named rag, and duplicate occurrences retain identity and provenance. This upward flow is why careless nesting changes retrieval non-locally. ^guide-reference ^inheritance ^hazard>}
+
+{<Place the rag anywhere inside the sequence for readability; placement does not change semantics. A word-initial caret inside an active sequence commits to rag syntax, so escape literal caret prose. Delimiters are also strict. Let the checker diagnose malformed tokens, stray closes, and unclosed sequences instead of asking a model to guess a repair. ^guide-reference ^syntax ^strictness>}
+
+#### Rag vocabulary and structure
+
+{<Give each binding claim at least one claim-kind rag and enough subject rags to answer its likely retrieval questions. Prefer the repository vocabulary exactly: `decision`, `rationale`, `constraint`, `assumption`, `risk`, `evidence`, `reversal`, `owner`, `blocked-by`, and `supersedes`; in code comments, `invariant`, `why`, `hazard`, and `contract`. Add domain rags such as a component, behavior, or policy name. Do not tag every available category. ^guide-reference ^rag-design ^vocabulary>}
+
+{<A rag name is an opaque atom. Hyphens and underscores improve spelling but do not imply edges or decomposition. `buyers_regret`, `buyers-regret`, and `buyer(regret)` are three different structures. Renown 1.1 permits ASCII case, but exact identity remains case-sensitive. Family lookup under `base_ascii_v1` is an explicit projection, not equality, and retains the exact spelling and provenance of each result. Reuse exact spelling unless a distinct form is intentional. ^guide-reference ^exact-identity ^family-query>}
+
+{<Parentheses create meta-rags that describe one rag occurrence. In `^evidence(source-test,provisional)`, the two children qualify that evidence occurrence. They do not become rags on the text, do not inherit upward, and do not appear in written or scope search for `source-test` or `provisional`. Use inspection to retrieve them. This sort boundary is ideal for provenance, confidence about one judgment, and a policy pointer; it is wrong when the quality should make the text itself searchable. ^guide-reference ^meta-rags ^meta-invisibility ^provenance>}
+
+{<Choose sibling versus meta placement by asking what is being qualified. If confidence describes the whole textual claim, write it at level zero. If it describes one `risk` occurrence, make it a child of that occurrence. Multiple named qualities stay named; do not hide them in positional tuples. Valid syntax can still express the wrong tree, so inspect any dense or consequential tag tree. ^guide-reference ^modifier-placement ^valid-but-wrong>}
+
+#### Modifiers and declarations
+
+{<Each rag occurrence has zero or one numeric modifier. The admitted forms are a finite scalar, an interval with explicit endpoint openness, or a finite set; a bare unsigned integer is scalar sugar. Brackets never hold words. A digit run glued to a final letter run is a modifier, so use a separator when a digit is part of the name and brackets when a digit-ending name also needs a modifier. This avoids the logged `opus5` class of accidental scalar. ^guide-reference ^modifiers ^digit-suffix>}
+
+{<Modifiers denote syntax-level values, not epistemic truth. A registry declaration may narrow a rag to a domain, declare a scale, require a modifier, and license selected comparisons or reductions. It never rescales old values, repairs a domain violation, proves calibration, turns a probability interval into a distribution, makes a scalar a vector coefficient, or supplies implicit pooling. Repeated and inherited values remain a provenance-bearing multiset; a declared reduction is a removable derived view. ^guide-reference ^declarations ^epistemic-boundary>}
+
+{<Keep confidence, salience, likelihood, evidence, intensity, dates, and identifiers in distinct declared dimensions when their operations differ. Bounds alone do not determine scale. An ordinal supports ordering but not meaningful differences; a probability supports thresholds and calibration checks but not naive addition; additive evidence requires an explicitly modeled log-odds contribution. When the registry is silent, the modifier is an anonymous real-valued denotation with no licensed domain-specific arithmetic. ^guide-reference ^typed-modifier ^scale-discipline>}
+
+#### Registry, family, and provenance
+
+{<The registry has a generated symbol inventory and an authored declaration layer. Unknown but well-formed names are new symbols rather than compile errors. The generated half records names, occurrences, modifiers, source sites, and profiles; declarations narrow acceptance. Repository and user layers combine conjunctively rather than by permissive precedence. Aliases, conceptual mappings, and family senses are metadata for callers and never rewrite the AST, exact identity, inheritance, or compiled prose. ^guide-reference ^registry-semantics ^open-vocabulary>}
+
+{<In 1.1, a virtual case family needs no file. A physical family card is justified only by multiple exact forms, a sense, or a definition. Senses coexist and definitions append revisions; bindings begin unresolved, may become provisional with retained alternatives and evidence, and become resolved only through an explicit later act. Parsing, checking, compilation, exact retrieval, and family retrieval never wait for a resolver. ^guide-reference ^family-card ^sense-resolution>}
+
+{<When a machine adopts a rag, attach provenance as meta-rags rather than first-order subject rags: AI authorship, model, effort, provisional status, and the policy that licensed adoption. This preserves inspectable origin without making every containing text sequence answer searches for `provisional` or a model name. Promotion or retirement is an authored change supported by judged optimal-set evidence, not by age or frequency alone. ^guide-reference ^machine-adoption ^provenance-rag ^optimal-set>}
+
+#### Query and search discipline
+
+{<Use written search to ask where a level-zero rag was actually typed. Use scope search to ask which maximal disjoint text spans contain or inherit it. Use inspection with an occurrence identifier returned by another query to ask what meta-tree qualifies that occurrence. Exact matching is the default; overlap compares numeric denotations when that is the intended question; family lookup aggregates case forms while preserving exact identity. A missing meta-rag in scope search is expected behavior, not an indexing bug. ^guide-reference ^query-semantics ^written-query ^scope-query ^inspection>}
+
+{<Run structural and literal search together permanently. They match different evidence: rags retrieve authored concepts and their containment, while ripgrep finds literal strings, identifiers, unannotated prose, JSON fields, and code relations. Never interpret low overlap as poor precision without relevance judgments, or tool unavailability as retrieval failure. Keep corpus roots explicit, isolate generated indexes when mutation matters, and exclude worktree replicas and build outputs from canonical evidence. ^guide-reference ^dual-search ^measurement-discipline>}
+
+{<If the fallback is more useful, create a same-pass debt record containing the question, exact structured command or selector, returned result or failure, reason structure lost, fallback method and result, missing rags, and authoritative spans that should carry them. Distinguish an unavailable executable, stale index, absent annotation, unsupported conceptual recall, intentionally opaque source, and malformed fixture: they require different repairs. Do not claim the debt is paid merely because the answer was found. ^guide-reference ^search-debt ^failure-taxonomy>}
+
+{<Retrieval evaluation needs an expected or optimal set. A dual-search sample without relevance judgments measures overlap and complementarity only. A structure-alone sprint measures its pinned criterion against expected spans. An optimal-set ledger with null judges records absence of adjudication, not precision. Keep query, corpus digest, returned set, optimal set, provisional status, judge, and derivation together before comparing models, adoption policies, or trends. ^guide-reference ^retrieval-measurement ^optimal-set>}
+
+#### Authoring and validation loop
+
+{<Start with a skeleton: record header, required fields, section headings, repeated alternatives, and the small rag allowlist. Fill evidence only after running or reading the source that supports it. Keep facts, judgments, decisions, and assumptions visibly distinct. When quoting, keep one independently attestable quoted span per sequence and validate it against the source. A citation written before its verification is still an assertion. ^guide-reference ^workflow ^skeleton-first ^evidence-discipline>}
+
+{<Run `check` after each major section, not only at the end. Use the AST when targets, nesting, occurrence counts, undeclared names, or meta-tree placement matter. Query the finished artifact for its principal decision, evidence, risks, blockers, and handoff. Use an isolated temporary corpus and explicit database when verifying retrieval so indexing cannot materialize lexemes or state in the canonical checkout. ^guide-reference ^incremental-validation ^ast-inspection>}
+
+{<Treat checker failures by class. RN001 and RN002 are sequence-boundary errors; RN003 and RN007 implicate tag tokens or meta trees; RN004 and RN005 implicate modifier spelling or empty denotation; RN006 means a declaration rejected otherwise parseable syntax; RN1xx errors mean the host profile could not safely partition the file. After a bounded repair, rerun the same check and the semantic query that motivated the annotation. Passing syntax is necessary, never sufficient, because the checker cannot decide whether the selected claim, rag, tree, source, or confidence is true. ^guide-reference ^failure-taxonomy ^checker>}
+
+{<The current repository-local command templates are below. Replace uppercase placeholders. The unified `bun run renown` router currently has no `recall` verb; the standalone package seam requires the duplicated leading `recall` shown here. These templates were exercised with concrete temporary paths during this report's verification. ^guide-reference ^cli-contract ^verified-command>}
+
+```bash
+bun run renown check FILE
+bun run renown ast --json FILE
+bun run renown index CORPUS --db /tmp/renown-guide.sqlite --json
+bun run renown query --written '^decision' --root CORPUS --db /tmp/renown-guide.sqlite
+bun run renown query --scope '^decision' --root CORPUS --db /tmp/renown-guide.sqlite
+bun run renown query --inspect OCCURRENCE_ID --root CORPUS --db /tmp/renown-guide.sqlite
+bun run renown query --family Decision --root CORPUS --db /tmp/renown-guide.sqlite
+bun run recall -- recall --corpus CORPUS --db /tmp/renown-recall.sqlite 'question words'
+```
+
+{<Close with an authority and cleanliness check: state which evidence is normative, tracked snapshot, generated, ignored, or untracked; confirm the task-owned paths; verify that protected paths and unrelated work did not change; and preserve failed or unavailable legs as explicit gaps. A clean handoff says what is proven, what is judgment, and what remains debt. ^guide-reference ^handoff ^preservation>}
+
+## 5. Located search and retrieval debt
+
+{<The locating pass searched the canonical checkout for explicit `search-debt` or `retrieval-debt` records and for embedded search-debt claims. The stable inventory is eleven tracked standalone debts across four dedicated files, one tracked DarkSight record, two tracked SVRN proposal debts, and one embedded decision-ledger debt. The mutable untracked plan adds seven more records. The two same-pass records below are new synthesis debt. ^evidence ^search-debt-inventory ^coverage>}
+
+### 5.1 Tracked dedicated records
+
+{<Debt group SD01–SD08 — `writ-redesign-search-debt.rn` contains eight records. They ask for redesign and protected surfaces; contracts, schemas, exports, tests, and browser gates; canonical history and migration order; exact candidate and revision paths; seam and dependency audits; Git merge lineage; stock-Node and no-Git acceptance; and single-antecedent invariants. Across them, written queries were empty or stale, conceptual recall was absent, source profiles did not expose implementation relations, and JSON or untracked inputs were outside structural reach. Ripgrep and exact reads found the answers. The records enumerate the missing rags and authoritative code, ADR, manifest, proposal, and test spans for each question. ^search-debt ^inventory ^writ-redesign>}
+
+{<Debt SD09 — `packages/harkness-native/native/harkd/renown-search-debt.rn` asks for W4 wall decisions and W1–W3 compiler, planner, launcher, and fixture surfaces. Renown was absent from the bounded build image; ordered reads and ripgrep found them. It requests `harkd-redecode`, `compiler-vectors`, `parity`, `contract`, and `invariant` on the wall plan and named TypeScript and Rust module records, with Fleet image provisioning as repair owner. ^search-debt ^inventory ^deployment-unavailability>}
+
+{<Debt SD10 — `packages/harkness-native/native/launcher/renown-search-debt.rn` asks for the sol role, wall contracts, advisory seam, vectors, and test idiom. The candidate had no Renown executable; direct reads and ripgrep found the spans. It requests `decision`, `contract`, `invariant`, `battery`, and `compiler-vectors` on ADR-0033, the wall plan, Harkness policy sources, and spawn implementation. ^search-debt ^inventory ^deployment-unavailability>}
+
+{<Debt SD11 — `renown-agent-symlink-search-debt.rn` asks how the frozen specification or authoring instructions are linked into another repository. Recall resolved only generic `renown`; source inspection found AGENTS discovery and `SOVERAIN2_ROOT` consumption but no installer. It requests `agent-instruction`, `symlink-install`, and `renown-spec` on repository policy, specification section 13, and any future installation contract. ^search-debt ^inventory ^agent-discovery>}
+
+### 5.2 Other tracked records and embedded debt
+
+{<Debt SD12 — the DarkSight characterization's retrieval-debt record asks for the consumer's complete outcome, candidate, demand, fixture, proposal, ADR, runtime, and receipt dependency map. Its bounded host had no Renown executable, so direct reads, ripgrep, Git inspection, digests, inventory, freeze, and scan dry runs won. The record carries encoded consumer, outcome, candidate, demand, proposal, ruling, and receipt rags plus the exact authority spans needing them. ^search-debt ^inventory ^darksight>}
+
+{<Debts SD13–SD14 — `fleet/type-change-proposals/svrn-vscode.rn` first records CLI discovery, absent unified recall, missing prebuilt index, and an indexing side effect that materialized a lexeme before cleanup; it requests `cli-discovery`, `recall-capability`, and `index-side-effect` on the CLI contract. Its second record asks for inbox provenance, trust, status, routing, and remediation; query returned no useful match with three corpus failures while ripgrep found the implementation, so it requests `inbox-item`, `provenance-form`, `trust-boundary`, `status-surface`, and `target-routing` on five SVRN source spans. ^search-debt ^inventory ^svrn-vscode>}
+
+{<Debt SD15 — the 2026-08-21 decision entry records that a permission layer prevented Renown from reading an external user corpus, so grep and validator-code inspection supplied proposal counts and a registry finding. The entry preserves the limitation as debt rather than treating external unavailability as an empty result. ^search-debt ^inventory ^permission-boundary>}
+
+{<The fleet-orchestration agent log adds experiential evidence of `CouldntReadCurrentDirectory` in a box venue and heavy grep use for exact-string questions. It is not a structured debt record, so it is not counted again; it corroborates availability and command-discovery friction only. ^evidence ^search-debt-context ^not-retrieval-quality>}
+
+### 5.3 Mutable untracked plan records
+
+{<Debts SD16–SD22 are RD01–RD07 in the untracked state-to-target plan. They cover sparse status and capability rags; bare CLI discovery; a read-only default recall database; the standalone recall router argument shape; failed-document and generated-artifact classification; live branch and worktree state; and current activation test evidence. Each record supplies its question, attempt, fallback, missing rags, target spans, and owner. They remain mutable, non-authoritative evidence and are not treated as completed annotation work. ^search-debt ^inventory ^mutable-plan ^non-authoritative>}
+
+### 5.4 Same-pass synthesis debt
+
+{<record: renown/search-debt@1
+id: SD23
+question: Where are the three Renown agent-authoring guide drafts capped at 50, 500, and 5000 words?
+structured-attempt: bare renown was absent from PATH; repository-local `bun run renown recall --corpus repo` reported unknown verb recall
+structured-result: unavailable conceptual recall
+failure-reason: the unified router has no recall verb, and no existing guide carries cap-specific retrieval rags
+fallback: ripgrep over the canonical prose corpus for word-cap and authoring-guide terms found no pre-existing capped guide; direct reads of the governing specification, policy, rag doctrine, and all three logs supplied the synthesis inputs
+fallback-result: the three reviewed editions now live in section 4 of this report
+missing-rags: ^renown-authoring-guide | ^guide-50 | ^guide-500 | ^guide-5000 | ^model-strength
+authoritative-spans-needing-annotation: `specs/normative/renown-spec-1.0.md` section 13; `agent-instructions-for-renown.rn`; `adr/0030-renown-for-all-developer-prose.rn`; `renown/rag-system.rn`; the three dated `renown-agent-logs/*.rn` reports
+^search-debt ^conceptual-recall ^evidence>}
+
+{<record: renown/search-debt@1
+id: SD24
+question: Which current policy reversals, measurements, telemetry, optimal-set ledgers, and debt records govern an authoring-guide synthesis?
+structured-attempt: written queries for `search-debt`, `retrieval-policy`, `optimal-set`, and `reversal` against the existing 424-document index
+structured-result: `search-debt` returned only the launcher and eight Writ records; `retrieval-policy` returned zero; `optimal-set` returned only the doctrine; `reversal` found relevant ADRs but not the active 2026-08-28 retrieval-policy entry; the first isolated-database query without `--root` returned RX003, while the same query with the explicit corpus root succeeded
+failure-reason: debt vocabularies vary, JSON and JSONL evidence has no written rags, the index excludes or fails some sources, the active reversal's sequence lacks a `retrieval-policy` rag, and a non-default database does not by itself select its indexed corpus
+fallback: ripgrep path and phrase searches, Git-tracked inventory, JSON and JSONL reduction, and exact file reads
+fallback-result: the pass found the permanent dual-search decision, all source groups inventoried in section 5, the five-query and eleven-query reports, 66 unjudged optimal-set records, adoption counts, mutable telemetry, and the untracked plan's seven debts
+missing-rags: ^retrieval-policy | ^search-debt | ^retrieval-measurement | ^optimal-set-ledger | ^deployment-unavailability | ^agent-authoring-guide | ^cli-contract
+authoritative-spans-needing-annotation: `DECISIONS.rn` 2026-08-28 retrieval-policy and dogfood-closure entries; all files named in sections 2.4 and 5.1–5.3; the current CLI capability and router seams
+^search-debt ^fallback-audit ^evidence>}
+
+{<These two debts are recorded, not paid by retroactively editing their target authorities. This report supplies new retrieval anchors for its own synthesis; any annotation of the named existing spans remains a separately authorized change. ^constraint ^search-debt ^not-remediation>}
+
+## 6. Verification contract
+
+{<The guide caps count each edition's body from its first sequence through its final prose or command block, excluding the edition heading and including every visible rag token and command token. A whitespace-token count is intentionally conservative for hyphenated words and rag lexemes. The recorded counts are generated after the final edit and must be below 50, 500, and 5000 respectively. ^constraint ^word-count ^guide-cap>}
+
+{<The final counts are 46 words for Edition A, 418 for Edition B, and 1965 for Edition C under that method. ^evidence ^word-count ^guide-cap>}
+
+{<Every command block in section 4 is a template and is labeled as such. Verification substitutes the report path, an isolated copied corpus, and explicit databases under an operating-system temporary directory. The concrete run must cover `check`, AST emission, indexing, written query, scope query, inspection, family query, and standalone recall; unsupported unified recall remains explicitly documented rather than presented as a working example. ^constraint ^command-verification ^isolated-corpus>}
+
+{<Completion additionally requires the report to be the sole new task-owned path, the protected surface to remain untouched, and the pre-existing untracked `.claude/` worktrees and `plans/*` artifacts to remain unchanged. ^constraint ^preservation ^protected-boundary>}
+
+{<record: verification
+candidate: `fleet/reports/dogfood/renown-authoring-guides.rn`
+syntax: repository-local check returns ok with no diagnostics; AST reports Renown 1.1 and no lints
+guide-counts: Edition A 46; Edition B 418; Edition C 1965
+isolated-corpus: one copied document scanned, one parsed, zero failed
+retrieval: written `guide-default` returns seven claim-sized guide spans; scope `guide-core` returns the common-core span; written `model-strength` returns six assessment spans; written `evidence` returns fourteen evidence spans; scope `measurement` returns four measurement spans; written `search-debt` returns thirteen guide and debt spans
+inspection: the first `guide-default` occurrence has `audience-agent` and `edition-500` as its two meta-rag children
+family: family query `Decision` projects to base family `decision` and preserves the one exact lowercase occurrence
+recall: standalone recall of `principal guide model strength` resolves two terms, returns six hits, and has zero gaps over the one-document corpus
+command-posture: every section-4 command template was executed after substituting concrete paths; query commands required an explicit root with the isolated database
+^verification ^command-verification ^retrieval-verification>}

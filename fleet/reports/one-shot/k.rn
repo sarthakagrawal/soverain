@@ -1,0 +1,197 @@
+#!renown/1.1
+# Track K — closing note
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: K
+title: series — fan-out, join, and the series memoir over sprint-core
+plan: plans/PLAN_portrait-one-shot_20260902.rn §2 "Track K"
+implementer: Claude Sonnet 5
+worktree: .worktrees/portrait-one-shot (branch portrait/one-shot)
+^closing-note ^track-k>}
+
+## Files owned, and what happened to each
+
+| path | state |
+|---|---|
+| `packages/sprint-core/src/series.ts` | NEW — 491 lines |
+| `packages/sprint-core/test/series.test.ts` | NEW — 369 lines, 23 tests |
+| `packages/sprint-core/src/cli.ts` | MODIFIED — one new `series` verb only (+38/-1 lines: one usage line, one `--out` option, one `readSeriesFile` helper, one dispatch branch); every pre-existing verb, option and code path untouched |
+| `d2f/series.rn` | NEW — 97 lines, a declaration (see below) |
+| `fleet/reports/one-shot/k.rn` | this note |
+
+{<`packages/sprint-core/src/{index,types,manifest,store}.ts` were read, never
+written — `git status --porcelain` on all four is empty at the end of this
+track. Every import into `series.ts`/`cli.ts` is a relative `./x.js` path or
+`@soverain/soverain-kernel`, matching how `run.ts`/`judge.ts`/`spawner.ts`
+already import. ^fact ^protected>}
+
+## Verification actually run
+
+{<`bunx tsc -p packages/sprint-core --pretty false` — clean, exit 0, no
+output, with `series.ts` and the modified `cli.ts` in the tree. ^fact
+^verification>}
+
+{<`bun test packages/sprint-core/test` — 58 pass, 0 fail, 154 `expect()`
+calls across the package's 6 test files (my 23 plus the pre-existing 35 in
+`cli.test.ts`/`core.test.ts`/`judge-spawner.test.ts`/`manifest.test.ts`/
+`store-run.test.ts`, all still green, none edited). Run twice to rule out
+flakiness from the shared millisecond-counter test clock; both runs: 58/0.
+^fact ^verification>}
+
+{<The `series` CLI verb was run for real, not just unit-tested: a scratch
+workspace with one real `.mjs` artifact spawned by the real `systemSpawner`
+(not a fake), through three real scenarios. (1) No judge fixture and no
+`SPRINT_JUDGE`: gate true, evidence captured, judge abstains ("no-fixture"),
+chain/pass/series all report `blocked`, exit 1 — the same honest-blocking
+behavior `cli.test.ts` already pins for the `run` verb. (2) `SPRINT_JUDGE=
+command` pointed at a real child process that always answers `{"verdict":
+"pass",...}`: series `ok:true`, `status:"passed"`, exit 0, full report
+correct end to end. (3) The same run without `--json` and with `--out`:
+the memoir printed to stdout and the `--out` file are byte-identical, and a
+second, fully independent process invocation (fresh `SOVERAIN_HOME`, fresh
+run store, a new real wall-clock manifest freeze) produced a byte-identical
+memoir (`diff` clean) — the provenance rule (no wall clock in the memoir
+itself) holds under a real second process, not just two in-process calls.
+^fact ^verification ^load-bearing>}
+
+{<The real-run memoir passes `bun run packages/renown-index/src/cli.ts
+check <file> --profile markdown`, exit 0, no diagnostics — the renown
+records `compileSeriesMemoir` writes are not just string-shaped, they
+parse. ^fact ^verification>}
+
+{<`d2f/series.rn` passes the same check, exit 0. Every one of its 36
+`launches:` ids was checked against `d2f/launches.rn` two ways: each id
+individually greped as `^id: <id>$` (exactly one match each), and the full
+sorted 36-id set from `series.rn`'s `launches:` lines diffed against the
+full sorted 36-id set of `launches.rn`'s own `id:` lines — `diff` clean, so
+every launch is named exactly once and none is invented or missing. The day
+groupings were not hand-counted: they are the literal output of
+`dayForCategoryIndex`/`derive` from `d2f/spine/derive.mjs`, imported and
+called read-only from a scratch script (no write — `run()`, the only
+function in that module that calls `writeFileSync`, was never invoked; there
+is still no `d2f/launches.json` in this tree). ^fact ^verification
+^load-bearing>}
+
+## What is real and what is stubbed
+
+{<Real: `series()`/`seriesPass()` construction and validation; `parseSeries`
+(structural validation reusing `parseSprintChain` per embedded chain and
+`parseRule` for `form`); `startSeries` (fan-out, join under `all`/`any`/
+`quorum(n)`, the independent form/"spectacle" gate, pass-blocks-later-passes
+propagation, `blocked` vs `failed` distinction); `compileSeriesMemoir`; the
+`series` CLI verb, wired through the real `systemSpawner`/`judgeFromEnv`/
+`RunStore`/`draftManifest`/`freezeManifest`, exactly as `manifest`/`run`
+already are. Nothing in `series.ts` is a stub — every exported function has
+a real implementation and a real, passing test or a real CLI run above.
+^fact>}
+
+{<Not real, by design, and stated in `d2f/series.rn` itself: the D2F
+declaration cannot be executed. No launch in `launches.rn` has a Sprint
+spine (an artifact script + digest), so no `SprintChain` can be built for
+any of the 36 launches, and `d2f/series.rn` is prose-and-records, not a
+`sprint/series@1` JSON file `parseSeries` would accept. This is not a gap
+in Track K's code — it is a true fact about the state of `d2f/` that the
+declaration is honest about rather than papering over with invented
+placeholder scripts. ^fact ^hazard>}
+
+## Decisions made without asking (sub-L6)
+
+{<**D-a — the brief's literal `{ schema, noun, form, passes, join }` reads
+as a flattened field list, not five top-level keys.** The surrounding prose
+ties `join` to "each group" of `passes` ("a fan-out of sprint chains ...,
+followed by an explicit join for fan-in"), so `join` lives on `SeriesPass`,
+once per fan-out group, and `Series` itself is `{schema, noun, form,
+passes}`. Recorded in `series.ts`'s own header so a future reader sees the
+reasoning, not just the shape. ^decision ^judgment ^confidence[0.85]>}
+
+{<**D-b — `form` is stored as a raw `Rule`, wrapped into a throwaway
+`FormExpr` atom only at evaluation time.** This mirrors `sprintStep`'s own
+handling of a bare gate `Rule` exactly, keeps a `Series` JSON-plain (no
+branded `Print` field to round-trip), and is what the brief's own wording —
+"a Rule ... evaluated with evaluateForm" — literally says. ^decision
+^judgment ^confidence[0.9]>}
+
+{<**D-c — a new `SeriesError`/`SrCode` pair, not new `SpCode` values.**
+`types.ts`'s `SpCode` union is closed and protected (ADR-0022); a series-
+specific failure family stays out of it entirely rather than requesting an
+edit to a pinned file. ^decision ^fact>}
+
+{<**D-d — a pass passes only when its join is satisfied AND the series
+`form` holds against a summary atom of that pass** (operation
+`sprint.pass`, method the join label, labels/evidence built from the
+fanned-out chains' own statuses). These are independent checks by design —
+the join is tissue-free arithmetic, the form is the structural guarantee —
+so a series author can tighten the guarantee (e.g. require a label the
+default `eq("operation","sprint.pass")` doesn't check) without touching the
+join math. Tested directly (`the series form is a second, independent gate
+beyond the join`). ^decision ^judgment ^confidence[0.85]>}
+
+{<**D-e — a pass that does not pass blocks every later pass, unattempted**
+(mirrors `run.ts`'s chain-of-steps skip once `stop` is set), and a pass
+failing only because a constituent chain came back `blocked` (an abstaining
+judge, not a hard failure) is itself reported `blocked` rather than
+`failed`, so uncertainty propagates instead of being overclaimed. Both
+tested directly. ^decision ^invariant ^confidence[0.85]>}
+
+{<**D-f — `SeriesDeps` is `RunDeps` (imported, unedited) plus one
+`manifestFor` function**, not a new deps shape from scratch. One series-run
+shares one spawner/judge/clock/store/`readArtifact`, matching one `sprint
+run` invocation's own deps exactly; only the per-chain manifest varies. The
+CLI's `manifestFor` closure rebuilds a manifest fresh per chain rather than
+caching by noun, deliberately — nouns are only required to be unique
+*within* one pass, so caching by bare noun across passes could silently
+reuse the wrong manifest for a same-named chain in a different pass.
+^decision ^hazard ^confidence[0.85]>}
+
+{<**D-g — `parseSeries` validates structure; it does not require
+byte-canonical round-tripping** the way `parseSprintChain` requires of a
+frozen chain digest. A series definition file is authored, not
+content-addressed the same way, so that stronger property is not asked of
+it. Documented in `series.ts`'s header and in the parser's own doc comment.
+^decision ^judgment ^confidence[0.8]>}
+
+{<**D-h — the memoir is a separate pure function, not a `SeriesReport`
+field.** `compileSeriesMemoir(seriesValue, report, meta)` takes the report
+`startSeries` already produced plus a caller-supplied `by:` line, so
+provenance (plan §1: `print:`/`provenance: derived`/`from:`/`by:`, never a
+wall clock) stays exactly the caller's to state and the report itself stays
+a plain fact object with no rendering concern baked in. ^decision ^contract>}
+
+{<**D-i — `d2f/series.rn` names launches by id rather than inventing
+placeholder chains,** and is marked `^not-runnable` rather than shaped to
+look executable. Fabricating a spine/digest per launch to make the file
+`parseSeries`-shaped would misrepresent 36 works that do not have Sprint
+artifacts yet as though they did. ^decision ^judgment ^confidence[0.9]>}
+
+{<**D-j — every `d2f/series.rn` pass group joins `all`, including the two
+`unnamed` category-2 slots on days 4 and 5.** The capstone's own done-when
+explicitly rejects "35 sent" as good enough (`README.rn`: the capstone "is
+not '35 sent'"), so a weaker join on any day would let a day "pass" on a
+partial launch — an `all` join over `oss-unnamed-day4`/`oss-unnamed-day5`
+correctly cannot pass until Sarthak names them, which is the honest
+reading, not a bug to route around with `quorum`. ^decision ^judgment
+^confidence[0.85]>}
+
+## Distance
+
+{<departs from the brief: two additions beyond the letter of "series" as
+specified. First, the series-level `form` is checked as an independent gate
+from the pass's join (§ D-d) — the brief says a pass must "satisfy" the
+form and separately describes the join, but does not say explicitly that
+these are two independent pass/fail axes rather than one combined check;
+I chose independence because it is the more useful primitive (an author can
+tighten guarantees without touching join arithmetic) and it is what makes
+"the series form is a second, independent gate beyond the join" a
+meaningful, separately-testable claim rather than a tautology. Second, a
+`blocked` pass status (distinct from `failed`) is not named in the brief at
+all — I added it because `startRun` already distinguishes `blocked` from
+`failed` per step, and collapsing that distinction one level up at the pass
+boundary would have thrown away real information (an abstaining judge is
+not the same fact as a violated gate) for no requirement that asked me to.
+Everything else — the `all`/`any`/`quorum(n)` join vocabulary, sequential
+v1 fan-out execution stated in the header, `startSeries` driving `startRun`
+per chain, the fact-only byte-deterministic memoir opening with a derived
+print record, the `series` CLI verb, and the six-pass-group D2F declaration
+joined `all` — hugs the brief as written.
+^distance ^judgment ^confidence[0.85]>}

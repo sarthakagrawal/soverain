@@ -1,0 +1,42 @@
+{
+  "step": 1,
+  "action": "Stand up a parser probe and pin the grammar v2 boundaries against it.",
+  "method": "Staged packages/renown-core/src into a scratch dir on the device shell (no network needed: node_modules/typescript already installed in the repo; node_modules/arktype already installed and reused via a symlink -- no shim was needed). Compiled with tsc (strict:true, required by arktype's own type-level assertions) and ran under plain node -- tsx was not actually necessary since compiling to JS first and running with node works and avoids an npm install this container's network policy denies (403 from registry.npmjs.org, an org policy denial, not a transient failure -- not retried, per the proxy README).",
+  "measured_facts": [
+    { "source": "{<... ^christian ^comedy ^clever ^recursive>}", "ragIds": 4, "matches_design_doc": true },
+    { "source": "{<... ^christian, ^comedy>}", "ragIds": 2, "matches_design_doc": true },
+    { "source": "{<... ^christian,^comedy>}", "ragIds": 1, "matches_design_doc": true, "note": "comma with no space continues the tag tree" },
+    { "source": "^word with no enclosing braces", "ragIds": 0, "matches_design_doc": true },
+    { "source": "{<Just prose, nothing tagged.>}", "ragIds": 0, "matches_design_doc": true },
+    { "source": "{<A? ^x ^y>} {<B! ^p ^q>}", "ragIds": 4, "sequences": 2, "matches_design_doc": true },
+    { "source": "{<Outer {<inner. ^i>} more. ^o>}", "ragIds": 2, "nested": true, "matches_design_doc": true },
+    { "source": "raw semicolon-list syntax fed directly to parseDocument (e.g. \"Sentence?; a, b.\")", "ragIds": 0, "note": "the semicolon-list sugar is NOT itself parseable core grammar -- it must be desugared to {<...>} before parseDocument sees it; this confirms the existing tier-4 architecture (transform first, then parse) is the right shape for v2 too" }
+  ],
+  "underspecified_points_found": [
+    {
+      "point": "sentence attachment when unrelated already-terminated prose sits between two list triggers on one line",
+      "example": "Two lists?; a, b. Middle prose. Third?; c, d.",
+      "naive_reading_result": "{<Two lists? ^a ^b>} {<Middle prose. Third? ^c ^d>}  -- WRONG: folds unrelated prose into the second list's sentence",
+      "resolved_reading": "{<Two lists? ^a ^b>} {<Middle prose.>} {<Third? ^c ^d>} -- each list attaches only to its own immediately-preceding sentence; every other complete sentence in the prose window becomes its own untagged sequence",
+      "verified_against_parser": true,
+      "measured_result": { "ragIds": 4, "sequences": 3 }
+    },
+    {
+      "point": "coined-name grammar: the sugar's own RAG_NAME recognizer (parser rag-lexeme charset [a-z0-9][a-z0-9_-]*) is looser than the registry's ragNamePattern (/^[a-z]+(?:[-_](?:[a-z]+|[0-9]+))*$/, pure-letter or pure-digit segments only)",
+      "example": "phrase \"b2b synergy\" naively coins to \"b2b-synergy\" -- the \"b2b\" segment is neither pure-letter nor pure-digit",
+      "consequence": "registry-write.ts's coinRag would reject a name coined the naive way",
+      "resolution": "sugar.ts's new coinRagNameV2 splits each hyphen segment into runs of [a-z]+ or [0-9]+ before rejoining, so \"b2b synergy\" -> \"b-2-b-synergy\", always ragNamePattern-valid",
+      "verified_against_parser": true
+    },
+    {
+      "point": "leading caret in a list item, tolerated and stripped (design doc states this as decided but tier-4's existing desugarListLine does not implement it -- coinRagName(\"^comedy\") accidentally strips the caret via its non-alnum replace and would wrongly report an ALREADY-VALID rag name as newly coined",
+      "resolution": "v2's parseRagListV2 explicitly strips a leading ^ and tests the stripped item against RAG_NAME BEFORE falling through to coining, so an already-valid name is never miscategorized as a phrase",
+      "verified_against_parser": true
+    }
+  ],
+  "grammar_forms_that_behaved_as_designed": [
+    "every rag list emitted space-separated (never comma-joined, which would collapse into a tag tree)",
+    "untagged prose lines wrap and produce 0 rags, same shape as {<Just prose, nothing tagged.>}",
+    "nested sequences produce a real ancestor chain in graph.sequences, usable for the ancestor stack (step 4)"
+  ]
+}

@@ -1,0 +1,1 @@
+implement phase a and phase b through two opus 5 subagents working in different git worktrees, and first move the reckon tool to a reckon worktree, and once they finish, merge those both in to the reckon worktree

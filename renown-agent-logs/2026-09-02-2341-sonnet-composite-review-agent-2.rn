@@ -1,0 +1,295 @@
+#!renown/1.1
+# Log — Sonnet 5, 2026-09-02 23:41, composite-review agent 2 of 5
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-2341-sonnet-composite-review-agent-2
+session: this agent's own Claude Code session (a subagent dispatched via the
+  orchestrator's Agent tool as "agent 2 of 5"); no session UUID is available
+  to this agent, so none is fabricated here
+model: Claude Sonnet 5
+task: portraits/composite-review/instruction-2026-09-02.rn — form a blind
+  model of Sarthak from repository evidence, compare it against the two
+  existing portraits, then produce a portrait-styled report for him (with a
+  recommendation) and a descriptive fleet-status report (with none of this
+  agent's own), all as one of five mutually isolated independent readings
+inputs: the session summary and reference bundle handed to this agent at
+  dispatch | 38 prompt files | 29 answered design-question records |
+  DECISIONS.rn and adr/*.rn `^verbatim` passages | README.md |
+  agent-instructions-for-renown.rn | ~13 files read statically from
+  /Users/atlantic-01/svrn-sarthak/ | FORMAT.rn and portraits/README.rn | the
+  two existing portraits | reviews/noir-and-home-evaluation.rn (571 lines) |
+  the precedent agent-log this file's own format is copied from
+outputs: portraits/composite-review/agent-2/self-model.rn (28 sequences, 58
+  occurrences) | updated-model.rn (18 sequences, 52 occurrences) |
+  report-for-sarthak.rn, a soverain/portrait@1 file (45 sequences, 193
+  occurrences, 13 verbatim/recorded quotations) | report-fleet-status.rn (45
+  sequences, 130 occurrences) | this log
+tools: `bun install` (the worktree had no node_modules at all; bunfig.toml's
+  already-landed hoisted-linker fix resolved every `@soverain/*` workspace
+  package in one pass) | `bun run renown check` on every file at the end of
+  every drafting pass | `bun run renown ast --json` plus a short Python
+  script for sequence/occurrence counts and for inspecting exactly how a
+  lexeme parsed | `bun run fleet attest --sources <path>` against
+  report-for-sarthak.rn
+measured: 12,613 words and 136 sequences across the four authored files
+  (433 rag occurrences total); three distinct classes of syntax defect found
+  and fixed across the session (RN004, RN007, and a silent digit-suffix
+  lexeme collision `check` does not flag at all); six unattested or
+  miscopied quotations found and fixed across two files, four of them by
+  `fleet attest` and two by manual comparison against primary sources; zero
+  parse errors remaining and zero unattested quotations remaining as of this
+  log's writing
+^agent-log ^sonnet ^renown-experience>}
+
+## 1 — What was done with the language, in order
+
+{<Read. The session summary and the instruction file were both renown and
+read first, per the dispatch's own order-matters rule. The 38 prompt files
+are deliberately NOT renown, by the prompts dataset's own ADR-0030 exception,
+and reading them cold — no rags, no fact/judgment split, just his words as
+typed or dictated — was a useful contrast to everything read afterward:
+every other document in this task announces what kind of claim each sentence
+is, and the prompts announce nothing, which is exactly why they are the
+rawest evidence in the corpus. The design-question records and the
+`^verbatim` passages in DECISIONS.rn and the ADRs were read next, by grep
+rather than linearly, to pull his direct rulings out of documents this agent
+did not otherwise need to read in full. Only after `self-model.rn` was
+written and committed did this agent open FORMAT.rn, the two existing
+portraits, and the evaluation. ^fact ^reading>}
+
+{<Wrote. `self-model.rn` and `updated-model.rn` in the plain fact/judgment
+register the session summary itself models, not the portrait format, since
+neither file is a portrait. `report-for-sarthak.rn` follows FORMAT.rn's
+eight movements and its lighter idea-shape (`^primitive`, `^consumer`,
+`^cost`, `^confidence`) rather than the heavier four-scalar convention the
+evaluation adopted for itself, because FORMAT.rn is the more specific rule
+for a document of this schema and both precedent portraits use the lighter
+shape throughout. `report-fleet-status.rn` needed a schema neither FORMAT.rn
+nor the review schema fit — descriptive only, no verdict, no
+recommendation of its own — so this agent declared
+`soverain/fleet-status-report@1` for it rather than force-fitting an
+existing one. ^fact ^writing>}
+
+{<Checked, and this is where the session's real defects surfaced. `renown
+check` caught two class of hard error immediately: RN004 (a placeholder
+`^confidence[n]` written as description rather than usage — the bracket
+content must be a real numeral) and RN007 (`^source(adr/0043-...-.rn)`
+meta-tags whose parenthesized content contained slashes and dots, which are
+not legal inside a rag-name at all). Both were mechanical to fix once named.
+A third defect was not caught by `check` at all: `renown ast --json` showed
+that `^source(dq-o1)`, `^source(dq-o8)`, and `^source(dq-w3)` were lexing as
+the shorter name `dq-o` or `dq-w` plus a numeric MODIFIER — a digit run
+glued directly to a letter run with no hyphen reads as a modifier on the
+whole preceding run, per the 1.0 grammar's own deliberate rule, not as part
+of one opaque atom. `check` reports no error and no lint for this because it
+is valid grammar; only inspecting the actual parsed occurrences showed that
+`dq-o1` and `dq-o8` had silently collapsed onto the same base name with two
+different scalar values, which was not what this agent intended by either
+token. ^fact ^checking>}
+
+{<Attested. `fleet attest report-for-sarthak.rn --sources
+/Users/atlantic-01/svrn-sarthak --sources adr --sources README.md` found
+four of thirteen quotations unattested. Two were quote-character
+substitutions: this agent had written `'every man an island'` where the
+source has `"every man an island"` (straight-vs-curly and single-vs-double
+both appear across the corpus, and this agent's own drafting habit defaults
+to single quotes to avoid visually nesting quote marks, which is exactly
+the habit that breaks a byte-exact check). Two were ellipsis elisions: this
+agent had joined two sentences from the same source paragraph with "…"
+rather than quoting a contiguous span or splitting into two sequences,
+reproducing — inside the same session that had just read the precedent
+log's own account of this exact mistake — the identical failure mode named
+there. All four were fixed and the file re-attested clean, 13 of 13. A
+fifth and sixth instance of the same two defects were then found by manual
+comparison in `report-fleet-status.rn`, which attest's `^quote(sarthak)`
+mechanism does not check because most of that file's quotations are of
+other documents, not of him; one of the two was caught only because this
+agent went back to the primary prompt file rather than trusting
+DECISIONS.rn's own (already-elided) rendering of the same directive. ^fact
+^attesting>}
+
+## 2 — The experience, honestly
+
+{<The fact/judgment/confidence discipline was load-bearing for the actual
+task, not decorative. The dispatch's hardest instruction to hold — form a
+model, THEN open the existing readings, and be able to say afterward which
+parts were yours and which weren't — only works if every claim already
+carries its own provenance. Twice while drafting `updated-model.rn` this
+agent started to write a sentence as though it were an independent finding,
+checked `self-model.rn`, and found the claim was not there — it had arrived
+in the intervening reading and needed `^judgment ^revises(...)` rather than
+being folded in silently. The rag discipline made the mistake visible to
+this agent before it reached the page, which is a different and stronger
+thing than a reviewer catching it after. ^judgment ^confidence[0.85]>}
+
+{<The `^verbatim` requirement is genuinely uncomfortable to fail, and this
+agent failed it at almost exactly the rate the precedent log reports failing
+it — four wrong of thirteen, against the precedent's four wrong of twenty.
+This agent read that precedent log's own account of the same two failure
+modes (quote-character drift, ellipsis elision) during the reference-bundle
+research phase, and then produced both of them anyway in its own drafting,
+before catching them with the same tool the precedent log used. Naming this
+plainly because it is the most useful single data point this session
+produced: reading a warning about a mistake is not the same protection as
+having a tool re-check the specific file, and the gap between the two is
+not small. ^judgment ^confidence[0.85] ^the-warning-was-not-enough>}
+
+{<The digit-suffix lexeme collision was the most surprising thing this
+session found, precisely because `check` is silent about it. Grammar that
+is valid but not what the author meant is a harder class of bug than a
+parse error, because nothing in the ordinary workflow surfaces it — this
+agent found it only by choosing, unprompted, to run a second inspection tool
+after the first two error classes were already fixed, on the hunch that a
+tool which had just found two real mistakes might find a third kind `check`
+could not see. It did, on the first try. ^judgment ^confidence[0.8]>}
+
+{<Holding the order-matters rule required more active restraint than the
+instruction's prose suggested, for a structural reason worth recording
+plainly: this agent's own worktree already had `portraits/FORMAT.rn`,
+`portraits/sarthak-2026-09-02.rn`, and `portraits/viewer.html` sitting in a
+plain `ls` of a directory this agent had to look inside anyway to create its
+own output folder, because main had already absorbed the portrait one-shot
+before this worktree branched. Nothing technical enforced the ordering;
+only this agent's own choice not to `cat` files that were right there did.
+^judgment ^confidence[0.8] ^bears-on(bundle-staging)>}
+
+{<Writing Report B's "no recommendation of your own" constraint took
+continuous, noticeable self-editing rather than being a one-time framing
+choice. The natural first draft of several sentences read as description
+but smuggled in advice — "the DAC hardening should be resolved before Track
+F" reads as a fact until you notice "should" is doing the work a
+recommendation does. Every instance had to be caught and rewritten into
+pure attribution ("named as governance and a human decision, not something
+an agent may fix"). This cost more drafting passes than this agent expected
+for a document with no findings of its own to defend. ^judgment
+^confidence[0.75]>}
+
+{<Nothing in the dispatch instruction or the session summary named that the
+fleet's actual status splits into two largely independent threads running
+the same five days — this agent found the second thread only because
+DECISIONS.rn's own entries described substantial work (the one-substrate
+build, the portrait apparatus) the session summary never mentioned, and had
+to decide, unprompted, that "the status of the fleet in all ways" — his own
+verbatim phrase — meant covering both rather than only the thread the
+dispatch materials were framed around. ^judgment ^confidence[0.7]>}
+
+## 3 — How I would use renown differently, and what would have to change
+
+{<**Attest every file that quotes anyone, as a standing last step, on every
+file, not only the one this agent happened to think to check.** This agent
+ran `fleet attest` once, on the file it judged most quote-heavy, and found
+four defects; the same discipline applied to every file from the start
+would have caught them during drafting rather than after. ^idea
+^prompting-change ^drift[0] ^salience[0.8] ^confidence[0.9] ^well-being[0.7]
+^excitement[0.5]>}
+
+{<Alternative: fold attest's check into `renown check` itself under the
+RNQ codes, as the precedent log's own tail section already proposed — the
+right home long-term, and a protected-ceremony change this agent cannot
+make unilaterally. ^alt-1 ^stack-change ^drift[0.1] ^confidence[0.4]
+^salience[0.5]>}
+
+{<Alternative: trust careful drafting and skip the standing step — this
+session's own 4-of-13 and 2-of-remaining-quotes failure rate refutes it.
+^alt-2 ^confidence[0.05] ^salience[0.3]>}
+
+{<**A near-miss lint for the digit-suffix collision this agent fell into
+itself.** Warn when a `^word` immediately followed by digits, with no
+hyphen, would lex as a shorter name plus a numeric modifier — at minimum
+for `^source(...)`-shaped meta-tags, where the author's intent is almost
+always a single opaque identifier and essentially never a scalar. The
+precedent log proposed this already, from the identical hazard on
+`^opus5`; this agent re-derives it independently from falling into the same
+hole rather than only citing the precedent. ^idea ^stack-change
+^drift[0.05] ^salience[0.7] ^confidence[0.75] ^well-being[0.7]
+^excitement[0.6]>}
+
+{<Alternative: change the grammar so a hyphen is required before any
+digit-run modifier — reverses a deliberate 1.0 design choice
+(`^model_year1996` is meant to lex as written) and re-lexes every existing
+bare-integer modifier in the corpus; drift 0.5, not proposed for adoption.
+^alt-1 ^renown-change ^drift[0.5] ^confidence[0.05] ^salience[0.3]>}
+
+{<Alternative: leave it as author discipline, documented in this log and the
+precedent one — costs nothing to build and has now independently failed
+twice. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**Skeleton first, across a whole multi-file task, not only within one
+document.** This agent drafted `self-model.rn`, then `updated-model.rn`,
+then `report-for-sarthak.rn`, then `report-fleet-status.rn`, each fully
+written before the next began. The four files share real structure — facts
+sourced to a file, judgments carrying confidence, a want-ranking, a
+recommendation shape — and drafting all four headers and section outlines
+together first would likely have caught the cross-file inconsistencies
+(a source-tag naming scheme that had to be corrected after the fact in two
+separate files) in one pass rather than several. ^idea ^prompting-change
+^drift[0] ^salience[0.6] ^confidence[0.7] ^well-being[0.6]
+^excitement[0.5]>}
+
+{<Alternative: draft sequentially and reconcile at the end with a final
+pass, as this session did — it works, and the reconciliation pass is where
+the repeated source-tag fix happened, later than it needed to. ^alt-1
+^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: a shared scratch file of naming conventions written before
+any of the four files, referenced by all four — lighter than a full
+skeleton and would have caught the same class of drift. ^alt-2
+^prompting-change ^drift[0] ^confidence[0.35] ^salience[0.4]>}
+
+{<**Query before reading linearly, even under a hard ordering constraint.**
+This agent read every source cover to cover with `cat`/`Read` and never
+once used `renown query` — the identical habit the precedent log names in
+itself ("this session began with cat"). A comparison task like this one,
+across a corpus of existing renown documents with declared movements
+(`^who`, `^idea`, `^falsifier`), is close to the case the repository's own
+search policy is written for, and this agent did not use it. ^idea
+^prompting-change ^drift[0] ^salience[0.6] ^confidence[0.65]
+^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: read linearly, as this session did — slower, and it is how
+this agent noticed things a targeted query would not have surfaced, such as
+the exact wording of quotes worth re-verifying byte for byte. ^alt-1
+^confidence[0.4] ^salience[0.4]>}
+
+{<Alternative: index the reference bundle as its own small corpus and query
+it before reading, reserving linear reading for the primary evidence
+(prompts, design-questions) where completeness matters more than speed —
+untried here. ^alt-2 ^prompting-change ^drift[0] ^confidence[0.3]
+^salience[0.4]>}
+
+{<**Stage the reference bundle's path behind the self-model's completion,
+structurally, not only by instruction.** The order-matters rule worked
+because this agent chose to honor it, not because anything prevented early
+access — the bundle files were already sitting in this agent's own
+worktree. A dispatch that withholds the second path until the first
+artifact is confirmed written removes the temptation instead of relying on
+the agent to resist it, which matters more for a rule whose entire point is
+independence under pressure to converge. ^idea ^prompting-change ^drift[0]
+^salience[0.65] ^confidence[0.6] ^well-being[0.5] ^excitement[0.4]>}
+
+{<Alternative: keep both paths in one dispatch and rely on the instruction's
+own prose, as this task did — it worked this time, for this agent, and
+provides no structural guarantee for a future one. ^alt-1 ^confidence[0.35]
+^salience[0.4]>}
+
+{<Alternative: a filesystem-level check — a small script the agent runs
+before writing `self-model.rn` that fails loudly if any bundle path has
+already been read — closer to a guarantee than either instruction or
+staged disclosure, and it is new tooling for a five-times-total use case.
+^alt-2 ^stack-change ^drift[0.05] ^confidence[0.25] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-2341-sonnet-composite-review-agent-2
+ideas: 5 in section 3, each with two alternatives; change rags: prompting 4,
+  stack 1, counted at writing
+re-derive: `bun run renown check <path>` for the three error classes named
+  in section 1; `bun run renown ast --json <path>` for the sequence,
+  occurrence, and lexeme counts; `bun run fleet attest <path> --sources
+  /Users/atlantic-01/svrn-sarthak --sources adr --sources README.md` for the
+  quotation attestation counts
+next: the orchestrator reads this alongside four other agents' logs; the
+  next agent that writes renown in this repository appends a file in this
+  shape
+^agent-log ^close>}

@@ -1,0 +1,372 @@
+# Dogfooding closure — review 1: the skeptical pass
+
+{<record: plan-review
+schema: soverain/plan-review@1
+reviews: plans/dogfooding-closure_20260828.rn
+authored: 2026-08-28 (Fable; four independent verification passes — mandate 1,
+  mandate 2 / tide, mandate 3 / track M, and the wall — each re-derived against
+  HEAD fcd85c1 AND the dirty working tree, plus a direct forensic pass over the
+  tree's timeline and diffs)
+verdict: AMEND AND GATE — the mandates and the five-track shape are right; §1's
+  findings are a HEAD snapshot that the working tree had already falsified before
+  the plan was an hour old; five implementations conflict with ratified documents;
+  the critical-path argument omits the wave it actually depends on; and the plan's
+  own execution happened, ungoverned, twenty-three minutes after authoring
+disposition: v2 of the plan (same file) carries every amendment in §7; nothing was
+  committed, deleted, or reverted by this review
+^plan-review ^verdict ^dogfooding-closure>}
+
+## 0 — The finding that reframes everything
+
+The plan was executed before it was reviewed. File mtimes, one burst, 2026-08-28:
+
+| time | what appeared |
+|---|---|
+| 00:28 | `plans/dogfooding-closure_20260828.rn` (the plan, untracked) |
+| 00:34–00:36 | `packages/renown-profiles-code/src/rust.ts` (M3), `scripts/renown-adoption-scan.ts` + `fleet/reports/dogfood/renown-adoption.{json,rn}` (M1), `package.json` recall/sprint scripts (R1) |
+| 00:38–00:43 | `fleet/src/goodwill/git-ledger.ts` (T1), `packages/renown-recall/src/sprint.ts` + `sprint/queries.json` (R2), `fleet/src/goodwill/influence-scan.ts` (T2), `fleet/src/goodwill/tide.ts` (T3), `fleet/reports/dogfood/rags.json` |
+| 00:47–00:51 | `packages/harkness-native/src/parity.ts` (H2), `wall-report.ts`, `battery-native.ts` (H1+H3), `principles/goodwill.rn` (T4), `tide.json`, `wall.json` |
+
+{<Every track except E was implemented in one twenty-three-minute burst immediately
+after the plan was written — uncommitted, ungated, with no DECISIONS entry, and with
+test files born in the same breath as the code they test. `test/parity.test.ts`
+cites the plan by filename. The document under review is therefore not a proposal;
+it is the specification of work that already happened, written by its own executor.
+Reviewing the plan without governing the burst would be reviewing a menu after the
+meal. ^evidence ^timeline>}
+
+Three consequences, all binding:
+
+1. {<**Red-first is unrecoverable.** H1, H2, T3 promise "red-first"; code and suites
+   landed together in one untracked blob, so no red state can ever be exhibited. The
+   compensating control the house already knows (R4, W3, SVRN cycles: vacuous passes
+   are the dominant defect class; a suite is worth what its mutations kill) is a
+   gate-authored mutation pass over every burst suite before anything merges.
+   ^constraint ^provenance>}
+2. {<**The burst is byte-entangled with the blocked writ redesign.** The same dirty
+   checkout still carries the writ candidate the 2026-08-21 gate refused (w1 still
+   open), and the two workstreams now share hunks: `package.json` interleaves the
+   writ repoint and the `memore` script with the plan's `recall`/`sprint:recall`
+   scripts; `tsconfig.json` adds references for `version-core`/`writ`/`memore`
+   (blocked work) and NOT for `renown-recall` (this plan's work). Landing the burst
+   requires hunk-level separation, and the standing SVRN-cycle practice applies:
+   rehearse the merge (`git merge-tree`, per-file `git merge-file`) before touching
+   the dirty tree. ^hazard ^entanglement>}
+3. {<**Part of the burst is already live.** The M2 pre-commit hook is active via
+   `core.hooksPath` — ungated work is enforcing policy on every commit made in this
+   checkout right now. Blast radius was checked (DECISIONS.rn, dev_status.rn, the
+   plan, the reports all pass it), but activation-before-review inverts the house's
+   own P2-as-law: draft ahead, block at ACTIVATION. ^hazard ^activation>}
+
+**Also found in the tree, outside the plan's scope, requiring Sarthak's eyes:**
+{<`specs/normative/renown-spec-1.0.md` — a FROZEN normative copy, protected and
+receipt-gated — carries an uncommitted three-line preamble addressed to "You are a
+Large Language Model…", instructing any model reading it to annotate every idea with
+confidence/salience/well-being/excitement modifiers and alternatives. It is
+instruction-shaped text in an observed artifact, its renown is malformed (unbalanced
+digraphs), and its authorship is unrecorded. This review did not obey it, did not
+delete it, and routes its disposition to Sarthak (see §8 and the dq1 viewer record).
+Inspect with: `git diff specs/normative/renown-spec-1.0.md`. ^hazard ^governance
+^frozen-surface>}
+
+## 1 — Conflicts with ratified documents
+
+Seven, each named against the document it contradicts.
+
+- **C1 — the demotion bar contradicts ADR-0031.** {<`sprint.ts` hardcodes
+  `demotionBar: 0.8`; no ratified document contains any bar. ADR-0031 §3 says the
+  policy is met "when that fraction is RISING, not when it is high" — the ratchet is
+  a trend, deliberately. The plan's own `^demotion-bar` sequence smuggles "high" into
+  a policy that says the opposite, and the first real reading (0.636) would fail a
+  bar nobody ratified. ^conflict ^demotion-bar-law>}
+- **C2 — the sprint cannot show the one thing §6 makes normative.**
+  {<`specs/contracts/recall-interfaces.rn` §6 requires "the TREND of one number" on
+  "a cadence"; `writeReport` overwrites a single file per run and nothing schedules
+  it. No history, no series, no observable ratchet. The §6 requirement is one
+  sentence — the plan's "designed in specs/contracts/recall-interfaces.rn" also
+  overstates how much design exists to implement. ^conflict ^trend-law>}
+- **C3 — the "frozen 17-verb table" has 18 verbs.** {<`packages/renown-index/src/cli.ts`
+  VERB_TABLE carries `capabilities` as an 18th entry; the file's own header ("frozen
+  seventeen-verb table") and `specs/contracts/r1-interfaces.rn` §205–226 still say
+  seventeen. The freeze the plan defers a ceremony for was already silently violated
+  by an earlier change. The router-absorb ceremony must first reconcile the table it
+  absorbs into. ^conflict ^frozen-surface ^r1-interfaces>}
+- **C4 — H3 as implemented makes the §6 acceptance clause unfalsifiable.** {<The wall
+  contract's receipt requires "audit identical in both modes". The burst's
+  `advisoryDenialTwin` re-runs the advisory grounding and re-stamps its record with
+  enforcement "native" when the kernel denies — identity by CONSTRUCTION, a parity
+  check that cannot fail. The W3 gate advisory asked for a named producer so the
+  clause would have evidence; a twin-stamp gives it a definition instead. The native
+  record must be derived from natively-observed facts (spec digest, child exit,
+  denied path, errno class) and COMPARED field-by-field to the advisory record —
+  identity as a theorem. And the production gap survives: outside the battery, a
+  kernel denial still writes nothing, because the driver is the only invoker (see
+  §2). ^conflict ^wall-contract ^vacuity>}
+- **C5 — two carried gate conditions were dropped.** {<The W5 gate carried a BINDING
+  condition to W6: a durable per-directory typecheck for `packages/harkness-native/`
+  (outside the root tsconfig graph; nothing typechecks battery.ts — and the untyped
+  surface grew from 2 files to 5 in the burst). The W5-native prompt carries a
+  BLOCKING condition: literal `/proc` of a real second principal, `hidepid=2` named
+  in the receipt — `hidepid=2` is still UNSET on the box (deferred 2026-08-20;
+  runbook step 2 unexecuted). The burst code honors the second-principal rule
+  (`requires-second-uid` skip exists); the plan text carries neither condition.
+  ^conflict ^carried-conditions>}
+- **C6 — H4's acceptance receipt has no schema, and creating it is governance.**
+  {<Runbook §5 step 7 shapes the Phase-0 acceptance object to
+  `fleet/schemas/migration-parity-receipt-v1` — which does not exist, is owed to "R2's
+  batch" per the workbench-boundary proposal, and sits under `fleet/schemas/**`,
+  which is BOTH a protectedGlob and a governanceGlob. Per ADR-0022, governance paths
+  are outside the receipt route entirely: direct human approval, strictly harder than
+  the R1 ceremony. The plan promises "per-step receipts (runbook §5 discipline)"
+  without noticing step 7 is blocked on a Sarthak-only artifact it never lists.
+  ^conflict ^receipt-route ^governance>}
+- **C7 — the plan cites unlanded bytes as standing authority.** {<Mandate 2's wall
+  precondition quotes README §"Relevance is goodwill" and "P12". That README section
+  exists only inside an uncommitted +205/−142 rewrite of a receipt-gated protected
+  file (w8 open); the committed README has zero occurrences of "goodwill". The
+  actual sentence is weaker than the plan's paraphrase ("more useful once… CAN be
+  walled", not "must be unreadable"), and P12 is a chosen-path label ("goodwill
+  rooted in the superuser's ledger"), not a readability rule. The substance is
+  right — the operative scope rule lives in PLAN v2 §"tide sprint's scope" — but the
+  citation chain runs through bytes that have not passed their own gate, and
+  `principles/goodwill.rn` (which does state the strong form) is this plan's own T4
+  output: citing it is circular. Same class: the plan names
+  `packages/harkness-run/src/record-audit-store.ts` as an existing shadow source —
+  that file is untracked Aug-21 writ-seam work whose store design the writ gate
+  found loses decisions under concurrency. ^conflict ^citation-hygiene>}
+
+## 2 — The missing wave: the wall never touches the product path
+
+{<`packages/harkness-run/src/broker.ts:87` and `src/spawn.ts:98` hardcode
+enforcement "advisory", and nothing in harkness-run references the launcher or
+harkd. The path agents are actually launched through cannot invoke the native wall,
+and no wave of the Phase 0 contract names that bridge. So the plan's critical-path
+claim — "Tide's trustworthiness precondition is the wall" — ends one wave short:
+W5+W6+R1 prove the PRIMITIVE; they confine nobody. The ledger becomes unreadable by
+the agents it values only when (a) the bridge exists and (b) agent launches run
+through it. Track H "finishes the wall" in the contract's sense and the plan should
+say plainly that Tide stays shadow-only even after R1, until a bridge contract —
+drafted as its own wave set, ratified like Phase 0 was — lands and activates.
+^finding ^bridge ^critical-path>}
+
+## 3 — §1's findings, corrected
+
+The verdict sentences survive; most numbers do not. Per mandate:
+
+**Mandate 1.** {<"No recall verb" TRUE (but the table is 18, see C3). "No
+import.meta.main / no root script" — true at HEAD, already false in the tree (the
+diff implements R1 verbatim, citing the plan). "Binary absent from build images"
+TRUE and understated: recall is also absent from `fleet/src/capabilities.ts`
+entirely — the fleet's capability ledger has no opinion on recall, a fifth
+unshipping blocker the plan never names. "Four search-debt records" — four FILES,
+ELEVEN records (the writ file alone holds eight), plus an archived twelfth and
+^retrieval-debt spans in two more documents. "~30 named spans" — 54 span items, 42
+distinct paths. "Structure losing to grep for plumbing reasons, not capability
+reasons" — wrong for nine of eleven records, which blame missing annotations and
+profile capability, not plumbing. And no record carries a reproducible grep ground
+truth: the eleven grepBaseline patterns in `sprint/queries.json` are fresh
+authorship the debt records never vouched for. ^correction ^mandate-rags>}
+
+{<Two findings the plan could not have made and v2 must carry: the engine's core
+file `packages/renown-recall/src/recall.ts` contains a literal NUL byte (a cache-key
+separator authored as a raw byte, line ~298), so grep classifies it binary and
+silently skips it — the RAG-replacement engine is the one file in its package that
+grep cannot read; and `renown-recall` is not actually a package (no package.json, no
+tsconfig, absent from root references — `tsc -b` has never typechecked it; it runs
+only because Bun tolerates relative imports into renown-index). ^evidence
+^unshipped>}
+
+**Mandate 2.** {<"~2,100 lines" TRUE (2,106). "'Will' is goodwill" — no repo
+artifact establishes "Will" as a term; the ratified nomenclature is lens house /
+tide / long hall / contact sheet. "No tide loop / no GitLedger / no constitution /
+zero influence edges" — all true at HEAD, all false in the tree within 25 minutes of
+authoring; the tide has already run twice on the live corpus, byte-identical on
+replay, 118 events, 6 edges — T3's acceptance line was consumed by the burst,
+ungated. O5's posture is NOT "recommended, not yet ratified": ADR-0026 ratified it
+(the plan copied the stale DECISIONS line that a same-day entry contradicts), and
+ADR-0027 then carved the decay rate out as the ONE self-tunable parameter.
+GoodwillValueEvent/GoodwillInfluenceEvent both pre-exist at HEAD and the ingest
+path accepts both — T1 genuinely needs no new event kind, which the plan gets
+right. ^correction ^mandate-tide>}
+
+{<The live defect v2 must fix before T1 counts anything: the GitLedger ruling arm is
+dead on the actual corpus. Its RULING_LINE regex demands a verdict-token grammar
+("answer: yes — (name, date)"); all eleven answered design-question records use the
+legacy free-form ("answer: (Sarthak, 2026-08-20, verbatim) …"). Zero matches —
+confirmed by tide.json's own emitter list, which lacks git-ledger-rulings. The
+reader also caps at one ruling per file (exec, not matchAll; idempotency key without
+index). Parse the corpus that exists, not the corpus one wishes existed. ^defect
+^t1>}
+
+**Mandate 3.** {<"DECISIONS.rn 31 sequences" — 31 is a line count; the file holds 89
+open digraphs (~87 balanced sequences), and the plan's own commissioned scanner
+counts occurrences, so the plan and its instrument disagree about what a "sequence"
+is. "Gate reviews 60+" generalizes from ONE file — the still-untracked writ gate
+review (64); the committed SVRN review holds 17. The 2/6-2/6-2/6 sample is off:
+measured, 13% of 313 non-test .ts/.rs files are renown-commented, 60% plain-prose,
+26% uncommented — adoption ~2.5× WORSE than the sample implied (which strengthens
+the mandate and invalidates the evidence). "Zero-comment files postdate ADR-0030" —
+the newest do (all 19 svrn-vscode files, built by sol AFTER the ADR, are 0-comment:
+the ADR is not reaching executor prompts), but the bulk (39 fleet files) predates
+it. launch.rs's five hand-authored sequences are real — and M3's payoff is ~12×
+understated: 19 .rs files carry 59 sequences, and four .sh files carry 13 more that
+ADR-0030 names in scope and neither M1's denominator nor any profile can see.
+^correction ^mandate-renown>}
+
+**The wall.** {<W1–W4 receipts check out exactly as claimed (kernel 7.0, raw ABI 8
+clamped to 4, all four proven on-box). Two additions: the contract's substrate
+section still pins Ubuntu 24.04 / kernel 6.8 / ABI 4 and rests its ^separation
+fallback argument on an ABI-4 signal gap that no longer exists (the clamp, not the
+ABI, is now the reason — contract drift to note at R1); and the box's verify stage
+has OOM-killed three consecutive jobs and has never validated this repository — plus
+the SVRN autopsy showed the full TS suite is exactly the workload that exhausts the
+2-core/8 GB box. H4 must scope box runs to the targeted native suites only.
+^correction ^wall>}
+
+## 4 — Track-by-track disposition
+
+- **Track H** — {<H1/H2 exist and honor more than the plan asked (requires-second-uid);
+  H3 exists but is C4-vacuous; H4 remains genuinely undone and under-specified:
+  hidepid=2 (deliberate remount + fstab, verify the build host survives) is its
+  unstated step zero, the W6 typecheck condition its unstated step one, the receipt
+  schema its unstated Sarthak dependency, and box workload its unstated constraint.
+  The battery lives in `battery-native.ts` where the contract's W5 row names
+  `battery.ts` — permitted by §3's free-basename rule, but the departure and the
+  broken "~14 tests" mapping should be recorded. ^disposition ^track-h>}
+- **Track R** — {<R1 done as specified (ceremony correctly not taken). R2 exists but
+  fails C1/C2, and its overlap metric is unfalsifiable as shipped: near-zero overlap
+  (0–0.15) even on queries scored structure-alone — recall and grep return mostly
+  disjoint files, and the judge counts a query answered with zero agreement against
+  its own baseline. v2 replaces the invented bar with ADR-0031's trend, appends a
+  per-run history series, and makes the judgment falsifiable via adjudicated
+  expected spans (nine of eleven debt records already name the spans that should
+  answer). R3's adoption pass is partial: two owed rags (candidate-ledger,
+  symlink-install) appear only inside the debt records that owe them — exactly the
+  two failing queries. The recall engine's top hits are the debt records themselves;
+  the corpus's best-annotated documents about retrieval failure are the
+  retrieval-failure records. ^disposition ^track-r>}
+- **Track T** — {<T1 exists minus its ruling arm (§3 defect) and minus any deploy
+  source (O1 names merge/accept/DEPLOY; v2 records deploys as out-of-scope v1 or
+  names a source). T2 exists but the convention is split at birth: the plan and
+  goodwill.rn stamp bracket-decimal materialities, chorus-proposal.rn stamps
+  comma-word ("primary") which the scanner SILENTLY downgrades to weakest-tier, and
+  the uncommitted README documents the comma-word form as canonical. One grammar
+  must win, be declared in the registry, and the scanner must warn, not shrug. T2
+  also needs its gaming note written down: influence edges are self-declared by the
+  agent landing the work; in shadow that is fine, but the convention text should say
+  kickback-shaped declarations are exactly what the wall + evaluator caps exist for.
+  T3 exists and its invariants hold on live data (11/0, byte-identical replay ×2) —
+  what it lacks is provenance, so its acceptance line is consumed only when the gate
+  re-derives it. T4 is drafted and correctly self-labels DRAFT; its derives-from
+  chain runs through the unlanded README rewrite (C7, w8). ^disposition ^track-t>}
+- **Track M** — {<M1 built to the fleet-report convention, with three defects: it
+  deep-imports `renown-profiles-code/src/resolve.ts` in violation of that package's
+  own no-deep-imports law (workaround for rustProfile not being exported — an owed
+  ceremony the scanner routes around instead of recording); its denominator omits
+  .sh (13 sequences invisible); and its in-name-only list indicts the governance
+  corpus itself (seven ADRs, architecture.rn, three of four fleet reports) — worth
+  stating in the plan because it sizes the real debt. M2 is live (see §0); its
+  design conflates two detectors — `renown check` passes zero-sequence files, so the
+  blocking half can never catch renown-in-name-only; only M1's floor can, and the
+  hook is also the repo's first-ever warn-level gate (novel, unflagged). The
+  harden/don't-harden decision needs its input named NOW (which M1 number, read
+  when) or it will be vibes. M3 works and is understated (§3); `--profile rust`
+  still fails at the CLI (hardcoded profile list), and the index.ts export is an
+  owed ceremony v2 must queue. ^disposition ^track-m>}
+- **Track E** — {<The only unbuilt track — and the one the program's own ratified
+  philosophy says to build FIRST. Consumer inversion (ADR-0023) applied to this plan
+  means the dashboard is the consumer that disciplines the tracks: land the page
+  reading the four report JSONs with grey "not yet measured" cards, then let every
+  track turn its card green. Sequencing it last repeats the pattern the program was
+  re-founded to break. It must also reconcile with the standing surfaces (board =
+  record, viewer = questions, desk = acts): one measurement page, linked from the
+  board, brutalist/mono per the standing style directive — not a fourth
+  free-floating surface. ^disposition ^track-e ^consumer-inversion>}
+
+## 5 — What the plan never says
+
+- {<**Who executes and who approves.** ADR-0029 (Fable engineers the stack; sol
+  writes .rn specification; Sonnet retired), ADR-0033 (sol engineers Linux-native,
+  Fable reviews), ADR-0038 (a Fable subprocess approves EVERY merge). A plan in this
+  repo that assigns no executor, venue, or gate per track is silent on the axis the
+  last three cycles' lessons live on — and the burst is what that silence buys.
+  ^omission ^model-policy>}
+- {<**Its place under the ratified ladder.** Track T is Phase 1 work, Tracks R/M are
+  Phase 2 authorship territory, and the ladder is ratified (ADR-0023). The plan is
+  legal under P2-as-law — draft ahead, block at ACTIVATION — but never cites it, and
+  never marks what ACTIVATION means per track (T: any authority read of goodwill
+  output; M: warn→block; R: demotion; H: R1 + bridge). ^omission ^ladder>}
+- {<**Closure numbers.** For a plan whose aesthetic is "one number, never vibes,"
+  no mandate has a stated closing condition: what fraction, held how long, closes
+  mandate 1? which M1 reading hardens M2? what event volume makes mandate 2's data
+  production "real"? v2 states each track's acceptance as a readable predicate.
+  ^omission ^acceptance>}
+- {<**The burst's own governance.** The plan now needs a Track P — inventory,
+  separate from writ debris, branch, clean-worktree verification, Fable gate with a
+  mutation pass, DECISIONS entry — as its critical path. Nothing else in the plan
+  may land before its own provenance is repaired. ^omission ^track-p>}
+
+## 6 — What the plan gets right
+
+{<Credit where due, because the shape should survive the amendment: the three-mandate
+framing is the correct reading of the standing directives; the HEAD-state diagnosis
+("engine built, product unshipped, measurement absent") was accurate when written;
+the free-path/ceremony split is drawn correctly at every point checked (H1–H3 free,
+T1/T3/T4 unprotected, R1's router-absorb correctly deferred, M1 checked against the
+manifest); H3 answers a real recorded gate advisory; R2's both-ways measurement and
+demotion-as-a-read instinct are right; T2's start-with-this-plan bootstrap is the
+correct first edge; E's thresholds-on-the-card-face rule is the right honesty
+discipline; and the plan stamps the first ^influence edge on itself, which is
+exactly the dogfooding the mandates demand. The plan's failure mode is not design —
+it is that its facts lagged its own execution by twenty-three minutes, and its
+governance lagged by more. ^credit>}
+
+## 7 — Amendments applied in v2 (same file)
+
+1. New §0: reality statement + **Track P (provenance gate)** as critical path; venue
+   rule (clean worktrees; never this checkout); the writ-debris exclusion list.
+2. §1 findings corrected per §3 above; HEAD-vs-tree honesty; stale numbers replaced
+   with scanner-derived ones (labeled as ungated pending Track P).
+3. Track H: adds hidepid=2 step, W6 typecheck condition, receipt-schema dependency
+   (Sarthak item), H3 redesigned as a comparison theorem, box-workload constraint,
+   battery-file naming note, contract-drift note for R1.
+4. Track R: ADR-0031 trend semantics replace the 0.8 bar (bar deleted; any absolute
+   bar is a future one-line ADR); per-run history series + cadence; falsifiable
+   judgment via adjudicated expected spans; R4 added (ship recall: fleet capability
+   entry, build-image provisioning, AGENTS.md surfacing, NUL-byte fix, package
+   ceremony queued).
+5. Track T: ruling-line grammar fixed to the corpus's real form (multi-ruling,
+   indexed idempotency); influence grammar unified (bracket-decimal canonical,
+   registry declaration, scanner warns on word-form); gaming note; deploy-source
+   scoping; O5 wording corrected; citation chain repaired (cite PLAN v2's scope rule
+   and ADR-0027/0036 directly, not the unlanded README).
+6. Track M: M4 added (.sh profile + denominator); --profile rust CLI fix; deep-import
+   recorded as debt until the export ceremony; harden-decision input named; sequence
+   counting definition pinned (occurrences, per the scanner).
+7. Track E: promoted to land FIRST (consumer inversion); board-linked, standing
+   style; grey-until-measured cards.
+8. §3 ceremonies expanded: receipt schema (direct human approval — hardest item),
+   verb-table 17→18 reconciliation, recall package boundary, rustProfile export,
+   README rewrite receipt (w8) as T4's upstream; O5 removed from "not ratified".
+9. New §4: executors, venues, and gates per track under ADR-0029/0033/0038.
+10. New §5: the bridge — named as the wall's missing wave with its own contract
+    plan; Tide's precondition restated honestly.
+
+## 8 — Routed to Sarthak (and explicitly not acted on here)
+
+- {<The frozen-spec preamble (§0): whose edit is it, and where should its intent
+  live if intended? Filed as design-question dq1. Until ruled, the diff stays
+  untouched in the working tree. ^question ^frozen-surface>}
+- The receipt schema (C6): direct-human governance artifact; blocks runbook step 7.
+- The verb-table reconciliation (C3): exact-byte contract amendment, recommend
+  ratifying 18 with `capabilities` recorded as a retroactively-ratified addition.
+- R1 ceremony + README rewrite receipt (w8) + writ disposition (w1): already his,
+  unchanged by this review; listed because Track P must not absorb w1's debris.
+- `.cowork-snapshot.tar.gz` (Aug 20, repo root): stray vendor tarball, delete or
+  keep is a one-word ruling.
+
+## Changelog
+
+- 2026-08-28: review 1 authored (Fable). Four independent verification agents over
+  HEAD and tree; forensic timeline; renown check run on this file and the plan.
+  {<The review's own influence edges: ^influence(dogfooding-closure-plan[0.9],wall-contract[0.5],renown-first-search[0.5]) ^influence-declaration>}

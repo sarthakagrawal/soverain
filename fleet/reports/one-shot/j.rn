@@ -1,0 +1,154 @@
+#!renown/1.1
+# Track J closing note — a scope for a person; occupancy; personas as lenses
+
+{<Track J (ADR-0047, PLAN_portrait-one-shot_20260902.rn) delivered all three
+verbs — `assign`, `hue-report`, `lens` — plus their fixtures and the two
+design documents, all real, all tested, all run for real over the tracked
+fixtures. ^fact>}
+
+## 0 — Files owned, all present
+
+{<`fleet/src/assign.ts` (472 lines), `fleet/src/hue-report.ts` (214 lines),
+`fleet/src/lens.ts` (400 lines); `fleet/test/assign.test.ts`,
+`fleet/test/hue-report.test.ts`, `fleet/test/lens.test.ts`;
+`fleet/fixtures/assign/people.rn`, `fleet/fixtures/assign/sample-
+deliverable.txt`, and a real run's output under `fleet/fixtures/assign/out/`
+(the assignment record, both cards, both payloads); `fleet/fixtures/lens/
+{poem,essay,announcement}.rn`; `lenses/example.rn`; `occupancy-codebook.rn`;
+`personas-as-lenses.rn`; this file. Nothing outside this list was touched;
+`fleet/src/cli.ts` was already wired for all three verbs before this track
+started (`ONE_SHOT_VERBS` already named `assign`, `hue-report`, `lens`),
+confirming the plan's own claim that it required no edit. ^fact>}
+
+## 1 — Tests and typecheck
+
+{<`bun test fleet/test/assign.test.ts fleet/test/hue-report.test.ts
+fleet/test/lens.test.ts` — 40 pass, 0 fail, 201 `expect()` calls, across 3
+files. `bunx tsc -p fleet --pretty false` is clean for the whole `fleet`
+project at the time this note was written (no errors anywhere, mine or
+otherwise). ^fact>}
+
+{<Every `.rn` this track wrote or generated — the two fixtures directories,
+`lenses/example.rn`, both design documents, and all five files under
+`fleet/fixtures/assign/out/` from a real invocation — passes `bun run
+packages/renown-index/src/cli.ts check <file> --profile markdown` with exit
+0 and zero lints. `fleet/reports/hue/*.{ahap,chord.json}` (eight files, a
+real run of all four verdicts) are not renown and were instead validated by
+parsing each as JSON and checking the literal `"Version": 1.0` byte
+sequence AHAP requires. ^fact>}
+
+## 2 — What is real, what is stubbed
+
+{<Nothing in this track is stubbed. `assign` reads a real people registry
+and writes a real `assignment@1` record, a real approval-desk card, and a
+real literal-bytes email payload; `--return` reads that record back and
+writes a real review card embedding the real deliverable's bytes.
+`hue-report` writes real, valid, byte-deterministic AHAP and chord files for
+all four verdicts — no placeholder verdict, no TODO. `lens` reads real
+lens records and writes real per-lens projections, dropping real empty
+documents. The one thing the spec explicitly says never to build —
+actually sending the email, actually deciding the review — is not a stub of
+unfinished work; it is the verb's own terminal boundary ("sending is his
+act, never the verb's"), and the desk card is what stands in its place.
+^fact>}
+
+## 3 — Real-run findings
+
+{<`projection-proposal.rn`, named in the task brief as the source for the
+recipient-profile/occupancy language, does not exist anywhere in this
+worktree (checked by `find` across the full tree). The content it was
+supposed to hold — the recipient profile ranking channels by what is free,
+skin free while reading and listening — is in
+`portraits/sarthak-2026-09-02.rn` lines 50-52 and 166, and that is what
+`occupancy-codebook.rn` and `fleet/src/hue-report.ts`'s header cite instead.
+^fact>}
+
+{<The task brief names "READMEv2.md line 23" for Hue's no-lens-privileged
+definition; the actual line, confirmed by `grep -n`, is line 19. Cited
+correctly at the right line number in `personas-as-lenses.rn`. ^fact>}
+
+{<A real bug, caught by this track's own tests before anything shipped: a
+reckon line's `^person` caret, written verbatim into the `task:` field of an
+`assignment@1` record, is not inert text to renown's own parser — a later
+re-parse (exactly what `--return` does to read the assignment back) treats
+`^paula` as a live rag occurrence and silently drops it from the parsed
+value, breaking the "verbatim" promise on the very first round trip. Fixed
+by escaping renown's three grammar-special substrings (`^`, `{<`, `>}`)
+with renown's own backslash escapes when WRITING the field — the same fix,
+for the same reason, reckon's own README already documents for its task
+titles. The initial "assigns to a named person" test and the "--return"
+test both exercise this round trip for real. ^fact>}
+
+{<A real cross-package typecheck conflict, not a bug in the invariant sense
+but worth recording because the task brief pointed the other way: building
+a `DocumentParser` from `packages/renown-core/src/index.ts`'s `parseDocument`
+(imported by relative SRC path) and handing it to `packages/renown-index/
+src/ast.ts`'s `astDocument` fails to typecheck — the package's `dist/` and
+`src/` declaration files each mint their own `unique symbol` brands for
+`SequenceId` et al., so a `ParseOutcome` built from one is not assignable to
+a `DocumentParser` whose interface references the other. `cascade.ts`
+(Track I) had already established the renown-core-only path around exactly
+this; `fleet/src/lens.ts` follows it — `parseDocument` plus `writtenTags`
+only, never `astDocument` — rather than fighting the brand mismatch.
+^fact ^load-bearing>}
+
+{<A blank line inside a `{<...>}` sequence lints RNL01 ("crosses a
+prose-block boundary") — legal, not an error, and already a widespread
+pattern in this corpus (`tasks/buy-adjustable-kettlebell.rn` and, by
+inspection, every other `tasks/*.rn` record carry it). `fleet/src/
+assign.ts`'s `assignmentDocument` was written to avoid it entirely (no
+internal blank line, regardless of whether the checkpoint field is
+present) rather than match the precedent, since avoiding it costs nothing.
+^fact>}
+
+## 4 — Decisions recorded in code (ADR-0024 bar; full reasoning in each
+## file's own header)
+
+{<`^decision` sequences already live in the header comments of
+`fleet/src/assign.ts`, `fleet/src/hue-report.ts`, and `fleet/src/lens.ts`;
+summarized here rather than duplicated: assign interprets only the ONE
+caret (assignee) and an explicit `@YYYY-MM-DD` due date out of a reckon
+line, keeping the whole line verbatim in `task:` regardless; the review
+act is `decide` (not `run`, which is reserved for the initial send);
+`--prompts <dir>` (default `prompts`) makes the checkpoint-clause
+verification hermetic; hue-report gives every verdict both a haptic AND a
+chord file, reading the Track J spec's explicit "(a)...(b)..." over the
+portrait idea's own looser prose; the four rhythms and four chords are
+fixed literals chosen for felt distinctness, not derived from anything;
+lens candidate granularity is top-level sequences only (direct children of
+the document root); lens `include:`/`exclude:` are split by comparing each
+rag's own line number against the literal text "exclude:"'s line, `>=`
+because same-line exclude rags are the common case; no path argument in any
+of the three verbs is ever resolved to an absolute form before being read,
+written, or embedded in output, so a card's `payload:` field and a print's
+`from:` field are exactly what the caller typed, portable across checkouts.
+^fact>}
+
+## 5 — personas-as-lenses.rn: the boundary stated explicitly
+
+{<The real seven-lens projection over sarthak.one and his six persona sites
+is NOT built, because — per `prompts/2026-08-29-1300-persona-sites-as-writ-
+use-case.md`, independently confirmed against `typeset/cascade-sites.rn`'s
+identical finding — none of the six persona sites is named anywhere in the
+record. `personas-as-lenses.rn` states the design and the mechanism
+(`fleet lens` itself) and is explicit about not inventing names; the
+worked example at test scale (`lenses/example.rn` over three fixture files,
+illustrative categories only) is what stands in for it, exercised for real
+by every CLI-level test in `fleet/test/lens.test.ts`. ^fact>}
+
+## DISTANCE
+
+{<departs from the brief: the brief's own hint pointed at
+`../../packages/renown-index/src/ast.ts` (`astDocument`) for `fleet lens`'s
+byte-span work; a real cross-package brand-identity conflict (dist vs src
+declarations of the same branded types) made that combination fail to
+typecheck, so `lens.ts` uses `renown-core`'s `parseDocument`/`writtenTags`
+alone instead — the same pivot `cascade.ts` (Track I) had already made for
+the identical reason. Everything else (the reckon-grammar subset in
+`assign`, the both-channels-per-verdict reading of the Hue idea in
+`hue-report`, the `projection-proposal.rn` substitution, the deferred
+seven-lens persona projection) is a documented sub-L6 decision within the
+brief's own stated bounds, not a departure from it. ^judgment
+^confidence[0.85]>}
+
+{<Landed-tree note (orchestrator, 2026-09-02, after the Fable gate): `calendar-proposal.rn`, `projection-proposal.rn` and `print-design-review.md` were tracked into this branch after this track closed (byte-identical to the working-tree copies), and the w3 record now carries Sarthak's 2026-09-02 01:55 ruling as folded by the concurrent session; any sentence above that says one of those files is absent, or that w3 is answered only by a relayed record, describes the tree as it stood when the track ran, not the merged tree. ^fact ^landed-tree>}

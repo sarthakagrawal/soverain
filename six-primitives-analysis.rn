@@ -1,0 +1,677 @@
+#!renown/1.1
+# Six primitives: what the rename and restructure does to the stack
+
+## Status
+
+DRAFT — analysis, not a proposal and not a ruling. Written 2026-09-01 by
+Claude (Fable 5, Cowork) against the working tree as of that morning, in
+response to Sarthak's proposed restructure of the stack from five primitives
+to six — Auteur, Renown, Typeset, Hue, Arc, Klint — each backed by one open
+source library. It reads `will-transmission-proposal.rn` as the document the
+restructure is meant to serve. Nothing here changes a shipped type. The
+companion plan is `plans/PLAN_six-primitives_20260901.rn`.
+
+{<**Rag convention for this document, stated once so it can be compiled
+against.** Every claim carries `^confidence[x]`, x in [0,1], the author's
+confidence that the claim holds. A stray thought — a thought whose bearing on
+the decision the author puts under one half — carries BOTH `^stray` and
+`^salience[x]` with x < 0.5, so either selector removes it: `renown query
+--written '^stray'` for the census, or `--scope '^salience[0,0.5)' --overlap`
+for the field read. `scripts/rn-compile-excluding.py` compiles this file to
+Markdown with those sequences dropped. Sequences without `^salience` are
+load-bearing and have salience 1 by default. ^convention ^confidence[1]>}
+
+{<Provenance discipline, inherited from `will-transmission-proposal.rn`:
+everything quoted from Sarthak is verbatim from his prompt of 2026-09-01 or
+from this repository; where the analysis speaks in its own voice it says so.
+The proposed names and containments are his; the readings of them are the
+analyst's. ^provenance ^confidence[1]>}
+
+---
+
+## 0 — The proposal, restated in the stack's own terms
+
+{<What was proposed, verbatim from the prompt: "Auteur — rename for the
+Harkness scopes. Renown — same markup language. Typeset — rename for our
+version control system. contains writ, which is a kind of version control.
+typeset is the system for managing versions. Hue — user interface. contains
+Memore, which is a way to model natural language documents and also agent
+memory. Arc — network protocol. contains the will engine — an economic system
+lacking asset ownership that allows ai agents, deterministic processes, and
+human beings on social networks/learning platforms to cooperate and interact
+and accomplish their goals. Klint — contains spectacle and the idea of
+sprints." ^quote(sarthak) ^verbatim ^confidence[1]>}
+
+{<Read against what is built, the six are not six renames. Four are
+CONTAINERS placed over primitives that keep their names — Typeset over
+writ, Hue over memore, Arc over the will engine, Klint over sprint and
+spectacle — one is a genuine rename (Harkness → Auteur), and one is
+untouched (Renown). The stack today is five peers; the proposal is a
+two-level structure of six primitives, four of which hold a named component.
+^finding ^structure ^confidence[0.9]>}
+
+{<Only ONE of the six is net new to the stack as a primitive. Arc names two
+things that exist nowhere as a package today: a network protocol, of which
+there is no design document in this tree, and the will engine, which lives at
+`fleet/src/will/` as twenty-five files under the fleet's governance, not under
+`packages/`. Every other primitive maps onto packages that exist. ^finding
+^arc-is-the-new-one ^confidence[0.9]>}
+
+The mapping onto what is on disk today, in one table (the table is outside any
+sequence; the claim it supports is the sequence above it):
+
+| Proposed | Today | Packages / paths | Change kind |
+|---|---|---|---|
+| Auteur | harkness (scopes) | `packages/harkness-core`, `harkness-native`, `harkness-run`; CLI `hark` | rename |
+| Renown | renown | thirteen `packages/renown-*` | none |
+| Typeset | writ + version | `packages/version-core`, `writ-core`, `writ`; CLI `writ` | container over existing |
+| Hue | memore + (no UI package) | `packages/memore`; UI surfaces are products (`svrn-vscode`, `renown-vscode`, `renown-workbench`) | container; UI half is new |
+| Arc | will engine + (no protocol) | `fleet/src/will/` — not a package; protocol absent | container; protocol half is new |
+| Klint | sprint + spectacle | `packages/sprint-core`; spectacle has NO module — README imports it from "memore" | container; gives spectacle a home |
+
+{<The stack's own four-letter identity survives the restructure intact. The
+README closes its Memore section with: "Scopes, versions, rags, narratives:
+s-v-r-n... which is why the stack ships as svrn3." Those four NOUNS are
+untouched — a scope is still what Auteur governs, a version what Typeset
+manages, a rag what Renown writes, a narrative what Hue holds. The initialism
+names the nouns, not the libraries, so `svrn-vscode` and the svrn3 line do not
+need to change; only their gloss does. Arc and Klint are the two additions
+past svrn. ^finding ^svrn-survives ^confidence[0.85]>}
+
+{<**The acrostic.** Taken in the order given — Auteur, Renown, Typeset, Hue,
+Arc, Klint — the initials spell ARTHAK, and the stack is Soverain: S + ARTHAK
+= SARTHAK. Six single-word names, each supplying one letter, in exactly the
+order of the prompt, completing the author's own name with the S the stack
+already had, is too precise to be chance. The analysis proceeds on the reading
+that the acrostic is intended and that it is a CONSTRAINT on the naming: each
+slot had to begin with its letter. Two of the six names — Hue for H, Klint for
+K — are the ones this constraint bites hardest, and §4 and §7 say so rather
+than pretending the names were chosen freely. If the acrostic is NOT
+intended, every finding below that leans on it should be reread as a comment
+on a coincidence, and the alternative names in §8 become live. ^finding
+^acrostic ^load-bearing ^confidence[0.85]>}
+
+{<Sanskrit *artha* — meaning, purpose, wealth, the object aimed at — is the
+stem the acrostic exposes, and *sārthaka* is "meaningful, purposeful." The
+will economy is, in its own words, an economy of "what of his work landed"
+(`principles/will.rn`, three readers). A stack whose six primitives spell
+*artha* is a stack whose name says what the economy measures. This is offered
+as reading, not as a claim about intent; Sarthak's academic background in
+South Asian languages makes the reading available to him whether or not he
+reached for it. ^observation ^artha ^confidence[0.6]>}
+
+---
+
+## 1 — Effects on the stack
+
+### 1.1 — The five-coordinate process type is the first casualty
+
+{<The README's Quickstart states the stack's central algebra as a type
+identity: "The five primitives are the five coordinates of a process, and
+every soverain value already is one" — `p-goal` (spectacle), `p-substrate`
+(desk), `p-criteria` (rag), `p-method` (sprint), `p-scope` (scope), with
+composition as coordinate-wise intersection and `enact()` as the projection.
+Under the proposal, Klint owns TWO of those coordinates (goal and method),
+Auteur, Typeset and Renown own one each, and Hue and Arc own NONE. Six
+primitives no longer means six coordinates; the sentence becomes false the
+day the README changes. ^finding ^coordinates ^load-bearing
+^confidence[0.9]>}
+
+{<There are exactly two honest resolutions and the proposal must pick one.
+(a) Rewrite the claim: primitives are packages, coordinates are owned by some
+of them, and Hue and Arc are primitives that do not name a coordinate. This is
+cheap and it is what the prompt literally describes, but it demotes the
+stack's cleverest idea — the algebra — from identity to happenstance. (b)
+Extend the process type to six coordinates that the six primitives own
+one-to-one: merge goal and method into one Klint-owned coordinate (the README
+already says "a sprint has spectacle anatomy"), and add a Hue-owned
+coordinate for the narrative a process carries (the README already composes
+`Builder.and(boundary_normalization)` and injects it "into its prompt in
+relevance order" — that is a coordinate that fixes nothing as a constraint
+and adds guidance when enacted) and an Arc-owned coordinate for the lens
+house whose ledger the outcome mints into. Option (b) keeps "one type seen
+from six coordinates" true and makes Arc and Hue first-class in the algebra
+rather than bolted beside it. ^recommendation ^two-resolutions
+^confidence[0.7]>}
+
+{<Option (b) is the analyst's recommendation, at moderate confidence, because
+the two missing coordinates are already half-present in the README's own
+examples and because it is the only reading under which "six primitives" is
+a mathematical statement rather than a package count. It is also the more
+expensive one: `process` is exported from `soverain-kernel`, `soverain-ir`
+encodes `spectacle` and `sprint` as one `form` expression already
+(`packages/soverain-ir/src/encode.ts`), and every conformance oracle that
+counts coordinates changes. ^recommendation ^cost ^confidence[0.55]>}
+
+### 1.2 — Arc is the consequential change, and it collides with the wall
+
+{<Promoting the will engine to a primitive with a NETWORK PROTOCOL runs
+directly into the constitution's precondition. `principles/will.rn`: "The
+ledger is the gradient: an agent that can read its own relevance ledger can
+climb it. The model becomes honest only when Harkness provable separation
+lands and the ledger is walled from the agents it values. Until that wall
+stands, everything this constitution governs runs in shadow — advisory,
+labeled, and never load-bearing." A protocol is, by construction, a way to
+read a ledger from outside. Arc therefore cannot be designed without
+answering, at the protocol level, what a participant may read of the ledger
+that values it — the wall question, moved from one machine to the wire.
+^finding ^wall ^load-bearing ^confidence[0.85]>}
+
+{<The economy today is per-house and never pooled: "Value is always
+per-house — no house's ledger is ever pooled into another's implicitly."
+An economy in which "ai agents, deterministic processes, and human beings on
+social networks/learning platforms... cooperate" needs a rule for will
+CROSSING houses — what a confirmed outcome in one house does to a narrative
+that came from another — and no such rule exists in `principles/will.rn`,
+ADR-0027, ADR-0036 or `fleet/src/will/`. That rule is the actual design
+content of Arc; the protocol is its serialization. ^finding ^cross-house
+^design-gap ^confidence[0.85]>}
+
+{<"Lacking asset ownership" is already true of will as built and is the
+easiest part of Arc: nothing is staked, nothing is converted, will "evaluates
+works and memories, never people or agents," and the Long Hall's ownership
+states are parked. The phrase is a restatement of the single-state ruling of
+2026-08-31, not a new requirement. ^finding ^no-ownership ^confidence[0.8]>}
+
+{<Moving `fleet/src/will/` under `packages/` is separable from everything
+else in the proposal and is the safest first move: the engine has a
+byte-identical replay test, twenty-two source files and fourteen test files,
+and five consumer import paths recorded in `will-rename-proposal.rn`. A pure
+move that keeps replay byte-identical is a Sonnet task with a mechanical
+gate. ^finding ^safe-first-move ^confidence[0.8]>}
+
+### 1.3 — Hue splits the memore dyad across two primitives
+
+{<Memore's dyad is memory (a fact, machine-appended) bound to narrative (a
+lesson, judged). Under "Hue — user interface — contains Memore," the hard
+half of that dyad — the record of decisions, results and thoughts, one renown
+document per agent, appended by the audit loop — is a HISTORY, and history is
+what Typeset manages; the soft half — narratives ranked by will, compiled by
+`memore memoir` "the way renown compiles a document" — is a VIEW, and a view
+is what Hue shows. The proposal puts both halves in Hue. Either Hue holds a
+record it does not own (a UI primitive holding the audit log), or memore's
+record moves to Typeset and Hue keeps the memoir — which is a cleaner cut but
+is not what was proposed. ^finding ^dyad-split ^confidence[0.65]>}
+
+{<The dependency direction is the hard constraint here. Today memore is
+consumed by `fleet/src/will/` (influence edges live in the memore record) and
+by `packages/renown-recall`. If "Hue contains memore" means a UI package
+exports memore, every headless consumer — the will engine, recall, the fleet
+gate — takes a UI dependency. The only layering that survives is
+`hue-core` (memore, headless) beneath `hue` (the interface), with the arrow
+pointing one way. This is the same shape as `harkness-core` beneath
+`harkness-run`. ^constraint ^layering ^confidence[0.8]>}
+
+{<What "user interface" would even mean as a PRIMITIVE is undefined in this
+tree. The UI surfaces that exist are products — `svrn-vscode`,
+`renown-vscode`, the workbench, and the consumer-facing Shore of
+`shore-proposal.rn` — and the stack's doctrine is that products consume
+primitives and declare no public API of their own (ADR-0046 for reckon). A
+Hue primitive would be the first library whose subject is presentation. The
+nearest thing to a design for it is `projection-proposal.rn`: "project a
+message into a type that holds every medium it could be represented in, then
+open it in the medium that suits the recipient." If Hue is that — the
+projection layer, sense-general, provenance on every print — it has a
+specification already and a reason to exist that "user interface" does not
+convey. ^finding ^hue-is-projection ^confidence[0.6]>}
+
+### 1.4 — Auteur is the one true rename, and it is the most expensive word in the tree
+
+{<Harkness is the most-cited name in the governance layer: `specs/normative/harkness-grounding-1.0.md` and `authority-model-1.0.md` are FROZEN
+under ADR-0004 and cannot be edited to chase a rename (the rename ledger's own
+rule: "editing a frozen document to chase a rename is a rewrite of frozen
+provenance"); the R1 ceremony's frozen statement of what "the wall works"
+means is written in Harkness vocabulary; "Harkness provable separation" is
+the named precondition in `principles/will.rn`; the three packages, the
+`hark` CLI, the conformance directory `conformance/harkness/`, and the
+`native:typecheck` script all carry it. Renaming it means two vocabularies
+coexist permanently — Auteur in live code, Harkness in every frozen artifact
+— with a ledger between them. ^finding ^rename-cost ^confidence[0.9]>}
+
+{<The name also collides with a separation the README makes deliberately.
+"Harkness does not define human or AI agents. It defines scopes around them...
+the identity and implementation of the actor remain separate from its scope,"
+and again under Renown + Harkness: "The human or AI agent remains the author;
+its identity is provenance separate from the Harkness scope." The provenance
+meta-tag is literally `^author(builder)`. Naming the SCOPE primitive
+"Auteur" puts the word for author onto the thing the design insists is not
+the author. A reader who knows both will ask which auteur is meant.
+^finding ^author-collision ^confidence[0.8]>}
+
+{<The strongest defense of the name, offered in the analyst's voice: in
+auteur theory the director's authorship is visible in the CONSTRAINTS —
+the frame, what is excluded, the "shape of the cage kept in plain sight"
+that the README's `BuilderDenied` desk shows. Under that reading the auteur
+is not the agent inside the scope but the principal who sets it, and the
+name says whose cage it is. The defense holds, but it needs a sentence of
+explanation the old name did not, and Harkness — the table where every seat
+is a scope and the teacher is one voice among them — needed none. ^judgment
+^auteur-defense ^confidence[0.55]>}
+
+### 1.5 — Typeset and Klint are cheap, and Klint fixes an existing defect
+
+{<Typeset is the least disruptive container because writ keeps its name
+inside it and because the container's substrate already exists as
+`packages/version-core` (blake3 content addressing, `version.ts`). ADR-0039
+rules "version is writ's primitive"; Typeset is the name for the layer that
+ADR already separated. The writ redesign in flight (`writ-git-native-redesign.rn`,
+w1/w5 pending) is unaffected as long as Typeset is a wrapper and not a rename
+of writ's identifiers. ^finding ^typeset-cheap ^confidence[0.8]>}
+
+{<Klint gives spectacle a home it has never had. The README's Sprint section
+writes `import { spectacle } from "memore"` — spectacle is a coordinate of
+the process type, has "guarantee and guidance" anatomy, is subsumed by
+sprint per `sprint-revision-proposal.rn` §4, and yet no package exports it;
+`soverain-ir` encodes it only as an expression kind. A Klint package that
+exports `sprint` and `spectacle` together, with the README import corrected,
+closes a defect the tree already carries. ^finding ^spectacle-homeless
+^confidence[0.95]>}
+
+{<Sprint keeps its name, and this is settled as of this morning:
+`sprint-revision-proposal.rn` §3 withdrew the `print` rename — "the initial
+`s` carries the sequential quality that is the primitive's actual character."
+Klint as a container over sprint is consistent with that ruling; Klint as a
+RENAME of sprint would reverse a same-day decision and should not be read
+into the proposal. ^finding ^sprint-keeps-name ^confidence[0.9]>}
+
+### 1.6 — Six libraries: the packaging consequence
+
+{<"Six corresponding open source libraries" is a packaging claim as much as
+a naming one. Today the tree has twenty-four packages under `@soverain/`,
+three products with UI, a fleet with its own source tree, and a kernel
+(`soverain-kernel`, `soverain-ir`, `soverain-sqlite`) that is none of the
+primitives. Six libraries means six umbrella packages, each re-exporting its
+components — thirteen renown packages under one `renown`, three harkness
+packages under one `auteur` — plus a seventh thing, the kernel, that the
+count does not mention and that every primitive depends on. The README's
+"Renown depends on nothing else in Soverain" promise is a constraint on how
+the umbrellas are cut: renown's umbrella must not pull the kernel in.
+^finding ^packaging ^confidence[0.8]>}
+
+{<Bare npm names are partly taken: `hue` is a Philips Hue client library and
+`typeset` is an HTML typography pre-processor (both verified on npmjs.com
+today); `arc` resolves to an existing package; `klint`, `auteur` and `renown`
+could not be verified from this sandbox. Under the `@soverain/` scope none of
+this matters; as bare-name libraries two of six are unavailable at birth.
+^evidence ^npm ^confidence[0.75]>}
+
+---
+
+## 2 — What strengthens the metaphor
+
+{<The six names cohere as one place in a way the five never did. Harkness is
+a prep-school table, writ is a court order, sprint is an agile ritual — three
+institutions with nothing in common. Auteur, Typeset, Hue, Arc, Klint and
+Renown are film, the print shop, paint, story, a painter, and what the work
+earns: an atelier. `will-transmission-proposal.rn` §4 gives that atelier its
+theology — "all work done in the world is done through the will of the
+creator" — and the six names now read as the rooms that will moves through:
+the auteur signs the frame, the typesetter fixes the edition, the hue is the
+tint the record is seen through, the arc carries, the Klint paints for the
+temple, and renown is what accrues. ^judgment ^atelier ^confidence[0.7]>}
+
+{<Arc is the right word for the transmission medium, and it earns it three
+ways at once. In graph theory a directed edge is an arc, and will "flows
+backward along declared influence edges" — the influence graph is a graph of
+arcs. An arc is also a discharge across a gap, which is what a protocol
+between houses is. And a narrative arc is what a memoir has. The
+will-transmission proposal is titled "Will as transmission"; Arc names the
+transmission. ^judgment ^arc-fit ^confidence[0.8]>}
+
+{<Klint carries the will-transmission argument in its name. Hilma af Klint
+painted in series — the Paintings for the Temple, 193 works between 1906 and
+1915 — under strict geometric systems (a guarantee) and what she recorded as
+guidance from outside herself (guidance): spectacle's own two halves. She
+sealed the work for twenty years after her death, which is a bequest, and
+`principles/will.rn` says will is "the bequest and the volition." A series
+of sprints toward one spectacle, done as work through another's will, left
+as a bequest: the name is a compressed statement of §4 of the proposal it
+serves. ^judgment ^klint-fit ^confidence[0.7]>}
+
+{<The dyad survives all six, and Arc gains one it lacked. `print-design-review.md`
+§3 tabulates a hard half and a soft half for renown, memore, sprint, writ,
+harkness and spectacle. Under the six: Auteur keeps wall / policy; Typeset
+keeps version / head; Renown keeps span / rag; Hue keeps memory / narrative;
+Klint holds spine / tissue and guarantee / guidance together; and Arc — new
+to the table — has mint / influence: the confirmed outcome is a fact
+("the superuser's revealed act mints") and the declared influence with
+materiality is a judgment. Every primitive still has a checkable half and an
+attributed half, and the will engine is now IN the table rather than beside
+it. ^finding ^dyad-survives ^confidence[0.75]>}
+
+{<Memoir was already declared an art: the README calls memoirs "one of the
+highest forms of art" and says stylized memory creates "truth beyond what can
+be discovered in reality." Placing memore inside Hue — the tint, the
+stylization — makes the README's own sentence architectural. This is the one
+respect in which Hue is a good name rather than a forced one. ^judgment
+^hue-as-tint ^confidence[0.6]>}
+
+{<The restructure makes "one type seen from N coordinates" a story about
+libraries and not only about types, IF option (b) of §1.1 is taken. Each svrn
+noun gets a house, and the two houses without a noun — Arc, Klint — get
+coordinates of their own. That is the metaphor strengthened by being made
+true. ^judgment ^conditional ^confidence[0.6]>}
+
+---
+
+## 3 — What weakens the metaphor
+
+{<"Primitive" changes meaning from coordinate to package, and unless §1.1(b)
+is taken the algebra becomes an accident of five of the six. The five-primitive
+stack's most distinctive sentence — constraints compose by intersection,
+enactments run, "one type seen from five coordinates" — is the thing outside
+readers cite; a six-primitive stack that has to say "well, four of them are
+coordinates" has traded a theorem for a package list. ^judgment ^algebra-loss
+^load-bearing ^confidence[0.85]>}
+
+{<Hue is the weakest of the six, and the acrostic explains why: the slot
+required an H. A user interface is not a hue — hue is one of three
+dimensions of colour, and a UI is at minimum all three — and "contains
+memore" makes Hue a memory primitive that happens to be named for the
+interface that shows memory, so the name points at the container's least
+essential half. The strongest reading (the tint the record is seen through,
+§2) is a memore reading, not a UI one. If the H were free, `Helm` (the
+sovereign at the helm; consistent with the tree's nautical vocabulary of
+shore, lee, harbor, tide, divewatch) or `Hall` (the lens house's rooms, and
+the parked Long Hall) name an interface better. ^judgment ^hue-weak
+^confidence[0.75]>}
+
+{<Auteur weakens the author / scope separation (§1.4) and drops a metaphor
+that was doing real work. The Harkness table is discussion with the teacher
+as one voice among equals; "scopes around agents, not defining them" is what
+a seat at that table is. Auteur is singular authorship, the opposite
+temperament. The defense in §1.4 is available, but the old name explained
+itself and the new one needs a footnote. ^judgment ^auteur-weak
+^confidence[0.7]>}
+
+{<Two names are crowded. Arc is a browser, an institute, and the initials of
+a benchmark; Hue is a lighting product with a client library already on npm.
+Neither blocks a scoped package, but both cost the names their search
+results, and Renown — "what the work earns" — sits oddly beside a set of
+names that must fight for their own. ^judgment ^collisions ^confidence[0.75]>}
+
+{<The two-level structure invites the failure `print-design-review.md` §3
+names as the only failure this system has: "the soft half got into the hard
+half's slot." A view primitive (Hue) that CONTAINS the record it views is
+one lazy import from letting a rendering decision write a memory; a protocol
+primitive (Arc) that CONTAINS the ledger is one endpoint from letting a peer
+assert a mint. Containment is a metaphorical convenience that the layering
+must contradict in code. ^risk ^soft-into-hard ^confidence[0.55]>}
+
+{<svrn was a mnemonic; ARTHAK is a signature. A mnemonic helps a stranger
+remember the stack; a signature helps the author own it. Both are legitimate,
+but they are different goods and the proposal trades the first for the
+second. Whether that is a weakening depends on who the stack is for, which is
+a question the tree has been asking since `shore-proposal.rn`. ^judgment
+^mnemonic-vs-signature ^confidence[0.6]>}
+
+---
+
+## 4 — Horizons and opportunities
+
+{<**Arc as the first citation economy that does not mint at citation.**
+`will-transmission-proposal.rn` §3 argues that impact-factor counting "mints
+at declaration, not at confirmation," and that a transmitted-knowledge corpus
+built on will would mint only when something downstream of a citing work is
+itself confirmed. A network protocol for will IS that corpus's wire format.
+Nothing in scholarly infrastructure does this; it is a checkable, publishable
+claim, and Arc is the piece of the stack that could carry it out of the
+repository. ^horizon ^citation-economy ^confidence[0.7]>}
+
+{<**Hue as the accessibility layer.** The projection proposal came out of a
+fingerspelling typeface and a sonic interface — Sarthak's own accessibility
+tooling — and its rule is one tagged record, many senses, provenance on
+every print. If Hue is the projection layer rather than "a UI," it is the
+first primitive whose purpose is that a reader receives the record in the
+medium that suits them. That is the exact intersection of this stack and a
+PhD in accessible human-centered computing, and it is the horizon with the
+clearest external audience. ^horizon ^hue-accessibility ^confidence[0.7]>}
+
+{<**Auteur to the ArkType community.** Harkness "extends the TypeScript
+validator ArkType to transform resource and process access control into type
+membership." Cut as a standalone library, that is a capability-as-type
+package for an ecosystem its author co-founded — the one primitive with a
+ready-made audience that already speaks its language. ^horizon
+^arktype-audience ^confidence[0.65]>}
+
+{<**Klint as the home for series.** Fan-out landed this morning (`next` may
+be a list), spectacle needs a module, and the "series of sprints toward one
+spectacle" reading gives Klint a reason to exist beyond containment: the
+place where a body of work is planned as a sequence of pinned passes toward a
+guaranteed form. Af Klint's numbered series is the picture on the tin.
+^horizon ^klint-series ^confidence[0.6]>}
+
+{<**The organization is three of the six.** `harness-proposal.rn` rules that
+an organization is "assignment, scope, and version" — under the six, that is
+Arc (assignment as influence and outcome), Auteur (scope), Typeset
+(version). The proposal makes the harness a statement about which primitives
+an organization runs on, which is a cleaner pitch than "subagent/ is secretly
+p-scope." ^horizon ^org-is-three ^confidence[0.6]>}
+
+{<**Six adoptable doors instead of one stack.** Renown alone already installs
+and runs with "no Harkness, no Writ, no AI anywhere in the loop." Typeset
+alone (observe a folder into a library, never touch your git) and Auteur
+alone (ArkType scopes) can make the same promise. Six libraries with six
+standalone quickstarts is six ways in; five primitives that are "coordinates
+of a process" is one. ^horizon ^six-doors ^confidence[0.65]>}
+
+{<**The signature as bequest.** The acrostic makes the stack a thing that
+carries its author's name without displaying it. `principles/will.rn`'s
+second sense of will — "what you leave, and what outlives the doer" — has a
+literal instance: a stack whose primitives spell its maker. ^horizon
+^bequest ^confidence[0.5]>}
+
+---
+
+## 5 — Risks
+
+{<**Naming churn is the tree's documented weak point, and this is the
+largest rename it has attempted.** In the last three days: goodwill → will
+(executed); `print` proposed and withdrawn within a day; Shore reassigned
+and the old Shore renamed Lee; the calendar cast four times in one day. The
+rename ledger, the cast/cured rule and the functional-filename rule all exist
+BECAUSE renames have cost sweeps. A five-name rename across a protected
+README, frozen specs, forty-four ADRs, twenty-four packages, four products,
+four CLIs and the conformance fixtures is an order of magnitude beyond any of
+those. ^risk ^churn ^load-bearing ^confidence[0.9]>}
+
+{<**The names are cast, not cured, and the house rule forbids using them as
+identifiers until they cure.** `calendar-proposal.rn` §0: "a name may not be
+an identifier until it is cured." The prompt's own hedge — "if I decide to do
+so" — means none of the six is cured today. The plan therefore cannot begin
+with `packages/hue`; it must begin with functional package names and the
+cast name as data, or with a curing decision per name. ^risk ^cast-not-cured
+^confidence[0.9]>}
+
+{<**README.md is a protected surface.** Any agent-authored change to root
+`README.md` goes through the receipt-gated controller in
+`fleet/src/protected-change.ts` with a manifest naming "every affected
+implementation, export, schema, contract, conformance, and consumer path
+explicitly." A six-primitive README is a semantic change to the governing
+document, and "document approval never implies transitive scope." The
+manifest for this change would be the largest ever written. ^risk
+^protected-surface ^confidence[0.95]>}
+
+{<**Arc before the wall is an economy every participant can climb.** Stated
+in §1.2; restated as a risk because it is the one that cannot be mitigated
+by process. The constitution says shadow until the wall; a protocol that
+ships will across a network before Harkness provable separation lands ships
+the gradient to everyone. The only honest sequencing is design Arc now,
+build it after the wall, or build it walled (a participant may read its own
+allocations, never the ledger that produced them). ^risk ^wall-first
+^load-bearing ^confidence[0.85]>}
+
+{<**"Never evaluates people" meets a social network.** Will "evaluates works
+and memories, never people or agents" — a prohibition enforced literally by
+`contracts.ts`. An economy for "human beings on social networks" that ranks
+works still, in every social reading, ranks the people who made them. The
+tree already holds the mitigation: the Rough Harbor Rule — "attributed only
+to the Harbor — never to a person" — made structural. Arc's constitution
+should import it, or the prohibition will be honored in the schema and
+violated in the feed. ^risk ^people-ranking ^confidence[0.7]>}
+
+{<**Two vocabularies forever.** Frozen normative specs and the R1 ceremony
+bytes will say Harkness after the rename; live code will say Auteur. The
+ledger resolves pointers, but every reader of the wall's proof will need the
+gloss, and "Harkness provable separation" is a phrase in the constitution of
+will, which is ACCEPTED and signed. Amend by dated note, as ADR-0027 and
+ADR-0036 were; never rewrite. ^risk ^two-vocabularies ^confidence[0.85]>}
+
+{<**Opportunity cost against work in flight.** The writ git-native redesign
+(w1/w5), the broker bridge that makes the wall confine anyone, reckon on its
+branch gated on ADR-0046, Shore/Lee/the calendar prioritised "first" on
+2026-08-31, the dual-lane retrieval telemetry — a stack-wide restructure
+either waits for these or forces every one of them to rebase across a rename.
+^risk ^in-flight ^confidence[0.8]>}
+
+{<**Hue and Arc have no design, and a name without a design invites one to
+be invented to fit the name.** The tree's own worst outcomes were designs
+that came from a word rather than a consumer (`print-design-review.md` §10;
+the harness proposal's "the naming is the design act and comes first"). The
+demand-pull discipline — nothing is legitimate until a consumer blocks on it
+— applies to both. ^risk ^name-before-design ^confidence[0.7]>}
+
+{<**Trademark and discoverability** for bare names, per §1.6: real for Hue
+and Arc, unverified for Klint and Auteur, moot under the `@soverain/`
+scope. ^risk ^trademark ^confidence[0.7]>}
+
+---
+
+## 6 — Name-by-name verdicts
+
+| Name | Letter forced | Fit to what it names | Cost to adopt | Verdict |
+|---|---|---|---|---|
+| Auteur | A | medium — collides with `^author`; defensible as "whose frame" | highest — Harkness is frozen into specs and the ceremony | rename last, or keep Harkness as the H |
+| Renown | R | unchanged | none | keep |
+| Typeset | T | good — editions, impressions, the print shop | low — wrapper over version-core + writ | adopt as container |
+| Hue | H | weak as UI, good as tint | medium — must be hue-core beneath hue | adopt only with projection as its spec |
+| Arc | A | strong — graph arc, discharge, narrative arc | high — the protocol is undesigned and wall-gated | design now, build after the wall |
+| Klint | K | strong — series, guarantee/guidance, bequest | low — gives spectacle a module | adopt as container |
+
+{<The table's verdicts are the analyst's, each at the confidence given in
+the section that argues it; the table itself adds no claim. ^note
+^confidence[1]>}
+
+---
+
+## 7 — What would change the analysis
+
+{<If the acrostic is not intended, the H and K slots are free and §8's
+alternatives are live; Hue's verdict drops and Helm's rises. ^condition
+^confidence[0.85]>}
+
+{<If option (a) of §1.1 is chosen — primitives are packages — the "algebra
+loss" of §3 is accepted on purpose, and the horizons in §4 that depend on
+Arc and Hue being coordinates (org-is-three; the strengthened metaphor)
+should be read as prose rather than structure. ^condition ^confidence[0.8]>}
+
+{<If the wall lands before Arc is built, the strongest risk here dissolves
+and Arc becomes the first primitive designed after the wall rather than the
+last designed before it. ^condition ^confidence[0.8]>}
+
+{<If Sarthak rules that Hue IS the projection layer of `projection-proposal.rn`,
+Hue stops being the weakest name and becomes the one with the clearest
+external audience. ^condition ^confidence[0.7]>}
+
+---
+
+## 8 — Stray thoughts
+
+Everything in this section is under one half salience and is written to be
+compiled out. None of it is a recommendation.
+
+{<Reveal or hide the acrostic? Pale Fire is on the canon; a hidden structure
+that a reader can find is its own kind of paratext. If the README never says
+ARTHAK, the stack keeps a secret its author can choose to tell. ^stray
+^salience[0.4] ^confidence[0.5]>}
+
+{<`Ambit` for the A: it is the English word for scope — "the ambit of an
+agent" — and it does not collide with `^author`. `Aegis` (protection) is the
+other A that fits scopes. Either keeps the acrostic if Arc keeps the other A.
+^stray ^salience[0.45] ^confidence[0.6]>}
+
+{<`Agora` for the A that Arc holds: the assembly and the market in one word,
+which is exactly "an economic system... on social networks/learning
+platforms." It loses the graph-theory arc and the transmission sense, which
+are the two things Arc gets right. ^stray ^salience[0.4] ^confidence[0.5]>}
+
+{<`Helm` for the H: the sovereign steers from it; it is nautical like shore,
+lee, harbor, tide and divewatch; and an interface is where you steer. It
+says nothing about memory, which is the argument for Hue. `Hall` is the
+other H — the rooms of the lens house, and the parked Long Hall comes back
+as a name. `Hearth` is the third: where you sit with the record. ^stray
+^salience[0.45] ^confidence[0.55]>}
+
+{<`Kiln` for the K: the tree already says a name is CAST when coined and
+CURED when frozen, and a kiln is where casting cures. Sprints fire work into
+a form. Klint carries the will-of-another and bequest readings that Kiln
+lacks; Kiln carries the tree's own vocabulary that Klint lacks. ^stray
+^salience[0.45] ^confidence[0.55]>}
+
+{<Typeset gives writ a vocabulary it has been missing: an EDITION is a
+version, an IMPRESSION is a head, a GALLEY is a worktree — the proof pulled
+before the edition is fixed. `.worktrees/` has thirty-nine entries today and
+no noun. ^stray ^salience[0.4] ^confidence[0.5]>}
+
+{<Hue, saturation, value: three sliders on one interface — which lens
+(hue), how much judgment is shown against fact (saturation), and will rank
+(value — the word is already the engine's). A UI whose three controls are
+HSV is either a gimmick or the cleanest possible statement of the dyad in a
+viewer. ^stray ^salience[0.35] ^confidence[0.4]>}
+
+{<Indra's Net is on the canon: every jewel reflects every other. A protocol
+in which each house's ledger carries decayed reflections of confirmed acts
+elsewhere is that net, and "Arc" is the string between jewels. If Arc ever
+needs a one-paragraph philosophical preface, it is this. ^stray
+^salience[0.4] ^confidence[0.45]>}
+
+{<Af Klint's paintings were, in her own account, commissioned through
+others — the "High Masters" — and executed as work done through a will not
+her own. This is §4 of the will-transmission proposal as an artist's
+biography. It may be over-reading; it is also probably why the name landed.
+^stray ^salience[0.4] ^confidence[0.45]>}
+
+{<"La politique des auteurs" — the Cahiers du cinéma phrase that gave us
+"auteur" — is literally "the policy of authors." A scope is a policy. The pun
+rescues Auteur better than the frame argument in §1.4, and it is only a pun.
+^stray ^salience[0.45] ^confidence[0.5]>}
+
+{<Six could ship as svrn plus two: four umbrella libraries named for the
+nouns the stack already owns (scope, version, rag, narrative) and two new
+ones (arc, klint). That preserves the mnemonic and the signature at once —
+svrn on the box, ARTHAK in the source. ^stray ^salience[0.4]
+^confidence[0.45]>}
+
+{<The unit Arc transmits could carry *artha* as its wire name — the will
+engine keeps "will" per the ratified constitution, and the protocol's
+serialized quantity gets the Sanskrit for the thing the economy measures.
+One word on the wire, one in the ledger. ^stray ^salience[0.3]
+^confidence[0.35]>}
+
+{<A seventh S: Soverain supplies the S of the acrostic, and svrn's own s is
+scope. The S is doubly accounted, which is either sloppiness or the point —
+the stack is the sovereign, and the sovereign's first act is to set scope.
+^stray ^salience[0.3] ^confidence[0.4]>}
+
+{<The kernel — `soverain-kernel`, `soverain-ir`, `soverain-sqlite` — is the
+seventh library the count of six does not name. It is not a primitive and
+should not be; but "six libraries" will be read by strangers as "six
+packages," and the seventh will surprise them. ^stray ^salience[0.45]
+^confidence[0.6]>}
+
+---
+
+{<record: analysis
+schema: soverain/analysis@1
+subject: effects, metaphor, horizons and risks of restructuring the stack into
+  six primitives (Auteur, Renown, Typeset, Hue, Arc, Klint) with six libraries,
+  read against will-transmission-proposal.rn
+author: Claude Fable 5 (Cowork), 2026-09-01
+status: DRAFT — analysis for Sarthak's decision; nothing staged
+depends: README.md | principles/will.rn | will-transmission-proposal.rn |
+  will-rename-proposal.rn | print-design-review.md | sprint-revision-proposal.rn |
+  projection-proposal.rn | harness-proposal.rn | shore-proposal.rn |
+  calendar-proposal.rn | specs/rename-ledger.rn | AGENTS.md
+companion: plans/PLAN_six-primitives_20260901.rn
+compile-without-strays: scripts/rn-compile-excluding.py
+^analysis ^six-primitives ^naming ^one-line-to-change>}

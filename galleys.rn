@@ -1,0 +1,130 @@
+#!renown/1.1
+# Galleys — the noun `.worktrees/` never had
+
+{<Typeset's vocabulary, coined in `six-primitives-analysis.rn` lines 605-620:
+"Typeset gives writ a vocabulary it has been missing: an EDITION is a
+version, an IMPRESSION is a head, a GALLEY is a worktree — the proof pulled
+before the edition is fixed. `.worktrees/` has thirty-nine entries today and
+no noun." This file gives it one, and `fleet/src/galley.ts` is where the noun
+becomes a verb (plan Track I, ADR-0047). ^context ^fact>}
+
+## The three words
+
+{<An EDITION is a version — the most recent tag reachable from a galley's
+impression, or, when no tag is reachable at all, the subject of its most
+recent commit. A tag exactly on the impression reads as itself
+(`v1.0.0`); one some commits past it reads with git's own
+`<tag>-<n>-g<sha>` suffix (`spec-baseline-1.0-627-g202489d` below) — still an
+edition, just not the freshly-cut one. ^fact ^edition>}
+
+{<An IMPRESSION is a head — the commit a galley's `HEAD` currently resolves
+to, the literal proof this working tree was pulled from. Two galleys share an
+impression exactly when their `HEAD`s are the same commit, regardless of
+which branch got them there. ^fact ^impression>}
+
+{<A GALLEY is a worktree — "the proof pulled before the edition is fixed": a
+disposable, addressable checkout you can inspect, dirty, and strike, distinct
+from the edition it currently holds. `.worktrees/<name>` is the repository's
+own convention for where a galley lives, but `git worktree` — and therefore
+`fleet galley` — does not require that location; the primary checkout itself
+is a galley too, just not one under `.worktrees/`. ^fact ^galley>}
+
+## The verb
+
+{<`fleet galley list|pull <name> [--from <ref>]|strike <name>|prune [--repo <path>] [--json]`
+(`fleet/src/galley.ts`). `list` is read-only over `git worktree list`;
+`pull` cuts `.worktrees/<name>` on a new branch named `<name>` from
+`--from` (default `HEAD`); `strike` removes a galley `git worktree remove`
+agrees is safe to remove, and separately REFUSES one this verb's own dirty or
+locked check flags first — never with `--force`; `prune` reports what
+`git worktree prune --dry-run` would drop, and drops nothing itself. Every
+verb takes `--repo <path>`, defaulting to the repository the process is
+already running in. ^fact ^verb>}
+
+## The real `galley list`, live
+
+{<Everything above this line is timeless; everything below it is a SNAPSHOT
+— captured 2026-09-02T06:48:41Z by running the command below with `--repo`
+defaulted to this repository — and will read differently five minutes from
+now. Per the plan's provenance rule (§1), this is the one place in Track I's
+output that is NOT byte-identical on replay, and this paragraph is the
+required saying-so. Re-run the command yourself for the current truth.
+^fact ^snapshot ^provenance>}
+
+```
+$ bun run fleet/src/cli.ts galley list
+NAME                                   BRANCH                                       IMPRESSION    EDITION                          AGE  STATE    PRUNABLE                                           PATH
+soverain2                              design/print-proposal                        202489d86aaf  spec-baseline-1.0-627-g202489d  1d   dirty    no                                                 /Users/atlantic-01/dev/soverain2
+docs-to-main                           writ/native-docs-to-main                     eddc782c58b4  (worktree missing)              -    unknown  yes (gitdir file points to non-existent location)  /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/5ac1b930-8aab-4e49-ba60-8b622fce20ba/scratchpad/docs-to-main
+docs-v2                                writ/phase-a-closure                         4baef9a61026  (worktree missing)              -    unknown  yes (gitdir file points to non-existent location)  /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/5ac1b930-8aab-4e49-ba60-8b622fce20ba/scratchpad/docs-v2
+gate-pass4                             (detached)                                   434084ac2494  (worktree missing)              -    unknown  yes (gitdir file points to non-existent location)  /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/5ac1b930-8aab-4e49-ba60-8b622fce20ba/scratchpad/gate-pass4
+writ-native                            writ/native-oneshot                          a276a6dc00fe  (worktree missing)              -    unknown  yes (gitdir file points to non-existent location)  /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/5ac1b930-8aab-4e49-ba60-8b622fce20ba/scratchpad/writ-native
+ledger-wt                              track-l/ledger-minimum                       6e25f34e8c41  (worktree missing)              -    unknown  yes (gitdir file points to non-existent location)  /private/tmp/claude-501/-Users-atlantic-01-dev-soverain2/78106a07-d23a-4ac7-9ad0-77fbbf95f9e3/scratchpad/ledger-wt
+_merge_scratch_soverain2               (detached)                                   09a21072a770  (unknown)                       -    unknown  no                                                 /sessions/rcw-01hntvzcd8p3yz8zsrxkamfd/mnt/dev/_merge_scratch_soverain2
+56f281e3-ea1b-4644-9f77-310145bb009d   task/56f281e3-ea1b-4644-9f77-310145bb009d    98ac30b366ce  spec-baseline-1.0-478-g98ac30b  12d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/56f281e3-ea1b-4644-9f77-310145bb009d
+89fda8af-4330-4cef-bcfd-a57bbe10e4c9   task/89fda8af-4330-4cef-bcfd-a57bbe10e4c9    b5cb610b5eb5  spec-baseline-1.0-358-gb5cb610  18d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/89fda8af-4330-4cef-bcfd-a57bbe10e4c9
+account-auth-fleet                     codex/account-auth-fleet                     7474fd706a78  spec-baseline-1.0-396-g7474fd7  13d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/account-auth-fleet
+adr-hook                               writ/adr-amendable-hook                      b358d1d8bb64  spec-baseline-1.0-552-gb358d1d  3d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/adr-hook
+c02ca4f7-2fc7-4dd7-a332-4500ed326e75   task/c02ca4f7-2fc7-4dd7-a332-4500ed326e75    90601194b9d2  spec-baseline-1.0-359-g9060119  18d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/c02ca4f7-2fc7-4dd7-a332-4500ed326e75
+e89840c7-a8b3-47de-8ed4-5fdaa05770de   task/e89840c7-a8b3-47de-8ed4-5fdaa05770de    0f3a0ccd9c90  spec-baseline-1.0-488-g0f3a0cc  12d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/e89840c7-a8b3-47de-8ed4-5fdaa05770de
+fleet-status                           main                                         f2ec33c5a05c  spec-baseline-1.0-649-gf2ec33c  1d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/fleet-status
+goodwill-core                          codex/goodwill-core                          88239a4a7f47  spec-baseline-1.0-409-g88239a4  13d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/goodwill-core
+narrowing-delegation                   codex/narrowing-delegation                   f169a199b18c  spec-baseline-1.0-405-gf169a19  14d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/narrowing-delegation
+portrait-one-shot                      portrait/one-shot                            f2ec33c5a05c  spec-baseline-1.0-649-gf2ec33c  1d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/portrait-one-shot
+reckon                                 reckon                                       690a1bc4c117  spec-baseline-1.0-628-g690a1bc  3d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/reckon
+reckon-phase-a                         reckon-phase-a                               6816b00f4931  spec-baseline-1.0-614-g6816b00  3d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/reckon-phase-a
+reckon-phase-b                         reckon-phase-b                               9d11bfaaabee  spec-baseline-1.0-617-g9d11bfa  3d   dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/reckon-phase-b
+renown-local-ai                        feature/renown-local-ai                      fb2542a1b45a  spec-baseline-1.0-392-gfb2542a  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/renown-local-ai
+shell-vibes-propose-review-schelling   codex/shell-vibes-propose-review-schelling   b6ea06e63ded  spec-baseline-1.0-518-gb6ea06e  13d  dirty    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-propose-review-schelling
+shell-vibes-v2-corpus                  codex/shell-vibes-v2-corpus                  fb234911979c  spec-baseline-1.0-494-gfb23491  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-corpus
+shell-vibes-v2-missionary              codex/shell-vibes-v2-missionary              bf6de9c90869  spec-baseline-1.0-502-gbf6de9c  13d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-missionary
+shell-vibes-v2-oracle                  codex/shell-vibes-v2-oracle                  5dd5e50ecebc  spec-baseline-1.0-492-g5dd5e50  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-oracle
+shell-vibes-v2-security                codex/shell-vibes-v2-security                24e0e5393cf8  spec-baseline-1.0-494-g24e0e53  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-security
+shell-vibes-v2-sober                   codex/shell-vibes-v2-sober                   3dae2add4a86  spec-baseline-1.0-492-g3dae2ad  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-sober
+shell-vibes-v2-synthesis               codex/shell-vibes-v2-synthesis               1a8c98db06c0  spec-baseline-1.0-502-g1a8c98d  13d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-synthesis
+shell-vibes-v2-venture                 codex/shell-vibes-v2-venture                 a0af7c86451c  spec-baseline-1.0-502-ga0af7c8  13d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shell-vibes-v2-venture
+shore-first-fleet-synthesis            codex/shore-first-fleet-synthesis            8429e9ea570c  spec-baseline-1.0-395-g8429e9e  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/shore-first-fleet-synthesis
+soverain-rewrite-final                 codex/soverain-rewrite-final                 c9e165bb4418  spec-baseline-1.0-486-gc9e165b  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-final
+soverain-rewrite-loop                  codex/soverain-rewrite-loop                  57a5129ee12a  spec-baseline-1.0-456-g57a5129  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-loop
+soverain-rewrite-missionary            codex/soverain-rewrite-missionary            eb1be738816c  spec-baseline-1.0-426-geb1be73  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-missionary
+soverain-rewrite-oracle                codex/soverain-rewrite-oracle                b5b04f825ba4  spec-baseline-1.0-412-gb5b04f8  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-oracle
+soverain-rewrite-sober                 codex/soverain-rewrite-sober                 ac541e849bea  spec-baseline-1.0-411-gac541e8  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-sober
+soverain-rewrite-synthesis             codex/soverain-rewrite-synthesis             c9541f6f56c1  spec-baseline-1.0-426-gc9541f6  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-synthesis
+soverain-rewrite-vc                    codex/soverain-rewrite-vc                    1b39384eda22  spec-baseline-1.0-428-g1b39384  14d  clean    no                                                 /Users/atlantic-01/dev/soverain2/.worktrees/soverain-rewrite-vc
+```
+
+{<Thirty-seven galleys tonight, not thirty-nine — `.worktrees/` itself holds
+thirty of them; the other seven are the primary checkout (`soverain2`), five
+scratch worktrees under `/private/tmp/…/scratchpad/` and one `/sessions/…`
+mount that earlier sessions `rm -rf`'d without ever calling `git worktree
+remove` (all five now the PRUNABLE rows below), and one more live galley,
+`_merge_scratch_soverain2`, also outside `.worktrees/` under
+`/sessions/…/mnt/dev`. `git worktree list` reports all seven exactly as it
+reports the thirty, because worktree administration is repository-wide, not
+location-scoped — `fleet galley list` inherits that scope rather than
+narrowing it to `.worktrees/`, which is why the count here is thirty-seven
+and not thirty. Seventeen clean, fourteen dirty, five prunable, six of
+unknown state (the five prunable ones plus `_merge_scratch_soverain2`,
+detached and unreadable — see below). ^fact ^census>}
+
+{<One row is a genuine third state neither "clean/dirty" nor "prunable"
+anticipated: `_merge_scratch_soverain2` reports edition `(unknown)`,
+`editionSource: "unavailable"`, because BOTH `git describe --tags` and
+`git log -1 --format=%s` failed against its recorded impression — the commit
+object itself is not reachable from this worktree, a state distinct from
+"no tag exists" (which reads as an ordinary subject edition, no different row
+shape at all) and from "prunable" (git does not consider its directory
+missing). The first run of this exact code labelled it `editionSource:
+"subject"` — true only that the SUBJECT CODE PATH ran, false that a subject
+was actually read — caught by inspecting this real row rather than by any
+test, and fixed in `fleet/src/galley.ts` before this file was closed out (see
+its header's `^unavailable-not-unborn` note, which after the fix covers this
+case too). `fleet/src/galley.ts` does not crash or misreport the row as
+`(unborn)`; it says `(unknown)`, honestly, and moves on. Nothing here calls
+for a further fix — a stale administrative pointer to an unreachable commit
+is exactly the kind of thing `strike`/`prune` exist to let a human clear once
+they recognize it is safe to. ^judgment ^confidence[0.8] ^finding>}
+
+{<Two detached galleys tonight (`gate-pass4`, prunable; `_merge_scratch_soverain2`,
+the unknown-edition one above) — `detached: true` reads correctly on both,
+`branch: null`, and neither is mistaken for a named branch. ^fact>}

@@ -1,0 +1,15 @@
+{
+  "step": 5,
+  "action": "Add the git gate.",
+  "file": "products/renown-vscode/src/git-gate.ts (new)",
+  "scope_decision": "the gate guards ONLY the authoring write path (coinRag, mintDefinitionVersion, the resolution panel's save) -- never activate(), never the pre-existing ADR-0013 read-only surfaces (card view, audit, completion, hover)",
+  "how_established": "by running (reading) the suites, not by reasoning about them, per the step's own instruction: grepped conformance/renown-e2e/harness.ts and conformance/renown-e2e/vscode-doc-claims.ts directly.",
+  "empirical_findings": [
+    "conformance/renown-e2e/harness.ts's stageCorpus() DOES `git init` its staged mkdtemp corpus and commits it twice (stage-1, stage-2) -- contrary to the plan's stated critical factor that the harness stages non-repository corpora",
+    "conformance/renown-e2e/vscode-doc-claims.ts's OWN fixture corpora (mkdtempSync(join(tmpdir(), \"vsc-doc-claim-corpus-\")) etc.) do NOT git init -- and MANIFEST_CLAIMS/CARD_CLAIMS/AUDIT_CLAIMS/SETTINGS_CLAIMS all exercise a real activate() against them"
+  ],
+  "resolution": "a gate on activate() would pass the harness.ts suite and break the vscode-doc-claims.ts suite; a gate scoped to the write path passes both -- the vscode-doc-claims fixtures never call a write path this ADR changes, and harness.ts's corpus is already a repository so the gate is a pure pass-through there",
+  "inertness_proof": "checkGitGate(root) returns insideRepo:true for any already-git corpus (a one-line `git rev-parse --is-inside-work-tree` check) -- for the harness.ts corpus this always returns true, so nothing about that suite's results can change; VSC-GITGATE-1 verifies both arms (blocked outside a repo, naming the folder; passes once git init has run)",
+  "recovery_path": "one blocking window.showErrorMessage with an \"Initialize Repository\" action button -> one git init -> done; one step from seeing the error to being able to work, matching the proxy metric target",
+  "library_and_cli_unaffected": "by construction -- git-gate.ts lives entirely in products/renown-vscode/src and is imported only by sugar.ts and resolution-panel.ts; no packages/* file imports it"
+}

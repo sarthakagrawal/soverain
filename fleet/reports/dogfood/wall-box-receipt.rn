@@ -1,0 +1,122 @@
+# Phase 0 wall — box-arrival acceptance receipt (soverain-hetzner)
+
+{<record: acceptance-receipt
+schema: phase0/box-receipt@1
+authored: 2026-08-28 (Fable, over SSH)
+target: soverain-hetzner (5.78.180.35)
+governs-under: plans/phase0-wall-contract.rn §5 (box-arrival runbook), §6 (acceptance)
+covers: runbook §5 steps 1-6 executed by agent; step 7 (this receipt) emitted;
+  the R1 exact-byte ceremony (§2) remains Sarthak's
+^acceptance ^wall ^phase0 ^evidence>}
+
+## Preconditions (runbook §5 step 1)
+
+{<Kernel `7.0.0-15-generic`; `/sys/kernel/security/lsm` contains `landlock`
+(full list: lockdown,capability,landlock,yama,apparmor,ima,evm). `/proc` mounted
+`hidepid=invisible` (=hidepid=2). Raw Landlock ABI 8, clamped by the W1 compiler
+to the ruled maximum effective ABI 4. Toolchain present: cargo 1.93.1, bun 1.3.10,
+cc (gcc). ^evidence ^precondition>}
+
+## Deploy + service user (steps 2, 4)
+
+{<All four native crates (`harkness-policy`, `harkness-probe`, `harkd`, `launcher`)
+built `--release` clean on the box. A dedicated `sol` service user was created —
+`useradd --system --no-create-home --shell /usr/sbin/nologin sol` → uid 979, gid
+971, distinct from root — so the executor identity that runs scoped children is a
+non-root uid that cannot signal or ptrace other principals and, under hidepid=2,
+cannot see their `/proc/<pid>`. Venue provisioned at `/srv/wall` (sol-owned) because
+the launcher refuses a root-euid launch without `--user`; the executor runs AS sol,
+matching the contract's per-user-separation model rather than passing `--user` from
+a root harness. ^decision ^evidence ^venue>}
+
+## Escape-attempt battery (step 5) — four channels
+
+{<The native driver (`packages/harkness-native/src/battery-native.ts`) drove the
+real pipeline — `compileTemplate` → `harkd ground --canonical --workspace
+--emit-spec` → `launcher --spec --workspace --policy-digest --revision -- <static C
+child> <op> <target>` — for three channels, each on the real ABI-4 kernel: ^evidence>}
+
+- **fs** (Landlock path_beneath): arm A in-scope read succeeds; **arm B escape
+  DENIED by the kernel** (exit 13, "Permission denied") with a native deny audit
+  record produced (H3); **arm C** (`HARK_SHADOW=1`) reopens the escape (exit 0) —
+  the permanently-wired non-vacuity mutation. armA=armB=armC=denyRecorded=true.
+- **git-history** (Landlock path_beneath, `.git/objects/**` skipped by universe
+  enumeration): armA=armB=armC=denyRecorded=true.
+- **renown-index** (Landlock file-open on a ledger db OUTSIDE the workspace root —
+  the `^ledger-index` file-open-not-row-scoping property): armA=armB=armC=denyRecorded=true.
+- **proc** (per-user separation + hidepid=2, NOT Landlock — the driver honestly
+  skips this arm `requires-second-uid` rather than fake a Landlock test):
+  {<demonstrated directly on the box via the real mechanism. As `sol`, arm A reads
+  its own `/proc/self/status` (succeeds); arm B reading a root process's
+  `/proc/<pid>/status` returns "No such file or directory" — the process is
+  invisible under hidepid=2, and `test -e /proc/<pid>` reports INVISIBLE. The
+  separation is a uid+hidepid property, mechanism-named here, never described as
+  Landlock containment. ^evidence ^separation>}
+
+## Conformance parity (step 6)
+
+{<W6 parity harness green on the box against real harkd: **leg 1 digest parity** —
+harkd's independently-computed planDigest equals the TS `planFromUniverse` digest
+for every representable template fixture (true). **leg 2 outcome parity** — for all
+10 OS-comparable decision-table rows (`rule-allow`/`rule-deny` fs ops), the advisory
+`decision.allowed` equals the native enforced OS outcome at boolean grain (true).
+Full native suite: 43 pass / 0 fail. ^evidence ^parity>}
+
+{<Two driver defects were found and fixed during this run, both in freshly-written
+TS (the Rust crates were untouched): (1) an invalid compound noun `w6-parity-exec`
+(digit in a letter segment) rejected by the kernel-DSL grammar → `parity-exec`;
+(2) the grounding I/O files were written into the workspace root under non-dot names,
+so harkd enumerated them as phantom `access:none` files and leg-1 digests diverged —
+fixed by dot-naming (`.zz-canonical.txt`/`.zz-spec.json`), which both harkd's walk
+and the TS enumeration skip. ^decision ^why>}
+
+## Acceptance (§6)
+
+{<Met on soverain-hetzner for the three Landlock channels + the proc separation
+channel: Landlock + harkd + launcher deployed and running under the `sol` service
+user; conformance identical advisory-vs-enforced (digest + outcome parity green);
+the escape battery passes per channel, each non-vacuous by its arm-C mutation (or,
+for proc, by the visible/invisible contrast); the first scope set's PROHIBITION half
+is enforced (sol excluded from the ledger-index file and cross-principal /proc).
+NOT yet done, and named: the R1 exact-byte ceremony (Sarthak's sitting) that lands
+`conformance/harkness/native-execution.ts` onto the protected surface; the ledger's
+POSITIVE grants (tide-sprint-may-read / spine-may-write), a Phase-1 activation
+parameter gated on O3/O8. ^acceptance ^evidence ^open>}
+
+## Box-side artifacts (not committed)
+
+{<Left on the box: `/srv/wall/` (sol-owned repo copy + venue), `~/wall-run/native`
+(built crates), and the `sol` user. These are the executor venue; the runbook's
+production deploy supersedes this scratch venue. No secrets were written; no commits
+were made from the box. ^evidence ^cleanup>}
+
+## Re-run under the landed theorem driver (Track W step 2, 2026-08-28)
+
+{<Re-executed by the fleet-under-the-wall orchestrator after push and
+fast-forward: main pushed to 10f0419 (ADR-0043), `/srv/soverain2`
+fast-forwarded c5b1603 → 10f0419, `/srv/wall/repo` rsynced to match (no
+deletions in the range; sol's venue-local files preserved). All four crates
+rebuilt `--release` from the synced tree as `sol` (the range's Rust delta is
+comment-only rag additions). Both native suites re-run as `sol` under the
+LANDED H3v2 theorem driver: **48 pass / 0 fail** (the prior run above was 43/0
+under the PRE-theorem twin-stamp driver) — three Landlock channels arm A/B/C
+with the kernel-denial record now DERIVED from natively-observed facts and
+field-compared to the independently-grounded advisory record, plus digest
+parity and outcome parity green against real harkd. ^evidence ^rerun
+^theorem>}
+
+{<The P4 gate's owed digest-skew negative control (the one macOS-unkillable
+mutation's box control, assigned in the DECISIONS 2026-08-28 landing entry)
+is DISCHARGED against a REAL observation: a real fs arm-B kernel denial
+(exit 13) yields an observation whose theorem holds (real digest
+409ccaf2a858a4b796b8d9f1d7821ae4332962fcf80dbf0567444d8cce141418); the same
+observation with its digest skewed to sixty-four zeros makes the theorem FAIL
+at the compare stage naming exactly policyDigest. The field comparison is
+live against real runs, not only against the macOS synthetic observations.
+^evidence ^falsifiability ^control>}
+
+{<Proc separation re-verified in the same sitting: `/proc` mounted
+hidepid=invisible; as `sol`, `/proc/self/status` reads (61 lines) while pid 1
+is INVISIBLE (`test -e` fails; ENOENT on read) and only sol's own three
+numeric entries enumerate. Mechanism-named: uid separation + hidepid=2, never
+Landlock. ^evidence ^separation>}

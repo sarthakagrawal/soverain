@@ -1,0 +1,136 @@
+#!renown/1.1
+# Sizing the fleet — what 5, 10 and 25 concurrent agents actually cost, measured
+
+{<record: analysis
+schema: soverain/analysis@1
+id: fleet-sizing-20260908
+subject: machine configuration for 5, 10 and 25 concurrent agents, derived from live measurement on soverain01-8gb-hil rather than estimate; and the work provable on the existing box before any purchase
+measured: 2026-09-08, Claude Opus 5, over ssh; every figure below was produced this session on the box itself against candidate sol-anchor-v4
+authority: analysis only; nothing on the box was mutated except transient measurement scopes under /root
+verdict: the box is 10x cheaper to run than its own records say — the 7.1 GB verifier was a swap death-spiral, not a working set; capped and swap-denied the same suite completes in 235 s at 696 MB. N=5 needs no new hardware. N=10 wants 8 vCPU / 16 GB, N=25 wants 16 vCPU / 32 GB. The binding constraint is cores for verification, not RAM for agents — and the first blocker is not hardware at all but a shared CODEX_HOME that makes two concurrent jobs unsafe today.
+companion: reviews/hetzner-box-review-20260907.rn (the audit this extends)
+^analysis ^sizing ^capacity ^measurement>}
+
+## 0 — Verdict first
+
+{<The single most important number changed under measurement. Every verification on this box peaked at 7.0–7.2 GB and every one of those figures was censored at the machine's ceiling, so none of them was the workload's demand. Re-run today with `MemoryMax=6G` and `MemorySwapMax=0`, the identical suite on the identical candidate completed: **696 MB peak, 235 seconds, 3174 pass / 27 fail across 3213 tests**. The production run of that same candidate on 2026-09-03 was OOM-killed at 7.1 GB after 208 seconds and returned no verdict at all. ^verdict ^judgment ^confidence[0.95] ^the-censored-number>}
+
+{<So the verifier was never memory-hungry. It was in a swap death-spiral: the process tree grew, began swapping, swapping slowed every child, more children accumulated waiting, and the spiral ended at the OOM killer. Denying the cgroup swap breaks the loop — the kernel reclaims page cache instead, and the suite runs an order of magnitude leaner and 2.7x faster. Two systemd directives. ^verdict ^judgment ^confidence[0.9] ^swap-death-spiral>}
+
+{<The second consequence is larger than the first. That capped run reports **27 failures**, where the uncapped runs reported 142–184. Roughly 155 of the failures this box has been recording were manufactured by its own resource collapse. The repository is far greener than three weeks of job records claim, and every verdict on the box has been reading contention as regression. ^verdict ^judgment ^confidence[0.9] ^phantom-failures>}
+
+{<Which reorders the whole sizing question. An agent that writes costs ~300 MB and about 5% of a core; a verification costs ~700 MB and about one core. Agents are nearly free because they spend 95% of their wall clock waiting on the model API. **The machine you buy is sized by how many verifications run at once, not by how many agents run at once** — and that is a scheduling choice you set, not a consequence of N. ^verdict ^judgment ^confidence[0.85] ^v-not-n>}
+
+{<And the first blocker is not hardware. `soverain-codex-build@.service` hardcodes `CODEX_HOME=/var/lib/soverain-build/codex-home` — one path, identical for every instance `%i`, holding five SQLite databases including the agent's memories and session state, listed under `ReadWritePaths=`. Two concurrent jobs would share one state store and each would hold write access to the other's Codex memory and auth cache. The box has never run two jobs at once, so this has never fired. It must be fixed before N=2, let alone N=25. ^verdict ^judgment ^confidence[0.9] ^shared-codex-home ^the-real-first-blocker>}
+
+## 1 — The measurements
+
+### 1.1 Unit costs, measured on the box
+
+| workload | RAM peak | wall | CPU | source |
+|---|---|---|---|---|
+| Codex agent, writing (median of 10 W2 jobs) | **285 MB** | 7–15 min | 25–33 s CPU = **3–7% of a core** | journal, 2026-08-20 |
+| Codex agent, heavy (anchor-v4, harkd) | 0.98–1.1 GB | 16–21 min | ~7% of a core | journal |
+| Codex agent running builds inline (svrn-extension) | **7.2 GB** | 15 min | **112% of a core** | journal, 2026-08-22 |
+| Full verify, uncapped (production, 16 runs) | 7.0–7.2 GB **(censored)** | 2–11 min | 1.8–13 min CPU | journal |
+| Full verify, `MemoryMax=6G` `MemorySwapMax=0` | **696 MB** | **235 s** | ~1 core | measured today |
+| Candidate worktree on disk | — | — | — | **626 MB** (153 MB of it node_modules) |
+
+{<The `svrn-extension` row is the one to legislate against. That agent ran builds and tests inside its own session and cost 7.2 GB and a full core — twenty-five times the median. The architecture already separates writing from verifying into two units; nothing currently stops an agent from doing both. At N=25 the difference between the median agent and that one is 7 GB versus 180 GB. ^judgment ^confidence[0.85] ^forbid-inline-builds>}
+
+### 1.2 Sharding, measured
+
+Each top-level directory run alone, `MemoryMax=6G`, `MemorySwapMax=0`:
+
+| shard | wall | peak | pass | fail |
+|---|---|---|---|---|
+| packages | 80 s | ~400 MB | 1329 | 0 |
+| products | 17 s | — | 757 | 17 |
+| fleet | 12 s | 197 MB | 528 | 9 |
+| conformance | 106 s | 498 MB | 350 | 0 |
+| scripts | 31 s | 401 MB | 120 | 0 |
+| subagent | 2 s | 77 MB | 36 | 0 |
+| doors | 1 s | 80 MB | 8 | 0 |
+| **sum** | **249 s** | **≤541 MB** | 3128 | 26 |
+| **monolithic control, same cap** | **235 s** | **696 MB** | 3174 | 27 |
+
+{<Sharding turns out **not** to be the fix, and that is worth knowing before building it. The capped monolithic run is marginally faster than the sum of its shards (235 s vs 249 s) at comparable memory, and reports the same failures (27 vs 26). The OOM was cured entirely by denying swap. Sharding remains worth having for per-shard attribution and for spreading a verify across cores — but it is an optimization, not the repair, and the repair is two lines. ^judgment ^confidence[0.85] ^sharding-is-not-the-fix>}
+
+### 1.3 Concurrency, measured on 2 vCPU
+
+The `packages` shard (1329 tests), run 1, 2 and 4 times simultaneously, each in its own capped cgroup:
+
+| concurrent verifies | wall | throughput | green |
+|---|---|---|---|
+| 1 | 80 s | 0.0125 runs/s | 1/1 |
+| 2 | 142 s | **0.0141 runs/s** | 2/2 |
+| 4 | 309 s | 0.0129 runs/s | 4/4 |
+
+{<Throughput peaks at two and falls back at four on a two-core box. That is the signature of a workload that saturates **almost exactly one core per concurrent verification** — a second run finds 13% of slack to fill, a fourth finds none and pays scheduler overhead. So `cores ≈ V` is not an estimate; it is the measured slope. ^fact ^confidence[0.9] ^one-core-per-verify>}
+
+{<Two things held that matter more than the timings. All four concurrent runs returned green — no cross-run interference, no flake introduced by contention. And host memory peaked at **2.3 GB of 7.7 GB with four full verifications running at once**, each cgroup at ~395 MB. Concurrency is cheap in RAM and expensive in cores, which is the opposite of what this box's history suggested. ^fact ^confidence[0.9] ^concurrency-is-cheap-in-ram>}
+
+## 2 — The sizing model
+
+Total = OS + (N agents × 0.4 GB, 0.05 core) + (V concurrent verifies × 0.8 GB, 1.0 core).
+
+`V` is a scheduling choice, not a function of `N`. Steady-state demand: an agent yields roughly one candidate per 15 minutes, and a verify costs 235 core-seconds, so `V_sustained ≈ N × 0.065`. Buy for burst, not for the mean.
+
+| | N=5 | N=10 | N=25 |
+|---|---|---|---|
+| agents | 2.0 GB / 0.25 core | 4.0 GB / 0.5 core | 10.0 GB / 1.25 core |
+| sustained verify demand | 1.3 core | 2.6 core | 6.5 core |
+| chosen V (burst) | 2 | 3 | 7 |
+| verify | 1.6 GB / 2 core | 2.4 GB / 3 core | 5.6 GB / 7 core |
+| OS + journald | 1.5 GB / 0.5 core | 1.5 GB / 0.5 core | 2.0 GB / 0.5 core |
+| **total** | **5.1 GB / 2.8 core** | **7.9 GB / 4.0 core** | **17.6 GB / 8.8 core** |
+| **buy** | **4 vCPU / 8 GB** | **8 vCPU / 16 GB** | **16 vCPU / 32 GB** |
+| live worktrees | 3.5 GB | 7 GB | 17.5 GB |
+
+{<**N=5 needs no purchase.** 5.1 GB of the 7.7 GB this box already has, and 2.8 of the cores it does not — so N=5 runs today at V=1 with a slower queue, and runs properly on any 4-vCPU upgrade. The existing hardware is not the reason the box is idle. ^recommendation ^priority[1] ^confidence[0.85] ^n5-needs-nothing>}
+
+{<Concrete machines, Hetzner, as quoted September 2026 — verify at purchase, because Hetzner raised prices three times in 2026 and the June adjustment hit some lines by 107–204%. **N=10: CPX41**, 8 vCPU AMD / 16 GB / 240 GB NVMe, ~€27/mo. **N=25: CPX51**, 16 vCPU / 32 GB / 360 GB NVMe, ~€59/mo. ^recommendation ^confidence[0.7] ^machines>}
+
+{<Two purchasing notes. **Avoid the CCX line now** — the June 2026 hike put CCX33 (8 vCPU / 32 GB) at ~€138/mo, roughly five times CPX41 for the same core count, and this workload does not need dedicated vCPUs because it is bursty. And at N=25 consider a **dedicated root server instead**: AX42 (Ryzen 7 PRO 8700GE, 8 cores / 16 threads, **64 GB**, 2×512 GB NVMe) lands near €46–57/mo — twice the RAM of CPX51 with real cores, for less money. The trade is flexibility: no hourly billing, a setup fee, slower provisioning, and you own the disk redundancy. ^recommendation ^confidence[0.65] ^avoid-ccx ^consider-dedicated>}
+
+{<The unknown that could invalidate N=25 is not hardware. Twenty-five concurrent Codex sessions run through **one ChatGPT account**, and neither this box nor this analysis knows that plan's concurrency ceiling. Check it before buying a 16-vCPU machine; if the account tops out at, say, eight concurrent sessions, the sizing question is answered by the subscription and not by the server. ^limit ^confidence[0.8] ^account-concurrency-unknown ^check-before-buying>}
+
+## 3 — What can be proven on the existing box, before buying anything
+
+{<The guarantees worth having are topology properties, and topology is provable at N=2–4. Throughput is the only property that needs the big machine, and it is the one property you do not need to know in advance — today's curve already gives its slope. Six of the seven are provable on the hardware you own. ^judgment ^confidence[0.85] ^topology-not-throughput>}
+
+| guarantee | provable today on 2 vCPU / 8 GB? |
+|---|---|
+| a candidate cannot reach authority, credentials or the fleet | **already proven** — boundary canary, 7 hostile writes denied, 0 escaped |
+| a candidate cannot reach **another candidate** | **never tested, and currently false** — see the shared `CODEX_HOME`. Provable at N=2 once fixed |
+| one job cannot take down the host | **provable today** — disproven 12 times; the capped run proves the positive |
+| a verdict is caused by the candidate, not the environment | **provable today** — baseline diff; needs no hardware |
+| same candidate → same verdict | **provable today** — run one twice and diff. Never done |
+| a job can be killed and leaves no residue | **provable today** |
+| N jobs progress without starvation | **provable to N=4 today** — measured 4/4 green; beyond that is extrapolation on a measured slope |
+
+### The work, ordered by value
+
+{<**1. Two lines on the verifier.** `MemorySwapMax=0` and `MemoryMax=2G` on `soverain-build-verify@.service`. This converts twelve OOM kills into 235-second green runs and deletes roughly 155 phantom failures from every future verdict. It is the highest-value change available and it is smaller than any other item on this list. ^recommendation ^priority[1] ^confidence[0.9] ^two-lines>}
+
+{<**2. Per-instance `CODEX_HOME`.** `/var/lib/soverain-build/codex-homes/%i`, with `auth.json` seeded or bind-mounted read-only, and the shared path dropped from `ReadWritePaths=`. This is the gate to any concurrency at all, and it closes a live cross-job isolation hole that only stays closed today because jobs never overlap. ^recommendation ^priority[1] ^confidence[0.9] ^per-job-codex-home>}
+
+{<**3. Bound the agent unit too.** `soverain-codex-build@` declares no `MemoryMax`, no `CPUQuota`, no `TasksMax`. One agent has already cost 7.2 GB and a full core by running builds inline. Cap it, and forbid inline builds in the prompt contract — at N=25 that single behaviour is the difference between 10 GB and 180 GB. ^recommendation ^priority[1] ^confidence[0.85] ^bound-the-agent>}
+
+{<**4. Re-verify the twenty-seven archived candidates.** Every candidate worktree is still on disk with its `node_modules` intact. Record a baseline at each `candidateBaselineCommit`, run the capped verifier, and make the verdict the diff. That converts three weeks of `"passed": false` into twenty-seven real verdicts, exercises the whole pipeline end to end, and costs about two hours of the box's time and nothing in money. ^recommendation ^priority[1] ^confidence[0.85] ^free-regression-corpus>}
+
+{<**5. A cross-candidate canary.** Extend `boundary-canary` to launch two jobs concurrently, each attempting to read and write the other's candidate tree, job directory and Codex home. This is the one isolation property the existing canary does not cover, it is the property that concurrency depends on, and it needs exactly two slots. ^recommendation ^priority[2] ^confidence[0.85] ^cross-candidate-canary>}
+
+{<**6. A determinism check and a kill test.** Run one candidate twice and assert the verdicts are byte-identical; stop a job mid-verify and assert no residue in `candidates/`, `jobs/` or the cgroup tree. Both are cheap, neither has ever been done, and a gate that is not deterministic is not a gate. ^recommendation ^priority[2] ^confidence[0.85] ^determinism-and-kill>}
+
+{<**7. A slot allocator, proven at N=4.** Put jobs under a `soverain-fleet.slice` carrying `MemoryMax` and `CPUWeight`, so `N` becomes a number the kernel enforces rather than a number you hope for. Today's measurement says four concurrent verifies stay green and cost 2.3 GB; that is enough to prove the mechanism, and the mechanism is what transfers to the bigger machine unchanged. ^recommendation ^priority[2] ^confidence[0.85] ^slot-allocator>}
+
+{<Do 1–4 and the box stops lying about its own results. Do 5–7 and every guarantee that matters at N=25 has been demonstrated at N=4 on hardware already paid for. Only then does the machine question have a right answer, and by then it will be a smaller machine than it looks like today. ^judgment ^confidence[0.85] ^the-order>}
+
+## 4 — What this analysis does not know
+
+{<Whether the 27 remaining failures in the capped run are genuine TDD red or real breakage. This analysis establishes only that 27 is the true number and 184 was an artifact; classifying the 27 needs the baseline comparison, which does not yet exist. ^limit ^confidence[0.9] ^twenty-seven-unclassified>}
+
+{<Whether one ChatGPT account sustains 25 concurrent Codex sessions. Not testable from the box without actually attempting it, and the likeliest real ceiling on N. ^limit ^confidence[0.8] ^account-ceiling>}
+
+{<How the agent phase scales concurrently. Every measurement of concurrency here is of the verifier; the agent phase has never run two instances at once on this host, and cannot until the shared `CODEX_HOME` is fixed. The 0.05-core, 0.4 GB figures are per-job measurements from serial history, assumed to compose linearly because agents are I/O-bound on the model API — reasonable, and unverified. ^limit ^confidence[0.8] ^agent-concurrency-unmeasured>}

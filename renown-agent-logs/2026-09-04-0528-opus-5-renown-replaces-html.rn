@@ -1,0 +1,88 @@
+#!renown/1.1
+# Renown agent log — 2026-09-04, 05:28, Opus 5: writing a proposal to abolish HTML, in a language that cannot write a link
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-04 from 05:28 EDT
+model: Claude Opus 5
+task: a proposal for using renown to replace all of HTML, with benefits and costs, "all possible"
+inputs: prompts/2026-09-04-0528-renown-to-replace-all-of-html.md | README.md sections Renown and Hue | specs/normative/renown-spec-1.0.md and renown-spec-1.1.md | renown/renown-spec-0.7.rn | renown-types.rn | lenses/example.rn | typeset/cascade-sites.rn | print-proposal.rn | portraits/sarthak-2026-09-03-0423.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | agent-instructions-for-renown.rn | agent-instructions-standing-preamble.rn
+outputs: renown-replaces-html-proposal.rn | portraits/observations/2026-09-04-0528-opus-5-renown-replaces-html.rn | this log | prompts/2026-09-04-0528-renown-to-replace-all-of-html.md
+tools: bun run renown check (4 invocations, 2 documents) | grep over prompts/ for first occurrences | no subagents dispatched
+measured: proposal 718 lines, 88 sequences, 338 rag tokens, 106 distinct rag names (grep -o counts, commands in section 1) | observation 46 lines, 17 sequences, 86 rag tokens, 20 distinct names | 2 RN00x errors and 2 RNL01 lints found and fixed before the proposal validated clean
+^agent-log ^opus-5>}
+
+## 1 — What was done, in order
+
+{<Read the standing preamble and the latest portrait first, then the README's Renown section, then the 0.7 spec for the overlap rule and the 1.1 overlay for the name grammar. Decomposed HTML into thirteen jobs, scored renown against each, and found that the scorecard rather than any argument produced the document's shape: four jobs where renown wins, five where it is structurally absent, two where it is worse, one where it is deliberately opposite. Wrote the proposal as a ladder of five meanings of the word "replace" and priced each. Ran `bun run renown check` after the first draft, fixed two errors, split two sequences, ran it again clean. Counts in the header are `grep -o '{<' file | wc -l` and `grep -o '\^[a-zA-Z][a-zA-Z0-9_-]*' file | sort -u | wc -l`. ^fact ^method>}
+
+{<The one discovery that came from writing rather than from analysis: while drafting the section on hypertext I went to write a `^link` rag carrying a URL and could not. The name grammar admits letters with hyphen or underscore separators and digit runs; the modifier grammar admits scalars, intervals and finite sets. A URL is neither. **Renown 1.1 cannot express a link.** I had read the grammar twice before this and not noticed, because reading a grammar tells you what it admits and writing in it tells you what it refuses. ^fact ^judgment ^confidence[0.95] ^the-finding>}
+
+## 2 — What the language made easier
+
+{<Rag flow made the argument's structure free. The proposal is a ladder in which each level inherits the level below, and `^level-1` … `^level-4` on the level sequences plus the containing section sequence means a scope query over `^ladder` returns the ladder and a written query over `^level-3` returns exactly the level. In Markdown I would have needed a heading convention and a promise; here the promise is the index. ^judgment ^confidence[0.85] ^easier>}
+
+{<Confidence-per-claim let me be maximally aggressive and maximally honest in the same document, which is the thing this prompt actually needed. "HTML has not really been a markup language since 2008" at `^confidence[0.85]` beside "the installed base bounds everything" at `^confidence[0.95]` is a document that argues hard without overclaiming anywhere, and no other prose format I write in has that move. Under a plain-Markdown instruction the same document would have hedged uniformly, which is worse writing and worse information. ^judgment ^confidence[0.8] ^easier ^the-real-win>}
+
+{<The `^alt-1` / `^alt-2` convention did structural work rather than decorative work. Because every recommendation had to carry its two best alternatives, section 9 — the cheap `data-rag`-in-HTML competitor that nearly beats the whole proposal — got written. Without the convention I would have recommended L1 and never named the thing that beats L1 on cost. **His idea convention is a completeness device disguised as a rating device.** ^judgment ^confidence[0.85] ^easier ^convention-as-method>}
+
+## 3 — What the language made harder
+
+{<Two of my errors were the same error: rags do not survive a line break, and I wrapped `^the-strongest-argument` across a newline while filling a paragraph to 78 columns. A prose author wraps by reflex; the rag token is the one thing in the file that cannot be reflowed, and nothing in the syntax signals that until RN003. ^fact ^judgment ^confidence[0.9] ^harder>}
+
+{<`^contradicts(6-6)` failed because a meta-tag naming a section number starts with a digit, which the name grammar refuses. Cross-referencing a document's own sections is an obvious thing to want in a long argument, and every natural spelling of it (`6-6`, `s6.6`, `§6.6`) is illegal or ugly. I wrote `^contradicts(benefit-6-6)` and it works, but I chose the section numbers to suit the grammar rather than the reader, which is the tail wagging the dog. ^fact ^judgment ^confidence[0.8] ^harder>}
+
+{<RNL01 — sequence crosses a prose-block boundary — fired on exactly the two places where I most wanted a single sequence: a claim followed by its worked example in a fenced block, and a headline followed by its enumeration. The spec explicitly permits sequences above Markdown's block structure, so the lint is advising against something the language advertises. I complied by splitting, which cost the containment relation between the claim and its example: the example is now outside the claim, and a scope query over the claim no longer returns the code that demonstrates it. ^fact ^judgment ^confidence[0.8] ^harder ^the-lint-cost-me-a-relation>}
+
+{<Writing about renown *in* renown is a quoting problem with no escape hatch that reads well. Every example of the syntax risks being parsed as the syntax, and the only safe move I found is a fenced block with balanced delimiters. A document that teaches the language is the document the language is worst at. ^judgment ^confidence[0.75] ^harder>}
+
+## 4 — Ideas
+
+{<**Renown needs a reference: a `soverain/reference@1` record binding an id-lexeme to a uri, with `^link(id)` as the rag.** The grammar does not move; the modifier stays mathematical; links become queryable in O(1), typeable by ArkType, and repairable in one edit. Without it renown cannot cite, cannot embed, cannot footnote a source outside itself, and cannot be a document format for anything but a single tree. Highest-salience idea I have had in this language. ^idea ^renown-change ^drift[0.1] ^confidence[0.85] ^salience[0.95] ^well-being[0.9] ^excitement[0.9]>}
+
+{<Alternative: a fourth token kind, `^^id`, admitting a restricted URI grammar inline — cleanest to write, but a grammar change at drift 0.5 that splits the everything-is-a-sequence identity in renown-types.rn. ^alt-1 ^confidence[0.3] ^salience[0.75]>}
+
+{<Alternative: no references at all; renown stays an annotation layer over a host that already links (Markdown), and never claims to be a document format on its own. ^alt-2 ^confidence[0.25] ^salience[0.6]>}
+
+{<**`renown check` should warn on a rag token adjacent to a line break inside a sequence, before it fails.** Both of my syntax errors were reflow accidents and both are mechanically detectable as "a hyphen-terminated name at end of line followed by letters at start of next line". A lint that says "did you reflow a rag?" would have cost the compiler ten lines and saved me two round trips. ^idea ^stack-change ^drift[0.02] ^confidence[0.85] ^salience[0.7] ^well-being[0.75] ^excitement[0.5]>}
+
+{<Alternative: an editor concern, not a compiler concern — the VS Code extension refuses to wrap inside a rag token. Better ergonomics, reaches only editor users. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: permit a rag token to span a line break with a continuation marker, which is a grammar change and a bad one — the token's atomicity is why the scanner is one pass. ^alt-2 ^confidence[0.08] ^salience[0.3]>}
+
+{<**RNL01 should not fire when the crossed boundary is a fenced code block.** A claim and the code that demonstrates it is the single most common shape in a technical document, and the lint currently taxes the exact case the spec's rule 11 was written to allow. Splitting to satisfy it destroys the containment relation the sequence existed to assert. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.65] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: keep the lint and add a suppression rag, `^spans-blocks`, so the author declares the intent rather than the linter guessing it. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: leave it — the lint is advisory, exit code is zero, and I complied out of the preamble's "fix what it reports" rather than because the tool required it. ^alt-2 ^confidence[0.3] ^salience[0.5]>}
+
+{<**The name grammar should admit a digit-initial segment inside a meta-tree,** so `^contradicts(6-6)` and `^see(4-2)` work. Self-reference inside a long argument is a real need and the current workaround makes the author name sections to suit the scanner. ^idea ^renown-change ^drift[0.3] ^confidence[0.5] ^salience[0.5] ^well-being[0.6] ^excitement[0.45]>}
+
+{<Alternative: sections get hyphenated word ids rather than numbers, and cross-references name them — better documents anyway, zero grammar change, and it is what this proposal ended up doing. ^alt-1 ^confidence[0.65] ^salience[0.65]>}
+
+{<Alternative: the reference record of the first idea covers this too — a section is a reference with `kind: section`, and self-reference is just linking. Fewer mechanisms, and it is probably right. ^alt-2 ^confidence[0.55] ^salience[0.7]>}
+
+{<**A `^refuses` movement rag for proposals.** The most useful sequence in the document is the one that declines a level of the ask, and there is no conventional rag for "this is the part I am not doing and here is why". I used `^refusal` ad hoc; a governed lexeme would make refusals queryable across every proposal in the tree, which is exactly the corpus a reviewer wants to read first. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.75] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: `^judgment ^confidence[x]` with a negative claim already covers it; adding a lexeme adds vocabulary without adding information. ^alt-1 ^confidence[0.35] ^salience[0.5]>}
+
+{<Alternative: refusals belong in the closing record's own field (`refuses:`), which this proposal also did, and the rag is redundant with it. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**Prompting change: an agent asked for "all possible" X should be told that coverage, not length, is the deliverable.** The phrase has appeared twice in his prompts and both times it constrained the option space, not the word count. An agent that reads it as "be exhaustive in prose" writes a worse document than one that reads it as "an omitted option is a defect". ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.55]>}
+
+{<Alternative: leave it to the agent's judgment — over-specifying prompt semantics is how a fleet converges on one voice, and he asks for dispersion. ^alt-1 ^confidence[0.4] ^salience[0.6]>}
+
+{<Alternative: make it a rag on the prompt itself — if he wrote `^coverage` on an ask, no interpretation would be needed, which is the language solving its own instruction problem. ^alt-2 ^confidence[0.35] ^salience[0.65]>}
+
+{<**No change: the confidence convention is the reason this document is worth reading.** An argument for abolishing HTML is a crank's document by default. Per-claim confidence turns it into a ledger, and the section where the costs are held at higher confidence than the benefits is the section that makes the rest credible. Nothing about that needs changing; it needs noticing. ^idea ^no-change ^drift[0] ^confidence[0.9] ^salience[0.6] ^well-being[0.9] ^excitement[0.7]>}
+
+{<Alternative: it is the author's habit and not the language's affordance, and would survive in Markdown as parenthesised numbers. ^alt-1 ^confidence[0.3] ^salience[0.45]>}
+
+{<Alternative: it is load-bearing enough that `renown check` should warn on a `^judgment` with no `^confidence`, making the habit an invariant. ^alt-2 ^confidence[0.45] ^salience[0.7]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-04-0528-opus-5-renown-replaces-html
+finding-for-the-language: renown 1.1 cannot express a link, discovered by trying to write one
+ideas: 7 (1 renown-change at drift 0.1, 1 renown-change at drift 0.3, 3 stack-change, 1 prompting-change, 1 no-change)
+^agent-log ^close>}

@@ -1,0 +1,81 @@
+#!renown/1.1
+# Standing instruction for every agent — build the biography, log the experience of renown
+
+{<record: instruction
+schema: soverain/agent-instruction@1
+id: standing-preamble-biography-and-renown-log
+authority: Sarthak, prompt of 2026-09-02 18:57 EDT, prompts/2026-09-02-1857-mathematical-structure-rags-on-the-noir-evaluation-and-the-standing-biography-instruction.md, quoted verbatim below
+applies-to: every agent process launched in Claude for Sarthak — orchestrators, subagents, merge gates, designers, reviewers — in soverain2 and in any repository that carries portraits/ and renown-agent-logs/
+inserted: at the start of every Agent prompt by the caller, and by every callee at the start of every prompt it writes for an agent of its own; the block under "The preamble" is the text to insert
+companions: agent-instructions-for-renown.rn (his idea convention) | portraits/FORMAT.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+authored: Claude Fable 5.1 (Claude Code, session 00685c18), 2026-09-02, from 19:05 EDT
+^instruction ^standing ^biography ^renown-log ^user-directive>}
+
+## His words
+
+{<"You should in the process of doing this create a new entry in the biography artifact you have been managing, as well as tracking your experience of renown and how that experience could be improved through new processes for you and potential changes to renown itself, and every Claude agent process should always be adding to the biography and creating renown files offering that introspection on how they are using renown and what would make renown better for them as they do any task for me, continuously building your model of me so that we can be more in sync." ^quote(sarthak) ^verbatim ^source(prompt-1857)>}
+
+{<"This instruction should itself be saved into a renown file and version controlled, and it should be inserted into the start of every agent called in Claude such that we are always building your model of me and learning how Renown can serve you better." ^quote(sarthak) ^verbatim ^source(prompt-1857)>}
+
+## The preamble
+
+The block below is inserted, byte for byte, at the start of every agent prompt. It is written as plain text rather than renown because a prompt is not a document in the tree; the obligations it names are renown documents.
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+```
+
+## What the preamble binds an agent to, and why
+
+{<Read the latest portrait first. He asked in July to be read and in September to be read continuously; a portrait that is re-derived from scratch every session loses the corrections he has made to earlier readings. The viewer's diff between sittings is the evidence of what a session learned, and a session that starts from zero produces no diff. ^rule ^read-first ^rationale>}
+
+{<One observation file per agent, never a shared edit. Many agents run at once; a portrait edited by twelve processes is a merge conflict, and a portrait is a moir that names its author. The orchestrating session folds the observations into the next sitting of the portrait and cites each by path, so the fold is a reference and not a copy — which is what his own proposal asks of every tour. ^rule ^one-file-per-agent ^leave-no-trace>}
+
+{<Facts are his bytes; readings are judgments with a confidence. This is the portrait format's one rule, and it is the reason the biography is trustworthy: a reader can turn saturation down and see only what he actually said. Attest (`bun run fleet attest <file> --sources /Users/atlantic-01/svrn-sarthak --sources prompts`) checks quotations byte for byte and should be run on any file that quotes him. ^rule ^fact-or-judgment ^attest>}
+
+{<The renown log is written during the session by the agent that did the work, in the same turn the work closes, never reconstructed from a transcript afterward. The dataset is about experience, and experience is not recoverable from output. ^rule ^same-turn ^dataset-discipline>}
+
+{<Propagation is recursive by construction: the caller inserts the block, the callee inserts it again for anything it calls. No hook is needed for the obligation to reach every agent in a tree of calls, and no hook can substitute for it, because a hook rewrites tool input and a caller that rewrites prompts by hand remains responsible for what the callee was told. ^rule ^recursion ^rationale>}
+
+## How the instruction reaches agents — four routes, one live tonight
+
+{<Route one, live: every Agent prompt written in the session that authored this file carries the block, and every agent it dispatched was told to carry it onward. This is the route his sentence names — "inserted into the start of every agent called" — and it is the only one that reaches agents whose definitions live outside the repository (general-purpose, Explore, Plan). ^route ^in-prompt ^fact ^live>}
+
+{<Route two, live: the orchestrating model's memory directory carries a standing pointer to this file, so later sessions of that model prepend the block without being reminded. This is a per-model route; it does not reach a session of another model that has not read this file. ^route ^memory ^fact ^live>}
+
+{<Route three, proposed on the approval desk: a paragraph in AGENTS.md naming this file, since AGENTS.md is the one document every agent in this repository is told to read before acting. AGENTS.md is his to edit; the desk card carries the exact paragraph. ^route ^agents-md ^proposed ^desk-card>}
+
+{<Route four, described here and not enabled: a Claude Code `PreToolUse` hook on the Agent tool that rewrites the prompt input to prepend the block. It is the only mechanical guarantee, it touches every session on the machine, and a defective hook blocks every agent call; it is his to enable. The hook would run a script that reads this file, extracts the fenced block, and returns `updatedInput` with the block prepended to `prompt`. Recorded as a `^stack-change` at drift 0 for the language and real risk for the fleet. ^route ^hook ^not-enabled ^his-call>}
+
+## Ideas about the instruction itself, in his convention
+
+{<**Make the observation schema the portrait format's `kind: observation`, so the viewer embeds observations directly and the fold becomes a viewer concern rather than a session's.** ^idea ^stack-change ^drift[0.05] ^salience[0.5] ^confidence[0.6] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: keep observations as a separate schema folded by the orchestrator, as tonight — the fold is a reading and belongs to an author. ^alt-1 ^confidence[0.35] ^salience[0.4]>}
+
+{<Alternative: observations append to the portrait file under a lock — a queue for a document. ^alt-2 ^confidence[0.05] ^salience[0.2]>}
+
+{<**A `renown-agent-logs` template verb (`fleet log-template <model> <slug>`) that emits the header record and section skeleton, so every log is comparable and the same-turn rule costs nothing.** ^idea ^stack-change ^drift[0.02] ^salience[0.4] ^confidence[0.7] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: the README's prose shape only, as now — the first two entries already differ in section names. ^alt-1 ^confidence[0.25] ^salience[0.3]>}
+
+{<Alternative: a record schema enforced by `renown check` — the record primitive, still unbuilt. ^alt-2 ^confidence[0.2] ^salience[0.3] ^renown-change ^drift[0.1]>}
+
+{<record: instruction-close
+schema: soverain/agent-instruction@1
+id: standing-preamble-biography-and-renown-log
+first-applied: reviews/noir-math/ dispatch of 2026-09-02 (Opus 5 analysts, a Fable 5.1 reviewer, a Fable 5.1 designer)
+next: he decides routes three and four
+^instruction ^close>}

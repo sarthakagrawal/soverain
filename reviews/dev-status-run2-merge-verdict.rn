@@ -1,0 +1,238 @@
+Verdict: approve-with-conditions
+
+# The dev_status increment — merge gate verdict
+
+{<record: merge-gate-verdict
+schema: soverain/merge-gate-verdict@1
+reviewer: independent Fable merge gate (did not author the subject), ADR-0044 §2
+  seat — the same seat that gated the run-2 docs landing at 36aa422
+subject: commit 9eeda77 ("docs(program): dev_status tells run 2's truth, with
+  every number quoted"), a single-file change to dev_status.rn, proposed for
+  main on top of 36aa422
+worktree: the writ/native-oneshot worktree at 9eeda77 (packages/ clean in the
+  working tree, so suite runs bind to the committed tree)
+date: 2026-08-29
+result: the CONTENT is approved — every number reproduced, both suspect test
+  rows mutation-proven, coherence with main's surfaces verified — but the
+  LANDING OPERATION AS DESCRIBED IN THE COMMISSION IS IMPOSSIBLE AND MUST NOT BE
+  ATTEMPTED IN ANY FORCED FORM; two conditions, two advisories
+^verdict ^merge-gate ^dev-status ^run2>}
+
+{<The one-sentence shape: the file itself is the most accurate status surface
+this arc has produced — every quoted number reproduced by this reviewer's own
+runs, the two green-on-arrival traceability rows killed by targeted mutants,
+and the one soft spot a single phrase that reads one notch ahead of its gate —
+but the commission calls the landing "a fast-forward on top of 36aa422" and it
+is NOT ONE: 9eeda77 sits on the un-rebased oneshot lineage, and moving main to
+it would drag both engine modules and all thirteen red suites onto main and
+DELETE a landed review record. Land the CHANGE, never the REF. ^summary>}
+
+---
+
+## 1 — The candidate's true geometry, and the only safe landing (CONDITION 1)
+
+{<Recounted from git, not from the commission: `git merge-base --is-ancestor
+36aa422 9eeda77` answers NO — the merge base of main and the branch is 0a524ae,
+so no fast-forward relation exists in either direction. `git diff --name-status
+36aa422..9eeda77` is not one path but SEVENTEEN: dev_status.rn, PLUS
+packages/writ-core/src/native/{delta,objects}.ts, PLUS all thirteen suites
+under packages/writ-core/test/native/, PLUS the DELETION of
+reviews/writ-native-run2-docs-merge-verdict.rn (the branch tree never carried
+the landed verdict). Any operation that makes main's tip EQUAL 9eeda77 —
+fast-forward, reset, or merge of the branch — lands the red engine tree on main
+and erases a review record. The commission's sentences "It would land on main
+as a fast-forward" and "nothing under packages/ crosses" are both false OF THE
+REF; they are true only of the single COMMIT's own change. ^geometry
+^verified-by-run>}
+
+{<What makes the content still cleanly landable: dev_status.rn is
+BYTE-IDENTICAL between 36aa422 and 9eeda77's parent 3ef76df (`git diff 36aa422
+3ef76df -- dev_status.rn` is empty), so 9eeda77's single-parent diff applies to
+main's current file exactly, with no conflict and no bystander content.
+CONDITION 1, the landing procedure: land the CHANGE, not the ref — cherry-pick
+9eeda77 alone onto main (or re-commit the identical dev_status.rn content on a
+fresh branch cut from 36aa422 and fast-forward THAT); then, before calling it
+done, verify `git diff <old-main>..<new-main> --name-only` prints exactly
+`dev_status.rn` and that reviews/writ-native-run2-docs-merge-verdict.rn still
+exists at the new tip. If either check fails, the landing was the wrong
+operation — undo it before anything else lands. ^condition ^c1 ^landing>}
+
+## 2 — Every number, re-derived (commission item 1)
+
+{<None taken on trust, none taken from my own earlier reports without a fresh
+binding: (1) PASS 4's VECTOR — recounted from
+reviews/adr-0045-amendment-gate-verdict-pass4.rn (byte-identical on branch and
+main) by classifying all twenty-two per-test headers: 19 PASS, 3 UNSPECIFIED
+(exactly T7, T9, T11), 0 FAIL, with T4 and T16 reading "PASS (prior FAIL
+withdrawn)" and every member of the disqualifying subset {T1, T3, T6, T12, T17,
+T18} at PASS. The verdict's own result line says "The commissioned bar (U = 0,
+F = 0) is NOT met and is not manufactured here", its integrity block records
+the frozen digest 1e7e94c9…bdaa (1628 lines) "digest-verified TWICE, at the
+start and at the end", and its independence block says "no PASS of any prior
+pass was inherited" — dev_status's sentences about pass 4 are faithful
+paraphrases of all three. (2) objects.test.ts — 28 pass / 0 fail / 44 expect(),
+run by this reviewer against this exact packages/ tree. (3) delta.test.ts — 30
+pass / 0 fail / 1335 expect(), run fresh for this gate. (4) THE NATIVE TRANCHE
+— re-run at 9eeda77's tree for this gate: 58 pass / 11 fail / 11 errors / 1379
+expect() calls, 69 tests across 13 files; 58 = 28 + 30, the eleven failures are
+the eleven unbuilt modules' suites, matching the file's own arithmetic. The
+runs bind to the candidate because 3ef76df and 9eeda77 touch no path under
+packages/ and the working tree is clean there. ^numbers ^verified-by-run>}
+
+## 3 — Does it overclaim? (commission item 2)
+
+{<The file's load-bearing honesty holds: Phase A stated NOT CLOSED in its first
+line; "a FIFTH gate pass is owed and has not run, so ADR-0045 stays Proposed"
+stated outright; the pass-4 bar reported as unmet; the permission block
+attributed to both denied routes with the denials "accepted rather than worked
+around"; the repair named with its red suite. And the SIXTH-ROUND CLAIM — the
+one genuinely new assertion — VERIFIES: the working
+adr/0045-writ-micro-commits-over-git.rn now hashes 235802d4…d7a8 at 1770 lines
+(moved from round 5's 1e7e94c9…/1628), the frozen copy
+adr-0045-round6-frozen.rn hashes IDENTICAL, round6-owed.md enumerates exactly
+the three carried items dev_status names, and all three are present in the
+text (the §B.5 timestamp corrected to `0 +0000` with the outlier narrative,
+§B.1's removed-equals-inserted completion, §B.0's divergence-event authority
+row). ^honesty ^round6 ^verified-by-run>}
+
+{<CONDITION 2, one auditability line: the sentence "The fifth and sixth
+amendment rounds are complete and CANNOT BE COMMITTED" cites no artifact for
+round six, while round five's digest is quoted two sentences earlier through
+pass 4's verification. The file's own standing rule, extended to its newest
+count ("SIX times amended" is a number too): cite the round-6 frozen subject
+beside that sentence — adr-0045-round6-frozen.rn, sha256 235802d4…d7a8, 1770
+lines — which this gate has verified identical to the working text. Without
+it, "complete" is the one assertion in the file a reader cannot audit.
+^condition ^c2 ^quote-the-artifact>}
+
+{<THE ONE PHRASE THAT READS A NOTCH AHEAD, flagged as the commission asked and
+judged ADVISORY rather than blocking: "PHASE A IS NOW BLOCKED ON A PERMISSION,
+NOT ON DESIGN WORK." The authoring of every KNOWN obligation is indeed done
+(round six verified above), but "not on design work" quietly presumes the
+UNGATED round six discharges T7/T9/T11 — a certification only pass 5 can give,
+and passes 1 through 4 each found things their predecessors did not. The claim
+does not contradict any adjacent fact (the fifth-pass debt is stated in the
+immediately preceding paragraph), and main's landed handoff carries the same
+compression in its own state row ("blocked on a PERMISSION the user must grant
+rather than on any remaining design work") with the same adjacent
+decompression — so conditioning dev_status alone would split the surfaces this
+file exists to reconcile. ADVISORY A1: at the next touch of EITHER surface,
+sharpen both to the exact shape: blocked on a permission for LANDING the
+amendments; the fifth pass is owed, is runnable against the frozen text
+without any permission, and may itself demand more text. ^overclaim-check
+^advisory ^a1>}
+
+## 4 — Coherence with main's other surfaces (commission item 3)
+
+{<Checked pairwise against main @ 36aa422, all AGREE: gate-pass count (four —
+dev_status's per-pass vector list matches the four verdict files under
+reviews/, and the pass-1/2/3 vectors match the previously landed text);
+amendment-round count (six, with five and six uncommitted — the handoff's §1
+narrates the same five-authored/sixth-authored sequence); modules green (TWO —
+the handoff's state row says "two modules green of sixteen" and its §3 says
+"objects.ts and delta.ts are done"); what blocks (the same permission framing,
+see A1); the pass-4 vector (identical file both sides, and both surfaces quote
+F = 0, U = 3 (T7, T9, T11), PASS = 19); the attr-index inversion story
+(DECISIONS' a826b64 entry, the suite's own lines 460–467 banning the four
+export names, and dev_status's paragraph all describe the same event); and the
+permission-block details (DECISIONS' hard-block entry, the handoff, and
+dev_status name the same hook, the same two denied routes, the same red
+suite). No surface on main will disagree with this file when it lands.
+^coherence ^verified-by-reading>}
+
+## 5 — The two green-on-arrival rows are NOT vacuous: mutation-proven (commission item 4)
+
+{<The suspicion was right to raise and is now discharged EMPIRICALLY, by
+mutants run in a scratch mirror (never in the worktree): MUTANT M1 hard-codes
+`detectObjectFormat` to sha256 — the exact wrong implementation the host-format
+row names — and the suite answers 26 pass / 2 fail, the two failures being
+precisely the host-format positive case ("a SHA-1 host yields a sha1 store
+whose oids ARE real git's 40-hex oids") and its negative probe ("the same
+payload gets DIFFERENT oids under the two host formats") — a targeted kill
+with no collateral, which is what a discriminating row looks like. MUTANT M2
+salts the object identity with the store's gitDir — an ambient input two
+same-process stores SHARE, chosen because it defeats the store-vs-store
+equality on purpose — and the D2b row still catches it through its
+`viaA === pure` clause (24 pass / 4 fail: the D2b row plus three legitimate
+collateral oracle catches, git-fsck among them). The store-agreement clause
+alone would NOT have caught M2; the pure-function-equality clause is the
+load-bearing one, and it held. HONEST LIMIT, stated so nobody over-reads the
+row: "two machines" is expressed as two store instances in one process — true
+cross-machine identity (decision 3's no-metadata replay) lives in the
+microcommit suite's law, not here, and the row's own comment says so ("at the
+layer this file owns"). ^mutation ^m1 ^m2 ^verified-by-run>}
+
+## 6 — For the record: the previous gate's conditions, verified on main's bytes
+
+{<Because this file's claims lean on them, all six were re-verified against
+36aa422 rather than against the commission's account: C1 the corrected
+four-argument store-reading `checkNoLostUpdate` returning {satisfied, missing}
+is landed; C2 `ResolutionInput = { inputs: … }` matches the suite's field name;
+C3's P9 paragraph now carries the true quantifier ("EVERY SUITE THAT EXERCISES
+A DERIVED STRUCTURE"), the true sweep location (reconstruct.test.ts), the
+bare-call disclosure, and a parenthetical naming the earlier false draft and
+this gate's catch; C4 is taken EXEMPLARY — the DECISIONS sentence now reads
+that a dispute by the user DEFEATS the verbatim, with a parenthetical quoting
+the original inverted wording, naming condition C4, and explaining that the
+commit message stays wrong because it is immutable; C5 the run-2 superseding
+handoff is landed; C6 the viewer regen is landed with relay provenance
+embedded. ONE RESIDUE, advisory A2: the contract's CHANGELOG still ends at the
+pre-correction entry — the C1/C2/C3 body fixes landed with no changelog line,
+and the old entry's sentences "every suite passes a fixture path" and "one
+chain-suite case sweeps" now stand in the changelog contradicted by the body
+above them. The next touch of the contract owes one changelog entry naming the
+signature correction, the `inputs` rename, and the P9 rewrite, and annotating
+the prior entry's two superseded sentences. ^previous-gate ^verified-by-reading
+^advisory ^a2>}
+
+---
+
+## Conditions
+
+{<**C1 (blocking — the landing operation).** Land the CHANGE, never the REF:
+cherry-pick 9eeda77 alone onto main (verified conflict-free by this gate), or
+re-commit its dev_status.rn content on a fresh branch from 36aa422. NEVER
+fast-forward, reset, or merge main to 9eeda77 or to any commit on the oneshot
+lineage — that lands seventeen paths including the red engine tree and deletes
+reviews/writ-native-run2-docs-merge-verdict.rn. Post-landing check, mandatory:
+`git diff <old-main>..<new-main> --name-only` prints exactly dev_status.rn, and
+the run-2 verdict file still exists at the new tip. ^condition ^c1>}
+
+{<**C2 (blocking — one line).** Beside "The fifth and sixth amendment rounds
+are complete", cite round six's frozen subject: adr-0045-round6-frozen.rn,
+sha256 235802d4…d7a8, 1770 lines. Round five's digest is already quoted via
+pass 4; round six's completeness is currently the only unauditable assertion
+in the file. ^condition ^c2>}
+
+{<**Merge discipline.** The landing commit names this verdict:
+reviews/dev-status-run2-merge-verdict.rn (which itself must be committed on
+the branch or with the landing, not left untracked). ^condition ^discipline>}
+
+## Advisories
+
+{<**A1.** The "blocked on a permission, not on design work" compression — in
+this file AND the landed handoff — presumes the ungated round six discharges
+T7/T9/T11; only pass 5 can certify that, and pass 5 needs no permission to
+run. Sharpen both surfaces at next touch; do not let the phrase age into "pass
+5 is a formality". ^advisory ^a1>}
+
+{<**A2.** The contract changelog's missing entry for the C1/C2/C3 corrections,
+and its prior entry's two now-false sentences — owed at the contract's next
+touch (§6 above). ^advisory ^a2>}
+
+## Method — run versus read
+
+{<RUN: git topology recounts (merge-base, ancestry, name-status diffs, per-file
+parity between 36aa422 and 3ef76df); the native tranche at 9eeda77's tree
+(58/11/11, 1379, 69/13); delta.test.ts (30/0/1335); objects.test.ts earlier at
+the identical packages/ tree (28/0/44); mutants M1 and M2 in a scratch mirror
+with targeted-kill verification; sha256 over the working ADR, the round-6
+frozen copy, and (earlier) the round-5 frozen copy; renown check on this
+verdict file. READ: the full dev_status diff at 9eeda77, the pass-4 verdict
+end to end for the vector recount and its integrity/independence blocks,
+round6-owed.md, the landed handoff, DECISIONS at 36aa422 (C4 context), the
+contract at 36aa422 (C1/C2/C3 bytes and changelog tail), and the two new
+objects.test.ts rows with their probes. NOT DONE: no state-changing git
+command anywhere, no writes outside this one file and the scratch mirror, the
+authority checkout touched only by read-only rev-parse/log, and the merge is
+left to the orchestrator under C1's procedure. ^method ^provenance>}

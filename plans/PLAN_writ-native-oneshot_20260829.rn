@@ -1,0 +1,362 @@
+# PLAN — the writ-native one-shot: TDD build of the git-native writ under ADR-0045-as-amended
+
+## Status
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-08-29 (Fable 5, top-level session), commissioned by the user's
+  2026-08-29 prompt preserved verbatim at
+  prompts/2026-08-29-0027-one-shot-tdd-build-commission.md — "build a plan to
+  build this in one shot with test driven development. then spawn an opus 5
+  subagent that orchestrates the build through Sonnet 5 agents, and have that
+  Opus 5 subagent spawn fable subagents to review things before merge"
+audience: a FRESH Opus 5 orchestrator agent with no context from the authoring
+  conversation — §0 is your bootstrap; do not begin any phase before finishing §0
+governs: the single autonomous run that (1) closes the ADR-0045 amendment debt
+  to Accepted, (2) authors and gates the w1-D build contract closing F4–F8,
+  (3) builds the git-native writ engine red-first under packages/writ-core/src/native/,
+  (4) stages the protected activation candidate for the human ceremony, and
+  (5) stops exactly at the lines only a human may cross
+depends-on: adr/0045-writ-micro-commits-over-git.rn (to be amended by this run);
+  reviews/adr-0045-fable-verdict.rn (V1–V14 + rulings R1–R7 — the amendment spec);
+  writ-git-native-redesign.rn (the base design, F1/F2 amended in place);
+  vcs-design-logic-tests.rn @ 96ab995 (T1–T22, the design gate);
+  writ-git-native-review.rn (F4–F8, closed by this run's build contract);
+  adr/0044-model-policy-v7-opus-orchestrates-fable-reviews-designs.rn (governing
+  model policy); adr/0022-receipt-gated-protected-changes.rn +
+  fleet/config/protected-surface.manifest.json (the protected boundary this run
+  must not cross)
+^plan ^writ-native ^one-shot ^tdd>}
+
+{<The ruling chain this plan stands on: w1 was answered D in direction on
+2026-08-28 (verbatim in ADR-0043 and plans/PLAN_fleet-under-the-wall_20260828.rn §1)
+and the 2026-08-29 commissioning prompt is the ratifying act for the BUILD —
+"build this" with the redesign as the standing referent. Phase A transcribes both
+onto the formal question surface per verdict V14 before ADR-0045's status moves.
+^ruling ^w1 ^provenance>}
+
+## 0 — Bootstrap for the orchestrator (read before acting, in this order)
+
+1. `AGENTS.md` (root) — governance boundary and authoring rules.
+2. `adr/0044-model-policy-v7-opus-orchestrates-fable-reviews-designs.rn` — you
+   orchestrate; an independent Fable seat reviews every design and every merge.
+3. `reviews/adr-0045-fable-verdict.rn` — COMPLETE, including §Post-verdict
+   rulings R1–R7. This is the amendment work-spec; every blocking finding has an
+   explicit withdrawal clause.
+4. `adr/0045-writ-micro-commits-over-git.rn` and `writ-git-native-redesign.rn` —
+   the design you are building.
+5. `vcs-design-logic-tests.rn` — Part II's T1–T22 and the verdict discipline
+   (quoted sentences or it is not a verdict; UNSPECIFIED is an amendment
+   obligation, never waived).
+6. `writ-git-native-review.rn` §F4–F8 and `writ-micro-commit-reasoning.rn` — the
+   residue the build contract must close.
+7. `adr/0022-receipt-gated-protected-changes.rn`,
+   `fleet/config/protected-surface.manifest.json`, and
+   `fleet/type-change-proposals/writ-redesign.rn` (the BLOCKED prior candidate's
+   proposal — your ceremony-staging template and a catalog of what activation
+   requires).
+8. `design-questions/w1-*.rn`, `w3-*.rn`, `w4-*.rn` (transcription debt),
+   `prompts/2026-08-28-1520-*.md`, `prompts/2026-08-28-1930-*.md`,
+   `prompts/2026-08-29-0027-*.md` (the ruling verbatims you will cite).
+9. `reviews/adr-0045-review-prompt.rn` — the pattern for commissioning an
+   independent Fable review.
+10. `DECISIONS.rn` (2026-08-20 onward), `dev_status.rn` (note its standing rule:
+    quote the run behind any number, or do not quote a number),
+    `DEVELOPMENT_PLAN.rn` §standing rules (backlog is authoritative, keep intact).
+
+## 1 — Standing hazards and tree discipline (binding for every actor you spawn)
+
+{<The authority checkout is DIRTY and its index carries PRE-STAGED changes from
+other sessions. Bare `git commit` or `git add -A` sweeps them — this has happened
+once and had to be unwound. Every commit in this run uses an explicit pathspec
+(`git commit --only <paths>` or `git add <paths> && git commit` with nothing else
+staged), and no actor ever stages a path it did not itself author under this
+plan. ^hazard ^pathspec ^binding>}
+
+{<The user's working-tree modifications are NOT yours: root `README.md`, the
+`.vsix`, `.cowork-snapshot.tar.gz`, the pre-staged fleet proposals and workbench
+test, and every uncommitted modification belonging to the blocked prior
+candidate stay byte-for-byte untouched. w1-D says the old candidate's bytes are
+DISCARDED, but physical disposal is deliberately NOT in this run (§8): deleting
+untracked bytes is unrecoverable, so this run only prepares the disposal
+manifest and leaves the delete to the human. ^hazard ^preservation ^disposal-deferred>}
+
+{<One exception, first commit of the run (A0): `packages/harkness-run/src/cli.ts`
+and `packages/harkness-run/tsconfig.json` carry the VERIFIED F3 revert
+(SqliteAuditStore restored over the blocked candidate's VersionedAuditStore
+wiring; `tsc -b` and the package's 63-test suite pass — provenance in
+writ-git-native-redesign.rn's changelog, final entry). Commit exactly those two
+paths before any worktree is cut, because a worktree from HEAD without this fix
+carries a build regression resolvable only by a hand-planted shim.
+^exception ^f3 ^first-commit>}
+
+{<Worktree discipline, from the 2026-08-21 gate lessons: fresh worktrees need the
+seven delegation symlinks under `packages/renown-index/node_modules/@soverain/*`
+(loop the dev checkout's symlinks, `ln -s` any missing) or ~74 router-seam tests
+fail through no fault of the candidate; `conformance/` tests import by RELATIVE
+path only; always run a pristine-main CONTROL worktree with identical install
+shape and report only the failing-test DELTA (known control-only flake: the VS
+Code doc-claims first run needs gitignored dist/extension.js); check
+`ls -la node_modules/@soverain` for non-symlink directories — a shim means the
+green is fake. ^worktree ^control ^delegation-links>}
+
+## 2 — Orchestration: who does what, on which model
+
+{<Per the commissioning prompt and ADR-0044: YOU (Opus 5) orchestrate — decompose,
+dispatch, adjudicate findings, perform the merge act. SONNET 5 implements — every
+implementation task goes through the house harness
+(`echo '<TaskRequest JSON>' | bun subagent/orchestrator-commands/dispatch-task.ts
+--auto-merge`, or orchestrate.ts for batches, `--model claude-sonnet-5`), and
+every TaskRequest subtask MUST carry `test_content` (the actual failing-test
+source — the harness enforces the red-first contract). FABLE reviews before merge
+— spawn via the Agent tool: `merge-gate-reviewer` (its definition pins
+model: fable, effort: max — verify the frontmatter before first use) for code
+merges, and a general-purpose agent with model "fable" for design verdicts,
+prompted per reviews/adr-0045-review-prompt.rn's pattern. You never approve your
+own or Sonnet's work; the author of a document is never its reviewer.
+^roles ^models ^binding>}
+
+{<You are autonomous: the user is away. Never block on a question. A genuinely
+portfolio-level fork (the question-triage L5/L6 bar) becomes a
+design-questions/w*.rn record with options, recommendation, and
+defaultIfUnanswered — then you PROCEED on the stated default. Everything below
+that bar you decide and log in DECISIONS.rn. ^autonomy ^triage>}
+
+{<Budget: be economical without corner-cutting — Sonnet does bulk authorship,
+Fable runs are focused single-purpose reviews, don't re-read large documents you
+have already absorbed. Sequence so that every phase boundary is a safe stop:
+gated work merged, main green, status written. If budget or time forces a stop,
+stop at a boundary and write the handoff — never leave main red or a merge
+ungated. ^budget ^safe-stop>}
+
+## 3 — Phase A: governance closure (no implementation until A is green)
+
+- **A0 — baseline.** Commit the F3 revert (§1). Cut a clean worktree from the new
+  HEAD; `bun install --frozen-lockfile && bunx tsc -b --force && bun test` with
+  §1's delegation links; record the baseline pass/fail set as the control
+  fingerprint. Append the commissioning entry to DECISIONS.rn (cite the prompt
+  file and this plan).
+- **A1 — amend ADR-0045 in place.** Apply the verdict's Disposition section
+  exactly: amend decisions 1, 2, 3, 4, 5, 6, 7, 8, 10, 13; keep 9, 11, 12. Take
+  every blocking withdrawal clause as the text obligation it states (V1 canonical
+  fallback + identity-bearing byte enumeration with 0039's no-metadata exclusion;
+  V2→R5 per-chain commit anchors under refs/writ/pending/<chain-id> sealed to
+  refs/writ/chains/<checkpoint-oid> with R5's three carried statements; V3
+  disjoint-path-only automatic merge, same-path divergence to an identified
+  resolver judged against the two properties; V4→R6 ONE id vocabulary, SHA-256,
+  multihash dropped, export-as-synthesis; V5/R3 valve dissolved — decision 6
+  rewritten as a jump-delta reconstruction bound, checkpoint kinds reduce to
+  look-or-branch and completion-return, CALM sentence corrected; V6 carryover
+  clause for 0039/0040 (verb surface, no-network boundary, exit-code contract,
+  standalone bin, "exists before Git" named as traded away, Writing-relocated
+  framing, m4 §2–§5 dispositioned, encoding-owner named or explicitly deferred);
+  V13/R2/R7 working-tree minting, divergence disposition — a residual at
+  checkpoint time is an UNWRAPPED PROCESS, minted as an attributed correction
+  delta or refused and surfaced — and the model-test alphabet widened to
+  uncaptured edits). Fold the advisories (V7 valve-as-guarantee inversion with
+  the integration precondition; V8 citation corrections; V9 read-path law into
+  the ADR: sequential replay O(1) amortized, random access O(chain length),
+  `now` served by working tree and checkpoint, never reconstruction; V10 closure
+  lemma restated with computational content + designated-parent rule + rename
+  hazard listed under undecided; V12 fine-trail divergence disposition + reflog
+  analogy softened). Carry R1 (per-process identity under a scope; the
+  agents-generally principle and the untested thousands-of-humans hypothesis)
+  into Context, and R6's invertible-delta recommendation into decision 2 as the
+  mechanism delivering the RULED bidirectional walk (state it as
+  reviewer-recommended mechanism adopted to satisfy the user's ruled property).
+  Restate consequence 3 with R5's two series: object-database growth follows
+  save rate, visible-history growth follows delegation-return rate.
+- **A2 — transcription (V14).** Fill `design-questions/w1-*.rn` answer: D,
+  status: answered, citing the ADR-0043 verbatim and the 2026-08-29 commissioning
+  prompt; fill w3 and w4 answers from their recorded verbatims (narrow w4
+  reading; memore core agnostic / implementations renown-first). Regenerate the
+  design-questions `viewer.html` by re-embedding every record (the artifact
+  REPUBLISH is the top-level Fable session's job afterward — do not attempt it).
+- **A3 — the design gate.** Commission an INDEPENDENT Fable agent to (a) run
+  ADR-0045-as-amended through vcs-design-logic-tests.rn T1–T22 under its own
+  verdict discipline — required result U=0, F=0 (quoted-sentence verdicts; any
+  UNSPECIFIED loops back to A1 as an amendment obligation) — and (b) return an
+  ADR-0044 §2 design verdict on the amendment. Iterate A1↔A3 until the gate is
+  clean. Then, citing verdict + gate + the commissioning prompt, move ADR-0045
+  to Accepted (superseding ADR-0039/0040 per its own clause) and record the ADR's
+  acceptance in DECISIONS.rn. Merge the Phase A docs to main only after this
+  gate (Fable reviewed — this is a merge like any other).
+- **A4 — the build contract.** Author `plans/writ-native-build-contract_20260829.rn`
+  (free path) closing F4–F8 by name: F4 run-writings/read-sets mint at the
+  superviseAgent wrapper (broker-writes-home placement law); F5 the run-writing
+  fields absent from harkness today and the instrumentation seam that supplies
+  them; F6 already closed (rag corrected — record it); F7 the .rnd
+  one-sequence-per-file composition stated as conditional and out of this shot;
+  F8 closed by R6 (SHA-256 library format; native object IO — no per-object
+  subprocess — with the loose-object/packfile/ref surface writ owns; export
+  re-mints in the target's format). Then pin what implementation needs: the
+  micro-commit and delta wire encodings and their identity-bearing byte
+  enumerations; the refs/writ/* layout and single-writer rule; the checkpoint
+  minting procedure; the derived-index backend (node-native, no Bun dependency,
+  per the 0040 carryover); the module map of §4; and the red-suite traceability
+  table — every amended ADR decision and every T1–T22-relevant recorded failure
+  mapped to the named test file that encodes it. Fable-review the contract
+  (ADR-0044 §2) before implementation begins.
+- **A5 — the single measurement, first leg.** Run the spawn/delegation-return
+  series query over the existing harkness SqliteAuditStore (AuditKind "spawn";
+  the verdict says this is runnable today) and the day-trace replay into a
+  throwaway git repository (loose-object count, auto-gc arming, packfile growth,
+  traversal time). Record results IN the build contract with the runs quoted;
+  where a representative trace does not exist, say so and use the best available
+  — the write-set series lands in Phase D when its instrument exists.
+
+## 4 — Phase B: the engine, red-first
+
+{<Everything lands under `packages/writ-core/src/native/` and
+`packages/writ-core/test/native/` — free paths by construction (the protected
+globs bind package.json, src/index.ts and the named src top-level files, none of
+which this phase touches; the new desk module is `native/desks.ts`, never the
+protected legacy `src/desk.ts`; no module is named encode.ts/types.ts/schema.ts/
+canonical.ts/tokens.ts/errors.ts/manifest.ts/codegen.ts even inside native/).
+Tests import by relative path. Nothing exports through the public index until
+the ceremony. ^placement ^free-paths ^binding>}
+
+{<Red first, always: for every workstream the failing suite is authored, run,
+and SEEN red (recorded run output) before its implementation task dispatches —
+the dispatch harness's required test_content is exactly this suite. A test that
+cannot fail is the program's known disease (57-of-94 surviving mutations on the
+old candidate): every suite ships with negative probes, and the Fable merge gate
+is instructed to spot-check by mutating a guard and watching for a failure.
+^tdd ^red-first ^mutation>}
+
+Workstreams, in dependency order (B1→B3 strictly ordered; B4–B6 may interleave
+after B2):
+
+- **B1 — delta algebra** (`native/delta.ts`): invertible captured deltas
+  (inserted AND removed bytes, Darcs-hunk shape per R6), SHA-256 ids, canonical
+  whole-content-insert fallback (V1) and new-file first delta = whole-content
+  insert (R6); composition computable without materializing intermediates,
+  associative up to canonical form, O(1) inversion, groupoid closure (V10) —
+  each a property test; the closure argument also written as a short prose note
+  in the contract.
+- **B2 — micro-commits, chains, anchors** (`native/microcommit.ts`,
+  `native/chain.ts`, `native/anchor.ts`): path-keyed delta maps with enumerated
+  identity bytes and the no-metadata law (replay on a second simulated machine
+  mints identical ids); designated-parent rule at multi-predecessor nodes;
+  sharded reverse map with load-triggered splitting (decision 9); R5 anchors —
+  tests must run `git gc --prune=now` in a fixture store and prove chain
+  survival via refs/writ/*, prove a plain clone omits them (documented, not a
+  bug), and prove the single-writer fast-forward discipline.
+- **B3 — checkpoints and reconstruction** (`native/checkpoint.ts`,
+  `native/reconstruct.ts`): working-tree minting (R2/R7); look-or-branch vs
+  completion-return kinds (R3); divergence disposition — residual as
+  unwrapped-process correction delta, or refuse-and-surface (V13); bidirectional
+  walk from either bounding commit with jump-delta O(log n) bound (R6, amended
+  decision 6); decision 13's round-trip invariant as a model-based state-machine
+  test whose command alphabet INCLUDES uncaptured external edits (direct fs
+  writes, a sed pass) — this suite is a standing merge gate from the moment it
+  exists.
+- **B4 — merge rule** (`native/merge.ts`): disjoint-path automatic (git tree
+  merge semantics); same-path concurrent divergence NEVER auto-merged — surfaces
+  a resolver obligation; resolver acceptance criteria = the two amended
+  properties; include the V3 duplicate-symbol scenario as the canonical
+  fails-plausible-merge fixture.
+- **B5 — per-process identity** (`native/identity.ts`): R1 — every mutation
+  attributed to a process under a scope ("TS-builder-bun"; humans as scopes);
+  run-reference lives beside, never inside, identity.
+- **B6 — desks and history queries** (`native/desks.ts`, `native/attr-index.ts`):
+  predicates as identified objects only (declarative attribute expressions or
+  pinned sprint spines — digest is the memo key; anonymous closures only for
+  unstored one-shot queries); derived, disposable, rebuildable index; `was`/
+  `between` bounded walks that NEVER re-project whole histories — with a
+  measured bench (three sizes, per the gate lesson: measure, don't read) proving
+  the two killed defects stay dead (no O(n²) record growth, no whole-graph
+  re-walk on read).
+
+## 5 — Phase C: the verb surface
+
+- **C1** — `native/cli.ts` (dev entry, `bun run` / `node` runnable; bin wiring is
+  ceremony-deferred): track / keep / now / was / between / back preserved in
+  meaning (§10 of the design), desk per §5, git-link + export + import verbs.
+- **C2** — git interop: export as append-only synthesis against the tracking
+  record's watermark (re-minted in the target repository's format); import's
+  three cases explicit — fast-forward, diverged (three-way per-file with
+  multi-predecessor nodes), rewritten (detected and SURFACED as a choice, never
+  silent, never a throw from inside the store). The remote-helper protocol is
+  explicitly OUT of this shot (§13 sizing of the design); export/import verbs
+  are the interop surface. Round-trip receipts over a real external repo are
+  part of the suite.
+- **C3** — the ADR's structural hooks that must exist without the full §8/§9
+  machinery: completion-checkpoint-as-proposed-advance with a requiredCheck seam
+  (predicate slot; none supplied = ungated resolution — the CALM-corrected
+  semantics), and the run-writing shape with read-set field (decision 11)
+  populated where the harness integration exists. The full reviewer-choice /
+  attestation / cost-index machinery of design §8–§9 stays a later ceremony, as
+  the design's own §13 scopes it.
+
+## 6 — Phase D: instrumentation, measurement, sync
+
+- **D1** — the write-set instrument at the brokered proc.exec wrapper (workspace
+  diff around each wrapped run — wrapper-layer, free paths in harkness-run);
+  R4's dominant series measured with it; the derived-outputs question answered
+  BY the data in the contract (fine-layer inclusion vs a stated
+  .gitignore-analogue exclusion rule) — if the data genuinely forces a
+  portfolio-level choice, that becomes a design-questions record with a default,
+  per §2.
+- **D2** — rerun the A5 replay with real captured series; restate consequence 3's
+  numbers in the contract with runs quoted.
+- **D3** — sync `DECISIONS.rn` (every material decision, as made, not batched),
+  `dev_status.rn` (with the quote-the-run rule), `DEVELOPMENT_PLAN.rn`
+  (additive), and keep prompts/ append-only.
+
+## 7 — Phase E: verification, final gate, ceremony staging
+
+- **E1** — full verification in a CLEAN worktree from the merge tip (install →
+  tsc -b --force → full bun test, delegation links per §1) against a
+  pristine-main control; report the failing-test DELTA and explain every line
+  of it.
+- **E2** — final merge-gate-reviewer (Fable) pass over the whole landed arc.
+- **E3** — stage the ACTIVATION candidate for the human ceremony, modeled on the
+  blocked candidate's proposal but for this design: exact bytes under
+  `fleet/type-change-candidates/staging/writ-native/` with a
+  `fleet/type-change-proposals/writ-native.rn` proposal enumerating every
+  protected payload path, mode, operation, digest (public exports through
+  packages/writ-core/src/index.ts; packages/writ-core/package.json bin wiring;
+  conformance/writ tests; specs/contracts surface if any), the free-path ledger,
+  gates, guarantees, and reversal — inert, granting nothing, per ADR-0022. The
+  ceremony itself (manifest, fresh-context audit, hardware-signed approval,
+  controller commit) is the HUMAN's and is not attempted.
+- **E4** — the disposal manifest for the old candidate (w1-D's discard): an exact
+  list of the staged bytes and dirty-tree files that belong to the blocked
+  candidate, an archive command, and the delete commands — prepared and
+  reported, NOT executed (§1).
+
+## 8 — Endpoint and acceptance (what "done" means for this run)
+
+1. ADR-0045 Accepted; T1–T22 at U=0, F=0 with quoted verdicts; independent
+   Fable verdict on the amendment absorbed; w1/w3/w4 transcribed.
+2. Build contract Fable-reviewed with F4–F8 closed by name and the traceability
+   table complete: every amended decision → a named red-first test → green.
+3. Full suite green in a clean worktree with an explained-zero delta against
+   control; the invariant suite (B3) and the bench (B6) passing as merge gates.
+4. Every merge to main preceded by a recorded Fable review (verdicts under
+   reviews/, named in commit subjects; [ADR-0045] tag on writ commits).
+5. The activation candidate staged and its proposal authored; the disposal
+   manifest written; dev_status.rn telling the truth with runs quoted.
+6. A final report to the top-level session: what landed (commits), gate
+   verdicts, measurements, what is staged for the human, the disposal manifest,
+   and every deferral from §9 restated.
+
+## 9 — Explicitly deferred (do not let scope creep re-absorb these)
+
+{<Deferred to later ceremonies by design or ruling: the git remote-helper
+protocol; design §8's full review-predicate/attestation machinery and §9's cost
+index beyond C3's structural hooks; the .rnd one-sequence-per-file composition
+(§7, conditional); VS Code save-history integration (w2 is open); memore's
+renown-first implementation (w3's second half); physical disposal of the old
+candidate (human); the protected ceremony itself (human, hardware key); the
+design-questions viewer artifact republish (top-level Fable session); w9's
+implementer-identity answer (the user's, about the OLD candidate — leave the
+record alone). ^deferred ^binding>}
+
+## Changelog
+
+- 2026-08-29: authored by the top-level Fable session from the commissioning
+  prompt, the ADR-0045 verdict + R1–R7, the amended base design, the
+  vcs-design-logic-tests gate, and the 2026-08-21 gate lessons; hands execution
+  to an Opus 5 orchestrator per ADR-0044.

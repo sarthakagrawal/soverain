@@ -1,0 +1,428 @@
+#!renown/1.1
+# Fleet status — the fleet-under-the-wall program and the wider fleet, 2026-08-28 through 2026-09-02
+
+{<record: fleet-status
+schema: soverain/fleet-status@1
+id: report-fleet-status-agent-3
+authored: 2026-09-02, Claude Sonnet 5, composite-review agent 3 of 5, in an isolated worktree, per `portraits/composite-review/instruction-2026-09-02.rn` §3
+purpose: a descriptive, expository account of what the fleet plan set out to
+  do, what is actually built and verified, what is blocked and why, what has
+  not started, and every item explicitly left for Sarthak to decide. This
+  document contains no recommendation of its own. Where the source material
+  itself carries a recommendation, it is quoted, and the evidence that has
+  accumulated for and against it is compiled beside it — never restated as
+  this document's advice, and never dropped because this analyst might
+  disagree with it.
+sources: the session summary handed to this agent at dispatch (the
+  orchestrating session's own first-person account, `soverain/session-summary@1`) |
+  `plans/PLAN_fleet-under-the-wall_20260828.rn` | `plans/PLAN_fleet-launch_20260829.rn` |
+  `plans/PLAN_reckon-fleet-bridge_20260829.rn` (existence and gating, not read
+  in full) | `plans/phase0-wall-contract.rn` (referenced, not read in full) |
+  `fleet/reports/dogfood/wall-box-receipt.rn` | `fleet/src/agent-ledger.ts` |
+  `adr/0043`–`adr/0048` and the ADR index `adr/0001`–`adr/0048` | `DECISIONS.rn`
+  (in full for structure, closely for its 2026-08-28 through 2026-09-02
+  entries) | `adr/0046-reckon-is-a-strict-consumer-with-no-public-api.rn` |
+  `renown-agent-logs/2026-09-02-2308-opus-then-sonnet-fleet-launch-orchestration.rn` |
+  `renown-agent-logs/2026-09-02-1752-fable-noir-evaluation.rn` | a partial read
+  of `reviews/noir-and-home-evaluation.rn` (header, §0, §1, §2, §3.10, opening
+  of §4.1 — not read in full) | `git log`, `git branch -a`, and direct file
+  listing of `fleet/src/`, `products/reckon/`, and the `sol/credential-anchor`
+  branch tip, checked directly against this worktree's checkout rather than
+  assumed from the session summary alone
+^fleet-status ^expository ^no-recommendations>}
+
+## 1 — What the fleet plan set out to do
+
+{<`plans/PLAN_fleet-under-the-wall_20260828.rn`, authored 2026-08-28 "from
+Sarthak's chat rulings of the same day," states its own governance scope as
+{<"standing up the two-venue agent fleet (box products under kernel-enforced
+harkness scopes; local soverain2 stack work), the agent-effectiveness
+ledger, the remaining wall completion, the bridge contract, renown-in-every-
+prompt, the retrieval and tide measurement closures, and the writ-rewrite
+runway" ^quote(the-plan) ^recorded>} and names itself as implementing
+"PLAN v2 (`plans/PLAN_consumer-inversion_20260819.rn`)'s Phase 3 staffing
+plus the dogfooding-closure remainders." Its own stated acceptance bar, in
+full: {<"v6 ADR landed and folded; the wall re-proven under the theorem
+driver with R1 staged (then signed, then a validating step-7 receipt); the
+bridge contract ratified with wave 1 launching kernel-caged agents whose
+runs appear in the ledger; every prompt template carrying renown + recall
+lines; the dual-lane telemetry landed and the trend series ≥3 gated runs;
+tide propagating nonzero goodwill with byte-identical replay; the fleet at
+width 2 filing real demands; the writ contract drafted with F4–F8 closed."
+— `plans/PLAN_fleet-under-the-wall_20260828.rn` §6 ^quote(the-plan)
+^recorded>}. The session summary's own one-paragraph statement of the same
+scope: {<"stand up a two-venue agent fleet — kernel-enforced Landlock scopes
+on a Hetzner box running 'sol-max' owner agents that call 'terra' engineer
+agents for product work, and a local venue where Opus 5 owns TDD workstreams
+implemented by Sonnet 5 — with a queryable ledger of which agents landed
+which work, and a git-native rewrite of the version-control primitive
+('writ') underneath all of it." ^recorded>}. The session summary's own
+verdict on where that leaves the program, stated at the top of its own
+account: {<"Nothing in that plan has fully landed: the wall (kernel
+enforcement) is proven; the credential seam that would let a caged agent
+authenticate to its own model is still blocked; no product agent has yet
+run a real task." ^recorded>} ^fact>}
+
+## 2 — What is actually built and verified
+
+### 2.1 — The wall: kernel-enforced Landlock separation
+
+{<`fleet/reports/dogfood/wall-box-receipt.rn` records, and the session
+summary corroborates independently, that as of 2026-08-28 the four native
+Rust crates (`harkness-policy`, `harkness-probe`, `harkd`, `launcher`) were
+deployed on `soverain-hetzner` under a dedicated non-root `sol` service
+user, and the escape-attempt battery passed on four channels — fs, git-
+history, renown-index (all three Landlock `path_beneath`, each with arm A
+in-scope success, arm B escape DENIED, arm C mutation reopening the escape
+to prove the test is non-vacuous), and proc (uid separation plus
+`hidepid=2`, explicitly NOT claimed as a Landlock property). The conformance
+parity run at that point was **43 pass / 0 fail**. ^fact ^evidence>}
+
+{<Re-run "under the landed H3v2 theorem driver" after main was pushed and
+the box fast-forwarded, per the same receipt file: **48 pass / 0 fail** (the
+prior 43/0 had used "a PRE-theorem twin-stamp driver"), with the P4 gate's
+owed digest-skew negative control DISCHARGED against a real observation — a
+genuine kernel denial (exit 13) whose theorem holds at digest
+`409ccaf2a858a4b796b8d9f1d7821ae4332962fcf80dbf0567444d8cce141418`, and the
+same observation with its digest skewed to sixty-four zeros made to FAIL at
+the compare stage, naming `policyDigest` exactly. Proc separation was
+re-verified in the same sitting (`/proc` mounted `hidepid=invisible`; `sol`
+can read its own status but pid 1 is invisible; `test -e` fails, ENOENT on
+read). — `fleet/reports/dogfood/wall-box-receipt.rn` ^fact ^evidence>}
+
+{<Not yet done, named plainly in the same receipt: {<"the R1 exact-byte
+ceremony (Sarthak's sitting) that lands `conformance/harkness/
+native-execution.ts` onto the protected surface; the ledger's POSITIVE
+grants... a Phase-1 activation parameter gated on O3/O8." ^recorded>}. The
+session summary states the consequence directly: {<"the wall is proven, not
+yet formally accepted." ^recorded>} ^fact>}
+
+{<A Fable DESIGN review of the staged R1 ceremony bytes, per the session
+summary, returned four blockers before the ceremony text was accepted as
+fit to stage — a test runner discoverable by every repo-wide `bun test`
+that would have failed on its own final path; an unpinned four-channel
+battery (removing the `proc` channel left the suite green); a vacuous-
+possible digest-parity check (`every()` over an empty set); and a frozen
+acceptance sentence overclaiming kernel denial for the `proc` channel, which
+is separated by uid and `hidepid`, not by an arm-C Landlock mutation. All
+four were fixed and re-verified live on the box before a Fable MERGE gate
+independently re-derived the result and approved it. ^fact ^evidence>}
+
+### 2.2 — The spawn-driver preflight
+
+{<Built in response to a live incident — the box's ChatGPT session had been
+revoked while `codex login status` still reported healthy, because that
+command "reads a stored file, never asks the server" — and to Sarthak's own
+directive, quoted in the session summary: {<"make the spawn driver fail
+loudly since this will keep happening. it prints SOL-OK." ^recorded>}.
+`fleet/spawn/preflight.ts` defines a POSITIVE pass condition (a freshly
+generated canary token must appear alone on its own line in stdout) and
+six distinguishable failure reasons (`auth-revoked`, `auth-missing`,
+`model-unknown`, `no-canary`, `no-response`, `unknown` as a fail-closed
+default). Verified live against the box: `gpt-5.6-terra` answered its
+canary; one prompt peaked at 112MB RSS in 2.4 seconds. A Fable design review
+found five blockers, the sharpest an ordering bug — the implementation
+checked stderr error markers BEFORE checking whether the canary had
+actually returned, which the session summary states plainly would have
+misreported a working credential as revoked whenever a transient early
+failure preceded a genuine success (measured: codex retries five times
+before failing). All five were fixed, re-verified against three live cases
+(terra-as-root passes; a fake model id classifies `model-unknown`;
+terra-as-`sol` classifies `auth-missing`), gated with one amendment, and
+merged. ^fact ^evidence>}
+
+{<Along the way, an identity-drift finding, quoted from the session
+summary and independently traceable to a standing ruling already on the
+record: the box carries two service accounts — `sol` (uid 979, created by
+the wall's own runbook, no model credential) and `soverain-agent` (uid 982,
+the pre-existing identity with a working credential cache) — and
+{<"`DECISIONS.rn` line 142 (2026-08-20) had already ruled: 'the contract's
+"sol" service user resolves to the pre-existing "soverain-agent".'"
+^recorded>}, meaning the wall's own venue-owner account is drift from a
+standing ruling already made, not a new decision. A live preflight as
+`soverain-agent` passes; the identical preflight as `sol` classifies
+`auth-missing`. ^fact ^evidence ^finding>}
+
+### 2.3 — The agent-effectiveness ledger
+
+{<`fleet/src/agent-ledger.ts` defines one SQLite database (agents, scopes,
+runs, run_files, outcomes tables) with `product` and `owner_tier` columns
+required NOT NULL, per the session summary, "because two of the governing
+plan's five required views and its pre-registered owner-tier A/B experiment
+depend on them." The file's own source comment states the invariant this
+report can verify directly rather than only through the session summary:
+{<"`null` when nothing has been judged — NOT zero. A product whose runs are
+[ungraded]..." — `fleet/src/agent-ledger.ts:98` ^fact>}. The session summary
+frames this as a self-caught defect: {<"The orchestrator's OWN mutation pass
+on this file found that defaulting an ungraded product's merge-success rate
+to 1 (or to 0) passed the entire test suite — either default would let a
+fleet nobody has reviewed report a merge-success number; the fix is that an
+unjudged group's rate is `null`, not a number, and this is now pinned by a
+test." ^recorded>} ^fact ^evidence>}
+
+### 2.4 — The fleet-status digest
+
+{<`scripts/fleet-status.ts`, built in response to Sarthak's own question
+(quoted in the session summary): {<"is it possible to produce minimalist
+but useful logs... what is the most deterministic way... sonnet subagents
+for summarizing verbose logs is useful and welcome" ^recorded>}. Per the
+session summary it is "a model-free digest that reads git refs, systemd
+unit states, and candidate dirtiness and prints only what is RUNNING or
+AWAITING REVIEW," with `--append` writing to a gitignored log only when the
+fact set changes, keyed on a hash that deliberately excludes the timestamp.
+A dedupe bug (comparing against an indented continuation line instead of
+the header) was found and fixed during testing. Separately, a Sonnet-class
+subagent compressed a 277KB agent-job transcript into roughly 12 lines and,
+per the session summary, "corroborated the job's own red-first claim by
+quoting the transcript's OWN numbers rather than the job's self-report, and
+surfaced four failures... that the job's own final report had omitted,"
+establishing what the summary calls a two-tier pattern: a deterministic
+script for anything git/systemd/SQLite already knows, a model pass only for
+genuinely unstructured transcripts, run once per event rather than on a
+timer. ^fact ^evidence>}
+
+### 2.5 — The wider fleet, beyond this orchestration track
+
+{<`fleet/src/` in this checkout holds 28 modules — `agent-ledger.ts`,
+`biographer.ts`, `portrait-tide.ts`, `daring.ts`, `fidelity.ts`, `galley.ts`,
+`hue-report.ts`, `lens.ts`, `lexicon.ts`, `bequest.ts`, `third-outcomes.ts`,
+`provenance.ts`, `questions-lint.ts`, `rulings-from-drafts.ts`,
+`registers.ts`, `attest.ts`, `cascade.ts`, `writer.ts`, `catalog.ts`,
+`capabilities.ts`, `assign.ts`, `artifacts.ts`, `protected.ts`,
+`protected-change.ts`, `promotion.ts`, `receipts.ts`, `verify.ts`,
+`gate.ts`, `scanner.ts`, `model.ts`, `nativeization.ts`,
+`nativeization-scan.ts`, `nativeization-freeze.ts`,
+`linux-promotion-entry.ts`, `linux-runtime-entry.ts`, `util.ts`, plus a
+`will/` subdirectory — checked directly against the file system rather
+than assumed. This matches `adr/0047-portrait-one-shot.rn`'s decision that
+"every idea and every recommendation becomes a deterministic spine" as
+`fleet/src/<verb>.ts` modules; the tools that ADR names (the verbatim
+compiler, `fleet registers`, `fleet lexicon`, `fleet galley`, `fleet
+cascade`, `fleet writer`, `fleet assign`, `fleet provenance`, `fleet
+hue-report`, `fleet lens`, `fleet portrait-tide`, `fleet bequest`, `fleet
+daring`, `fleet fidelity`, `fleet biographer`, `fleet third-outcomes`) exist
+in this tree as files, confirming the one-shot's stated output landed, not
+only its design. ^fact ^evidence>}
+
+{<Per `DECISIONS.rn`'s own 2026-09-02 (evening) entry, Phase B of the
+Arc/Hue one-substrate build (`plans/PLAN_arc-hue-one-substrate_20260902.rn`)
+landed its T1 tranche "on the third submission": {<"the third gate
+re-derived everything in a fresh clone: 3192 pass / 12 skip / 8 fail
+against 3026 / 12 / 8, the delta exactly the four new test files (+166),
+the retag proven byte-identical (`git diff` of the blocked and retagged
+tips empty), all nine amendments verified by their own probes, 20 of 20
+mutations killed" ^recorded>}, and was APPROVED. T2.2 (the fused evaluator)
+is stated as "building" in the same entry, i.e. in progress, not landed.
+^fact ^evidence>}
+
+{<The same evening's `DECISIONS.rn` entry for repo health (quoted in full
+detail earlier in this document's chain of sources) records that a full
+recovery pass reduced worktrees "from 37 to 7 and branches from 57 to 19,"
+tracked 148 previously-nowhere untracked files, discarded 28 byte-identical
+duplicates, and preserved (tagged, never deleted) the blocked
+2026-08-21 writ-redesign payload and every dirty worktree's snapshot. A
+Fable gate on that work BLOCKED once on two of the orchestrator's own
+errors (a receipt-gated manifest accidentally staged; thirty-three
+AI-authored README edits on a surface only direct human authorship may
+move) before passing on resubmission. ^fact ^evidence>}
+
+## 3 — What is blocked, and why
+
+{<The credential-anchor build — the mechanism that would let a caged
+product agent on the box authenticate to its own model, without which
+Track F cannot start — is BLOCKED. The underlying Fable merge-gate verdict
+document is not present anywhere in this tree as a standalone file (this
+report searched for it directly and did not find it); the account below is
+therefore drawn from the session summary, which the composite-review
+instruction anticipates for exactly this case. Per the session summary, the
+gate returned "BLOCKED, three independent grounds": ^fact ^evidence>}
+
+{<{<"(F1, the one the orchestrator independently re-verified on the box
+before acting on it): the anchor's use-site unconditionally opens
+`/var/lib/soverain-build/codex-home` on EVERY launch before privilege
+handling; that path is `root:soverain-agent` mode 0710, so any OTHER uid is
+refused outright — as `sol`, the identity that produced the wall's landed
+48/0 receipt, the launcher's own suite goes 5 pass / 9 fail. Merging as-is
+would have silently invalidated the wall's own proof." ^recorded>}
+{<"(F2) five of eight review-authored mutations survived the candidate's
+test suite, including widening the granted subtree to all of `/var/lib` and
+widening the rights to every kernel-handled right — the tests that name the
+anchor were positive controls or tautologies comparing a constant to a
+literal copy of itself, not tests of 'only the cache.'" ^recorded>}
+{<"(F3, advisory but real) the six granted rights are sufficient for
+SQLite's WAL/journal/truncate lifecycle... but the grant is HOME-WIDE, so a
+caged agent can also write `config.toml`, a global `AGENTS.md`, and
+`skills/` inside the same shared credential home that an UNCAGED,
+`danger-full-access` build job later reads — a control-surface hazard the
+review named as requiring bootstrap-side DAC hardening (root-own those
+files 0640), which is governance and a human decision, not something an
+agent may fix." ^recorded>}
+{<"(F5) the anchor is resolved verify-then-open rather than open-then-verify
+(`O_PATH|O_NOFOLLOW` then fstat), a TOCTOU pattern the box's own precedent C
+launcher already avoids." ^recorded>} ^fact>}
+
+{<Two correction dispatches after this verdict both failed on orchestrator
+process error rather than agent error — per the session summary, the first
+because the orchestrator forgot that "every job submission cuts a FRESH
+candidate from the authority with no memory of the previous one" (sol
+correctly refused to reconstruct a security-critical diff from prose
+description alone), the second because a patch was staged at a path the
+`soverain-agent` executor identity could not read (sol stopped rather than
+guess). A third dispatch was submitted with the patch correctly staged and
+the authority freshly fast-forwarded; per the session summary its outcome
+{<"is NOT known to this session and must not be assumed" ^recorded>}. This
+report checked the `sol/credential-anchor` branch directly: its tip
+(`cd724f4...`) is a general repo-health merge commit, not a distinct
+credential-anchor commit, so this report can independently confirm only
+that no new anchor-specific work is visible on that branch in this
+checkout — consistent with, but not proof of, the outcome still being
+unknown. ^fact ^evidence>}
+
+## 4 — What has not been started at all
+
+{<**Track F, the width-2 product launch.** `plans/PLAN_fleet-under-the-wall_20260828.rn`
+names it explicitly: {<"Width 2 first, per the ratified plan: darksight (its
+renown-workbench demand is already filed) and shore." ^quote(the-plan)
+^recorded>}, with "sol-max owners on the box calling terra engineers" as the
+owner-tier default and a pre-registered A/B experiment against "one product
+owned by a local Opus agent, same terra engineers" available if Sarthak
+opts in. The session summary states directly: {<"Track F (the width-2
+product launch: darksight and shore, sol-max owners calling terra
+engineers) has not started. The plan's own acceptance line requires BOTH
+width-2 products doing real work with at least one genuinely concurrent
+instance — a single sequential task would not count, by the orchestrator's
+own explicit ruling." ^recorded>} Track F is gated, by the plan's own
+sequencing diagram, on "B-wave-1 + P + first L rows," and — as §3 above
+establishes — on the credential anchor landing, since no caged agent can
+currently authenticate to a model at all. ^fact>}
+
+{<**The reckon–fleet-status bridge.** `plans/PLAN_reckon-fleet-bridge_20260829.rn`
+reached a v2 design (after a Fable REPLAN found the v1 headline lint
+uncomputable against the real corpus and found that reusing reckon's caret-
+rendering machinery for the fleet-status surface would have fired live LLM
+runners simply from opening a task) but, per the session summary, "landed,
+gated on `products/reckon` reaching main." This report checked
+`products/reckon/` directly for any fleet-bridge-specific file and found
+none, distinct from reckon's own core, which — per `adr/0046`'s own status
+line ("Accepted 2026-08-29") and this checkout's presence of
+`products/reckon/` with no `src/index.ts` barrel — HAS reached main since
+the session summary was written. The bridge design itself remains
+unimplemented in this tree as of this checkout. ^fact ^evidence>}
+
+{<**The R1 signing ceremony.** Named in §2.1 above: the wall is proven, the
+ceremony bytes are staged and gated, and the act of sitting the ceremony
+itself has not happened. ^fact>}
+
+## 5 — Every open item that is explicitly Sarthak's to decide
+
+{<`plans/PLAN_fleet-under-the-wall_20260828.rn` §4 names a standing
+"Sarthak-only queue (route via the approval desk, never prose)": the R1
+ceremony sitting; verb-table ratification plus a `recall` absorb and the
+`AGENTS.md` standing lines (protected); `rustProfile`/`shellProfile`
+exports from the protected barrel; constitution ratification after the w8
+README receipt and w-series writ rulings; the box-resize decision (2→8
+cores, 7.6→16-32 GB) "when the ledger's queue-wait says so"; two known
+box-host defects requiring bootstrap governance; and opting in to the
+owner-tier A/B experiment. ^fact ^recorded>}
+
+{<The session summary's own closing list of what is true "as of this
+file's writing" names, as NOT yet asked of Sarthak and not yet done by him:
+{<"the R1 signing ceremony, ratifying ADR-0046 [now accepted, per §4 above —
+this appears to have been resolved after the session summary was written],
+ruling on the credential home's DAC hardening (F3 above), or deciding the
+box-resize question the plan defers to the ledger's own queue-wait signal."
+^recorded>} ^fact>}
+
+## 6 — Recommendations made in the source material, and the evidence for and against each
+
+{<**Build a host-level nftables egress allowlist to close the credential-
+exfiltration risk.** The Fable review of the fleet-launch plan's v1 found,
+per the session summary, {<"a real exfiltration risk the plan had
+underweighted (the credential is a long-lived OAuth REFRESH token, so a
+compromised agent could exfiltrate the token and use it off-box
+indefinitely)" ^recorded>} and proposed Landlock network scoping as a
+mitigation. That specific proposed mitigation was DECLINED by the
+orchestrator, with the reasoning kept on the record rather than silently
+substituted: {<"Landlock's network scoping is PORT-based (it can restrict
+to port 443, say) and an exfiltration destination also listens on 443;
+adopting it would have produced a security claim the mechanism cannot
+support." ^recorded>} The recommendation actually standing after that
+exchange is the orchestrator's own substitute: {<"a host-level nftables
+egress allowlist named as the actual fix, not yet built." ^recorded>}
+Evidence for: the underlying risk (a long-lived refresh token, open
+egress) is unresolved and independent of which fix is chosen. Evidence on
+status: nothing has been built toward either the declined mitigation or its
+replacement as of this session's own account. ^fact>}
+
+{<**Root-own the shared credential home's non-cache files (F3, §3 above).**
+The credential-anchor merge-gate review's own recommendation, quoted in
+§3: mode-0640 the files a caged agent should not be able to write inside
+`/var/lib/soverain-build/codex-home` even though it can write the SQLite
+cache files there. Evidence for: the six rights granted are already
+confirmed sufficient for SQLite's WAL/journal/truncate lifecycle without
+needing home-wide write access, so narrowing costs nothing functionally.
+Evidence on status: the review itself calls this "governance and a human
+decision, not something an agent may fix," and the session summary's own
+open-items list (§5 above) confirms it has not yet been ruled on. ^fact>}
+
+{<**Adopt "tournoir" as a supertype, amending the memoir's shape from
+containment to reference.** `reviews/noir-and-home-evaluation.rn` §0
+states its own verdict: {<"ADOPT THE TYPE, AMEND THE SHAPE — tournoir names
+the dyad the census found four times and should become the supertype of
+the substrate's mem and moir; its list-of-tours clause requires references
+where ADR-0048 nests, which is a substrate amendment and not a renown
+change" ^recorded>}. Evidence for, per the same document: an independently-
+run Opus census found "four systems in the tree with one shape" six hours
+before the proposal was written and did not name it; the proposal named it
+without having seen the census. Evidence against, per the same document's
+own accounting: {<"Renown's sequences nest but never partially overlap, so
+two perspectives over one list of facts cannot both contain the list; they
+must refer to it... the memoir fold loses the canonicity that the
+containment forest gave it for free." ^recorded>} — i.e., adopting the
+recommendation costs a property (`ADR-0048 §1`'s containment-based
+canonicity) that the currently-accepted substrate design currently has.
+This report did not read the evaluation's §3.2 (where that cost is priced
+in full) and states only what its §0 and §3.10 make explicit. ^fact>}
+
+{<**Opt in to the owner-tier A/B experiment for Track F.** Named as an
+option in Sarthak's own queue (§5 above), framed by the plan itself as "a
+pre-registered experiment the ledger can score by merge-success per owner
+tier." Evidence for: the ledger (§2.3) is already built with the
+`owner_tier` column required specifically to support this comparison.
+Evidence on timing: Track F itself has not started at all (§4), so the
+experiment currently has nothing to measure. ^fact>}
+
+{<**Two process changes the orchestrating session recommended to itself.**
+`renown-agent-logs/2026-09-02-2308-...rn` records two first-person
+intentions, not yet acted on by the time that log was filed: {<"I would
+write the design contract's `^evidence` sequences by RUNNING the
+verification command inline, at authoring time, rather than asserting a
+fact and checking it only when a reviewer pushed back" ^recorded>}, motivated
+by the observation that "twice this session a Fable review's most severe
+finding was something I could have caught myself... one turn earlier, at
+less cost than writing the wrong design and having it rejected"; and {<"I
+would file this log at smaller grain... A session this long should
+probably close and log each piece as it lands, not compress a full day
+into one retrospective entry" ^recorded>}. Both are stated as the
+orchestrator's own future intentions for itself, not as rulings for
+Sarthak, and this report takes no position on whether either was in fact
+adopted in later sessions. ^fact>}
+
+## 7 — Scope and method, stated plainly
+
+{<This report drew on a full read of the session summary and the wall
+receipt, a full read of both fleet-launch and fleet-under-the-wall plan
+documents' relevant sections, and a partial read of
+`reviews/noir-and-home-evaluation.rn` (its header, verdict, method, and
+baseline sections; not its full body, which runs to roughly 550 numbered
+sections across the noir proposal and the home proposal in detail). Claims
+drawn from the session summary are marked `^recorded` throughout rather
+than `^verbatim`, per this repository's own quoting discipline, because
+this agent did not witness the conversation the session summary describes
+and cannot independently attest those sentences beyond trusting the
+document that carries them — the same discipline `design-questions/w3` and
+`w4` apply to relayed rulings. Where this report could check a claim
+directly against the checked-out tree (the agent-ledger's null-default
+comment, ADR-0046's status, the presence of `fleet/src/`'s modules, the
+`sol/credential-anchor` branch tip, the absence of a standalone
+credential-anchor verdict file), it did so and says so. ^fact ^method>}

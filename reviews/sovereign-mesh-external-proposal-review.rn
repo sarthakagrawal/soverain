@@ -1,0 +1,607 @@
+#!renown/1.1
+# Sovereign Mesh — steelman, correction, and the useful design hiding inside it
+
+{<record: review
+schema: soverain/review@1
+id: sovereign-mesh-external-proposal
+subject: the external proposal "Sovereign Mesh: A Decentralized Implementation of Soverain for 10k+ Participants"
+reviewed: 2026-09-03
+authority: analysis only; this record changes no primitive, ADR, public type, activation, or roadmap
+verdict: reject the proposed architecture; preserve its product question and build a transport-neutral sovereign exchange protocol when the stack's existing gates permit it
+companion: ideas/sovereign-exchange.rn
+^review ^external-proposal ^sovereign-mesh>}
+
+## Verdict first
+
+{<The proposal is wrong about almost every Soverain singleton it says it must
+remove, wrong that IPFS preserves locality, wrong that a DHT can answer a global
+Renown query, and dangerously wrong that intersecting two scopes resolves a
+same-file merge. Its central intuition is nevertheless excellent: Soverain
+needs an explicit way for sovereign houses to invite, disclose, answer, and
+coordinate without sharing a working copy or accepting remote authority. The
+right product is not a decentralized implementation of Soverain. It is a
+transport-neutral exchange protocol between independent executions of the same
+canonical Soverain semantics. ^verdict ^reject-architecture ^preserve-insight>}
+
+{<The memorable correction is: **one canonical semantics; many sovereign
+executions**. Decentralize instances, execution, custody, acceptance, and
+availability. Do not decentralize the meaning of scopes, rags, versions,
+memoirs, will, sprints, or compatibility. Exchange immutable typed proposals
+and receipts, not repositories, ambient tag indexes, executable authority, or a
+pooled world-state. ^recommendation ^architecture-thesis ^canonical-semantics>}
+
+## 1. The strongest version of the reviewer's idea
+
+{<The reviewer has identified a real missing boundary from outside the stack:
+today a house can be locally sovereign, and the Fleet can coordinate canonical
+stack activation, but there is no public protocol by which two houses can make
+limited, inspectable offers to one another. The proposal repeatedly reaches for
+the right verbs even while assigning them to the wrong machinery: publish,
+discover, invite, accept locally, disclose voluntarily, execute locally, and
+return a result. Those verbs are the design. IPFS and a DHT are merely one
+possible carrier. ^steelman ^missing-boundary ^exchange-verbs>}
+
+{<Its best governance insight is that an initiator should publish policy-shaped
+invitations rather than operate participant machines. A participant must be
+able to ignore, decline, quarantine, narrow, or accept an invitation, and an
+acceptance must still pass the participant's own grounded authority boundary.
+That is stronger than an operator who “manages 10,000 nodes”: it is a proposer
+who cannot command even one. ^steelman ^local-choice ^operator-is-initiator>}
+
+{<Its best data insight is content-addressed, immutable exchange. A protocol
+digest is a good name for exact canonical payload bytes and deduplicates only
+those identical bytes; native Git/Writ OIDs, checkpoints, and refs remain the
+content and history authority. The useful abstraction is therefore a signed
+envelope whose payload is either embedded, encrypted for named recipients, or
+available from one or more untrusted locations by digest. A CID may identify
+transported bundle bytes in the last role; it does not identify a continuing
+Writ subject or define the protocol. ^steelman ^content-addressed
+^transport-neutral ^native-identity>}
+
+{<Its best scaling insight is partial participation. Houses should remain useful
+while disconnected, should compute their own answers and Will locally, and
+should publish only the artifacts they deliberately export. Coordination that
+does not require a global choice can remain asynchronous. The design should
+make this property explicit and make every operation that *does* require a
+choice — current policy, revocation, branch selection, roster membership, or a
+complete query — visibly coordinated. ^steelman ^partition-tolerance
+^coordination-boundary>}
+
+## 2. What the proposal gets wrong, and what survives each correction
+
+{<The table is an explanatory index. Its binding corrections — canonical
+semantics, inert remote data, local grounding, explicit disclosure, identified
+merge resolution, per-house Will, coverage-bearing queries, and bounded
+resources — are stated as tagged sequences in the sections that follow.
+^reading-note ^explanatory-table>}
+
+| proposal claim | stack reality | valuable remainder |
+|---|---|---|
+| Soverain assumes one user and cannot represent large groups | The README already presents Typeset for “massive collections of workers” and an individual managing thousands of agents (`README.md:18`). Writ is locally held by default, not the system's only group topology (`README.md:234-247`, `347-363`). | Make cross-house exchange explicit and measurable. |
+| a central Auteur daemon must be removed | The current Harkness implementation supplies the underlying law: a definition is inert, `ground()` is the authority transition through a broker and authenticated workspace, and `matches()` is expressly not authority (`packages/harkness-core/src/ground.ts:1-21`, `589-656`; `packages/harkness-core/src/scope.ts:1-19`, `312-318`). The public Auteur boundary is still owed. | Share signed templates as inert requested-effect ceilings; every house enters the current local Harkness chain, and later its receipted Auteur public boundary. |
+| every node may independently instantiate the Soverain stack | This repository is the sole source authority. Consumers resolve the Fleet-provided `SOVERAIN2_ROOT`; independent versions and local replicas are prohibited (`AGENTS.md:72-78`). | Many nodes may run the same receipt-bound activation epoch and remain locally useful while offline. |
+| IPFS stores `.rn` files while keeping data local | Public IPFS exposes routing metadata, and unencrypted content is public to anyone who obtains its CID. Retrieval can cause caching or reproviding by other nodes. | Use content addressing underneath an explicit disclosure boundary; encrypt recipient-only artifacts and reserve public IPFS for intentionally public bytes. |
+| a DHT maps rags to every node that wrote them | A DHT is a routing catalogue under churn, not a complete, authenticated semantic index. Raw or hashed rags also leak interests; low-entropy hashes are dictionary-testable. | Advertise opaque rendezvous identifiers or explicit public offers; return coverage with every aggregate answer. |
+| two nodes write “the same file identified by its CID” | Any byte change creates a different content identifier. A CID identifies one immutable value, not the continuing identity of a file or subject. | Name subject identity, base revision, proposed revision, and provenance separately. |
+| intersected scopes deterministically decide which edit wins | Scope intersection answers whether an action is locally authorized; it cannot decide whether two authorized byte sequences are semantically correct. ADR-0045 allows automatic merge for disjoint paths, but requires an identified resolver and rejection record for same-path divergence (`adr/0045-writ-micro-commits-over-git.rn:301-371`). | Import remote branches as proposals; automate only proved commutative cases and make selection explicit. |
+| gossip eventually gives all nodes the same global query result | Open membership, churn, partitions, withholding, equivocation, expiry, and unknown responders make completeness unknowable without a roster and query epoch. | Define snapshot-bounded partial answers: who was eligible, queried, answered, refused, timed out, or failed verification. |
+| signed policy templates replace central enforcement | A signature proves control of a key and integrity of bytes. It does not prove identity, current authorization, truth, safety, or human authorship. | Carry issuer, audience, purpose, expiry, nonce, schema, stack epoch, and policy digest; treat the result as inert until locally admitted and grounded. |
+| P2P lenses can be shared as functions | Downloaded functions are code and therefore effects, dependencies, and supply-chain risk. Hue lenses are presentation choices, not an exemption from local execution policy. | Exchange pinned lens declarations or rendered narrative capsules; install executable lenses only through the ordinary local software path. |
+| local Will can be aggregated into a global view | Will is per-house and is never implicitly pooled; it ranks and explains but never authorizes (`principles/will.rn:22-28`, `162-177`). | Import signed outcome or influence evidence, then let each house fold that evidence through its own policy and disclose its own coverage. |
+| each node holds a bounded amount of shared state | A DHT, cache, inbox, quarantine, retry queue, and adversarial peer traffic are bounded only by explicit quotas, expiry, admission, and backpressure. | Make resource budgets part of the protocol and test them under abuse. |
+
+{<The table's distinction is load-bearing: the proposal repeatedly converts a
+useful coordination object into an authority object. A remote scope template is
+a request, not a grant. A remote branch is evidence, not the selected head. A
+remote rag is an assertion, not a trusted definition. A remote result is a
+claim, not a confirmed local outcome. A network address is a delivery hint, not
+an identity. A signature is provenance, not permission. ^invariant
+^claims-not-authority ^sort-discipline>}
+
+{<Two contradictions inside the proposal reveal the same category error. It
+calls discovery “pull-based” while also specifying periodic gossip of tag lists,
+which is push dissemination. It says every primitive remains unchanged while
+replacing Auteur's authority transition, Renown's storage and query semantics,
+Writ's identity and merge rules, Hue's carrier, Arc's evaluator boundary, and
+Sprint admission. The corrected Exchange is additive precisely so those
+primitive semantics do remain unchanged. ^finding ^internal-contradiction
+^additive-layer>}
+
+## 3. Corrected architecture: Sovereign Exchange
+
+{<Sovereign Exchange has four planes with one-way authority. The **canonical
+semantics plane** is the Fleet-provided, compatibility-receipted Soverain
+activation epoch. The **local authority plane** is the participant's broker,
+authenticated workspace, locally grounded scope, and local acceptance policy.
+The **exchange plane** consists only of immutable envelopes, disclosures,
+invitations, claims, and receipts. The **carrier plane** discovers and moves
+opaque bytes by Matrix, a relay, libp2p, IPFS, removable media, or another
+adapter. Information may flow between planes; authority flows only from the
+canonical and local planes into a local decision, never upward from exchange or
+carrier data. ^candidate-design ^four-planes ^authority-direction>}
+
+{<A venue may continue executing against a pinned valid activation epoch while
+disconnected. It cannot silently select a new Soverain revision, claim current
+network membership, or accept an update whose compatibility and freshness it
+cannot verify. This removes a central runtime dependency without creating many
+source authorities. ^invariant ^offline-operation ^activation-epoch>}
+
+### 3.1 Three-process isolation
+
+{<The strongest implementation boundary is three deliberately unequal
+processes. First, a **grounded projector** may read a locally authorized
+snapshot and write a canonical disclosure into an outbound spool, but has no
+network. Second, a **blind carrier** may read ciphertext and public envelope
+headers from spools and use the network, but has no access to working copies,
+decryption keys, or local authority. Third, a **verifier/admitter** may read the
+inbound quarantine, verify and decrypt an envelope, apply replay and trust
+policy, and materialize a namespaced foreign claim or inert local request; it
+cannot make the request authoritative. Any requested effect re-enters the
+ordinary broker and Harkness authority path. ^candidate-design
+^process-isolation ^egress
+^ingress>}
+
+{<The process split turns “the operator never reads local data” from a promise
+into a testable access graph. The projector cannot exfiltrate directly; the
+carrier cannot see plaintext or the working copy; the admitter cannot smuggle a
+network assertion past grounding. Until native Harkness enforcement is the
+ordinary verified path, this remains an architectural contract rather than a
+claim of operating-system containment. ^constraint ^testable-separation
+^harkness-advisory>}
+
+### 3.2 Envelope state machine
+
+{<The inbound Exchange lifecycle stops before authority:
+`received -> quarantined -> verified-inert -> locally-admitted -> namespaced-foreign-view | inert-request`.
+Verification may instead end in `invalid`, `expired`, `replayed`, or
+`unsupported`; admission may end in `denied` or `declined`. A claim stops in the
+foreign view. An effectful request starts the existing Harkness authority chain:
+`InertTemplate -> ValidatedIR -> AuthenticatedGroundedPlan -> ProtectedManifest -> EnteredEnforcementDomain`,
+and only then may local execution occur. No network transition may skip into any
+state of that inner chain. ^contract ^state-machine ^no-skip>}
+
+{<Outbound disclosure is a third, separate transition:
+`local-only -> explicit-export-request -> locally-authorized-snapshot -> projected -> redacted -> sealed -> signed-and-encrypted -> outbound-spool`.
+It does not follow automatically from receiving, admitting, grounding, or
+executing an inbound object. A known policy, activation-epoch, subject-revision,
+or revocation change forces revalidation. When required freshness or revocation
+state cannot be proved during partition, freshness-dependent execution fails
+closed. A newly learned revocation prevents future admission or execution but
+cannot retroactively fence an already running advisory child; termination and a
+new grounding are separate local operations. ^contract ^disclosure-state
+^revocation-under-partition ^no-skip>}
+
+{<The exact signed payload binds at least: protocol and schema version; message
+kind; issuer key identifier; claimed principal separately from the key;
+audience; creation and expiry bounds; nonce; causal parents; payload subject
+digests and sizes; encryption and compression descriptors; source stack
+activation epoch; source policy or definition digest when relevant; requested
+effect ceiling; and disclosure purpose and budget. A DSSE-style outer object
+holds payload type, the exact payload bytes, and signatures outside those
+payload bytes. Any envelope identifier is computed over a separately specified
+outer representation after the format is pinned; neither it nor a signature is
+self-referential signed-payload input. Unknown required fields, algorithms, or
+versions fail closed. ^contract ^envelope ^canonical-bytes>}
+
+{<ArkType may validate the hostile decoded shape locally, but it is not the wire
+encoding and cannot by itself establish cross-language signed identity. A
+candidate outer signature format should follow DSSE's useful separation of
+payload type, exact payload bytes, and signatures; artifact subjects and typed
+claims can borrow the in-toto statement split between digest-bound subjects and
+a typed predicate. These are design precedents, not dependencies chosen by this
+review. The selected payload codec must have one pinned encoding or the
+signature must cover the raw transported payload exactly. ^recommendation
+^wire-format ^type-confusion>}
+
+{<Identity remains factored. A node key identifies a cryptographic speaker. A
+human, agent, or process principal is a claim evaluated under local trust. A
+workspace is a local resource universe. A scope or policy digest identifies
+inert rules. An activation epoch identifies canonical stack semantics. A
+signature must never collapse these five identities into “this node is allowed”.
+^invariant ^identity-separation ^signature-limit>}
+
+### 3.3 Minimal message vocabulary
+
+| kind | purpose | authority effect |
+|---|---|---|
+| `exchange/advertisement@1` | Announce an opaque rendezvous topic, supported protocol and stack epochs, offer digest, size, and expiry. Raw rags are absent unless intentionally public. | None; discovery hint only. |
+| `exchange/invitation@1` | Ask a named audience to consider a pinned sprint, template, query, artifact, or requested effect and requested result disclosure. | None; an inert request ceiling that can only narrow. |
+| `exchange/adoption@1` | Record local accept, decline, defer, or deny against the invitation digest, local policy digest, activation epoch, and subject snapshot. | Local evidence only; acceptance is not yet execution. |
+| `exchange/disclosure@1` | Export an explicit artifact, Renown sequence projection, dataset, branch, or receipt with recipient, transformations, redactions, provenance, purpose, budget, and expiry. | Evidence that the sender locally authorized this exact egress; it grants no receiver-side read, decrypt, admission, or execution authority. |
+| `exchange/query-result@1` | Return canonical query bytes, local corpus and snapshot identity, results, and status. An aggregate also records roster epoch plus answered, refused, invalid, timed-out, and unqueried members. | Claim with declared coverage; never an implicit global truth. |
+| `exchange/result@1` | Report a pinned run, Writ checkpoint, outcome, diagnostics, and optional disclosed outputs. | Evidence for local verification and interpretation; never automatic confirmation or Will. |
+| `exchange/revocation@1` | Supersede an invitation, key, offer, or future-use authorization from a named sequence point. | Prospective local input; cannot claw back plaintext already disclosed. |
+
+{<The first version should contain only message kinds needed by one named
+consumer journey. The table is a vocabulary boundary, not permission to build
+seven subsystems at once. Advertisement and invitation may be one envelope in a
+two-node experiment; adoption and result may be ordinary local receipts with a
+selective export view. ^constraint ^minimum-viable-protocol ^consumer-first>}
+
+{<A receipt or result that refers to an effect also states the enforcement mode
+truthfully — at minimum `advisory` or `native` — plus grounded-manifest, audit,
+policy, workspace-snapshot, and activation-epoch digests. This lets another
+house decide what evidence it will admit without converting the receipt into a
+claim that enforcement happened merely because the sender signed it.
+^contract ^receipt ^enforcement-label>}
+
+{<Private disclosure should reuse the repository's existing two-turn pattern.
+The first turn carries public structure, opaque task-scoped handles, and the
+question or invitation. The receiver may request the minimum additional facts
+with a reason for each. The projector evaluates that request locally against
+scope, sensitivity, recipient, purpose, and disclosure ceiling, then sends only
+the approved projection under an exact manifest. Excessive, stale, unavailable,
+or unapproved requests end in refusal rather than a raw-content fallback
+(`plans/PLAN_reckon-promotion-athena-shell-vibes_20260903.rn:240-278`).
+^recommendation ^two-turn-disclosure ^minimum-necessary>}
+
+### 3.4 Local authority law
+
+{<A request is admissible to the inner Harkness chain only if its envelope
+schema and signature are
+valid, the message is fresh and unreplayed, its issuer and claimed principal are
+acceptable under local trust policy, its stack epoch is compatible, the user or
+local rule adopted the exact invitation, the relevant subject snapshot still
+matches, and required revocation freshness is proved. This predicate produces
+only an inert request plus a remote requested-effect ceiling. Harkness then
+compiles, broker-revalidates, authenticates and grounds the local intersection
+of local policy and that ceiling, freezes the protected manifest, enters the
+enforcement domain, and evaluates the proposed local action. The ceiling may
+narrow local policy; it can never widen it. ^contract ^local-authority-law
+^remote-never-grants>}
+
+{<In compact form, `admissible_request(e) = verified(e) AND fresh(e) AND
+compatible(e) AND adopted_local(e) AND current_subject(e)`. The result is not an
+authorized action and the expression is not a new public API. Every unavailable
+or unknown term is false. Only the complete existing Harkness chain can later
+produce and enforce a local action decision. ^invariant ^fail-closed
+^authorization-order>}
+
+## 4. How the six primitives actually cross the boundary
+
+{<**Auteur/Harkness:** the current Harkness implementation supplies the
+underlying authority chain; the public Auteur boundary remains owed. Exchange
+canonical, signed policy *templates* or effect ceilings as inert data. The
+receiver maps any foreign identity claim into local trust, composes only
+compatible sorts, and takes a request through local validation, broker
+revalidation, authenticated grounding, protected-manifest creation, and
+enforcement-domain entry. Revocation, expiry, schema compatibility, grounding
+revision, and enforcement mode are explicit. The proposal was brilliant to put
+enforcement at the point of action; it was wrong to treat the signed template as
+the enforcement. ^design ^auteur ^harkness ^inert-template>}
+
+{<**Renown:** export deliberate, deterministic projections — for example a
+`renown-dataset/1` index export or a disclosed set of source sequences — with
+source corpus, snapshot, registry digest, query bytes, and redaction provenance.
+Do not publish an ambient `rag -> node` directory by default. A result is local
+to a corpus and snapshot unless an explicit roster and coverage record proves a
+wider bound. Registry conflicts remain visible; federation must not invent
+precedence for two incompatible rag definitions. ^design ^renown
+^explicit-projection ^query-coverage>}
+
+{<**Typeset/Writ:** retain native Git/Writ OIDs, checkpoints, and refs as content
+and history authority. A protocol digest or CID may identify only exact
+transported envelope or bundle bytes. Import an offered history or checkpoint
+into peer-namespaced refs; never mutate the receiver's selected head on receipt.
+Name any continuing subject, base revision, and proposed revision separately.
+Disjoint-path changes may use ADR-0045's automatic case.
+Same-path divergence requires an identified resolver, ordinary completion
+gates, and a rejection set so convergence does not erase alternatives. Scope
+decides whether the resolution operation is allowed; it does not choose the
+winning bytes. ^design ^typeset ^branch-proposal ^identified-resolver>}
+
+{<**Hue/Memore:** export a narrative capsule or a lens declaration with content,
+context, provenance, and projection rung. A remote narrative remains authored
+by its remote source and namespaced as a foreign claim. Executable rendering
+code is a software artifact requiring a pinned, locally accepted installation;
+it is never evaluated merely because a P2P peer called it a lens. Withdrawal can
+prevent future service and propagation but cannot promise deletion of bytes a
+recipient already received. ^design ^hue ^narrative-capsule
+^projection-provenance>}
+
+{<**Arc/Will:** share signed outcome, interaction, influence, and correction
+evidence if the house elects to disclose it. The receiving house decides whether
+and how it enters its own ledger. Every computed value remains labelled by
+evaluator house, tide or policy, source coverage, and activation epoch. There is
+no scalar “global Will” and no cross-house authorization. Optional comparison
+means a set of house-relative evaluations, not a pool. ^design ^arc ^per-house
+^no-global-will>}
+
+{<**Klint/Sprint:** publish a pinned sprint invitation with preconditions,
+effect footprint, executor requirements, budgets, postconditions, retry law,
+requested disclosure, and next-state rule. The receiver admits, grounds, and
+runs locally, then may disclose a signed result receipt. Publication never means
+automatic execution, and a result claim becomes a confirmed outcome only under
+the receiving house's own criteria. ^design ^klint ^sprint-invitation>}
+
+{<**Fleet is not removed.** It supplies the canonical activation candidate,
+protected-surface evidence, impacted-consumer parity, and compatibility receipt
+that allow many venues to say they interpret the same envelope semantics. The
+accepted singleton-stack tradeoff already chose one canonical checkout with
+coordinated activation epochs (`genAI-tradeoffs/analyses/singleton-current-stack-consumption.rn`).
+The exchange layer depends on that decision; it does not reopen it. ^constraint
+^fleet ^canonical-authority>}
+
+{<The protected-change controller is a security precedent rather than an
+authority shortcut. Its binding of exact subjects, manifests, evidence, base,
+nonce, signer, and expiry, followed by replay refusal, provides ready-made
+hostile cases for an Exchange envelope (`fleet/src/protected-change.ts:414-445`,
+`555-613`). Its protected human approval role must remain distinct from venue,
+node, transport, publisher, evaluator-house, and task keys. ^evidence
+^security-precedent ^key-role-separation>}
+
+## 5. Guarantees the architecture may honestly claim
+
+{<**Local authority safety:** under the local-authority law, no network envelope
+can grant an effect. This guarantee depends on all effectful paths actually
+crossing the broker wall. The present repository records Harkness enforcement
+as advisory until the native wall is the ordinary verified path
+(`plans/PLAN_soverain2-state-to-target_20260902.rn:159-184`, `387-388`). The
+protocol can be designed and simulated earlier; production containment cannot
+be claimed earlier. ^guarantee ^conditional ^local-authority>}
+
+{<**Integrity, not truth:** a valid digest and signature establish the bytes and
+the signing key. They do not establish that the payload is accurate, safe,
+current, human-authored, complete, or authorized. Every semantic claim retains
+issuer, provenance, and local verification status. ^guarantee ^integrity
+^not-truth>}
+
+{<**Convergence only where monotone:** replicas can converge on an immutable,
+grow-only set of envelopes once they have received the same valid set. Choosing
+the current head, applying revocation, determining membership, compacting a
+history, resolving same-path edits, or declaring a complete answer is
+nonmonotone and requires a named local choice or coordination protocol. This is
+the useful boundary supplied by CALM and already applied in ADR-0045. ^guarantee
+^calm ^monotonicity>}
+
+{<**Bounded disclosure:** the projector can prove which snapshot and projection
+it read and which exact bytes left its spool. The architecture cannot prove that
+a recipient deleted plaintext, that traffic metadata revealed nothing, or that
+publicly published bytes remain retractable. “Local by default” therefore means
+no egress without a local disclosure decision, not “data remains local after it
+was published.” ^guarantee ^disclosure-boundary ^privacy-limit>}
+
+{<**Bounded resource use only by policy:** envelope sizes, attachment sizes,
+inbox and quarantine bytes, per-peer rates, concurrent fetches, retries, TTLs,
+causal depth, query fan-out, and retained receipts all require explicit local
+ceilings and backpressure. Under overload the node must shed unverified work
+before verified local work and remain useful offline. A DHT does not supply this
+bound. ^guarantee ^resource-budget ^availability>}
+
+{<**Clock separation:** Arc/Will stays clock-free at evaluation time and advances
+through pinned logical tides; network freshness, expiry, and replay windows are
+a separate security protocol. A DHT is not a trusted time source. When a venue
+cannot establish the required freshness, it may retain an envelope as history
+but must refuse any freshness-dependent effect. ^guarantee ^clock-separation
+^freshness>}
+
+{<**Query coverage rather than global completeness:** an open network can
+truthfully say which authenticated respondents contributed to a result. It
+cannot truthfully say “all nodes that wrote this rag” without a closed roster,
+membership epoch, response deadline, and authenticated snapshot commitments.
+Every aggregation therefore returns its coverage denominator and failure
+classes. ^guarantee ^partial-answer ^coverage>}
+
+## 6. Threat model the proposal currently omits
+
+| threat | required response |
+|---|---|
+| forged issuer or substituted payload | canonical encoding, domain-separated digest, signature verification, algorithm allowlist, key-to-principal trust mapping |
+| replay, delayed delivery, and duplicate delivery | nonce or monotone sequence per issuer/channel, expiry, idempotency key, durable replay window |
+| rollback, freeze, and mix-and-match versions | activation epoch, schema version, expiry, snapshot and policy digests, threshold or locally pinned update trust where warranted |
+| key loss, compromise, and equivocation | rotation record, prospective revocation, witnessed conflicting statements, local quarantine and trust downgrade |
+| Sybil, eclipse, and routing capture | discovery is untrusted; diversity and explicit peers; independent routes; never infer authority or completeness from reachability |
+| metadata and interest leakage | recipient encryption, opaque rendezvous IDs, padding or batching where justified, no public raw-rag index by default |
+| malicious payload or decompression bomb | size before allocation, canonical parser limits, nesting and causal-depth limits, quarantine, no ambient code execution |
+| spam and resource exhaustion | per-peer budgets, proof or reputation only as local admission hints, backpressure, eviction and circuit breaking |
+| schema and semantic skew | declared protocol and stack epochs, compatibility receipt, unknown-required-field rejection, downgrade refusal |
+| unauthorized redistribution | recipient-bound policy and audit can deter and detect; cryptography cannot claw back disclosed plaintext |
+| malicious but correctly signed claim | namespace by issuer, preserve provenance, verify locally, never convert signature into truth or authority |
+| compromised operator or initiator | no special execution channel; its invitations pass the same admission and grounding path as any peer |
+
+{<The threat model is not optional work deferred until after networking. It
+defines the envelope fields and the separation of processes. TUF is useful here
+as a threat vocabulary for rollback, freeze, mix-and-match, thresholds, expiry,
+and snapshots; it need not become a dependency. GossipSub's own security design
+likewise treats eclipse and Sybil resistance, peer scoring, explicit peers, and
+gossip probability as configuration and adversarial-analysis problems, not as
+properties inherited merely by choosing libp2p. ^constraint ^threat-model-first
+^security-not-by-library>}
+
+{<Every byte begins `LOCAL_ONLY`. Only a local export decision may move an exact
+projection to `RECIPIENT_CONFIDENTIAL` or `DECLARED_PUBLIC`; there is no
+automatic upward transition. Encryption protects confidential payload content,
+not timing, peer relationships, volume, availability requests, or all equality
+signals. The privacy sentinel already specified for the Reckon/Athena boundary
+should be reused in spool, carrier, log, metric, temporary-file, crash, and
+packet-capture tests
+(`plans/PLAN_reckon-promotion-athena-shell-vibes_20260903.rn:380-394`).
+^contract ^data-classification ^privacy-sentinel>}
+
+## 7. Transport choices and their real tradeoffs
+
+{<The protocol should be specified above transport. A two-node implementation
+should begin with the most inspectable store-and-forward carrier available in a
+named consumer environment: an encrypted mailbox or relay, an existing
+Rough-Harbors/Matrix path, or a directory spool transported out of band. This
+tests envelope semantics, local admission, revocation, replay, disclosure, and
+recovery before peer discovery dominates the work. ^recommendation
+^transport-neutral ^boring-first-carrier>}
+
+{<A federated relay topology is operationally simpler, gives named service
+boundaries and easier abuse control, and may reveal relationship metadata to
+relay operators. A public libp2p/DHT topology reduces dependence on a fixed
+relay and supports opportunistic discovery, but substantially enlarges the
+Sybil, eclipse, NAT traversal, metadata, availability, and fleet-observability
+surface. A private or invitation-only libp2p overlay sits between them. These are
+deployment adapters with different privacy and reliability envelopes, not
+different Soverain authority models. ^tradeoff ^topology ^deployment-adapter>}
+
+{<IPFS is appropriate only where its actual semantics match the disclosure:
+immutable, content-addressed bytes that may be retrieved and replicated by
+other machines. Recipient-private payloads require encryption before entering
+any untrusted carrier, while envelope metadata must be minimized independently.
+The default should not upload `.rn` source files or Writ objects to public IPFS.
+^recommendation ^ipfs ^explicit-publication-only>}
+
+## 8. A gated experiment instead of the proposed calendar
+
+{<**Gate 0 — prerequisite:** do not schedule a network product while the native
+wall, public primitive boundaries, and named consumer demand are absent. The
+current plan explicitly defers Arc networking until the wall is active and a
+post-wall consumer demonstrates an outcome local ledgers cannot meet
+(`plans/PLAN_soverain2-state-to-target_20260902.rn:546`). Preserve that ruling.
+The review and companion idea are design inputs, not a roadmap insertion.
+^gate ^blocked-by ^consumer-demand>}
+
+{<**Gate 1 — transport-free model:** define one canonical envelope, one
+invitation/adoption/result journey, the no-skip state machine, the
+local-authority law, revision identities, replay and revocation semantics, and
+query coverage. Model partitions, duplication, reordering, equivocation,
+version skew, and key rotation. Done means invariant and property tests show
+that no message order can produce authority without local adoption and current
+grounding. ^gate ^protocol-model ^property-test>}
+
+{<**Gate 2 — two real venues:** implement the projector/carrier/admitter split
+using one inspectable private carrier. Exchange a pinned sprint invitation and a
+minimal disclosed result between two canonical receipt-bound activations. Test
+decline, offline delay, replay, expiry, revocation-before-execution, stale
+subject revision, incompatible epoch, malformed payload, oversize payload, and
+compromised carrier. Done means both venues remain useful with the carrier down
+and every egress byte and local effect has a receipt. ^gate ^two-node
+^end-to-end>}
+
+{<**Gate 3 — 100 simulated venues:** introduce partitions, churn, duplicate and
+out-of-order delivery, Byzantine signed claims, Sybil peers, slow consumers,
+query refusal, and quota exhaustion. Pin safety invariants and report p50, p95,
+p99 latency; CPU; memory; bytes per useful result; quarantine growth; recovery
+time; and answer coverage. Done means overload degrades discovery and exchange,
+not local work or authority. ^gate ^simulation ^adversarial-load>}
+
+{<**Gate 4 — 1,000 venue transport bakeoff:** run the same protocol over at
+least a relay/federated carrier and a libp2p candidate. Measure availability,
+NAT success, metadata exposure, operational burden, abuse response, and cost.
+Choose a default from evidence. Do not let a transport benchmark amend envelope
+or authority semantics. ^gate ^transport-bakeoff ^measurement>}
+
+{<**Gate 5 — 10,000 venues:** attempt only after the prior gates and an
+independent security review. Success is not “an operator manages 10,000 nodes
+with zero downtime.” Success is that nodes remain locally useful during
+partition; no network message becomes local authority; version skew, replay,
+known revocation and equivocation are detected; unprovable freshness during a
+partition is surfaced and blocks freshness-dependent effects; every result declares coverage; and
+resource use stays within published local budgets at measured percentiles.
+^gate ^ten-thousand ^success-criteria>}
+
+## 9. Decisions that must precede implementation
+
+{<**D1 — named consumer and disclosed value:** which two houses need to exchange
+what outcome that cannot be achieved with local ledgers, an exported
+`renown-dataset/1`, an ordinary Git remote, or a Rough Harbors message? Without
+this, “mesh” is a topology in search of a contract. ^decision-needed
+^consumer-first>}
+
+{<**D2 — membership and trust:** is the first network pairwise, invitation-only,
+organization-rostered, federated, or open? Who binds a key to a claimed
+principal, how does that binding rotate, and what does a node do while freshness
+cannot be checked? Open discovery and enterprise membership are different
+products. ^decision-needed ^membership ^trust>}
+
+{<**D3 — disclosure unit:** does a house export complete artifacts,
+`renown-dataset/1` index rows, governed Renown sequences, query result proofs, or
+some typed capsule? Sequence-level protection requires stable region identity,
+revision binding, authenticated policy, redaction-safe projections, and honest
+acknowledgement that an authorized client can retain plaintext
+(`genAI-tradeoffs/analyses/reknown-sequence-scoped-document-authority.rn`).
+^decision-needed ^selective-disclosure ^revision-bound>}
+
+{<**D4 — currentness and revocation:** which claims are immutable history, which
+have a selected current head, and which may be revoked only for future use?
+Grow-only delivery is easy; currentness is a choice. A local house must be able
+to preserve evidence of a revoked statement while refusing it operationally.
+^decision-needed ^revocation ^head-selection>}
+
+{<**D5 — answer semantics:** is a query asking one peer, a declared roster, a
+quorum, or an open network? What snapshot and deadline bound it? The response
+type must make incompleteness impossible to omit. ^decision-needed
+^query-semantics ^coverage>}
+
+{<**D6 — operator power:** rename “operator” to initiator, publisher, roster
+administrator, relay operator, or local administrator wherever that is what is
+meant. Each role has a different key and power. There is no mesh superuser and
+no broadcast verb whose receipt means execution. ^decision-needed ^role-split
+^no-global-operator>}
+
+## 10. Recommendation
+
+{<Keep the proposal as the origin of a real product idea, but reverse its
+dependency direction. First complete the already-governed local authority wall
+and public package boundaries. When a named post-wall consumer demonstrates a
+cross-house outcome, specify `soverain-exchange/1` as an additive, transport-free
+envelope and state machine. Prove the no-remote-authority and coverage laws in a
+two-house journey. Only then select a carrier; let measured deployment needs,
+not the romance of decentralization, decide whether that carrier is Matrix, a
+relay, libp2p, IPFS, or several adapters. ^recommendation ^dependency-order
+^build-the-boundary>}
+
+{<Do not implement the proposal's DHT, public tag directory, Writ merge rule,
+global Will aggregation, remotely executable lenses, independent stack
+versions, or global broadcast CLI. Those choices either contradict existing
+Soverain invariants or create irreversible privacy and authority mistakes
+before a consumer has supplied the evidence needed to choose them. ^constraint
+^do-not-build ^reversibility>}
+
+## 11. Sources
+
+{<The local stack comparison used `README.md:3-7`, `98-113`, `172-247`,
+`307-363`, `611-629`, and `673-889`; `AGENTS.md:72-78`;
+`packages/harkness-core/src/ground.ts:1-21`, `589-656`, and `663-667`;
+`packages/harkness-core/src/scope.ts:1-19` and `312-318`;
+`adr/0045-writ-micro-commits-over-git.rn:301-371`;
+`principles/will.rn:22-28` and `162-185`;
+`packages/renown-index/src/export.ts`; and
+`plans/PLAN_soverain2-state-to-target_20260902.rn:159-246`, `387-388`, and
+`546`. Relevant prior tradeoff records were
+`singleton-current-stack-consumption.rn`,
+`cross-sort-composition-and-authority-lifts.rn`,
+`revision-bound-subjects-and-manifests.rn`,
+`reknown-sequence-scoped-document-authority.rn`, and
+`sprint-applicability-effects-and-runs.rn` under
+`genAI-tradeoffs/analyses/`. ^evidence ^local-sources>}
+
+{<External primary sources: IPFS documents its public routing metadata and
+content-privacy limits at https://docs.ipfs.tech/concepts/privacy-and-encryption/
+and its DHT as content routing at https://docs.ipfs.tech/concepts/dht/ ; the
+libp2p GossipSub security specification is
+https://github.com/libp2p/specs/blob/master/pubsub/gossipsub/gossipsub-v1.1.md ;
+the CALM result is https://arxiv.org/abs/1901.01930 ; the CRDT survey used to
+bound convergence claims is https://arxiv.org/abs/1805.06358 ; and the TUF
+specification used only as an update-threat taxonomy is
+https://theupdateframework.github.io/specification/latest/ . DSSE's typed
+raw-payload signature envelope is documented at
+https://github.com/secure-systems-lab/dsse and the in-toto subject/predicate
+statement at
+https://github.com/in-toto/attestation/blob/main/spec/v1/statement.md . ^evidence
+^external-sources>}
+
+## 12. Retrieval debt
+
+{<record: retrieval-debt
+id: sovereign-mesh-RD01
+question: Where does the current stack assert its distributed-work, authority, local-data, cross-house, merge, networking, and activation boundaries?
+structured-result: Renown Recall found relevant governing records for authority and current status but did not reliably surface the exact README, Harkness code-profile, ADR-0045 merge, or accepted tradeoff-analysis spans needed to assess the proposal
+fallback: parallel direct file inspection and ripgrep found the exact implementation, governing, plan, and analysis spans cited above
+why-fallback-won: several decisive concepts live in Markdown governance prose, source comments, untagged field values, or analysis records whose Renown migration left few written semantic rags
+rags-that-would-have-answered: ^mesh | ^transport-boundary | ^federation | ^discovery-not-authority | ^local-authority | ^compatibility-epoch | ^revocation | ^partition | ^publication | ^selective-disclosure
+spans-to-carry-them: README authority and Writ sections; Harkness ground and scope contracts; ADR-0045 CALM and same-path resolution; the Fleet activation workflow; current-plan networking deferral; the five cited tradeoff analyses
+^retrieval-debt ^renown-dogfood>}
+
+{<record: retrieval-debt
+id: sovereign-mesh-RD02
+question: Which prior structured tradeoffs constrain a multi-house design?
+structured-result: `renown recall --corpus genAI-tradeoffs` returned no useful hits across the migrated analysis corpus
+fallback: direct inspection found accepted canonical-activation, authority-sort, revision-binding, selective-disclosure, and Sprint-run analyses
+why-fallback-won: the analysis files were migrated from `.md` to `.rn`, while their CSV links and repository-local tradeoff CLI still expect `.md`; initialization therefore failed closed before the store could be updated, and the migrated prose has insufficient written rags for Recall
+rags-that-would-have-answered: ^canonical-authority | ^authority-lift | ^revision-bound | ^selective-disclosure | ^run-manifest | ^remote-never-grants
+spans-to-carry-them: recommendation, decision, and reversal sequences in the five cited analysis files; question and link fields in `genAI-tradeoffs/tradeoffs.csv`
+^retrieval-debt ^tooling-drift ^blocked-by>}

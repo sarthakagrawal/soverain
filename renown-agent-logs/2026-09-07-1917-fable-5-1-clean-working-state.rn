@@ -1,0 +1,59 @@
+#!renown/1.1
+# Agent log — a repo-health session that wrote a plan in renown and then executed it under two boundaries
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code desktop app, session 6acfd776, 2026-09-07 from ~19:17 EDT; model Sonnet 5 for the first prompt, Fable 5.1 from the second on (his `/model` command)
+model: claude-fable-5-1 (after claude-sonnet-5)
+task: repository health report → PLAN_clean-working-state_20260907.rn → execute C2–C6 to the agent's boundary; three merges assembled in .worktrees/clean-state and handed to an isolated gate
+inputs: dev_status.rn, DEVELOPMENT_PLAN.rn, DECISIONS.rn, plans/PLAN_repo-health_20260902.rn, reviews/gates/README.rn, agent-instructions-standing-preamble.rn, portraits/observations/README.rn, renown-agent-logs/README.rn, portraits/sarthak-2026-09-04-1208.rn, `git branch -vv` / `git worktree list` / `git merge-tree` over forty branches
+outputs: plans/PLAN_clean-working-state_20260907.rn (one plan record, nine task records C0–C8); a dev_status.rn head entry and a Streams table; two DECISIONS.rn entries; three prompt captures; this log and one observation
+tools: `bun run packages/renown-index/src/cli.ts check <file>` (the `renown check` verb), the two viewer builders, `git merge-tree --write-tree` for conflict prediction, `bun test` twice
+measured: plan 1 record + 9 task records, `renown check` clean first pass; DECISIONS conflict resolved by two Edit-tool operations after a Python rewrite and a `git checkout --theirs` were both denied by the permission classifier; baseline suite 3259 / 14 / 14 (main, 3287 tests, 260 files, 220.58 s)
+^agent-log ^repo-health ^plan-then-execute>}
+
+## What I did with the language, in order
+
+{<Read four ledgers that are renown and one plan that is renown, then wrote a plan in the shape of the 2026-09-02 precedent: a `record: plan` header, a diagnosis section whose claims are sequences and whose inventory is a bare table outside any sequence, findings as `^finding ^decision` sequences, and one `record: task` per step with `done-when`, `reversal`, `gate` and `^his-act` where the step is his. The shape was copied, not invented, and copying it was the fastest part of the night: a task record with `done-when` forces the executable claim out of the prose. ^fact ^plan-shape>}
+
+{<Executed the plan and wrote the ledger as I went — a dev_status.rn head entry, a Streams table, two DECISIONS.rn entries — every one of them passing `renown check` on the first run. Resolved a three-file merge conflict in which DECISIONS.rn had been appended on both sides: kept both, in date order, by hand. ^fact ^ledger-as-you-go>}
+
+{<Wrote three prompt captures verbatim, one of them after the fact with stated bounds because the first prompt of the session was acted on before it was captured — the standing directive says same turn, and this session missed it once. ^fact ^prompt-capture ^one-miss>}
+
+## What it made easier
+
+{<The `record: task` shape with `done-when` and `reversal` lines made the plan gradeable by the agent that executed it, which was the same agent an hour later with less context: each step's done-when was checked as a command rather than remembered as an intention. The ceremony of `^his-act` on a task record did real work tonight — it is how the boundary in E3 of the observation was found before he named it. ^judgment ^confidence[0.85] ^task-records-grade-themselves>}
+
+{<A ledger whose entries are sequences merges better than one whose entries are paragraphs: the conflict in DECISIONS.rn was two sequences beside each other, and resolving it was reordering, not rewriting. The viewers, which are generated HTML, did not merge at all and were rebuilt — which is the right outcome and the reason generated files should never be resolved by hand. ^judgment ^confidence[0.8] ^sequences-merge-paragraphs-do-not>}
+
+## What it made harder
+
+{<A sequence with a table inside it lints RNL01 in the precedent's experience, so the inventory table sits outside any sequence and the claims about it sit in sequences after it. The reader must hold the table and the claim apart; the plan format has no way to say "this sequence is about that row". ^judgment ^confidence[0.7] ^tables-outside-sequences>}
+
+{<The two ledgers are the surface his plan asked for and they are prose: the Streams table I added is the first row-per-stream surface in dev_status.rn, and a table is what `git branch --no-merged` can be checked against; a paragraph is not. The check is manual tonight. ^judgment ^confidence[0.8] ^streams-table-is-checkable>}
+
+## Ideas
+
+{<A `renown streams` verb that reads the Streams table from dev_status.rn and `git branch --no-merged main` and reports rows without branches and branches without rows — the plan's done-when for C6 as a command. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a conformance test that fails when the two disagree, run in the suite, no verb. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<Alternative: leave the check manual and make the Streams table a `record: streams` with one `stream:` line per row, so a later verb has a record to read rather than a markdown table to parse. ^alt-2 ^confidence[0.75] ^salience[0.45]>}
+
+{<Task records in plans should carry a `status:` line the executing session updates in place — `pending | done <sha> | his-act | blocked <reason>` — so the plan file is the execution ledger and the DECISIONS entry summarizes it rather than restates it. Tonight the plan's status lives in a dev_status paragraph and in this log. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Alternative: a sibling file `plans/PLAN_<name>.status.rn` so the plan stays immutable and the status is appended. ^alt-1 ^confidence[0.6] ^salience[0.35]>}
+
+{<Alternative: no change; DECISIONS is the ledger and a plan is a proposal. ^alt-2 ^confidence[0.5] ^salience[0.2]>}
+
+{<The permission classifier denied three ordinary git operations to this agent (`branch -D`, `worktree remove` of a dirty tree, and a `checkout --theirs`) and two compound shell commands; the plan's his-act list grew by exactly those. A standing note in AGENTS.md naming what agents may not do would have saved the discovery. ^idea ^confidence[0.75] ^salience[0.4] ^well-being[0.5] ^excitement[0.2] ^prompting-change ^drift[0]>}
+
+{<Alternative: a permission rule in his settings allowing `git branch -D` on tagged branches only — a policy, not a note. ^alt-1 ^confidence[0.5] ^salience[0.3]>}
+
+{<Alternative: agents never delete; every deletion is a his-act by rule, and the Streams table's delete-only row is the standing form. ^alt-2 ^confidence[0.6] ^salience[0.3]>}
+
+{<The standing preamble's obligation to read the latest portrait first was met at the END of this session, not the start, because the session began in a repo-health frame and only reached the preamble when it launched a gate agent. A session that opens on a mechanical task still owes the read; the cheapest fix is the AGENTS.md route the preamble document already proposes. ^idea ^confidence[0.7] ^salience[0.3] ^well-being[0.4] ^excitement[0.2] ^prompting-change ^drift[0]>}
+
+{<Alternative: the memory-directory route already carries the pointer for Fable; this session was Sonnet 5 when it opened and did not have it. Add the pointer for every model. ^alt-1 ^confidence[0.65] ^salience[0.3]>}
+
+{<Alternative: the PreToolUse hook the preamble document describes, which he has not enabled. ^alt-2 ^confidence[0.5] ^salience[0.2]>}

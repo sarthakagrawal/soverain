@@ -1,0 +1,68 @@
+# ADR-0039: The version is Writ's primitive
+
+## Status
+
+Superseded by ADR-0045 — drafted as Accepted on 2026-08-21 under the `writ_redesign.rn` directive and never committed; w1 option D (the git-native writ) replaced this design; landed 2026-09-02 for the record only
+
+## Context
+
+Writ's first contract described Git operations, desk rules, and deterministic
+snapshots, but left the persisted thing unnamed and inherited Git's object
+model as its only history. The stack already gives Scope, Rag, and Narrative
+their own primitives. Writ needs a primitive that can exist before Git and
+without Renown.
+
+{<A persisted history value must have one canonical identity on every machine,
+must express both a writing and a desk without a second object algebra, and
+must keep author, time, and message outside that identity. ^constraint
+^identity>}
+
+## Decision
+
+{<A Version is the three-tuple `[antecedent, value, members]`. Its antecedent is
+the immediately prior Version in the same line or `null`; its value is a
+ContentId or RuleId; its members are VersionIds. A Writing is the restriction
+whose value is content and whose members are empty. A Desk version is the
+restriction whose value is a rule, whose antecedent is a Desk version on that
+rule's line, and whose members are Versions. ^decision ^type ^version ^writ ^desk>}
+
+{<VersionId is BLAKE3 of the canonical tuple encoding. ContentId is BLAKE3 of
+the writing bytes. RuleId is BLAKE3 of the canonical rule bytes. Identity
+contains no clock, author, message, repository path, or transport metadata;
+statements about a Version are writings on the append-only record desk.
+^decision ^identity ^no-metadata>}
+
+{<The reflexive transitive closure of antecedent is Writ's order. `head(rule)`
+reads its maximal element, `was(id)` enumerates its finite down-set newest
+first, and `between(a,b)` with `apply(a,delta)` reconstructs `b` for every
+descendant `b`. One antecedent preserves a forest; Git merge parents survive
+at the bridge in adopted commit records and member lineage. ^decision ^order
+^single-antecedent>}
+
+{<`@soverain/version-core` owns the tuple, brands, ArkType validators,
+canonical encoding, BLAKE3 identities, order operations, and invariant checks.
+It performs no I/O and imports no Git, Renown, or other Soverain package.
+^decision ^dependency-direction ^boundary>}
+
+## Invariants
+
+{<Every stored line is finite and acyclic; every Desk antecedent is a Desk on
+the same rule line; Writing members are empty; every member resolves in the
+containing Shelf; canonical encoding round-trips; and two Versions are equal
+if and only if their VersionIds are equal. Each claim is exercised as a
+property in the Version-core suite. ^invariant ^acceptance>}
+
+## Consequences
+
+{<The forthcoming `specs/contracts/v-interfaces.rn` supersedes m4 §1's
+GitRunner-as-primary-store seam and m4 §6's developer CLI. The behaviors in m4
+§2–§5 remain compatibility obligations at the Git bridge until separately
+superseded. Protected contract bytes require their own ADR-0022 receipt and are
+not implied by this ADR. ^decision ^supersedes ^constraint>}
+
+- Git becomes an edge adapter: adopt inward and initialize outward.
+- Shelf implementations may differ in storage but not in Version identity.
+- Reversal removes the additive Version/Shelf packages and restores Git as the
+  only Writ history authority; migrated Version-only history must first be
+  exported through the Git bridge.
+
