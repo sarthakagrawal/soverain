@@ -1,0 +1,33 @@
+# Rag provenance and the optimal-set ledger — buildable contract
+
+{<Implements `renown/rag-system.rn` (the design law) as increment 2 of the recall program. Authored by the orchestrator for Fable engineering under policy v3 [ADR-0029], in renown per [ADR-0030]. The law document governs: any conflict is resolved there first. ^contract ^provenance>}
+
+## 1 — Adoption writer
+
+{<`recall` gains `--adopt`. With it, every gap proposal above the confidence floor is WRITTEN to the corpus immediately: the candidate rag is appended to each proposed span, carrying its meta-rags. Without the flag, behavior is unchanged (propose only) — so existing callers and the frozen envelope are untouched. ^decision ^opt-in>}
+
+{<Meta-rags written on every adopted instance, in this fixed order so the emission is byte-deterministic: `^ai-authored`, `^model-<slug>`, `^effort-<slug>`, `^provisional`, `^policy-machine-adoption`. Model and effort come from the adopting process's declared identity, never inferred; if either is unknown the adoption FAILS rather than writing an unattributed rag. ^decision ^attribution ^fail-closed>}
+
+{<The writer is span-exact and append-only: it inserts the rag into the sequence's existing rag list at its span, never rewrites prose, never reorders existing rags, and never touches a sequence it did not propose. A re-run over an already-adopted span is a no-op, not a duplicate — adoption is idempotent, keyed by (span, lexeme). ^invariant ^idempotent>}
+
+## 2 — What search must still not see
+
+{<Restating the law's §2 as an executable obligation: after adoption, a corpus-wide search for `^provisional` MUST NOT return the sequences carrying provisional first-order rags. The suite pins this directly, because it is the property that makes immediate adoption safe. Nothing in the retrieval path changes to achieve it — meta-rags already do not propagate — so this is a REGRESSION PIN, not a feature. ^invariant ^meta-invisibility ^regression-pin>}
+
+## 3 — The optimal-set ledger
+
+{<Every analysis run appends one record to `.renown/analysis/optimal-sets.jsonl`: the query, the corpus digest, the returned set (ordered, with each hit's provisional status), the optimal set as judged, the judge's identity (human or model+effort), and a timestamp supplied by the caller. Provisional status per member is derived from the meta-tree at judgement time, so the record survives later promotion. ^decision ^ledger>}
+
+{<The judgement itself is an INPUT, never invented by the writer: the ledger records a judgement it was given. A run with no judgement records the returned set and an explicit `optimal: null` with a reason — the honest shape, and it keeps the file usable as a query log even before anyone judges. ^constraint ^honesty>}
+
+## 4 — The analysis verb
+
+{<`recall analyze --ledger <path>` computes, by counting alone: provisional members appearing in optimal sets; precision and recall with provisional included vs excluded; and a breakdown of helpfulness by each provenance dimension — model, effort, adoption age bucket. Exact-rational arithmetic throughout, per the recall ranking rule; no floats in any published ratio. ^decision ^measurable>}
+
+{<Because model and effort are SEPARATE rags rather than values on one tag, every one of these breakdowns is a posting-list intersection — the analysis needs no new index and no model. That is the whole reason for the separation. ^rationale ^design-payoff>}
+
+## 5 — Scope of this increment
+
+{<In: the `--adopt` writer, the fixed meta-rag set, idempotence, the regression pin, the ledger writer, and `analyze`. Out: promotion/retirement tooling (law §5 — an authored change, not automation), any confidence-floor tuning (a parameter, Sarthak-tuned per ADR-0026), and the sprint runner (recall §6, its own increment). ^decision ^scope>}
+
+{<Acceptance: adopting twice changes nothing the second time; an unattributed adoption attempt fails loudly; a corpus-wide `^provisional` search returns exactly the sequences where it was written first-order and none of the carriers; the ledger round-trips a judgement including provisional flags; and `analyze` reproduces its ratios byte-identically across two runs. ^acceptance>}

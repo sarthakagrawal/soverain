@@ -1,0 +1,45 @@
+# `renown recall` — rag-native retrieval (the RAG replacement)
+
+{<Provenance: user directive 2026-08-20 — "build a replacement for RAG that uses rags as the search primitives instead of embedding models, so that the system is actively using renown functionality to understand individual sequences and the entire corpus (where the corpus is the directory, project, or entire soverain2 repo)". Contract authored by the orchestrator (Opus) for Fable engineering under policy v3 [ADR-0029], in renown per [ADR-0030]. ^provenance ^contract>}
+
+## 1 — The thesis
+
+{<Embedding RAG answers "what text is nearest this text in a vector space nobody can inspect". Rag-native recall answers "what sequences are in scope of the concepts this question names, and here is the derivation". The retrieval primitive is the rag posting list, not cosine distance; the ranking is deterministic and explainable; and every query that fails teaches the corpus a new rag. ^decision ^thesis>}
+
+{<Non-goal: beating embeddings on fuzzy semantic similarity for arbitrary prose. The claim is narrower and stronger — over a corpus whose authors annotate their load-bearing claims, exact structural retrieval is more precise, fully reproducible, and self-improving, and it needs no model at query time. ^constraint ^honesty>}
+
+## 2 — Corpus scoping
+
+{<A corpus is any of: one directory, one project (a workspace member), or the whole repository. `--corpus <path>` selects it; the index is per-corpus and incremental. Scope is a first-class input, never a global assumption. ^decision ^corpus>}
+
+## 3 — The retrieval pipeline (all deterministic)
+
+1. **Term extraction.** {<The question is lowercased, split on non-word boundaries, and stopworded. No model. The output is a term multiset. ^decision>}
+2. **Term→rag resolution.** {<Each term resolves against the registry's declared rags and the corpus's coined rags by: exact lexeme match, then hyphen/case family match (`^case-aware` ≡ "case aware"), then the registry's existing near-miss lint distance. A term that resolves to nothing is recorded as a GAP, never silently dropped. ^decision ^resolution>}
+3. **Candidate retrieval.** {<For the resolved rag set: exact-mode posting-list probe (O(1) per rag), then scope expansion — the up-set of the containment forest, which is what `query --scope` already computes. Interval-valued rags use the existing R*-tree field mode. No new index structures. ^decision ^reuse>}
+4. **Deterministic ranking.** {<Score a sequence by the sum over matched rags of that rag's corpus-rarity weight (a plain IDF over the posting lists — exact rational, no floats), times a containment factor that prefers the tightest sequence carrying the full match, plus a co-occurrence bonus when two or more query rags meet on one sequence. Ties break by document path then span start, so results are byte-stable across runs and machines. ^decision ^ranking>} {<No float arithmetic anywhere in the score: the goodwill rational core's exact arithmetic is reused, so a replay of the same corpus and query reproduces the same ordering byte-for-byte. That is the property embeddings cannot offer. ^invariant ^determinism>}
+5. **Explanation.** {<Every returned hit carries WHY: which rags matched, by which resolution path, each rag's weight, and whether the hit was written-on or inherited-in-scope. The explanation is a first-class output, not a debug flag. ^decision ^explainability>}
+
+## 4 — The gap report (self-improvement)
+
+{<Every recall run emits, alongside its hits, a gap report: (a) query terms that resolved to no rag; (b) hits found only by the fallback path (§5) and therefore invisible to structure; (c) proposed new rags — for each gap, a candidate lexeme, the spans that would have carried it, and the query that wanted it. The gap report is the mechanism by which the corpus's annotation converges on its own retrieval needs. ^decision ^self-improving>}
+
+{<Proposals are proposals: recall never writes a rag onto a sequence. Adoption is an authored change, reviewed like any other. ^constraint ^prohibition>}
+
+## 5 — The fallback, and its debt
+
+{<When structural recall returns nothing above the floor, the caller falls back to the best available method (ripgrep, the existing embedding adapter, or a code-profile scan) — and MUST record the fallback in the gap report. A fallback is a debt against the corpus's annotation, and the report is the ledger. ^decision ^fallback>}
+
+## 6 — Sprints: the ratchet
+
+{<A recall sprint is a pinned evaluator (a sprint in the Soverain sense) that runs a fixed query set over a corpus on a cadence and reports the trend of one number: the fraction of queries answered by structure alone. Its tissue proposes rag adoptions from the accumulated gap reports; its spine is deterministic and may only report, never annotate. The ratchet is that this fraction rises over time. ^decision ^sprint>}
+
+## 7 — Increment 1 (what Fable builds first)
+
+{<Scope of the first dispatch, deliberately narrow so it can be red-suited and verified: the `recall` verb over one corpus, steps 1–5 (§3), the gap report (§4), and JSON + human output. NOT in increment 1: the sprint runner (§6), the fallback adapters (§5 records the debt but callers choose the tool), and any registry write. ^decision ^scope>}
+
+- Package: `packages/renown-recall` (free path — impl, tests, tsconfig; `src/index.ts`, `src/types.ts`, `src/schema.ts` and `package.json` are protected-boundary files and land only at a ceremony, so increment 1 stages them exactly per the workbench-boundary precedent).
+- Verb wiring into the frozen router follows the r1 §2.1.2 seam (`runCli([verb, ...rest], env)`), delegated, not absorbed.
+- Envelope: `renown-recall/1` with `{ok, corpus, query, resolved, hits, gaps, explain}`.
+
+{<Acceptance for increment 1: a fixed corpus fixture; the same query returns byte-identical ordered hits across two runs and two checkout depths; a query naming a rag that exists returns its up-set and no more; a query naming an unknown term returns zero hits AND a non-empty gap proposal; the explanation names every matched rag with its weight; and a mutation that removes one rag from the fixture changes exactly the hits that rag carried. ^acceptance ^contract>}
