@@ -1,0 +1,35 @@
+# The authorship loop — writing renown drives implementation
+
+{<Fable build (b) of ADR-0032, and the target flow itself: Sarthak writes philosophy, design, and ideas as renown in VS Code, and that writing directly and immediately affects implementation work — without him leaving the editor. Contract authored by the orchestrator for Fable under policy v4, in renown per [ADR-0030]. ^contract ^target-flow>}
+
+## 1 — The loop, end to end
+
+{<Write `.rn` → save → the watcher classifies what changed → a capability demand is drafted or updated → the demand queue changes → the orchestrator dispatches implementation. Each arrow is deterministic and inspectable; none of them requires him to run a command or open a terminal. ^decision ^loop>}
+
+{<"Immediately" is defined as: on save, within the editor session, with visible feedback in VS Code — not on a cron, not at the next commit. A loop whose effect is invisible until some later batch is not the loop he asked for. ^decision ^immediacy ^acceptance>}
+
+## 2 — What the watcher reads
+
+{<The trigger surface is any `.rn` he authors under the corpus roots that carry design intent — `principles/`, `plans/`, `specs/`, `renown/`, `fleet/type-change-proposals/`, and `design-questions/`. Code and generated projections are NOT triggers. ^decision ^trigger-surface>}
+
+{<Classification uses rags, not heuristics: a sequence tagged `^decision` that names a capability the stack does not yet provide is a DEMAND SIGNAL; `^constraint` narrows an existing demand; `^open` or an unanswered question is NOT a signal and must never auto-generate work. This is why the authoring rule [ADR-0030] and this loop are the same project — the annotations he already writes are the loop's input language. ^decision ^rag-driven>}
+
+## 3 — Demand drafting
+
+{<A demand signal produces or updates one `.rn` record in `fleet/nativeization/demands/` conforming to `fleet/capability-demand@1` — the one queue format, unchanged. The draft carries: the sequence that generated it (path + span, so provenance is exact), the proposed capability, the failing fixture it implies, and `status: draft-from-authorship`. ^decision ^demand-draft>}
+
+{<The loop NEVER files a demand as ratified and never dispatches implementation of a protected surface on its own. It drafts, and the draft appears in his editor and on the board. Immediacy applies to the drafting and the feedback, never to activation — the operating law's block-at-activation is untouched. ^constraint ^prohibition ^activation-law>}
+
+## 4 — Feedback in the editor
+
+{<On save he sees, in VS Code: which sequences were read as signals, what demand each produced or updated, and what is now dispatchable. Silence is also feedback — if nothing was a signal, it says so, so he is never left guessing whether the loop ran. ^decision ^visible>}
+
+## 5 — Dispatch handoff
+
+{<A drafted demand becomes implementation work through the existing ritual, unchanged: red suite authored, request pre-committed with a byte-exact mirror, executor dispatched, orchestrator re-verifies. The loop's contribution ends at a queue entry the orchestrator can pick up; it does not invent a second path into the tree. ^decision ^reuse ^no-second-path>}
+
+## 6 — Scope of this build
+
+{<In: the watcher and its classifier, demand drafting/updating with exact provenance, the VS Code feedback surface, and an end-to-end acceptance driving one real `.rn` edit through to a queue entry. Out: auto-dispatch without the orchestrator, anything touching protected paths, and the drift-push spine's arktype narrowing/widening comparison (ADR-0026's channel work — a sibling increment). ^decision ^scope>}
+
+{<Acceptance: editing one `^decision` sequence in a watched `.rn` produces exactly one demand draft naming that sequence's path and span; editing an `^open` sequence produces none; re-saving without semantic change is idempotent (no duplicate demand, no churn); the editor shows the result on every save including the empty case; and the whole path runs without a terminal. ^acceptance>}

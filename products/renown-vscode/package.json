@@ -1,0 +1,486 @@
+{
+  "name": "renown-vscode",
+  "displayName": "Renown",
+  "description": "Renown language tools for prose and code comments: durable syntax highlighting, registry completion, definition hover and navigation, diagnostics, modifier hints, and informed-use receipts.",
+  "version": "0.6.0",
+  "private": true,
+  "type": "commonjs",
+  "publisher": "soverain",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Untrusted workspaces can inspect .rn and .rnd documents, but all Git hooks, validators, definition writes, migrations, and revision publication are disabled.",
+      "restrictedConfigurations": [
+        "renown.saveCommits.validators"
+      ]
+    }
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/renown-registry.json",
+    "onLanguage:markdown",
+    "onLanguage:plaintext",
+    "onLanguage:renown",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:python",
+    "onFileSystem:reknown-rnd",
+    "onCustomEditor:renown.rndDocument"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "renown",
+        "extensions": [
+          ".rn"
+        ],
+        "aliases": [
+          "Renown"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "typescript",
+        "filenamePatterns": ["*.ts.rn", "*.mts.rn", "*.cts.rn"]
+      },
+      {
+        "id": "typescriptreact",
+        "filenamePatterns": ["*.tsx.rn"]
+      },
+      {
+        "id": "javascript",
+        "filenamePatterns": ["*.js.rn", "*.mjs.rn", "*.cjs.rn"]
+      },
+      {
+        "id": "javascriptreact",
+        "filenamePatterns": ["*.jsx.rn"]
+      },
+      {
+        "id": "python",
+        "filenamePatterns": ["*.py.rn", "*.pyi.rn"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "renown",
+        "scopeName": "text.html.markdown.renown",
+        "path": "./syntaxes/renown.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.renown.embedded",
+        "path": "./syntaxes/renown-embedded.tmLanguage.json"
+      },
+      {
+        "scopeName": "renown.injection",
+        "path": "./syntaxes/renown-injection.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown",
+          "text.plain",
+          "source.ts",
+          "source.tsx",
+          "source.js",
+          "source.jsx",
+          "source.python"
+        ]
+      }
+    ],
+    "themes": [
+      {
+        "label": "Renown Obsidian",
+        "uiTheme": "vs-dark",
+        "path": "./themes/renown-obsidian-color-theme.json"
+      },
+      {
+        "label": "Renown Paper",
+        "uiTheme": "vs",
+        "path": "./themes/renown-paper-color-theme.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "renown.showCard",
+        "title": "Renown: Show Entity Card"
+      },
+      {
+        "command": "renown.refreshAudit",
+        "title": "Renown: Refresh Audit Status"
+      },
+      {
+        "command": "renown.showAudit",
+        "title": "Renown: Show Audit Report"
+      },
+      {
+        "command": "renown.restartServer",
+        "title": "Renown: Restart Language Server"
+      },
+      {
+        "command": "renown.showVersionLens",
+        "title": "Renown: Show Version Lens"
+      },
+      {
+        "command": "renown.showResolutionPanel",
+        "title": "Renown: Show Definition Viewer"
+      },
+      {
+        "command": "renown.showDefinitionViewer",
+        "title": "Renown: Show Definition Viewer"
+      },
+      {
+        "command": "renown.multimodal.start",
+        "title": "Renown: Start Voice + ASL Input"
+      },
+      {
+        "command": "renown.multimodal.stop",
+        "title": "Renown: Stop Voice + ASL Input"
+      },
+      {
+        "command": "renown.multimodal.teach",
+        "title": "Renown: Teach a Rag Sign"
+      },
+      {
+        "command": "renown.multimodal.calibrateNumbers",
+        "title": "Renown: Calibrate ASL Numbers 1–5"
+      },
+      {
+        "command": "renown.multimodal.installModel",
+        "title": "Renown: Install Private SignRep Model"
+      },
+      {
+        "command": "renown.multimodal.trainModel",
+        "title": "Renown: Train Personal ASL Model"
+      },
+      {
+        "command": "renown.multimodal.exportArchive",
+        "title": "Renown: Export ASL Dataset"
+      },
+      {
+        "command": "renown.multimodal.backupArchive",
+        "title": "Renown: Back Up Encrypted Recording Archive"
+      },
+      {
+        "command": "renown.multimodal.moveArchive",
+        "title": "Renown: Move Recording Archive"
+      },
+      {
+        "command": "renown.multimodal.purgeArchive",
+        "title": "Renown: Purge All Recordings"
+      },
+      {
+        "command": "renown.selectDefinitionLens",
+        "title": "Renown: Select Definition Lens"
+      },
+      {
+        "command": "renown.migratePins",
+        "title": "Renown: Migrate Legacy Definition Pins"
+      },
+      {
+        "command": "renown.retrySaveCommits",
+        "title": "Renown: Retry Save Commits"
+      },
+      {
+        "command": "renown.splitDefinition",
+        "title": "Renown: Split Definition"
+      },
+      {
+        "command": "renown.mergeDefinition",
+        "title": "Renown: Merge Definition"
+      },
+      {
+        "command": "renown.createReknownNote",
+        "title": "Renown: Create Reknown Note"
+      },
+      {
+        "command": "renown.openReknownNote",
+        "title": "Renown: Open Reknown Note"
+      },
+      {
+        "command": "renown.adoptReknownNote",
+        "title": "Renown: Adopt Reknown Note"
+      },
+      {
+        "command": "renown.previewReknownNote",
+        "title": "Renown: Preview Reknown Note"
+      },
+      {
+        "command": "renown.recordSequenceRevision",
+        "title": "Renown: Record Sequence Revision"
+      },
+      {
+        "command": "renown.applySequenceUpdate",
+        "title": "Renown: Apply Sequence Update"
+      },
+      {
+        "command": "renown.compareSequenceRevision",
+        "title": "Renown: Compare Sequence Revision"
+      },
+      {
+        "command": "renown.migrateLegacyRnd",
+        "title": "Renown: Migrate Legacy Document"
+      },
+      {
+        "command": "renown.convertRnToRnd",
+        "title": "Renown: Convert .rn to .rnd"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "renown.createSequenceFromSelection",
+        "key": "tab",
+        "when": "editorTextFocus && editorLangId == renown && resourceScheme == file && editorHasSelection && !editorHasMultipleSelections && !inSnippetMode && !suggestWidgetVisible && config.renown.authoring.enabled && isWorkspaceTrusted"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "renown.rndDocument",
+        "displayName": "Reknown Document",
+        "selector": [
+          {
+            "filenamePattern": "*.rnd"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "configuration": {
+      "title": "Renown",
+      "properties": {
+        "renown.corpusRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Corpus root. Empty uses the first workspace folder; a relative path resolves against it.",
+          "markdownDescription": "Points Renown at your project folder.\n\nLeave this empty to use the folder that VS Code has open. A relative path resolves against that folder. An absolute path is used exactly as you type it.\n\nIf the path does not exist, Renown uses the open folder and shows one warning.",
+          "order": 1
+        },
+        "renown.receipts.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Record a receipt when a renown completion is accepted.",
+          "markdownDescription": "Records which tags you accept from the completion list.\n\nThe audit status item uses that record to report the percent of your tags that are checked and current.\n\nTurn this off to stop the record. Completion, hover, and the entity card continue to work.",
+          "order": 2
+        },
+        "renown.serverPath": {
+          "type": "string",
+          "default": "",
+          "description": "Override the language-server module path (development).",
+          "markdownDescription": "**For development only.** Sets a different path to the background helper that Renown runs.\n\nMost people never change this. Leave it empty.",
+          "order": 3
+        },
+        "renown.authoring.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable canonical line authoring, completed-rag definition repair, and source pins.",
+          "markdownDescription": "Turns the write-time authoring layer on or off.\n\nOn (default): finishing a line wraps it as canonical renown, every completed direct or meta-rag gets its owed canonical definition card, and defined uses get source pins. A `tags` declaration still constrains syntax; it does not replace the card.\n\nOff: the extension still reads and checks your corpus, and the three original typing shortcuts (`[`, `word^`, `,^`) keep working. Nothing is written to your corpus.",
+          "order": 4
+        },
+        "renown.saveCommits.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Create one deterministic Git commit for each manually saved Renown source file.",
+          "order": 5
+        },
+        "renown.saveCommits.includeAutoSaves": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include Auto Save events in deterministic Renown save commits.",
+          "order": 6
+        },
+        "renown.saveCommits.metadata": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sorted custom string metadata for save commits. Supports {path}, {title}, {batch}, and {registry} templates.",
+          "order": 7
+        },
+        "renown.saveCommits.validators": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Trusted-workspace validators as argv arrays. No shell is used; {path} names the captured snapshot.",
+          "order": 8
+        },
+        "renown.inlineDiagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the highest-severity Renown diagnostic at the end of each affected line.",
+          "order": 9
+        },
+        "renown.inlineDiagnostics.maxLength": {
+          "type": "integer",
+          "default": 120,
+          "minimum": 40,
+          "maximum": 240,
+          "description": "Maximum characters shown for one inline Renown diagnostic.",
+          "order": 10
+        },
+        "renown.multimodal.codesignIdentity": {
+          "type": "string",
+          "default": "-",
+          "description": "macOS code-signing identity for the native Voice + ASL helper. The default uses an ad-hoc signature; set a stable Apple Development or Developer ID identity to preserve its designated requirement across helper rebuilds.",
+          "order": 11
+        }
+      }
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "renown",
+          "title": "renown",
+          "icon": "media/renown-caret.svg"
+        }
+      ]
+    },
+    "views": {
+      "renown": [
+        {
+          "id": "renown.sidecar",
+          "name": "renown",
+          "type": "webview"
+        }
+      ],
+      "explorer": [
+        {
+          "id": "renown.reknownNotes",
+          "name": "Reknown Notes"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "renown.reknownNotes",
+        "contents": "No Reknown documents exist in this workspace. A `.rnd` document is a small regular manifest that pins visible `.rn` sequence heads to Git blobs.\n[Create a Reknown Document](command:renown.createReknownNote)\n[Compose existing .rn files](command:renown.adoptReknownNote)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "renown.openReknownNote",
+          "when": "resourceFilename =~ /\\.rnd$/",
+          "group": "navigation@20"
+        },
+        {
+          "command": "renown.migrateLegacyRnd",
+          "when": "explorerResourceIsFolder && resourceFilename =~ /\\.rnd$/",
+          "group": "navigation@21"
+        },
+        {
+          "command": "renown.convertRnToRnd",
+          "when": "resourceExtname == .rn",
+          "group": "navigation@22"
+        },
+        {
+          "command": "renown.recordSequenceRevision",
+          "when": "resourceExtname == .rn",
+          "group": "navigation@23"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "renown.createReknownNote",
+          "when": "view == renown.reknownNotes",
+          "group": "navigation"
+        }
+      ]
+    },
+    "walkthroughs": [
+      {
+        "id": "renown.getStarted",
+        "title": "Get Started with Renown",
+        "description": "Set up your project folder, write your first tag, and read the audit status item.",
+        "steps": [
+          {
+            "id": "renown.step.setup",
+            "title": "Create the tag list for your folder",
+            "description": "Renown needs a file named `renown-registry.json` at the top of your project folder. It must hold a `dimensions` block and a `tags` block. An empty file does not work.\n\nCopy the starting content from chapter 3 of the user guide into that file, then reload the window.\n[Reload Window](command:workbench.action.reloadWindow)",
+            "media": {
+              "image": "docs/diagrams/setup-sequence.svg",
+              "altText": "Four steps: open the folder, run the command, get renown-registry.json, reload the window."
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.reloadWindow"
+            ]
+          },
+          {
+            "id": "renown.step.write",
+            "title": "Write a tag in your text",
+            "description": "Open a text file in your project folder. Type a caret and the first letters of a tag name.\n\nRenown shows a list of the tags it knows. Select one. Renown marks a tag it cannot find.",
+            "media": {
+              "image": "docs/diagrams/window-regions.svg",
+              "altText": "The editor with a tag and the completion list, the entity card beside it, and the audit status item in the bottom bar."
+            }
+          },
+          {
+            "id": "renown.step.card",
+            "title": "Open the entity card",
+            "description": "Put the cursor on a tag. Open the card to read the full meaning, the version, and any warning.\n[Show Entity Card](command:renown.showCard)",
+            "media": {
+              "image": "docs/diagrams/window-regions.svg",
+              "altText": "The entity card panel beside the editor, showing the tag name, its version, and its meaning."
+            },
+            "completionEvents": [
+              "onCommand:renown.showCard"
+            ]
+          },
+          {
+            "id": "renown.step.audit",
+            "title": "Read the audit status item",
+            "description": "Look at the bottom bar. Renown shows one of three messages there.\n\n`Renown: N% informed` is the normal message. `Renown: no receipts` means Renown has recorded nothing yet. `Renown: audit unavailable` means Renown could not do the count.\n[Show Audit Report](command:renown.showAudit)\n[Refresh Audit Status](command:renown.refreshAudit)",
+            "media": {
+              "image": "docs/diagrams/audit-status-states.svg",
+              "altText": "The three audit status messages and what makes Renown show each one."
+            },
+            "completionEvents": [
+              "onCommand:renown.showAudit"
+            ]
+          },
+          {
+            "id": "renown.step.settings",
+            "title": "Point Renown at a different folder",
+            "description": "Renown uses the folder that VS Code has open. Change `renown.corpusRoot` to use a different folder.\n[Open Renown Settings](command:workbench.action.openSettings?%5B%22renown%22%5D)",
+            "media": {
+              "image": "docs/diagrams/project-folder-layout.svg",
+              "altText": "A project folder with renown-registry.json at the top and a .renown folder beside the text files."
+            },
+            "completionEvents": [
+              "onSettingChanged:renown.corpusRoot"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "build:client": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs",
+    "build:server": "bun build src/server-main.ts --outfile dist/server.js --target node --format cjs --conditions bun",
+    "build": "bun run build:client && bun run build:server",
+    "dev": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs --sourcemap=inline --watch --no-clear-screen",
+    "package": "bun run build && bunx vsce package --no-dependencies --allow-missing-repository --skip-license -o \"${RENOWN_VSIX_OUT:-renown-vscode.vsix}\"",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^10.1.0",
+    "@soverain/renown-lsp": "*",
+    "@soverain/renown-rnd": "*"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.106.0",
+    "@vscode/vsce": "^3.9.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.1"
+  }
+}
