@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="description" content="Shore is a local, contestable reading of an explicitly granted corpus.">
+    <title>Shore — a contestable reading</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the reading</a>
+    <header class="masthead shell">
+      <div>
+        <p class="eyebrow">Local epistemic instrument</p>
+        <h1>Shore</h1>
+      </div>
+      <p class="lede">A small set of claims drawn from only what you chose to expose—each with evidence, a bounded bet, and somewhere to say no.</p>
+      <div class="local-mark" aria-label="Local-only status">
+        <span class="pulse" aria-hidden="true"></span>
+        <span>Loopback only</span>
+        <span id="enforcement-label">Advisory boundary</span>
+      </div>
+    </header>
+
+    <main id="main" class="shell" tabindex="-1">
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="setup" class="setup" aria-labelledby="setup-title">
+        <div class="section-head">
+          <p class="eyebrow">01 · Shoreline</p>
+          <h2 id="setup-title">Choose what Shore may see</h2>
+          <p>A grant freezes named Writ desks at their current commits. Files outside them do not enter the packet, evidence ledger, reading, or model context.</p>
+        </div>
+
+        <div class="setup-grid">
+          <form id="grant-form" class="panel stack">
+            <h3>Grant a Writ desk</h3>
+            <label>
+              Grant name
+              <input name="name" value="My authorized writing" autocomplete="off" required>
+            </label>
+            <label>
+              Writ library folder
+              <input name="root" type="text" placeholder="/absolute/path/to/library" spellcheck="false" required>
+            </label>
+            <label>
+              Desk name
+              <input name="desk" type="text" placeholder="journal" spellcheck="false" required>
+            </label>
+            <label>
+              Additional desks
+              <textarea name="additionalDesks" rows="3" placeholder="/another/writ/library :: correspondence"></textarea>
+              <span class="fineprint">Optional. One <code>absolute library path :: desk name</code> per line.</span>
+            </label>
+            <fieldset class="egress-fields">
+              <legend>Optional model egress</legend>
+              <label>
+                Policy
+                <select id="egress-mode" name="egressMode">
+                  <option value="none">None — local manual hypotheses</option>
+                  <option value="review-required">Review every exact packet before transmission</option>
+                </select>
+              </label>
+              <div id="egress-pinning" class="two-col" hidden>
+                <label>
+                  Provider
+                  <input name="provider" placeholder="configured adapter">
+                </label>
+                <label>
+                  Pinned model
+                  <input name="model" placeholder="provider/model-version">
+                </label>
+              </div>
+            </fieldset>
+            <p class="fineprint">No source file is modified. On macOS this boundary is honestly advisory, not native containment.</p>
+            <button class="button primary" type="submit">Freeze this grant</button>
+          </form>
+
+          <form id="legacy-form" class="panel stack">
+            <h3>Bring the first reading forward</h3>
+            <p>Import the existing self-contained artifact. Its quotations move into a private local evidence ledger; the normalized reading carries only evidence IDs.</p>
+            <label class="file-field">
+              Legacy HTML
+              <input name="legacy" type="file" accept="text/html,.html" required>
+            </label>
+            <button class="button" type="submit">Import legacy reading</button>
+          </form>
+        </div>
+
+        <form id="extract-form" class="strip" hidden>
+          <div>
+            <label for="grant-select">Authorized corpus</label>
+            <select id="grant-select" name="grantId"></select>
+          </div>
+          <div>
+            <label for="domain">Evidence domain</label>
+            <input id="domain" name="domain" value="general" required>
+          </div>
+          <div>
+            <label for="relation">Ledger relation</label>
+            <select id="relation" name="relation">
+              <option value="supports">Supports</option>
+              <option value="contradicts">Contradicts</option>
+              <option value="limits">Limits</option>
+            </select>
+          </div>
+          <button class="button primary" type="submit">Read selected desks</button>
+          <button id="revoke-grant" class="button quiet" type="button">Revoke grant</button>
+          <button id="clear-caches" class="button quiet" type="button">Clear derived caches</button>
+        </form>
+      </section>
+
+      <section id="soundings" class="soundings" aria-labelledby="soundings-title" hidden>
+        <div class="section-head split-head">
+          <div>
+            <p class="eyebrow">02 · Soundings</p>
+            <h2 id="soundings-title">Exact-span evidence</h2>
+            <p>These are observations, not conclusions. Select the spans that justify a candidate claim.</p>
+          </div>
+          <p id="evidence-count" class="large-number" aria-live="polite"></p>
+        </div>
+        <label class="evidence-search">
+          Search only this authorized evidence ledger
+          <input id="evidence-search" type="search" placeholder="Find an exact span by words, domain, date, or relation" autocomplete="off">
+        </label>
+        <div id="evidence-browser" class="evidence-browser"></div>
+
+        <div id="judge-controls" class="judge-controls panel" hidden>
+          <div>
+            <h3>Optional pinned hypothesis judge</h3>
+            <p id="judge-label">This grant permits reviewed model egress. Shore will show the exact packet before invoking the configured command.</p>
+          </div>
+          <label>
+            Reading subject
+            <input id="judge-subject" value="you" required>
+          </label>
+          <button id="preview-judge" class="button" type="button">Review exact model packet</button>
+        </div>
+
+        <form id="claim-form" class="claim-builder panel stack">
+          <h3>Construct a falsifiable hypothesis</h3>
+          <label>
+            Claim
+            <textarea name="text" rows="3" placeholder="You tend to…" required></textarea>
+          </label>
+          <div class="two-col">
+            <label>
+              Domain
+              <input name="domain" value="general" required>
+            </label>
+            <label>
+              Why this follows
+              <input name="rationale" placeholder="The selected spans recur across…" required>
+            </label>
+          </div>
+          <label>
+            Proposition identity
+            <select id="proposition-handle" name="handle">
+              <option value="">Create a new stable proposition</option>
+            </select>
+            <span class="fineprint">Choose an existing version only when this claim means the same thing. Meaning changes must first be recorded as a correction.</span>
+          </label>
+          <details class="competing-fields">
+            <summary>Record a competing hypothesis and discriminating prediction</summary>
+            <div class="two-col">
+              <label>
+                Strongest competing hypothesis
+                <textarea name="competingText" rows="2" placeholder="A plausible alternative explanation"></textarea>
+              </label>
+              <label>
+                What future evidence would discriminate
+                <textarea name="prediction" rows="2" placeholder="If the competing account is right, newly authorized evidence should show…"></textarea>
+              </label>
+            </div>
+          </details>
+          <p id="selection-count" class="fineprint">No evidence selected.</p>
+          <button class="button" type="submit">Add candidate</button>
+        </form>
+
+        <div id="candidate-list" class="candidate-list"></div>
+        <form id="compile-form" class="strip" hidden>
+          <label>
+            Reading subject
+            <input name="subject" value="you" required>
+          </label>
+          <button class="button primary" type="submit">Seal this reading</button>
+        </form>
+      </section>
+
+      <section id="reading" class="reading" aria-labelledby="reading-title" hidden>
+        <div class="reading-head">
+          <div>
+            <p class="eyebrow">03 · Sealed reading</p>
+            <h2 id="reading-title">A reading of <span id="subject-name">you</span></h2>
+            <p id="reading-intro">Every claim was sealed before you answer. Corrections append a successor; they never overwrite the original.</p>
+          </div>
+          <dl class="seal-facts">
+            <div><dt>Claims</dt><dd id="claim-total">0</dd></div>
+            <div><dt>Coverage</dt><dd id="coverage-band">—</dd></div>
+            <div><dt>Seal</dt><dd id="seal-status">—</dd></div>
+          </dl>
+        </div>
+
+        <div class="toolbar" aria-label="Reading controls">
+          <label class="compact-label reading-picker">
+            Reading version
+            <select id="reading-select" aria-describedby="reading-lineage"></select>
+            <span id="reading-lineage" class="fineprint">First recorded reading</span>
+          </label>
+          <div class="segmented" role="group" aria-label="Confidence display">
+            <button id="claims-only" type="button" aria-pressed="true">Claims</button>
+            <button id="show-bets" type="button" aria-pressed="false">Claims + bets</button>
+          </div>
+          <label class="compact-label">
+            Answering as
+            <select id="resolver">
+              <option value="self|self">You</option>
+              <option value="reader-1|trusted-reader">Trusted reader</option>
+            </select>
+          </label>
+          <button id="reshuffle" class="button quiet" type="button">Reshuffle wagers</button>
+          <button id="download-pack" class="button quiet" type="button">Claims-only review pack</button>
+          <button id="download-pack-evidence" class="button quiet" type="button">Pack + chosen excerpts</button>
+          <label class="button quiet import-button">Import response
+            <input id="import-response" class="visually-hidden" type="file" accept="application/json,.json">
+          </label>
+        </div>
+
+        <div id="agreement-board" class="agreement-board" hidden>
+          <div><span>Resolved</span><strong id="resolved-total">0</strong></div>
+          <div><span>Scorable</span><strong id="scorable-total">0</strong></div>
+          <div><span>Agreement with you</span><strong id="agreement-rate">—</strong></div>
+          <p id="calibration-note">Calibration waits for enough binary answers in a compatible segment.</p>
+          <div id="calibration-detail" class="calibration-detail" hidden></div>
+        </div>
+
+        <aside id="disagreement" class="disagreement" hidden aria-labelledby="disagreement-title">
+          <h3 id="disagreement-title">Where resolvers differ or have not both answered</h3>
+          <ul id="disagreement-list"></ul>
+        </aside>
+
+        <div class="claim-section">
+          <div class="section-label">
+            <p class="eyebrow">Calibration anchors</p>
+            <p>The three strongest claims appear first as an immediate trust test. If they are badly wrong, stop.</p>
+          </div>
+          <div id="anchor-list"></div>
+        </div>
+
+        <div class="claim-section">
+          <div class="section-label">
+            <p class="eyebrow">Everything else</p>
+            <p>Order is seeded and carries no confidence signal. “Partly” and “unclear” remain unscored.</p>
+          </div>
+          <div id="wager-list"></div>
+        </div>
+
+        <div class="afterword-grid">
+          <section class="afterword" aria-labelledby="limits-title">
+            <p class="eyebrow">What Shore could not see</p>
+            <h3 id="limits-title">Coverage limits</h3>
+            <ul id="coverage-limits"></ul>
+          </section>
+          <section class="afterword" aria-labelledby="queue-title">
+            <p class="eyebrow">Tide table</p>
+            <h3 id="queue-title">Review queue</h3>
+            <ul id="review-queue"></ul>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="judge-dialog" aria-labelledby="judge-dialog-title">
+      <form method="dialog" class="dialog-head">
+        <div>
+          <p class="eyebrow">Explicit egress review</p>
+          <h2 id="judge-dialog-title">Everything the judge will receive</h2>
+        </div>
+        <button class="button quiet" value="cancel">Close</button>
+      </form>
+      <p>The model command receives this exact frozen request. On macOS, process containment remains advisory. Nothing is sent until you approve the matching digest below.</p>
+      <pre id="judge-packet" tabindex="0"></pre>
+      <div class="dialog-actions">
+        <label class="approval-check">
+          <input id="approve-judge" type="checkbox">
+          I reviewed this exact packet and approve transmitting it to the pinned judge.
+        </label>
+        <button id="run-judge" class="button primary" type="button" disabled>Invoke pinned judge</button>
+      </div>
+    </dialog>
+
+    <footer class="footer shell">
+      <p>Shore can say what it saw, what it inferred, what it bet, and how you corrected it. It cannot turn an observation into memory, policy, or action for you.</p>
+      <p id="data-location" class="fineprint"></p>
+    </footer>
+
+    <template id="claim-template">
+      <article class="claim-card">
+        <div class="claim-index"></div>
+        <div class="claim-body">
+          <p class="claim-text"></p>
+          <p class="claim-rationale"></p>
+          <p class="proposition-lineage fineprint"></p>
+          <div class="competing" hidden>
+            <strong>Competing hypothesis</strong>
+            <p class="competing-text"></p>
+            <p class="prediction"></p>
+          </div>
+          <div class="verdicts" role="group" aria-label="Resolve this claim">
+            <button type="button" data-verdict="true">True</button>
+            <button type="button" data-verdict="partly">Partly</button>
+            <button type="button" data-verdict="false">False</button>
+            <button type="button" data-verdict="unclear">Unclear</button>
+          </div>
+          <div class="response-fields">
+            <label>
+              A more accurate claim
+              <textarea class="correction" rows="2" placeholder="Optional; creates a successor proposition"></textarea>
+            </label>
+            <label>
+              How its meaning changed
+              <select class="edit-kind">
+                <option value="clarify">Clarified</option>
+                <option value="narrow">Narrowed</option>
+                <option value="widen">Widened</option>
+                <option value="split" disabled>Split (needs explicit targets)</option>
+                <option value="merge" disabled>Merged (needs explicit sources)</option>
+              </select>
+            </label>
+            <label>
+              What it missed
+              <textarea class="resolution-note" rows="2" placeholder="Optional context for this resolver"></textarea>
+            </label>
+          </div>
+          <details class="evidence-challenge">
+            <summary>Challenge one cited evidence span</summary>
+            <div class="two-col">
+              <label>
+                Evidence
+                <select class="challenge-evidence"><option value="">No evidence challenge</option></select>
+              </label>
+              <label>
+                Why this span is misleading or invalid
+                <textarea class="challenge-reason" rows="2" placeholder="Required when an evidence span is selected"></textarea>
+              </label>
+            </div>
+          </details>
+          <div class="claim-actions">
+            <button class="evidence-toggle text-button" type="button" aria-expanded="false">Inspect evidence</button>
+            <span class="save-state" role="status" aria-live="polite"></span>
+          </div>
+          <div class="evidence-panel" hidden></div>
+        </div>
+        <aside class="bet" aria-label="Shore's forecast">
+          <strong class="bet-number"></strong>
+          <div class="meter" aria-hidden="true"><span></span></div>
+          <span class="bet-band"></span>
+          <span>Agreement bet, bounded</span>
+        </aside>
+      </article>
+    </template>
+  </body>
+</html>

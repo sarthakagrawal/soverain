@@ -1,0 +1,297 @@
+{
+  "schema": "renown-mcp-transcript/1",
+  "steps": [
+    {
+      "send": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "conformance",
+            "version": "0"
+          }
+        }
+      },
+      "expect": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {
+            "tools": {}
+          },
+          "serverInfo": {
+            "name": "renown-mcp",
+            "version": "0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "send": {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      },
+      "expect": null
+    },
+    {
+      "send": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "ping"
+      },
+      "expect": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {}
+      }
+    },
+    {
+      "send": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/list"
+      },
+      "expect": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "tools": [
+            {
+              "name": "ast",
+              "description": "Parse a renown document and return the frozen renown-ast/1 occurrence-graph envelope verbatim.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "text"
+                    ]
+                  }
+                },
+                "required": [
+                  "root",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "capabilities",
+              "description": "Report supported Renown document grammars and family-projection capabilities.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "check",
+              "description": "Parse and validate renown text against the corpus registry; returns renown-mcp-check/1 diagnostics. Serve-gated: the first session use of an unserved resolvable handle is rejected with renown-mcp-serve/1, which carries the definitions.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "text"
+                    ]
+                  }
+                },
+                "required": [
+                  "root",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "compile",
+              "description": "Compile renown text to its host document; returns renown-mcp-compile/1 with an optional line map. Serve-gated like check.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "text"
+                    ]
+                  },
+                  "map": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "root",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "definition",
+              "description": "Proactively serve a handle's active definition (renown-mcp-definition/1); the polite path before writing.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "handle": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "root",
+                  "handle"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "entities",
+              "description": "List, report, audit, or refresh the corpus's identity cards via the frozen router seam (§0.6). No `scaffold`.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "report",
+                      "audit",
+                      "refresh"
+                    ]
+                  },
+                  "handle": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "root",
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "judge",
+              "description": "Run a drift/binds/same-as judgment via the frozen router seam (§0.6); returns renown-judge/1 verbatim.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "handle": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "edit-drift",
+                      "raw-use-binds",
+                      "same-as"
+                    ]
+                  },
+                  "against": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "recorded",
+                      "claude"
+                    ]
+                  },
+                  "fixtures": {
+                    "type": "string"
+                  },
+                  "write": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "root",
+                  "handle",
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "name": "query",
+              "description": "Query the corpus index in written, scope, or additive family mode.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "root": {
+                    "type": "string"
+                  },
+                  "db": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "written",
+                      "scope",
+                      "family"
+                    ]
+                  },
+                  "selector": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "root",
+                  "mode",
+                  "selector"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
