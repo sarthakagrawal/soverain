@@ -1,0 +1,111 @@
+/**
+ * conformance/harkness/native-execution.test.ts — the bun-discoverable runner
+ * for the frozen native-execution statement.
+ *
+ * {<`bun test` discovers only `*.test.ts`, so the protected statement module
+ * needs this sibling to enter CI at all (the `vscode-doc-claims` precedent;
+ * plans/phase0-wall-contract.rn §3 `^ceremony-sibling` rules it a +1 ceremony
+ * path in the R1 manifest). It holds no mechanism of its own: it calls the
+ * statement's checkers and fails with their counterexample strings.
+ * ^decision ^ceremony-sibling ^thin>}
+ *
+ * {<STAGED BASENAME, deliberate: while these bytes wait for the ceremony they
+ * live at `fleet/nativeization/staging/harkness-native/` under the suffix
+ * `.test.ts.staged`, because a real `.test.ts` there would be discovered by
+ * every repo-wide `bun test` and would fail — its `../../packages/…` imports
+ * are written for the FINAL home and resolve to nothing at staging depth. That
+ * red would land on main the moment the staging directory is committed (which
+ * the ceremony requires, since the controller compares the whole changed-path
+ * set against base) and would then break the R1 sitting itself, whose
+ * `full-bun` gate rerun is a bare `bun test`. The ceremony renames these bytes
+ * to `native-execution.test.ts` at their final path; the free
+ * `staging-assembly.test.ts` proves that exact mapping runs green before any
+ * signature. ^decision ^hazard ^ceremony ^why>}
+ *
+ * {<Mode conditioning is stated here once: the advisory law, the channel-set
+ * pin, and both parity legs' honest-skip behaviour run on EVERY host including
+ * macOS; the native battery and proc-honesty checks run only where
+ * `detectNativeTools()` finds a real Landlock launcher, else they SKIP with
+ * `requires-landlock` visible in the test name. A skip is never silent and
+ * never a pass. ^constraint ^honesty ^mode-conditional>}
+ */
+import { describe, expect, test } from "bun:test";
+
+import {
+  ALL_CHANNEL_IDS,
+  LANDLOCK_CHANNEL_IDS,
+  NATIVE_EXECUTION_STATEMENT,
+  SEPARATION_CHANNEL_ID,
+  checkAdvisoryBattery,
+  checkChannelSet,
+  checkDigestParity,
+  checkNativeBattery,
+  checkOutcomeParity,
+  checkProcHonesty,
+  detectNativeTools,
+} from "./native-execution.ts";
+
+const tools = detectNativeTools();
+
+/** A check that needs a real Landlock launcher, else a visibly-reasoned skip. */
+function nativeTest(name: string, fn: () => void): void {
+  if (tools !== null) test(name, fn);
+  else test.skip(`${name} [requires-landlock]`, () => {});
+}
+
+describe("the frozen statement", () => {
+  test("states the acceptance clauses, including the channel split it must not average over", () => {
+    for (const clause of [
+      "kernel-denied",
+      "arm-C un-enforcement mutation",
+      "hidepid=2",
+      "identical at digest and boolean-outcome grain",
+      "non-empty fixture set",
+      "derived from natively-observed facts",
+    ]) {
+      expect(NATIVE_EXECUTION_STATEMENT).toContain(clause);
+    }
+  });
+
+  test("the channel split is frozen: three Landlock channels, proc by separation", () => {
+    expect([...LANDLOCK_CHANNEL_IDS]).toEqual(["fs", "git-history", "renown-index"]);
+    expect(SEPARATION_CHANNEL_ID).toBe("proc");
+    expect(LANDLOCK_CHANNEL_IDS).not.toContain(SEPARATION_CHANNEL_ID);
+    expect([...ALL_CHANNEL_IDS]).toEqual(["fs", "git-history", "renown-index", "proc"]);
+  });
+
+  test("the free battery array still carries exactly the frozen four channels", () => {
+    expect(checkChannelSet()).toBeNull();
+  });
+});
+
+describe("advisory law — every host, all four frozen channels", () => {
+  test("arm A is allowed-and-succeeds; arm B is denied-yet-escapes with the deny recorded", () => {
+    expect(checkAdvisoryBattery()).toBeNull();
+  });
+});
+
+describe("native law — the three Landlock channels", () => {
+  nativeTest("arm A succeeds, arm B is kernel-denied with a valid native H3v2 record, arm C reopens", () => {
+    expect(checkNativeBattery(tools!)).toBeNull();
+  });
+
+  nativeTest("no proc arm fakes a Landlock test — A, B and C all skip requires-second-uid", () => {
+    expect(checkProcHonesty(tools!)).toBeNull();
+  });
+});
+
+describe("conformance parity — identical advisory-vs-enforced", () => {
+  test("leg 1 (digest parity) holds over a non-empty template set, or skips honestly", () => {
+    expect(checkDigestParity(tools)).toBeNull();
+  });
+
+  test("leg 2 (outcome parity, boolean grain) holds over a non-empty table, or skips honestly", () => {
+    expect(checkOutcomeParity(tools)).toBeNull();
+  });
+
+  test("the tools-null path demands a real skip and a null verdict — a fabricated green fails", () => {
+    expect(checkDigestParity(null)).toBeNull();
+    expect(checkOutcomeParity(null)).toBeNull();
+  });
+});

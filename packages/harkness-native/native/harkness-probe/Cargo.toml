@@ -1,0 +1,34 @@
+# harkness-probe — the live Landlock ABI probe + capability report (W2 of the
+# Phase 0 wall; plans/phase0-wall-contract.rn §4 W2, ADR-0032 build (a), ADR-0033).
+#
+# {<Why a second crate and not harkness-policy/src/abi.rs (the contract's original
+# placement): W1 pinned harkness-policy as pure — `#![forbid(unsafe_code)]`, "nothing
+# here performs IO or issues a syscall" — and the probe IS a syscall. Splitting keeps
+# W1's recorded invariant intact; the pure ABI projection the contract wanted in
+# abi.rs already lives there and is consumed here unchanged. One authority per fact:
+# harkness-policy owns the vocabulary, this crate owns the one question only a
+# running kernel can answer. ^decision ^why>}
+#
+# {<Standalone by construction, same as harkness-policy: the empty [workspace] table
+# pins this crate as its own workspace root, so no future parent Cargo.toml can
+# capture it and no bun/tsc surface is perturbed. ^invariant>}
+#
+# {<Dependencies: harkness-policy by path (the vocabulary authority), and libc ONLY
+# on Linux — the probe syscall's number and errno constants. macOS builds stay
+# dependency-free, mirroring the honest platform split: no Landlock, no syscall,
+# no supply chain. ^decision ^why>}
+
+[package]
+name = "harkness-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Live Landlock ABI probe + capability report for the Soverain wall (W2)"
+
+[dependencies]
+harkness-policy = { path = "../harkness-policy" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[workspace]

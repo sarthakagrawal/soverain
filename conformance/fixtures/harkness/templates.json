@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "harkness/templates@1",
+  "templates": {
+    "read-src": {
+      "atoms": [
+        {
+          "noun": "read-src",
+          "guidance": "Read and list sources under src/ and nothing else.",
+          "operations": ["fs.read", "fs.list"],
+          "resources": { "op": "prefix", "field": "resource", "value": "src/" }
+        }
+      ],
+      "andNeutral": false,
+      "expect": { "representable": true, "violationKinds": [] }
+    },
+    "builder": {
+      "atoms": [
+        {
+          "noun": "builder-read",
+          "guidance": "Read and list the whole workspace.",
+          "operations": ["fs.read", "fs.list"],
+          "resources": { "op": "glob", "field": "resource", "pattern": "**" }
+        },
+        {
+          "noun": "builder-write",
+          "guidance": "Write and create only under src/.",
+          "operations": ["fs.write", "fs.create"],
+          "resources": { "op": "glob", "field": "resource", "pattern": "src/**" }
+        }
+      ],
+      "andNeutral": false,
+      "expect": { "representable": true, "violationKinds": [] }
+    },
+    "ext-write": {
+      "atoms": [
+        {
+          "noun": "ext-write",
+          "guidance": "Write TypeScript files anywhere under src/.",
+          "operations": ["fs.write"],
+          "resources": { "op": "glob", "field": "resource", "pattern": "src/**/*.ts" }
+        }
+      ],
+      "andNeutral": false,
+      "expect": { "representable": false, "violationKinds": ["unsupported-extension-write"] }
+    },
+    "pattern-write": {
+      "atoms": [
+        {
+          "noun": "pattern-write",
+          "guidance": "Write fixture files in test directories.",
+          "operations": ["fs.write"],
+          "resources": { "op": "glob", "field": "resource", "pattern": "src/*-test/fixture?.txt" }
+        }
+      ],
+      "andNeutral": false,
+      "expect": { "representable": false, "violationKinds": ["unsupported-pattern-write"] }
+    },
+    "not-write": {
+      "atoms": [
+        {
+          "noun": "not-write",
+          "guidance": "Write everywhere except docs/.",
+          "operations": ["fs.write"],
+          "resources": { "op": "not", "rule": { "op": "prefix", "field": "resource", "value": "docs/" } }
+        }
+      ],
+      "andNeutral": false,
+      "expect": { "representable": false, "violationKinds": ["unsupported-resource-predicate-write"] }
+    },
+    "neutral-composed": {
+      "atoms": [
+        {
+          "noun": "reader",
+          "guidance": "Read sources under src/.",
+          "operations": ["fs.read"],
+          "resources": { "op": "prefix", "field": "resource", "value": "src/" }
+        }
+      ],
+      "andNeutral": true,
+      "expect": { "representable": true, "violationKinds": [], "groundError": "HK003" }
+    }
+  }
+}

@@ -1,0 +1,246 @@
+# PLAN — launching the fleet for real: the identity fix, the credential anchor, and wave 1
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-08-29 (Opus orchestrator under ADR-0044 model policy v7)
+revised: 2026-08-29 v2, after the Fable design review — which found the v1
+  credential seam MECHANICALLY UNBUILDABLE and four dropped governing-plan
+  requirements; every finding is taken below, and one of its proposed
+  mitigations is corrected rather than adopted (§2.3)
+governs: closing the gap between "the wall is proven" and "caged agents are
+  doing product work" — Track B wave 1 and the first width-2 launch of Track F
+  in plans/PLAN_fleet-under-the-wall_20260828.rn
+driver: Sarthak, 2026-08-29 — "make a plan to fix this and launch the fleet for
+  real"
+depends-on: fleet/spawn/preflight-contract.rn (landed 05e8745); the landed wall
+  (48/0 native on the box); ADR-0023 credentials rule; ADR-0033 (sol engineers
+  Linux-native Rust, Fable reviews); ADR-0043/0044
+^plan ^fleet-launch>}
+
+## 0 — What is actually blocking, measured rather than assumed
+
+{<Nothing below is a guess. Each was produced on soverain-hetzner and its exact
+failure recorded. The wall is not among them: it is proven, and it is not what
+stops anything. ^evidence ^framing>}
+
+{<**B-IDENTITY.** DECISIONS.rn:142 (2026-08-20) ruled that the contract's `sol`
+service user RESOLVES TO the pre-existing `soverain-agent` (uid 982). The
+wall's box-runbook session nonetheless created a fresh `sol` (uid 979) owning
+`/srv/wall`. Measured: a preflight as `soverain-agent` PASSES; the same
+preflight as `sol` classifies `auth-missing`. ^blocker ^drift>}
+
+{<**B-CREDENTIAL.** The launcher's `ENV_ALLOWLIST` (launch.rs:19) admits eight
+names and `CODEX_HOME` is not among them, while the bounded cache is a
+CODEX_HOME-shaped directory at `/var/lib/soverain-build/codex-home/`. Measured
+directly: with `HOME` set and `CODEX_HOME` stripped — exactly what the launcher
+hands a child — codex fails `Missing bearer`, the same shape the preflight
+names `auth-missing`. ^blocker ^env-allowlist>}
+
+{<**B-ANCHOR — the keystone, and it is not a scope-template problem.** The
+credential cannot be granted by any scope template, because three independent
+mechanisms refuse it: harkd's universe walk enumerates only inside the
+authenticated workspace and skips dot-prefixed names, so an outside path never
+enters a plan; `validate_relative_path` (spec.rs:128-142) rejects any rule path
+that is absolute or carries a dot-prefixed segment; and `open_anchor`
+(launch.rs:109) refuses any anchor resolving outside the workspace root or
+through a symlink. This is not an oversight to route around — it is the
+confinement property the whole 48/0 proof rests on, and the battery's
+`renown-index` channel exists precisely to prove that an out-of-workspace file
+open is DENIED. A v1 of this plan proposed a scope grant; it was unbuildable,
+and the review caught it before a single hour was spent on it.
+^blocker ^keystone ^confinement>}
+
+{<**B-VENUE.** `/srv/wall/repo` is mode 2750 `sol:sol`; `soverain-agent` cannot
+traverse it. Measured as a module-resolution failure before any model call.
+^blocker ^venue>}
+
+{<**B-CWD.** A launch inheriting an unreadable working directory dies
+`EACCES ... posix_spawn` before the binary runs, and the symptom points at the
+wrong layer entirely. Measured under bun; node in the same position succeeds.
+^blocker ^cwd>}
+
+## 1 — The identity fix
+
+{<The executor identity is `soverain-agent`, per the standing 2026-08-20
+ruling; this plan makes the box match the record rather than re-deciding it.
+The venue is built FRESH at `/srv/fleet` owned by that identity (done), and
+`/srv/wall` is left untouched because it holds the wall's evidence.
+^decision ^identity>}
+
+{<Correction taken from the review: `sol` is NOT retained as a second principal
+for the proc proof, because the receipt witnessed `sol` as the CAGED principal
+against root/pid1 — the role now moving to `soverain-agent`. Keeping it would
+be keeping evidence it does not support. Instead the proc channel is
+RE-WITNESSED under `soverain-agent` (the same uid+hidepid property, trivially
+re-run), and `sol` is retired from the launch path with no evidentiary claim
+made for it. ^decision ^correction ^evidence>}
+
+## 2 — The credential seam, redesigned
+
+### 2.1 The anchor
+
+{<The credential reaches the caged child through a LAUNCHER-LEVEL ANCHOR, not
+a scope rule: a compiled-in constant naming exactly
+`/var/lib/soverain-build/codex-home`, granted read plus the writes codex
+actually performs (it maintains sqlite logs there on every run — measured), and
+injected into the ruleset by the launcher itself before `restrict_self`. It is
+unforgeable by any scope template, invisible to harkd's plan, and auditable as
+one designated hole. This mirrors the existing C launcher's compiled-in
+`CANDIDATE_PREFIX`/`JOB_PREFIX` discipline rather than inventing a pattern.
+^decision ^anchor ^precedent>}
+
+{<The anchor punches through the exact invariant the wall's 48/0 proof rests
+on, so it does not land without its own escape-battery arm: a channel proving
+the anchor grants ONLY the cache — that a sibling path under
+`/var/lib/soverain-build`, and any other absolute path, remain kernel-denied
+with the deny recorded — plus an arm-C mutation showing the channel is not
+vacuous. An anchor without that arm is a hole nobody is measuring.
+^constraint ^non-vacuity ^battery-arm>}
+
+{<Both Rust changes — the `ENV_ALLOWLIST` addition and the anchor — are
+engineered by sol on the box and reviewed by Fable here, per ADR-0033. They are
+not authored locally, and the anchor is materially larger and more delicate
+than the allowlist line. ^constraint ^adr-0033>}
+
+### 2.2 The twin
+
+{<Taken from the review: the Rust `ENV_ALLOWLIST` has an advisory TS twin
+(`spawn.ts:71`), launch.rs:287 asserts the native child env is reconstructed
+from "exactly" those eight names, and a frozen test pins both membership and
+`length === 8`. So the allowlist change is NOT box-only: it carries a local TS
+leg and a test amendment, or a deliberately recorded twin-divergence with the
+launch.rs comment corrected. Silently changing one side falsifies a stated
+invariant. ^constraint ^twin ^correction>}
+
+### 2.3 The exfiltration risk, and a correction to the review's mitigation
+
+{<The real risk is sharper than "the agent can read its own credential":
+`auth.json` holds an OAuth REFRESH token, and v1 keeps open network egress, so
+a caged or careless agent could exfiltrate a credential that then impersonates
+the account OFF the box, indefinitely, surviving the process it escaped from.
+Write access compounds it — a corrupted cache denies every agent sharing it.
+This is stated on the wall card, not implied away. ^risk ^exfiltration>}
+
+{<The review proposed closing this with Landlock network scoping, which is
+available at the box's ABI 4 (`handled_net` returns both TCP rights at L4).
+That mitigation is NOT adopted, because Landlock's network scoping is
+PORT-based: it can forbid connecting anywhere except port 443, which an
+exfiltration host also listens on. It would produce a security claim the
+mechanism cannot support — the precise dishonesty this program's honest-labels
+rule exists to prevent. The mechanism that does close it is a host-level
+nftables egress allowlist by destination, which is box configuration rather
+than Landlock. v1 ships with egress open and the risk named; the nftables
+allowlist is the named next step, not a vague later wave. ^correction
+^honesty ^mechanism>}
+
+## 3 — The seam the wall can enforce for free
+
+{<Because the products live INSIDE the stack repo (`products/darksight`,
+`products/shore` — both already on the box via `/srv/soverain2`), the governing
+plan's demand-queue seam stops being a policy an agent could forget and becomes
+a kernel-enforced fact: a product owner's scope grants write to
+`products/<name>/**` and nothing else, so it is physically incapable of writing
+`packages/**`, and filing a typed `fleet/capability-demand@1` record is its only
+route to the stack. Policy becomes mechanism, which is what the wall was built
+for. ^decision ^seam ^kernel-enforced>}
+
+## 4 — The driver, wave 1
+
+{<Order of operations, load-bearing: preflight (landed) → compile the scope
+template to canonical bytes → `harkd ground --canonical --workspace
+--emit-spec` → `systemd-run --scope -p MemoryMax=<cap>` → `launcher --spec
+--workspace --policy-digest --revision --user soverain-agent -- codex exec ...`.
+A failed preflight refuses the launch before a scope is compiled. ^decision
+^pipeline>}
+
+{<The root→drop path this depends on has NEVER been exercised: the landed 48/0
+battery ran the launcher AS the service user (euid≠0, the uid-match branch),
+and DECISIONS.rn:204 records that as root the suite fails 7/10 with "root
+launch requires --user", the drop path deferred to box-arrival. So the first
+launch must specifically exercise and RECEIPT `drop_root`, or adopt the
+`setpriv`-then-exec pattern the bootstrap broker already proves. It is not
+inferred from the as-sol evidence. ^constraint ^unexercised ^receipt>}
+
+{<Laws restated because they are cheap to drop: a per-agent memory cap
+(default about 1.5G, owned by the driver's own config, never
+/etc/soverain-build); a GLOBAL heavy-command semaphore — mechanism CHOSEN here
+rather than deferred: an `flock` wrapper shimming bun and cargo on the venue
+PATH, because it bounds the actual heavy commands rather than throttling every
+process as CPUQuota would, and because its queue-wait is directly observable
+per run; per-product writable venues and nothing else writable; the goodwill
+ledger, other products, and the stack tree outside every agent scope; an
+EXPLICIT working directory the executor can read. ^constraint ^laws
+^semaphore>}
+
+{<Every assembled prompt — the sol/terra job preamble and the owner templates —
+carries the Track P lines: the ADR-0030 authoring rule, the pointer to
+`agent-instructions-for-renown.rn`, and the exact retrieval commands. This is
+not decoration: the governing plan's Track P exists because nineteen files were
+written with zero renown when the prompts omitted the rule, and assembling new
+prompts without it reproduces a documented failure. ^constraint ^track-p>}
+
+## 5 — The ledger minimum
+
+{<Rows: agent definition digest, scope digest, venue, PRODUCT, OWNER TIER,
+start/end, exit, preflight verdict, memory peak, semaphore queue-wait, files
+touched from the venue diff, and the outcome join — gate verdict, attempts,
+merged yes/no, merge commit. Product and owner-tier are not optional richness:
+without them two of the governing plan's five required views are foreclosed and
+its pre-registered owner-tier experiment cannot be scored. ^decision
+^ledger-minimum ^corrected>}
+
+{<The row shape is designed for migration into writ's run-writings
+(`writ-git-native-redesign.rn` §9), named here as a constraint so this does not
+become a second competing system — the governing plan makes that law.
+^constraint ^migration>}
+
+{<It sits OUTSIDE every agent scope: agents never read their own scores.
+^constraint ^hygiene>}
+
+## 6 — Launch: width 2, concurrent
+
+{<Darksight and shore, both present on the box, owned by sol-max agents calling
+terra engineers. Owner prompts carry the demand-queue ritual (a stack gap
+becomes a typed demand, never a local shim), the L5/L6 question bar with the
+viewer as the only question surface, the renown authoring rule, and the
+honest-labels rule. ^decision ^width>}
+
+## 7 — Acceptance, strengthened
+
+{<Taken from the review: one sequential task would prove the first caged
+product agent, which is a real milestone but is NOT a fleet — it exercises
+neither width nor concurrency, so the memory cap, the semaphore, and queue-wait
+never fire and the 10-15-agent capacity claim would rest on zero production
+evidence. Acceptance therefore requires ALL of: a caged `soverain-agent` child
+reaching its model through the launcher with the credential granted by the
+anchor and nothing else outside its venue readable; the anchor's battery arm
+green and non-vacuous; the proc channel re-witnessed under the new identity;
+`drop_root` exercised and receipted; BOTH width-2 products doing real bounded
+work, with at least one instance of two or more agents concurrent so the cap,
+the semaphore and queue-wait produce real ledger rows; every task landing
+through the same Fable gate as any other work; and the honesty line intact —
+until harkness-run routes through the launcher, stack-side spawns remain
+advisory and Tide stays shadow. ^acceptance ^corrected>}
+
+## 8 — Sequencing
+
+```
+S1  identity + venue                  DONE (box)
+S2  ENV_ALLOWLIST: sol Rust + local TS twin leg + test  (ADR-0033 review)
+S3  credential anchor: sol Rust + its battery arm       (ADR-0033 review)
+S4  scope templates (product-write seam) + driver wave 1 (local, red-first)
+S5  ledger minimum                                       (local, red-first)
+S6  first caged launch + proc re-witness + drop_root receipt
+S7  width 2, concurrent -> acceptance
+```
+
+## 9 — What could go wrong, named in advance
+
+{<The likeliest failure is declaring victory on a launch nobody reviewed; §7 is
+written to make that unclaimable. The second is scope creep into wave 2 (the
+harkness-run native bridge), which this plan does not touch — verified: the
+advisory constants in spawn.ts and broker.ts are untouched by S1-S7, so the
+shadow-Tide honesty line survives. The third, newly visible: the anchor is a
+deliberate hole in the confinement proof, and the day it lands without its
+battery arm is the day the wall's 48/0 stops meaning what it says.
+^risk ^honesty>}

@@ -1,0 +1,229 @@
+# PLAN — SVRN, the development-process extension: one-shot sol build, Fable-reviewed (v2, as directed)
+
+{<record: plan
+schema: soverain/plan@1
+id: svrn-extension-20260821
+version: 2 — revised 2026-08-21 on Sarthak's feedback (ADR-0042); v1's evaluation (§1) is unchanged, everything after it is rewritten
+authored: 2026-08-21 (Fable, design + review seat per ADR-0038)
+governs: the evaluation, contract, red-first test plan, work breakdown, review contract and runbook for `products/svrn-vscode/` and the action-rag highlight in `products/renown-vscode/`
+source-objective: ~/svrn-sarthak/svrn-extension-proposal.rn §"User objective" plus the 2026-08-21 directives quoted in ADR-0042
+design-of-record: adr/0041-svrn-extension-design.rn as amended by adr/0042-svrn-as-directed-projection-action-rags-config.rn
+executor: sol (gpt-5.6-sol, effort max requested) on soverain-hetzner via the ADR-0033 seam; prompt at plans/sol-jobs/svrn-extension-prompt.rn
+reviewer: a Fable 5 gate (ADR-0038), §6 of this plan
+questions: none open — s1–s4 answered 2026-08-21, s5 is the physical-acts record
+^plan ^svrn>}
+
+Who reads what: the orchestrator runs §7; sol reads the prompt and §2–§5; the Fable gate runs §6 and sends back in the §6.3 form. §1 is the evaluation Sarthak asked for; §8 carries the assumptions that remain and the debts.
+
+---
+
+## 1 — Evaluation of the proposal (v1 text, unchanged)
+
+The objective paragraph is Sarthak's and is adopted whole. Everything beneath it was written by an agent, rated by that agent, and is evaluated idea by idea here. Verdicts: **adopt**, **adopt-with-change**, **reject**.
+
+**Idea 1 — two extensions, one boundary: adopt.** It restates the objective. The boundary is sharpened in ADR-0041 §3: SVRN never touches Git, never writes code; Renown keeps language services and the deterministic save commit that records SVRN's document edits. (ADR-0042 §3 carves out one bounded registry write.)
+
+**Idea 2 — a decision is a renown document: adopt-with-change.** Right instinct, wrong schema. {<The program already has a decision record that has carried O1–O8 and w1–w9 through the viewer; inventing `^decision-request`/`^option-yes`/`^ruling` beside it would give Sarthak two formats for one act. SVRN reads `soverain/design-question@1` from two homes — project `design-questions/` directories and inline sequences in his workspace — and renders the three-way choice over its `recommendation`. ^decision ^rationale>} The proposal's own D1–D5 break its format: D1 and D3 are choose-among-three questions with no proposition to say yes to.
+
+**Idea 3 — the sidebar is the decision queue: adopt-with-change.** Native tree view in a `svrn` container of the Secondary Side Bar, three inline actions, click-to-span. Not "newest-first" (mtime is not deterministic across machines and not testable); the order is status, kind, path, offset.
+
+**Idea 4 — scope-tagged propagation: reject, replace.** Three defects. {<It reuses "scope", which Harkness owns. Its default target — one `~/.claude/CLAUDE.md` for every agent — is the "every agent is the same thing" framing Sarthak mocks in `fascism-agents-md.rn`. And it inverts his objective: "no tag means no propagation" asks him to tag, where he asked for *automatic* propagation of principles, instructions, agent definitions and philosophy — categories he already names with rags. ^evidence ^reversal>} Replacement: rules keyed on the rags he already writes, explicit `^to(<target>)` addressing, `^no-propagate`, a declared manifest — confirmed by his s2 answer, now living in the config file. Nothing under `~/dev` is ever discovered.
+
+**Idea 5 — compile on save through `renown.saveCommits.validators`: reject the trigger, adopt the region.** {<A validator receives a snapshot path and exists to accept or refuse a save; a side-effecting validator is a misuse of a seam built for the opposite purpose. SVRN is an extension; the save listener is one line and fully testable through the port. ^decision ^rationale>} His feedback narrows the trigger further: propagation runs when he asks at save.
+
+**Idea 6 — one machine for philosophy and for Renown's own evolution: adopt.** Improvements to the language, the extension and his agent infrastructure are sequences addressed `^to(soverain2)`, propagated as inbox files; his s4 answer makes each a work item the orchestrator implements.
+
+**Idea 7 — source lives in soverain2: adopt (forced by governance).** The box only snapshots soverain2, AGENTS.md's writable boundary is soverain2, and the ADR-0033 seam publishes soverain2 branches. The proposal misses that `products/*/package.json` is protected; the birth needs one staged byte and a ceremony.
+
+**The rating scheme and D1/D2.** {<The document does not validate under the registry it proposes to extend: `salience` is declared ordinal, integers-only, 0–100; 29 fractional `^salience[…]` modifiers each raise RN006 through `checkDeclarations`, and the Renown save-commit validator refuses such a snapshot. No other document in the corpus writes a numeric salience. ^evidence ^defect>} Disposition after his directive: continuous [0,1] assessment is a first-class default SVRN maintains in the registry (§3.8); the desk paste remains for the days before the build lands. D2 is settled by ADR-0041 §1: alternatives live in `options:`.
+
+**What the proposal missed entirely.** The README already defines the folder's identity — "scopes, versions, rags, narratives: s-v-r-n" and `sva`, "your personal settings folder". His answer: SVRN-Sarthak is the sva folder; the stack's eventual name is SVRN3; every user's workspace is SVRN-<username>.
+
+---
+
+## 2 — What SVRN v1 is (as directed)
+
+{<SVRN v1 is two tree views, one status item, ten commands, one VS Code setting, a workspace config file, a CLI, and a headless core: it finds every open decision record in his workspace and his registered projects and lets him rule yes / no / alternative in place; it compiles the sequences his action rags select — from the `.rn` files and the `.rnd` projections he works in — into what each declared target consumes, vanilla Markdown where the content is settled and renown where it is debatable, when he asks at save; it keeps the workspace registry on continuous [0,1] assessment; and the Renown extension paints his action rags purple so he can see what will act. ^definition ^scope>}
+
+Non-goals for v1, each recorded so a reviewer can tell a gap from a cut: rendering the rating rags as scores in the views; approval-desk acts inside VS Code (v1.1); relevance ranking (memore's); remote targets (the box); registry federation; any Git operation; any webview; creating `.rnd` manifests (SVRN reads the projections he authors; it does not author them); renaming packages to SVRN3.
+
+Vocabulary: **workspace** = the `SVRN-<username>` folder holding `renown-registry.json` and `svrn/config.rn` (his sva folder); **project** = an absolute root listed in `decisions.projects` whose `design-questions/*.rn` join the queue; **source** = an `.rn` file or an `.rnd` projection under the workspace; **action rag** = a rag declared to have effects (`renown/effects@1`); **target** = a declared destination with a `form`; **settled / debatable** = the two classes a selected sequence compiles as; **region** = the generated span between the two markers; **brief** = the renown sibling file a `md+rn` target writes; **ruling** = the two-line rewrite of a record.
+
+---
+
+## 3 — Contract
+
+Every item is a pin: §4 asserts it, §6 re-derives it.
+
+### 3.1 The config file — `svrn/config.rn` (`svrn/config@1`)
+
+One `svrn-config` record of `key: value` lines, one `effects` record, then any number of `propagation-target` and `propagation-rule` records. `svrn config init` and the command `SVRN: Initialize Config` write `DEFAULT_CONFIG` only when the file is absent. Every key below has the prior behaviour as one of its values — that is the rollback.
+
+```
+{<record: svrn-config
+schema: svrn/config@1
+naming.stack: SVRN3
+naming.workspace: SVRN-sarthak
+decider: Sarthak
+decisions.format: three-way
+decisions.projects: ~/dev/soverain2
+propagation.mode: projection
+propagation.onSave: ask
+propagation.settledWhen: unrated-or-one
+compile.settledForm: md
+compile.debatableForm: rn
+compile.briefExtension: .rn
+registry.continuousAssessment: on
+rulings.asEngagements: on
+inbox.afterYes: implement
+^svrn-config>}
+
+{<record: effects
+schema: renown/effects@1
+adapter: svrn3
+rags: to | no-propagate | instruction | agent-definition | design-question | product-philosophy | design-philosophy | philosophy | principle
+^effects>}
+
+{<record: propagation-target
+schema: svrn/propagation-target@1
+id: claude-global
+kind: markdown-region
+form: md+rn
+path: ~/.claude/CLAUDE.md
+^propagation-target>}
+```
+
+Value sets, closed: `decisions.format` ∈ {three-way, free}; `propagation.mode` ∈ {projection, verbatim}; `propagation.onSave` ∈ {ask, always, never}; `propagation.settledWhen` ∈ {unrated-or-one, explicit-one, action-rag}; `compile.settledForm` ∈ {md}; `compile.debatableForm` ∈ {rn}; `compile.briefExtension` ∈ {.rn, .rnd}; `registry.continuousAssessment`, `rulings.asEngagements` ∈ {on, off}; `inbox.afterYes` ∈ {implement, triage, none}; target `kind` ∈ {markdown-region, agent-definition, proposal-inbox}; target `form` ∈ {md, mixed, md+rn, rn}. Defaults: the four targets of ADR-0041 with forms `md+rn`, `md+rn`, `mixed`, `rn`; the rule `philosophy-everywhere: when product-philosophy | design-philosophy | philosophy | principle → claude-global, codex-global`. Diagnostics, closed: `unknown-key`, `bad-value`, `unknown-kind`, `unknown-form`, `duplicate-id`, `unknown-target`, `relative-path`, `missing-sub-address`, `rule-rag-not-action` (a rule names a rag absent from the effects record), `missing-effects`, `empty-config`. `~` expands to the injected home; nothing in core reads `process.env`.
+
+### 3.2 Decision records and rulings
+
+Unchanged from ADR-0041 §1 and plan v1 §3.1–3.2: `soverain/design-question@1` read from `**/*.rn` under the workspace (and from `.rnd` projections) plus `design-questions/*.rn` under each project; deterministic queue order; `applyRuling` rewrites exactly two lines; refusal classes `not-open`, `no-recommendation`, `empty-alternative`, `stale`, `untrusted`. Under `decisions.format: free` the view offers one action, Answer…, which writes `answer: (<decider>, <date>) <words>` and `status: answered`, and `no-recommendation` never fires. `rulings.asEngagements: on` adds nothing to the bytes — the verdict token is the engagement record the GitLedger will read; `off` merely records that they are not to be read as such (a line in the region header of the inbox brief).
+
+### 3.3 Sources
+
+The scan walks the workspace for `**/*.rn` and `**/*.rnd` (excluding `.git`, `.renown`, `.bshown`, `node_modules`, legacy `.rnd/` directories). An `.rn` is parsed with `parseDocument` + `markdownProfile`. An `.rnd` is opened with `openRnd` and projected with `project`; the projection text is parsed as one document whose id is the `.rnd` path, and every selected sequence keeps its `ProjectionMemberSpan` (sequenceId, currentPath) for provenance `(svrn: <doc>.rnd#<sequenceId> ← <head path>)`. Heads under `<name>.rnd.parts/` whose manifest was projected are skipped; an unreadable manifest is a diagnostic (`rnd-unreadable`), never a throw. Scan over 2,000 files stays under one second (a timing test with a generous bound).
+
+### 3.4 Selection and classification
+
+Selection is ADR-0041 §2 unchanged: written rags (never inherited) matched by rules, `^to(<target>)` and `^to(claude-agents(<name>))` routing, `^no-propagate` excluding, outer-wins dedupe, order (path, startByte), modifiers ignored for matching.
+
+Classification reads the assessment dimensions — every registry dimension on the probability scale with unit encoding (after §3.8: confidence, salience, probability, enjoyment, excitement). A sequence is **debatable** iff `settledWhen` says so: `unrated-or-one` — any written assessment rag with canonical value < 1; `explicit-one` — unless both `confidence` and `salience` are written as exactly 1; `action-rag` — unless tagged `^instruction`. `^instruction` forces settled in every mode; `^instruction` beside a rating < 1 raises `instruction-with-uncertainty` and the sequence stays debatable. Values compare as canonical decimals (`compareDecimal`), never as floats.
+
+### 3.5 Compilation and forms
+
+Settled sequence → `stripDocument` over exactly the sequence's bytes (vanilla; the strip is renown-core's own, byte-identical to `renown strip`). Debatable sequence → the sequence's source bytes verbatim. Each compiled item is followed by its provenance line; a debatable item's provenance line also names its ratings (`confidence 0.6, salience 0.9`).
+
+Target `form`: `md` — only settled items enter; a debatable item is refused with `debatable-in-md-target` and listed in the plan and receipt. `mixed` — both, inside one region, the header stating `<n> settled, <m> debatable`. `md+rn` — the region takes settled items only; debatable items go to the sibling brief `<file-without-extension>.svrn<briefExtension>` (renown, with a `svrn: brief for <target>` first line), and the region's last line reads `Debatable guidance (assessment below 1): <brief path>`; an empty brief is deleted if it exists. `rn` — every item verbatim renown; for `proposal-inbox` each item is its own file (ADR-0041 §2). `propagation.mode: verbatim` restores ADR-0041's rendering for every target: verbatim renown, no classification, no briefs.
+
+### 3.6 The region law, targets, path safety, plan and receipt
+
+Unchanged from plan v1 §3.6–3.8 (markers, append-after-one-blank-line, refusal classes `malformed-region`, unchanged-no-write, atomic write; `markdown-region` / `agent-definition` / `proposal-inbox` semantics; `outside-declared-roots`, `symlink-escape`, `dangling-symlink`; `planPropagation` / `applyPlan` sharing one renderer). The plan gains per-target `settled`, `debatable`, `refused` counts and `brief` path.
+
+### 3.7 Action rags and the highlight (Renown extension)
+
+`renown/effects@1` records declare action rags; the registry's `adapters.svrn3.manifest` names the file that holds them. In `products/renown-vscode`: `src/action-rags-model.ts` (pure) — `effectsFromAdapters(corpusRoot, environment, readFile) → { rags: Set<string>, diagnostics }` reading every adapter manifest that is renown text and collecting `effects` records; `actionRagRanges(text, documentPath, rags) → [{startByte, endByte, name}]` over `parseDocument` + `occurrenceLexeme` for every occurrence whose name is in the set, including meta-rag positions. `src/action-rags.ts` (host) — one `createTextEditorDecorationType` with `light: { color: "#6924A8", fontWeight: "600" }` and `dark: { color: "#D7B7FF", fontWeight: "600" }`, applied on editor open, document change and registry reload, for the same document selector Renown already serves; disposed on deactivate. No manifest change; mirror entries in `fleet/darksight/source-ownership.json`; one sentence in the Renown user guide §4 without a claim marker (the claim checker is protected conformance).
+
+### 3.8 The registry upgrade
+
+`upgradeRegistry(registryText, corpusScan, options) → { text, changed, diagnostics }`, pure; applied by `svrn registry upgrade` and on activation when `registry.continuousAssessment: on`. Ensures: dimensions `confidence`, `salience`, `probability`, `enjoyment`, `excitement` each `{ scale: "probability", encoding: "unit", integersOnly: false, domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true }, pool: "none" }`; tags of the same names `{ dimension, modifierKinds: ["scalar"] }`; `adapters.svrn3 = { manifest: "svrn/config.rn" }`. Laws: additive and widening only — never removes or narrows any dimension, tag, entity, proposition, adapter or pool policy; an existing dimension of another scale is retyped only when the corpus scan finds no modifier on its tags outside [0,1] (else `registry-retype-blocked` with spans, and that dimension is left as is); output preserves the document's existing key order and appends new keys in the order above; `JSON.stringify(…, null, 2)` with a trailing newline; atomic write; idempotent; `off` → never called. The desk's paste (`svrn-registry-dimensions`) is this function's output for his registry, for the days before the build lands.
+
+### 3.9 The trigger
+
+`propagation.onSave: ask` — on a manual save of an `.rn` or `.rnd` under the workspace whose parsed document carries at least one action-rag occurrence, SVRN shows `SVRN: <n> action rags in <file>. Propagate now?` with `Propagate` and `Not now`; `always` propagates without asking; `never` does nothing on save. `SVRN: Save and Propagate` saves the active document and propagates regardless. A save that carries no action rag never prompts.
+
+### 3.10 CLI — `svrn`
+
+```
+svrn decisions  --workspace <dir> [--json]
+svrn decide <id> (yes|no|alternative|answer) [--words <text>] --workspace <dir> [--date YYYY-MM-DD]
+svrn propagate  --workspace <dir> --home <dir> [--dry-run] [--json]
+svrn compile    --workspace <dir> --target <id> [--out <dir>] [--json]     (writes nothing into targets; renders one target's compiled output)
+svrn config (init|check) --workspace <dir>
+svrn registry upgrade --workspace <dir> [--dry-run] [--json]
+svrn check      --workspace <dir> --home <dir> [--json]
+```
+
+Exit codes pinned: 0 ok; 1 diagnostics; 2 refusal; 64 usage. `--json` sorted keys, no timestamps. No network, no Git.
+
+### 3.11 The extension surface (the staged manifest, byte-exact in the prompt)
+
+Identity as plan v1 §3.10 (publisher `soverain`, name `svrn-vscode`, displayName `SVRN`, version `0.1.0`, `extensionDependencies ["soverain.renown-vscode"]`, activation on `workspaceContains:**/renown-registry.json`, untrusted `limited`). Views: container `svrn`, `svrn.decisions` "Decisions", `svrn.propagation` "Propagation". Commands, exactly ten: `svrn.decide.yes`, `svrn.decide.no`, `svrn.decide.alternative`, `svrn.openDecision`, `svrn.propagateNow`, `svrn.saveAndPropagate`, `svrn.showPropagationPlan`, `svrn.initializeConfig`, `svrn.upgradeRegistry`, `svrn.refresh`; inline menus as v1 (`viewItem` grammar `<kind>-<status>-<recommended|unrecommended>`; under `decisions.format: free` the yes/no buttons hide and alternative reads "Answer"). Settings, exactly one: `svrn.workspace` (string, "" → the first workspace folder holding `svrn/config.rn`, else the first whose basename starts `SVRN-`, else the first holding `renown-registry.json`). Status bar `SVRN: <n> open · <in sync | m pending | k refused>`. `activate(context, host = realHost())` returns `{ queue(), propagate(dryRun), config() }`.
+
+### 3.12 The port
+
+As plan v1 §3.11, plus `workspace.saveAll`/`document.save` for Save and Propagate and `window.showInformationMessage` with items for the ask prompt. Nothing under `src/core/**` or the view modules imports `vscode`, `node:child_process`, or reads `process.env`; no `mock.module` in this product.
+
+---
+
+## 4 — Test plan (red first; the red is evidence)
+
+The law of the suite is plan v1 §4 unchanged: discriminating assertions, refusal classes pinned, no count gates, names reported, mutations before green. Fixtures as v1 plus: `workspace/svrn/config.rn` (the default), `workspace/renown-registry.json` in Sarthak's pre-upgrade shape (salience ordinal 0–100), `workspace/rated.rn` (sequences with `^confidence[0.6]`, `^salience[1]`, `^instruction`, and an `^instruction ^confidence[0.4]` contradiction), an `.rnd` built in-test with `createRnd` inside a `mkdtemp` git repo, and `home/` as before.
+
+Suites (minimum tests; names are pins):
+
+1–8. As v1 (`records`, `scan`, `ruling`, `manifest`→ now `config`, `select`, `region`, `targets`, `propagate`) with these additions: `config.test.ts` (14) covers every key's closed value set, every diagnostic, defaults, `init` only-when-absent, and `rule-rag-not-action`; `scan.test.ts` adds the `.rnd` projection source (sequence found, provenance names the head, parts skipped, unreadable manifest → diagnostic) and the timing bound; `propagate.test.ts` adds `mode: verbatim` restoring v1 rendering byte-for-byte.
+9. `classify.test.ts` (12): each `settledWhen` mode on the rated fixture; `^instruction` forces settled; `instruction-with-uncertainty`; canonical-decimal comparison (`0.999999` is debatable, `1.0` is settled); assessment set derived from the registry's probability-scale dimensions; unrated is settled under the default; inherited ratings do not classify.
+10. `compile.test.ts` (14 + 2 properties): settled → stripped, byte-identical to `stripDocument`; debatable → verbatim; provenance line names ratings; each form — `md` refuses with `debatable-in-md-target`, `mixed` header counts, `md+rn` writes the brief and links it, empty brief deleted, `rn` verbatim; `briefExtension` honoured; properties: a settled item's compiled text contains no `^` rag token and no `{<`; compile is idempotent over its own output.
+11. `registry-upgrade.test.ts` (12): adds the five dimensions and tags; adds `adapters.svrn3`; never removes anything (property over random registries: every pre-existing key survives byte-for-byte); retypes ordinal salience when the scan is clean; `registry-retype-blocked` with spans when a `^salience[42]` exists; key order and formatting pinned; second run `changed: false`; `off` never writes; the desk paste equals the function's output for the fixture registry.
+12. `effects.test.ts` (6): effects record parsed; union over two adapter manifests; a non-renown adapter manifest ignored; core set present in the default config; `rule-rag-not-action` from `svrn check`; `svrn config check` exit 1 on it.
+13. `decisions-view.test.ts` (9), `propagation-view.test.ts` (7, adds settled/debatable/refused counts and the brief node), `extension.test.ts` (16: ten commands bijection with the STAGED manifest; one setting; workspace detection order; ask / always / never; prompt only when action rags present; Save and Propagate; registry upgrade on activation when `on`, not when `off`; `free` format hides yes/no; untrusted), `cli.test.ts` (12, adds `compile`, `config check`, `registry upgrade --dry-run`), `typecheck.test.ts` (1), `doc-claims.test.ts` (4), staging `staging.test.ts` (6).
+14. `products/renown-vscode/test/action-rags.test.ts` (8): `effectsFromAdapters` reads the fixture's adapter manifest; ranges cover direct and meta positions; a rag outside the set is not decorated; the decoration type is created once with the two pinned colours; ranges refresh on change; no adapters → no decoration and no error; disposal; `source-ownership.json` lists both new files (a read of the real mirror).
+
+Mutations (minimum eighteen — v1's twelve plus): skip the strip for settled items; admit a debatable item into an `md` target; let the upgrade remove a dimension; retype without the scan; drop a rule's rag from the effects union; miss meta-rag positions in the highlight. Each reported as "deleted X → test Y failed".
+
+Counts: ≈190 tests. The number is not a gate; the names are.
+
+---
+
+## 5 — Work breakdown (one candidate, four commits, in order)
+
+Files — additive only:
+- `products/svrn-vscode/`: `tsconfig.json`, `.vscodeignore`, `.vscode/launch.json` + `tasks.json`, `media/svrn.svg`, `README.md`, `CHANGELOG.md`, `docs/user-guide.md`, `src/host.ts`, `src/extension.ts`, `src/cli.ts`, `src/decisions-view.ts`, `src/propagation-view.ts`, `src/core/{config,records,scan,sources,ruling,select,classify,compile,render,region,targets,propagate,registry-upgrade,effects}.ts`, `test/**`.
+- `products/renown-vscode/src/action-rags-model.ts`, `src/action-rags.ts`, `test/action-rags.test.ts`, one wiring call in `src/extension.ts` (`installActionRagHighlight`), one sentence in `docs/user-guide.md` §4 and one row in `README.md`'s "What you see" table; `fleet/darksight/source-ownership.json` (+2 entries).
+- `fleet/type-change-candidates/staging/svrn-vscode/{products/svrn-vscode/package.json,protected-paths.json,staging.test.ts}`, `fleet/type-change-proposals/svrn-vscode.rn`, `checkpoints/svrn-demo.sh`, two root `package.json` script lines (`svrn`, `svrn:typecheck`).
+
+Stack imports by relative path to public indexes: `../../../packages/renown-core/src/index.ts`, `../../../packages/renown-rnd/src/index.ts` (`openRnd`, `project`, `createRnd` in tests), `../../../packages/renown-index/src/registry.ts` (`loadRegistryEnvironment` — the same deep path the Renown extension already uses). Nothing from `products/renown-vscode/src`.
+
+- **C1 `test(svrn-vscode): red — the SVRN contract suites [ADR-0042]`** — fixtures, every suite including `products/renown-vscode/test/action-rags.test.ts`, stubs, tsconfig, staged manifest + ledger. Body: the red names.
+- **C2 `feat(svrn-vscode): the headless core [ADR-0042]`** — `src/core/**` green.
+- **C3 `feat(svrn-vscode): the port, the views, the extension, the CLI; renown-vscode action-rag highlight [ADR-0042]`** — suites green; `bun build` succeeds; source-ownership mirror updated in the same commit (ADR-0034 §3).
+- **C4 `docs(svrn-vscode): guides, claims, proposal record, demo, root scripts [ADR-0042]`** — full tree before → after in the body.
+
+Done when: every suite green by name; eighteen mutations reported; full-tree delta vs the baseline run = the new files only; `bunx tsc -b --force` unchanged; free-path sweep = 0 hits outside the staging directory; `renown check` clean on every new `.rn`; the Renown extension's existing suites unchanged green (its manifest untouched: Darksight catalog baseline stays 32/11).
+
+Prohibited: as plan v1 §5, plus: any change to `products/renown-vscode/package.json`, its themes, grammars, or `conformance/**`; any `.rnd` manifest creation outside tests.
+
+---
+
+## 6 — Review contract
+
+### 6.1 Re-derivation, in order
+
+Plan v1 §6.1 steps 1–10 in full, plus:
+
+11. **Pure-md guarantee**: propagate the rated fixture to an `md` target and grep the target for `^` and `{<` — none; the refused debatable items appear in the receipt with their ratings.
+12. **Brief law**: `md+rn` writes the brief beside the file, the region's last line links it, an emptied brief is deleted on the next run.
+13. **Registry never shrinks**: run the upgrade over Sarthak's real registry shape (the fixture copy) and over a registry with an extra entity and pool policy; diff shows additions only; run twice; `off` leaves bytes untouched; plant `^salience[42]` and see `registry-retype-blocked` with the span.
+14. **Highlight**: the Renown extension, loaded with the fake api, creates one decoration type with the pinned colours and decorates exactly the occurrences of the effects set, including `^to(claude-agents(x))` at the `to` token; `products/renown-vscode`'s full suite unchanged green; `fleet/test/darksight.test.ts` green (source-ownership mirror complete).
+15. **Trigger**: `ask` prompts only on documents carrying action rags; `never` never; `always` silent.
+16. **Rollback**: flip every config key to its other value in a temp workspace and confirm the prior behaviour (`verbatim` = v1 bytes; `free` = single Answer action; `off` = no registry write) without a rebuild.
+17. **`.rnd` source**: a projection built with `createRnd` in a temp git repo is scanned, selected, compiled, and its provenance names the head path.
+
+### 6.2 Verdict — as v1. ### 6.3 The send-back form — as v1 (`plans/svrn-extension-review-<n>.rn`).
+
+---
+
+## 7 — Orchestrator runbook
+
+As plan v1 §7 (push → fast-forward the authority → `scp` the prompt → `soverain-build-submit --job sol-svrn-extension` → pull the diff and the C1 patch → publish `sol/sol-svrn-extension` → Fable gate → merge `--no-ff`), plus: the desk's `svrn3-naming` README paste is Sarthak's own edit of a protected file and waits on no one; the orchestrator's standing rule gains one line — read `svrn-inbox/*.rn` each session and implement each item through the ritual, answering with a `.disposition.rn` (his s4 answer: implement, not triage). Local-Codex fallback unchanged.
+
+---
+
+## 8 — Assumptions that remain, and debts
+
+- `propagation.settledWhen: unrated-or-one` — his unhedged words are instructions; a rating below 1 is the only thing that makes a sequence debatable. The two other modes are one config line away.
+- The compiled brief carries `.rn` because `.rnd` is the manifest format (ADR-0019); `compile.briefExtension: .rnd` is available with its consequence documented.
+- The assessment set is the five named dimensions; "etc." is served by the spec's own rule that undeclared rags admit decimal modifiers, and by adding a dimension to the registry by hand.
+- {<Search debt (unchanged from v1): the renown router could not be run against `~/svrn-sarthak` from the session; counts came from grep, the registry finding from reading the validator. ^debt ^search>}
+- Risk: the `typeRoots` reach into `../renown-vscode/node_modules/@types` ends at activation.
+- Risk: `openRnd` resolves pinned blobs through Git today and through Writ Versions after the pending ADR-0019 amendment lands; SVRN calls only `openRnd` and `project`, so the change is invisible to it — the gate's `.rnd` test re-runs after that merge.

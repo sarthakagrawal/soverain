@@ -1,0 +1,169 @@
+# SVRN extension — Fable gate review 1 (SEND BACK)
+
+{<record: review
+schema: soverain/gate-review@1
+id: svrn-extension-review-1
+plan: plans/PLAN_svrn-extension_20260821.rn §6
+candidate: sol/local-svrn-extension (c5b1603..165a9ef, four commits)
+verdict: SEND BACK
+date: 2026-08-22
+reviewer: Fable 5 gate (ADR-0038 approval seat)
+^review ^svrn>}
+
+Numbers the gate re-derived itself, none inherited: red on C1 alone 205 tests / 21 files, 5 pass / 200 fail, every failure `not implemented: <name>` or an assertion over a stub, the 5 passes all by-design C1 artifacts and each proven to discriminate by mutation; tip full tree in the gate's own clone 1931 tests / 1862 pass / 69 fail against control 1726 / 1658 / 68 with the failing-name delta exactly the pre-documented `vscode-doc-claims` first-run order dependency and control-minus-tip empty (the 68 shared names fail identically on both commits and pass in the orchestrator's prepared worktree, which ran 1930/1931); `tsc -b --force` exit 0 on tip and control, `tsc -p products/svrn-vscode` exit 0; port-seam grep empty; `mock.module` absent; governance sweep 73 changed paths × `isProtectedPath` = 0 hits; staged-byte digest 553abddde4e9f3b55a64ed086bb630baf32fba52228f79076843fa944f95cd5a equal across staged bytes, ledger, and proposal; `renown check --profile markdown` OK on all nine new `.rn`; `checkpoints/svrn-demo.sh` exit 0; `products/renown-vscode` package.json, themes, syntaxes byte-identical to main; root package.json delta exactly the two script lines; darksight 7/0; renown-vscode suites 138/0.
+
+Mutations the gate ran itself (deleted X → test Y failed): strip skipped → `settled sequence is stripped` + the pure-md property; debatable admitted into md → `md refuses debatable items`; upgrade deletes a dimension → five registry-upgrade tests; rule rag dropped from the effects union → `default parses to four targets and one rule` + `end to end plan names settled and debatable counts`; symlink handling removed (the existsSync-for-lstat shape) → `symlink escape is refused` + `dangling symlink is refused using lstat first`; retype without the corpus scan → `registry-retype-blocked names spans` + two more; untrusted guard removed → `untrusted decision command refuses with untrusted`; staged byte flipped → `ledger digest matches the staged byte`; planted type error → the typecheck test. Two gate-invented mutations SURVIVED the full 205-test product+staging suite at 197/0 within its scope: inbox hash of a constant (content addressing deleted), and the provenance document path duplicated — each survivor is cited under its finding below.
+
+---
+
+## Findings
+
+{<record: finding
+id: F1
+class: blocker
+title: proposal-inbox violates the pinned §3.7 semantics four ways and writes a phantom work item
+evidence: `bun products/svrn-vscode/src/cli.ts propagate --workspace <ws> --home <home> --json` over a workspace holding one `^to(soverain2)` sequence wrote `svrn-inbox/guidance--item--d37d0e86.rn` whose first line is the region header `svrn: generated from <abs ws>; edits inside this region are overwritten`; with ZERO addressed sequences the receipt still reads `soverain2 create, settled 0, debatable 0` and writes `guidance--item--27b49b6e.rn` containing only the header; no `.svrn-inbox-ledger.json` exists anywhere. Pin (plan v1 §3.7, carried whole by v2 §3.6): one file per item named `<source-stem>--<sequenceId>--<sha256(bytes)[0..8]>.rn`, holding the sequence verbatim plus its provenance line, with the ledger mapping content hash → file. Cause: `products/svrn-vscode/src/core/targets.ts:26-31` hashes the whole compiled region under a constant `guidance--item` stem; `src/core/propagate.ts:55` guards the per-item loop with `items.length > 0` so the empty case falls into the generic branch and still plans a create. Under `inbox.afterYes: implement` the phantom file is a work order the orchestrator will try to implement.
+redesign: in `propagate.ts` make the proposal-inbox branch total (zero items → no plan entry, or an `unchanged` with no path); in `targets.ts` name the file from the item's source stem, sequenceId, and sha256 of the SEQUENCE BYTES, write the sequence verbatim plus provenance with no region header, and maintain `.svrn-inbox-ledger.json` hash→file with the second-run no-write law reading the ledger.
+acceptance: new tests in targets.test.ts and propagate.test.ts — `inbox file is named stem--sequenceId--hash8` (asserts the full basename against the item's real stem and id), `inbox file holds the sequence verbatim plus provenance and no region header` (full-content equality), `inbox ledger file exists and maps hash to file`, `zero addressed items write nothing to the inbox` — each FAILS on 165a9ef and PASSES after the change.
+mutation: next gate re-runs the constant-hash mutation (`createHash("sha256").update("constant")`) and it must now be KILLED; it also deletes the ledger write and the ledger test must fail.
+^finding ^inbox>}
+
+{<record: finding
+id: F2
+class: blocker
+title: the provenance line duplicates the document path and leaks absolute machine paths into every propagated surface
+evidence: the same propagate run emitted `(svrn: /…/ws/beliefs.rn#/…/ws/beliefs.rn#b11-66)` in the region, the brief, and the inbox file. Pin: plan v1 §3.5 `(svrn: <corpus-relative-path>#<sequenceId>)`; v2 §3.3 `(svrn: <doc>.rnd#<sequenceId> ← <head path>)`. Cause: `src/core/sources.ts:41` stores `sequenceId: String(id)` where a renown SequenceId already embeds the documentId (`<abs>#b<start>-<end>`), and `src/core/render.ts:7-9` prepends `documentPath` again. The `.rnd` branch is correct in shape (UUID member id, head path) but still absolute. The guarding assertion `compile.test.ts:70` stops at the first `#` — the gate's duplication mutation (documentPath emitted twice more) survived 197/0.
+redesign: in `render.ts` derive a corpus-relative path (pass the workspace root through `CompiledTarget` or `ClassifiedItem`) and emit exactly `relativePath#b<start>-<end>` for `.rn` sources (strip the embedded documentId from the graph id, or emit the span directly) and `relativeDoc.rnd#<memberId> ← <head path>` for projections.
+acceptance: a compile.test that pins the FULL parenthesised line with a regex admitting exactly one `#` for `.rn` items and a workspace-absolute fixture proving no absolute path appears — FAILS before, PASSES after.
+mutation: next gate re-runs the path-duplication mutation and it must be killed by the new full-line assertion.
+^finding ^provenance>}
+
+{<record: finding
+id: F3
+class: blocker
+title: verbatim rollback is not byte-for-byte ADR-0041 rendering
+evidence: with `propagation.mode: verbatim` the region's debatable item carries `; ratings: confidence 0.6, salience 0.9` inside its provenance (grep count 1 in the gate's probe), on top of F2's duplicated absolute path; v1 §3.5 provenance has no ratings and is corpus-relative. §6.1 step 16 requires the prior behaviour byte-for-byte; ADR-0042 decision 6 is the rollback directive. The guarding test (`propagate.test.ts` `verbatim rollback renders raw bytes`, `compile.test.ts` `verbatim rollback reproduces raw sequence bytes`) asserts only `toContain` of the raw sequence. Also latent: classification still runs in verbatim mode, so `instruction-with-uncertainty` diagnostics fire in a mode with no classification.
+redesign: in `render.ts` verbatim mode emit the v1 line exactly — bytes, newline, `(svrn: <relative>#<sequenceId>)`, blank line — with no ratings and no classification diagnostics; skip classification when mode is verbatim in `propagate.ts`.
+acceptance: a test that renders one rated sequence under verbatim and asserts the ENTIRE region byte-equals the constructed v1 form — FAILS before, PASSES after.
+mutation: next gate appends a ratings suffix in verbatim mode and the byte-equality test must fail.
+^finding ^rollback>}
+
+{<record: finding
+id: F4
+class: blocker
+title: untrusted workspaces can write — propagate, Save and Propagate, and the activation-time registry upgrade are not trust-gated
+evidence: `src/extension.ts` gates only `decide` on `_host.trusted` (line 53); `svrn.propagateNow`, `svrn.saveAndPropagate`, `svrn.upgradeRegistry`, the save-trigger propagation, and the `upgrade()` call on activation (line 51) all run untrusted — activation in an untrusted workspace writes `renown-registry.json` immediately. The staged manifest's own `untrustedWorkspaces.description` promises "rulings and writes are disabled" (§3.10/§3.11 pin: queue and plan readable; rulings and writes disabled). The suite's only untrusted test covers decide; the untrusted registry write happens unasserted inside `extension.test.ts` runs.
+redesign: in `activate`, when `!_host.trusted`: skip the activation upgrade, and make propagate(false), saveAndPropagate, upgradeRegistry, and the save-trigger return the `untrusted` refusal (dry-run plan stays allowed).
+acceptance: extension tests — `untrusted activation performs no registry write` (registry bytes unchanged after activate with trusted:false), `untrusted propagateNow refuses with untrusted and writes nothing` — each FAILS before, PASSES after.
+mutation: next gate removes the new trust gate on propagate and both tests must fail.
+^finding ^trust>}
+
+{<record: finding
+id: F5
+class: blocker
+title: `bun run package` exits 1 — the staged manifest's own package script cannot produce the vsix
+evidence: after activating the staged byte in a clean clone, `bun run build` succeeds (dist/extension.js, 435328 bytes) but `bun run package` fails: `ERROR Extension entrypoint(s) missing … extension/dist/extension.js` (vsce's npm dependency walk breaks in this bun workspace). With the sibling recipe's flags — `bunx vsce package --no-dependencies --allow-missing-repository --skip-license` — packaging SUCCEEDS and `unzip -l` lists `extension/package.json` (2929) and `extension/dist/extension.js` (435328). §6.1 step 7 pins the package + unzip check. The defect lives inside the ONE protected byte, so the fix must restage the manifest, re-digest `protected-paths.json`, and update the proposal's sha256.
+redesign: staged `package` script becomes `bun run build && bunx vsce package --no-dependencies --allow-missing-repository -o svrn-vscode.vsix` (mirror renown-vscode); restage, re-digest, update the proposal record.
+acceptance: staging.test gains `bun run package emits a vsix listing the manifest and the bundle` (spawns the script, unzips, asserts both entries) — FAILS before, PASSES after; the digest test re-pins the new byte.
+mutation: next gate drops `--no-dependencies` from the staged script and the new staging test must fail.
+^finding ^staging ^protected-path>}
+
+{<record: finding
+id: F6
+class: major
+title: the status bar is absent
+evidence: `grep -rni statusbar products/svrn-vscode/{src,test}` and the staging directory return nothing; §3.11 pins `SVRN: <n> open · <in sync | m pending | k refused>` with click focusing the decisions view; the port (`src/host.ts`) has no status-bar member. No test pins it either — the v2 §4 enumeration omitted it, but the contract §3.11 did not.
+redesign: add `createStatusBarItem`-shaped members to HostApi and the fake host; compute the three states from queue() and the dry plan; update on refresh, ruling, and propagation.
+acceptance: `status bar shows open count and sync state in three states` in extension.test.ts — FAILS before (no such surface), PASSES after.
+mutation: next gate hardcodes the pending count to 0 and the three-state test must fail.
+^finding ^surface>}
+
+{<record: finding
+id: F7
+class: major
+title: `svrn.openDecision` is an identity no-op — click-to-span is unimplemented
+evidence: `src/extension.ts:69` `"svrn.openDecision": (value) => value`; the port has no showTextDocument/reveal member, so no command can open a document at a span. Idea 3 (adopt) is click-to-span; v1 §3.11 lists showTextDocument among the port members. The view tests assert only the command id ("click command opens the exact record" cannot fail on a no-op).
+redesign: add showTextDocument(path, startByte?) to HostApi (fake host records calls); openDecision resolves the record/path argument and calls it with the record's span.
+acceptance: `openDecision shows the record's document at its span` asserting the fake host received path + span — FAILS before, PASSES after.
+mutation: next gate reverts openDecision to identity and the new test must fail.
+^finding ^surface>}
+
+{<record: finding
+id: F8
+class: major
+title: free format does not hide the yes/no inline buttons, and the test named for it asserts only config parsing
+evidence: `src/decisions-view.ts:11` emits the same contextValue `<kind>-<status>-<recommended|unrecommended>` regardless of format, and the staged manifest's menus show yes/no whenever viewItem matches `/-open-recommended$/` — so under `decisions.format: free` the buttons still render. §3.11: "under decisions.format: free the yes/no buttons hide and alternative reads Answer". `extension.test.ts:34` ("free format hides yes and no commands from decision actions") asserts `config().decisions.format === "free"` and nothing else.
+redesign: under free, emit a contextValue the yes/no menu regexes cannot match (e.g. `<kind>-open-free`) while keeping the alternative/Answer action matching; keep three-way values unchanged.
+acceptance: decisions-view test `free format record nodes carry no -open-recommended contextValue` plus an extension-level assertion that the staged menu regexes match no free-mode node — FAILS before, PASSES after.
+mutation: next gate restores the recommended suffix under free and the test must fail.
+^finding ^views>}
+
+{<record: finding
+id: F9
+class: major
+title: an inline `<!-- SVRN:END -->` mention in prose is treated as a marker — false malformed-region refusal
+evidence: a target file containing the single line "The marker `<!-- SVRN:END -->` is documented here." was REFUSED `malformed-region` by propagate; §3.6 pins markers as whole lines and v1's test pin says an inline mention is not a marker. Cause: `src/core/region.ts:15-16` detects BEGIN by `endsWith` and END by `indexOf`; the delivered `region.test.ts:24` covers only the BEGIN-with-suffix shape, which `endsWith` happens to miss.
+redesign: detect a marker only when the whole line (after optional trailing `\r`) equals the marker string.
+acceptance: region tests `inline END mention is not a marker` and `inline BEGIN mention at line end is not a marker` (both append normally) — FAIL before, PASS after.
+mutation: next gate swaps whole-line equality back to indexOf and both tests must fail.
+^finding ^region>}
+
+{<record: finding
+id: F10
+class: major
+title: agent-definition targets — existing file with no agent record is refused, and the zero-address branch skips path safety
+evidence: probe — a sequence addressed `^to(claude-agents(merge-gate-reviewer))` with `~/.claude/agents/merge-gate-reviewer.md` EXISTING and no `agent` record in the corpus → `claude-agents/merge-gate-reviewer refused no-agent-record`; the pin (v1 §3.7) refuses only when the file is MISSING and no record exists — an existing file keeps its bytes above the marker and updates. Also `propagate.ts:47-48`: an agent target with zero addressed items returns `unchanged` without running pathSafety, so `path: /var/root/agents` reports `unchanged` instead of `outside-declared-roots`. Cause: `targets.ts:34-38` derives the file path from the record map's first entry, so no record means no path even when the file exists.
+redesign: route by the addressed name (the plan id's sub-address), not the record map's first entry; require the record only when the file is absent; run pathSafety in the zero-address branch.
+acceptance: targets tests `existing agent file without a record updates in place` and `zero-address agent target outside roots is refused` — FAIL before, PASS after.
+mutation: next gate re-inserts the record-first path derivation and the first test must fail.
+^finding ^targets>}
+
+{<record: finding
+id: F11
+class: major
+title: suite health — eight tests whose names promise pins their bodies cannot fail on, two proven by surviving mutations
+evidence: (1) `targets.test.ts:56` "proposal inbox ledger makes a second run unchanged" — no ledger assertion, passes via the filename existence check; (2) `targets.test.ts:50` "content addressed and append only" — asserts only a trailing `--[hex8].rn` and `toContain("Idea")`; the gate's constant-hash mutation survived 197/0; (3) `compile.test.ts:66` "verbatim rollback reproduces raw sequence bytes" — prefix `toContain`; the gate's path-duplication mutation survived 197/0; (4) `extension.test.ts:34` "free format hides yes and no commands" — asserts config parsing; (5) `targets.test.ts:36` "agent existing frontmatter is preserved" — asserts only plan.path (the behaviour is correct today, proven by probe, but unguarded); (6) `decisions-view.test.ts:12` "records group by status and kind" — asserts a substring, no grouping exists; (7) `decisions-view.test.ts:17` "answered records are collapsed" — asserts a contextValue substring, no collapse state exists; (8) the two "click … opens" view tests assert a command id against a no-op command. Additionally `doc-claims.test.ts`'s four SVRN-n "checkers" are regexes over the guide's own sentences — the marker bijection is real but the checkers verify no behaviour (each claim IS covered elsewhere: ruling, compile, upgrade, off-mode). The suite is otherwise sharp: all six plan-named mutations the gate ran were killed by name, and staging, scan, classify, select, region-core, registry-upgrade, and action-rags tests discriminate.
+redesign: repair the eight named tests to assert the mechanism each is named for (the acceptance tests of F1, F3, F6, F7, F8, F10 replace six of them); bind each `(claim SVRN-n)` to a behavioural checker (call the ruling/compile/upgrade functions) rather than a sentence regex.
+acceptance: each repaired test FAILS against 165a9ef where its mechanism is absent or broken, and the two survivor mutations become kills.
+mutation: the next gate re-runs both survivors verbatim and requires kills, and picks two fresh unnamed mutations of its own.
+^finding ^suite-health>}
+
+{<record: finding
+id: F12
+class: minor
+title: the pinned desk-paste equality test was dropped, and the paste is only semantically equal
+evidence: v2 §4 item 11 pins "the desk paste equals the function's output for the fixture registry"; no such test exists in `registry-upgrade.test.ts` (names are pins — sol may add, never drop). The gate ran the comparison itself: `approvals/payloads/svrn-registry-dimensions.txt` and `upgradeRegistry(fixture)` agree on every declaration byte-for-byte at the value level but differ in dimension order and whitespace, so SVRN's first activation after a paste performs exactly one reformat-only registry write, then holds idempotent.
+redesign: add the test comparing the paste's parsed dimensions/tags/adapters to the function's output (value equality), and a sentence beside the desk item noting the one-time reformat write.
+acceptance: the new test exists and passes; deleting the paste file makes it fail.
+mutation: next gate edits one domain bound in the paste and the test must fail.
+^finding ^registry>}
+
+{<record: finding
+id: F13
+class: minor
+title: refused debatable items appear in the receipt without their ratings
+evidence: §6.1 step 11: "the refused debatable items appear in the receipt with their ratings"; the delivered diagnostic is `debatable-in-md-target` with message, path, span — no ratings (probe receipt: `('debatable-in-md-target', 'debatable guidance cannot enter md target claude-global', <path>, 57)`). The purity itself holds (target grep: 0 carets, 0 braces).
+redesign: include the classification's ratings in the diagnostic message.
+acceptance: the md-refusal test asserts the ratings appear in the diagnostic — FAILS before, PASSES after.
+mutation: drop the ratings from the message; the test must fail.
+^finding ^compile>}
+
+{<record: finding
+id: F14
+class: minor
+title: small deviations recorded, none independently blocking
+evidence: (a) the region header's "generated from" root is inferred as the items' common ancestor directory (`render.ts commonRoot`), not the workspace root — a subdirectory-only corpus misnames it; (b) append-when-absent collapses multiple trailing newlines of user content (`region.ts:22` `replace(/\n*$/)`); (c) a retyped dimension's unrecognized sibling keys would be dropped by wholesale `declaration()` replacement — the never-shrinks property covers only top-level keys; (d) `svrn registry upgrade` (CLI verb) ignores `registry.continuousAssessment: off` — defensible as an explicit user act, worth one documenting sentence; (e) `records.ts` accepts `record: design-question` on any line, not the first non-blank line; (f) tree providers registered without an onDidChangeTreeData event — in the real host the views never refresh after a ruling; (g) out-of-diff advisory: the desk payload `approvals/payloads/svrn-launch-config.txt` names a `svrn.projects` setting that the final one-setting contract eliminated.
+redesign: pass the workspace root into the renderer (a); preserve trailing bytes and add exactly one blank line (b); merge rather than replace on retype (c); one sentence in the user guide (d); first-non-blank-line check (e); an EventEmitter in the port with refresh wiring (f); refresh the desk payload (g — orchestrator side, not sol's diff).
+acceptance: one small test each where behaviour changes (a, b, c, e, f); doc sentences for (d); (g) is a desk edit.
+mutation: none required beyond the acceptance tests themselves.
+^finding ^residue>}
+
+---
+
+## What held (so the next gate can spot-check instead of re-deriving everything)
+
+{<Red-for-the-right-reason held exactly as claimed (205/21, 5 by-design passes, all five discrimination-proven); the failing-name delta is empty modulo the documented doc-claims order dependency, and control-minus-tip is empty; tsc is clean on both trees; the port seam and mock.module sweeps are empty; path safety refuses all three classes end-to-end through the CLI (symlink-escape, dangling-symlink, outside-declared-roots) with lstat-first proven by mutation; pure-md and the brief law hold end-to-end (create, link, delete-on-empty); the registry upgrade is additive, idempotent, retype-gated with spans, and off-safe at activation; `.rnd` sources project, select, compile, and carry head-path provenance (UUID member ids — the F2 duplication is `.rn`-only); the free decision format writes the pinned attribution; the ten-command bijection holds against the staged manifest from two independent suites; the governance sweep is 0/73 with the one protected byte staged, digest-bound, and live-path-absent; the demo runs green; every new `.rn` passes `renown check`; renown-vscode is byte-identical outside the four declared free-path touches, its 138 tests and darksight's 7 stay green, and the action-rag highlight decorates exact byte ranges with the two pinned colours. ^held ^evidence>}
+
+## What the next review runs
+
+{<Checklist: every blocker above closed by its named acceptance test, each FAILING on 165a9ef and PASSING on the resubmission; §6.1 steps 1–17 in full again; the two survivor mutations (constant inbox hash, duplicated provenance path) re-run and KILLED; two fresh gate-invented mutations; the restaged manifest's new digest equal across staged bytes, ledger, and proposal, with `bun run package` + `unzip -l` green from the staged script itself; no path added outside plan §5's set; the full-tree failing-name delta still empty against a same-environment control; the eight F11 tests repaired and asserting their named mechanisms. A second send-back on any finding above is a design defect in the plan and is escalated, not re-sent. ^checklist ^next>}

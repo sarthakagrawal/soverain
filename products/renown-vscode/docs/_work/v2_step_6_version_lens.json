@@ -1,0 +1,18 @@
+{
+  "step": 6,
+  "action": "Build the definition-version lens.",
+  "file": "products/renown-vscode/src/version-lens.ts (new)",
+  "built_on": [
+    "the write-time pin: .renown/receipts/{lsp,mcp}.jsonl (renown-receipt/1, packages/renown-lsp/src/receipts.ts) -- defVersion recorded at accept time, keyed by document (corpus-relative path) + span (byte range)",
+    "the versions already in each card: readCard (packages/renown-identity/src/cards.ts)'s versions[] -- reused directly, not re-implemented",
+    "the corpus graph: parseDocument + graph.ragIds for every occurrence's handle and span"
+  ],
+  "no_new_store": "confirmed -- version-lens.ts's only IO is reading .renown/receipts/*.jsonl (existing), renown-registry.json (existing, via loadRegistryEnvironment), and each entity's card file (existing); it writes nothing",
+  "fixture_with_two_versions": {
+    "built_as": "VSC-VERSIONLENS-1 claim checker",
+    "steps": ["coin a rag", "mint def-v1, write a matching receipt pinned to def-v1 at the exact occurrence span", "mint def-v2 (becomes active)", "buildVersionLens + selectVersionText"],
+    "result": "\"as-written\" resolves to def-v1's text (the receipt's pin); \"current\" resolves to def-v2's text (the card's active version) -- the two differ, proving the replay is not just always returning the active version"
+  },
+  "no_receipt_case": "an occurrence with no matching receipt gets pinSource:\"none\" and writeTimeVersion:null; selectVersionText's \"as-written\" choice falls back to the card's current active version for that occurrence rather than attempting a git-blame reconstruction",
+  "open_question": "git-history reconstruction for unpinned occurrences (an author who typed a rag directly rather than accepting a completion, or ran with receipts off) was explicitly NOT attempted -- the design doc names git history as one of three inputs the lens 'should be built on', but correlating a byte span across a document's git history to a specific corpus-registry-state-at-that-commit is a nontrivial reconstruction this build did not have time to build AND verify against the real parser/registry; shipping an unverified guess would repeat exactly the 'assumed grammar produced two wrong instructions' failure mode this build was briefed to avoid. Flagged as an honest limitation, not a silent gap: buildVersionLens's pinSource field makes the distinction visible to any caller."
+}

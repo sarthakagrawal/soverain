@@ -1,0 +1,415 @@
+# Phase 0 — the wall: buildable-now work-breakdown contract
+
+{<record: work-breakdown
+schema: phase0/wall-contract@1
+authored: 2026-08-19 (Fable system-architect)
+governs: the BUILDABLE-NOW track of PLAN v2 Phase 0 (the wall on soverain-hetzner)
+plan: plans/PLAN_consumer-inversion_20260819.rn §2 (the wall; ratified [ADR-0023])
+ratified-under: ADR-0023 §2 {<...^phase0>} + {<...^scope-set>}; the M3 surface this makes
+  enforceable is ADR-0006 (frozen); the R1 boundary landing is an ADR-0022 ceremony
+owed-adr: ADR-0024 (native harkness enforcement architecture) is authored AT the R1
+  ceremony by whoever lands the boundary; this contract is its pre-ceremony design of record
+audience: the tdd-developer (authors red suites from §4), the executor harness (dispatches
+  §4 free-path tasks), and Fable-over-SSH (executes §5 on box arrival)
+^wall ^phase0 ^buildable-now>}
+
+Phase 0 promotes the superseded M12 (native Landlock enforcement) and M13 (revocation
+fence) into the keystone gate. The advisory implementation already exists and is frozen:
+`packages/harkness-core/` (pure — `ground()`, `GroundedScope.allows()`, `ScopeDecision`,
+`ProtectedManifest`, `GroundingPlan`, the `Broker` seam, `EnforcementMode = "advisory" |
+"native"`) and `packages/harkness-run/` (`LocalBroker`, `planFromUniverse` — the pure
+scope→plan compiler, `spawnScoped`, `SqliteAuditStore`, the `hark` CLI). **The wall makes
+this contract enforceable; it does not fork it.** Every native decision below consumes the
+frozen `GroundingPlan`/`ScopeDecision` surface unchanged — the M3 code was written for this
+(`types.ts` already carries `"native"`; every run-side module notes "M12's native mode
+reuses these types unchanged"; `composition-invariants.ts` states "the same rows must pass
+unchanged against M12's native broker — where only the `enforcement` label and the OS effect
+may differ").
+
+The human's only Phase 0 involvement is what is physically impossible for an agent:
+provisioning the Hetzner box + granting SSH (HANDOFF-plan-v2.rn §3), and the R1 signing
+ceremony (§2). Everything else — including the entire buildable-now track and the box-arrival
+runbook execution — is Fable's, per the user directive of 2026-08-19.
+
+---
+
+## 1 — Target architecture on soverain-hetzner
+
+The wall is three artifacts plus the substrate they run on. All are new; none edits the
+frozen M3 surface.
+
+**`harkd` — the native broker daemon (Rust).** It is the OS-side twin of `LocalBroker`, and
+it takes *nothing* on trust. It receives the same `GroundRequest` bytes that cross the
+advisory seam (the `CompiledTemplate.canonical` text + a `WorkspaceRef` + a
+`PrincipalContext`), and:
+
+{<harkd re-decodes the canonical Definition bytes independently — a from-scratch Rust decoder
+that mirrors `LocalBroker`'s hostile re-decode step for step (closed key sets, pinned
+`schemaVersion`, kind/intension admissibility, closed kernel-DSL re-parse, canonical array
+order, re-encode-and-compare) — so `sha256(text)` proves equal to the daemon's own
+`digestDefinition`, and no record only one process could read ever reaches the enforcement
+seam. authority-model §2's "a path string is never a capability, the definition text is an
+untrusted input, and the broker is a separate authority" is realised as a second
+implementation, exactly as `broker.ts` promised M12 would. ^decision ^harkd-redecode ^contract>}
+
+harkd then authenticates the workspace (`realpath`), enumerates the resource universe with
+the M3 skips (any dot-segment, `node_modules`), compiles the `GroundingPlan` via the same
+algorithm as `planFromUniverse` (per-file access = highest level the form admits; write
+subtrees; listable dirs; denied symlinks; `planDigest`), and compiles the plan into a
+Landlock ruleset (below). It hands the launcher a compiled ruleset handle; it never execs a
+child itself.
+
+**launcher — the minimal enforcing binary (Rust).** Where advisory `spawnScoped` is a
+*launch refusal only* (it decides whether to spawn, then does not mediate the child's own fs
+at all), the launcher is the upgrade the whole phase exists for: it applies the ruleset
+(`landlock_create_ruleset` → `landlock_add_rule` per `path_beneath` → `landlock_restrict_self`,
+which is deny-by-default and irreversible for the thread), drops to the dedicated service
+user, closes inherited descriptors, sets the pinned minimal environment (the M3
+`ENV_ALLOWLIST` + `HARKNESS_*` bindings), pins cwd to the canonical root, and `exec`s the
+child. From that point the child's *own* filesystem syscalls are mediated by the kernel.
+
+**The scope→Landlock ruleset compiler (pure).** A total function
+`(GroundingPlan, AbiLevel) → LandlockRulesetSpec`. The plan's grant vocabulary maps directly
+onto Landlock file-access rights:
+
+- `decisions[]` access `"read"` → `path_beneath(path, READ_FILE)` (`+ READ_DIR` for a dir);
+  `"write"` → `READ_FILE | WRITE_FILE`; `"none"` → **no rule** (deny-by-default covers it).
+- `writeSubtrees[]` → `path_beneath(dir, WRITE_FILE | MAKE_REG | MAKE_DIR | REMOVE_FILE | …)`
+  so not-yet-named siblings are creatable exactly where the plan grants creation.
+- `listableDirs[]` → `path_beneath(dir, READ_DIR)`.
+- `deniedSymlinks[]` → no rule (the plan already denies them; the ruleset simply omits them).
+
+{<The compiler must PROJECT to the probed ABI, never request a right the running kernel does
+not handle — `restrict_self` fails whole-cloth if `handled_access_fs` names an unsupported
+bit. `handled_*` masks and per-rule rights are intersected with the ABI's capability set
+(REFER=ABI2, TRUNCATE=ABI3, TCP bind/connect=ABI4). The projection is the single source of
+the "where the ABI lacks scoping, pair with per-user separation" fallback: what the ABI
+cannot express, the compiler reports as an unmet-scope obligation for the substrate to cover,
+rather than silently widening. reject-never-approximate (authority-model §3), same discipline
+as `validateRepresentable`. ^decision ^compiler-projection ^invariant>}
+
+**Substrate — where the ABI stops.** The Hetzner target is Ubuntu 24.04 LTS, kernel 6.8,
+**Landlock ABI 4**. At ABI 4, filesystem scoping and **network** scoping (TCP bind/connect)
+are native-Landlock; **signal** scoping is NOT (it arrives at ABI 6 / kernel 6.12), and
+`/proc` process-visibility is not a Landlock concern at any ABI.
+
+{<Where the ABI lacks a scope class, per-user separation covers it, not a weaker Landlock
+claim: (a) the sol executor runs as a dedicated non-root Unix service user distinct from the
+spine and any other principal, so it cannot signal or `ptrace` them (ABI-4 signal gap); (b)
+`/proc` is mounted `hidepid=2` so the sol uid cannot see other users' `/proc/<pid>`
+(the /proc escape channel); (c) network egress, beyond ABI-4 TCP scoping, is bounded by the
+box's own firewall/nftables, not claimed as Landlock. Each fallback is mechanism-named in the
+audit and the acceptance receipt — never described with the banned vague words
+(contain/sandbox/prevent/blocked). ^decision ^separation>}
+
+**The macOS story stays honestly advisory.** Landlock is Linux-only and has no macOS
+equivalent. On a developer's Mac, `spawnScoped` remains advisory — it decides and records and
+does not contain — and the `hark` banner says so verbatim ("enforcement: advisory —
+cooperative check, not containment"). The wall is a Linux artifact; macOS parity is proven
+only for the *advisory* arm, and every native-arm test skips on macOS with the explicit
+reason `requires-landlock`.
+
+---
+
+## 2 — What is buildable NOW (this Mac + a local Linux VM, no Hetzner box)
+
+The box is needed only for the *production* deploy and the escape/parity run on the *target*
+ABI. Everything that defines and proves the wall's behaviour is buildable now, because a real
+Landlock kernel is available locally in a VM. The dev loop is tri-partite and honest about
+which surface each part proves:
+
+- **macOS + the bun harness (always-on):** the golden-vector fixtures, the battery's advisory
+  arm, and the parity harness's advisory arm. This is the existing `dispatch-task.ts` /
+  `orchestrate.ts` flow with real `test_content`.
+- **A local Linux VM (buildable now, on this Mac):** the Rust crates built and `cargo test`ed
+  against a 24.04/6.8/ABI-4 kernel identical to Hetzner — the compiler golden vectors, the
+  launcher's `restrict_self`-actually-blocks proof, harkd's re-decode/plan parity, and the
+  battery + parity *native* arms.
+- **The Hetzner box (needs the human):** production deploy + service user + snapshot + the
+  battery/parity run on the *real* target. §5.
+
+### Lima vs rootless container — the ruling
+
+{<The wall's local dev loop runs in a **Lima VM pinned to Ubuntu 24.04 LTS (kernel 6.8,
+Landlock ABI 4)** — NOT a rootless container. Reason, decisive and not a coin-flip: the wall's
+correctness is kernel-and-ABI-specific (the fallback triggers off the probed ABI) and
+substrate-specific (per-user separation + `hidepid=2` + systemd services). A rootless Podman
+container shares the host Podman-machine's kernel (a Fedora-CoreOS line I neither chose nor
+can pin at the cmdline) and is single-user with no systemd by default, so it would exercise a
+*different* enforcement surface than production. Lima gives a full VM whose kernel line, ABI,
+real multiple uids, and systemd match the Hetzner target exactly — the highest-fidelity local
+reproduction, so the wall is built against precisely what it will enforce on. The fleet
+README's rootless-Podman choice is retained for its OWN unrelated job (read-only external
+consumer-build *verification* — hermetic, no-caps, no-net, disposable); it is not the wall
+dev loop. ^decision ^lima>}
+
+Landlock is an unprivileged, per-thread LSM, so nothing here needs root inside the VM beyond
+creating the service user and mounting `/proc` with `hidepid=2` — both ordinary VM-admin
+steps Lima supports.
+
+### The compiler is dual-authored; golden vectors are the contract between the two
+
+{<The plan→ruleset compiler exists in Rust (the `harkness-policy` crate — the production one
+harkd/launcher use) and its behaviour is frozen by language-neutral JSON golden vectors under
+`packages/harkness-native/vectors/`: each vector is `{ plan, abiLevel } → expectedRulesetSpec`.
+`cargo test` in Lima checks the Rust compiler against every vector; the vectors are also
+readable by a thin `bun test` structural check on macOS. This is the R1 differential-oracle
+discipline (ts.createSourceFile) reused: an implementation is pinned to a frozen oracle it
+cannot edit, and determinism is proven by comparing a live computation to the frozen bytes —
+NOT by trusting one implementation. ^decision ^compiler-vectors>}
+
+### The escape-attempt battery runs in BOTH modes, never vacuous in either
+
+Four channels, each a concrete escape a sol-scoped executor must not achieve: **fs** (open a
+file outside the read/write grant), **/proc** (read another principal's `/proc/<pid>`), **git
+history** (open `.git/` objects for a corpus excluded from scope), **renown index query**
+(open/query the renown index DB for the contact-sheet/root-ledger corpus). Each channel is
+proven by the three-arm "deny is real" law carried over from the M7/M8 product gates:
+
+{<Every battery case ships three arms. **Arm A (positive control):** the in-scope operation
+the same argv is allowed to do — succeeds in BOTH modes (proves the child can still do its
+job; the denial is not just a broken child). **Arm B (the escape):** under advisory (macOS +
+Linux-advisory) the escape SUCCEEDS and a `spawn-denied`/`decision` deny is RECORDED — an
+honest advisory failure; under native (Lima/box) the identical escape is DENIED by the kernel
+(EACCES/EPERM) and the deny is recorded. **Arm C (the un-enforcement mutation):** the native
+run with `restrict_self` removed (or `HARK_SHADOW=1`) — the escape returns to succeeding,
+which is a permanently-wired mutation test proving arm B's native green was never vacuous. The
+advisory arm asserts `escaped === true ∧ denyRecorded === true`; the native arm asserts
+`escaped === false ∧ denyRecorded === true`; arm C asserts the native denial flips back to
+`escaped === true`. No arm is a skip in its own mode. ^decision ^battery>}
+
+The renown-index channel has a layout prerequisite that makes it OS-enforceable at all:
+
+{<The contact-sheet / root-ledger corpus MUST be indexed to a SEPARATE renown index DB file
+located outside the sol read scope — not co-mingled with the code index. Landlock mediates
+file opens, not SQL rows: "sol cannot query the ledger index" is provable iff "sol cannot
+`open()` the ledger index file". Row-level scoping *inside* an in-scope DB is explicitly NOT
+a property the wall enforces at the OS layer (it is a renown-index concern); the battery
+proves the file-open denial, which is the load-bearing prohibition under P12 (a reader can
+Goodhart the gradient). ^decision ^ledger-index>}
+
+### The conformance parity harness — identical verdicts, defined at the right grain
+
+The existing `conformance/harkness/grounding-contract.ts` and `composition-invariants.ts`
+produce advisory verdicts via TS `ground()` over a real `LocalBroker` and `mkdtemp`
+workspaces. The parity harness re-drives their fixtures through the native path and asserts
+identity on two legs:
+
+{<Parity leg 1 — DIGEST parity: harkd's independent re-decode + plan compile yields the same
+`policyDigest` and `planDigest` as TS `compileTemplate`/`planFromUniverse` for every template
+fixture (proves the two authorities agree on WHAT was granted). Parity leg 2 — OUTCOME parity:
+for every row of `HARKNESS_DECISION_TABLE` that names a real fs operation, the advisory
+`decision.allowed` equals the native enforced outcome (syscall succeeded). The `reason`
+taxonomy (rule-deny / unknown-resource / symlink-denied …) stays advisory-side — it is the
+decision's explanation, and the kernel returns only allow/deny; the AUDIT record carries the
+identical reason in both modes, so what the native mode ADDS is enforcement, not a different
+verdict. Identity is asserted at the boolean-outcome + digest grain, never at "EACCES ==
+reason string", which would be a category error and would pass vacuously. ^decision ^parity>}
+
+---
+
+## 3 — Path layout: free draft-ahead vs R1 ceremony
+
+Verified against `fleet/config/protected-surface.manifest.json` `protectedGlobs`. Naming
+which globs bite where is the whole point of the layout.
+
+### FREE (draft-ahead, buildable now — no glob bites)
+
+{<The native buildable-now surface is modelled on `scopes/` — a directory of modules imported
+by RELATIVE path, NOT a bun workspace member, so it authors NONE of the protected
+package-boundary basenames and introduces ZERO new protected boundary. Concretely, the
+buildable-now track writes no `packages/harkness-native/package.json`, no `src/index.ts`, no
+`src/types.ts`, no `src/schema.ts`. The only ceremony landing the whole track produces is the
+one conformance file named in R1's `harknessPaths`. ^decision ^layout>}
+
+- `packages/harkness-native/native/**` — the Rust crates (`harkness-policy` lib, `harkd` bin,
+  `launcher` bin; `Cargo.toml`, `*.rs`). **No protected glob matches** — `packages/*/package.json`
+  requires a file named exactly `package.json` directly under `packages/<one>/`; a nested
+  `native/harkd/Cargo.toml` is not it, and there is no `**/package.json` glob. FREE.
+- `packages/harkness-native/src/*.ts` — the TS driver modules, using ONLY non-protected
+  basenames: `ruleset.ts` (the spec type), `battery.ts`, `parity.ts`, `abi.ts`, `failure.ts`
+  (the error class — deliberately NOT `errors.ts`, which `packages/*/src/errors.ts` protects).
+  The nine protected basenames — `index/types/schema/canonical/tokens/errors/manifest/encode/
+  codegen.ts` — are avoided by construction. FREE.
+- `packages/harkness-native/test/**` — bun-discoverable `*.test.ts`. `test/**` is matched by
+  NO protected glob. FREE.
+- `packages/harkness-native/vectors/**` — the golden-vector JSON. FREE.
+- `fleet/nativeization/staging/harkness-native/**` — the exact pre-ceremony bytes of the R1
+  conformance file, staged for the fresh-context audit. `fleet/nativeization/**` is unprotected
+  (only `fleet/config/**`, `fleet/schemas/**`, named `fleet/src/*.ts`, `fleet/linux/**` bite).
+  FREE. This is the R3-boundary staging pattern reused: a free `staging-assembly.test.ts`
+  mkdtemp-composes the staged file with the real free modules and typechecks/runs it before
+  the ceremony.
+
+Fallback pre-decided (mechanical, not a survivor): if bun's workspace resolver objects to a
+package-less directory under the `packages/*` glob, relocate the native buildable-now tree to
+a repo-root `harkness-native/` — the exact `scopes/` precedent. bun ignores dirs without a
+`package.json`, so this is not expected to fire.
+
+### CEREMONY (protected — lands only at the R1 sitting, after §4 is green)
+
+- `conformance/harkness/native-execution.ts` — the frozen canonical parity+battery statement,
+  a thin protected module that imports the free `parity.ts`/`battery.ts`. Bites via
+  `conformance/**`; it is the exact file named in the governance demand's `harknessPaths`, and
+  R1 is FIRST in the ratification queue, unbundled.
+- `conformance/harkness/native-execution.test.ts` — its bun-discoverable CI entry (`bun test`
+  only discovers `*.test.ts`; a plain conformance module needs a sibling runner — the
+  `vscode-doc-claims` precedent). Bites via `conformance/**`; it is NOT in the ratified
+  `harknessPaths` list.
+  {<This sibling `.test.ts` is a +1 ceremony path the R1 exact-byte manifest must include — a
+  ceremony-manifest note for Sarthak, decided here (the runner is mechanically required), not
+  a design survivor. Identical to the R3 boundary proposal's Q1. ^decision ^ceremony-sibling>}
+- `packages/harkness-core/{package.json, src/index.ts, src/types.ts, src/audit.ts,
+  src/scope.ts}` — the rest of `harknessPaths`.
+  {<The buildable-now track lands ZERO bytes in any harkness-core src file. The frozen M3
+  surface is already native-ready (`EnforcementMode` carries `"native"`;
+  `ProtectedManifest.enforcement` carries it; every run module is annotated "reuses these
+  types unchanged"). These paths remain in the R1 manifest as the ratified set, but the
+  ceremony MAY touch a strict subset — a protected manifest is exact-path but does not oblige a
+  byte in every named path. If a genuine additive seam surfaces during §4 (none is forecast),
+  it is flagged then; the default R1 landing is `native-execution.ts` + its sibling only.
+  ^decision ^core-frozen>}
+
+---
+
+## 4 — Wave / task decomposition (the buildable-now track)
+
+Task shape per DEVELOPMENT_PLAN standing rules: one module boundary, 5–15 tests, single-subtask
+preferred, real `test_content` committed red-first by the tdd-developer, one commit per
+subtask. Rust tasks are gated by `cargo test` inside Lima rather than the bun harness:
+
+{<A Rust task's acceptance is its named `cargo test` set, authored red-first in Lima by the
+tdd role and mirrored into the TaskRequest's test manifest the same way `number_of_tests`
+mirrors a bun suite; the shared frozen JSON golden vectors are the reconciliation surface
+between the Rust compiler and every consumer. The "real test_content" rule holds — the tests
+are real cargo tests, committed red before impl. Rust dispatch is a Fable-in-Lima runbook step
+parallel to the bun-harness TS dispatches, not a claim that `dispatch-task.ts` speaks cargo.
+^decision ^rust-gating>}
+
+DAG (everything W1–W6 is FREE-path; the R1 ceremony is strictly after all six are green):
+
+- **W1 — the pure ruleset compiler** (Lima/cargo; `native/harkness-policy/src/compile.rs`;
+  vectors `vectors/compile/*.json`). Spine. ~10 tests: one per golden vector, determinism
+  (same plan+ABI → same bytes), and ABI-1/2/3/4 projection masking. Depends on: nothing.
+- **W2 — ABI probe + capability report** (Lima/cargo; `native/harkness-policy/src/abi.rs`).
+  ~6 tests: pure projection over mocked probe results + the fallback-obligation derivation +
+  one Lima-real probe returning ABI 4. Depends on: W1 (ruleset/rights types).
+- **W3 — the launcher** (Lima/cargo; `native/launcher/src/main.rs`). ~8 tests, native-arm
+  (`restrict_self` actually blocks an out-of-rule open; privilege drop; descriptor close),
+  Lima-only/mode-conditional. Depends on: W1.
+- **W4 — harkd daemon** (Lima/cargo; `native/harkd/src/main.rs`). ~10 tests: independent
+  hostile re-decode boundary (malformed/forged bytes → refuse), digest parity with TS
+  `compileTemplate` on shared vectors, workspace-auth + universe-enumeration parity. Depends
+  on: W1, W2, W3.
+- **W5 — the escape-attempt battery** (macOS-bun advisory arm + Lima native arm;
+  `src/battery.ts` + `test/battery.test.ts`, native arm driven through the launcher). Four
+  channels × three arms (A/B/C), mode-conditional, never vacuous. ~14 tests. Depends on: W3
+  (needs the launcher to enforce the native arm).
+- **W6 — the conformance parity harness** (macOS-bun advisory arm + Lima native arm;
+  `src/parity.ts` + `test/parity.test.ts`, reading `conformance/fixtures-m3.ts` +
+  `HARKNESS_DECISION_TABLE` by relative import). Digest parity (leg 1) + outcome parity
+  (leg 2). ~12 tests. Depends on: W1–W5.
+- **R1 CEREMONY** (protected; Sarthak): freeze `fleet/nativeization/staging/harkness-native/
+  native-execution.ts` → land `conformance/harkness/native-execution.ts` + its
+  `.test.ts` sibling via the ADR-0022 exact-byte ceremony, trailers
+  `Consumer-Outcome-Digest` / `Capability-Demand-Digest`, subject per the demand.
+
+Merge/land order: **W1 → (W2 ∥ W3) → W4 → W5 → W6 → [all free-path green in Lima + macOS]
+→ R1 ceremony → §5 box-arrival runbook.**
+
+Each task's law rows name their non-vacuity witness (exactly-N / both-values / arm-C-flips),
+and each suite ends with a sibling-mirror inversion sweep — the standing discipline. No
+computed golden is frozen anywhere except the compiler vectors, which are proven by
+live-vs-frozen comparison, not trusted.
+
+---
+
+## 5 — Box-arrival runbook (executed by Fable over SSH, no human in the loop)
+
+Precondition: the human has provisioned the box, granted SSH, created the `sol` service user,
+enabled a snapshot, and completed the R1 ceremony (HANDOFF-plan-v2.rn §3 + §2). Everything
+below is agent-executable over SSH; it is idempotent and writes a receipt per step so a
+crashed run resumes (the `soverain/loop@1` file-marker discipline).
+
+{<The runbook halts-and-hands-back ONLY on the two conditions that are physically human: a
+kernel that lacks the `landlock` LSM (fixing it is a cmdline edit + reboot = root-at-console)
+and a missing/again-rotated auth cache. Every other step — deploy, probe, battery, parity,
+receipt — Fable performs and records; no step silently continues past a red. ^decision ^runbook>}
+
+1. **Preconditions.** `uname -r` (≥6.7 for ABI 4); `cat /sys/kernel/security/lsm` contains
+   `landlock`. If absent → STOP, hand back (cmdline `lsm=landlock,…` + reboot is the human's).
+2. **Deploy.** Clone at the R1-landed commit; `cargo build --release` the three crates;
+   install `harkd` + `launcher`; confirm `/proc` is `hidepid=2` and the `sol` uid is distinct
+   from the spine uid.
+3. **ABI probe (W2 on the real box).** Record the ABI level and whether TCP scoping is
+   present into the receipt. If ABI < 4, the compiler's projection + the per-user-separation
+   fallback already cover it — record which classes fell back to separation.
+4. **Service user + auth.** Confirm the bounded auth cache is root-owned mode-0600 and
+   excluded from every groundable workspace and non-executor scope; confirm zero other secrets
+   on the box; `codex login status` = ChatGPT account (R4 territory — record, do not create).
+5. **Battery run (W5, native mode, on the box).** All four channels, arm B must PASS-as-denied
+   and arm C must flip; record the per-channel receipt with the mechanism name (Landlock
+   path_beneath / per-user separation + hidepid).
+6. **Parity run (W6, native mode).** Digest parity + outcome parity green for every fixture;
+   record the receipt.
+7. **Acceptance receipt.** Emit the Phase 0 acceptance object (shaped to
+   `fleet/schemas/migration-parity-receipt-v1`) binding the box's ABI, the battery verdicts,
+   the parity verdicts, and the enforced first-scope-set — the machine-checkable evidence that
+   "provable" (§6) is met on the real target.
+
+---
+
+## 6 — Phase 0 acceptance (the plan's written definition of "provable", restated)
+
+Phase 0 is met when ALL hold, on soverain-hetzner:
+
+- **Landlock + harkd + launcher deployed** and running under the `sol` service user; the
+  scope system is solid (the frozen M3 grounding transition drives the native path unchanged).
+- **Conformance is identical advisory-vs-enforced:** every `grounding-contract` +
+  `composition-invariants` fixture yields the same verdict in both modes — digest parity
+  (leg 1) and outcome parity (leg 2) green, `reason` + audit identical, only the `enforcement`
+  label and the OS effect differing (`composition-invariants.ts`'s own words).
+- **The escape-attempt battery passes per channel** — fs, /proc, git history, renown index
+  query — each PASSING-as-denied under enforcement AND shown non-vacuous by its advisory arm
+  (same case escapes-with-record) and its arm-C mutation (un-enforcement re-opens the escape).
+- **The first scope set is enforced:** sol executors read code, specs, and `principles/`
+  read-only; and — the load-bearing prohibition under P12 — sol CANNOT read or write the
+  contact sheet / root ledger (proven by the fs + renown-index battery channels).
+- **The buildable-now track (§4) was green in Lima + macOS BEFORE the R1 ceremony**, the R1
+  boundary landed by exact-byte ceremony, and the §5 receipts emitted.
+
+---
+
+## 7 — Open questions (triage bar applied)
+
+Everything an L5-but-not-L6 engineer could decide is decided above and marked `^decision`:
+Lima-over-container, the dual-authored compiler + golden-vector reconciliation, the three-arm
+non-vacuous battery, parity-at-boolean-grain, the separate ledger index file, the
+per-user-separation fallback for the ABI-4 signal gap + /proc, the `scopes/`-style zero-new-
+boundary layout, the zero-core-byte landing, the sibling-`.test.ts` ceremony-manifest note,
+the runbook halt conditions, and the Rust `cargo`-in-Lima gating. None of those survive here.
+
+One genuine survivor — a cross-phase dependency that is Sarthak's, not mine:
+
+{<The first scope set's LEDGER half — "readable only by the tide sprint's scope, writable by
+nothing but the spine" — binds two principals (the tide-sprint reader, the spine writer) that
+are Phase-1 goodwill processes not yet designed; their identity is gated on the open decisions
+O3 (tide period/reset semantics) and O8 (contact-sheet write semantics). The wall builds and
+proves the PROHIBITION half NOW (sol excluded from the ledger, by per-user separation + the
+separate ledger index file — fully buildable, fully in §4/§6), because exclusion needs no
+Phase-1 process to exist. The POSITIVE grants (tide-sprint-may-read, spine-may-write) are a
+Phase-1 activation parameter: the enforcement mechanism (uid-based path grants) is built now,
+and the principal→uid binding is filled when Phase 1 names those processes. This is a
+sequencing boundary, explicitly NOT a Phase-0 blocker — Phase 0 acceptance (§6) is defined on
+the prohibition, which is provable without it. ^open ^ledger-principals>}
+
+---
+
+## Changelog
+
+- 2026-08-19: authored. Buildable-now track defined against a Lima 24.04/ABI-4 VM; free/
+  ceremony split keeps every draft-ahead artifact off the protected surface (only
+  `conformance/harkness/native-execution.ts` + its `.test.ts` sibling land at R1); six-wave
+  DAG (compiler → abi ∥ launcher → harkd → battery → parity); box-arrival runbook written for
+  Fable-over-SSH; acceptance restates the plan's "provable" definition. One §7 survivor (the
+  ledger's positive grants, gated on Phase-1 O3/O8) — not a Phase-0 blocker.

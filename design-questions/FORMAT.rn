@@ -1,0 +1,40 @@
+# The design-questions queue — format standard
+
+{<This directory is the ONLY surface through which questions reach Sarthak (user directive 2026-08-19, ADR-0024). One record per file, filename equal to the record id. The viewer (`viewer.html`) embeds every record verbatim and renders the queue; it is regenerated and republished to the same Artifact URL whenever the queue changes. ^standard ^design-questions>}
+
+## Record format: `soverain/design-question@1`
+
+One renown sequence per record, `key: value` lines, in this order:
+
+```
+{<record: design-question
+schema: soverain/design-question@1
+id: <kebab-case, = filename without .rn>
+kind: question | physical-ask | sign-off
+status: open | answered | done
+phase: <ladder phase or gate this belongs to>
+title: <short noun phrase>
+question: <the one thing being asked>
+whyFundamental: <why this passes the triage bar — what constraint only Sarthak can set>
+options: <label — tradeoff || label — tradeoff || …>   (or: none — free prose)
+recommendation: <Fable's recommendation, one sentence, or none>
+defaultIfUnanswered: <what happens if never answered — always the cheapest-to-reverse state>
+unblocks: <what an answer unblocks>
+answer: <empty until Sarthak rules; his words verbatim>
+^design-question>}
+```
+
+Rules, each load-bearing:
+
+- {<Every record must pass the ADR-0024 triage bar: it answers a fundamental design constraint or approach, or it is physically impossible for agents (kind physical-ask), or it is a sign-off that must not be self-certified (kind sign-off). Sub-L6 questions are never filed here — they are decided and recorded as ADRs. ^rule ^bar>}
+- {<defaultIfUnanswered is mandatory and must be the cheapest-to-reverse state, so an unanswered queue never blocks the program and never locks in the expensive branch. ^rule ^default>}
+- {<Answering: Sarthak rules in chat or by filling the answer line. Fable folds the ruling back (status answered, then done once acted on), records consequential rulings as ADRs/DECISIONS, and republishes the viewer. A ruled record is never deleted — done records are the decision provenance. ^rule ^answer>}
+- {<The drift log (`drift-log.rn`, ADR-0026) lives beside the queue with the same record discipline; drift entries that themselves meet the bar become question records here. ^rule ^drift>}
+
+## Amendment 2026-08-21 — SVRN reads this record [ADR-0041]
+
+{<The SVRN extension (products/svrn-vscode) presents every open record as a fixed three-way choice over its `recommendation`: Yes adopts the recommendation, No rejects it (the `defaultIfUnanswered` stands), Alternative is Sarthak's words. Therefore `recommendation` is mandatory for `kind: question` — an agent that files a question takes a position; a record whose recommendation is `none` offers only Alternative and is flagged. ^rule ^three-way ^amendment>}
+
+{<A ruling rewrites exactly two lines of the record in place — `answer: <yes|no|alternative> — (<decider>, <YYYY-MM-DD>) <words>` and `status: answered` — and preserves every other byte; Git holds the history. `status: done` remains the agent's act after folding. ^rule ^ruling-grammar>}
+
+{<A record may live inline in any `.rn` of Sarthak's corpus as well as in a project's `design-questions/` directory; it is the same sequence shape in both homes, recognized by the `^design-question` rag and the `record: design-question` first line, and the viewer continues to embed only this directory. ^rule ^two-homes>}
