@@ -1,0 +1,11 @@
+{
+  "step": 3,
+  "artifacts": [
+    "products/renown-vscode/docs/ste-controlled-vocabulary.md",
+    "products/renown-vscode/docs/_tools/ste-lint.mjs"
+  ],
+  "method": "ASD-STE100-derived: Technical Names (product nouns, exactly one phrase per meaning), Technical Verbs (approved action verbs for procedure steps), a small General Vocabulary of connective/common words, and a Jargon Substitution Table mapping every banned concept from the plan's requirements to either a plain replacement phrase or 'not needed' (the concept never has to be raised for chapters 1-7's scope: install, point at a project folder, create a registry file, type tags, accept completions, read the entity card, read the audit status item, set the three settings).",
+  "lint_design": "ste-lint.mjs is a zero-dependency Node script (spine, not judgment -- house determinism boundary). It parses the vocabulary lists directly out of ste-controlled-vocabulary.md at run time (no duplicated arrays to drift), splits the target doc into H2 chapters, treats any chapter whose title starts with '(Optional)' as excluded from the banned-term scan (so chapter 8 may use the AI vocabulary honestly), and reports: banned-term matches (hard gate), allowlist-adherence gaps (informational proxy metric per goal_scorecards, not a hard gate -- proper nouns like 'Renown' and 'VS Code' and markdown artifacts can legitimately slip through simple tokenization), over-length procedural sentences (>20 words), over-length procedures (>6 steps), passive-voice matches, and gerund-as-noun matches. Exit code 1 on any hard violation.",
+  "scope_note": "the allowlist-adherence check is NOT a full ASD-STE100 dictionary implementation (~900 approved words with strict part-of-speech tagging) -- that is out of scope for one doc set in one session. It is a pragmatic, doc-specific allowlist sized to exactly what user-guide.md's chapters 1-7 need to say, checked mechanically and driven to zero by rewriting the guide, not by inflating the allowlist to swallow whatever was written.",
+  "gate": "the guide is rewritten and the lint re-run until banned_term_matches=0, over_length_sentence_count=0, over_length_procedure_count=0, passive_voice_count=0, gerund_as_noun_count=0, and allowlist_out_of_vocab_count is driven to 0 or annotated (see step_7)."
+}

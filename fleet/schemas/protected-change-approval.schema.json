@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "protected-change-approval@1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "receiptId", "changeId", "repositoryRoot", "baseCommit", "proposalDigest", "manifestDigest", "candidateDigest", "auditDigest", "evidenceDigest", "exactPaths", "nonce", "approvedAt", "expiresAt", "principal", "statement", "signatureFile"],
+  "properties": {
+    "schema": { "const": "protected-change-approval@1" },
+    "receiptId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+    "changeId": { "type": "string" },
+    "repositoryRoot": { "type": "string", "minLength": 1 },
+    "baseCommit": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "proposalDigest": { "$ref": "#/$defs/digest" },
+    "manifestDigest": { "$ref": "#/$defs/digest" },
+    "candidateDigest": { "$ref": "#/$defs/digest" },
+    "auditDigest": { "$ref": "#/$defs/digest" },
+    "evidenceDigest": { "$ref": "#/$defs/digest" },
+    "exactPaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+    "nonce": { "type": "string" },
+    "approvedAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "principal": { "type": "string", "minLength": 1 },
+    "statement": { "const": "I reviewed and approve the exact bytes identified by this receipt for commit." },
+    "signatureFile": { "type": "string", "minLength": 1 }
+  },
+  "$defs": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }
+}
