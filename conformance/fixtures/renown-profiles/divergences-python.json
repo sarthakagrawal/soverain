@@ -1,0 +1,22 @@
+[
+  {
+    "case": "implicit adjacent string-literal concatenation as a docstring (§3.2.1's bare-string check requires exactly one string sentinel on the logical line)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "def f():\n    \"a\" \"b\" — CPython concatenates these into a single string constant and treats it as `f.__doc__`, but the classifier's code-skeleton for this logical line is two sentinel characters (`S S`), not the required lone `S`, so neither literal is promoted to prose; both stay opaque."
+  },
+  {
+    "case": "one-liner suite body (the docstring shares the header's own logical line, so there is no strictly-more-indented successor line to check)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "def f(): \"doc\" — a valid docstring assignment in CPython, but the classifier only ever checks the first *separate* logical line found after a header line; a body written on the header's own line is never considered a candidate and the string stays opaque."
+  },
+  {
+    "case": "indentation compared as raw leading-whitespace character count rather than true tab expansion (§3.2.1's sanctioned approximation), so a file mixing tabs and spaces inconsistently between a header and its suite can make a genuinely-more-indented docstring measure as not-more-indented",
+    "direction": "prose-hidden-as-opaque",
+    "example": "class C:\n\t\"\"\"doc\"\"\" — if the class header itself is prefixed with spaces standing in for a tab elsewhere in the file such that the raw character counts compare equal or lower, the classifier treats the string as not-a-successor-statement and leaves it opaque rather than guessing at tab width."
+  },
+  {
+    "case": "unterminated string literal (single-quoted, triple-quoted, or f-string) at EOF",
+    "direction": "loud-failure",
+    "example": "BROKEN = \"this string never closes — the scanner never guesses where the literal would have ended; it fails the whole scan with one RN102 diagnostic pinned to the opening quote rather than treating the remainder of the file as code or as prose."
+  }
+]

@@ -1,0 +1,470 @@
+<title>Soverain Design Questions</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --paper: #faf7f2;
+    --ink: #1c1a17;
+    --ink-soft: #5f594f;
+    --line: #e4ddd1;
+    --line-strong: #cfc6b6;
+    --accent: #0f6b5c;
+    --accent-ink: #0a4a40;
+    --ask: #a15c0a;
+    --signoff: #5b5a8a;
+    --chip-bg: #f1ece2;
+    --answered: #6b6455;
+    --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #12141a;
+      --ink: #e8e6e1;
+      --ink-soft: #9a968d;
+      --line: #262a33;
+      --line-strong: #3a3f4c;
+      --accent: #4fd1b8;
+      --accent-ink: #7fe0cc;
+      --ask: #e0a458;
+      --signoff: #a3a2d6;
+      --chip-bg: #1b1e26;
+      --answered: #8a857a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #12141a;
+    --ink: #e8e6e1;
+    --ink-soft: #9a968d;
+    --line: #262a33;
+    --line-strong: #3a3f4c;
+    --accent: #4fd1b8;
+    --accent-ink: #7fe0cc;
+    --ask: #e0a458;
+    --signoff: #a3a2d6;
+    --chip-bg: #1b1e26;
+    --answered: #8a857a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 3.5rem 1.25rem 5rem; }
+  header { border-bottom: 1px solid var(--line-strong); padding-bottom: 1.5rem; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 0.75rem;
+  }
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 500;
+    margin: 0 0 0.6rem;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .standfirst { color: var(--ink-soft); font-size: 1.02rem; max-width: 38rem; margin: 0; }
+  .standfirst strong { color: var(--ink); font-weight: 500; }
+  .counts {
+    display: flex; gap: 1.5rem; flex-wrap: wrap;
+    font-family: var(--mono); font-size: 0.78rem;
+    color: var(--ink-soft); margin-top: 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .counts b { color: var(--ink); font-weight: 600; }
+
+  nav {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    padding: 1.1rem 0; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--paper); z-index: 2;
+  }
+  .chip {
+    font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.04em;
+    border: 1px solid var(--line-strong); border-radius: 999px;
+    background: transparent; color: var(--ink-soft);
+    padding: 0.3rem 0.85rem; cursor: pointer;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  article { padding: 2.2rem 0 2.4rem; border-bottom: 1px solid var(--line); }
+  article[hidden] { display: none; }
+  .rec-head { display: flex; align-items: baseline; gap: 0.9rem; flex-wrap: wrap; }
+  .rec-id { font-family: var(--mono); font-size: 0.74rem; color: var(--ink-soft); letter-spacing: 0.05em; }
+  .kind {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; padding: 0.14rem 0.55rem;
+    border-radius: 999px; background: var(--chip-bg);
+  }
+  .kind-question   { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
+  .kind-physical-ask { color: var(--ask); box-shadow: inset 0 0 0 1px var(--ask); }
+  .kind-sign-off   { color: var(--signoff); box-shadow: inset 0 0 0 1px var(--signoff); }
+  .status-answered .kind, .status-done .kind { opacity: 0.55; }
+  .rec-phase { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-soft); }
+  h2 { font-size: 1.55rem; font-weight: 600; margin: 0.55rem 0 0.9rem; letter-spacing: -0.005em; text-wrap: balance; }
+  .status-done h2, .status-answered h2 { color: var(--answered); }
+
+  .row { display: grid; grid-template-columns: 8.2rem 1fr; gap: 0.4rem 1.1rem; margin-top: 0.85rem; }
+  .row-label {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-soft); padding-top: 0.28rem;
+  }
+  .row-body { margin: 0; }
+  .row-question .row-body { font-size: 1.08rem; font-weight: 500; }
+  .row-why .row-body { color: var(--ink-soft); font-style: italic; }
+  .row-why .row-body::before { content: "— "; }
+  ul.options { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+  ul.options li { padding-left: 1rem; border-left: 2px solid var(--line-strong); }
+  ul.options b { font-weight: 600; }
+  .row-rec .row-body { color: var(--accent-ink); }
+  .row-rec .row-label { color: var(--accent-ink); }
+  .row-default .row-body, .row-unblocks .row-body { font-size: 0.95rem; color: var(--ink-soft); }
+  .row-answer .row-body { font-weight: 500; border-left: 2px solid var(--accent); padding-left: 1rem; }
+
+  .actions { margin-top: 1.2rem; }
+  .copy {
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em;
+    background: transparent; border: 1px solid var(--line-strong);
+    color: var(--ink-soft); padding: 0.32rem 0.8rem; border-radius: 999px; cursor: pointer;
+  }
+  .copy:hover { color: var(--ink); border-color: var(--ink-soft); }
+  .copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  footer { padding-top: 1.6rem; font-size: 0.88rem; color: var(--ink-soft); }
+  footer code { font-family: var(--mono); font-size: 0.8em; }
+  .empty { padding: 3rem 0; color: var(--ink-soft); font-style: italic; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0.15rem 0; } .row-label { padding-top: 0.6rem; } }
+  @media (prefers-reduced-motion: no-preference) { article { transition: opacity 120ms ease; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Soverain · PLAN v2 · ADR-0024</p>
+    <h1>Design Questions</h1>
+    <p class="standfirst">Everything below passed the triage bar: <strong>fundamental constraints, physical asks, and sign-offs</strong> — nothing an L5 could decide. Answer in chat, or fill a record's <span style="font-family:var(--mono);font-size:0.85em">answer:</span> line; Fable folds rulings back and republishes this page.</p>
+    <div class="counts" id="counts"></div>
+  </header>
+  <nav id="filters" aria-label="Filter records"></nav>
+  <main id="queue"></main>
+  <footer>
+    Canonical records: <code>design-questions/*.rn</code> (<code>soverain/design-question@1</code>, spec in <code>FORMAT.rn</code>). Sub-L6 rulings live as ADRs — latest: ADR-0025 (R3 workbench Q1–Q6), ADR-0026 (drift channel, parameter posture). This page embeds the record bytes verbatim and parses them in place.
+  </footer>
+</div>
+
+<script type="text/renown" data-file="o1-internal-value-sentence.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o1-internal-value-sentence
+kind: question
+status: answered
+phase: Phase 1 — goodwill constitution
+title: The internal-value sentence
+question: Finish the truncated constitutional sentence: "value for internal facing tools/systems will come t…" — what establishes INTERNAL value in the gift economy?
+whyFundamental: The fleet economy is built on exactly this definition. It is constitution prose — the axiom the exact-rational engine and every invariant test derive from — and only its author can write it. A wrong guess here Goodharts the whole internal economy.
+options: none — free prose. One candidate to react to: "…will come through the tide: internal value is minted only when a design principle's declared influence on shipped work is confirmed by engagement recorded in the superuser's ledger" — value strictly downstream of declared influence + revealed preference, never self-asserted.
+recommendation: React to the candidate rather than drafting cold; accept, rewrite, or replace — the engine only needs the sentence to name its mint condition.
+defaultIfUnanswered: The constitution lands with the sentence marked incomplete-by-author, and goodwill v1 mints from revealed-preference ledger engagement only — no internal-value channel until the sentence exists.
+unblocks: principles/goodwill.rn (the constitution-first step of Phase 1), the prohibition-split ratification that rides the same change, and the internal half of the fleet economy.
+answer: (Sarthak, 2026-08-20, verbatim) "value for internal facing tools/systems will be modeled on the general lens house system. the human developer (and in cases with dev teams, the team of developers) has revealed preferences for what is merged, accepted, and ultimately merged and deployed in production."
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="o2-swarm-visibility-topology.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o2-swarm-visibility-topology
+kind: question
+status: answered
+phase: Gate — five-agent philosophy swarm (unscheduled until ruled)
+title: Swarm visibility topology
+question: What may the five philosophy agents see of each other — and do the barriers cover coordination metadata (git history, task DB, renown index), or only files?
+whyFundamental: This defines what "independent perspectives" means for the swarm. It is unrecoverable after the fact — once agents have seen each other's work, the independence of the run cannot be restored — and it dictates the Phase 0 scope set that must exist before the swarm can be scheduled.
+options: Mutual blindness — strongest independence, costliest coordination, needs five disjoint scopes || One-way glass (later agents read earlier ones) — cheap coordination, imports ordering bias || Windowed — blind during generation, shared during a synthesis window; independence where it matters, one extra phase boundary to enforce
+recommendation: Windowed, with the barriers covering metadata too during the generation window (git history, task DB, renown index are exactly the side channels the Phase 0 escape battery probes — the wall can enforce this for real, advisory mode cannot).
+defaultIfUnanswered: The swarm stays unscheduled — already the ratified state; nothing else waits on this.
+unblocks: Scheduling the five-agent philosophy swarm (now gated on Phase 0 + Phase 1 only).
+answer: (Sarthak, 2026-08-20, verbatim) "the five agents will be mutually independent, and a sixth agent will be able to observe them all and only write that are private to it, the sixth agent exists only to study the other 5 and make recommendations to me on how the 5 are interacting within the goodwill 'gift economy' system and how well each of the 5 is doing on its goals, if there is drift towards one another, and creating living biographies to undersatnd the 5. the 6th agent is someone who fundamentally studies power relationships, social interactions, and appreciates extraordinary beauty — the sixth agent wants beautiful things to be created and tries to make this happen by studying and improving the system it is obsessed with. take your defaults for everything else" — architecture, taken defaults, and consequences: ADR-0028.
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="o3-tide-reset-semantics.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o3-tide-reset-semantics
+kind: question
+status: answered
+phase: Phase 1 — goodwill v1
+title: Tide reset semantics
+question: When a tide resets, does everything reset, or does anything survive across tides — and if so, what?
+whyFundamental: This is the economy's memory model: whether goodwill value compounds across tides or re-derives fresh each time. The ratified tide-reset-idempotence invariant will be property-tested against whichever semantics you pick, and switching later rewrites the meaning of every historical tide.
+options: Total reset — pure idempotence, no compounding bias, each tide is a complete re-derivation from the ledger || Contact-sheet carryover — revealed-preference memory survives, allocations still re-derive; value compounds through preference only || Decision-log carryover — past rulings persist as constraints, preferences re-derive; the conservative inverse of B
+recommendation: Total reset for v1 — it is the semantics the ratified invariant states most cleanly, the simplest honest start, and one live tide of experience beats speculation; revisit with data after the first full tide.
+defaultIfUnanswered: Total reset (the recommendation) — cheapest to reverse, since carryover can be introduced later by replaying history, but memory once granted cannot be honestly ungranted.
+unblocks: The tide sprint's pinned evaluator and the tide-reset-idempotence property suite (Phase 1 acceptance) — and, with O8, the positive half of the wall's first scope set (which process may READ the root ledger; the prohibition half is provable without it, per plans/phase0-wall-contract.rn §7).
+answer: (Sarthak, 2026-08-20, verbatim) "Contact-sheet carryover — revealed-preference memory survives, allocations still re-derive; value compounds through preference only" AND "calculated goodwill decays. initialized at half life (half of good will is lost every tide) but the decay rate itself is a free parameter the system can modify to improve." Recorded interpretation + the decay-rate self-tuning carve-out: ADR-0027.
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="o6-seed-visions.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o6-seed-visions
+kind: question
+status: open
+phase: Phase 3 — staged width
+title: Seed visions for the unspecced three
+question: One paragraph each — what ARE wholenest-studio browser, shell vibes, and bshown? The census tracks them as consumers, but no seed repo or spec exists for any of the three.
+whyFundamental: Product vision is the one input agents cannot generate: what a thing is for, who it serves, and what it must never become. Everything downstream (demands, boundaries, fixtures) derives mechanically once the paragraph exists.
+options: none — free prose per app; parking any app is also an answer (it stays censused as identified-no-spec and Phase 3 fans out without it).
+recommendation: Write the paragraph only for whichever of the three you actually want in the first width expansion; park the rest explicitly rather than implicitly.
+defaultIfUnanswered: All three stay parked; Phase 3 width grows only over consumers that have specs or live repos (darksight, shore, athena, breel, salt-anglers), and the fan-out trigger is computed over that set.
+unblocks: Demand manifests and draft-ahead work for whichever apps get paragraphs; honest census rows for the rest.
+answer:
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="o7-portfolio-disposition.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o7-portfolio-disposition
+kind: question
+status: answered
+phase: Program — displaced backlog
+title: Disposition of Rough Harbors, RSG, Press
+question: The superseded M15–M17 apps (Rough Harbors, RSG, Press) are not census consumers; meanwhile breel and salt-anglers ARE censused but appear on no plan list. What is the portfolio ruling?
+whyFundamental: This is portfolio scope — which products exist in the program's future — and it re-anchors the displaced dogfood gates D2–D5. Only the founder ranks his own portfolio.
+options: Absorb-on-demand — M15–M17 become consumers the day they file a demand; nothing is built until then (pure P2-as-law; costs nothing now) || Retire from plan — remove them from program documents, revisit after Phase 3; cleanest ladder, hardest to socialize later || Mixed — rule per app (e.g. Rough Harbors absorb-on-demand, RSG retire, Press retire)
+recommendation: Absorb-on-demand for all three — the queue is pull-based so an unfiled demand costs zero, and it makes breel/salt-anglers first-class by the same rule: a censused consumer with no demand is simply quiet, not deleted.
+defaultIfUnanswered: Absorb-on-demand (the recommendation) — it is the no-action state of the ratified operating law.
+unblocks: D2–D5 re-anchoring, the Phase 3 fan-out set, and honest program documents.
+answer: (Sarthak, 2026-08-20, verbatim) "move Rough Harbors, RSG, Press to census consumers, make them same priority as others that were listed" — adopted reading: first-class census membership with real priority slots, appended in named order (rough-harbors 9, rsg 10, press 11); repos rough_harbors / feedmind / spectastic. With this the census (now 11) IS the app list, dissolving the reconciliation half of O6; implementation via the census-absorption suite + dispatch (DECISIONS 2026-08-20).
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="o8-like-contact-sheet.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: o8-like-contact-sheet
+kind: question
+status: open
+phase: Phase 1 — goodwill v1
+title: A like's two roles
+question: A like receives no allocation — but does it still write the liker's contact sheet as the weakest revealed-preference signal?
+whyFundamental: This draws the boundary between engagement and value in the gift economy: what counts as revealed preference is a value-system axiom, not an engineering call. It decides whether the cheapest possible gesture is testimony or noise.
+options: Yes, weakest tier — likes write the contact sheet at the lowest weight, allocation stays zero; preference surface is maximally sensitive || No — likes are noise; only substantive engagement (time, revenue, reuse) writes preference; the sheet stays costly-signal-only || Yes, but decaying — likes write and expire unless reinforced by substantive engagement; sensitivity without permanence
+recommendation: Yes, weakest tier — the plan already names the like "the weakest revealed-preference signal", and a preference ledger that ignores revealed preference at any strength is quietly lying about its own name.
+defaultIfUnanswered: No (excluded) — exclusion is the cheapest to reverse: git history preserves likes, so inclusion can be backfilled later; including-then-removing would rewrite ledger history.
+unblocks: The contact-sheet write path in goodwill v1 and the zero-value-without-engagement property suite's like vectors — and, with O3, the positive half of the wall's first scope set (which process may WRITE the contact sheet; the prohibition half is provable without it, per plans/phase0-wall-contract.rn §7).
+answer:
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="p0-hetzner-access.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: p0-hetzner-access
+kind: physical-ask
+status: answered
+phase: Phase 0 — the wall
+title: Provision soverain-hetzner and grant SSH
+question: Two physical acts only: (1) provision the Hetzner box — an account/payment action agents are prohibited from performing; recommend Ubuntu 24.04 LTS or newer with kernel ≥ 6.7 so Landlock ABI 4+ covers TCP scoping (verify after boot: cat /sys/kernel/security/lsm contains landlock). (2) Grant access from this Mac: add a Host soverain-hetzner alias to ~/.ssh/config with a working key.
+whyFundamental: Not a design question — physically impossible for agents (payment, account creation, and key custody are prohibited actions). Everything else in Phase 0 is Fable-owned: the moment SSH resolves, Fable runs the box runbook itself (Landlock ABI probe, dedicated service user, snapshot setup, harkd deploy, escape-attempt battery, advisory-vs-enforced parity run) per plans/phase0-wall-contract.rn.
+options: none — the two acts are the ask; box sizing is unopinionated (the wall is CPU-light; any ≥4GB instance works).
+recommendation: Do (1) and (2) in one sitting; nothing else is needed from you for Phase 0.
+defaultIfUnanswered: The buildable-now track proceeds regardless (compiler, battery, parity harness against a local Linux container); only on-box enforcement acceptance and the §8 executor migration wait.
+unblocks: The keystone gate — provable harkness separation — and with R4, the sol-on-hetzner executor seam that retires the interim local policy.
+answer: (Sarthak, 2026-08-19) "you can access the box with ssh soverain-hetzner" — verified by Fable 2026-08-20: host soverain01-8gb-hil, root SSH; Ubuntu 26.04 LTS, kernel 7.0.0-15-generic, landlock present in the LSM list, Landlock ABI 8 (probed via landlock_create_ruleset on-box — TCP scoping and far beyond); the account-auth bounded build host is ALREADY BOOTSTRAPPED (soverain-agent executor user + soverain-builder/-runtime/-human/sov-judge/sov-applier, mode-700 bounded homes, systemd units installed, codex login status = ChatGPT account — recorded, not created; runbook step 4 pre-satisfied). The contract's "sol" service user resolves to the pre-existing soverain-agent (DECISIONS 2026-08-20). hidepid=2 is deliberately deferred to the deploy step per the runbook. RESIDUAL, console-side only: enable Hetzner snapshots/backups before the first enforcement deploy.
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="r-ceremonies-signing.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: r-ceremonies-signing
+kind: physical-ask
+status: open
+phase: Ratification queue R1 → R4
+title: The four signing ceremonies
+question: Each ratification item binds exact bytes under your allowlisted ssh-ed25519 key — key custody is yours, so each ceremony is a physical act: run fleet:protected-change verify then freeze for the prepared change and sign the approval receipt. Order is ratified: R1 (harkness wall paths, first and unbundled), R2 (schemas/controllers — its governance-glob portions you author directly), R3 (workbench boundary — seven paths per ADR-0025), R4 (account-auth bootstrap — wholly governance, you author directly).
+whyFundamental: The fail-closed design puts the signature outside every agent's reach on purpose; no delegation is possible without dissolving the boundary the program exists to build.
+options: none — procedure reference: HANDOFF-plan-v2.rn §2 (mechanics), fleet/type-change-proposals/renown-workbench-boundary.rn (R3 candidate design), ADR-0025 (R3 rulings already made so the sitting is sign-not-decide).
+recommendation: Sit R1 after the wall's six free-path waves are green (plans/phase0-wall-contract.rn — its R1 manifest is conformance/harkness/native-execution.ts plus its bun-discoverable .test.ts sibling, one added path, same shape as R3's Q1 ruling); R3 can follow immediately after (its design and rulings are done).
+defaultIfUnanswered: Draft-ahead continues in free paths indefinitely; protected boundary files simply never land, and activations never happen — the fail-closed default.
+unblocks: R1 the wall's protected paths; R3 the workbench package boundary; R2/R4 the fleet controllers and the sol auth seam.
+answer:
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="c3-vsix-manual-smoke.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: c3-vsix-manual-smoke
+kind: physical-ask
+status: open
+phase: Renown program close — carried checkpoint C3
+title: Drive the packaged extension once
+question: Install the built vsix into a scratch VS Code profile and check the six behaviors listed in renown/HANDOFF.md §C3 (activation, diagnostics, completion, receipt write, a real percentage in the status bar — not NaN% — and the card preview).
+whyFundamental: A human hand on a real GUI is the one test surface agents cannot drive; everything headless is already covered by the suite.
+options: none — steps are in renown/HANDOFF.md §C3, including the one known honest limitation to expect (node:sqlite fallback at server start).
+recommendation: Ten minutes, any time; nothing sequences behind it.
+defaultIfUnanswered: C3 stays queued; no machine gate is affected.
+unblocks: Closing C3, the last GUI checkpoint of the renown program.
+answer:
+^design-question>}
+</script>
+
+<script type="text/renown" data-file="c5-identity-audit-signoff.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: c5-identity-audit-signoff
+kind: sign-off
+status: open
+phase: Renown program close — carried checkpoint C5
+title: Accept the published identity claim
+question: renown/docs/identity-audit.json publishes informedUseRate 0.1875 (3 informed of 16 level-0 occurrences), scope demo-corpus only, repoCorpus null-with-reason. Do you accept the claim as stated?
+whyFundamental: It is the program's published claim about its own honesty — the one artifact that must not be signed off by anything that produced it. Two independent implementations (the R4 gate's and the Opus reviewer's) re-derived the numbers; what remains is the owner's acceptance, which is irreducibly yours.
+options: Accept as stated || Reject or amend — any change to the published claim is a new ADR, not an edit
+recommendation: Accept — the number was independently re-derived twice, its 0 < rate < 1 structure is by construction, and the four named residuals are honestly scoped.
+defaultIfUnanswered: The claim stands published and frozen exactly as verified; the sign-off row simply stays open.
+unblocks: Closing C5 and, with the Fable acceptance of R4 (Fable-side work, queued), the last open items of the renown program.
+answer:
+^design-question>}
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var KEYS = ["schema","id","kind","status","phase","title","question","whyFundamental","options","whyOptionsMatter","recommendation","defaultIfUnanswered","unblocks","answer"];
+  var KIND_LABEL = { "question": "question", "physical-ask": "physical ask", "sign-off": "sign-off" };
+
+  function parseRecord(text) {
+    var m = text.match(/\{<record: design-question([\s\S]*?)\^design-question>\}/);
+    if (!m) return null;
+    var rec = {};
+    m[1].split("\n").forEach(function (line) {
+      var idx = line.indexOf(":");
+      if (idx < 1) return;
+      var key = line.slice(0, idx).trim();
+      if (KEYS.indexOf(key) === -1) return;
+      rec[key] = line.slice(idx + 1).trim();
+    });
+    return rec.id ? rec : null;
+  }
+
+  var records = [];
+  var blocks = document.querySelectorAll('script[type="text/renown"]');
+  for (var i = 0; i < blocks.length; i++) {
+    var rec = parseRecord(blocks[i].textContent);
+    if (rec) { rec.file = blocks[i].getAttribute("data-file") || ""; records.push(rec); }
+  }
+  var kindOrder = { "question": 0, "physical-ask": 1, "sign-off": 2 };
+  var statusOrder = { "open": 0, "answered": 1, "done": 2 };
+  records.sort(function (a, b) {
+    return (statusOrder[a.status] - statusOrder[b.status]) || (kindOrder[a.kind] - kindOrder[b.kind]);
+  });
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function row(cls, label, bodyNode) {
+    var r = el("div", "row " + cls);
+    r.appendChild(el("div", "row-label", label));
+    bodyNode.classList.add("row-body");
+    r.appendChild(bodyNode);
+    return r;
+  }
+  function prose(text) { var p = el("p"); p.textContent = text; return p; }
+
+  var queue = document.getElementById("queue");
+  records.forEach(function (rec) {
+    var art = el("article", "status-" + rec.status);
+    art.dataset.kind = rec.kind;
+    art.dataset.status = rec.status;
+
+    var head = el("div", "rec-head");
+    head.appendChild(el("span", "rec-id", rec.file || rec.id));
+    head.appendChild(el("span", "kind kind-" + rec.kind, KIND_LABEL[rec.kind] || rec.kind));
+    if (rec.status !== "open") head.appendChild(el("span", "kind", rec.status));
+    head.appendChild(el("span", "rec-phase", rec.phase || ""));
+    art.appendChild(head);
+    art.appendChild(el("h2", null, rec.title || rec.id));
+
+    if (rec.question) art.appendChild(row("row-question", "Question", prose(rec.question)));
+    if (rec.whyFundamental) art.appendChild(row("row-why", "Why yours", prose(rec.whyFundamental)));
+    if (rec.options && rec.options.indexOf("none") !== 0) {
+      var list = document.createElement("ul");
+      list.className = "options";
+      rec.options.split("||").forEach(function (opt) {
+        var li = document.createElement("li");
+        var split = opt.split("—");
+        if (split.length > 1) {
+          var b = el("b", null, split[0].trim() + " — ");
+          li.appendChild(b);
+          li.appendChild(document.createTextNode(split.slice(1).join("—").trim()));
+        } else li.textContent = opt.trim();
+        list.appendChild(li);
+      });
+      art.appendChild(row("row-options", "Options", list));
+    } else if (rec.options) {
+      art.appendChild(row("row-options", "Options", prose(rec.options)));
+    }
+    if (rec.whyOptionsMatter) art.appendChild(row("row-why", "Note", prose(rec.whyOptionsMatter)));
+    if (rec.recommendation) art.appendChild(row("row-rec", "Fable recommends", prose(rec.recommendation)));
+    if (rec.defaultIfUnanswered) art.appendChild(row("row-default", "If unanswered", prose(rec.defaultIfUnanswered)));
+    if (rec.unblocks) art.appendChild(row("row-unblocks", "Unblocks", prose(rec.unblocks)));
+    if (rec.answer) art.appendChild(row("row-answer", "Answer", prose(rec.answer)));
+
+    var actions = el("div", "actions");
+    var btn = el("button", "copy", "Copy answer template");
+    btn.addEventListener("click", function () {
+      var t = "answer " + rec.id + ": ";
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      btn.textContent = "Copied “answer " + rec.id + ": …”";
+      setTimeout(function () { btn.textContent = "Copy answer template"; }, 2200);
+    });
+    actions.appendChild(btn);
+    art.appendChild(actions);
+    queue.appendChild(art);
+  });
+
+  var open = records.filter(function (r) { return r.status === "open"; });
+  function n(kind) { return open.filter(function (r) { return r.kind === kind; }).length; }
+  var counts = document.getElementById("counts");
+  [["open questions", n("question")], ["physical asks", n("physical-ask")], ["sign-offs", n("sign-off")], ["answered", records.length - open.length]].forEach(function (pair) {
+    var s = el("span");
+    var b = el("b", null, String(pair[1]));
+    s.appendChild(b);
+    s.appendChild(document.createTextNode(" " + pair[0]));
+    counts.appendChild(s);
+  });
+
+  var FILTERS = [["all", "All"], ["question", "Questions"], ["physical-ask", "Physical asks"], ["sign-off", "Sign-offs"]];
+  var nav = document.getElementById("filters");
+  var active = "all";
+  FILTERS.forEach(function (pair) {
+    var b = el("button", "chip", pair[1]);
+    b.setAttribute("aria-pressed", pair[0] === active ? "true" : "false");
+    b.addEventListener("click", function () {
+      active = pair[0];
+      var chips = nav.querySelectorAll(".chip");
+      for (var j = 0; j < chips.length; j++) chips[j].setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-pressed", "true");
+      var arts = queue.querySelectorAll("article");
+      for (var k = 0; k < arts.length; k++) {
+        arts[k].hidden = active !== "all" && arts[k].dataset.kind !== active;
+      }
+    });
+    nav.appendChild(b);
+  });
+})();
+</script>
