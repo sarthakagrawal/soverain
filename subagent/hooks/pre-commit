@@ -1,0 +1,121 @@
+#!/bin/bash
+set -euo pipefail
+
+# ─── Pre-commit hook: enforces attempt counting and test gating ───────────────
+#
+# Flow:
+#   1. If .task-failed exists, block immediately (permanent lockout)
+#   2. Read task ID from .task-id
+#   3. Check attempts remaining
+#   4. Run the test suite
+#   5. Parse results and pipe to record-attempt
+#   6. Exit code from record-attempt determines commit outcome:
+#      0 = tests passed, commit allowed
+#      1 = tests failed, retry allowed, commit blocked
+#      2 = 3rd failure — write .task-failed sentinel, block permanently
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# ── Permanent lockout check ──────────────────────────────────────────────────
+# Once .task-failed exists, no commit will ever succeed in this worktree.
+# This is deterministic and cannot be bypassed by the subagent.
+if [ -f "$REPO_ROOT/.task-failed" ]; then
+  echo "══════════════════════════════════════════════════════"
+  echo "  TASK PERMANENTLY FAILED"
+  echo "  This worktree is locked. No further commits allowed."
+  echo "  See .task-report.json for details."
+  echo "══════════════════════════════════════════════════════"
+  exit 1
+fi
+
+# ── Dependency governance (runs for ALL commits) ─────────────────────────────
+if git diff --cached --name-only | grep -q '^package\.json$'; then
+  bun "$REPO_ROOT/subagent/hooks/check-deps.ts" || exit 1
+fi
+
+# ── ADR enforcement (runs for ALL commits) ────────────────────────────────────
+bun "$REPO_ROOT/subagent/hooks/check-adr.ts" || exit 1
+
+# If no .task-id, this worktree isn't managed — allow commit
+if [ ! -f "$REPO_ROOT/.task-id" ]; then
+  exit 0
+fi
+
+TASK_ID=$(cat "$REPO_ROOT/.task-id")
+
+# 0. Test files are immutable — verify against the DB's canonical content
+bun "$REPO_ROOT/subagent/hooks/check-test-integrity.ts" || {
+  echo "══════════════════════════════════════════════════════"
+  echo "  COMMIT BLOCKED: test files were modified."
+  echo "  Restore them exactly, then commit again."
+  echo "══════════════════════════════════════════════════════"
+  exit 1
+}
+
+# 1. Check attempts remaining
+REMAINING_OUTPUT=$(bun "$REPO_ROOT/subagent/developer-commands/attempts-remaining.ts" --task-id "$TASK_ID" 2>&1) || {
+  EXIT_CODE=$?
+  if [ $EXIT_CODE -eq 2 ]; then
+    echo "══════════════════════════════════════════════════════"
+    echo "  No attempts remaining for current subtask."
+    echo "══════════════════════════════════════════════════════"
+    exit 1
+  fi
+  echo "Error checking attempts: $REMAINING_OUTPUT"
+  exit 1
+}
+
+echo "$REMAINING_OUTPUT" | bun -e "
+  const data = JSON.parse(await Bun.stdin.text());
+  console.log('Subtask: ' + data.subtask + ' | Attempts remaining: ' + data.attempts_remaining);
+"
+
+# 2. Run the current subtask's declared test suite. Results go to a temp
+#    file so stray stdout/stderr noise cannot corrupt the JSON.
+SCOPED_JSON=$(mktemp)
+bun "$REPO_ROOT/subagent/hooks/run-scoped-tests.ts" --task-id "$TASK_ID" --out "$SCOPED_JSON" >/dev/null 2>&1 || true
+
+if [ ! -s "$SCOPED_JSON" ]; then
+  rm -f "$SCOPED_JSON"
+  echo "Test runner produced no output — commit blocked (no attempt recorded)."
+  exit 1
+fi
+
+# 3. Build the record-attempt payload in a single parse
+RECORD_INPUT=$(bun -e "
+  const data = JSON.parse(await Bun.file(Bun.argv[1]).text());
+  console.log(JSON.stringify({
+    passing_tests: data.passing_tests ?? 0,
+    total_tests: data.total_tests ?? 1,
+    test_output: String(data.test_output ?? ''),
+  }));
+" "$SCOPED_JSON") || {
+  rm -f "$SCOPED_JSON"
+  echo "Could not parse test results — commit blocked (no attempt recorded)."
+  exit 1
+}
+rm -f "$SCOPED_JSON"
+
+# 4. Record the attempt
+
+RECORD_OUTPUT=$(echo "$RECORD_INPUT" | bun "$REPO_ROOT/subagent/developer-commands/record-attempt.ts" --task-id "$TASK_ID" 2>&1) || {
+  RECORD_EXIT=$?
+  if [ $RECORD_EXIT -eq 2 ]; then
+    # 3rd failure: write the permanent sentinel file
+    echo "FAILED" > "$REPO_ROOT/.task-failed"
+    echo ""
+    echo "══════════════════════════════════════════════════════"
+    echo "  TASK PERMANENTLY FAILED: 3rd failed attempt."
+    echo "  .task-failed written — no further commits possible."
+    echo "  Failure report: .task-report.json"
+    echo "══════════════════════════════════════════════════════"
+    echo ""
+    echo "$RECORD_OUTPUT"
+    exit 1
+  fi
+  # Exit code 1 = failed but retries remain
+  echo "$RECORD_OUTPUT"
+  exit 1
+}
+
+echo "$RECORD_OUTPUT"

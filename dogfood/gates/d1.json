@@ -1,0 +1,15 @@
+{
+  "gate": "D1",
+  "name": "renown-context-dogfood",
+  "entered": "2026-08-12",
+  "enteredAtMilestone": "M2",
+  "processChange": "The repo's own documents are a renown corpus: `bun run renown index .` indexes them (118 documents; the only failures are the two deliberately-malformed divergence fixtures, stored with diagnostics per spec §9.8). From this gate on, renown-program TaskRequests carry relevant `renown query` output over specs/contracts/, specs/normative/, and the control files in their subagent_context (manual orchestrator injection; the automated injection helper and a pre-commit `renown check` hook on annotated docs are deferred enhancements, to be dispatched, not hand-written). Newly annotated control docs must pass `renown check` before they are committed — orchestrator discipline until the hook exists.",
+  "monitor": "Wave gates run `bun run renown index .` and a spot `renown query`; merge-gate reviews check that dispatched TaskRequests cited queried context; the D1 practice is auditable in each wave's OrchestrateRequest JSON (kept in the session scratch and summarized in dev_status).",
+  "rollback": "Leaving or weakening this gate requires an explicit DECISIONS.md reversal entry.",
+  "entryEvidence": {
+    "indexRun": "renown index . → 118 documents indexed, 2 deliberate-fixture failures (RN001/RN008 divergence fixtures), registry environment digest live",
+    "queryRun": "renown query --written deadpan --root . --json → 2 sequences in conformance/fixtures/renown/query-corpus/worked-example.rn with full occurrence provenance",
+    "floor": "732 tests / 0 fail on main; tsc -b --force clean over all 8 packages; m1-m4 demos PASS from a clean clone (m0 demo checks the local harness install and is green in-repo; a virgin clone lacks the gitignored task DB and local hooksPath by design)",
+    "firstProgramTask": "task e93fbe43 (harkness-run spawn §2.4 alignment): Sonnet-5 executor, 13/13 on attempt 2, merged d7884c4"
+  }
+}
