@@ -911,10 +911,12 @@ content in scope of `t`") well-posed, with a unique set of maximal
 disjoint spans as its answer.
 
 Inheritance carries only the `(name, modifier)` pair, and implementations
-must record per pair whether it was written or inherited (and where). Both
-choices exist to serve the query model: provenance is what lets written
-and scope search coexist over one parse, and pair-only propagation is what
-keeps meta-tags out of content queries (§8.4).
+must be able to answer, per pair, whether it was written or inherited (and
+where) — recoverable from the full sets themselves (§7.3, G3), so a
+stored flag is an optimization, not an obligation. Both choices exist to
+serve the query model: provenance is what lets written and scope search
+coexist over one parse, and pair-only propagation is what keeps meta-tags
+out of content queries (§8.4).
 
 ### 8.4 Why meta-tags are a second annotation space
 
