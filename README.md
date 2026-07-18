@@ -43,7 +43,7 @@ const Builder = agent({
 	// what the agent can see — globs compose with ArkType's union syntax
 	see: "src/**/*.{ts,tsx} | test/** | package.json | tsconfig.json",
 	// what it can modify
-	edit: "src/**/*.{ts,tsx}",
+	write: "src/**/*.{ts,tsx}",
 	// what it can create
 	create: "test/**/*.test.ts",
 	// what it can execute
@@ -61,7 +61,7 @@ const SvaBuilder = Builder.and(Sva)
 
 const Reviewer = agent({
 	see: "src/** | docs/**",
-	edit: "never",
+	write: "never",
 })
 
 const Maintainer = Builder.or(Reviewer)      // union: everything either agent may do
@@ -163,14 +163,25 @@ If desks are ArkType types defining a collection of arbitrary text-based files m
 This isn't amateur hour:
 ```TypeScript
 import { agent } from "harkness"
-import { desk } from "writ"
+// writ codegens the "writ/desks" module from your library — every desk,
+// whether auto-created from a folder name or defined in TypeScript,
+// becomes an importable, typechecked identifier, regenerated as desks change
+import { poetry, RedTests } from "writ/desks"
 
 // define a Harkness agent's workspace as the poetry folder
-const Poetry = desk("~/poetry")
-const Poet = agent({ workspace: Poetry })
+// a bare desk is shorthand for { workspace: desk }
+const Poet = agent(poetry)
 
 Poet.allows("~/poetry/is_the_bird_still_singing.docx")  // true
 Poet.allows("~/dev/new_search_engine/src/index.ts")     // false — outside the desk
+
+// any desk type works as a workspace — here an agent whose entire world
+// is TypeScript files currently failing tests. agent(desk, config) scopes
+// the config's permissions to the desk
+const Fixer = agent(RedTests, {
+	see: "**/*.{ts,tsx}",
+	write: "**/*.{ts,tsx}",
+})
 ```
 
 Because writ runs git under the hood, you can use standard git commands in any folder you run Writ on.
