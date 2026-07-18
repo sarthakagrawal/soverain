@@ -593,8 +593,7 @@ export const scrape = tag(scraper)
 import { desk } from "writ"
 import { scraper } from "sva"
 
-// a sprint viewed as a desk is its worklist: every writing claiming
-// ^scrape whose content does not yet pass the spine
+// a sprint viewed as a desk is everything the sprint has ever touched
 const ScrapeQueue = desk(scraper)
 ```
 ```typescript
