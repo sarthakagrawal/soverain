@@ -550,3 +550,61 @@ const confidence_doctrine = doctrine({
 })
 const confidence = tag(confidence_doctrine)   // identical to confidence_level
 ```
+
+## Sprint
+A sprint is an extension of programming linting tools. A sprint is a recursive data structure containing a spine (deterministic code), tissue (non-deterministic judgement criteria), and a pointer to another sprint or None.
+```typescript
+import { sprint } from "sprint"
+
+const deduper = sprint({
+	spine: "./scrape/dedupe.ts",
+	tissue: `/goal collapse near-duplicate rows without dropping
+	legitimate repeats`,
+})
+
+// the pointer: a sprint is a linked list of passes — scrape, then dedupe.
+// `next` defaults to none, so deduper above is the end of its chain
+export const scraper = sprint({
+	spine: "./scrape/spine.ts",
+	tissue: `/goal modify and re-run the spine until it returns data in the
+	shape that the consumer of the scraper expects`,
+	next: deduper,
+})
+```
+
+Sprints are doctrines, which are tags, which are desks, which are agents. 
+```typescript
+import { doctrine } from "memore"
+import { scraper, modular_change } from "sva"
+
+// spine and tissue are doctrine anatomy — the hard half and the soft half.
+// doctrine() composes a sprint like any other doctrine: intersection
+export const careful_scraper = doctrine(scraper, modular_change)
+```
+```typescript
+import { tag } from "renown"
+import { scraper } from "sva"
+
+// same move as tag(poetry): the sprint becomes a renown tag, and writing
+// {<paste the raw table here ^scrape>} claims that span for the sprint
+export const scrape = tag(scraper)
+```
+```typescript
+import { desk } from "writ"
+import { scraper } from "sva"
+
+// a sprint viewed as a desk is its worklist: every writing claiming
+// ^scrape whose content does not yet pass the spine
+const ScrapeQueue = desk(scraper)
+```
+```typescript
+import { agent } from "harkness"
+import { scraper } from "sva"
+
+// a sprint viewed as an agent may read its worklist, edit its own spine,
+// and execute it — nothing else. unscoped it grants nothing, like any agent
+const Scraper = scraper.and(agent({ workspace: "~/sva/scrape" }))
+
+scraper.allows("~/sva/scrape/spine.ts")   // false — inert until scoped
+Scraper.allows("~/sva/scrape/spine.ts")   // true — live, fail-closed elsewhere
+```
