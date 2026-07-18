@@ -10,7 +10,7 @@ As of July 2, 2026, the rate of progress of frontier AI models has rapidly eclip
 These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), synchronizaton & collaboration (taro), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
 
 ## Quickstart
-Soverain is built for Linux in Rust and TypeScript. All user interaction is through human readable markdown files, with optional work in TypeScript for power users. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
+Soverain is built for Linux in Rust and TypeScript. All user interaction is through TypeScript files. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
 
 On Linux only, to install Soverain and run the 5 primitives on your system as 24/7 background daemons:
 ```bash 
@@ -29,7 +29,7 @@ By default, Soverain init will name your personal settings folder "sva" and crea
 **Note:** Linux users seeking to run the harkness daemon, you can only control file visibility and access to users (AI models, automated services, or human users) when their access excludes both the .soverain install folder and the "sva" folder. Otherwise, the user can modify the access controls established in sva or the background system in .soverain.
 
 ## Harkness
-Harkness extends the TypeScript validator "ArkType" to transform file access control into a type assignment. A Harkness "agent" is a vanilla TypeScript file that defines what that agent can see and do in a workspace.
+Harkness extends the TypeScript validator "ArkType" to transform file access control into a type assignment. The goal of Harkness is to provide the interface to define "agents" in terms of what they can see and do on a computer or individual workspace, and infrastructure to enforce those definitions. A Harkness "agent" is a vanilla TypeScript file.
 
 ### Quickstart 
 Create your first agent:
@@ -82,3 +82,6 @@ import { AgentType } from "harkness"
 // AgentType is an ordinary type definition — override one default, keep the rest
 export const agent = AgentType.merge({ workspace: "~" })
 ```
+
+## Writ
+Writ extends the version control system "git" to apply to computer based knowledge work that can be expressed as text.
