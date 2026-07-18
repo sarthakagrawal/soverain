@@ -7,7 +7,7 @@ The 5 primitives can be called as libraries into individual pieces of software, 
 ## Motivation
 As of July 2, 2026, the rate of progress of frontier AI models has rapidly eclipsed the world's expectations of what machines can do. Soverain takes as given that the potential capability of machines is unbounded and trivially exceeds the capacity of the present day global economy. While many ask: "what can machines do?", we ask a better question: "what should machines do?" In the words of arguably the greatest writer of the 20th century — with great power comes great responsibility.
 
-These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), synchronizaton & collaboration (taro), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
+These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), synchronizaton & collaboration (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
 
 ## Quickstart
 Soverain is built for Linux in Rust and TypeScript. All user interaction is through TypeScript files. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
