@@ -420,3 +420,133 @@ Drop `^rw(editor)` into a draft and it enters the editor's queue; delete the tag
 ### The mathematics, briefly
 
 Renown's semantics is order-theoretic, not geometric. Sequences nest but never partially overlap, so a document's spans form a forest under containment; tags propagate upward, so the spans in scope of a tag always form an up-set of that forest — which is why every scope query has a unique answer, a canonical set of maximal disjoint spans. Written tags and full inherited tag sets are two coordinates of one structure, interconvertible by Möbius inversion on the containment order. Exact matching is canonical equality (hashable — the O(1) probe above); field matching is set intersection (interval-indexable). None of this requires vector spaces or machine learning; when a statistical layer is wanted, the multiset of tags in scope of a sequence embeds canonically into a real vector space, and that embedding — not the core semantics — is the interface for it.
+
+## Memore
+
+Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, it also informs the project's conception of memory. Memoirs are stylized memories -- they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
+
+Memore exposes one base type for users: doctrines and engines. Doctrines are the ways things are done, and can include deterministic guarantees enforced by ArkType at both compile-time and run-time.
+
+```typescript
+import { doctrine } from "memore"
+
+// the soft half: a guide — read by a human, injected as a prompt into an AI agent
+const commit_message = doctrine({
+	guide: `One imperative subject line under 50 characters, a blank line,
+	then a body explaining what changed and why — never how. The diff
+	already says how.`,
+})
+
+// the hard half: a deterministic guarantee. `never` is Harkness exclusion
+// packaged as a field — changes merge, always; rebase does not exist here
+const git_prefer_merge = doctrine({
+	never: { exec: "'git rebase*'" },
+})
+
+// doctrines compose the way agents compose — doctrine(a, b) is intersection
+export const git = doctrine(git_prefer_merge, commit_message)
+```
+
+A doctrine exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask how to reconcile divergent branches. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guide in their editor at commit time. An AI agent receives both halves through the type system instead: a soverain agent's definition is intersected with the `git` doctrine, so the rebase exclusion is checked like any other Harkness permission, and the guide is injected into the agent's prompt when it generates a commit message.
+
+Doctrines take other doctrines as readily as config:
+
+```typescript
+const modular_change = doctrine({
+	guide: `A modular change is the smallest edit that leaves the document
+	coherent: one idea, one seam, reviewable alone, reversible alone.
+	Make one at a time.`,
+})
+
+// a style of work: test-driven development. a doctrine is a harkness agent,
+// so every guarantee harkness agents get, doctrines get too
+export const tdd = doctrine(git, modular_change)
+```
+
+Memore doctrines aren't just composable with other primitive types exposed by Soverain -- they are isomorphic. Under the hood, a tdd type and a builder type are both soverain agents.
+```typescript
+import { AgentType } from "harkness"
+import { Builder, tdd } from "sva"
+
+Builder.extends(AgentType)   // true — a builder is a soverain agent
+tdd.extends(AgentType)       // true — and so is a doctrine
+Builder.and(tdd)             // one .and(), no adapter: both sides are agents
+```
+
+All of your agents can have the same git doctrine:
+```typescript
+// sva/agent.ts — the same override pattern harkness itself documents
+import { AgentType } from "harkness"
+import { git } from "./doctrines"
+
+// every agent defined through your constructor carries the git doctrine
+export const agent = AgentType.merge(git)
+```
+This is one of the beautiful conceits of making types first class. Library types are lower-case by convention. As you develop your own defaults, you can create your own types in your "sva" directory. This enables you to have fine-grained control over your system.
+
+Although the tdd doctrine is technically an agent, it is an agent that has no file permissions -- no right to read, write, or execute anything. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style. 
+```typescript
+import { Builder, Designer, tdd } from "sva"
+
+// intersection, not union: a doctrine constrains, and constraints conjoin.
+// tdd names no files, so it removes nothing — permissions pass through
+// untouched, and the discipline binds on top
+export const TddBuilder = Builder.and(tdd)
+export const TddDesigner = Designer.and(tdd)
+```
+
+Doctrines have natural composition with Desks too.
+```typescript
+import { desk } from "writ"
+import { doctrine } from "memore"
+import { tdd } from "sva"
+
+// redefined with a doctrine: every interaction with a writing in RedTests —
+// human or agent — now happens through test-driven development
+const RedTests = desk({
+	writings: "**/*.{ts,tsx}",
+	tests: "'failing'",
+	doctrine: tdd,
+})
+
+// the hard half provably bans linting; the soft half is just good taste
+const Poetry = desk({
+	writings: "~/poetry/**",
+	doctrine: doctrine({
+		never: { exec: "'*lint*' | '*prettier*'" },
+		guide: "Never use the word 'moist'.",
+	}),
+})
+```
+
+And tags.
+```typescript
+import { tag } from "renown"
+import { doctrine } from "memore"
+
+// provenance as law: modifying any sequence appends the actor's identity —
+// the acting agent's own tag under ^author, with uid, agent type, and name
+// (human or machine) riding as meta-tags. the daemon appends it for agents;
+// a human editing outside an agent is asked for it at commit time
+const attributed = doctrine({
+	modify: { renown: "^author" },
+})
+
+// a tag that carries the doctrine of its own evaluation
+export const confidence_level = tag({
+	value: "0 <= number <= 1",
+	doctrine: doctrine({
+		guide: `Confidence is the probability you would bet at. Check the claim
+		against its sources before scoring. 0.5 means you learned nothing;
+		never write 1.`,
+	}),
+})
+
+// the same value built inside-out — doctrine first, tag second.
+// tag() accepts any ArkType type, and a doctrine is one
+const confidence_doctrine = doctrine({
+	guide: `…the same instructions…`,
+	value: "0 <= number <= 1",
+})
+const confidence = tag(confidence_doctrine)   // identical to confidence_level
+```
