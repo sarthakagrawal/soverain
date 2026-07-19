@@ -28,6 +28,35 @@ By default, Soverain init will name your personal settings folder "sva" and crea
 
 **Note:** Linux users seeking to run the harkness daemon, you can only control file visibility and access to users (AI models, automated services, or human users) when their access excludes both the .soverain install folder and the "sva" folder. Otherwise, the user can modify the access controls established in sva or the background system in .soverain.
 
+## Quickstart
+Soverain defines knowledge as a process. All soverain types inherit the canonical process type:
+```typescript
+import {type} from "arktype"
+const process = type({
+	p-goal = [Doctrine] // Doctrine is syntactic sugar for "sva-doctrine" and defaults to soverain defined default "doctrine" in absence of a user defined "sva-doctrine"
+	p-substrate =  [Desk] // analogous syntatic sugar
+	p-criteria = [Rag] // analogous syntatic sugar
+	p-method = [Sprint]  // analogous syntatic sugar
+	p-scope = [Agent] // analogous syntatic sugar
+})
+```
+
+```typescript
+import { process } from "soverain"
+import { RedTests } from "writ/desks"
+import { Builder, evaluatedConfidence, scraper, tdd } from "sva"
+
+// Each entry is a restriction of its corresponding canonical type:
+// Doctrine, Desk, Rag, Sprint, and Agent, respectively.
+export const svaProcess = process.and({
+	"p-goal": [tdd],
+	"p-substrate": [RedTests],
+	"p-criteria": [evaluatedConfidence],
+	"p-method": [scraper],
+	"p-scope": [Builder],
+})
+```
+
 ## Harkness
 Harkness extends the TypeScript validator "ArkType" to transform file access control into a type assignment. The goal of Harkness is to provide the interface to define "agents" in terms of what they can see and do on a computer or individual workspace, and infrastructure to enforce those definitions.
 
