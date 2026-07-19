@@ -9,7 +9,7 @@ As of July 2, 2026, the rate of progress of frontier AI models has rapidly eclip
 
 These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), synchronizaton & collaboration (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
 
-## Quickstart
+## Install
 Soverain is built for Linux in Rust and TypeScript. All user interaction is through TypeScript files. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
 
 On Linux only, to install Soverain and run the 5 primitives on your system as 24/7 background daemons:
