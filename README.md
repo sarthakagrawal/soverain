@@ -211,9 +211,48 @@ writ config track --always --desk '!danger_secrets' "**/.env* | **/secrets/** | 
 
 
 ## Renown 
-Renown extends Markdown with one construct: the tagged sequence. Wrap any span of text in `{<` and `>}`, and any `^word` inside the span is a tag on it. Everything else is ordinary Markdown. Files use the `.rn` extension by convention and compile to vanilla `.md`.
+Renown is a soft superset of natural language. It extends natural language text files, such as Markdown and comments in high level computer code, with two constructs: sequences and rags. A sequence is any span of text wrapped in `{<` and `>}`, and any `^word` inside the span is a rag on it. Rags are also sequences.
 
-The guarantee has two halves, and both are load-bearing. Every Markdown document that contains no unescaped `{<` or `>}` — in practice, every Markdown document — is already a valid Renown document and compiles to itself. And no document is ever silently corrupted: Renown compiles faithfully or fails loudly with a location. There is no third outcome.
+Rags are a portmanteau of 'row' and 'tag'. In data science, 'rows' are slices of datasets that refer to an aspect of the overall data. 'tags' are metadata that refer to an aspect of the data they modify. rows and tags are related tools to understand data, but are not identical — rows are mutually exclusive with one another, while tags are non-exclusive. Philosophically, rags are *neither* rows *nor* tags. Computationally, the renown compiler will collapse a rag to function as either a row or a tag depending on what you require.
+> *Ask, and you shall receive:* A rag can be evaluated as a row — you can search an entire set of renown files by a rag named "confidence-level", and find all information in the set that relates to "confidence-level". A rag can also be evaluated as a tag — you can consider an entire set of data points and pull the "confidence-level" for each such point.
+
+> *Seek, and you shall find:* rags are *not* Retrieval-Augmented Generation (RAG), which are common systems used alongside Large Language Models (LLM's) to improve consistency and accuracy of queries to established questions. Renown does not require LLM's or machine learning (ML) at all in order to function. But, the similarity between rags and RAG does not represent a conceptual collision in the Soverain worldview. They compose very well —> rags are a natural entrypoint to base RAG systems on.
+>> Philosophically, RAG can be thought of as an extension of rags to a subset of LLM systems. The common issue using RAG is building the retrieval dataset — how should a dataset be categorized and analyzed such that RAG systems can deterministically guarantee the highest levels of accuracy and helpfulness? rags can function as an underlying primitive that obviates that question. Because rags don't require RAG to be useful, it is in the interest of users to maintain them and use them. Initial experimentation by the dev team suggests rags are far more scalable and useful when used by LLM agents, since rags can encode context that is handled intuitively by the human brain but is difficult to communicate through linear text.
+
+> *Knock, and the door will be opened.* The non-rigorous but beautiful intuition is that rags enable countable degrees of contextualization of sequences, which are in turn arbitrary sets of natural language. The semantic content of a sequence can be expressed as a summation over the every subsequence of a sequence and every contained power series of rags, recursively. The base case is natural language documents with a single footnote — for computational ease we have confined the size of a footnote to be a single concept expressed by a finite set of hyphenated words, optionally modified by a real scalar quantity.
+
+> Personal update: to every physicist I have ever mocked, forgive me. I knew not what you were doing. The next time someone at the narrows insults you for "cancelling the infitesimals" I will find someone to hold my beer. The world owes you that much.
+
+Every sequence has the same three-element representation: a pointer to its
+nearest proper parent, its literal value, and pointers to the rags written on
+it. The root has no parent, and an empty list means that no rags were written:
+
+```typescript
+export type Sequence = readonly [
+	parent: SequenceId | null,
+	value: string,
+	rags: readonly RagId[],
+]
+
+// A RagId is also a SequenceId and a RagLexeme is also a string, so Rag is
+// a restriction of Sequence: every rag is a sequence, but not conversely.
+export type Rag = Sequence & readonly [
+	target: SequenceId,
+	value: RagLexeme,
+	metaRags: readonly RagId[],
+]
+```
+
+Rag membership comes from the modification edge, not from the spelling alone:
+the text sequence `{<hello>}` and the rag `^hello` have the same literal value,
+but only the latter is referenced from another sequence's third element. The
+branded identifiers, ArkType validators, modifier representation, graph
+invariants, and virtual corpus/document roots are defined in
+[`renown-types.md`](renown-types.md).
+
+Files can be flagged as renown files by appending `.rn` to the extension, e.g. "scraping_script.py.rn" or "numericalTypes.ts.rn" by convention and compile to the initial base extension (e.g. scraping_script.py.rn —> scraping_script.py). Files written with plain .rn extensions compile to vanilla markdown. Compilation is one-way —> you lose sequence definitions and all rags.
+
+The guarantee has two halves, and both are load-bearing. All files readable as .txt files that contain no unescaped `{<` or `>}` outside code blocks — in practice, ~all of it — are already valid Renown documents and compile down to what consumers are used to. And no document is ever silently corrupted: Renown compiles faithfully or fails loudly with a location. There is no third outcome.
 
 ### Quickstart
 
@@ -519,10 +558,10 @@ const Poetry = desk({
 })
 ```
 
-And tags.
+And rags.
 ```typescript
-import { tag } from "renown"
 import { doctrine } from "memore"
+import { confidenceLevel } from "renown/tags"
 
 // provenance as law: modifying any sequence appends the actor's identity —
 // the acting agent's own tag under ^author, with uid, agent type, and name
@@ -532,23 +571,14 @@ const attributed = doctrine({
 	modify: { renown: "^author" },
 })
 
-// a tag that carries the doctrine of its own evaluation
-export const confidence_level = tag({
-	value: "0 <= number <= 1",
+// a confidence rag that carries the doctrine of its own evaluation
+export const evaluatedConfidence = confidenceLevel.and({
 	doctrine: doctrine({
 		guide: `Confidence is the probability you would bet at. Check the claim
 		against its sources before scoring. 0.5 means you learned nothing;
 		never write 1.`,
 	}),
 })
-
-// the same value built inside-out — doctrine first, tag second.
-// tag() accepts any ArkType type, and a doctrine is one
-const confidence_doctrine = doctrine({
-	guide: `…the same instructions…`,
-	value: "0 <= number <= 1",
-})
-const confidence = tag(confidence_doctrine)   // identical to confidence_level
 ```
 
 ## Sprint
