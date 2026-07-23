@@ -18,8 +18,8 @@ The best first version is:
 - Harkness as the policy compiler and least-privilege boundary for Rough Harbors services;
 - Renown as the canonical authoring format, compiled into Markdown and safe HTML;
 - Writ as an asynchronous, encrypted provenance projection, never the live message database;
-- Memore as a permission-preserving, source-linked claim system, never a hidden personality profiler; and
-- virtual Cabinet and Ship's Log views that query canonical events without copying conversations into new rooms.
+- Memore as the type system for user-created Ship's Log entries, never an ambient extraction or profiling system; and
+- virtual Cabin and Ship's Log views that query canonical events without copying conversations into new rooms.
 
 This choice preserves Matrix compatibility and concentrates custom behavior in components Rough Harbors actually needs. A protocol fork would immediately inherit federation, encryption, state-resolution, client-compatibility, and migration obligations while providing little product value. A small homeserver module or gateway may still be required for hard server-side policy enforcement, but that is materially different from inventing a new Matrix dialect.
 
@@ -31,13 +31,13 @@ The product's distinctive promise is:
 
 The source combines five product ideas:
 
-1. **A private communications home.** Every user gets unified views for messages, mail, and people across all of their communities.
+1. **A private communications home.** Every user gets one Correspondence section that switches between messages and letters and carries contact-oriented navigation across all of their communities.
 2. **Paid subject communities.** A Harbor is a member-and-patron community containing rooms, called Ships, with configurable access and paid participation.
 3. **Small-group continuity.** Each person gets one rotating small cohort—their Eight—inside each Harbor.
-4. **Personal and institutional memory.** Ship's Logs, Writ, Renown, and Memore turn discussion into searchable notes, provenance, and ideas.
+4. **Opt-in personal memory.** Ship's Logs use Memore objects for positions and remarks that users explicitly write or create by saving messages.
 5. **Deliberately constrained discovery and extensibility.** People are findable through shared context or an exact handle, and external extensions require approval.
 
-Those ideas fit together, but the source memo does not yet separate user-interface concepts from storage objects, define the authorization model, or state the privacy cost of server-side knowledge extraction. The design below makes those boundaries explicit.
+Those ideas fit together, but the source memo does not yet separate user-interface concepts from storage objects or define the authorization model. The design below makes those boundaries explicit while treating the source's opt-in Memore rule as an invariant.
 
 ## 2. Analysis of the original proposal
 
@@ -45,33 +45,33 @@ Those ideas fit together, but the source memo does not yet separate user-interfa
 
 The original has several ideas worth preserving intact:
 
-- **The Cabin is a better organizing principle than a room list.** People often want “everything from this person” or “all my letters” rather than “open room 47.” A person-, medium-, and context-oriented interface can sit above Matrix without changing Matrix itself.
+- **The Cabin is a better organizing principle than a room list.** People often want “everything from this person” or “all my letters” rather than “open room 47.” Correspondence can provide person-, medium-, and context-oriented navigation above Matrix without changing Matrix itself.
 - **The Eight creates a human-scale center.** Large communities are useful for reach and terrible at guaranteeing belonging. One small, periodically reconsidered cohort gives every participant a stable conversational home.
 - **The Ship's Log joins reflection to conversation.** Personal notes and searches scoped to one community are more valuable together than as separate tools.
 - **The member/patron distinction recognizes two forms of participation.** A Harbor can distinguish the people responsible for its subject matter from those who support and join it without treating patrons as anonymous spectators.
 - **No global people browser is a principled default.** Contextual discoverability reduces unsolicited contact and prevents the platform from becoming a popularity search engine.
 - **Paid Ships share revenue with contributors.** The source attempts to encode reciprocity into the product rather than leaving it to creator discretion.
-- **Soverain's primitives have plausible, separate jobs.** Harkness controls capability, Writ records provenance, Renown gives content explicit semantic structure, and Memore turns evidence into reusable knowledge.
+- **Soverain's primitives have plausible, separate jobs.** Harkness controls capability, Writ records provenance, Renown gives content explicit semantic structure, and Memore types the Ship's Log entries users choose to create.
 
 ### 2.2 Ambiguities and contradictions that must be resolved
 
 | Source concept | Problem | Resolution in this design |
 |---|---|---|
-| “Space” means both a Matrix-like container and a product community. | Matrix already uses **Space** as a technical room type. The source also uses spaces for Cabinet sections. | **Harbor** is the product community and maps to one Matrix Space. Cabinet sections are views, not Spaces. |
-| Cabin contains Messages, Mail, and Contacts “spaces.” | Making these literal rooms duplicates events, creates sync conflicts, and complicates deletion. | Cabin is a private application shell containing three indexed views over canonical events. |
-| Message versus mail is undefined. | Length alone is not a durable distinction, and separate protocols would fragment conversation. | A **Message** is conversational; a **Letter** is subject-bearing and thread-rooted. Both are Matrix message events and can share a conversation room. |
+| “Space” means both a Matrix-like container and a product community. | Matrix already uses **Space** as a technical room type. The source also uses spaces for Cabin sections. | **Harbor** is the product community and maps to one Matrix Space. Cabin sections are views, not Spaces. |
+| Cabin contains separate Messages, Mail, and Contacts “spaces.” | Making these literal rooms duplicates events, creates sync conflicts, and contradicts the single-section interaction model. | Cabin has one **Correspondence** section. It displays either Messages or Letters, never both at once, remembers the last view, and contains contact-oriented navigation. |
+| Message versus mail is undefined. | Length alone is not a durable distinction, and separate protocols would fragment conversation. | A **Message** is conversational; a **Letter** is subject-bearing and thread-rooted. Both are Matrix message events, while **Letters**—never “Mail”—is the product label. |
 | A contact page shows conversations across rooms. | It could accidentally expose other participants' messages or content the viewer can no longer access. | It shows only content the viewer is authorized to see, defaults to the two people's authored exchanges, and expands surrounding context on demand. |
-| Every Harbor has one Writ library for “all messages.” | Direct communications can cross Harbors; global Cabinet queries cross libraries; Git is not a high-frequency message store. | Every event has one canonical scope. Writ receives asynchronous encrypted projections. Cabinet federates queries without copying records. |
+| Every Harbor has one Writ library for “all messages.” | Direct communications can cross Harbors; global Cabin queries cross libraries; Git is not a high-frequency message store. | Every event has one canonical scope. Writ receives asynchronous encrypted projections. Cabin queries federate without copying records. |
 | “reknown” is the backend format. | The repository's primitive is named **Renown**. Also, serving raw Markdown is not sufficient for safe display. | Use **Renown** consistently. Store Renown source, compile to Markdown, then sanitize rendered HTML; retain a plain-text fallback. |
-| Memore tracks “all the ideas individuals are expressing.” | This can become covert profiling, misattribute inference as belief, and leak across audiences. | Memore stores source-linked claims and user-visible inferences. It may not treat a model inference as a person's belief without review or consent. |
+| Memore tracks “all the ideas individuals are expressing.” | This contradicts the Memore type system and would turn ordinary communication into involuntary memory. | Memore is confined to the Ship's Log. It stores only objects a user explicitly creates: a `position` representing a Spectacle guarantee and free-form `remarks` about it, optionally sourced by a message the user saved. |
 | `8+` and “Eight” are both used. | Capacity, eligibility, rotation, and history rules are unstated. | **Eight** is the concept; `8+` can remain the UI mark. It targets eight active people, allows 6–10 during transition, and creates a new private Ship for every cohort edition. |
 | Users can be in only one Eight. | “One” is ambiguous globally versus per Harbor. | A person may have at most one active Eight **per Harbor**. |
 | Any member can create Ships; patrons may or may not have rooms. | Creation, ownership, discoverability, and join permission are conflated. | Separate `may_create`, directory visibility, join policy, and price. Patrons submit structured requests unless Harbor policy grants creation. |
 | Discoverable Ships can allow “all patrons and no other members.” | Matrix power levels do not express product roles by themselves. | Maintain hidden Member and Patron anchor rooms and use restricted join rules, plus the Harbor policy service for exceptions. |
 | Everyone pays, and every participating member receives at least 1% while the platform receives 30%. | “Participation,” the revenue base, fees, refunds, rounding, and payout periods are undefined. | Freeze an eligible contributor roster per accounting period. Each gets at least 1% of Eligible Gross Receipts; the platform gets 30%; no more than 70 contributors may be owed a share. |
-| Exact handles allow unsolicited mail. | No directory does not prevent harassment once a handle leaks. | First contact is a rate-limited, blockable message request. Exact-handle knowledge permits a request, not unrestricted delivery. |
+| Exact handles allow unsolicited letters or messages. | No directory does not prevent harassment once a handle leaks. | First contact is a rate-limited, blockable conversation request. Exact-handle knowledge permits a request, not unrestricted delivery. |
 | Approved extensions are the only extensions. | Approval authority, permissions, audit, and revocation are undefined. | Extensions declare Harkness capabilities, run isolated, receive filtered event streams, and require both catalog approval and Harbor/user consent. |
-| Matrix, Harkness, Writ, Renown, and Memore are all named in one write path. | If all are synchronous, a semantic-index or Git failure can stop messaging. | Matrix accepts and syncs valid messages first. Projection workers process Writ and Memore asynchronously and idempotently. |
+| Matrix, Harkness, Writ, Renown, and Memore are all named in one write path. | If all are synchronous, a semantic-index or Git failure can stop messaging. | Matrix accepts and syncs valid messages first. Projection workers process Writ asynchronously; Memore is invoked only by an explicit Ship's Log write or save action. |
 | Server-side semantics and end-to-end privacy are both implied. | A server cannot inspect, compile, search, or summarize plaintext it cannot decrypt. | Every Ship has an immutable **Managed** or **Sealed** privacy profile with visibly different capabilities. |
 
 ### 2.3 Product risks hidden by the memo
@@ -79,7 +79,7 @@ The original has several ideas worth preserving intact:
 The design must account for the following before launch:
 
 - **Revocation is prospective, not magical.** Removing someone from a room can stop new delivery, but it cannot erase copies or decryption keys they already received.
-- **Semantic metadata can be more sensitive than the prose.** A summary such as “Alice opposes the merger” may be easier to abuse than the source discussion. Derived records must never receive broader access than their evidence.
+- **Saved context can be more sensitive than the prose in place.** Ship's Log objects must remain private, preserve their source provenance, and never widen access to the source event.
 - **Git immutability conflicts with deletion.** Plaintext user content must not be committed permanently to an undeletable history by default.
 - **Paid access and federation do not naturally share a trust model.** A remote homeserver does not inherently understand Rough Harbors subscriptions or contributor payouts.
 - **Small-group matching creates safety obligations.** Blocking, rematching, age eligibility, harassment response, and history separation are product fundamentals, not later moderation features.
@@ -95,11 +95,11 @@ The following terms are canonical throughout the product and codebase.
 | **Harbor** | A paid subject-matter community with policy, roles, billing, and Ships. | Matrix Space plus Harbor control-plane record. |
 | **Ship** | A conversation room within one Harbor. | Matrix room with a custom room type and Harbor parent relation. |
 | **Eight** | A private, system-managed, rotating small-group Ship. | A new Matrix room for each cohort edition. |
-| **Ship's Log** | A user's private notes and Harbor-scoped search workspace. | Encrypted private notes plus virtual search results; not a Harbor room. |
+| **Ship's Log** | A user's private, opt-in collection of Memore objects and saved messages, available globally in the Cabin and by originating Harbor. | Encrypted private Memore objects plus source references; not a Harbor room. |
 | **Cabin** | A user's global private communication workspace. | Application views and private account data; not a Matrix Space. |
-| **Messages** | The Cabinet view for conversational events. | Query over authorized `kind=message` events. |
-| **Mail** | The Cabinet view for subject-bearing letters and their threads. | Query over authorized `kind=letter` roots and relations. |
-| **People** | The Cabinet view for contacts, shared exchanges, and private notes. | Private contact graph plus authorized event projections. |
+| **Correspondence** | The Cabin's single communication section. It shows either Letters or Messages and reopens to the mode the user last viewed. | Mutually exclusive queries over authorized `kind=letter` or `kind=message` events, plus private view state. |
+| **Letters** | The Correspondence mode for subject-bearing letters and their threads. | Query over authorized `kind=letter` roots and relations. |
+| **Messages** | The Correspondence mode for conversational events. | Query over authorized `kind=message` events. |
 | **Berth** | Optional UI name for a patron's landing page inside one Harbor. | Presentation only; not a distinct security or storage type. |
 | **Member** | A Harbor participant eligible for governance, Ship creation, and contributor revenue under Harbor policy. | Harbor role and membership in a hidden role-anchor room. |
 | **Patron** | A paying supporter with access determined by Harbor and Ship policy. | Harbor role and membership in a hidden role-anchor room. |
@@ -122,13 +122,12 @@ The top-level application has four persistent destinations:
 3. **Requests** — invitations, first-contact requests, payment actions, and moderation notices;
 4. **Search** — a permission-aware search across the user's currently accessible corpus.
 
-The Cabin contains:
+The Cabin contains two sections:
 
-- **Messages:** Direct messages and conversational posts, filterable by Harbor, Ship, person, unread state, date, and Renown tag.
-- **Mail:** Letters grouped by subject-bearing thread, filterable by sender, recipient, Harbor context, status, and date.
-- **People:** Contacts with direct exchanges, shared-context activity, private notes, blocks, and relationship labels owned only by the user.
+- **Correspondence:** A single communication surface with mutually exclusive **Messages** and **Letters** modes. It opens to the mode the user last viewed. Both modes are filterable by Harbor, Ship, person, unread state, date, and applicable Renown tags. Selecting a person provides direct exchanges, shared-context activity, private contact notes, blocks, and user-owned relationship labels within the current mode.
+- **Ship's Log:** The user's global collection of explicitly created Memore objects and saved messages, with Harbor filters and source provenance.
 
-These are materialized views for speed but not independent copies. Opening an item always resolves to its canonical event and room.
+Correspondence modes are materialized views for speed but not independent copies. Opening a communication resolves to its canonical event and room. A Ship's Log save is a separate, user-authorized private Memore object that retains the saved content and an immutable reference to its source.
 
 ### 4.2 Harbor navigation
 
@@ -160,29 +159,29 @@ A Message and a Letter share identity, delivery, attachments, reactions, replies
 | Reply behavior | Inline reply or thread | Threaded reply |
 | Draft expectations | Lightweight | Autosaved private draft |
 | Read state | Room/read marker | Per-user opened state where supported |
-| Cabinet destination | Messages | Mail |
+| Correspondence mode | Messages | Letters |
 | Harbor context | Optional | Optional but explicit when present |
 
-The product is not an SMTP email service in the first release. “Mail” is a user-facing metaphor for letters delivered over Rough Harbors/Matrix. An SMTP bridge is a future approved extension and must be visibly marked because it changes the privacy boundary.
+The product is not an SMTP email service in the first release. **Letters** is the explicit user-facing name for durable correspondence delivered over Rough Harbors/Matrix. An SMTP bridge is a future approved extension and must be visibly marked because it changes the privacy boundary.
 
-### 4.4 People view
+### 4.4 Contact navigation within Correspondence
 
-A person appears in People when at least one of these is true:
+A person becomes available to contact-oriented navigation in Correspondence when at least one of these is true:
 
 - the user explicitly adds their exact handle;
 - they share or previously shared an accessible Ship;
 - either person sent the other a contact request; or
 - the user imported them through an approved connector.
 
-The person page has:
+Selecting a person within Correspondence provides:
 
-- **Direct:** DMs and letters between the two accounts;
-- **Shared context:** messages authored by either person in Ships the viewer can currently access, with surrounding conversation collapsed by default;
+- **Direct:** DMs or letters between the two accounts, according to the active Correspondence mode;
+- **Shared context:** communications authored by either person in Ships the viewer can currently access, filtered to the active Correspondence mode and with surrounding conversation collapsed by default;
 - **Harbors:** contexts both accounts currently share, subject to visibility;
 - **Notes:** end-to-end encrypted or local-only notes visible solely to the note owner;
 - **Controls:** accept request, mute, block, report, remove, and forget locally.
 
-The view does not grant new access. A shared event appears only if the viewer can retrieve that event from its canonical room at query time. Losing room access removes it from new server-side results, though already downloaded copies cannot be guaranteed erased.
+This navigation does not grant new access. A shared event appears only if the viewer can retrieve that event from its canonical room at query time. Losing room access removes it from new server-side results, though already downloaded copies cannot be guaranteed erased.
 
 ### 4.5 Exact-handle contact
 
@@ -331,7 +330,7 @@ Matching uses only disclosed constraints:
 - desired meeting/text cadence; and
 - optionally user-selected topics represented by Renown tags.
 
-Memore inferences, private contact notes, sensitive traits, or undisclosed behavioral scores must not be used for matching.
+Memore objects, private contact notes, sensitive traits, or undisclosed behavioral scores must not be used for matching. Rough Harbors does not create Memore inferences at all.
 
 ### 7.3 Rotation and history
 
@@ -358,7 +357,7 @@ Rough Harbors cannot honestly promise both server blindness and server-side sema
 | Encryption in transit/at rest | Yes | Yes |
 | Server validates Renown source | Yes | No; clients validate |
 | Server-side full-text search | Yes | Metadata only |
-| Harbor-wide Memore | Allowed by policy | Off; client-local by default |
+| Ship's Log Memore | Explicit user writes/saves only | Explicit user writes/saves only |
 | Writ plaintext access | Transient under policy | None |
 | Writ encrypted envelope | Yes | Yes |
 | Server moderation | Full configured tooling | Metadata, membership, and user-submitted reports only |
@@ -404,7 +403,7 @@ Example service scopes:
 
 - the Renown compiler can read Managed event bodies but cannot read payment data;
 - the payout service can read billing ledgers but cannot read message bodies;
-- the Memore worker can read only Ships whose policy enables Harbor memory;
+- the Ship's Log service can write only the requesting user's private Memore objects and can read a source event only when that user is currently authorized to retrieve it;
 - an extension receives only explicitly subscribed event classes and never the full homeserver database; and
 - no worker can change its own Harkness scope or read the scope configuration that would let it do so.
 
@@ -478,48 +477,36 @@ client -> Matrix acceptance -> sync to recipients
                                -> Renown validation audit
                                -> Writ encrypted projection
                                -> search projection
-                               -> Memore candidate extraction
 ```
 
-Writ, search, or Memore outages must not stop valid Matrix messaging. Workers retry by event ID, and projections expose lag so the UI can say “indexing” instead of silently omitting data.
+Writ or search outages must not stop valid Matrix messaging. Workers retry by event ID, and projections expose lag so the UI can say “indexing” instead of silently omitting data. Ship's Log availability is independent of message delivery because Memore is not part of the ordinary message write path.
 
 Each Harbor has one Writ library namespace. Direct communication that is not owned by a Harbor belongs to a separate account/conversation namespace. Adding a Harbor context to a letter creates a provenance link; it does not duplicate the letter into the Harbor library.
 
-### 9.4 Memore: evidence-linked ideas, not inferred identities
+### 9.4 Memore: the opt-in Ship's Log type
 
-Memore may extract or accept **claim candidates** from content whose policy permits it. It stores assertions, questions, proposals, decisions, disagreements, and supersessions—not a hidden score for the person.
+Memore is used only when a user explicitly writes a Ship's Log entry or saves a message to the Ship's Log. It does not inspect normal communications, extract candidate claims, build Harbor memory, or infer what a person believes.
 
-A memory record must contain:
+Each Ship's Log entry follows the Soverain Memore Spectacle shape while using Rough Harbors vocabulary:
 
 ```text
-memory_id
-kind: assertion | question | proposal | decision | disagreement | summary
-statement
-speaker_or_authors
-evidence_event_ids
-evidence_audience_label
-extraction_actor: human | model identifier/version
-confidence and review state
-status: candidate | accepted | disputed | superseded | withdrawn
-created_at, expires_at, supersedes
+log_entry_id
+owner_account_id
+position       # the Spectacle's deterministic guarantee
+remarks        # free-form natural-language guidance about the position
+source_event   # optional canonical Matrix event ID and provenance
+source_harbor  # present when the source belongs to a Harbor
+created_at, updated_at
 ```
 
-Rules:
+The two user-authored parts are exactly `position` and `remarks`. Rough Harbors does not add assertion, question, proposal, decision, disagreement, summary, confidence, belief, personality, or other inferred memory kinds.
 
-- A model-extracted candidate is never silently represented as “what Alice believes.”
-- The evidence remains inspectable by every viewer of the derived record.
-- The derived record's audience is the intersection of all source audiences; it can never be broader automatically.
-- Query-time authorization rechecks both the memory and its evidence.
-- Redaction, key destruction, or loss of source access removes or tombstones dependent memories.
-- Speakers can inspect, dispute, correct, or request deletion of memories attributed to them.
-- Sensitive-trait inference, psychological profiling, political classification, and private cross-Harbor dossiers are prohibited by default.
-- Ecosystem-wide memory uses only content deliberately published for ecosystem reuse or separately opted in by its authors and Harbor.
+Saving a message creates a private Memore object only after an explicit user action. The object retains the saved message content and canonical source provenance without changing the source event or its audience. It appears automatically in both:
 
-Three useful scopes remain separate:
+1. the global Ship's Log section of the user's Cabin; and
+2. the originating Harbor's Ship's Log view when the message came from a Harbor.
 
-1. **Private memory:** a user's own notes and client-local extraction;
-2. **Harbor memory:** reviewed knowledge derived from eligible Managed Ships;
-3. **Ecosystem memory:** deliberately published, source-linked material—never an automatic union of Harbor memories.
+No automatic worker may create or publish a Memore object from a message. The owner can edit the `position` and `remarks`, remove the saved object, or follow its provenance back to the source when they still have access.
 
 ## 10. Canonical data ownership
 
@@ -527,12 +514,11 @@ Every record has exactly one canonical owner and any number of views.
 
 | Record | Canonical owner | Views/references |
 |---|---|---|
-| Harbor post | Ship/Matrix room | Cabin, Ship's Log search, People, Harbor search |
-| Direct Message | Direct conversation room | Messages, People |
-| Letter | Conversation room | Mail, People, optional Harbor context link |
-| Ship's Log note | User-private note store | Ship's Log, private search |
-| Contact note | User-private contact store | People only |
-| Memore record | Private, Harbor, or ecosystem memory scope | Search and evidence-linked views |
+| Harbor post | Ship/Matrix room | Correspondence when applicable, Harbor search, explicit Ship's Log saves |
+| Direct Message | Direct conversation room | Correspondence in Messages mode, contact-oriented navigation |
+| Letter | Conversation room | Correspondence in Letters mode, contact-oriented navigation, optional Harbor context link |
+| Ship's Log Memore object | User-private Ship's Log store | Cabin Ship's Log and originating Harbor Ship's Log |
+| Contact note | User-private contact store | Contact-oriented navigation inside Correspondence only |
 | Billing entry | Financial ledger | User receipt, contributor payout, billing admin |
 
 No view owns a second copy of the conversational event. Search indexes contain the minimum fields required and carry an access label. Cache invalidation follows membership, redaction, block, retention, and entitlement events.
@@ -558,8 +544,7 @@ Rough Harbors clients
                                         PostgreSQL  projection workers
                                                       |-- Writ libraries
                                                       |-- search indexes
-                                                      |-- Renown audit
-                                                      `-- Memore candidates
+                                                      `-- Renown audit
 
 All services: Harkness-scoped credentials, event access, files, and commands
 ```
@@ -572,7 +557,7 @@ All services: Harkness-scoped credentials, event access, files, and commands
 - local Renown compiler;
 - Matrix sync, E2EE, relations, and media;
 - encrypted local search for Sealed Ships;
-- private Ship's Log and contact notes;
+- private Ship's Log Memore objects and contact notes;
 - explicit privacy labels and projection-lag states.
 
 **Matrix homeserver**
@@ -610,12 +595,11 @@ All services: Harkness-scoped credentials, event access, files, and commands
 - idempotent consumption keyed by Matrix transaction and event ID;
 - Writ encryption and manifests;
 - Managed search indexes;
-- Memore extraction under policy;
 - erasure and retention propagation.
 
 **Private sync service**
 
-- encrypted blobs for Ship's Log notes, contact notes, user labels, and Sealed local indexes if multi-device sync is enabled;
+- encrypted blobs for Ship's Log Memore objects, contact notes, user labels, and Sealed local indexes if multi-device sync is enabled;
 - ciphertext and minimal routing metadata only;
 - keys controlled by user devices and recoverable through an explicit recovery design.
 
@@ -707,9 +691,9 @@ Financial access buys future service and room membership. It cannot revoke conte
 ### 13.1 Search tiers
 
 - **Room search:** events in one Ship.
-- **Harbor search:** events and accepted memory records across accessible Ships in one Harbor.
-- **Cabin search:** Messages, Mail, People, and private notes across the user's authorized scopes.
-- **Ecosystem search:** only deliberately public/opted-in records.
+- **Harbor search:** events across accessible Ships in one Harbor, plus that user's private Ship's Log entries for the Harbor.
+- **Cabin search:** Correspondence, contact notes, and the user's private Ship's Log across authorized scopes.
+- **Ecosystem search:** only deliberately published communication records; private Ship's Log Memore objects are excluded.
 
 Every query carries the user's current authorization context. Results are the intersection of:
 
@@ -732,20 +716,19 @@ Sealed content is indexed on the user's authorized devices after decryption. A m
 
 The Ship's Log contains:
 
-- private Renown notes;
-- saved event references;
-- user-created collections and tags;
-- searches scoped to the Harbor, including the current and archived Eights the user can access; and
-- provenance labels showing the originating Ship and whether it came from an Eight.
+- private Memore objects with a `position` and free-form `remarks`;
+- explicitly saved messages, including their content and canonical source provenance;
+- a global Cabin view of every object the user has created or saved; and
+- Harbor views that automatically include objects sourced from that Harbor, including its current and archived Eights.
 
-Saving an event stores its ID and optional private commentary, not a second plaintext copy by default. If the source later becomes inaccessible, the UI retains the private note but does not retrieve forbidden source content.
+Saving a message is an explicit opt-in action. It creates a private Memore object and retains both the saved content and its source reference. It does not create Harbor-wide or ecosystem memory, and no model or background worker creates additional entries from it. If the source later becomes inaccessible, the UI can retain the user's private saved object but must clearly mark that the canonical source can no longer be retrieved.
 
 ## 14. Security, privacy, and abuse model
 
 ### 14.1 Core invariants
 
 1. An event has one canonical room and one authoritative access history.
-2. A view, cache, Writ record, or Memore record cannot widen the event's audience.
+2. A view, cache, or Writ record cannot widen the event's audience; a private Ship's Log save is visible only to the user who explicitly created it.
 3. No application-service worker is treated as a pre-acceptance authorization boundary.
 4. Managed and Sealed privacy modes are immutable and always visible.
 5. New Eight editions never inherit old room history or encryption keys.
@@ -753,7 +736,7 @@ Saving an event stores its ID and optional private commentary, not a second plai
 7. Billing administrators have no implied message access; moderators have no implied payout access.
 8. Extension permissions are explicit, narrow, reviewable, and revocable.
 9. Search results are reauthorized at read time.
-10. Deletion propagates to plaintext projections and dependent memories, while the product states honestly what remote recipients may retain.
+10. Deletion propagates to plaintext service projections, while the product states honestly what recipients may already have retained—including in their private Ship's Logs.
 
 ### 14.2 Threats in scope
 
@@ -763,8 +746,7 @@ Saving an event stores its ID and optional private commentary, not a second plai
 - a compromised extension or projection worker;
 - stale entitlement and role races;
 - index-based cross-room data leakage;
-- prompt injection through user content processed by Memore;
-- untrusted model output presented as fact;
+- malicious content embedded in a message saved to a Ship's Log;
 - payment replay, refund abuse, and allocation tampering; and
 - server operators attempting access beyond their service role.
 
@@ -785,7 +767,7 @@ Deletion has layered semantics:
 1. Emit a Matrix redaction/tombstone where applicable.
 2. Remove plaintext from server search, caches, previews, notifications, and Managed rendering stores.
 3. Destroy the per-event Writ content key while retaining the minimum authorized provenance tombstone.
-4. Delete or mark dependent Memore records as unavailable/superseded.
+4. Mark private Ship's Log source links unavailable without silently deleting user-authored `position` or `remarks`.
 5. Enqueue media deletion when no other authorized reference requires retention.
 6. Notify the user that other participants or federated servers may retain prior copies.
 
@@ -847,14 +829,13 @@ Protocol compatibility is preserved throughout, but feature equivalence is never
 | Failure | User-visible behavior | System response |
 |---|---|---|
 | Writ unavailable | Messaging continues; provenance shows delayed | Retry idempotently from durable queue |
-| Memore unavailable | Messaging/search continue; memory marked stale | Resume from event checkpoint |
+| Ship's Log service unavailable | Messaging/search continue; new explicit saves remain pending on the client | Retry the user-authorized write without creating duplicates |
 | Search unavailable | Room timelines work; search reports unavailable | Rebuild from canonical events/manifests |
 | Payment webhook delayed | Existing access follows explicit grace policy | Reconcile provider event by idempotency key |
 | Role-anchor update fails | Do not advertise access as active | Retry and show pending entitlement |
 | Renown client compile fails | Block local send with located error | No event emitted |
 | Managed server validation fails | Reject before Matrix acceptance | Return stable typed error |
 | Sealed client missing keys | Show undecryptable event, never fake empty content | Standard key recovery/request flow |
-| Memore model is uncertain | Store candidate or nothing | Never publish as accepted memory automatically |
 
 Key observability metrics include Matrix send/sync latency, projection lag by worker, authorization denials, stale role anchors, payment reconciliation lag, index reauthorization failures, key-destruction completion, Eight rematch time, and extension access logs.
 
@@ -864,7 +845,7 @@ The first production release should include:
 
 - one Matrix homeserver deployment with federation disabled or allowlisted;
 - Rough Harbors web/desktop client;
-- Cabin Messages, Mail, and People views;
+- Cabin Correspondence with mutually exclusive Messages and Letters modes, last-view persistence, and contact-oriented navigation;
 - Harbors, Member/Patron role anchors, and base subscriptions;
 - Managed and Sealed Ships with explicit immutable privacy mode;
 - invite, request, members, patrons, and mixed Ship policies;
@@ -872,23 +853,23 @@ The first production release should include:
 - direct contact requests, exact-handle entry, blocking, and rate limits;
 - client-side Renown compilation for all authored text;
 - server validation and search for Managed Ships;
-- encrypted private Ship's Log and contact notes;
+- encrypted, opt-in Ship's Log Memore objects and contact notes;
 - Eight enrollment and manual/steward-assisted cohorts with safe room rotation;
 - asynchronous encrypted Writ manifests; and
-- basic human-authored Harbor memory records with evidence links.
+- global and per-Harbor Ship's Log views for user-authored entries and explicitly saved messages.
 
 Deliberately defer:
 
 - arbitrary public federation;
 - SMTP or third-party chat bridges;
-- automatic ecosystem-wide Memore;
-- model-generated beliefs or person profiles;
+- every form of automatic, Harbor-wide, or ecosystem-wide Memore;
+- model-generated memories, beliefs, or person profiles;
 - patron self-service Ship creation;
 - fully automated Eight matching;
 - complex per-Ship recurring pricing and automated 70-way payouts; and
 - third-party extensions beyond one tightly scoped pilot.
 
-The safest sequencing is to prove access, privacy labeling, deletion, and payment reconciliation before adding automated semantic extraction.
+The safest sequencing is to prove access, privacy labeling, deletion, and payment reconciliation while keeping Memore permanently confined to explicit Ship's Log actions.
 
 ## 19. Implementation sequence
 
@@ -904,7 +885,7 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 ### Milestone 1 — communications core
 
 - Deploy Matrix and implement the custom client shell.
-- Build Cabin virtual views, Message/Letter modes, threads, and People.
+- Build Cabin Correspondence with mutually exclusive Message/Letter modes, last-view persistence, threads, and contact-oriented navigation.
 - Add exact-handle requests, blocks, reports, and rate limiting.
 - Add local Renown compile/render and safe HTML.
 
@@ -930,18 +911,18 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 ### Milestone 4 — Eight and private knowledge
 
 - Add enrollment, constraints, manual matching, rotation, and rematch safety.
-- Add encrypted Ship's Log and contact notes.
+- Add encrypted Ship's Log Memore objects, saved-message provenance, global Cabin access, per-Harbor projections, and contact notes.
 - Merge local Sealed and server Managed search results.
 
 **Exit:** a rotation cannot leak old Eight history, and a block reliably prevents rematching.
 
-### Milestone 5 — Memore and revenue share
+### Milestone 5 — Ship's Log and revenue share
 
-- Start with human-created claims and evidence links.
-- Add model candidate extraction only in opted-in Managed Ships.
+- Enforce the Memore Spectacle mapping from `position` and `remarks`.
+- Verify that only explicit Ship's Log writes and message-save actions create Memore objects.
 - Implement contributor roster snapshots, allocation, statements, and payout reconciliation.
 
-**Exit:** every derived claim has viewable evidence and no wider audience; every accounting period balances exactly.
+**Exit:** every Ship's Log entry is user-initiated, private, and source-linked when saved from a message; every accounting period balances exactly.
 
 ### Milestone 6 — extensions and federation
 
@@ -958,7 +939,7 @@ The product is not ready merely because messages send. At minimum:
 ### Correctness
 
 - Every event resolves to exactly one canonical room and scope.
-- Reprocessing the same Matrix/app-service transaction produces no duplicate Writ, search, or Memore record.
+- Reprocessing the same Matrix/app-service transaction produces no duplicate Writ or search record, and retrying an explicit Ship's Log write produces no duplicate Memore object.
 - Contributor allocations, platform share, refunds, and rounding sum exactly to the ledger base.
 - Privacy mode cannot be changed in place.
 
@@ -967,19 +948,19 @@ The product is not ready merely because messages send. At minimum:
 - A patron cannot enter a member-only Ship by calling Matrix directly.
 - A member cannot enter a patrons-only Ship unless explicitly operating/invited.
 - Expiration removes future access within the documented grace bound.
-- Search, People, Ship's Log, Writ, and Memore cannot reveal an event the viewer cannot retrieve.
+- Search, Correspondence, and Writ cannot reveal an event the viewer cannot retrieve; Ship's Log objects are visible only to their owner.
 - Billing staff cannot retrieve message bodies through their administrative credentials.
 
 ### Privacy
 
-- Sealed event bodies are absent from server logs, queues, search, Writ plaintext, and Memore.
+- Sealed event bodies are absent from server logs, queues, search, and Writ plaintext; a user's explicit private Ship's Log save is encrypted separately.
 - Private notes synchronize only as ciphertext outside authorized devices.
 - A new Eight Edition has a new room and fresh encryption sessions.
 - Erasure removes plaintext projections and destroys the corresponding Writ content key.
 
 ### Resilience
 
-- Messaging remains available during Writ, Memore, or search failure.
+- Messaging remains available during Writ, Ship's Log, or search failure.
 - Projection lag is measured and visible.
 - Payment and role reconciliation are replay-safe.
 - A partial Ship-creation transaction converges or rolls forward without a discoverable unauthorized room.
@@ -1028,7 +1009,7 @@ The architecture succeeds when:
 - contributors can verify how money is divided;
 - Renown adds structure without breaking ordinary clients;
 - Writ provides provenance without making deletion dishonest;
-- Memore helps a community remember what was actually said without inventing what people believe; and
+- Memore gives each user an opt-in, typed Ship's Log without analyzing ordinary communication; and
 - Harkness ensures that every service, extension, and administrator can do only what its role requires.
 
 That is the version worth building.
