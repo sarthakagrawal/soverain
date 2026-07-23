@@ -14,7 +14,7 @@ The best first version is:
 
 - a downloadable Rough Harbors client that implements Matrix transport but exposes only Rough Harbors usage;
 - a standards-compatible Matrix homeserver used for identity, rooms, membership, message transport, synchronization, relations, and optional end-to-end encryption;
-- a Rough Harbors capability gateway and control plane for product-only access, roles, billing entitlements, Ship creation, Eight assignment, and policy;
+- a Rough Harbors capability gateway and control plane for product-only access, Harbor and Ocean scope, roles, billing entitlements, Ship creation, Eight assignment, and policy;
 - Harkness as the policy compiler and least-privilege boundary for Rough Harbors services;
 - Renown as the canonical authoring format, compiled into Markdown and safe HTML;
 - Writ as an asynchronous, encrypted provenance projection, never the live message database;
@@ -29,7 +29,7 @@ The product's distinctive promise is:
 
 ## 1. What the source proposal is trying to create
 
-The source combines six product ideas:
+The source combines seven product ideas:
 
 1. **A private communications home.** Every user gets one Correspondence section that switches between messages and letters and carries contact-oriented navigation across all of their communities.
 2. **Paid subject communities.** A Harbor is a member-and-patron community containing rooms, called Ships, with configurable access and paid participation.
@@ -37,6 +37,7 @@ The source combines six product ideas:
 4. **Opt-in personal memory.** Ship's Logs use Memore objects for positions and remarks that users explicitly write or create by saving messages.
 5. **Deliberately constrained discovery and extensibility.** People are findable through shared context or an exact handle, and external extensions require approval.
 6. **Asymmetric Matrix interoperability.** Matrix identities can enter through Rough Harbors, and outside Matrix accounts can request correspondence, but ordinary Matrix clients cannot enter Rough Harbors or turn its UI into a general Matrix inbox.
+7. **Federated communities without multi-Harbor rooms.** Harbor Ships remain anchored to exactly one Harbor, while cross-Harbor group conversations live separately in the Ocean.
 
 Those ideas fit together, but the source memo does not yet separate user-interface concepts from storage objects or define the authorization model. The design below makes those boundaries explicit while treating the source's opt-in Memore rule as an invariant.
 
@@ -72,6 +73,7 @@ The original has several ideas worth preserving intact:
 | Everyone pays, and paid Ships share revenue. | “Participation,” stewardship allocation, the revenue base, fees, refunds, rounding, and payout periods are undefined. | Split Eligible Gross Receipts into 10% for Rough Harbors, 20% for the Harbor stewardship team, and 70% for participating members. Every steward account receives at least 1% of the stewardship pool, and every participating member receives at least 1% of the full revenue base. |
 | Exact handles allow unsolicited letters or messages. | No directory does not prevent harassment once a handle leaks. | First contact is a rate-limited, blockable conversation request. Exact-handle knowledge permits a request, not unrestricted delivery. |
 | Existing Matrix accounts should work, but Rough Harbors must remain a bounded product. | Treating protocol identity as product authorization would expose Harbor resources in ordinary Matrix clients and turn Rough Harbors into a configurable Matrix inbox. | Matrix identity is portable; Rough Harbors capability is not. Existing Matrix accounts onboard through the Rough Harbors client. External Matrix traffic appears only as labeled Letter requests, and standard Matrix clients receive no Rough Harbors capability. |
+| Federation could make a Ship appear to belong to several Harbors. | Multi-parent ownership makes governance, billing, retention, and access policy ambiguous. | Every Ship has exactly one canonical scope: one Harbor or the Ocean. Federation may connect Harbors but never adds a second `harbor_id`. Cross-Harbor group conversations are Ocean Ships. |
 | Approved extensions are the only extensions. | Approval authority, permissions, audit, and revocation are undefined. | Extensions declare Harkness capabilities, run isolated, receive filtered event streams, and require both catalog approval and Harbor/user consent. |
 | Matrix, Harkness, Writ, Renown, and Memore are all named in one write path. | If all are synchronous, a semantic-index or Git failure can stop messaging. | Matrix accepts and syncs valid messages first. Projection workers process Writ asynchronously; Memore is invoked only by an explicit Ship's Log write or save action. |
 | Server-side semantics and end-to-end privacy are both implied. | A server cannot inspect, compile, search, or summarize plaintext it cannot decrypt. | Every Ship has an immutable **Managed** or **Sealed** privacy profile with visibly different capabilities. |
@@ -83,7 +85,7 @@ The design must account for the following before launch:
 - **Revocation is prospective, not magical.** Removing someone from a room can stop new delivery, but it cannot erase copies or decryption keys they already received.
 - **Saved context can be more sensitive than the prose in place.** Ship's Log objects must remain private, preserve their source provenance, and never widen access to the source event.
 - **Git immutability conflicts with deletion.** Plaintext user content must not be committed permanently to an undeletable history by default.
-- **Paid access and federation do not naturally share a trust model.** A remote homeserver does not inherently understand Rough Harbors subscriptions or participating-member and stewardship payouts.
+- **Paid access and federation do not naturally share a trust model.** A remote homeserver does not inherently understand Rough Harbors subscriptions or participating-member and stewardship payouts. Keeping each Harbor Ship in one Harbor prevents federation from silently changing the responsible ledger and policy authority.
 - **Small-group assignment creates safety obligations.** Blocking, reassignment, age eligibility, harassment response, and history separation are product fundamentals, not later moderation features.
 - **Three revenue pools create operational obligations.** The platform must handle the 10% Rough Harbors share, 20% Harbor stewardship share, 70% participating-member share, receipts, refunds, chargebacks, payout identities, tax reporting, payout failures, and auditable rounding.
 - **A contact-centric timeline is surveillance-adjacent.** It must remain private to the user, avoid sentiment scoring, and never expose content merely because the other person once had access to it.
@@ -95,7 +97,10 @@ The following terms are canonical throughout the product and codebase.
 | Term | Meaning | Backing object |
 |---|---|---|
 | **Harbor** | A paid subject-matter community with policy, roles, billing, and Ships. | Matrix Space plus Harbor control-plane record. |
-| **Ship** | A conversation room within one Harbor. | Matrix room with a custom room type and Harbor parent relation. |
+| **Ship** | A conversation room with exactly one canonical scope: one Harbor or the Ocean. | Matrix room with a custom room type and exactly one product scope relation. |
+| **Harbor Ship** | A Ship confined to exactly one Harbor, including after federation. | Matrix room with one immutable `harbor_id` and one Harbor parent relation. |
+| **Ocean** | The separate space where a user sees Ships they belong to that are not confined to one Harbor, including cross-Harbor group conversations. | Rough Harbors Ocean view plus Ocean-scoped Matrix rooms; not a union Harbor. |
+| **Ocean Ship** | A Harbor-neutral group conversation whose participants may come from different Harbors. | Matrix room with one `ocean_id`, no `harbor_id`, and explicit membership. |
 | **Eight** | A private, system-managed, rotating small-group Ship. | A new Matrix room for each cohort edition. |
 | **Ship's Log** | A user's private, opt-in collection of Memore objects and saved messages, available globally in the Cabin and by originating Harbor. | Encrypted private Memore objects plus source references; not a Harbor room. |
 | **Cabin** | A user's global private communication workspace. | Application views and private account data; not a Matrix Space. |
@@ -120,16 +125,17 @@ Calling every user's global area a Cabin avoids changing the product's basic nav
 
 ### 4.1 Global navigation
 
-The top-level application has four persistent destinations:
+The top-level application has five persistent destinations:
 
 1. **Cabin** — private cross-Harbor work;
 2. **Harbors** — communities the user can currently enter;
-3. **Requests** — invitations, internal first-contact requests, payment actions, and moderation notices; external Matrix conversation requests remain in Correspondence's Letters mode;
-4. **Search** — a permission-aware search across the user's currently accessible corpus.
+3. **Ocean** — cross-Harbor and Harbor-neutral Ships the user belongs to;
+4. **Requests** — invitations, internal first-contact requests, payment actions, and moderation notices; external Matrix conversation requests remain in Correspondence's Letters mode;
+5. **Search** — a permission-aware search across the user's currently accessible corpus.
 
 The Cabin contains two sections:
 
-- **Correspondence:** A single communication surface with mutually exclusive **Messages** and **Letters** modes. It opens to the mode the user last viewed. Both modes are filterable by Harbor, Ship, person, unread state, date, and applicable Renown tags. Selecting a person provides direct exchanges, shared-context activity, private contact notes, blocks, and user-owned relationship labels within the current mode.
+- **Correspondence:** A single communication surface with mutually exclusive **Messages** and **Letters** modes. It opens to the mode the user last viewed. Both modes are filterable by Harbor, Ocean, Ship, person, unread state, date, and applicable Renown tags. Selecting a person provides direct exchanges, shared-context activity, private contact notes, blocks, and user-owned relationship labels within the current mode.
 - **Ship's Log:** The user's global collection of explicitly created Memore objects and saved messages, with Harbor filters and source provenance.
 
 Correspondence modes are materialized views for speed but not independent copies. Opening a communication resolves to its canonical event and room. A Ship's Log save is a separate, user-authorized private Memore object that retains the saved content and an immutable reference to its source.
@@ -153,7 +159,13 @@ The interface must always show three independent facts for a Ship:
 
 “Private,” “invite-only,” and “discoverable” are not interchangeable labels.
 
-### 4.3 Messages and letters
+### 4.3 Ocean navigation
+
+The Ocean contains every Ocean Ship the user currently belongs to. An Ocean Ship may contain members or patrons from several Harbors, but it inherits membership from none of them and is never presented inside any participating Harbor. Access is explicit at the Ocean Ship level.
+
+The UI displays each Ocean Ship's participants and origin context without implying that their Harbors co-own the conversation. Saving an Ocean message to the Ship's Log places the Memore object in the Cabin's global Ship's Log; there is no Harbor Ship's Log projection because the source has no `harbor_id`.
+
+### 4.4 Messages and letters
 
 A Message and a Letter share identity, delivery, attachments, reactions, replies, and access controls. They differ in interaction contract:
 
@@ -169,7 +181,7 @@ A Message and a Letter share identity, delivery, attachments, reactions, replies
 
 The product is not an SMTP email service in the first release. **Letters** is the explicit user-facing name for durable correspondence delivered over Rough Harbors/Matrix. An SMTP bridge is a future approved extension and must be visibly marked because it changes the privacy boundary.
 
-### 4.4 Contact navigation within Correspondence
+### 4.5 Contact navigation within Correspondence
 
 A person becomes available to contact-oriented navigation in Correspondence when at least one of these is true:
 
@@ -188,7 +200,7 @@ Selecting a person within Correspondence provides:
 
 This navigation does not grant new access. A shared event appears only if the viewer can retrieve that event from its canonical room at query time. Losing room access removes it from new server-side results, though already downloaded copies cannot be guaranteed erased.
 
-### 4.5 Exact-handle contact
+### 4.6 Exact-handle contact
 
 There is no browseable global people directory in the Rough Harbors client. A sender outside the recipient's shared contexts must know the recipient's complete handle.
 
@@ -203,7 +215,7 @@ Knowing a handle permits one **contact request**, not immediate unrestricted del
 
 Posting in a Ship makes a person's handle visible to people who can view that event. It does not make the handle globally searchable.
 
-### 4.6 External Matrix correspondence
+### 4.7 External Matrix correspondence
 
 An existing Matrix account can be used to onboard to Rough Harbors, but it becomes a Rough Harbors ecosystem account only after the Rough Harbors client completes product registration and receives a Rough Harbors capability. Matrix identity alone grants no Harbor or Ship access.
 
@@ -279,7 +291,8 @@ Every capability is scoped to a Harbor or Ship. “Steward” must never become 
 Each Ship declares the following immutable or versioned fields:
 
 ```text
-identity:        ship_id, harbor_id, canonical Matrix room_id
+identity:        ship_id, canonical Matrix room_id
+scope:           harbor(harbor_id) | ocean(ocean_id)  (immutable, exactly one)
 purpose:         name, description, Renown vocabulary/schema
 privacy_mode:    managed | sealed                 (immutable)
 directory:       hidden | listed                  (versioned)
@@ -292,7 +305,9 @@ revenue_policy:  stewardship and participating-member roster allocations, if pai
 status:          active | read_only | archived
 ```
 
-Directory visibility does not imply join eligibility. A listed invite-only Ship may be visible but require approval. A hidden role-mixed Ship may accept a direct invite or exact link without appearing in discovery.
+`scope` is a discriminated union, not a list. A Harbor Ship has one and only one `harbor_id`; an Ocean Ship has one `ocean_id` and no `harbor_id`. Federation cannot mutate this field or add a parent Harbor.
+
+Directory visibility does not imply join eligibility. A listed invite-only Harbor Ship may be visible but require approval. A hidden role-mixed Harbor Ship may accept a direct invite or exact link without appearing in discovery. Ocean Ships use explicit membership rather than inheriting role eligibility from any Harbor.
 
 ### 6.2 Ship types
 
@@ -304,6 +319,7 @@ Directory visibility does not imply join eligibility. A listed invite-only Ship 
 | **Eight** | Rotating small cohort | Sealed | System assignment only |
 | **Request board** | Propose new Ships | Managed | Patrons post; members review |
 | **Archive** | Read-only published knowledge | Managed | Harbor policy |
+| **Ocean conversation** | Group conversation across Harbor boundaries | Sealed | Explicit invitation/request; no inherited Harbor role |
 
 A one-person private Ship from the source proposal becomes a private Ship's Log notebook. It should not be a Matrix room because federation, room membership, and public room state add no value to a note visible to one person.
 
@@ -311,15 +327,15 @@ A one-person private Ship from the source proposal becomes a private Ship's Log 
 
 Creation is a transaction coordinated by the Harbor control plane:
 
-1. Validate the creator's role, billing state, creation quota, and blocks.
+1. Validate the creator's role, billing state, creation quota, blocks, and exactly one requested scope.
 2. Validate directory, join, privacy, retention, price, and revenue-share policy as one Harkness policy object.
 3. Create the Matrix room and standard state.
 4. Create any required restricted join rules against role anchors.
-5. Add the Ship to the Harbor Space if it should be navigable.
+5. Add the Ship to its one Harbor Space or to the Ocean registry, never both.
 6. Persist the control-plane record and an outbox entry atomically.
 7. Publish the directory projection only after reconciliation succeeds.
 
-Managed Harbor and Ship rooms should be created by a dedicated service actor, particularly under Matrix room version 12 where room creators have special authority. Human stewards receive bounded power levels. Direct user-owned conversations do not need the same administrative model.
+Managed Harbor and Ocean rooms should be created by a dedicated service actor, particularly under Matrix room version 12 where room creators have special authority. Human stewards receive bounded power levels within their Harbor only. Direct user-owned conversations do not need the same administrative model.
 
 ### 6.4 Patron requests
 
@@ -411,7 +427,8 @@ An authorization decision has this conceptual shape:
 type HarborDecision = {
   actor: AccountId
   action: "discover" | "join" | "send" | "accept-external" | "moderate" | "export" | "payout-admin"
-  resource: HarborId | ShipId | EventId
+  resource: HarborId | OceanId | ShipId | EventId
+  scope: { harborId: HarborId } | { oceanId: OceanId }
   role: "member" | "patron" | "external-matrix"
   clientAudience: "rough-harbors" | "matrix"
   entitlement: "active" | "grace" | "expired" | "revoked"
@@ -507,7 +524,7 @@ client -> Matrix acceptance -> sync to recipients
 
 Writ or search outages must not stop valid Matrix messaging. Workers retry by event ID, and projections expose lag so the UI can say “indexing” instead of silently omitting data. Ship's Log availability is independent of message delivery because Memore is not part of the ordinary message write path.
 
-Each Harbor has one Writ library namespace. Direct communication that is not owned by a Harbor belongs to a separate account/conversation namespace. Adding a Harbor context to a letter creates a provenance link; it does not duplicate the letter into the Harbor library.
+Each Harbor has one Writ library namespace. An Ocean Ship belongs to an Ocean conversation namespace, never to the libraries of its participants' Harbors. Direct communication that is not owned by a Harbor or Ocean Ship belongs to a separate account/conversation namespace. Adding a Harbor context to a letter creates a provenance link; it does not duplicate the letter into the Harbor library.
 
 ### 9.4 Memore: the opt-in Ship's Log type
 
@@ -541,6 +558,7 @@ Every record has exactly one canonical owner and any number of views.
 | Record | Canonical owner | Views/references |
 |---|---|---|
 | Harbor post | Ship/Matrix room | Correspondence when applicable, Harbor search, explicit Ship's Log saves |
+| Ocean post | Ocean Ship/Matrix room | Ocean, Correspondence when applicable, Ocean search, explicit Cabin Ship's Log saves |
 | Direct Message | Direct conversation room | Correspondence in Messages mode, contact-oriented navigation |
 | Letter | Conversation room | Correspondence in Letters mode, contact-oriented navigation, optional Harbor context link |
 | External Matrix Letter request | Quarantined external ingress record | Correspondence in Letters mode only, with persistent external-origin labeling |
@@ -548,13 +566,14 @@ Every record has exactly one canonical owner and any number of views.
 | Contact note | User-private contact store | Contact-oriented navigation inside Correspondence only |
 | Billing entry | Financial ledger | User receipt, participating-member payout, stewardship payout, billing admin |
 
-No view owns a second copy of the conversational event. Search indexes contain the minimum fields required and carry an access label. Cache invalidation follows membership, redaction, block, retention, and entitlement events.
+No view owns a second copy of the conversational event. A Ship's canonical owner is either one Harbor or the Ocean and cannot change through federation. Search indexes contain the minimum fields required and carry an access label. Cache invalidation follows membership, redaction, block, retention, and entitlement events.
 
 ## 11. System architecture
 
 ```text
 Rough Harbors client -- Rough Harbors capability --> product gateway
        |                                                |-- Harbor control
+       |                                                |-- Ocean registry
        |-- restricted Matrix transport ----------------|-- Entitlements
        |-- private encrypted sync ----------------------|-- Eight registry
                                                         |-- Payment ledger
@@ -591,7 +610,7 @@ All services: Harkness-scoped credentials, event access, files, and commands
 
 - onboards existing Matrix identities into the Rough Harbors ecosystem;
 - issues short-lived, audience-restricted capabilities after checking product registration and entitlements;
-- rejects general Matrix tokens for every Harbor and Ship operation;
+- rejects general Matrix tokens for every Harbor, Ocean, and Ship operation;
 - filters sync so Rough Harbors resources never appear through ordinary Matrix-client access; and
 - normalizes outside Matrix traffic into persistently labeled Letter requests subject to the recipient's external-request setting.
 
@@ -605,6 +624,7 @@ All services: Harkness-scoped credentials, event access, files, and commands
 **Harbor control plane**
 
 - Harbor and Ship metadata;
+- immutable one-Harbor scope for every Harbor Ship;
 - Member/Patron role lifecycle;
 - steward, head-steward, and other capability grants;
 - Eight assignments authorized by the founder or current head steward;
@@ -612,6 +632,13 @@ All services: Harkness-scoped credentials, event access, files, and commands
 - Ship creation transactions;
 - privacy and retention policy versions;
 - outbox for reliable Matrix state updates.
+
+**Ocean registry**
+
+- Ocean Ship metadata and explicit membership;
+- cross-Harbor group conversations without inherited Harbor roles or entitlements;
+- rejection of every attempt to attach an Ocean Ship to a Harbor or a Harbor Ship to a second Harbor; and
+- outbox for reliable Ocean navigation updates.
 
 **Entitlement service**
 
@@ -656,7 +683,9 @@ Use a reverse-DNS namespace until a permanent product domain exists. Proposed id
 | Product object | Matrix representation |
 |---|---|
 | Harbor | `m.space` room plus `org.soverain.roughharbors.harbor` state |
-| Ship | room type `org.soverain.roughharbors.ship` |
+| Harbor Ship | room type `org.soverain.roughharbors.ship` plus exactly one Harbor parent |
+| Ocean | product-level view plus an `org.soverain.roughharbors.ocean` registry Space |
+| Ocean Ship | room type `org.soverain.roughharbors.ocean_ship` with an Ocean parent and no Harbor parent |
 | Eight edition | room type `org.soverain.roughharbors.eight` |
 | Role anchor | hidden room type `org.soverain.roughharbors.role` |
 | Ship access policy | `org.soverain.roughharbors.ship.access` state |
@@ -744,6 +773,7 @@ Financial access buys future service and room membership. It cannot revoke conte
 
 - **Room search:** events in one Ship.
 - **Harbor search:** events across accessible Ships in one Harbor, plus that user's private Ship's Log entries for the Harbor.
+- **Ocean search:** events across the Ocean Ships the user explicitly belongs to.
 - **Cabin search:** Correspondence, contact notes, and the user's private Ship's Log across authorized scopes.
 - **Ecosystem search:** only deliberately published communication records; private Ship's Log Memore objects are excluded.
 
@@ -790,6 +820,7 @@ Saving a message is an explicit opt-in action. It creates a private Memore objec
 9. Search results are reauthorized at read time.
 10. Deletion propagates to plaintext service projections, while the product states honestly what recipients may already have retained—including in their private Ship's Logs.
 11. Matrix identity never substitutes for a Rough Harbors capability, and every outside Matrix communication enters only through the labeled Letter-request boundary.
+12. Every Ship is scoped to exactly one Harbor or to the Ocean. Federation can never give a Ship two Harbor parents or convert an Ocean Ship into a multi-Harbor Ship.
 
 ### 14.2 Threats in scope
 
@@ -852,17 +883,35 @@ Harkness compiles the granted subset into a runtime scope. Approval never grants
 
 Bridges to SMTP, Slack, Discord, or non-native networks must mark bridged participants and disclose that messages cross into a different retention and encryption domain. Native inbound Matrix correspondence is governed by the fixed external-Letter request flow rather than the extension system. A third-party bridge is not allowed in a Sealed Ship unless every participant consents and the bridge endpoint is explicitly a decrypting participant.
 
-## 16. Federation strategy
+## 16. Federation and the Ocean
 
-### Phase 1: compatible but closed
+### 16.1 One canonical Ship scope
+
+Every Ship has exactly one immutable scope:
+
+```text
+ShipScope = HarborScope(harbor_id) | OceanScope(ocean_id)
+```
+
+A Harbor Ship always belongs to one Harbor. Federating that Harbor may connect identity, discovery, or policy systems, but it never copies, reparents, or jointly assigns the Ship to another Harbor. A server must reject state that supplies multiple Harbor parents, both a Harbor and Ocean parent, or a scope mutation after creation.
+
+### 16.2 Ocean conversations
+
+The Ocean is the user's view of every Ship they belong to that is not confined to a Harbor. A group conversation among members or patrons of different Harbors is an Ocean Ship with explicit participants. It does not inherit the role anchors, billing entitlement, stewardship team, Ship's Log projection, or governance of any participant's Harbor.
+
+Ocean membership grants access only to that Ocean Ship. It does not grant membership in another participant's Harbor, and a Harbor's federation status does not automatically add its members to an Ocean Ship.
+
+### 16.3 Federation phases
+
+#### Phase 1: compatible but closed
 
 Run one Rough Harbors deployment or an allowlisted server set. Use the Matrix client/server contract and standard room/event constructs, but do not federate Harbor resources with arbitrary homeservers. Existing Matrix identities may onboard through the Rough Harbors client, and inbound outside traffic may enter the labeled external-Letter request boundary, without granting a remote server or ordinary Matrix client Harbor access. This keeps billing entitlements, role anchors, deletion propagation, custom authorization, and abuse response within one operational trust domain.
 
-### Phase 2: social federation
+#### Phase 2: social federation
 
 After a Rough Harbors user accepts an external Matrix Letter request, permit the conversation to continue under a visibly reduced guarantee. Every event remains labeled **External Matrix** and stays in Letters. External conversations do not receive Rough Harbors billing, Writ, Ship's Log, or extension assurances merely because they cross the boundary.
 
-### Phase 3: Harbor federation profile
+#### Phase 3: Harbor federation profile
 
 Federate a paid Harbor only after defining and testing:
 
@@ -872,6 +921,7 @@ Federate a paid Harbor only after defining and testing:
 - privacy-mode and retention negotiation;
 - abuse and legal contact endpoints;
 - revenue/payout jurisdiction ownership;
+- proof that every federated Harbor Ship retains exactly one authoritative `harbor_id`;
 - server capability discovery; and
 - capability rejection and Rough Harbors-resource invisibility on ordinary Matrix clients.
 
@@ -902,6 +952,7 @@ The first production release should include:
 - existing-Matrix-identity onboarding and Rough Harbors capability issuance;
 - Cabin Correspondence with mutually exclusive Messages and Letters modes, last-view persistence, and contact-oriented navigation;
 - Harbors, Member/Patron role anchors, and base subscriptions;
+- Ocean navigation and explicitly joined cross-Harbor group conversations;
 - Managed and Sealed Ships with explicit immutable privacy mode;
 - invite, request, members, patrons, and mixed Ship policies;
 - member Ship creation and the patron Request Board;
@@ -952,10 +1003,11 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 ### Milestone 2 — Harbors and Ships
 
 - Build the control plane, role anchors, Ship transaction, and Space hierarchy.
+- Make Ship scope an immutable `harbor(harbor_id) | ocean(ocean_id)` union and build the Ocean registry and navigation.
 - Add all join/directory combinations and privacy-mode creation.
 - Implement Request Board and scoped steward capabilities.
 
-**Exit:** authorization tests demonstrate no cross-role, cross-Ship, or expired-entitlement access.
+**Exit:** authorization tests demonstrate no cross-role, cross-Ship, or expired-entitlement access; every Ship has exactly one Harbor or Ocean scope; and cross-Harbor conversations appear only in the Ocean.
 
 ### Milestone 3 — payment and provenance
 
@@ -987,6 +1039,7 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 - Ship the extension manifest, Harkness runtime isolation, audit, and revocation.
 - Pilot one bridge with explicit privacy disclosure.
 - Define capability negotiation before any paid Harbor federation.
+- Reject every federated attempt to add a second Harbor parent or mutate a Ship into a multi-Harbor scope.
 
 **Exit:** revoking an extension ends new access immediately and completes deletion according to its contract.
 
@@ -997,6 +1050,7 @@ The product is not ready merely because messages send. At minimum:
 ### Correctness
 
 - Every event resolves to exactly one canonical room and scope.
+- Every Ship has exactly one immutable Harbor or Ocean scope; no Ship has two Harbor parents.
 - Reprocessing the same Matrix/app-service transaction produces no duplicate Writ or search record, and retrying an explicit Ship's Log write produces no duplicate Memore object.
 - Rough Harbors, stewardship, and participating-member allocations, refunds, and rounding sum exactly to the ledger base.
 - Privacy mode cannot be changed in place.
@@ -1005,6 +1059,7 @@ The product is not ready merely because messages send. At minimum:
 
 - A patron cannot enter a member-only Ship by calling Matrix directly.
 - A member cannot enter a patrons-only Ship unless explicitly operating/invited.
+- Harbor membership alone cannot enter an Ocean Ship; Ocean membership is explicit.
 - An ordinary Matrix token cannot discover, sync, join, read, or send to a Rough Harbors Harbor or Ship.
 - Expiration removes future access within the documented grace bound.
 - Search, Correspondence, and Writ cannot reveal an event the viewer cannot retrieve; Ship's Log objects are visible only to their owner.
@@ -1028,6 +1083,7 @@ The product is not ready merely because messages send. At minimum:
 
 - Users can always tell Managed from Sealed before sending or paying.
 - Users can distinguish directory visibility from join permission.
+- Users can distinguish Harbor Ships from Ocean Ships, and every cross-Harbor group conversation appears in the Ocean rather than inside multiple Harbors.
 - A person can leave or pause an Eight without a public explanation.
 - Contact requests never disclose a read receipt before acceptance.
 - Correspondence never displays Letters and Messages together and reopens to the user's last mode.
@@ -1070,6 +1126,7 @@ The architecture succeeds when:
 - the Cabin feels personal without duplicating data;
 - the Eight creates belonging without leaking old cohorts;
 - Ships make audience, privacy, and price obvious;
+- the Ocean supports cross-Harbor groups without weakening single-Harbor Ship ownership;
 - participating members and stewards can verify how money is divided;
 - Renown preserves Matrix-compatible transport representations inside the Rough Harbors boundary;
 - Writ provides provenance without making deletion dishonest;
