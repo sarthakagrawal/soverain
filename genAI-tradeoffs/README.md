@@ -1,0 +1,40 @@
+# Generative-AI tradeoffs
+
+This directory is maintained by the `find-tradeoffs` skill. Use its deterministic CLI for every mutation.
+
+## Directory shape
+
+```text
+genAI-tradeoffs/
+├── README.md
+├── kinds_of_tradeoffs.json
+├── tradeoffs.csv
+├── analyses/
+└── proposed_plans/
+```
+
+`kinds_of_tradeoffs.json` defines the allowed vocabulary. `tradeoffs.csv` contains one row per tradeoff and links to a self-contained analysis. Feedback booleans are empty only while pending and then exactly `True` or `False`.
+
+## Tradeoff kinds
+
+| ID | Name | Description |
+| --- | --- | --- |
+| `build-cost` | Cost to build | Money, time, labor, opportunity cost, and resources required to build the change. |
+| `builder-developer-experience` | Builder developer experience | Effects on the user's personal developer experience while building this project. |
+| `customer-developer-experience` | Customer developer experience | Effects on customer developers who adopt, integrate, debug, operate, or extend the project. |
+| `maintenance-cost` | Cost to maintain | Ongoing money, time, labor, operational burden, migration work, and support cost. |
+| `mathematical-formal-guarantees` | Mathematical and formal guarantees | Changes to provable properties, invariants, soundness, completeness, and formal or type-level guarantees. |
+| `non-source-code-implementation-cost` | Non-source-code implementation cost | Cost of distributing, operating, governing, training for, or supporting additions other than shared source code. |
+| `proxy-goals` | Proxy goals | Changes to identified proxy goals, their measurement, and their alignment with the ultimate goal. |
+| `reliability` | Reliability | Changes to availability, fault tolerance, recovery, consistency, failure correctness, and operational predictability. |
+| `security` | Security | Changes to threats, attack surface, confidentiality, integrity, authorization, privacy, and abuse resistance. |
+| `ultimate-goal` | Ultimate goal | Changes to the project's ultimate goal, including scope shifts and optimization of a different objective. |
+| `user-experience` | User experience | Changes to usability, accessibility, comprehension, trust, effort, satisfaction, and user outcomes. |
+
+## Tradeoff catalog
+
+| Identified | Tradeoff | Synopsis | Kinds | Plan |
+| --- | --- | --- | --- | --- |
+| — | _No tradeoffs recorded._ | — | — | — |
+
+Generated deterministically by `find-tradeoffs`.
