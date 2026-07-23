@@ -60,8 +60,8 @@ The original has several ideas worth preserving intact:
 | Source concept | Problem | Resolution in this design |
 |---|---|---|
 | “Space” means both a Matrix-like container and a product community. | Matrix already uses **Space** as a technical room type. The source also uses spaces for Cabin sections. | **Harbor** is the product community and maps to one Matrix Space. Cabin sections are views, not Spaces. |
-| Cabin contains separate Messages, Mail, and Contacts “spaces.” | Making these literal rooms duplicates events, creates sync conflicts, and contradicts the single-section interaction model. | Cabin has one **Correspondence** section. It displays either Messages or Letters, never both at once, remembers the last view, and contains contact-oriented navigation. |
-| Message versus mail is undefined. | Length alone is not a durable distinction, and separate protocols would fragment conversation. | A **Message** is conversational; a **Letter** is subject-bearing and thread-rooted. Both are Matrix message events, while **Letters**—never “Mail”—is the product label. |
+| Cabin communication could be split into separate medium and contact sections. | Making these literal rooms duplicates events, creates sync conflicts, and contradicts the single-section interaction model. | Cabin has one **Correspondence** section. It displays either Messages or Letters, never both at once, remembers the last view, and contains contact-oriented navigation. |
+| Message versus Letter needs an explicit contract. | Length alone is not a durable distinction, and separate protocols would fragment conversation. | A **Message** is conversational; a **Letter** is subject-bearing and thread-rooted. Both are Matrix message events, and **Letters** is the product label. |
 | A contact page shows conversations across rooms. | It could accidentally expose other participants' messages or content the viewer can no longer access. | It shows only content the viewer is authorized to see, defaults to the two people's authored exchanges, and expands surrounding context on demand. |
 | Every Harbor has one Writ library for “all messages.” | Direct communications can cross Harbors; global Cabin queries cross libraries; Git is not a high-frequency message store. | Every event has one canonical scope. Writ receives asynchronous encrypted projections. Cabin queries federate without copying records. |
 | “reknown” is the backend format. | The repository's primitive is named **Renown**. Also, serving raw Markdown is not sufficient for safe display. | Use **Renown** consistently. Store Renown source, compile to Markdown, then sanitize rendered HTML; retain a plain-text fallback. |
@@ -102,7 +102,7 @@ The following terms are canonical throughout the product and codebase.
 | **Ocean** | The separate space where a user sees Ships they belong to that are not confined to one Harbor, including cross-Harbor group conversations. | Rough Harbors Ocean view plus Ocean-scoped Matrix rooms; not a union Harbor. |
 | **Ocean Ship** | A Harbor-neutral group conversation whose participants may come from different Harbors. | Matrix room with one `ocean_id`, no `harbor_id`, and explicit membership. |
 | **Eight** | A private, system-managed, rotating small-group Ship. | A new Matrix room for each cohort edition. |
-| **Ship's Log** | A user's private, opt-in collection of Memore objects and saved messages, available globally in the Cabin and by originating Harbor. | Encrypted private Memore objects plus source references; not a Harbor room. |
+| **Ship's Log** | A user's private, opt-in collection of Memore objects and saved messages, available globally in the Cabin and by originating Harbor. | Encrypted private Memore objects with saved content and source provenance; not a Harbor room. |
 | **Cabin** | A user's global private communication workspace. | Application views and private account data; not a Matrix Space. |
 | **Correspondence** | The Cabin's single communication section. It shows either Letters or Messages and reopens to the mode the user last viewed. | Mutually exclusive queries over authorized `kind=letter` or `kind=message` events, plus private view state. |
 | **Letters** | The Correspondence mode for subject-bearing letters and their threads. | Query over authorized `kind=letter` roots and relations. |
@@ -136,7 +136,7 @@ The top-level application has five persistent destinations:
 The Cabin contains two sections:
 
 - **Correspondence:** A single communication surface with mutually exclusive **Messages** and **Letters** modes. It opens to the mode the user last viewed. Both modes are filterable by Harbor, Ocean, Ship, person, unread state, date, and applicable Renown tags. Selecting a person provides direct exchanges, shared-context activity, private contact notes, blocks, and user-owned relationship labels within the current mode.
-- **Ship's Log:** The user's global collection of explicitly created Memore objects and saved messages, with Harbor filters and source provenance.
+- **Ship's Log:** The user's global collection of explicitly created Memore objects and saved messages, with Harbor and Ocean filters and source provenance.
 
 Correspondence modes are materialized views for speed but not independent copies. Opening a communication resolves to its canonical event and room. A Ship's Log save is a separate, user-authorized private Memore object that retains the saved content and an immutable reference to its source.
 
@@ -439,14 +439,14 @@ type HarborDecision = {
 
 The decision is evaluated at the boundary where the action occurs and recorded with the policy version. A Harkness rule inside a client is a user-experience check, not a security boundary; an untrusted client can bypass it.
 
-Matrix-native membership, join rules, and power levels should enforce everything they can, but Matrix identity or room membership alone is not Rough Harbors authorization. Every Harbor read, sync, join, and send must also present a short-lived `rough-harbors` audience capability. The trusted gateway or homeserver module must exclude Rough Harbors resources from tokens issued to general Matrix clients. A Matrix application service is not sufficient for this boundary: application services observe and inject relevant events but cannot prevent or modify a client event already accepted by the homeserver.
+Matrix-native membership, join rules, and power levels should enforce everything they can, but Matrix identity or room membership alone is not Rough Harbors authorization. Every Harbor or Ocean read, sync, join, and send must also present a short-lived `rough-harbors` audience capability. The trusted gateway or homeserver module must exclude Rough Harbors resources from tokens issued to general Matrix clients. A Matrix application service is not sufficient for this boundary: application services observe and inject relevant events but cannot prevent or modify a client event already accepted by the homeserver.
 
 Example service scopes:
 
 - the Renown compiler can read Managed event bodies but cannot read payment data;
 - the payout service can read billing ledgers but cannot read message bodies;
 - the Ship's Log service can write only the requesting user's private Memore objects and can read a source event only when that user is currently authorized to retrieve it;
-- the external Matrix ingress can create only labeled Letter requests and cannot join, enumerate, or expose Harbor resources;
+- the external Matrix ingress can create only labeled Letter requests and cannot join, enumerate, or expose Harbor or Ocean resources;
 - an extension receives only explicitly subscribed event classes and never the full homeserver database; and
 - no worker can change its own Harkness scope or read the scope configuration that would let it do so.
 
@@ -539,6 +539,7 @@ position       # the Spectacle's deterministic guarantee
 remarks        # free-form natural-language guidance about the position
 source_event   # optional canonical Matrix event ID and provenance
 source_harbor  # present when the source belongs to a Harbor
+source_ocean   # present instead when the source belongs to an Ocean Ship
 created_at, updated_at
 ```
 
@@ -562,7 +563,7 @@ Every record has exactly one canonical owner and any number of views.
 | Direct Message | Direct conversation room | Correspondence in Messages mode, contact-oriented navigation |
 | Letter | Conversation room | Correspondence in Letters mode, contact-oriented navigation, optional Harbor context link |
 | External Matrix Letter request | Quarantined external ingress record | Correspondence in Letters mode only, with persistent external-origin labeling |
-| Ship's Log Memore object | User-private Ship's Log store | Cabin Ship's Log and originating Harbor Ship's Log |
+| Ship's Log Memore object | User-private Ship's Log store | Cabin Ship's Log and, when present, originating Harbor Ship's Log |
 | Contact note | User-private contact store | Contact-oriented navigation inside Correspondence only |
 | Billing entry | Financial ledger | User receipt, participating-member payout, stewardship payout, billing admin |
 
@@ -909,7 +910,7 @@ Run one Rough Harbors deployment or an allowlisted server set. Use the Matrix cl
 
 #### Phase 2: social federation
 
-After a Rough Harbors user accepts an external Matrix Letter request, permit the conversation to continue under a visibly reduced guarantee. Every event remains labeled **External Matrix** and stays in Letters. External conversations do not receive Rough Harbors billing, Writ, Ship's Log, or extension assurances merely because they cross the boundary.
+After a Rough Harbors user accepts an external Matrix Letter request, permit the conversation to continue under a visibly reduced guarantee. Every event remains labeled **External Matrix** and stays in Letters. External conversations do not receive Rough Harbors billing, Writ, or extension assurances merely because they cross the boundary. A user may still explicitly save an external Letter to the Cabin's private Ship's Log; because the source has no Harbor, it receives no Harbor Ship's Log projection.
 
 #### Phase 3: Harbor federation profile
 
@@ -1021,7 +1022,7 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 ### Milestone 4 — Eight and private knowledge
 
 - Add founder/head-steward assignment, disclosed constraints, rotation, and reassignment safety.
-- Add encrypted Ship's Log Memore objects, saved-message provenance, global Cabin access, per-Harbor projections, and contact notes.
+- Add encrypted Ship's Log Memore objects, saved-message provenance, global Cabin access, per-Harbor projections, global-only handling for Ocean and external sources, and contact notes.
 - Merge local Sealed and server Managed search results.
 
 **Exit:** a rotation cannot leak old Eight history, only the founder or current head steward can assign membership, and a block reliably prevents reassignment with the blocked account.
