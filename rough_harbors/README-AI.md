@@ -46,11 +46,11 @@ Those ideas fit together, but the source memo does not yet separate user-interfa
 The original has several ideas worth preserving intact:
 
 - **The Cabin is a better organizing principle than a room list.** People often want “everything from this person” or “all my letters” rather than “open room 47.” Correspondence can provide person-, medium-, and context-oriented navigation above Matrix without changing Matrix itself.
-- **The Eight creates a human-scale center.** Large communities are useful for reach and terrible at guaranteeing belonging. One small, periodically reconsidered cohort gives every participant a stable conversational home.
+- **The Eight creates a human-scale center.** Large communities are useful for reach and terrible at guaranteeing belonging. One small, periodically reconsidered cohort gives every participant a stable conversational home, with membership assigned by the Harbor rather than an opaque recommender.
 - **The Ship's Log joins reflection to conversation.** Personal notes and searches scoped to one community are more valuable together than as separate tools.
 - **The member/patron distinction recognizes two forms of participation.** A Harbor can distinguish the people responsible for its subject matter from those who support and join it without treating patrons as anonymous spectators.
 - **No global people browser is a principled default.** Contextual discoverability reduces unsolicited contact and prevents the platform from becoming a popularity search engine.
-- **Paid Ships share revenue with contributors.** The source attempts to encode reciprocity into the product rather than leaving it to creator discretion.
+- **Paid Ships share revenue with participating members and Harbor stewards.** The source attempts to encode reciprocity and stewardship into the product rather than leaving either to creator discretion.
 - **Soverain's primitives have plausible, separate jobs.** Harkness controls capability, Writ records provenance, Renown gives content explicit semantic structure, and Memore types the Ship's Log entries users choose to create.
 
 ### 2.2 Ambiguities and contradictions that must be resolved
@@ -64,11 +64,11 @@ The original has several ideas worth preserving intact:
 | Every Harbor has one Writ library for “all messages.” | Direct communications can cross Harbors; global Cabin queries cross libraries; Git is not a high-frequency message store. | Every event has one canonical scope. Writ receives asynchronous encrypted projections. Cabin queries federate without copying records. |
 | “reknown” is the backend format. | The repository's primitive is named **Renown**. Also, serving raw Markdown is not sufficient for safe display. | Use **Renown** consistently. Store Renown source, compile to Markdown, then sanitize rendered HTML; retain a plain-text fallback. |
 | Memore tracks “all the ideas individuals are expressing.” | This contradicts the Memore type system and would turn ordinary communication into involuntary memory. | Memore is confined to the Ship's Log. It stores only objects a user explicitly creates: a `position` representing a Spectacle guarantee and free-form `remarks` about it, optionally sourced by a message the user saved. |
-| `8+` and “Eight” are both used. | Capacity, eligibility, rotation, and history rules are unstated. | **Eight** is the concept; `8+` can remain the UI mark. It targets eight active people, allows 6–10 during transition, and creates a new private Ship for every cohort edition. |
+| `8+` and “Eight” are both used. | Capacity, eligibility, assignment authority, rotation, and history rules are unstated. | **Eight** is the concept; `8+` can remain the UI mark. It targets eight active people, allows 6–10 during transition, and creates a new private Ship for every cohort edition. The Rough Harbors founder assigns membership initially; the Harbor's head steward owns that authority later. |
 | Users can be in only one Eight. | “One” is ambiguous globally versus per Harbor. | A person may have at most one active Eight **per Harbor**. |
 | Any member can create Ships; patrons may or may not have rooms. | Creation, ownership, discoverability, and join permission are conflated. | Separate `may_create`, directory visibility, join policy, and price. Patrons submit structured requests unless Harbor policy grants creation. |
 | Discoverable Ships can allow “all patrons and no other members.” | Matrix power levels do not express product roles by themselves. | Maintain hidden Member and Patron anchor rooms and use restricted join rules, plus the Harbor policy service for exceptions. |
-| Everyone pays, and every participating member receives at least 1% while the platform receives 30%. | “Participation,” the revenue base, fees, refunds, rounding, and payout periods are undefined. | Freeze an eligible contributor roster per accounting period. Each gets at least 1% of Eligible Gross Receipts; the platform gets 30%; no more than 70 contributors may be owed a share. |
+| Everyone pays, and paid Ships share revenue. | “Participation,” stewardship allocation, the revenue base, fees, refunds, rounding, and payout periods are undefined. | Split Eligible Gross Receipts into 10% for Rough Harbors, 20% for the Harbor stewardship team, and 70% for participating members. Every steward account receives at least 1% of the stewardship pool, and every participating member receives at least 1% of the full revenue base. |
 | Exact handles allow unsolicited letters or messages. | No directory does not prevent harassment once a handle leaks. | First contact is a rate-limited, blockable conversation request. Exact-handle knowledge permits a request, not unrestricted delivery. |
 | Approved extensions are the only extensions. | Approval authority, permissions, audit, and revocation are undefined. | Extensions declare Harkness capabilities, run isolated, receive filtered event streams, and require both catalog approval and Harbor/user consent. |
 | Matrix, Harkness, Writ, Renown, and Memore are all named in one write path. | If all are synchronous, a semantic-index or Git failure can stop messaging. | Matrix accepts and syncs valid messages first. Projection workers process Writ asynchronously; Memore is invoked only by an explicit Ship's Log write or save action. |
@@ -81,9 +81,9 @@ The design must account for the following before launch:
 - **Revocation is prospective, not magical.** Removing someone from a room can stop new delivery, but it cannot erase copies or decryption keys they already received.
 - **Saved context can be more sensitive than the prose in place.** Ship's Log objects must remain private, preserve their source provenance, and never widen access to the source event.
 - **Git immutability conflicts with deletion.** Plaintext user content must not be committed permanently to an undeletable history by default.
-- **Paid access and federation do not naturally share a trust model.** A remote homeserver does not inherently understand Rough Harbors subscriptions or contributor payouts.
-- **Small-group matching creates safety obligations.** Blocking, rematching, age eligibility, harassment response, and history separation are product fundamentals, not later moderation features.
-- **A 30% platform fee creates operational obligations.** The platform must handle receipts, refunds, chargebacks, contributor identity, tax reporting, payout failures, and auditable rounding.
+- **Paid access and federation do not naturally share a trust model.** A remote homeserver does not inherently understand Rough Harbors subscriptions or participating-member and stewardship payouts.
+- **Small-group assignment creates safety obligations.** Blocking, reassignment, age eligibility, harassment response, and history separation are product fundamentals, not later moderation features.
+- **Three revenue pools create operational obligations.** The platform must handle the 10% Rough Harbors share, 20% Harbor stewardship share, 70% participating-member share, receipts, refunds, chargebacks, payout identities, tax reporting, payout failures, and auditable rounding.
 - **A contact-centric timeline is surveillance-adjacent.** It must remain private to the user, avoid sentiment scoring, and never expose content merely because the other person once had access to it.
 
 ## 3. Product vocabulary
@@ -101,9 +101,10 @@ The following terms are canonical throughout the product and codebase.
 | **Letters** | The Correspondence mode for subject-bearing letters and their threads. | Query over authorized `kind=letter` roots and relations. |
 | **Messages** | The Correspondence mode for conversational events. | Query over authorized `kind=message` events. |
 | **Berth** | Optional UI name for a patron's landing page inside one Harbor. | Presentation only; not a distinct security or storage type. |
-| **Member** | A Harbor participant eligible for governance, Ship creation, and contributor revenue under Harbor policy. | Harbor role and membership in a hidden role-anchor room. |
+| **Member** | A Harbor participant eligible for governance, Ship creation, and participating-member revenue under Harbor policy. | Harbor role and membership in a hidden role-anchor room. |
 | **Patron** | A paying supporter with access determined by Harbor and Ship policy. | Harbor role and membership in a hidden role-anchor room. |
-| **Steward** | A member entrusted with administration or moderation capabilities. | Capability grant; not a third economic class. |
+| **Steward account** | An account entrusted with scoped Harbor administration or moderation and entitled to a nonzero allocation from that Harbor's stewardship pool. | Capability grant plus an allocation of at least 1% of the 20% stewardship pool. |
+| **Head steward** | The steward with final authority over Eight assignment and other Harbor decisions delegated by policy. | Unique versioned Harbor capability grant. |
 | **Message** | Short-form conversational content without a required subject. | Matrix `m.room.message` event with Rough Harbors metadata. |
 | **Letter** | Subject-bearing durable correspondence that starts a thread. | Matrix `m.room.message` event plus a `letter` kind and standard relations. |
 | **Managed Ship** | A Ship whose server-side services may process plaintext. | Unencrypted Matrix room with explicit policy and encryption at rest. |
@@ -133,7 +134,7 @@ Correspondence modes are materialized views for speed but not independent copies
 
 Every Harbor presents, in order:
 
-1. **Eight** — the user's current Eight, or a clear opt-in/rematching state;
+1. **Eight** — the user's current Eight, a paused state, or a clear Harbor-assignment-pending state;
 2. **Ship's Log** — private notes, saved items, and search scoped to this Harbor;
 3. **Pinned Ships** — selected by the user or Harbor stewards;
 4. **Joined Ships** — Ships the user has entered;
@@ -193,7 +194,7 @@ Knowing a handle permits one **contact request**, not immediate unrestricted del
 - duplicate suppression;
 - optional “shared context only” or “nobody” account settings;
 - no delivery/read signal until acceptance;
-- block propagation to Eight matching and Ship recommendations; and
+- block propagation to Eight assignment and Ship recommendations; and
 - a trust-and-safety queue for repeated abuse.
 
 Posting in a Ship makes a person's handle visible to people who can view that event. It does not make the handle globally searchable.
@@ -208,11 +209,12 @@ The role model is:
 
 - **Patron:** can enter patron-eligible Ships, submit Ship requests, and use ordinary participation features.
 - **Member:** receives member-eligible access and may create Ships by default.
-- **Steward capability:** can moderate, approve requests, curate the directory, or manage policy according to separately granted capabilities.
+- **Steward account:** can moderate, approve requests, curate the directory, manage policy, or assign Eights according to separately granted capabilities. Every steward account must also have a valid allocation from the Harbor's stewardship pool.
+- **Head steward capability:** uniquely owns Eight assignment and any other final Harbor decisions delegated by policy. The Rough Harbors founder holds this authority initially; a Harbor's designated head steward holds it later.
 - **Billing administrator capability:** can view financial aggregates and administer plans, but does not automatically receive message access.
 - **Platform operator:** operates infrastructure and is not represented as a Harbor participant.
 
-A person has exactly one economic role—Member or Patron—inside a Harbor at a time, but may hold multiple administrative capabilities. Promotion or demotion creates a signed role-change record and reconciles role-anchor membership.
+A person has exactly one participation role—Member or Patron—inside a Harbor at a time, but may hold multiple administrative capabilities. A stewardship grant also carries an economic entitlement: the account must receive at least 1% of the Harbor's 20% stewardship pool. Promotion, demotion, or a stewardship change creates a signed role-change record and reconciles role anchors and the next applicable payout allocation.
 
 ### 5.2 Hidden role anchors
 
@@ -220,7 +222,7 @@ Each Harbor has hidden, non-conversational Matrix rooms:
 
 - `harbor-members`;
 - `harbor-patrons`; and
-- optionally capability-specific anchors such as `harbor-moderators`.
+- capability-specific anchors such as `harbor-stewards`, `harbor-head-steward`, or `harbor-moderators`.
 
 The entitlement service joins or removes accounts from these rooms. Ships use Matrix restricted join rules against the appropriate anchors:
 
@@ -244,10 +246,11 @@ This makes role eligibility legible to compatible Matrix servers while the Harbo
 | Set a price on a patron-accessible Ship | No | Creator/member policy | Approve if required |
 | Invite eligible participants | By Ship policy | By Ship policy | Override within policy |
 | Moderate content | No | Own content only | Scoped grant |
+| Assign or change Eight membership | No | No | Head steward only |
 | Change Harbor policy | No | No | Explicit governance grant |
 | View payout details | Own receipts only | Own payout only | Billing grant only |
 
-Every capability is scoped to a Harbor or Ship. “Steward” must never become ambient access to every private or Sealed Ship.
+Every capability is scoped to a Harbor or Ship. “Steward” must never become ambient access to every private or Sealed Ship. The control plane must reject a stewardship grant unless its payout allocation is at least 1% of the stewardship pool, and must reject an allocation change that would leave any steward below that floor.
 
 ## 6. Ship model
 
@@ -265,7 +268,7 @@ creation_actor:  account_id
 operators:       scoped capability grants
 price:           included | add_on(amount, interval)
 retention:       policy identifier
-revenue_policy:  contributor roster and allocation rule, if paid
+revenue_policy:  stewardship and participating-member roster allocations, if paid
 status:          active | read_only | archived
 ```
 
@@ -315,13 +318,13 @@ Members can sponsor, revise, decline, or approve it. Approval invokes the same S
 
 ### 7.1 Definition
 
-An Eight is a private Ship with a target of eight active people. Six is the minimum healthy cohort and ten is the temporary maximum during handoff or rematching. The UI may retain the `8+` mark, but the data model calls the object an `EightEdition`.
+An Eight is a private Ship with a target of eight active people. Six is the minimum healthy cohort and ten is the temporary maximum during handoff or reassignment. The UI may retain the `8+` mark, but the data model calls the object an `EightEdition`.
 
-Every eligible user may belong to at most one active Eight per Harbor. Eligibility defaults to all paid Harbor participants, with a user-level opt-in. A Harbor may run separate patron and member pools; role mixing requires an explicit Harbor policy and a clear user preference.
+Every eligible user may belong to at most one active Eight per Harbor. Eligibility defaults to all paid Harbor participants. Users may leave or pause participation, but they cannot place themselves into a particular Eight. A Harbor may run separate patron and member pools; role mixing requires an explicit Harbor policy and a clear user preference.
 
-### 7.2 Matching
+### 7.2 Harbor assignment
 
-Matching uses only disclosed constraints:
+Eight membership is a Harbor decision. The Rough Harbors founder makes the assignments initially. When Harbor governance is delegated, the Harbor's head steward becomes the sole assignment authority and may use disclosed constraints such as:
 
 - active billing and role eligibility;
 - language and usable time overlap;
@@ -330,7 +333,7 @@ Matching uses only disclosed constraints:
 - desired meeting/text cadence; and
 - optionally user-selected topics represented by Renown tags.
 
-Memore objects, private contact notes, sensitive traits, or undisclosed behavioral scores must not be used for matching. Rough Harbors does not create Memore inferences at all.
+These inputs inform a human Harbor decision; they do not authorize automatic placement or give users a right to self-select an Eight. Memore objects, private contact notes, sensitive traits, or undisclosed behavioral scores must not be used for assignment. Rough Harbors does not create Memore inferences at all.
 
 ### 7.3 Rotation and history
 
@@ -339,11 +342,12 @@ Rotation never reuses the prior Matrix room. It creates a new Eight Edition so t
 Lifecycle:
 
 1. Users may opt out at any time without giving a public reason.
-2. Before a rotation window, each user is privately asked whether to stay, rotate, pause, or leave.
-3. If everyone stays and the cohort remains healthy, the edition may renew.
-4. A rotation creates a new room, migrates no message history, and optionally carries forward a group-approved summary.
-5. The old edition becomes read-only for its former members under the retention policy.
-6. Blocking one participant triggers a private safety rematch without notifying the blocked person of who initiated it.
+2. Before a rotation window, each user is privately asked for a nonbinding preference to stay, rotate, pause, or leave.
+3. The founder or head steward determines placement after honoring every pause or leave request and considering the remaining preferences.
+4. If the assignment authority renews a healthy cohort, its current edition may continue.
+5. A rotation creates a new room, migrates no message history, and optionally carries forward a group-approved summary.
+6. The old edition becomes read-only for its former members under the retention policy.
+7. Blocking one participant triggers a private safety reassignment without notifying the blocked person of who initiated it.
 
 Only an explicit, unanimous export may move a summary into the next edition. The default is a fresh room.
 
@@ -519,7 +523,7 @@ Every record has exactly one canonical owner and any number of views.
 | Letter | Conversation room | Correspondence in Letters mode, contact-oriented navigation, optional Harbor context link |
 | Ship's Log Memore object | User-private Ship's Log store | Cabin Ship's Log and originating Harbor Ship's Log |
 | Contact note | User-private contact store | Contact-oriented navigation inside Correspondence only |
-| Billing entry | Financial ledger | User receipt, contributor payout, billing admin |
+| Billing entry | Financial ledger | User receipt, participating-member payout, stewardship payout, billing admin |
 
 No view owns a second copy of the conversational event. Search indexes contain the minimum fields required and carry an access label. Cache invalidation follows membership, redaction, block, retention, and entitlement events.
 
@@ -535,7 +539,7 @@ Rough Harbors clients
                                              |       |
                                       Harbor control |-- event DAG / sync
                                       Entitlements   |-- E2EE key transport
-                                      Eight scheduler|-- Spaces / rooms
+                                      Eight registry |-- Spaces / rooms
                                       Payment ledger |-- standard relations
                                              |       |
                                              |   durable event queue
@@ -570,7 +574,8 @@ All services: Harkness-scoped credentials, event access, files, and commands
 
 - Harbor and Ship metadata;
 - Member/Patron role lifecycle;
-- capability grants;
+- steward, head-steward, and other capability grants;
+- Eight assignments authorized by the founder or current head steward;
 - role-anchor reconciliation;
 - Ship creation transactions;
 - privacy and retention policy versions;
@@ -586,7 +591,7 @@ All services: Harkness-scoped credentials, event access, files, and commands
 **Payment and payout ledger**
 
 - immutable double-entry records;
-- contributor roster snapshots;
+- stewardship-team and participating-member roster snapshots;
 - fee, refund, chargeback, and rounding allocation;
 - payout identity and tax state isolated from social profiles.
 
@@ -641,7 +646,7 @@ Rough Harbors supports two charges:
 
 A free trial or scholarship is an entitlement source, not a new role. It should grant the same scoped access while recording no misleading paid receipt.
 
-### 12.2 The 30/70 rule made precise
+### 12.2 The 10/20/70 rule made precise
 
 For each paid Ship and accounting period:
 
@@ -652,25 +657,39 @@ Eligible Gross Receipts (EGR)
   - refunds
   - chargebacks
 
-Platform share       = 30% of EGR
-Contributor pool     = 70% of EGR
-Minimum contributor  = 1% of EGR for each eligible contributor
-Maximum contributors = 70
+Rough Harbors share          = 10% of EGR
+Harbor stewardship pool      = 20% of EGR
+Participating-member pool    = 70% of EGR
+
+Minimum steward allocation   = 1% of the stewardship pool
+                             = 0.2% of EGR
+Minimum member allocation    = 1% of EGR
 ```
 
-Payment-processing fees come from the platform share if the promise is literally “30% platform, 70% contributors.” Otherwise the product must state a different base plainly before purchase.
+Payment-processing fees come from the Rough Harbors share if the promise is literally “10% Rough Harbors, 20% stewardship, 70% participating members.” Otherwise the product must state a different base plainly before purchase.
 
-An **eligible contributor** is not anyone who ever enters or posts in the Ship. Eligibility is determined by a published policy—such as creator, active host, scheduled expert, or period moderator—and frozen in a signed roster snapshot for the accounting period. Every listed contributor accepts the allocation before the period opens. This prevents drive-by posts from creating accidental financial claims.
+An **eligible participating member** is not anyone who ever enters or posts in the Ship. Eligibility is determined by a published policy—such as creator, active host, scheduled expert, or period moderator—and frozen in a signed roster snapshot for the accounting period. Every listed participant accepts the allocation before the period opens. This prevents drive-by posts from creating accidental financial claims.
 
-The creator allocates the contributor pool subject to:
+The paid Ship's participating-member pool is allocated subject to:
 
-- every listed contributor receives at least 1% of EGR;
+- every listed participating member receives at least 1% of EGR;
 - allocations total exactly 70% after deterministic rounding;
 - allocations cannot be changed retroactively after purchases begin;
 - unallocated remainder goes to a declared creator share or Harbor treasury; and
 - refunds and chargebacks reverse shares pro rata.
 
-The UI should impose a much lower recommended operating limit, such as 25 contributors, while the mathematical hard limit remains 70.
+The 1% floor means no more than 70 participating members can share the 70% pool. The UI should impose a much lower recommended operating limit, such as 25, while the mathematical hard limit remains 70.
+
+The Harbor's stewardship pool is allocated independently subject to:
+
+- every account with any stewardship privilege receives at least 1% of the stewardship pool;
+- stewardship allocations total exactly 100% of that pool after deterministic rounding;
+- the control plane atomically changes stewardship privileges and the next applicable allocation, so a zero-allocation steward can never exist; and
+- the signed stewardship roster and allocation are visible to the Harbor's stewardship team and financial auditors.
+
+Because each steward must receive at least 1% of the stewardship pool, a Harbor can have at most 100 steward accounts. This is a mathematical ceiling, not a recommended team size.
+
+The Rough Harbors founder receives the 10% Rough Harbors share in every Harbor. When the founder also founds and solely stewards a Harbor, they receive the entire 20% stewardship pool as well, for 30% of EGR in total. When they do not steward a Harbor, they receive only the 10% Rough Harbors share. When they are one member of a larger stewardship team, they receive the 10% Rough Harbors share plus their declared share of the 20% stewardship pool. A federated Harbor's team may include the founder or exclude them entirely.
 
 ### 12.3 Required financial controls
 
@@ -679,10 +698,10 @@ The UI should impose a much lower recommended operating limit, such as 25 contri
 - separate pending, available, paid, reversed, and withheld balances;
 - explicit accounting period and timezone;
 - deterministic largest-remainder or equivalent rounding rule;
-- downloadable statements for patrons and contributors;
+- downloadable statements for patrons, participating members, and stewards;
 - payout/KYC/tax collection isolated from ordinary Harbor staff;
 - region-specific review of marketplace, tax, consumer, and money-transmission obligations before launch; and
-- a clear policy for a contributor who cannot receive payout.
+- a clear policy for a participating member or steward who cannot receive payout.
 
 Financial access buys future service and room membership. It cannot revoke content a user already downloaded, and purchase copy must not imply otherwise.
 
@@ -837,7 +856,7 @@ Protocol compatibility is preserved throughout, but feature equivalence is never
 | Managed server validation fails | Reject before Matrix acceptance | Return stable typed error |
 | Sealed client missing keys | Show undecryptable event, never fake empty content | Standard key recovery/request flow |
 
-Key observability metrics include Matrix send/sync latency, projection lag by worker, authorization denials, stale role anchors, payment reconciliation lag, index reauthorization failures, key-destruction completion, Eight rematch time, and extension access logs.
+Key observability metrics include Matrix send/sync latency, projection lag by worker, authorization denials, stale role anchors, payment reconciliation lag, index reauthorization failures, key-destruction completion, Eight reassignment time, and extension access logs.
 
 ## 18. Recommended first release
 
@@ -854,7 +873,7 @@ The first production release should include:
 - client-side Renown compilation for all authored text;
 - server validation and search for Managed Ships;
 - encrypted, opt-in Ship's Log Memore objects and contact notes;
-- Eight enrollment and manual/steward-assisted cohorts with safe room rotation;
+- founder/head-steward Eight assignment with safe room rotation;
 - asynchronous encrypted Writ manifests; and
 - global and per-Harbor Ship's Log views for user-authored entries and explicitly saved messages.
 
@@ -865,8 +884,8 @@ Deliberately defer:
 - every form of automatic, Harbor-wide, or ecosystem-wide Memore;
 - model-generated memories, beliefs, or person profiles;
 - patron self-service Ship creation;
-- fully automated Eight matching;
-- complex per-Ship recurring pricing and automated 70-way payouts; and
+- fully automated Eight assignment;
+- complex per-Ship recurring pricing and automated participating-member and stewardship payouts; and
 - third-party extensions beyond one tightly scoped pilot.
 
 The safest sequencing is to prove access, privacy labeling, deletion, and payment reconciliation while keeping Memore permanently confined to explicit Ship's Log actions.
@@ -910,17 +929,17 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 
 ### Milestone 4 — Eight and private knowledge
 
-- Add enrollment, constraints, manual matching, rotation, and rematch safety.
+- Add founder/head-steward assignment, disclosed constraints, rotation, and reassignment safety.
 - Add encrypted Ship's Log Memore objects, saved-message provenance, global Cabin access, per-Harbor projections, and contact notes.
 - Merge local Sealed and server Managed search results.
 
-**Exit:** a rotation cannot leak old Eight history, and a block reliably prevents rematching.
+**Exit:** a rotation cannot leak old Eight history, only the founder or current head steward can assign membership, and a block reliably prevents reassignment with the blocked account.
 
 ### Milestone 5 — Ship's Log and revenue share
 
 - Enforce the Memore Spectacle mapping from `position` and `remarks`.
 - Verify that only explicit Ship's Log writes and message-save actions create Memore objects.
-- Implement contributor roster snapshots, allocation, statements, and payout reconciliation.
+- Implement stewardship and participating-member roster snapshots, allocations, statements, and payout reconciliation.
 
 **Exit:** every Ship's Log entry is user-initiated, private, and source-linked when saved from a message; every accounting period balances exactly.
 
@@ -940,7 +959,7 @@ The product is not ready merely because messages send. At minimum:
 
 - Every event resolves to exactly one canonical room and scope.
 - Reprocessing the same Matrix/app-service transaction produces no duplicate Writ or search record, and retrying an explicit Ship's Log write produces no duplicate Memore object.
-- Contributor allocations, platform share, refunds, and rounding sum exactly to the ledger base.
+- Rough Harbors, stewardship, and participating-member allocations, refunds, and rounding sum exactly to the ledger base.
 - Privacy mode cannot be changed in place.
 
 ### Authorization
@@ -979,7 +998,7 @@ This design makes defaults so implementation can proceed, but the following are 
 1. Does the `8+` brand mean exactly eight, approximately eight, or eight plus a defined ninth role? This design chooses a target of eight with transition tolerance.
 2. Are patrons and members mixed in Eights by default? This design chooses separate pools unless both Harbor policy and user preference allow mixing.
 3. Are all Members and Patrons required to pay, or can scholarships and invited complimentary entitlements exist? This design allows them as entitlement sources.
-4. Is 30% of Eligible Gross Receipts an immutable platform rule or a default configurable by deployment? This design treats it as the product rule.
+4. Are processing fees absorbed by the 10% Rough Harbors share, or deducted before Eligible Gross Receipts? The 10%/20%/70% allocation itself is immutable; purchase copy must state the fee base plainly.
 5. May a Harbor disable user redaction or set indefinite retention? This design says it may set policy only within platform privacy and legal limits and may not promise deletion from recipients.
 6. Who governs the approved extension catalog in the open-source distribution? This design separates catalog review from local Harbor and user approval.
 
@@ -1006,7 +1025,7 @@ The architecture succeeds when:
 - the Cabin feels personal without duplicating data;
 - the Eight creates belonging without leaking old cohorts;
 - Ships make audience, privacy, and price obvious;
-- contributors can verify how money is divided;
+- participating members and stewards can verify how money is divided;
 - Renown adds structure without breaking ordinary clients;
 - Writ provides provenance without making deletion dishonest;
 - Memore gives each user an opt-in, typed Ship's Log without analyzing ordinary communication; and
