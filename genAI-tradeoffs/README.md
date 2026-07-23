@@ -35,6 +35,6 @@ genAI-tradeoffs/
 
 | Identified | Tradeoff | Synopsis | Kinds | Plan |
 | --- | --- | --- | --- | --- |
-| — | _No tradeoffs recorded._ | — | — | — |
+| 2026-07-23T04:24:00Z | [Matrix access boundary and identity topology](analyses/matrix-access-boundary.md) | Standard Matrix tokens authorize a user/device across the Client-Server API rather than a Rough Harbors product audience, so a principal that joins private Ships cannot also be safely exposed to ordinary Matrix clients without exhaustive server modification. | `build-cost`, `builder-developer-experience`, `customer-developer-experience`, `maintenance-cost`, `mathematical-formal-guarantees`, `non-source-code-implementation-cost`, `proxy-goals`, `reliability`, `security`, `ultimate-goal`, `user-experience` | — |
 
 Generated deterministically by `find-tradeoffs`.
