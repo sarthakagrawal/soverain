@@ -12,16 +12,16 @@ Rough Harbors should be a purpose-built social and knowledge product on top of M
 
 The best first version is:
 
-- a custom Rough Harbors client;
+- a downloadable Rough Harbors client that implements Matrix transport but exposes only Rough Harbors usage;
 - a standards-compatible Matrix homeserver used for identity, rooms, membership, message transport, synchronization, relations, and optional end-to-end encryption;
-- a Harbor control plane for roles, billing entitlements, Ship creation, Eight assignment, and policy;
+- a Rough Harbors capability gateway and control plane for product-only access, roles, billing entitlements, Ship creation, Eight assignment, and policy;
 - Harkness as the policy compiler and least-privilege boundary for Rough Harbors services;
 - Renown as the canonical authoring format, compiled into Markdown and safe HTML;
 - Writ as an asynchronous, encrypted provenance projection, never the live message database;
 - Memore as the type system for user-created Ship's Log entries, never an ambient extraction or profiling system; and
 - virtual Cabin and Ship's Log views that query canonical events without copying conversations into new rooms.
 
-This choice preserves Matrix compatibility and concentrates custom behavior in components Rough Harbors actually needs. A protocol fork would immediately inherit federation, encryption, state-resolution, client-compatibility, and migration obligations while providing little product value. A small homeserver module or gateway may still be required for hard server-side policy enforcement, but that is materially different from inventing a new Matrix dialect.
+This choice preserves Matrix identity and transport compatibility while concentrating custom behavior in components Rough Harbors actually needs. Existing Matrix accounts can onboard through the Rough Harbors client, and a Rough Harbors account can also be used as an ordinary Matrix account. That identity portability does not make Rough Harbors itself accessible from a general Matrix client: Harbor resources require a Rough Harbors capability and are exposed only through the Rough Harbors client boundary. A homeserver module or non-bypassable gateway is therefore required for hard server-side policy enforcement, but that is materially different from inventing a new Matrix dialect.
 
 The product's distinctive promise is:
 
@@ -29,13 +29,14 @@ The product's distinctive promise is:
 
 ## 1. What the source proposal is trying to create
 
-The source combines five product ideas:
+The source combines six product ideas:
 
 1. **A private communications home.** Every user gets one Correspondence section that switches between messages and letters and carries contact-oriented navigation across all of their communities.
 2. **Paid subject communities.** A Harbor is a member-and-patron community containing rooms, called Ships, with configurable access and paid participation.
 3. **Small-group continuity.** Each person gets one rotating small cohort—their Eight—inside each Harbor.
 4. **Opt-in personal memory.** Ship's Logs use Memore objects for positions and remarks that users explicitly write or create by saving messages.
 5. **Deliberately constrained discovery and extensibility.** People are findable through shared context or an exact handle, and external extensions require approval.
+6. **Asymmetric Matrix interoperability.** Matrix identities can enter through Rough Harbors, and outside Matrix accounts can request correspondence, but ordinary Matrix clients cannot enter Rough Harbors or turn its UI into a general Matrix inbox.
 
 Those ideas fit together, but the source memo does not yet separate user-interface concepts from storage objects or define the authorization model. The design below makes those boundaries explicit while treating the source's opt-in Memore rule as an invariant.
 
@@ -70,6 +71,7 @@ The original has several ideas worth preserving intact:
 | Discoverable Ships can allow “all patrons and no other members.” | Matrix power levels do not express product roles by themselves. | Maintain hidden Member and Patron anchor rooms and use restricted join rules, plus the Harbor policy service for exceptions. |
 | Everyone pays, and paid Ships share revenue. | “Participation,” stewardship allocation, the revenue base, fees, refunds, rounding, and payout periods are undefined. | Split Eligible Gross Receipts into 10% for Rough Harbors, 20% for the Harbor stewardship team, and 70% for participating members. Every steward account receives at least 1% of the stewardship pool, and every participating member receives at least 1% of the full revenue base. |
 | Exact handles allow unsolicited letters or messages. | No directory does not prevent harassment once a handle leaks. | First contact is a rate-limited, blockable conversation request. Exact-handle knowledge permits a request, not unrestricted delivery. |
+| Existing Matrix accounts should work, but Rough Harbors must remain a bounded product. | Treating protocol identity as product authorization would expose Harbor resources in ordinary Matrix clients and turn Rough Harbors into a configurable Matrix inbox. | Matrix identity is portable; Rough Harbors capability is not. Existing Matrix accounts onboard through the Rough Harbors client. External Matrix traffic appears only as labeled Letter requests, and standard Matrix clients receive no Rough Harbors capability. |
 | Approved extensions are the only extensions. | Approval authority, permissions, audit, and revocation are undefined. | Extensions declare Harkness capabilities, run isolated, receive filtered event streams, and require both catalog approval and Harbor/user consent. |
 | Matrix, Harkness, Writ, Renown, and Memore are all named in one write path. | If all are synchronous, a semantic-index or Git failure can stop messaging. | Matrix accepts and syncs valid messages first. Projection workers process Writ asynchronously; Memore is invoked only by an explicit Ship's Log write or save action. |
 | Server-side semantics and end-to-end privacy are both implied. | A server cannot inspect, compile, search, or summarize plaintext it cannot decrypt. | Every Ship has an immutable **Managed** or **Sealed** privacy profile with visibly different capabilities. |
@@ -107,6 +109,8 @@ The following terms are canonical throughout the product and codebase.
 | **Head steward** | The steward with final authority over Eight assignment and other Harbor decisions delegated by policy. | Unique versioned Harbor capability grant. |
 | **Message** | Short-form conversational content without a required subject. | Matrix `m.room.message` event with Rough Harbors metadata. |
 | **Letter** | Subject-bearing durable correspondence that starts a thread. | Matrix `m.room.message` event plus a `letter` kind and standard relations. |
+| **External Matrix account** | A Matrix identity without active Rough Harbors ecosystem membership. | Federated Matrix identity plus explicitly labeled ingress metadata; no Rough Harbors capability. |
+| **Rough Harbors capability** | Product authorization required in addition to Matrix identity to access Harbors, Ships, and Rough Harbors-only behavior. | Short-lived audience-scoped grant accepted only by the Rough Harbors gateway. |
 | **Managed Ship** | A Ship whose server-side services may process plaintext. | Unencrypted Matrix room with explicit policy and encryption at rest. |
 | **Sealed Ship** | A Ship whose message bodies are end-to-end encrypted. | Matrix encrypted room; semantic work happens on authorized clients. |
 
@@ -120,7 +124,7 @@ The top-level application has four persistent destinations:
 
 1. **Cabin** — private cross-Harbor work;
 2. **Harbors** — communities the user can currently enter;
-3. **Requests** — invitations, first-contact requests, payment actions, and moderation notices;
+3. **Requests** — invitations, internal first-contact requests, payment actions, and moderation notices; external Matrix conversation requests remain in Correspondence's Letters mode;
 4. **Search** — a permission-aware search across the user's currently accessible corpus.
 
 The Cabin contains two sections:
@@ -192,12 +196,28 @@ Knowing a handle permits one **contact request**, not immediate unrestricted del
 
 - per-account and per-network rate limits;
 - duplicate suppression;
-- optional “shared context only” or “nobody” account settings;
+- separate controls for Rough Harbors requests and a hard **Allow external Matrix requests** on/off setting;
 - no delivery/read signal until acceptance;
 - block propagation to Eight assignment and Ship recommendations; and
 - a trust-and-safety queue for repeated abuse.
 
 Posting in a Ship makes a person's handle visible to people who can view that event. It does not make the handle globally searchable.
+
+### 4.6 External Matrix correspondence
+
+An existing Matrix account can be used to onboard to Rough Harbors, but it becomes a Rough Harbors ecosystem account only after the Rough Harbors client completes product registration and receives a Rough Harbors capability. Matrix identity alone grants no Harbor or Ship access.
+
+Every communication arriving from a Matrix account outside the Rough Harbors ecosystem follows one fixed path:
+
+1. Normalize it as a **Letter**, regardless of how the sending Matrix client presented it.
+2. Place it in Correspondence's **Letters** mode, never Messages and never a configurable general Matrix inbox.
+3. Mark the sender, conversation, and every event as **External Matrix** in persistent UI chrome.
+4. Hold the conversation as a request until the Rough Harbors user explicitly accepts it. Before acceptance, deliver no attachment, active content, read receipt, typing signal, or presence signal.
+5. Continue to mark the conversation as external after acceptance.
+
+Users can turn off external Matrix conversation requests entirely. When disabled, the ingress boundary rejects new outside requests without exposing a delivery or read signal to the sender. Rough Harbors offers no room picker, sync toggle, or configurable import for the user's other Matrix conversations.
+
+The Rough Harbors account's Matrix identity remains usable in a general Matrix client for ordinary Matrix activity. That client cannot access any Rough Harbors Harbor, Ship, Eight, Ship's Log, billing surface, or other Rough Harbors-only state because it has no Rough Harbors capability. Rough Harbors is therefore a strict product superset of Matrix, not a skin that makes the two interfaces interchangeable.
 
 ## 5. Harbor roles and permissions
 
@@ -390,9 +410,10 @@ An authorization decision has this conceptual shape:
 ```typescript
 type HarborDecision = {
   actor: AccountId
-  action: "discover" | "join" | "send" | "moderate" | "export" | "payout-admin"
+  action: "discover" | "join" | "send" | "accept-external" | "moderate" | "export" | "payout-admin"
   resource: HarborId | ShipId | EventId
-  role: "member" | "patron"
+  role: "member" | "patron" | "external-matrix"
+  clientAudience: "rough-harbors" | "matrix"
   entitlement: "active" | "grace" | "expired" | "revoked"
   privacyMode: "managed" | "sealed"
   contextVersion: string
@@ -401,13 +422,14 @@ type HarborDecision = {
 
 The decision is evaluated at the boundary where the action occurs and recorded with the policy version. A Harkness rule inside a client is a user-experience check, not a security boundary; an untrusted client can bypass it.
 
-Matrix-native membership, join rules, and power levels should enforce everything they can. Rough Harbors-specific hard rules that Matrix cannot express must be enforced by a trusted gateway or homeserver module. A Matrix application service is not sufficient for vetoes: application services observe and inject relevant events but cannot prevent or modify a client event already accepted by the homeserver.
+Matrix-native membership, join rules, and power levels should enforce everything they can, but Matrix identity or room membership alone is not Rough Harbors authorization. Every Harbor read, sync, join, and send must also present a short-lived `rough-harbors` audience capability. The trusted gateway or homeserver module must exclude Rough Harbors resources from tokens issued to general Matrix clients. A Matrix application service is not sufficient for this boundary: application services observe and inject relevant events but cannot prevent or modify a client event already accepted by the homeserver.
 
 Example service scopes:
 
 - the Renown compiler can read Managed event bodies but cannot read payment data;
 - the payout service can read billing ledgers but cannot read message bodies;
 - the Ship's Log service can write only the requesting user's private Memore objects and can read a source event only when that user is currently authorized to retrieve it;
+- the external Matrix ingress can create only labeled Letter requests and cannot join, enumerate, or expose Harbor resources;
 - an extension receives only explicitly subscribed event classes and never the full homeserver database; and
 - no worker can change its own Harkness scope or read the scope configuration that would let it do so.
 
@@ -521,6 +543,7 @@ Every record has exactly one canonical owner and any number of views.
 | Harbor post | Ship/Matrix room | Correspondence when applicable, Harbor search, explicit Ship's Log saves |
 | Direct Message | Direct conversation room | Correspondence in Messages mode, contact-oriented navigation |
 | Letter | Conversation room | Correspondence in Letters mode, contact-oriented navigation, optional Harbor context link |
+| External Matrix Letter request | Quarantined external ingress record | Correspondence in Letters mode only, with persistent external-origin labeling |
 | Ship's Log Memore object | User-private Ship's Log store | Cabin Ship's Log and originating Harbor Ship's Log |
 | Contact note | User-private contact store | Contact-oriented navigation inside Correspondence only |
 | Billing entry | Financial ledger | User receipt, participating-member payout, stewardship payout, billing admin |
@@ -530,25 +553,24 @@ No view owns a second copy of the conversational event. Search indexes contain t
 ## 11. System architecture
 
 ```text
-Rough Harbors clients
-  |-- Matrix Client-Server API --------------------|
-  |-- Harbor/Payment API ----------------------|   |
-  |-- private encrypted sync ----------------| |   |
-                                             v v   v
-                                      API gateway  Matrix homeserver
-                                             |       |
-                                      Harbor control |-- event DAG / sync
-                                      Entitlements   |-- E2EE key transport
-                                      Eight registry |-- Spaces / rooms
-                                      Payment ledger |-- standard relations
-                                             |       |
-                                             |   durable event queue
-                                             |       |
-                                             v       v
-                                        PostgreSQL  projection workers
-                                                      |-- Writ libraries
-                                                      |-- search indexes
-                                                      `-- Renown audit
+Rough Harbors client -- Rough Harbors capability --> product gateway
+       |                                                |-- Harbor control
+       |-- restricted Matrix transport ----------------|-- Entitlements
+       |-- private encrypted sync ----------------------|-- Eight registry
+                                                        |-- Payment ledger
+                                                        `-- Matrix homeserver
+                                                               |-- event DAG / sync
+External Matrix servers --> labeled ingress normalizer --------|-- E2EE transport
+       `--> pending external Letter request                     |-- Spaces / rooms
+                                                               `-- durable event queue
+General Matrix clients --> ordinary Matrix API
+       `--> Rough Harbors resources excluded by token audience
+
+durable event queue --> projection workers --> Writ libraries
+                                          |--> search indexes
+                                          `--> Renown audit
+
+product gateway and control plane --> PostgreSQL
 
 All services: Harkness-scoped credentials, event access, files, and commands
 ```
@@ -558,17 +580,27 @@ All services: Harkness-scoped credentials, event access, files, and commands
 **Rough Harbors client**
 
 - custom navigation and vocabulary;
+- no general Matrix room browser, inbox import, or configurable Matrix sync surface;
 - local Renown compiler;
-- Matrix sync, E2EE, relations, and media;
+- restricted Matrix sync, E2EE, relations, and media for Rough Harbors resources and the external-Letter request flow;
 - encrypted local search for Sealed Ships;
 - private Ship's Log Memore objects and contact notes;
 - explicit privacy labels and projection-lag states.
+
+**Rough Harbors capability gateway**
+
+- onboards existing Matrix identities into the Rough Harbors ecosystem;
+- issues short-lived, audience-restricted capabilities after checking product registration and entitlements;
+- rejects general Matrix tokens for every Harbor and Ship operation;
+- filters sync so Rough Harbors resources never appear through ordinary Matrix-client access; and
+- normalizes outside Matrix traffic into persistently labeled Letter requests subject to the recipient's external-request setting.
 
 **Matrix homeserver**
 
 - accounts, devices, rooms, Spaces, events, state, membership, sync, media references, and E2EE transport;
 - standard room authorization and restricted joins;
-- a minimal policy module only where Rough Harbors needs hard pre-acceptance checks Matrix cannot express.
+- token-audience enforcement that excludes Rough Harbors resources from general Matrix clients; and
+- a minimal policy module where Rough Harbors needs hard pre-acceptance checks Matrix cannot express.
 
 **Harbor control plane**
 
@@ -613,9 +645,9 @@ All services: Harkness-scoped credentials, event access, files, and commands
 An application service is suitable for asynchronous indexing, bridges, and bot users. The Matrix specification explicitly treats application services as passive observers that may inject events but cannot prevent or alter accepted events. Therefore:
 
 - use an application service or durable event feed for projections;
-- do not claim it enforces Ship access, billing, or Renown validity;
+- do not claim it enforces Ship access, billing, client audience, or Renown validity;
 - enforce standard permissions through Matrix state;
-- enforce custom non-bypassable rules in the homeserver request path or a gateway that untrusted clients cannot bypass.
+- enforce custom non-bypassable rules—including the requirement that general Matrix clients cannot access Rough Harbors resources—in the homeserver request path or a gateway that untrusted clients cannot bypass.
 
 ### 11.3 Room and event mapping
 
@@ -630,10 +662,11 @@ Use a reverse-DNS namespace until a permanent product domain exists. Proposed id
 | Ship access policy | `org.soverain.roughharbors.ship.access` state |
 | Harbor policy hash/version | `org.soverain.roughharbors.harbor.policy` state |
 | Human-authored content | standard `m.room.message` with namespaced content |
+| External Matrix Letter request | quarantined ingress record referencing the external event; projected into Letters only after policy checks |
 | Replies, edits, reactions, threads | standard Matrix relations |
 | Revenue details | control-plane ledger only; never room state |
 
-Custom state is a projection, not the only source of billing truth. It contains policy IDs and non-sensitive summaries, not prices paid by identifiable patrons, payout identities, or financial account data.
+Custom state is a projection, not the only source of billing truth. It contains policy IDs and non-sensitive summaries, not prices paid by identifiable patrons, payout identities, or financial account data. Rough Harbors capability state is never emitted as reusable Matrix room state or accepted from a general Matrix access token.
 
 ## 12. Revenue design
 
@@ -756,6 +789,7 @@ Saving a message is an explicit opt-in action. It creates a private Memore objec
 8. Extension permissions are explicit, narrow, reviewable, and revocable.
 9. Search results are reauthorized at read time.
 10. Deletion propagates to plaintext service projections, while the product states honestly what recipients may already have retained—including in their private Ship's Logs.
+11. Matrix identity never substitutes for a Rough Harbors capability, and every outside Matrix communication enters only through the labeled Letter-request boundary.
 
 ### 14.2 Threats in scope
 
@@ -816,17 +850,17 @@ Approval has three layers:
 
 Harkness compiles the granted subset into a runtime scope. Approval never grants more than the intersection of catalog maximum, Harbor grant, user consent, and current event authorization.
 
-Bridges to SMTP, Slack, Discord, or other Matrix networks must mark bridged participants and disclose that messages cross into a different retention and encryption domain. A bridge is not allowed in a Sealed Ship unless every participant consents and the bridge endpoint is explicitly a decrypting participant.
+Bridges to SMTP, Slack, Discord, or non-native networks must mark bridged participants and disclose that messages cross into a different retention and encryption domain. Native inbound Matrix correspondence is governed by the fixed external-Letter request flow rather than the extension system. A third-party bridge is not allowed in a Sealed Ship unless every participant consents and the bridge endpoint is explicitly a decrypting participant.
 
 ## 16. Federation strategy
 
 ### Phase 1: compatible but closed
 
-Run one Rough Harbors deployment or an allowlisted server set. Use the Matrix client/server contract and standard room/event constructs, but do not federate commercial Harbors with arbitrary homeservers. This keeps billing entitlements, role anchors, deletion propagation, custom authorization, and abuse response within one operational trust domain.
+Run one Rough Harbors deployment or an allowlisted server set. Use the Matrix client/server contract and standard room/event constructs, but do not federate Harbor resources with arbitrary homeservers. Existing Matrix identities may onboard through the Rough Harbors client, and inbound outside traffic may enter the labeled external-Letter request boundary, without granting a remote server or ordinary Matrix client Harbor access. This keeps billing entitlements, role anchors, deletion propagation, custom authorization, and abuse response within one operational trust domain.
 
 ### Phase 2: social federation
 
-Permit direct conversations with external Matrix identities under a visibly reduced guarantee. External conversations do not receive Rough Harbors billing, Writ, Harbor Memore, or extension assurances unless both servers advertise compatible capabilities.
+After a Rough Harbors user accepts an external Matrix Letter request, permit the conversation to continue under a visibly reduced guarantee. Every event remains labeled **External Matrix** and stays in Letters. External conversations do not receive Rough Harbors billing, Writ, Ship's Log, or extension assurances merely because they cross the boundary.
 
 ### Phase 3: Harbor federation profile
 
@@ -839,9 +873,9 @@ Federate a paid Harbor only after defining and testing:
 - abuse and legal contact endpoints;
 - revenue/payout jurisdiction ownership;
 - server capability discovery; and
-- graceful behavior on ordinary Matrix clients.
+- capability rejection and Rough Harbors-resource invisibility on ordinary Matrix clients.
 
-Protocol compatibility is preserved throughout, but feature equivalence is never assumed.
+Protocol compatibility is preserved throughout, but interface or authorization equivalence is explicitly rejected. Matrix identity is reusable; Rough Harbors capability is not.
 
 ## 17. Failure handling and operational guarantees
 
@@ -855,6 +889,7 @@ Protocol compatibility is preserved throughout, but feature equivalence is never
 | Renown client compile fails | Block local send with located error | No event emitted |
 | Managed server validation fails | Reject before Matrix acceptance | Return stable typed error |
 | Sealed client missing keys | Show undecryptable event, never fake empty content | Standard key recovery/request flow |
+| External Matrix ingress unavailable | Rough Harbors continues; new outside requests are delayed | Retry only through the labeled Letter-request pipeline and preserve request idempotency |
 
 Key observability metrics include Matrix send/sync latency, projection lag by worker, authorization denials, stale role anchors, payment reconciliation lag, index reauthorization failures, key-destruction completion, Eight reassignment time, and extension access logs.
 
@@ -862,14 +897,16 @@ Key observability metrics include Matrix send/sync latency, projection lag by wo
 
 The first production release should include:
 
-- one Matrix homeserver deployment with federation disabled or allowlisted;
-- Rough Harbors web/desktop client;
+- one Matrix homeserver deployment with Harbor federation disabled or allowlisted and a separate external-Letter ingress boundary;
+- downloadable Rough Harbors web/desktop client with no general Matrix inbox or room browser;
+- existing-Matrix-identity onboarding and Rough Harbors capability issuance;
 - Cabin Correspondence with mutually exclusive Messages and Letters modes, last-view persistence, and contact-oriented navigation;
 - Harbors, Member/Patron role anchors, and base subscriptions;
 - Managed and Sealed Ships with explicit immutable privacy mode;
 - invite, request, members, patrons, and mixed Ship policies;
 - member Ship creation and the patron Request Board;
 - direct contact requests, exact-handle entry, blocking, and rate limits;
+- external Matrix Letter requests, persistent origin labels, explicit acceptance, and an account-level off switch;
 - client-side Renown compilation for all authored text;
 - server validation and search for Managed Ships;
 - encrypted, opt-in Ship's Log Memore objects and contact notes;
@@ -904,11 +941,13 @@ The safest sequencing is to prove access, privacy labeling, deletion, and paymen
 ### Milestone 1 — communications core
 
 - Deploy Matrix and implement the custom client shell.
+- Add Matrix-identity onboarding, Rough Harbors capability issuance, and token-audience enforcement.
 - Build Cabin Correspondence with mutually exclusive Message/Letter modes, last-view persistence, threads, and contact-oriented navigation.
 - Add exact-handle requests, blocks, reports, and rate limiting.
+- Add the external Matrix ingress that creates labeled Letter requests only and honors the user's external-request setting.
 - Add local Renown compile/render and safe HTML.
 
-**Exit:** two users can communicate across contexts without duplicated canonical records.
+**Exit:** two Rough Harbors users can communicate across contexts without duplicated canonical records; an outside Matrix account can create only a labeled Letter request; and a general Matrix client cannot read Rough Harbors resources.
 
 ### Milestone 2 — Harbors and Ships
 
@@ -966,6 +1005,7 @@ The product is not ready merely because messages send. At minimum:
 
 - A patron cannot enter a member-only Ship by calling Matrix directly.
 - A member cannot enter a patrons-only Ship unless explicitly operating/invited.
+- An ordinary Matrix token cannot discover, sync, join, read, or send to a Rough Harbors Harbor or Ship.
 - Expiration removes future access within the documented grace bound.
 - Search, Correspondence, and Writ cannot reveal an event the viewer cannot retrieve; Ship's Log objects are visible only to their owner.
 - Billing staff cannot retrieve message bodies through their administrative credentials.
@@ -990,6 +1030,9 @@ The product is not ready merely because messages send. At minimum:
 - Users can distinguish directory visibility from join permission.
 - A person can leave or pause an Eight without a public explanation.
 - Contact requests never disclose a read receipt before acceptance.
+- Correspondence never displays Letters and Messages together and reopens to the user's last mode.
+- Every communication from outside the Rough Harbors ecosystem is persistently marked **External Matrix** and appears only in Letters, both as a pending request and after acceptance.
+- Disabling external Matrix requests prevents new outside conversations, and the Rough Harbors client exposes no configurable general Matrix inbox.
 
 ## 21. Decisions still requiring product-owner confirmation
 
@@ -1002,7 +1045,7 @@ This design makes defaults so implementation can proceed, but the following are 
 5. May a Harbor disable user redaction or set indefinite retention? This design says it may set policy only within platform privacy and legal limits and may not promise deletion from recipients.
 6. Who governs the approved extension catalog in the open-source distribution? This design separates catalog review from local Harbor and user approval.
 
-None of these questions requires a Matrix protocol fork.
+None of these questions requires a Matrix protocol fork. The client-audience boundary does require a non-bypassable Rough Harbors gateway or homeserver module; it cannot be implemented as client-side navigation alone.
 
 ## 22. Matrix compatibility notes and sources
 
@@ -1016,6 +1059,8 @@ This architecture relies on current Matrix capabilities rather than assumptions:
 - Application services are passive and cannot prevent or modify events, which is why they are projection infrastructure rather than the authorization boundary: [Matrix Application Service API](https://spec.matrix.org/latest/application-service-api/).
 - Matrix's user directory has minimum visibility behavior for users sharing rooms or in public/world-readable rooms. Rough Harbors therefore avoids public/world-readable Harbors in its closed first phase and implements contextual/exact-handle discovery in its own client: [Matrix Client-Server API — user directory](https://spec.matrix.org/latest/client-server-api/#user-directory).
 
+Standard Matrix event and identity compatibility does not by itself enforce the Rough Harbors product boundary. The requirement that ordinary Matrix clients cannot access Rough Harbors resources is a deliberate additional authorization rule implemented by the capability gateway or homeserver module described above.
+
 ## Final product statement
 
 Rough Harbors should not be “Matrix with nautical names.” It should be a coherent layer of human-scale community, durable correspondence, explicit privacy, attributable knowledge, and fair payment built on Matrix's communication substrate.
@@ -1026,7 +1071,7 @@ The architecture succeeds when:
 - the Eight creates belonging without leaking old cohorts;
 - Ships make audience, privacy, and price obvious;
 - participating members and stewards can verify how money is divided;
-- Renown adds structure without breaking ordinary clients;
+- Renown preserves Matrix-compatible transport representations inside the Rough Harbors boundary;
 - Writ provides provenance without making deletion dishonest;
 - Memore gives each user an opt-in, typed Ship's Log without analyzing ordinary communication; and
 - Harkness ensures that every service, extension, and administrator can do only what its role requires.
