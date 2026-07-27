@@ -13,8 +13,9 @@
  * data that has already crossed the `src/rule.ts` hostile-input boundary, so no
  * ArkType appears in this file.
  */
-import type { Rule, ScalarField, SetField, WorkAtom } from "./types.ts";
-import { matchGlobV1 } from "./rule.ts";
+import type { FormExpr, Rule, ScalarField, SetField, WorkAtom } from "./types.ts";
+import { KernelError } from "./types.ts";
+import { encodeFormExprCanonical, matchGlobV1 } from "./rule.ts";
 
 // --- field access ------------------------------------------------------------
 //
@@ -86,6 +87,97 @@ export function evaluate(rule: Rule, atom: WorkAtom): boolean {
     case "prefix": {
       const value = scalarValue(atom, rule.field);
       return value !== null && value.startsWith(rule.value);
+    }
+  }
+}
+
+// --- §2.3 evaluateForm -------------------------------------------------------
+
+/**
+ * The denotation of a composition tree at a single atom: an `atom` node defers
+ * to its rule, and the three connectives are ordinary Boolean semantics. Nothing
+ * is normalized first — normalization preserves denotation (§4), so evaluating
+ * the expression as authored gives the same answer for less work.
+ */
+export function evaluateForm(expr: FormExpr, atom: WorkAtom): boolean {
+  switch (expr.op) {
+    case "atom":
+      return evaluate(expr.value.rule, atom);
+    case "all":
+      return expr.forms.every((operand) => evaluateForm(operand, atom));
+    case "any":
+      return expr.forms.some((operand) => evaluateForm(operand, atom));
+    case "not":
+      return !evaluateForm(expr.form, atom);
+  }
+}
+
+// --- §2.3 normalize ----------------------------------------------------------
+
+/** Lexicographic by Unicode code point — not by UTF-16 code unit. */
+function compareCodePoints(a: string, b: string): number {
+  const left = Array.from(a);
+  const right = Array.from(b);
+  const shared = Math.min(left.length, right.length);
+  for (let index = 0; index < shared; index += 1) {
+    const x = left[index]!.codePointAt(0)!;
+    const y = right[index]!.codePointAt(0)!;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  if (left.length === right.length) return 0;
+  return left.length < right.length ? -1 : 1;
+}
+
+/**
+ * Canonicalizes a composition tree. The four pins of §2.3, applied bottom-up so
+ * one pass suffices and the result is a fixed point (`normalize ∘ normalize =
+ * normalize`):
+ *
+ * 1. flatten nested same-op `all`/`any`;
+ * 2. drop duplicate operands and sort what remains by `encodeFormExprCanonical`
+ *    (which is why commutativity and associativity hold on the nose);
+ * 3. eliminate double negation;
+ * 4. collapse a single-operand `all`/`any` to that operand.
+ *
+ * FormExpr-level `all`/`any` require ≥1 operand: an empty composition is a
+ * programmer error and throws `KernelError` KR006. Rule-level `all()`/`any()`
+ * are unaffected — those are the *rule* language's vacuous cases (§2.2).
+ */
+export function normalize(expr: FormExpr): FormExpr {
+  switch (expr.op) {
+    case "atom":
+      return Object.freeze({ op: "atom", value: expr.value } as const);
+    case "not": {
+      const inner = normalize(expr.form);
+      // Pin 3: ¬¬x = x. `inner` is already normalized, so it is returned as is.
+      if (inner.op === "not") return inner.form;
+      return Object.freeze({ op: "not", form: inner } as const);
+    }
+    case "all":
+    case "any": {
+      if (expr.forms.length === 0) {
+        throw new KernelError("KR006", `empty FormExpr composition: ${expr.op}`);
+      }
+      // Pin 1: normalized operands of the same op contribute their own operands.
+      const flattened: FormExpr[] = [];
+      for (const operand of expr.forms) {
+        const normalized = normalize(operand);
+        if (normalized.op === expr.op) flattened.push(...normalized.forms);
+        else flattened.push(normalized);
+      }
+      // Pin 2: dedupe and order by canonical encoding. Two operands are the same
+      // operand exactly when they serialize identically.
+      const byEncoding = new Map<string, FormExpr>();
+      for (const operand of flattened) {
+        const encoded = encodeFormExprCanonical(operand);
+        if (!byEncoding.has(encoded)) byEncoding.set(encoded, operand);
+      }
+      const ordered = [...byEncoding.keys()]
+        .sort(compareCodePoints)
+        .map((encoded) => byEncoding.get(encoded)!);
+      // Pin 4: a lone operand is the composition.
+      if (ordered.length === 1) return ordered[0]!;
+      return Object.freeze({ op: expr.op, forms: Object.freeze(ordered) } as const);
     }
   }
 }
