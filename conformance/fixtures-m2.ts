@@ -49,3 +49,12 @@ export const REGISTRY_CONFLICT = new URL(
   "./fixtures/renown/registry-conflict.json",
   import.meta.url,
 );
+
+/**
+ * §5.2's frozen golden vectors: the full §6.4–§6.7 result records — ids
+ * included — computed once by `renown-index/selectors.ts`, self-checked against
+ * the worked example, the overlap vectors and G4, and frozen `[ADR-0006]`.
+ * Unlike every entry above this is an *output* the suite reproduces, not an
+ * input it reads.
+ */
+export const QUERY_EXPECTED = new URL("./fixtures/renown/query-expected.json", import.meta.url);
