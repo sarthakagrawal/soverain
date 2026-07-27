@@ -343,6 +343,17 @@ export function checkProp1(source: string): string | null {
         }
       }
     }
+
+    // …and together they cover the whole matching set, so the maximal-disjoint
+    // answer loses nothing: every match sits under exactly one of them.
+    for (const node of matching) {
+      const covering = maximal.filter(
+        (root) => root.startByte <= node.startByte && node.endByte <= root.endByte,
+      );
+      if (covering.length !== 1) {
+        return `G1 coverage fails for \`${selector}\`: \`${node.id}\` lies under ${String(covering.length)} maximal answers, not 1`;
+      }
+    }
   }
 
   return null;
