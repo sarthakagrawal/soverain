@@ -15,7 +15,13 @@
  */
 import { createHash } from "node:crypto";
 
-import type { FormAtom, FormExpr, Rule } from "@soverain/soverain-kernel";
+import {
+  encodeFormExprCanonical,
+  encodeRuleCanonical,
+  parseFormExpr,
+  parseRule,
+  type KernelIssue,
+} from "@soverain/soverain-kernel";
 
 import {
   KIND_VALUES,
@@ -67,19 +73,18 @@ export type DecodeOutcome =
 /** The one schema this build speaks (§3.1); anything else rejects with IR002. */
 export const SCHEMA_VERSION: "soverain/definition@1" = "soverain/definition@1";
 
-// ─── kernel DSL shim ─────────────────────────────────────────────────────────
+// ─── kernel DSL vocabulary ───────────────────────────────────────────────────
 //
 // §3.3 rule 6 embeds the kernel's canonical DSL payloads and IR004 delegates to
-// the kernel's `parseRule`/`parseFormExpr`. The kernel's runtime entry point
-// (`@soverain/soverain-kernel` → `src/index.ts`, §2.4) is authored by a sibling
-// task and is absent from this worktree, and deep-importing kernel internals is
-// forbidden. So the two behaviours this module needs are mirrored below,
-// package-private, byte-identical in output and code-for-code in
-// discrimination, and deliberately NOT re-exported — the same shape kernel
-// `src/rule.ts` uses for its own missing-sibling mirrors. Once §2.4 lands,
-// `emitRule`/`emitForm` collapse into the kernel's
-// `encodeRuleCanonical`/`encodeFormExprCanonical` and `readRule`/`readForm`
-// into `parseRule`/`parseFormExpr`.
+// the kernel's `parseRule`/`parseFormExpr`. Now that §2.4 has landed, both
+// behaviours come from `@soverain/soverain-kernel` itself (value-imported
+// above): `encodeRuleCanonical`/`encodeFormExprCanonical` produce every DSL byte
+// this module splices in, and `parseRule`/`parseFormExpr` are the only readers
+// of a serialized rule or form. Nothing mirrors them here [ADR-0005].
+//
+// What remains below is the vocabulary the *in-memory* validators need — the
+// §4.3 checks that run over a `Definition` before it is ever encoded, and which
+// the kernel's hostile-input boundary does not perform.
 //
 // glob-v1 *matching* is never re-implemented (the §2.2 pin): only pattern
 // well-formedness — the property KR003 reports — is decided here.
@@ -318,7 +323,8 @@ function checkScalarValue(value: unknown, path: Path, out: IrIssue[]): void {
 
 /**
  * Structural validation of an in-memory `Rule`. `in.values` is a live
- * `ReadonlySet` here — the serialized array form only ever reaches `readRule`.
+ * `ReadonlySet` here — the serialized array form only ever reaches the kernel's
+ * `parseRule`.
  */
 function validateRule(value: unknown, path: Path, out: IrIssue[]): void {
   if (!isPlainObject(value)) {
@@ -671,93 +677,6 @@ function emitObject(entries: readonly (readonly [string, string])[]): string {
     .join(",")}}`;
 }
 
-function emitScalar(value: string | null): string {
-  return value === null ? "null" : JSON.stringify(value);
-}
-
-/** §3.3 rule 6: `in.values` encodes null-first, then by code point, unique. */
-function emitInValues(values: ReadonlySet<string | null>): string {
-  const members = [...values];
-  const strings = members.filter((member): member is string => member !== null);
-  strings.sort(compareCodePoints);
-  const ordered: readonly (string | null)[] = members.some((member) => member === null)
-    ? [null, ...strings]
-    : strings;
-  return `[${ordered.map(emitScalar).join(",")}]`;
-}
-
-function emitRule(rule: Rule): string {
-  switch (rule.op) {
-    case "always":
-    case "never":
-      return emitObject([["op", JSON.stringify(rule.op)]]);
-    case "eq":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["field", JSON.stringify(rule.field)],
-        ["value", emitScalar(rule.value)],
-      ]);
-    case "in":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["field", JSON.stringify(rule.field)],
-        ["values", emitInValues(rule.values)],
-      ]);
-    case "has":
-    case "prefix":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["field", JSON.stringify(rule.field)],
-        ["value", JSON.stringify(rule.value)],
-      ]);
-    case "glob":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["field", JSON.stringify(rule.field)],
-        ["pattern", JSON.stringify(rule.pattern)],
-      ]);
-    case "all":
-    case "any":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["rules", `[${rule.rules.map(emitRule).join(",")}]`],
-      ]);
-    case "not":
-      return emitObject([
-        ["op", JSON.stringify(rule.op)],
-        ["rule", emitRule(rule.rule)],
-      ]);
-  }
-}
-
-function emitForm(expr: FormExpr): string {
-  switch (expr.op) {
-    case "atom":
-      return emitObject([
-        ["op", JSON.stringify(expr.op)],
-        [
-          "value",
-          emitObject([
-            ["noun", JSON.stringify(expr.value.noun)],
-            ["rule", emitRule(expr.value.rule)],
-            ["guidance", JSON.stringify(expr.value.guidance)],
-          ]),
-        ],
-      ]);
-    case "all":
-    case "any":
-      return emitObject([
-        ["op", JSON.stringify(expr.op)],
-        ["forms", `[${expr.forms.map(emitForm).join(",")}]`],
-      ]);
-    case "not":
-      return emitObject([
-        ["op", JSON.stringify(expr.op)],
-        ["form", emitForm(expr.form)],
-      ]);
-  }
-}
-
 function emitRef(ref: DefinitionRef): string {
   return emitObject([
     ["id", JSON.stringify(ref.id)],
@@ -771,12 +690,12 @@ function emitIntension(intension: ClosedExpr): string {
     case "rule":
       return emitObject([
         ["expr", JSON.stringify(intension.expr)],
-        ["rule", emitRule(intension.rule)],
+        ["rule", encodeRuleCanonical(intension.rule)],
       ]);
     case "form":
       return emitObject([
         ["expr", JSON.stringify(intension.expr)],
-        ["form", emitForm(intension.form)],
+        ["form", encodeFormExprCanonical(intension.form)],
       ]);
     case "process":
       return emitObject([
@@ -893,166 +812,60 @@ function checkKnownKeys(
 }
 
 /**
- * §3.3 rule 6 in reverse: a serialized `in.values` array must already be
- * null-first, ascending and unique (IR005) before it is rebuilt as a
- * `ReadonlySet`.
+ * §3.3 rule 6 in reverse: every serialized `in.values` array carried by a DSL
+ * payload must already be null-first, ascending and unique (IR005). The kernel's
+ * `parseRule` rebuilds the `ReadonlySet` but is order-blind by design — array
+ * canonicity is an ir concern (§4.3) — so it is decided here structurally, over
+ * the raw JSON, without re-implementing the rule grammar.
  */
-function readInValues(
-  raw: readonly unknown[],
-  path: Path,
-  out: IrIssue[],
-): ReadonlySet<string | null> {
-  const members: (string | null)[] = [];
-  raw.forEach((member: unknown, index: number) => {
-    if (member !== null && typeof member !== "string") {
-      out.push(issue("IR004", [...path, index], `expected a string or null, got ${describe(member)}`));
-      return;
-    }
-    if (member === null && index !== 0) {
-      out.push(issue("IR005", [...path, index], "in.values must place null first"));
-    }
-    members.push(member);
-  });
-  for (let i = 1; i < members.length; i += 1) {
-    const previous = members[i - 1];
-    const current = members[i];
-    if (typeof previous !== "string" || typeof current !== "string") continue;
-    const order = compareCodePoints(previous, current);
-    if (order > 0) {
-      out.push(issue("IR005", [...path, i], "in.values is not sorted by code point"));
-    } else if (order === 0) {
-      out.push(issue("IR005", [...path, i], `duplicate in.values member: ${JSON.stringify(current)}`));
+function checkInValuesOrder(value: unknown, path: Path, out: IrIssue[]): void {
+  if (Array.isArray(value)) {
+    (value as readonly unknown[]).forEach((child: unknown, index: number) => {
+      checkInValuesOrder(child, [...path, index], out);
+    });
+    return;
+  }
+  if (!isPlainObject(value)) return;
+  const members: unknown = value["values"];
+  if (value["op"] === "in" && Array.isArray(members)) {
+    const raw = members as readonly unknown[];
+    const at = [...path, "values"];
+    raw.forEach((member: unknown, index: number) => {
+      if (member === null && index !== 0) {
+        out.push(issue("IR005", [...at, index], "in.values must place null first"));
+      }
+    });
+    for (let i = 1; i < raw.length; i += 1) {
+      const previous = raw[i - 1];
+      const current = raw[i];
+      if (typeof previous !== "string" || typeof current !== "string") continue;
+      const order = compareCodePoints(previous, current);
+      if (order > 0) {
+        out.push(issue("IR005", [...at, i], "in.values is not sorted by code point"));
+      } else if (order === 0) {
+        out.push(issue("IR005", [...at, i], `duplicate in.values member: ${JSON.stringify(current)}`));
+      }
     }
   }
-  return new Set(members);
+  for (const key of Object.keys(value)) {
+    checkInValuesOrder(value[key], [...path, key], out);
+  }
+}
+
+/** Kernel rejections (KR001–KR006) surface as IR004, path-prefixed (§4.3). */
+function pushKernelIssues(errors: readonly KernelIssue[], path: Path, out: IrIssue[]): void {
+  for (const error of errors) {
+    out.push(issue("IR004", [...path, ...error.path], error.message));
+  }
 }
 
 /**
- * Rebuilds a `Rule` from parsed JSON. Only structural impossibilities
- * short-circuit here (IR004); field and value discrimination is left to
- * `validateRule`, which runs over the rebuilt tree via `encodeCanonical`.
+ * A serialized intension is read by the kernel and by nobody else: `parseRule`
+ * and `parseFormExpr` are the §2.2 hostile-input boundary, and their rejections
+ * are exactly the IR004 population (§4.3). Field, value and array-order
+ * discrimination beyond the kernel's remains with `validateDefinition`, which
+ * runs over the rebuilt tree via `encodeCanonical`.
  */
-function readRule(value: unknown, path: Path, out: IrIssue[]): Rule | undefined {
-  if (!isPlainObject(value)) {
-    out.push(issue("IR004", path, `expected a rule object, got ${describe(value)}`));
-    return undefined;
-  }
-  const op: unknown = value["op"];
-  if (typeof op !== "string" || !RULE_OPS.has(op)) {
-    out.push(issue("IR004", [...path, "op"], `unknown rule op: ${describe(op)}`));
-    return undefined;
-  }
-  const rebuilt: Record<string, unknown> = { op };
-  switch (op) {
-    case "always":
-    case "never":
-      break;
-    case "eq":
-      rebuilt["field"] = value["field"];
-      rebuilt["value"] = value["value"];
-      break;
-    case "in": {
-      const raw: unknown = value["values"];
-      if (!Array.isArray(raw)) {
-        out.push(issue("IR004", [...path, "values"], `expected an array, got ${describe(raw)}`));
-        return undefined;
-      }
-      rebuilt["field"] = value["field"];
-      rebuilt["values"] = readInValues(raw as readonly unknown[], [...path, "values"], out);
-      break;
-    }
-    case "has":
-    case "prefix":
-      rebuilt["field"] = value["field"];
-      rebuilt["value"] = value["value"];
-      break;
-    case "glob":
-      rebuilt["field"] = value["field"];
-      rebuilt["pattern"] = value["pattern"];
-      break;
-    case "all":
-    case "any": {
-      const raw: unknown = value["rules"];
-      if (!Array.isArray(raw)) {
-        out.push(issue("IR004", [...path, "rules"], `expected an array, got ${describe(raw)}`));
-        return undefined;
-      }
-      const rules: Rule[] = [];
-      let sound = true;
-      (raw as readonly unknown[]).forEach((child: unknown, index: number) => {
-        const parsed = readRule(child, [...path, "rules", index], out);
-        if (parsed === undefined) sound = false;
-        else rules.push(parsed);
-      });
-      if (!sound) return undefined;
-      rebuilt["rules"] = rules;
-      break;
-    }
-    case "not": {
-      const child = readRule(value["rule"], [...path, "rule"], out);
-      if (child === undefined) return undefined;
-      rebuilt["rule"] = child;
-      break;
-    }
-  }
-  return rebuilt as unknown as Rule;
-}
-
-/** Rebuilds a `FormExpr` from parsed JSON; IR004 for anything outside the DSL. */
-function readForm(value: unknown, path: Path, out: IrIssue[]): FormExpr | undefined {
-  if (!isPlainObject(value)) {
-    out.push(issue("IR004", path, `expected a form expression object, got ${describe(value)}`));
-    return undefined;
-  }
-  const op: unknown = value["op"];
-  if (typeof op !== "string" || !FORM_OPS.has(op)) {
-    out.push(issue("IR004", [...path, "op"], `unknown form op: ${describe(op)}`));
-    return undefined;
-  }
-  switch (op) {
-    case "atom": {
-      const atom: unknown = value["value"];
-      if (!isPlainObject(atom)) {
-        out.push(
-          issue("IR004", [...path, "value"], `expected a form atom object, got ${describe(atom)}`),
-        );
-        return undefined;
-      }
-      checkKnownKeys(atom, ["noun", "rule", "guidance"], [...path, "value"], out);
-      const rule = readRule(atom["rule"], [...path, "value", "rule"], out);
-      if (rule === undefined) return undefined;
-      const rebuilt = {
-        noun: atom["noun"],
-        rule,
-        guidance: atom["guidance"],
-      } as unknown as FormAtom;
-      return { op: "atom", value: rebuilt };
-    }
-    case "all":
-    case "any": {
-      const raw: unknown = value["forms"];
-      if (!Array.isArray(raw)) {
-        out.push(issue("IR004", [...path, "forms"], `expected an array, got ${describe(raw)}`));
-        return undefined;
-      }
-      const forms: FormExpr[] = [];
-      let sound = true;
-      (raw as readonly unknown[]).forEach((child: unknown, index: number) => {
-        const parsed = readForm(child, [...path, "forms", index], out);
-        if (parsed === undefined) sound = false;
-        else forms.push(parsed);
-      });
-      if (!sound) return undefined;
-      return { op, forms };
-    }
-    case "not": {
-      const child = readForm(value["form"], [...path, "form"], out);
-      return child === undefined ? undefined : { op: "not", form: child };
-    }
-  }
-  return undefined;
-}
-
 function readIntension(value: unknown, path: Path, out: IrIssue[]): ClosedExpr | undefined {
   if (!isPlainObject(value)) {
     out.push(issue("IR004", path, `expected an intension object, got ${describe(value)}`));
@@ -1066,13 +879,25 @@ function readIntension(value: unknown, path: Path, out: IrIssue[]): ClosedExpr |
   switch (expr) {
     case "rule": {
       checkKnownKeys(value, ["expr", "rule"], path, out);
-      const rule = readRule(value["rule"], [...path, "rule"], out);
-      return rule === undefined ? undefined : { expr: "rule", rule };
+      const at: Path = [...path, "rule"];
+      checkInValuesOrder(value["rule"], at, out);
+      const outcome = parseRule(value["rule"]);
+      if (!outcome.ok) {
+        pushKernelIssues(outcome.errors, at, out);
+        return undefined;
+      }
+      return { expr: "rule", rule: outcome.rule };
     }
     case "form": {
       checkKnownKeys(value, ["expr", "form"], path, out);
-      const form = readForm(value["form"], [...path, "form"], out);
-      return form === undefined ? undefined : { expr: "form", form };
+      const at: Path = [...path, "form"];
+      checkInValuesOrder(value["form"], at, out);
+      const outcome = parseFormExpr(value["form"]);
+      if (!outcome.ok) {
+        pushKernelIssues(outcome.errors, at, out);
+        return undefined;
+      }
+      return { expr: "form", form: outcome.form };
     }
     case "process": {
       checkKnownKeys(value, ["expr", "process"], path, out);
