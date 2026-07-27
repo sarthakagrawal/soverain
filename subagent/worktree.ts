@@ -103,7 +103,7 @@ export function mergeWorktree(
   }
 
   // Merge the task branch
-  const merge = run(["git", "merge", "--no-ff", branch, "-m", `feat: merge ${branch}`], repoRoot);
+  const merge = run(["git", "merge", "--no-ff", branch, "-m", `Merge ${branch} into ${targetBranch ?? "main"}`], repoRoot);
 
   if (merge.exitCode !== 0) {
     // Check if it's a conflict
