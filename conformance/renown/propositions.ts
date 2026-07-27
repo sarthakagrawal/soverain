@@ -145,7 +145,13 @@ const NAMES: readonly string[] = [
   "buyers_regret",
 ];
 
-/** Scalars, both interval bracketings, sets, and the two documented sugars. */
+/**
+ * Scalars, all four interval bracketings, sets, and the co-denoting family
+ * `5` · `[5]` · `[5,5]` · `{5}` — the bare-integer and closed-singleton sugars
+ * of §1.1 plus the singleton-set collapse of §1.5, so κ-equality is exercised
+ * on spellings that must agree and on neighbours that must not (`{4,5}` vs
+ * `[4,5]`, `[0,1)` vs `[0,1]`).
+ */
 const MODIFIERS: readonly (string | null)[] = [
   null,
   "5",
@@ -155,10 +161,12 @@ const MODIFIERS: readonly (string | null)[] = [
   "[5]",
   "[-1.5]",
   "[5,5]",
+  "{5}",
   "[0,1]",
   "[0,1)",
   "(0,1]",
   "(0,1)",
+  "[4,5]",
   "{4,5}",
   "{0.5}",
   "{1,2,3}",
