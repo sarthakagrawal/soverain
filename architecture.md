@@ -75,6 +75,141 @@ M14→M17. Before each milestone's first dispatch, system-architect pre-commits 
 codes, fixture list) — Wave-0 "interfaces + fixtures" tasks then *implement* the
 pre-committed contract rather than inventing one.
 
+### 2.3 Wave-B task DAGs (M2 ∥ M3 ∥ M4; contracts: m2/m3/m4-interfaces.md, ADR-0006)
+
+Wave B dispatches as **one orchestrate epoch** (§2 default) of 27 tasks in three
+streams. Tasks within a stream are strictly sequential (each `depends_on_tasks` its
+predecessor — this also makes same-stream shared files safe); streams touch disjoint
+files; exactly **one cross-stream edge** exists (M3's audit-store → M2's sqlite task,
+a declared §1 DAG edge, not file contention). Standing rules honored: every task is
+sized 1–3 subtasks (single-subtask preferred; one commit per subtask, in order);
+suites are pre-committed red on main by tdd-developer and mirrored in `test_content`;
+tests run at pre-commit with files staged. Each task's `subagent_context` = its
+contract sections + the normative sections named there — nothing else.
+
+**M2 stream** (contract `specs/contracts/m2-interfaces.md`):
+
+| task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|
+| `packages/soverain-sqlite/src/db.ts` | — (M2 manifest owner; expected: none) | m2 §1 | `soverain-sqlite/src/index.ts` `[ADR-0006]` | 3st |
+| `packages/renown-index/src/schema.ts` | sqlite db | m2 §2.1 | — | 2st |
+| `packages/renown-index/src/registry.ts` | index schema | m2 §2.2 | creates `conformance/fixtures-m2.ts` | 3st |
+| `packages/renown-index/src/indexer.ts` | index registry | m2 §2.3 | — | 3st |
+| `packages/renown-index/src/query.ts` | index indexer | m2 §2.4 | — | 3st |
+| `packages/renown-index/src/cli.ts` | index query | m2 §2.5 | `renown-index/src/index.ts` `[ADR-0006]`; root package.json `renown` script repoint (sole Wave-B root-manifest edit) | 3st |
+| `conformance/renown-index/selectors.ts` | index cli | m2 §5.2 | freezes `conformance/fixtures/renown/query-expected.json` `[ADR-0006]`; extends fixtures-m2.ts | 3st |
+| `conformance/renown/declarations.ts` | selectors | m2 §5.2 | — | 2st |
+| `conformance/renown-index/reindex.ts` | declarations | m2 §5.2 | owns `checkpoints/m2-demo.sh`, `conformance/node-smoke-m2.mjs` (multi-file final task) | 2st |
+
+**M3 stream** (contract `specs/contracts/m3-interfaces.md`):
+
+| task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|
+| `packages/harkness-core/src/types.ts` | — (M3 manifest owner; expected: none) | m3 §1.1 | — | 2st |
+| `packages/harkness-core/src/scope.ts` | hk types | m3 §1.2 | — | 3st |
+| `packages/harkness-core/src/ground.ts` | hk scope | m3 §1.3 | — | 3st |
+| `packages/harkness-core/src/audit.ts` | hk ground | m3 §1.4 | `harkness-core/src/index.ts` `[ADR-0006]` (last core task) | 2st |
+| `packages/harkness-run/src/landlock-subset.ts` | hk audit | m3 §2.1 | creates `conformance/fixtures-m3.ts` | 3st |
+| `packages/harkness-run/src/broker.ts` | landlock-subset | m3 §2.2 | — | 3st |
+| `packages/harkness-run/src/audit-store.ts` | broker, **`packages/soverain-sqlite/src/db.ts`** (cross-stream) | m3 §2.3 | — | 2st |
+| `packages/harkness-run/src/spawn.ts` | audit-store | m3 §2.4 | — | 3st |
+| `packages/harkness-run/src/cli.ts` | spawn | m3 §2.5 | `harkness-run/src/index.ts` `[ADR-0006]`; creates `scopes/dev/{builder,read-only}.ts` | 2st |
+| `conformance/harkness/grounding-contract.ts` | run cli | m3 §5.2 | — | 3st |
+| `conformance/harkness/composition-invariants.ts` | grounding-contract | m3 §3, §5.2 | owns `checkpoints/m3-demo.sh`, `conformance/node-smoke-m3.mjs` (multi-file final task) | 3st |
+
+**M4 stream** (contract `specs/contracts/m4-interfaces.md`):
+
+| task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|
+| `packages/writ-core/src/git.ts` | — (M4 manifest owner; expected: none) | m4 §1 | — | 2st |
+| `packages/writ-core/src/track.ts` | writ git | m4 §2 | — | 2st |
+| `packages/writ-core/src/desk.ts` | writ track | m4 §3 | — | 3st |
+| `packages/writ-core/src/codegen.ts` | writ desk | m4 §4 | — | 2st |
+| `packages/writ-core/src/cross-repo.ts` | writ codegen | m4 §5 | — | 3st |
+| `packages/writ-core/src/cli.ts` | writ cross-repo | m4 §6 | `writ-core/src/index.ts` `[ADR-0006]` | 2st |
+| `conformance/writ/desk-invariants.ts` | writ cli | m4 §8.2 | owns `checkpoints/m4-demo.sh`, `conformance/node-smoke-m4.mjs` (multi-file final task) | 3st |
+
+**Wave-B pre-dispatch checklist (orchestrator actions, in order):**
+
+1. Commit `adr/0006-wave-b-public-interfaces.md`, the three contract files, and this
+   §2.3 (one commit, `[ADR-0006]`).
+2. Commit the pre-written scaffolds (`packages/{soverain-sqlite,renown-index,
+   harkness-core,harkness-run,writ-core}/{package.json,tsconfig.json}` — deps per the
+   contracts' §0), the root package.json `hark`/`writ` script additions (dangling
+   until their cli tasks merge — harmless), and the Wave-B fixture files of m2 §5.1 +
+   m3 §5.1 (`[ADR-0006]` — guarded path). Run `bun install` so the lockfile matches.
+   Do **not** touch the root tsconfig.json or `conformance/fixtures.ts`.
+3. tdd-developer authors every task's `test_content` against the contract sections
+   (suites land on main red first — standing rule), then dispatch the 27-task
+   OrchestrateRequest with `--auto-merge --model claude-opus-5 --max-concurrent 3`;
+   full `conformance/` after every merge-back.
+4. **At the Wave-B gate** (all three demos green): add the five package references to
+   the root `tsconfig.json`, extend `conformance/build-health.test.ts`'s package list,
+   run `checkpoints/m{2,3,4}-demo.sh` from a clean checkout, then the M2→D1 entry
+   per dev_plan §2.4.
+
+#### Discrepancies (Wave B; found while architecting — resolutions binding, no plan-text edits made)
+
+1. **dev_plan M3 places the audit DB in `harkness-core/src/audit.ts`** ("audit DB via
+   soverain-sqlite"), but §1's DAG gives harkness-core no sqlite edge (core is pure).
+   *Resolution:* core owns the record shape + `AuditSink` seam (m3 §1.4, pure);
+   persistence moves to a new module `harkness-run/src/audit-store.ts` (m3 §2.3). The
+   DAG is unchanged; the injection-seam rule of §1 decides.
+2. **`renown` bin collision:** dev_plan M2 promises `bun renown index|query`, but the
+   root `renown` script and the `renown` bin belong to renown-core (check|strip,
+   m1 §1.7). renown-core cannot dispatch to renown-index (standalone; dependency
+   direction). *Resolution:* the root script repoints to `renown-index/src/cli.ts`,
+   which implements all four verbs; check|strip behavior is byte-pinned to m1 §1.7 and
+   cross-checked in conformance so `checkpoints/m1-demo.sh` stays green; renown-core's
+   own bin is untouched (products-1.0 standalone row). The repoint is the single
+   sanctioned root-manifest edit of Wave B (M2 cli task).
+3. **dev_plan M2 lists no registry module**, yet its acceptance needs registry-aware
+   selectors (spec §6.5–§6.6) and the M1 gate deferred Prop 6 + RN006 here. v0.9 also
+   leaves the registry *file format* tooling-defined. *Resolution:* added
+   `renown-index/src/registry.ts` + `conformance/renown/declarations.ts` tasks; the
+   file format `renown/registry@1` is pinned by ADR-0006 (m2 §2.2).
+4. **§4.5 gives `conformance/node-smoke.mjs` to "the milestone's final task"** — one
+   shared file across three *parallel* streams is contention. *Resolution:* Wave B
+   never edits node-smoke.mjs; each stream's final task owns its own
+   `conformance/node-smoke-m{2,3,4}.mjs`; the gate ritual runs all of them.
+5. **§4.3 has milestone conformance tasks extending `conformance/fixtures.ts`** —
+   same cross-stream contention (and the architect cannot pre-add export lines: the
+   file is TypeScript, outside the orchestrator's writable formats). *Resolution:*
+   per-stream index files `conformance/fixtures-m2.ts` / `fixtures-m3.ts` (M4 needs
+   none), created and extended only inside their own sequential stream; fixtures.ts is
+   untouched in Wave B.
+6. **Root tsconfig references to src-less packages break `tsc -b`**, and
+   `conformance/build-health.test.ts` runs `tsc -b --force` at every merge-back.
+   *Resolution:* the five new packages join the root tsconfig only at the Wave-B gate
+   (checklist step 4); demos build their own packages explicitly
+   (`bunx tsc -b packages/<p>`); build-health stays green all wave.
+7. **§1 lists `renown-index → soverain-ir`, but no honest M2 use exists**: the frozen
+   Definition envelope rejects unknown fields, so declarations cannot ride IR records
+   without abusing `guidance`, and ir exports no generic canonicalizer. *Resolution:*
+   the workspace dep stays in the scaffold (the edge feeds M5+/M10 index consumers),
+   but M2 code imports nothing from ir and executors are barred from inventing IR
+   usage (m2 §6.4). Revisit at M5 entry.
+8. **dev_plan M3 demo loads scope templates from TS files** (`hark ground
+   scopes/dev/builder.ts`) — fine bun-invoked (dev CLI dynamic-imports the default
+   export), but Node products cannot import TS. *Resolution:* accepted for M3
+   (dev_plan already says "bun-invoked until M7"); M7's Harken entry decision must pick
+   the Node-loadable template form (compiled dist or IR-file input). Flagged for the
+   M7 contract.
+9. **dev_plan's M2 demo overloads `--scope` as a path filter**
+   (`renown query --scope specs/ --written '^scope'`) while the deliverable names
+   `--scope` as the scope-search verb. *Resolution:* m2 §2.5 pins the disambiguation
+   (leading `^` = selector; trailing `/` non-selector = `--under` sugar), keeping the
+   demo line valid verbatim.
+10. **authority-model §7 invariant 5 (typed lifting only) names `soverain-lifts`,
+    which is M6.** *Resolution:* the M3 suite tests the negative boundary (no lift or
+    rebranding exports in harkness packages, m3 §3 row 5); the positive lift tests
+    land with M6 and extend the same file in that milestone's stream.
+11. **Revocation semantics:** authority-model §4 requires stale-revision denial, but
+    mid-session fencing is M13's plan. *Resolution:* M3 pins staleness checks at
+    `spawnScoped` preflight (m3 §2.2.5, §2.4.1) and labels in-flight non-fencing as an
+    advisory-mode limit (audit-contract honesty); the revocation fence itself is
+    explicitly deferred to M13.
+
 ## 3. M1 boundary contracts — `src/index.ts` surfaces (summary; signatures in specs/contracts/m1-interfaces.md)
 
 ### 3.1 `@soverain/renown-core` (m1-interfaces §1)
@@ -145,6 +280,23 @@ pre-committed contract rather than inventing one.
 5. **`checkpoints/mN-demo.sh` + `conformance/node-smoke.mjs`**: owned by the milestone's
    final task (M1: the cli task), which is also the only multi-file task (primary
    `task.file` remains the module).
+
+Wave-B addenda (parallel-stream ownership; rationale in §2.3 Discrepancies):
+
+6. **`conformance/fixtures.ts` and `conformance/node-smoke.mjs` are frozen for Wave B.**
+   Per-stream substitutes: `conformance/fixtures-m2.ts` (M2 stream), `fixtures-m3.ts`
+   (M3 stream), and `conformance/node-smoke-m{2,3,4}.mjs` (each stream's final task).
+   A stream's index file is created/extended only by that stream's own sequential
+   tasks.
+7. **Root `package.json`:** `hark`/`writ` scripts pre-committed by system-architect at
+   pre-dispatch; the `renown` script repoint is staged only by the M2 cli task. No
+   other Wave-B task stages any root or foreign-package manifest.
+8. **Root `tsconfig.json`:** untouched by every Wave-B task; the five new package
+   references land in the gate commit (§2.3 checklist step 4) together with the
+   build-health package-list extension.
+9. **`checkpoints/m{2,3,4}-demo.sh`:** owned by each stream's final conformance task
+   (not the cli task — the cli task still writes its package's `src/index.ts` with the
+   milestone ADR tag, m1-pattern §4.4 → ADR-0006 for Wave B).
 
 ## 5. Cross-package contract-change protocol
 
