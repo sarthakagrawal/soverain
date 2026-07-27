@@ -7,7 +7,7 @@ The 5 primitives can be called as libraries into individual pieces of software, 
 ## Motivation
 As of July 2, 2026, the rate of progress of frontier AI models has rapidly eclipsed the world's expectations of what machines can do. Soverain takes as given that the potential capability of machines is unbounded and trivially exceeds the capacity of the present day global economy. While many ask: "what can machines do?", we ask a better question: "what should machines do?" In the words of arguably the greatest writer of the 20th century — with great power comes great responsibility.
 
-These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), synchronizaton & collaboration (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
+These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), communication & collaboration (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
 
 ## Install
 Soverain is built for Linux in Rust and TypeScript. All user interaction is through TypeScript files. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
@@ -33,11 +33,11 @@ Soverain defines knowledge as a process. All soverain types inherit the canonica
 ```typescript
 import {type} from "arktype"
 const process = type({
-	p-goal = [Doctrine] // Doctrine is syntactic sugar for "sva-doctrine" and defaults to soverain defined default "doctrine" in absence of a user defined "sva-doctrine"
+	p-goal = [spectacle] // spectacle is syntactic sugar for "sva-spectacle" and defaults to soverain defined default "spectacle" in absence of a user defined "sva-spectacle"
 	p-substrate =  [Desk] // analogous syntatic sugar
 	p-criteria = [Rag] // analogous syntatic sugar
 	p-method = [Sprint]  // analogous syntatic sugar
-	p-scope = [Agent] // analogous syntatic sugar
+	p-scope = [Scope] // analogous syntatic sugar
 })
 ```
 
@@ -47,7 +47,7 @@ import { RedTests } from "writ/desks"
 import { Builder, evaluatedConfidence, scraper, tdd } from "sva"
 
 // Each entry is a restriction of its corresponding canonical type:
-// Doctrine, Desk, Rag, Sprint, and Agent, respectively.
+// spectacle, Desk, Rag, Sprint, and Scope, respectively.
 export const svaProcess = process.and({
 	"p-goal": [tdd],
 	"p-substrate": [RedTests],
@@ -58,60 +58,126 @@ export const svaProcess = process.and({
 ```
 
 ## Harkness
-Harkness extends the TypeScript validator "ArkType" to transform file access control into a type assignment. The goal of Harkness is to provide the interface to define "agents" in terms of what they can see and do on a computer or individual workspace, and infrastructure to enforce those definitions.
+Harkness extends the TypeScript validator "ArkType" to transform resource and
+process access control into type membership. Harkness does not define human or
+AI agents. It defines scopes around them: what a given agent or process can see
+and do on a computer or individual workspace, plus infrastructure to enforce
+those boundaries. Soverain contains and manages agents by assigning and
+composing scopes; the identity and implementation of the actor remain separate
+from its scope.
 
-A Harkness "agent" is a vanilla TypeScript file.
+A Harkness scope is an ArkType type over proposed actions. Each branch declares
+an operation and the resources on which that operation is allowed. Harkness
+accepts ArkType's declarative types, literals, regular expressions, unions,
+intersections, and exclusions, then compiles them into canonical policy data.
+Enforceable scopes cannot contain arbitrary functions such as `.narrow()`,
+`.filter()`, or `.pipe()`; authorization must remain inspectable and
+deterministic.
 
 ### Quickstart 
-Create your first agent:
+Create your first scope:
 ```typescript
-import { agent } from "harkness"
+import { ground, scope, workspace } from "harkness"
 
-// Builder is repo-agnostic — paths are relative to whatever workspace it runs in
-const Builder = agent({
-	// what the agent can read — globs compose with ArkType's union syntax
-	read: "src/**/*.{ts,tsx} | test/** | package.json | tsconfig.json",
-	// what it can modify
-	write: "src/**/*.{ts,tsx}",
-	// what it can create
-	create: "test/**/*.test.ts",
-	// what it can execute
-	exec: "'bun test' | 'bun run build'",
+const ReadableBuilderFiles = scope({
+	operation: "'fs.read'",
+	resource: {
+		kind: "'file'",
+		relativePath:
+			/^(src\/.*\.(ts|tsx)|test\/.*|package\.json|tsconfig\.json)$/,
+	},
 })
+
+const WritableBuilderFiles = scope({
+	operation: "'fs.write'",
+	resource: {
+		kind: "'file'",
+		relativePath: /^src\/.*\.(ts|tsx)$/,
+	},
+})
+
+const CreatableBuilderFiles = scope({
+	operation: "'fs.create'",
+	resource: {
+		kind: "'prospective-file'",
+		relativePath: /^test\/.*\.test\.ts$/,
+	},
+})
+
+const RunTests = scope({
+	operation: "'process.spawn'",
+	resource: {
+		kind: "'command'",
+		executable: "'bun'",
+		args: ["'test'"],
+	},
+})
+
+const RunBuild = scope({
+	operation: "'process.spawn'",
+	resource: {
+		kind: "'command'",
+		executable: "'bun'",
+		args: ["'run'", "'build'"],
+	},
+})
+
+// Builder is the union of independently inspectable grants. Because union
+// widens authority, every .or() remains visible in the policy definition.
+const Builder = ReadableBuilderFiles
+	.or(WritableBuilderFiles)
+	.or(CreatableBuilderFiles)
+	.or(RunTests)
+	.or(RunBuild)
 ```
 
-Like any ArkType type, Harkness agents follow normal set operations — agents can be the unions, intersections, or exclusions of other agents. A workspace is just another agent, so scoping is intersection:
+The file rules are ordinary ArkType constraints embedded in the scope, not
+scripts that enumerate or inspect the filesystem. Harkness's privileged broker
+creates the candidate resource value, resolves paths and filesystem identity,
+and asks whether the proposed action inhabits the scope.
+
+Like any ArkType type, Harkness scopes follow normal set operations — scopes can
+be the unions, intersections, or exclusions of other scopes. Scope definitions
+are inert policy templates until `ground()` binds them to an authenticated
+workspace:
 ```typescript
-// an agent whose entire definition is "may operate inside ~/sva"
-const Sva = agent({ workspace: "~/sva" })
-
-// Builder, scoped to the sva workspace
-const SvaBuilder = Builder.and(Sva)
-
-const Reviewer = agent({
-	read: "src/** | docs/**",
-	write: "never",
+const Reviewer = scope({
+	operation: "'fs.read'",
+	resource: {
+		kind: "'file'",
+		relativePath: /^(src|docs)\//,
+	},
 })
 
-const Maintainer = Builder.or(Reviewer)      // union: everything either agent may do
+const Maintainer = Builder.or(Reviewer)      // union: everything either scope permits
 const Auditor = Builder.and(Reviewer)        // intersection: only what both allow
-const Sandboxed = SvaBuilder.exclude(        // exclusion: SvaBuilder, minus secrets
-	agent({ read: ".env* | secrets/**" })
-)
+
+const SecretAccess = scope({
+	operation: "'fs.read' | 'fs.write'",
+	resource: {
+		kind: "'file'",
+		relativePath: /(^|\/)(\.env[^/]*|secrets\/)/,
+	},
+})
+
+const SandboxedBuilder = Builder.exclude(SecretAccess)
+
+// Grounding supplies the resource universe; it does not grant new operations.
+const SvaBuilder = ground(SandboxedBuilder, workspace("~/sva"))
 ```
 
-Harkness is built to be safe-by-default. 
+Harkness is built to be safe-by-default. `matches()` inspects the denotation of
+an inert policy template; only a `GroundedScope` exposes the authoritative
+`allows()` decision. Failed or unknown grounding and policy decisions are
+denied:
 ```typescript
-// Builder declares globs but no workspace, so every check fails closed
-Builder.allows("src/index.ts")     // false — no workspace in scope
-SvaBuilder.allows("src/index.ts")  // true — resolved against ~/sva
-```
-But, defaults can be changed.
-```typescript
-import { AgentType } from "harkness"
+const readIndex = {
+	operation: "fs.read",
+	resource: { kind: "file", relativePath: "src/index.ts" },
+} as const
 
-// AgentType is an ordinary type definition — override one default, keep the rest
-export const agent = AgentType.merge({ workspace: "~" })
+Builder.matches(readIndex)    // true — the policy branch matches, but grants nothing
+SvaBuilder.allows(readIndex)  // true — authoritative inside the grounded ~/sva
 ```
 
 ## Writ
@@ -187,30 +253,41 @@ const Documented = Accountable.narrow((commit) =>
 )
 ```
 
-If desks are ArkType types defining a collection of arbitrary text-based files managed through Writ, and agents are ArkType types definining arbitrary permissions for arbitrary computer and human users managed through Harkness, do they compose?
+If desks are ArkType types defining collections of arbitrary text-based files managed through Writ, and scopes are ArkType types managed through Harkness and assigned to arbitrary human and AI agents, do they compose?
 
 This isn't amateur hour:
 ```TypeScript
-import { agent } from "harkness"
+import { ground, scope, workspace } from "harkness"
 // writ codegens the "writ/desks" module from your library — every desk,
 // whether auto-created from a folder name or defined in TypeScript,
 // becomes an importable, typechecked identifier, regenerated as desks change
 import { poetry, RedTests } from "writ/desks"
 
-// define a Harkness agent's workspace as the poetry folder
-// a bare desk is shorthand for { workspace: desk }
-const Poet = agent(poetry)
+// A Desk snapshot is an ArkType resource definition with frozen membership.
+// ground() binds that definition to the authenticated workspace.
+const PoetrySnapshot = poetry.snapshot()
+const Poet = ground(
+	scope({
+		operation: "'fs.read'",
+		resource: PoetrySnapshot,
+	}),
+	workspace("~/poetry"),
+)
 
-Poet.allows("~/poetry/is_the_bird_still_singing.docx")  // true
-Poet.allows("~/dev/new_search_engine/src/index.ts")     // false — outside the desk
+Poet.allows({
+	operation: "fs.read",
+	resource: { kind: "file", relativePath: "is_the_bird_still_singing.docx" },
+}) // true
 
-// any desk type works as a workspace — here an agent whose entire world
-// is TypeScript files currently failing tests. agent(desk, config) scopes
-// the config's permissions to the desk
-const Fixer = agent(RedTests, {
-	read: "**/*.{ts,tsx}",
-	write: "**/*.{ts,tsx}",
-})
+// RedTests selects the resources; the surrounding Scope supplies operations.
+const RedTestsSnapshot = RedTests.snapshot()
+const Fixer = ground(
+	scope({
+		operation: "'fs.read' | 'fs.write'",
+		resource: RedTestsSnapshot,
+	}),
+	workspace("~/dev/new_search_engine"),
+)
 ```
 
 Because writ runs git under the hood, you can use standard git commands in any folder you run Writ on.
@@ -392,23 +469,18 @@ Declarations are monotone: adding one fails exactly the documents that violate i
 
 ### Renown + Harkness
 
-`tag()` accepts any ArkType type — and a Harkness agent *is* an ArkType type. The composition is 1:1 and one-directional: Renown never imports Harkness, but anything Harkness defines is already a valid tag declaration.
+`tag()` accepts any ArkType type — and a Harkness scope *is* an ArkType type. The composition is 1:1 and one-directional: Renown never imports Harkness, but anything Harkness defines is already a valid tag declaration.
 
 ```typescript
-import { agent } from "harkness"
+import { ground, workspace } from "harkness"
 import { tag } from "renown"
+import { Builder, Deployer, Reviewer } from "sva"
 
-const Builder = agent({
-	read: "src/**/*.{ts,tsx} | test/**",
-	write: "src/**/*.{ts,tsx}",
-	exec: "'bun test'",
-})
-
-// the agent becomes the renown tag ^builder
+// the scope becomes the renown tag ^builder
 export const builder = tag(Builder)
 ```
 
-An agent tag modifying an authorship tag is provenance:
+A scope tag nested under an authorship tag records the role under which the work was authorized. The human or AI agent remains the author; its identity is provenance separate from the Harkness scope:
 
 ```renown
 {<Rewrote the tokenizer as a two-state lexer. ^author(builder)>}
@@ -418,7 +490,7 @@ An agent tag modifying an authorship tag is provenance:
 renown query --inspect '^author(builder)' ~/notes   # every span builder wrote
 ```
 
-An agent tag modifying an operation tag is access control. `read`, `write`, and `exec` ship with Renown, and the shorthands are nothing but type composition — each one is exactly the operations beneath it:
+A scope tag modifying an operation tag is access control. `read`, `write`, and `exec` ship with Renown, and the shorthands are nothing but type composition — each one is exactly the operations beneath it:
 
 ```typescript
 import { tag, read, write, exec } from "renown"
@@ -435,12 +507,24 @@ Builder may revise this checklist; deployer may only read and run it.
 >}
 ```
 
-With the Harkness daemon running, permission tags compose with an agent's own definition by intersection — both must allow, so the system stays safe-by-default:
+With the Harkness daemon running, permission tags compose by intersection with
+the grounded scope assigned to an agent — both must allow, so the system stays
+safe-by-default:
 
 ```typescript
-Builder.allows("~/notes/deploy.rn")    // true  — ^rw(builder) grants read+write
-Deployer.allows("~/notes/deploy.rn")   // read/exec true, write false — ^rx only
-Reviewer.allows("~/notes/deploy.rn")   // false — no grant names reviewer
+const Notes = workspace("~/notes")
+const BuilderInNotes = ground(Builder, Notes)
+const DeployerInNotes = ground(Deployer, Notes)
+const ReviewerInNotes = ground(Reviewer, Notes)
+
+const writeDeploy = {
+	operation: "fs.write",
+	resource: { kind: "file", relativePath: "deploy.rn" },
+} as const
+
+BuilderInNotes.allows(writeDeploy)   // true — ^rw(builder) includes write
+DeployerInNotes.allows(writeDeploy)  // false — ^rx(deployer) excludes write
+ReviewerInNotes.allows(writeDeploy)  // false — no grant names reviewer
 ```
 
 The access-control list is a sentence in the document it protects.
@@ -453,7 +537,7 @@ Writ codegens `renown/tags` from your registry the same way it codegens `writ/de
 import { desk } from "writ"
 import { builder } from "renown/tags"
 
-// every writing containing a sequence the builder agent wrote
+// every writing containing a sequence written by an agent under the builder scope
 const BuilderWrote = desk({
 	writings: "**/*.rn",
 	renown: "^author(builder)",
@@ -462,14 +546,20 @@ const BuilderWrote = desk({
 
 And because a desk is also an ArkType type, it works as a tag too — `tag(poetry)` lets `^poetry` claim a span for the poetry desk from inside the prose.
 
-And the hat trick? A permission tag written in a document defines a desk, and the desk defines the agent allowed to work it.
+And the hat trick? A permission tag written in a document defines a desk, and the desk narrows the scope of the human or AI agent allowed to work on it.
 
 ```typescript
-import { agent } from "harkness"
+import { ground, scope, workspace } from "harkness"
 import { desk } from "writ"
 import { tag, rw } from "renown"
 
-const Editor = agent({ write: "**/*.rn" })
+const Editor = scope({
+	operation: "'fs.write'",
+	resource: {
+		kind: "'file'",
+		relativePath: /\.rn$/,
+	},
+})
 export const editor = tag(Editor)
 
 // the queue of documents whose own text grants editor read+write
@@ -477,13 +567,26 @@ const EditorQueue = desk({
 	writings: "**/*.rn",
 	renown: "^rw(editor)",
 })
+const EditorQueueSnapshot = EditorQueue.snapshot()
 
-// scope the agent to exactly that desk: a grant written in prose
-// becomes a permission enforced on disk
-const ScopedEditor = Editor.and(agent(EditorQueue))
+// The Desk is an ArkType resource definition. Intersect it with the editor's
+// request type, then ground the result before it becomes authority.
+const ScopedEditor = ground(
+	Editor.and(
+		scope({
+			operation: "'fs.write'",
+			resource: EditorQueueSnapshot,
+		}),
+	),
+	workspace("~/notes"),
+)
 ```
 
-Drop `^rw(editor)` into a draft and it enters the editor's queue; delete the tag and the file leaves the agent's world. No config file changed hands.
+Drop `^rw(editor)` into a draft and Writ publishes a new queue snapshot;
+Harkness grounds that revision before the draft enters the editor's operative
+scope. Delete the tag and the next grounded revision removes it. No config file
+changed hands, and no authorization decision depends on live mutable query
+state.
 
 ### The mathematics, briefly
 
@@ -491,97 +594,119 @@ Renown's semantics is order-theoretic, not geometric. Sequences nest but never p
 
 ## Memore
 
-Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, it also informs the project's conception of memory. Memoirs are stylized memories -- they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
+Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, memoirs are stylized memories -- they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
 
-Memore exposes one base type for users: doctrines and engines. Doctrines are the ways things are done, and can include deterministic guarantees enforced by ArkType at both compile-time and run-time.
+Memore exposes one base type for users: Spectacles. Spectacles are ways of looking as things, and include deterministic guarantees enforced by ArkType at both compile-time and run-time along with natural language guidance about how that thing is done. A "spectacle" is also something visually striking, and a well written spectacle should lead to spectacles in your work.
 
 ```typescript
-import { doctrine } from "memore"
+import { scope } from "harkness"
+import { spectacle } from "memore"
 
-// the soft half: a guide — read by a human, injected as a prompt into an AI agent
-const commit_message = doctrine({
-	guide: `One imperative subject line under 50 characters, a blank line,
+// the hard half: a deterministic guarantee. `never` is Harkness exclusion
+// packaged as a field — changes merge, always; rebase does not exist here
+const git_prefer_merge = spectacle({
+	never: scope({
+		operation: "'process.spawn'",
+		resource: {
+			kind: "'command'",
+			executable: "'git'",
+			subcommand: "'rebase'",
+		},
+	}),
+})
+
+
+// the spectacle contains the deterministic guarantee and the guidance — read by a human or injected as a prompt into an AI agent
+const commit_message = spectacle({
+	guarantee: git_prefer_merge
+	guidance: `One imperative subject line under 50 characters, a blank line,
 	then a body explaining what changed and why — never how. The diff
 	already says how.`,
 })
 
-// the hard half: a deterministic guarantee. `never` is Harkness exclusion
-// packaged as a field — changes merge, always; rebase does not exist here
-const git_prefer_merge = doctrine({
-	never: { exec: "'git rebase*'" },
+const git_merge_no_breaking = spectacle({
+	guarantee: [link to script that runs conformance test suite]
+	guidance: "make sure the guarantee is evaluating if the potential merge changes the guaranteed functinonality of the applictaion per the documentation"
 })
 
-// doctrines compose the way agents compose — doctrine(a, b) is intersection
-export const git = doctrine(git_prefer_merge, commit_message)
+// spetacles compose the way scopes compose — spectacle(a, b) is intersection
+export const git = spectacle(git_merge_no_breaking, commit_message)
 ```
 
-A doctrine exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask how to reconcile divergent branches. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guide in their editor at commit time. An AI agent receives both halves through the type system instead: a soverain agent's definition is intersected with the `git` doctrine, so the rebase exclusion is checked like any other Harkness permission, and the guide is injected into the agent's prompt when it generates a commit message.
+A spectacle exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask how to reconcile divergent branches. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guide in their editor at commit time. An AI agent receives both halves through the type system instead: the Soverain scope assigned to the agent is intersected with the `git` spectacle, so the rebase exclusion is checked like any other Harkness permission, and the guide is injected into the agent's prompt when it generates a commit message.
 
-Doctrines take other doctrines as readily as config:
+spectacles take other spectacles as readily as config:
 
 ```typescript
-const modular_change = doctrine({
+const modular_change = spectacle({
 	guide: `A modular change is the smallest edit that leaves the document
 	coherent: one idea, one seam, reviewable alone, reversible alone.
 	Make one at a time.`,
 })
 
-// a style of work: test-driven development. a doctrine is a harkness agent,
-// so every guarantee harkness agents get, doctrines get too
-export const tdd = doctrine(git, modular_change)
+// a style of work: test-driven development. a spectacle is a Harkness scope,
+// so every guarantee Harkness scopes get, spectacles get too
+export const tdd = spectacle(git, modular_change)
 ```
 
-Memore doctrines aren't just composable with other primitive types exposed by Soverain -- they are isomorphic. Under the hood, a tdd type and a builder type are both soverain agents.
+Memore spectacles aren't just composable with other primitive types exposed by Soverain -- they are isomorphic. Under the hood, a tdd type and a builder type are both soverain scopes.
 ```typescript
-import { AgentType } from "harkness"
+import { ScopeType } from "harkness"
 import { Builder, tdd } from "sva"
 
-Builder.extends(AgentType)   // true — a builder is a soverain agent
-tdd.extends(AgentType)       // true — and so is a doctrine
-Builder.and(tdd)             // one .and(), no adapter: both sides are agents
+Builder.extends(ScopeType)   // true — a builder is a soverain scope
+tdd.extends(ScopeType)       // true — and so is a spectacle
+Builder.and(tdd)             // one .and(), no adapter: both sides are scopes
 ```
 
-All of your agents can have the same git doctrine:
+All of your scopes can have the same git spectacle:
 ```typescript
-// sva/agent.ts — the same override pattern harkness itself documents
-import { AgentType } from "harkness"
-import { git } from "./doctrines"
+// sva/scopes.ts — the same override pattern harkness itself documents
+import { ScopeType } from "harkness"
+import { git } from "./spectacles"
 
-// every agent defined through your constructor carries the git doctrine
-export const agent = AgentType.merge(git)
+// every scope defined through your constructor carries the git spectacle
+export const scope = ScopeType.merge(git)
 ```
 This is one of the beautiful conceits of making types first class. Library types are lower-case by convention. As you develop your own defaults, you can create your own types in your "sva" directory. This enables you to have fine-grained control over your system.
 
-Although the tdd doctrine is technically an agent, it is an agent that has no file permissions -- no right to read, write, or execute anything. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style. 
+Although the tdd spectacle is technically a scope, it is a scope that has no file permissions -- no right to read, write, or execute anything. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style.
 ```typescript
 import { Builder, Designer, tdd } from "sva"
 
-// intersection, not union: a doctrine constrains, and constraints conjoin.
+// intersection, not union: a spectacle constrains, and constraints conjoin.
 // tdd names no files, so it removes nothing — permissions pass through
 // untouched, and the discipline binds on top
 export const TddBuilder = Builder.and(tdd)
 export const TddDesigner = Designer.and(tdd)
 ```
 
-Doctrines have natural composition with Desks too.
+spectacles have natural composition with Desks too.
 ```typescript
+import { scope } from "harkness"
 import { desk } from "writ"
-import { doctrine } from "memore"
+import { spectacle } from "memore"
 import { tdd } from "sva"
 
-// redefined with a doctrine: every interaction with a writing in RedTests —
+// redefined with a spectacle: every interaction with a writing in RedTests —
 // human or agent — now happens through test-driven development
 const RedTests = desk({
 	writings: "**/*.{ts,tsx}",
 	tests: "'failing'",
-	doctrine: tdd,
+	spectacle: tdd,
 })
 
 // the hard half provably bans linting; the soft half is just good taste
 const Poetry = desk({
 	writings: "~/poetry/**",
-	doctrine: doctrine({
-		never: { exec: "'*lint*' | '*prettier*'" },
+	spectacle: spectacle({
+		never: scope({
+			operation: "'process.spawn'",
+			resource: {
+				kind: "'command'",
+				executable: "'eslint' | 'prettier'",
+			},
+		}),
 		guide: "Never use the word 'moist'.",
 	}),
 })
@@ -589,20 +714,20 @@ const Poetry = desk({
 
 And rags.
 ```typescript
-import { doctrine } from "memore"
+import { spectacle } from "memore"
 import { confidenceLevel } from "renown/tags"
 
 // provenance as law: modifying any sequence appends the actor's identity —
-// the acting agent's own tag under ^author, with uid, agent type, and name
-// (human or machine) riding as meta-tags. the daemon appends it for agents;
-// a human editing outside an agent is asked for it at commit time
-const attributed = doctrine({
+// the human or AI agent's uid, actor kind, and name ride as meta-tags under
+// ^author. the daemon appends them for managed work; a human editing outside
+// Soverain is asked for them at commit time
+const attributed = spectacle({
 	modify: { renown: "^author" },
 })
 
-// a confidence rag that carries the doctrine of its own evaluation
+// a confidence rag that carries the spectacle of its own evaluation
 export const evaluatedConfidence = confidenceLevel.and({
-	doctrine: doctrine({
+	spectacle: spectacle({
 		guide: `Confidence is the probability you would bet at. Check the claim
 		against its sources before scoring. 0.5 means you learned nothing;
 		never write 1.`,
@@ -631,14 +756,14 @@ export const scraper = sprint({
 })
 ```
 
-Sprints are doctrines, which are tags, which are desks, which are agents. 
+Sprints are spectacles, which are tags, which are desks, which are scopes.
 ```typescript
-import { doctrine } from "memore"
+import { spectacle } from "memore"
 import { scraper, modular_change } from "sva"
 
-// spine and tissue are doctrine anatomy — the hard half and the soft half.
-// doctrine() composes a sprint like any other doctrine: intersection
-export const careful_scraper = doctrine(scraper, modular_change)
+// spine and tissue are spectacle anatomy — the hard half and the soft half.
+// spectacle() composes a sprint like any other spectacle: intersection
+export const careful_scraper = spectacle(scraper, modular_change)
 ```
 ```typescript
 import { tag } from "renown"
@@ -656,13 +781,19 @@ import { scraper } from "sva"
 const ScrapeQueue = desk(scraper)
 ```
 ```typescript
-import { agent } from "harkness"
+import { ground, workspace } from "harkness"
 import { scraper } from "sva"
 
-// a sprint viewed as an agent may read its worklist, edit its own spine,
-// and execute it — nothing else. unscoped it grants nothing, like any agent
-const Scraper = scraper.and(agent({ workspace: "~/sva/scrape" }))
+// a sprint viewed as a scope may let its assigned agent read the worklist,
+// edit the sprint's spine,
+// and execute it — nothing else.
+const Scraper = ground(scraper, workspace("~/sva/scrape"))
 
-scraper.allows("~/sva/scrape/spine.ts")   // false — inert until scoped
-Scraper.allows("~/sva/scrape/spine.ts")   // true — live, fail-closed elsewhere
+const readSpine = {
+	operation: "fs.read",
+	resource: { kind: "file", relativePath: "spine.ts" },
+} as const
+
+scraper.matches(readSpine)  // true — symbolic membership, no authority
+Scraper.allows(readSpine)   // true — live, fail-closed elsewhere
 ```
