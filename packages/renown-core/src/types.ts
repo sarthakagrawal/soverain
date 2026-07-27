@@ -8,6 +8,7 @@
  *
  * Pure module: no IO of any kind.
  */
+import { type, type Type } from "arktype";
 
 // ─── Brands (renown-types-1.0 §2; package-local, never shared) ───────────────
 
@@ -115,6 +116,20 @@ export interface RenownDiagnostic {
   readonly span: SourceSpan | null;
 }
 
+// ─── Rag names (renown-spec-1.0 v0.9 grammar; CONFLICTS #1) ──────────────────
+
+/**
+ * The v0.9 atom grammar, which supersedes renown-types-1.0 §3's hyphen-only
+ * pattern (CONFLICTS #1): a leading letter run, then any number of `-`/`_`
+ * separated segments that are each wholly letters or wholly digits. So
+ * `vintage-1996` is one atom while `model_year1996` is `model_year` carrying
+ * the bare-integer modifier `1996`.
+ *
+ * The lexer, not this regex, remains the deciding authority (renown-types-1.0
+ * §4); the pattern is the shape it enforces.
+ */
+export const ragNamePattern: RegExp = /^[a-z]+(?:[-_](?:[a-z]+|[0-9]+))*$/;
+
 // ─── Canonical decimals (m1-interfaces §1.9.1) ───────────────────────────────
 
 /**
@@ -193,3 +208,13 @@ export function compareDecimal(a: CanonicalDecimal, b: CanonicalDecimal): -1 | 0
   if (magnitude === 0) return 0;
   return aNegative ? ((-magnitude) as -1 | 1) : magnitude;
 }
+
+// ─── ArkType boundary validators (renown-types-1.0 §4) ───────────────────────
+
+export const ragName: Type<RagName> = type("string")
+  .narrow(
+    (value, ctx) =>
+      ragNamePattern.test(value) ||
+      ctx.reject({ expected: "a lowercase Renown rag name", actual: value }),
+  )
+  .as<RagName>();
