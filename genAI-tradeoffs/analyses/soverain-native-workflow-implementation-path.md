@@ -156,8 +156,63 @@ The ranges are architectural judgments over a specification-only repository. No 
 
 ## Follow-up additions
 
-_None yet._
+### 2026-07-27T07:28:02Z — in this analysis, what would the actual developer workflow for using each of the five systems independently look like? what if you integrate it all together as the soverain stack?
 
+Origin: `direct-human`.
+
+No passage in the stored analysis fully answered this question; this addition is new synthesis based only on the searched store paths.
+
+## Concrete independent and integrated developer workflows
+
+Independently, each primitive should have one visible job and one visible limit: Harkness authors, grounds, and enforces versioned Scope decisions for mediated operations; Writ tracks an artifact universe and materializes deterministic versioned Desk snapshots; Renown validates, compiles, indexes, and queries inert Sequences and Rag occurrences; Memore publishes applicable procedural doctrines containing separately modeled hard predicates and guidance; Sprint freezes and executes an ordered spine against tissue criteria with explicit effects, budgets, retries, checkpoints, and transitions.
+
+The integrated stack should use a TypeScript control plane and a narrow native broker. A work session first validates Renown evidence, freezes a Writ Desk, resolves a Sprint and applicable Memore doctrines, grounds Harkness authority, and emits a manifest containing every referenced revision. During execution, guidance is delivered, effects are mediated, artifacts are checkpointed, annotations are revalidated, and failures append explicit facts. Completion evaluates tissue and publishes new revisions. Selection, authorization, annotation, guidance, and ordered execution share lifecycle infrastructure but remain distinct operations connected by explicit, revision-bound adapters.
+
+Answer returned:
+
+No passage in `genAI-tradeoffs` fully answers this question; the following is new synthesis based only on the stored material.
+
+These are proposed product workflows, not commands that exist today.
+
+## Each system independently
+
+| System | Actual developer loop | What it produces—and does not produce |
+| --- | --- | --- |
+| **Harkness / Scopes** | Define a versioned Scope template in TypeScript over operations and canonical resources; inspect the compiled policy; authenticate an actor and ground the Scope against a workspace revision; enter a mediated shell or agent session; let the native broker allow or deny each represented file, process, or network operation; inspect denials and publish a new policy revision when needed. | Produces fail-closed authorization decisions and an audit trail inside the mediated boundary. It does not select the work, preserve Git history, supply an SOP, or guarantee control of unmediated applications. |
+| **Writ / Desks** | Track a repository or artifact universe; define a deterministic Desk query over files, history, commits, tests, metadata, and optionally Renown evidence; materialize and pin a Desk snapshot; inspect and work against that stable workset; commit changes; refresh the query into a new snapshot when its inputs change. An LLM ranking is stored as a derived view, not canonical Desk membership. | Produces a versioned, explainable selection and provenance view. It does not authorize access, transform content, or decide task success. |
+| **Renown / Sequences and Rags** | Annotate Markdown or source comments with Sequences and Rag/tag occurrences; validate on save; use `check`, `compile`, `ast`, watch/index, and written/scope/inspection queries; follow located diagnostics; compile an annotation-stripped host document for ordinary tools while retaining the annotated source and index. | Produces deterministic structure, source locations, queries, and compiled host text. Its terms remain inert: they do not execute prompts, schedule work, or grant authority. Markdown and TypeScript are specified; Rust requires a new conservative host profile. |
+| **Memore / Spectacles** | Author a versioned Spectacle/doctrine containing a machine-checkable constraint and natural-language guidance; declare its subject, applicability, trigger, enforcement phase, and audience; bind it to a command, role, Desk, Rag, editor, human, or agent; review and publish the revision; at the point of work, show or inject the guide and evaluate the hard predicate where an enforcement adapter exists; inspect explanations, exceptions, and rollback history. | Produces procedural/normative memory: a durable SOP, prompt, and guardrail. Without Harkness-style complete mediation, the hard portion is only as authoritative as its command shim or adapter. It is not episodic or general semantic memory. |
+| **Sprint / Sprints** | Define an ordered spine, tissue success criteria, and `next`, plus applicability, declared effects, executor, dependencies, capabilities, budget, retry/compensation policy, postconditions, and transition validator; preview eligibility and effects; freeze a run manifest; execute steps in order; checkpoint, retry, or resume; evaluate tissue/postconditions with evidence; continue to `next` or publish a revised spine as a new version. | Produces an ordered, resumable workflow and outcome evidence. By itself it does not confer authority, preserve all artifact history, or prove that recurring deviations are causally necessary improvements. |
+
+The practical limitation of independent use is deliberate: **Writ selects, Harkness authorizes, Renown annotates, Memore guides/constrains, and Sprint executes**. None should silently inherit the powers of another.
+
+## Integrated Soverain workflow
+
+```text
+Renown evidence → Writ Desk snapshot → frozen Sprint run manifest
+                                          │
+                         Memore doctrines ─┼─ Harkness grounded Scope
+                                          │
+                                  mediated execution
+                                          ↓
+                       Writ checkpoints + Renown re-index
+                                          ↓
+                       tissue evaluation + reviewed revision
+```
+
+A concrete integrated work session would be:
+
+1. **Author definitions.** In the TypeScript control surface, define the Desk query, Scope template, applicable Spectacles, Sprint, and explicit adapters among them. Renown annotations remain in Markdown and source comments.
+2. **Compile and version.** Compile TypeScript configuration into a side-effect-free, versioned protocol. Validate and index Renown documents. Publish immutable revisions of every definition.
+3. **Select the substrate.** Writ evaluates the Desk query and freezes the exact file/artifact snapshot for this run. Renown evidence may participate in selection, but authored content can narrow a workset only through an explicit adapter; it cannot grant access.
+4. **Choose the method.** Sprint resolves the ordered spine, tissue, declared effects, dependencies, capabilities, budget, retry rules, and `next`. A Sprint-to-Desk view is explicitly lossy and is never treated as the Sprint itself.
+5. **Resolve procedure.** Memore selects the Spectacles applicable to the actor, command, Desk, Rag, and execution phase. It produces guidance plus separately modeled constraints, monitors, or assertions.
+6. **Ground authority.** Harkness authenticates the actor and grounds the frozen Scope against the workspace and Desk revision. The Desk and Spectacles may narrow existing authority; widening requires a separate explicit approval.
+7. **Freeze the run.** Create one manifest referencing the exact Sprint, Desk, Scope, grounding, Spectacle, Renown/evaluator, adapter, dependency, environment, budget, and retry revisions.
+8. **Execute.** For each Sprint step, the developer or agent receives relevant Memore guidance, proposes effects through the Harkness broker, modifies only allowed resources, records Writ checkpoints, and revalidates or reindexes changed Renown documents.
+9. **Recover honestly.** Failures, denied operations, uncertain external effects, capture gaps, retries, and manual interventions append facts to the same attempt history. Recovery resumes from the frozen manifest rather than silently reading changed live configuration.
+10. **Close and learn.** Evaluate postconditions and tissue with evidence; publish artifact revisions; derive a Desk of touched artifacts; then continue to `next`, revise the Sprint, or stop. Repeated deviations may later generate a candidate spine or doctrine revision, but replay/regression checks and human review precede publication.
+
+The integration rule is: share identity, revisions, provenance, serialization, inspection, and lifecycle tooling, while preserving the different laws of selection, authorization, annotation, guidance, and ordered execution.
 ## Question and revision log
-
-_None yet._
+- 2026-07-27T07:28:02Z — Question: "in this analysis, what would the actual developer workflow for using each of the five systems independently look like? what if you integrate it all together as the soverain stack?"; origin: `direct-human`; answer mode: `generated`; Content commit: `PENDING`.
