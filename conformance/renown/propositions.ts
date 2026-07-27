@@ -23,7 +23,7 @@
 import fc from "fast-check";
 import { parseDocument, type ParseOutcome } from "../../packages/renown-core/src/parse.ts";
 import { markdownProfile } from "../../packages/renown-core/src/tokens.ts";
-import { fullTags, writtenTags, validateGraph } from "../../packages/renown-core/src/graph.ts";
+import { fullTags, metaTree, writtenTags, validateGraph } from "../../packages/renown-core/src/graph.ts";
 import { exactKey } from "../../packages/renown-core/src/canonical.ts";
 import {
   ragNamePattern,
@@ -446,6 +446,16 @@ export function checkProp5(spec: { readonly source: string; readonly erased: str
   if (typeof source === "string") return source;
   const erased = graphOf(spec.erased, "erased twin");
   if (typeof erased === "string") return erased;
+
+  // The hypothesis first: the twin really is the erasure, i.e. every occurrence
+  // it carries is a bare root. Asserting invariance against a twin that still
+  // held trees would prove nothing.
+  for (const occurrence of erased.ragIds) {
+    const tree = metaTree(erased, occurrence);
+    if (tree.children.length > 0) {
+      return `G6 hypothesis fails: the erased twin still writes a meta-tree on \`${tree.name}\` (\`${occurrence}\`)`;
+    }
+  }
 
   const before = textSequences(source);
   const after = textSequences(erased);
