@@ -23,7 +23,7 @@ M0 bootstrap
 
 ## Milestones
 
-- [ ] **M0 — Bootstrap**: baseline commits; harness installed (`subagent/`, hooksPath, DB);
+- [x] **M0 — Bootstrap** (2026-07-27): baseline commits; harness installed (`subagent/`, hooksPath, DB);
       workspaces + governance scaffold; ADR-0003; spec freeze (`specs/normative/`, ADR-0004,
       CONFLICTS.md, find-tradeoffs `renown-1.0-freeze`); dev_plan.md (project-planner) +
       stream decomposition (system-architect); smoke dispatch with `--auto-merge`.
@@ -78,7 +78,7 @@ M0 bootstrap
 
 ## Dogfood ratchet
 
-- [ ] **D0** (M0): decisions via DECISIONS/find-tradeoffs; harness worktree audit. Enter at M0 gate.
+- [x] **D0** (M0, entered 2026-07-27): decisions via DECISIONS/find-tradeoffs; harness worktree audit. Enter at M0 gate.
 - [ ] **D1** (after M2): dev docs renown-annotated + indexed; TaskRequests carry
       `renown query` context; pre-commit `renown check` on annotated files.
 - [ ] **D2** (after M7 + 1wk clean HARK_SHADOW): dispatch spawns executors via `hark run`
@@ -114,3 +114,6 @@ wraps the dev process, never gates it.
 ## Changelog
 
 - 2026-07-27: Plan created at M0 start.
+- 2026-07-27: M0 complete; D0 entered. Two standing rules added from smoke-dispatch
+  lessons. M1 contract: specs/contracts/m1-interfaces.md + ADR-0005 (architect note:
+  ir depends on kernel; Prop 6/RN006 degenerate until M2 registry).
