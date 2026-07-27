@@ -13,7 +13,18 @@
  * data that has already crossed the `src/rule.ts` hostile-input boundary, so no
  * ArkType appears in this file.
  */
-import type { FormExpr, Rule, ScalarField, SetField, WorkAtom } from "./types.ts";
+import type {
+  Form,
+  FormExpr,
+  KernelBrand,
+  Rule,
+  ScalarField,
+  SetField,
+  SnapshotId,
+  WorkAtom,
+  WorkAtomId,
+  WorkSnapshot,
+} from "./types.ts";
 import { KernelError } from "./types.ts";
 import { encodeFormExprCanonical, matchGlobV1 } from "./rule.ts";
 
@@ -180,4 +191,87 @@ export function normalize(expr: FormExpr): FormExpr {
       return Object.freeze({ op: expr.op, forms: Object.freeze(ordered) } as const);
     }
   }
+}
+
+// --- §2.3 compilation and extension comparison -------------------------------
+
+/**
+ * A form's extension at one frozen snapshot: `Extσ(x) ⊆ Ωσ` (kernel-1.0 §2),
+ * carried together with the snapshot id it was computed against so that §8's
+ * boundary — "two forms compiled against different snapshots are not compared"
+ * — can be enforced rather than merely documented.
+ */
+export interface CompiledForm {
+  readonly snapshot: SnapshotId;
+  readonly members: ReadonlySet<WorkAtomId>;
+}
+
+/**
+ * `compileσ : F → P(Ωσ)`. Because membership is decided atom-by-atom by a
+ * denotation-preserving evaluator, this is automatically the Boolean-algebra
+ * homomorphism of kernel-1.0 §4: `compileσ(x ∧ y) = compileσ(x) ∩ compileσ(y)`,
+ * `∨` ↦ `∪`, and `¬x` ↦ `Ωσ − compileσ(x)`.
+ */
+export function compileForm(expr: FormExpr, snapshot: WorkSnapshot): CompiledForm {
+  const members = new Set<WorkAtomId>();
+  for (const atom of snapshot.atoms) {
+    if (evaluateForm(expr, atom)) members.add(atom.id);
+  }
+  return Object.freeze({ snapshot: snapshot.id, members: members as ReadonlySet<WorkAtomId> });
+}
+
+/** §8's boundary: comparison is meaningful only within one snapshot. */
+function requireSameSnapshot(a: CompiledForm, b: CompiledForm): void {
+  if (a.snapshot !== b.snapshot) {
+    throw new KernelError(
+      "KR010",
+      `snapshot mismatch in extension comparison: ${JSON.stringify(a.snapshot)} vs ${JSON.stringify(b.snapshot)}`,
+    );
+  }
+}
+
+/** Extensional equivalence `a ~σ b` (kernel-1.0 §4). Throws KR010 across snapshots. */
+export function sameExtension(a: CompiledForm, b: CompiledForm): boolean {
+  requireSameSnapshot(a, b);
+  if (a.members.size !== b.members.size) return false;
+  for (const id of a.members) {
+    if (!b.members.has(id)) return false;
+  }
+  return true;
+}
+
+/** Monotone narrowing `a ⊆ b` (kernel-1.0 §8). Throws KR010 across snapshots. */
+export function subsetOf(a: CompiledForm, b: CompiledForm): boolean {
+  requireSameSnapshot(a, b);
+  for (const id of a.members) {
+    if (!b.members.has(id)) return false;
+  }
+  return true;
+}
+
+// --- §2.3 brand-preserving combinators ---------------------------------------
+//
+// The five brands share one runtime shape and one set of normalized operations
+// (kernel-1.0 §4), so each combinator is literally its §2.3 definition. The
+// casts re-apply the operands' brand: rebranding is not offered, and these
+// functions are the only sanctioned way to build a composite branded form.
+
+/** `x ∧ y = normalize(all(x, y))`. */
+export function and<B extends KernelBrand>(x: Form<B>, y: Form<B>): Form<B> {
+  return normalize({ op: "all", forms: [x, y] }) as Form<B>;
+}
+
+/** `x ∨ y = normalize(any(x, y))`. */
+export function or<B extends KernelBrand>(x: Form<B>, y: Form<B>): Form<B> {
+  return normalize({ op: "any", forms: [x, y] }) as Form<B>;
+}
+
+/** `x − y = normalize(all(x, not(y)))`. */
+export function exclude<B extends KernelBrand>(x: Form<B>, y: Form<B>): Form<B> {
+  return normalize({ op: "all", forms: [x, { op: "not", form: y }] }) as Form<B>;
+}
+
+/** `¬x = normalize(not(x))`; compiles to the snapshot complement. */
+export function notForm<B extends KernelBrand>(x: Form<B>): Form<B> {
+  return normalize({ op: "not", form: x }) as Form<B>;
 }
