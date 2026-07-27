@@ -209,6 +209,120 @@ export function compareDecimal(a: CanonicalDecimal, b: CanonicalDecimal): -1 | 0
   return aNegative ? ((-magnitude) as -1 | 1) : magnitude;
 }
 
+// ─── Rag lexemes (renown-spec-1.0 §3.2–§3.3; m1-interfaces §1.1) ─────────────
+
+/**
+ * Maximal munch of the name, leaving whatever the name grammar cannot absorb as
+ * the modifier text. `vintage-1996` is consumed whole; `wink5` leaves `5`.
+ */
+const lexemeSplitPattern = /^([a-z]+(?:[-_](?:[a-z]+|[0-9]+))*)(.*)$/;
+
+/** `integer ::= "0" | nonzero digit*` — the bare, unsigned modifier form. */
+const bareIntegerPattern = /^(?:0|[1-9][0-9]*)$/;
+
+/** Numeral placeholder: anything that is not modifier punctuation. */
+const numeralSource = "[^,\\[\\]{}()]+";
+const scalarPattern = new RegExp(`^\\[(${numeralSource})\\]$`);
+const intervalPattern = new RegExp(
+  `^([[(])(${numeralSource}),(${numeralSource})([\\])])$`,
+);
+const setPattern = /^\{([^{}]*)\}$/;
+
+function scalar(value: CanonicalDecimal): ScalarModifier {
+  return { kind: "scalar", value };
+}
+
+/**
+ * Interval semantics (renown-spec-1.0 §3.3): reversed and empty denotations are
+ * rejected; a closed singleton `[x,x]` is scalar sugar.
+ */
+function parseInterval(
+  lowerText: string,
+  upperText: string,
+  lowerClosed: boolean,
+  upperClosed: boolean,
+): Modifier | null {
+  const lower = canonicalDecimal(lowerText);
+  const upper = canonicalDecimal(upperText);
+  if (lower === null || upper === null) return null;
+
+  const order = compareDecimal(lower, upper);
+  if (order > 0) return null;
+  if (order === 0) {
+    return lowerClosed && upperClosed ? scalar(lower) : null;
+  }
+  return { kind: "interval", lower, upper, lowerClosed, upperClosed };
+}
+
+/**
+ * Sets keep their written kind — `{5}` stays a `SetModifier` — but are sorted
+ * ascending and deduplicated by canonical spelling.
+ */
+function parseSet(body: string): Modifier | null {
+  const values: CanonicalDecimal[] = [];
+  for (const part of body.split(",")) {
+    const value = canonicalDecimal(part);
+    if (value === null) return null;
+    values.push(value);
+  }
+
+  values.sort(compareDecimal);
+  const unique = values.filter((value, index) => index === 0 || value !== values[index - 1]);
+  return { kind: "set", values: unique };
+}
+
+function parseModifier(text: string): Modifier | null {
+  if (bareIntegerPattern.test(text)) {
+    const value = canonicalDecimal(text);
+    return value === null ? null : scalar(value);
+  }
+
+  const asScalar = scalarPattern.exec(text);
+  if (asScalar !== null) {
+    const value = canonicalDecimal(asScalar[1] as string);
+    return value === null ? null : scalar(value);
+  }
+
+  const asInterval = intervalPattern.exec(text);
+  if (asInterval !== null) {
+    return parseInterval(
+      asInterval[2] as string,
+      asInterval[3] as string,
+      asInterval[1] === "[",
+      asInterval[4] === "]",
+    );
+  }
+
+  const asSet = setPattern.exec(text);
+  if (asSet !== null) return parseSet(asSet[1] as string);
+
+  return null;
+}
+
+/**
+ * Parses a rag lexeme — one name plus at most one modifier. Comma-separated
+ * siblings and parenthesized meta-trees are graph edges, not lexeme syntax, so
+ * they are not accepted here.
+ *
+ * Numerals canonicalize (`-0` → `0`, trailing-zero trim) and sets normalize,
+ * but the written kind is preserved, with the two documented sugars: a bare
+ * integer and a closed singleton interval parse straight to a `ScalarModifier`.
+ */
+export function parseRagLexeme(value: string): ParsedRagLexeme | null {
+  const split = lexemeSplitPattern.exec(value);
+  if (split === null) return null;
+
+  const name = split[1] as string;
+  const modifierText = split[2] as string;
+  if (modifierText.length === 0) {
+    return { name: name as RagName, modifier: null };
+  }
+
+  const modifier = parseModifier(modifierText);
+  if (modifier === null) return null;
+  return { name: name as RagName, modifier };
+}
+
 // ─── ArkType boundary validators (renown-types-1.0 §4) ───────────────────────
 
 export const ragName: Type<RagName> = type("string")
