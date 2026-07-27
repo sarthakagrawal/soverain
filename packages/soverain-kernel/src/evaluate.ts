@@ -249,6 +249,70 @@ export function subsetOf(a: CompiledForm, b: CompiledForm): boolean {
   return true;
 }
 
+// --- §2.3 explain ------------------------------------------------------------
+
+/** One node of the trace, addressed by its root-relative operand path. */
+export interface ExplainNode {
+  readonly path: readonly number[];
+  readonly op: string;
+  readonly verdict: boolean;
+}
+
+/** The root verdict plus every node responsible for it (kernel-1.0 §8). */
+export interface Explanation {
+  readonly verdict: boolean;
+  readonly nodes: readonly ExplainNode[];
+}
+
+function explainNode(path: readonly number[], op: string, verdict: boolean): ExplainNode {
+  return Object.freeze({ path: Object.freeze([...path]), op, verdict });
+}
+
+/**
+ * Traces one subtree. Each case computes *every* child before combining, so no
+ * operand is skipped once the answer is already determined — the explanation is
+ * a complete record of the expression, not of one evaluation strategy. Nodes are
+ * emitted in pre-order: the node itself, then each operand's subtree in operand
+ * order, which makes `path` both the address and the emission order.
+ */
+function trace(expr: FormExpr, atom: WorkAtom, path: readonly number[]): Explanation {
+  switch (expr.op) {
+    case "atom": {
+      const verdict = evaluate(expr.value.rule, atom);
+      return { verdict, nodes: [explainNode(path, expr.op, verdict)] };
+    }
+    case "all":
+    case "any": {
+      const children = expr.forms.map((operand, index) => trace(operand, atom, [...path, index]));
+      const verdict =
+        expr.op === "all"
+          ? children.every((child) => child.verdict)
+          : children.some((child) => child.verdict);
+      return {
+        verdict,
+        nodes: [explainNode(path, expr.op, verdict), ...children.flatMap((child) => child.nodes)],
+      };
+    }
+    case "not": {
+      const child = trace(expr.form, atom, [...path, 0]);
+      const verdict = !child.verdict;
+      return { verdict, nodes: [explainNode(path, expr.op, verdict), ...child.nodes] };
+    }
+  }
+}
+
+/**
+ * Deterministic: identical inputs give a deep-equal Explanation, because the
+ * traversal is structural and nothing here consults ambient state. The root
+ * verdict always agrees with `evaluateForm` on the same expression and atom, and
+ * like `evaluateForm` the expression is traced as authored — normalizing first
+ * would reorder operands and so change every path.
+ */
+export function explain(expr: FormExpr, atom: WorkAtom): Explanation {
+  const traced = trace(expr, atom, []);
+  return Object.freeze({ verdict: traced.verdict, nodes: Object.freeze(traced.nodes) });
+}
+
 // --- §2.3 brand-preserving combinators ---------------------------------------
 //
 // The five brands share one runtime shape and one set of normalized operations
