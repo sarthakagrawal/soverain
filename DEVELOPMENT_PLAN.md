@@ -102,6 +102,14 @@ wraps the dev process, never gates it.
 - **3-attempt locks**: never re-dispatch verbatim; triage (tests wrong / too big / spec
   ambiguity / human-handoff). >20% locked tasks in a milestone halts it for re-architecture.
 - **Every subtask has real `test_content`** (process rule; schema does not enforce it).
+- **`test_content` must pass at pre-commit time**: hooks run tests while new files are
+  *staged, uncommitted* — never assert a clean `git status`; assert unchanged
+  before/after snapshots instead. (Learned from the first smoke dispatch, 2026-07-27.)
+- **Test suites must land on main**: the harness writes `test_content` into the worktree
+  but nothing commits it — from M1, tdd-developer pre-commits suites on main (red phase)
+  before dispatch, `test_content` mirrors the committed bytes (integrity-checked), and
+  executor instructions include staging the suite if untracked. (Learned from the smoke
+  merge, 2026-07-27: `m0-demo.test.ts` was left behind in the discarded worktree.)
 
 ## Changelog
 
