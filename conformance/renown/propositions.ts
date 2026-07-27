@@ -597,5 +597,27 @@ export function checkProp7(name: string): string | null {
     return `G7 fails: the two completions do not share the prefix ${JSON.stringify(prefix)}`;
   }
 
+  // The other direction of G7: the close is not only necessary, it suffices —
+  // written search may emit there, because nothing appended after the close can
+  // revise the answer.
+  for (const completion of [tagged, plain]) {
+    const closed = graphOf(completion, "completion");
+    if (typeof closed === "string") return closed;
+    const extended = graphOf(`${completion} {<gamma ^punchline>}`, "extended completion");
+    if (typeof extended === "string") return extended;
+
+    const outerClosed = textSequences(closed)[0];
+    const outerExtended = textSequences(extended)[0];
+    if (outerClosed === undefined || outerExtended === undefined) {
+      return `G7 fails: ${JSON.stringify(completion)} opened no text sequence`;
+    }
+
+    const before = answerKeys(writtenTags(closed, outerClosed.id));
+    const after = answerKeys(writtenTags(extended, outerExtended.id));
+    if (before.join("|") !== after.join("|")) {
+      return `G7 fails: extending ${JSON.stringify(completion)} revised a closed sequence's written answer ([${before.join(", ")}] became [${after.join(", ")}])`;
+    }
+  }
+
   return null;
 }
