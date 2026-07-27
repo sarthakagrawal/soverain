@@ -20,7 +20,13 @@ const vec = (name: string) => {
   if (!v) throw new Error(`missing vector ${name}`);
   return v;
 };
-const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+// Kernel serializers return canonical JSON *strings* (m1-interfaces §2.2) — verified by
+// the first remediation executor, whose byte-safety analysis found the original
+// Uint8Array assumption here was the test author's bug, not the implementation's.
+const asText = (v: unknown): string => {
+  if (typeof v === "string") return v;
+  throw new Error(`expected canonical string, got ${typeof v}`);
+};
 
 test("all five golden canonicals still digest to their frozen sha256", () => {
   for (const v of goldens.vectors) {
@@ -31,12 +37,12 @@ test("all five golden canonicals still digest to their frozen sha256", () => {
 
 test("scope-min's canonical embeds the kernel's own rule serialization verbatim", () => {
   const rule = glob("resource", "src/**");
-  expect(vec("scope-min").canonical).toContain(text(encodeRuleCanonical(rule)));
+  expect(vec("scope-min").canonical).toContain(asText(encodeRuleCanonical(rule)));
 });
 
 test("desk-rule's canonical embeds the kernel's own rule serialization verbatim", () => {
   const rule = all(inSet("operation", [null, "read"]), prefix("resource", "docs/"));
-  expect(vec("desk-rule").canonical).toContain(text(encodeRuleCanonical(rule)));
+  expect(vec("desk-rule").canonical).toContain(asText(encodeRuleCanonical(rule)));
   expect(typeof encodeFormExprCanonical).toBe("function");
 });
 
