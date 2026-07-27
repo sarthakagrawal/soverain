@@ -10,14 +10,14 @@
  * built `dist/index.js` with a stock `node`, and prove the shipped artifact
  * actually loads and works outside Bun.
  *
- * Fallback (same ADR §3): when `dist/` has not been built yet — a fresh
- * checkout, or a merge gate that runs before `nx`/`tsc -b` — re-exec this same
- * file under `bun`, which resolves the `bun` condition straight to the
- * TypeScript source. The assertions are identical either way; only the module
- * resolution differs. `bun run checkpoints/m1-demo.sh` therefore stays green
- * both before and after a build.
+ * The dist path is the ONLY default path. A missing `dist/` is not a reason to
+ * fall back — it is a reason to build: this smoke runs `bunx tsc -b` first and
+ * refuses to continue if that build does not exit 0. The previous bun+source
+ * fallback silently substituted a green source run for a red build (merge-gate
+ * observation 1), so it now lives behind an explicit `--source` flag that
+ * nothing invokes by default.
  *
- * Node builtins only, no dependencies, no network, no writes.
+ * Node builtins only, no dependencies, no network, no writes outside `dist/`.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -25,12 +25,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
 const ROOT = new URL("../", import.meta.url);
+const ROOT_DIR = fileURLToPath(ROOT);
 const DIST_ENTRY = fileURLToPath(new URL("packages/renown-core/dist/index.js", ROOT));
 const SRC_ENTRY = new URL("packages/renown-core/src/index.ts", ROOT);
 const FIXTURE_RN = new URL("fixtures/renown/rag-as-rule.rn", import.meta.url);
 const FIXTURE_MD = new URL("fixtures/renown/rag-as-rule.md", import.meta.url);
 
-const FROM_SOURCE = process.env.RENOWN_SMOKE_SOURCE === "1";
+// `--source` (or the relay env var it sets) is the escape hatch, never the
+// default: it skips the build and reads TypeScript through the `bun` condition.
+const FROM_SOURCE = process.argv.includes("--source") || process.env.RENOWN_SMOKE_SOURCE === "1";
 
 function fail(message) {
   console.error(`✗ ${message}`);
@@ -41,24 +44,33 @@ function ok(message) {
   console.log(`  ✓ ${message}`);
 }
 
-// ── Module resolution: dist under node, source under bun ─────────────────────
+// ── Module resolution: build, then dist under node (--source opts out) ───────
 
 let core;
 let mode;
 if (FROM_SOURCE) {
-  mode = `source via ${typeof Bun === "undefined" ? "unknown runtime" : `bun ${Bun.version}`}`;
+  if (typeof Bun === "undefined") {
+    // `--source` means "read the TypeScript"; only bun can, so relay to it.
+    const relay = spawnSync("bun", [SELF, "--source"], {
+      stdio: "inherit",
+      env: { ...process.env, RENOWN_SMOKE_SOURCE: "1" },
+    });
+    if (relay.error) fail(`--source relay could not start bun: ${relay.error.message}`);
+    process.exit(relay.status ?? 1);
+  }
+  mode = `source via bun ${Bun.version} (--source escape hatch)`;
   core = await import(SRC_ENTRY.href);
-} else if (existsSync(DIST_ENTRY)) {
+} else {
+  const build = spawnSync("bunx", ["tsc", "-b"], { cwd: ROOT_DIR, encoding: "utf8" });
+  if (build.error) fail(`could not run \`bunx tsc -b\`: ${build.error.message}`);
+  if (build.status !== 0) {
+    process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
+    fail(`\`bunx tsc -b\` exited ${build.status} — dist is not buildable`);
+  }
+  ok("bunx tsc -b (project references) exited 0");
+  if (!existsSync(DIST_ENTRY)) fail(`build succeeded but ${DIST_ENTRY} is missing`);
   mode = `dist via node ${process.versions.node}`;
   core = await import(pathToFileURL(DIST_ENTRY).href);
-} else {
-  console.log("renown node-smoke: no dist/ yet — falling back to bun + source (ADR-0005 §3)");
-  const relay = spawnSync("bun", [SELF], {
-    stdio: "inherit",
-    env: { ...process.env, RENOWN_SMOKE_SOURCE: "1" },
-  });
-  if (relay.error) fail(`bun fallback could not start: ${relay.error.message}`);
-  process.exit(relay.status ?? 1);
 }
 
 console.log(`renown node-smoke (${mode})`);

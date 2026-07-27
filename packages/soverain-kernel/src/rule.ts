@@ -23,7 +23,7 @@ import type {
   Rule,
   ScalarField,
   SetField,
-} from "./types.ts";
+} from "./types.js";
 
 // --- local mirrors of two `./types.ts` runtime values -----------------------
 //

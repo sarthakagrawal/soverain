@@ -9,7 +9,7 @@
  *
  * Pure module: no IO of any kind.
  */
-import type { DocumentId, RegionKind, RenownDiagnostic } from "./types.ts";
+import type { DocumentId, RegionKind, RenownDiagnostic } from "./types.js";
 
 // ─── Profile surface (m1-interfaces §1.2) ────────────────────────────────────
 

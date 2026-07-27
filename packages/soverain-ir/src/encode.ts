@@ -25,7 +25,7 @@ import {
   type DefinitionRef,
   type ProcessBody,
   type Sha256Hex,
-} from "./types.ts";
+} from "./types.js";
 
 // ─── §3.2 public error surface ───────────────────────────────────────────────
 

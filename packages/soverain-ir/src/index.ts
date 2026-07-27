@@ -6,5 +6,5 @@
  * path: changes cite [ADR-0005]. Consumers import from this module only; no deep
  * imports, ever (§0).
  */
-export * from "./types.ts";
-export * from "./encode.ts";
+export * from "./types.js";
+export * from "./encode.js";

@@ -5,14 +5,27 @@
 #   2. `renown strip <fixture.rn> | diff - <fixture.md>`  → empty diff, exit 0
 #   3. the published-divergence fixture                   → fails loudly (RN001)
 #
-# Plus the node-consumes-dist smoke of ADR-0005 §3. Strictly read-only over the
-# repo: no file writes outside mktemp, no git mutations, no network.
+# Plus the node-consumes-dist smoke of ADR-0005 §3. The demo BUILDS first and
+# then asserts the real `dist/` artifact under stock node — there is no silent
+# bun+source fallback (merge-gate observation 1). Pass `--source` to opt into
+# the bun+TypeScript-source path instead; it is an escape hatch, not a default.
+#
+# Apart from `dist/` produced by `tsc -b`, strictly read-only over the repo: no
+# file writes, no git mutations, no network.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
 fail() { echo "✗ $1" >&2; exit 1; }
+
+SMOKE_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --source) SMOKE_ARGS+=(--source) ;;
+    *) fail "unknown argument: $arg (only --source is understood)" ;;
+  esac
+done
 
 # The bin is wired two ways (packages/renown-core/package.json "bin" and the
 # root "renown" script); the demo drives the root script, since that is the
@@ -36,6 +49,22 @@ for f in "$FIXTURE_RN" "$FIXTURE_MD" "$DIVERGENCE" \
 done
 command -v bun >/dev/null 2>&1 || fail "bun not found on PATH"
 echo "✓ bun $(bun --version)"
+
+echo
+echo "== 0.5 build (tsc -b over the project references) =="
+if [ ${#SMOKE_ARGS[@]} -gt 0 ]; then
+  echo "  (skipped — --source was requested)"
+else
+  bunx tsc -b || fail "bunx tsc -b failed; dist is not buildable"
+  echo "✓ bunx tsc -b exited 0"
+  for d in packages/renown-core/dist/index.js packages/soverain-kernel/dist/index.js \
+           packages/soverain-ir/dist/index.js; do
+    [ -s "$d" ] || fail "build did not produce $d"
+    node -e "import('./$d').catch((e) => { console.error(e.message); process.exit(1); })" \
+      || fail "$d does not import under node $(node --version)"
+    echo "  ✓ $d imports under node $(node --version)"
+  done
+fi
 
 echo
 echo "== 1. renown check on fixture #1 =="
@@ -87,7 +116,8 @@ echo "✓ 0 ok · 1 diagnostics · 2 usage/IO"
 
 echo
 echo "== 5. node smoke (ADR-0005 §3) =="
-node conformance/node-smoke.mjs || fail "conformance/node-smoke.mjs failed"
+node conformance/node-smoke.mjs "${SMOKE_ARGS[@]+"${SMOKE_ARGS[@]}"}" \
+  || fail "conformance/node-smoke.mjs failed"
 
 echo
 echo "M1 CHECK-IN: PASS"
