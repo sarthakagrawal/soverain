@@ -209,7 +209,9 @@ Ordered by severity. Items 1–3 are substantive; the rest are finish.
 
 **1. Rule 9 does not cover CommonMark's code regions, so the superset guarantee's headline overpromises.** Rule 9 exempts "code spans and fenced code blocks," detected "lexically — fence lines and backtick runs" ([renown-spec.md:184-186](renown-spec.md#L184-L186)). CommonMark has two more code contexts: **indented code blocks** (4-space indent) and fences nested inside container blocks (blockquotes, lists), whose fence lines carry container prefixes (`> ```` ``` ````) and are not fence lines of the raw stream. Counterexample: a plain Markdown document containing
 
+```text
     an indented code block with {< inside it
+```
 
 is everyday-valid Markdown; renown's lexical scan sees a structural `{<`, and the document dies with RN001. The failure is loud, so the *no-silent-corruption* half of the guarantee survives intact — but the *"every Markdown document in practice"* half ([renown-spec.md:200-204](renown-spec.md#L200-L204)) is now false for a mundane document class, not just for Hugo-shortcode exotica (§7.2 already concedes the digraph case but attributes it to fenced-code-adjacent content only). Fix: either extend rule 9's lexical scan to indented code and container-prefixed fences (and state the scan's exact line grammar), or narrow the prose claim. Note the deeper issue for the eventual Theorem D7.2: "compiles to itself" is currently proved against a *lexical* Safe predicate, while the user-meaningful statement quantifies over *CommonMark's* code regions; the theorem is only as good as the alignment of the two, so the spec must pin the alignment down explicitly.
 
