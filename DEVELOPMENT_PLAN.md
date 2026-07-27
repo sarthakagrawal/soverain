@@ -28,7 +28,7 @@ M0 bootstrap
       CONFLICTS.md, find-tradeoffs `renown-1.0-freeze`); dev_plan.md (project-planner) +
       stream decomposition (system-architect); smoke dispatch with `--auto-merge`.
       Demo: `bash checkpoints/m0-demo.sh`.
-- [ ] **M1 — renown-core ∥ soverain-kernel ∥ soverain-ir** (Wave A). renown-core: modal
+- [x] **M1 — renown-core ∥ soverain-kernel ∥ soverain-ir** (Wave A, 2026-07-27). renown-core: modal
       lexer, parser → branded 3-tuple forest, laminarity, strip, canonicalization, RN00x
       errors; Props 1–7 property tests; fixture #1 round-trip green. kernel: WorkAtom,
       closed Rule DSL (+glob-v1/prefix), FormExpr, five brands, evaluate/compile/explain.
@@ -110,10 +110,21 @@ wraps the dev process, never gates it.
   before dispatch, `test_content` mirrors the committed bytes (integrity-checked), and
   executor instructions include staging the suite if untracked. (Learned from the smoke
   merge, 2026-07-27: `m0-demo.test.ts` was left behind in the discarded worktree.)
+- **One commit per subtask, and prefer single-subtask tasks**: `.task-report.json` (the
+  completion signal) is written by `record-attempt` only when the FINAL subtask's commit
+  succeeds — an executor that lands multi-subtask work in fewer commits, or stalls on a
+  later subtask, exits report-less and the watcher declares it dead even though its
+  commits are gated and mergeable. Instructions must mandate one commit per subtask in
+  order; recovery for died-post-commit tasks is: verify the branch's gated commits, merge
+  manually, clean up. (Learned across six M1 executor deaths, 2026-07-27.)
 
 ## Changelog
 
 - 2026-07-27: Plan created at M0 start.
+- 2026-07-27: M1 complete: 421 tests green, tsc -b clean, fixture #1 round-trip
+  byte-identical, Fable merge-gate FAIL(2 blockers)->remediated->green. Three more
+  harness lessons became standing rules (merge-commit prefix; suites-on-main;
+  one-commit-per-subtask). Prop 6/RN006 degenerate until M2 registry (planned).
 - 2026-07-27: M0 complete; D0 entered. Two standing rules added from smoke-dispatch
   lessons. M1 contract: specs/contracts/m1-interfaces.md + ADR-0005 (architect note:
   ir depends on kernel; Prop 6/RN006 degenerate until M2 registry).

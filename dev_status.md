@@ -1,52 +1,63 @@
 # dev_status
 
-**As of:** 2026-07-27 · **Milestone:** M0 COMPLETE → M1 starting · **Dogfood level:** D0 (entered)
+**As of:** 2026-07-27 · **Milestone:** M1 COMPLETE → M2/M3/M4 (Wave B) next · **Dogfood level:** D0
 
 ## Check-in ritual
 
 ```sh
-bash checkpoints/m0-demo.sh && cat dev_status.md
+bash checkpoints/m1-demo.sh && cat dev_status.md     # (m0-demo.sh also still green)
 ```
 
-## M0 outcome (all green)
+## M1 outcome — the stack's first three packages are real
 
-- **Spec baseline** committed in 4 ordered commits and tagged `spec-baseline-1.0`.
-- **Harness live**: installed from the principality copy; hooks enforce conventional
-  commits, dependency governance, ADR guards, test gating. Two recorded harness
-  accommodations (ADR filename lookup; find-tradeoffs commit prefix) — see DECISIONS.md.
-- **v1 contract frozen** [ADR-0004]: 8 documents in `specs/normative/` incl. CONFLICTS.md
-  (12 resolved drifts); decision recorded in the store as `renown-1-0-freeze` (466c137).
-- **Planning chain complete**: `dev_plan.md` (project-planner, Fable) → `architecture.md`
-  + `specs/contracts/m1-interfaces.md` + ADR-0005 (system-architect, Fable). M1 is a
-  14-task dispatch DAG with binding public interfaces, RN/KR/IR error-code tables, and
-  pinned golden-vector rules.
-- **Dispatch pipeline proven end-to-end**: smoke task built `checkpoints/m0-demo.sh`
-  under an Opus 5 executor — 6/6 tests, attempt 1, auto-merged (`1884d2f`), worktree
-  cleaned. First dispatch attempt failed by design and taught two standing rules
-  (pre-commit-phase test semantics; test suites must land on main) — both now in
-  DEVELOPMENT_PLAN.md.
-- **Model policy active**: Opus 5 executes; Fable designs and reviews (DECISIONS.md).
+- **421 tests green** (`bun test`), **`tsc -b` clean**, Node dist imports verified, and
+  the headline demo: fixture #1 (597 lines, 78 sequences) parses, satisfies graph
+  invariants GI1–GI10, and **strips byte-identically** to its Markdown twin — the Renown
+  superset guarantee, running.
+- `@soverain/renown-core` (lexer/parser/graph/canonicalization/strip/CLI, RN001–RN008),
+  `@soverain/soverain-kernel` (WorkAtom, closed Rule DSL + glob-v1/prefix, five branded
+  Forms, evaluate/compile/explain), `@soverain/soverain-ir` (Definition protocol,
+  canonical encoding + SHA-256 digests, **five frozen golden vectors** — the future
+  TypeScript↔Rust anchor).
+- **Acceptance**: Fable merge-gate review ran the full checklist — behavioral surface
+  PASS (independent digest recomputation, determinism double-runs, boundary compliance,
+  smell-list clean) with **two blocking findings**, both remediated and now permanently
+  regression-guarded by `conformance/build-health.test.ts` and
+  `conformance/ir/kernel-serializer-crosscheck.test.ts`.
+- Build order integrity held: every line of implementation was written by dispatched
+  Opus 5 executors against pre-committed immutable red suites; design and acceptance were
+  Fable agents; the orchestrator wrote only markdown/JSON.
 
-## Next: M1 (Wave A) — renown-core ∥ soverain-kernel ∥ soverain-ir
+## Harness intelligence gathered this milestone (all standing rules now)
 
-1. Orchestrator pre-commits the trio scaffolds (package.json/tsconfig) + the five golden
-   fixture files from `specs/contracts/m1-interfaces.md` §5 with `[ADR-0005]`.
-2. tdd-developer (Fable) authors and commits the red test suites (test: commits) from
-   the interface contract; `test_content` mirrors the committed bytes.
-3. Dispatch the M1 OrchestrateRequest (architecture.md §2.1): 14 tasks, Opus 5
-   executors, `--max-concurrent 3`, `--auto-merge`.
-4. M1 demo: `bun renown check` / `strip | diff` on fixture #1; RN001 vs RN008 behavior.
+1. Worktree merge commits needed the hook-exempt `Merge` prefix (fixed in
+   `subagent/worktree.ts`).
+2. Six "executor died" events were all **died-post-commit**: work finished, gated, and
+   mergeable — the completion report is written by `record-attempt` only at the final
+   subtask's successful commit. Hence: one commit per subtask, prefer single-subtask
+   tasks, and recover dead tasks by merging their gated branches.
+3. One immutable-test bug each way: mine (`text()` wrapper; executor proved the collapse
+   byte-safe and correctly refused to edit the suite) and the tdd agent's (`platonic9`
+   glued-digit expectation) — both fixed via the sanctioned author path with citations.
 
 ## Queues
 
-- **Stack gaps:** none.
-- **Locked tasks:** none. Task DB history: 1 abandoned task (bb396b44, bad test design —
-  mine, not the executor's), 1 succeeded (84bca9c4).
-- **Deferred decisions:** owner milestones listed in DEVELOPMENT_PLAN.md; M1 ships Prop 6
-  / RN006 degenerately pending the M2 registry (architecture.md Discrepancies).
+- **Stack gaps:** none. **Locked tasks:** none. **Task branches/worktrees:** none.
+- **M2-entry work items** (from the merge-gate + architect): Prop 6 real suite + RN006
+  with the M2 registry; ~5 `as unknown as` decoder seams noted as acceptable; demo
+  scripts now build-first (done in remediation).
 
 ## Metrics
 
-- Packages 0/12 · Products 0/5 · Apps 0/4 · Conformance fixtures: #1 committed
-- Dispatches: 2 (1 success, 1 abandoned-by-triage) · Locks: 0
-- find-tradeoffs analyses: 28 (newest: renown-1-0-freeze) · ADRs: 5 (0003–0005 this program)
+- Packages **3**/12 · Products 0/5 · Apps 0/4 · Tests **421** (0 fail) · Conformance
+  suites: fixture #1 round-trip, Props 1–5+7 (+6 degenerate), GI1–GI10, decimals ×18,
+  golden vectors ×5, build-health, serializer crosscheck
+- Dispatches this program: 18 tasks (14 M1 + smoke + 2 remediation + 1 abandoned);
+  attempts overwhelmingly first-try · Locks: 0 · ADRs: 0003–0005 · find-tradeoffs: 28
+
+## Next: Wave B (M2 renown-index ∥ M3 harkness-core+run ∥ M4 writ-core)
+
+Per architecture.md §2.2: system-architect pre-commits `specs/contracts/m2-interfaces.md`
+(and m3/m4) first; `@soverain/soverain-sqlite` leads M2; M2 closes with **D1** — the
+renown index over this repo's own docs feeding `renown query` context into TaskRequests:
+the first moment the stack starts reading its own program.
