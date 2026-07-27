@@ -11,6 +11,6 @@
  *
  * [ADR-0005]
  */
-export * from "./types.ts";
-export * from "./rule.ts";
-export * from "./evaluate.ts";
+export * from "./types.js";
+export * from "./rule.js";
+export * from "./evaluate.js";

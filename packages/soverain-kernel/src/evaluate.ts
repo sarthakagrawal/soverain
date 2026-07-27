@@ -24,9 +24,9 @@ import type {
   WorkAtom,
   WorkAtomId,
   WorkSnapshot,
-} from "./types.ts";
-import { KernelError } from "./types.ts";
-import { encodeFormExprCanonical, matchGlobV1 } from "./rule.ts";
+} from "./types.js";
+import { KernelError } from "./types.js";
+import { encodeFormExprCanonical, matchGlobV1 } from "./rule.js";
 
 // --- field access ------------------------------------------------------------
 //
