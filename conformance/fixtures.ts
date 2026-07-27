@@ -22,3 +22,11 @@ export const RENOWN_SEQ_OVER_INDENTED = new URL(
   "./fixtures/renown/sequence-over-indented-code.md",
   import.meta.url,
 );
+
+/** m1-interfaces §5.1: the five frozen IR golden vectors (TypeScript↔Rust anchor). */
+export const IR_GOLDEN_DEFINITIONS = new URL(
+  "./fixtures/ir/golden-definitions.json",
+  import.meta.url,
+);
+/** m1-interfaces §5.2: cross-implementation canonical-decimal vectors. */
+export const IR_DECIMALS = new URL("./fixtures/ir/decimals.json", import.meta.url);
