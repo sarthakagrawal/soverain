@@ -1,0 +1,64 @@
+{
+  "capabilities": {
+    "runtime-validation": {
+      "production": "arktype",
+      "dev": null,
+      "reason": "The Soverain specs define scopes, desks, tag declarations, and spectacles as ArkType types; ArkType 2.2 is the pervasive type-authoring dependency mandated by README.md and design_questions/rust-vs-typescript (scored TS profile). Also required by the subagent harness schemas.",
+      "alternatives_considered": ["zod", "valibot", "@sinclair/typebox"],
+      "bundle_cost": "~45kB min+gz; acceptable for a local-first CLI/daemon stack, not shipped to browsers",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Boundary validators are isolated per package (specs/normative/renown-types-1.0 §4 pattern); swap requires regenerating validators only, not domain logic"
+    },
+    "typed-errors": {
+      "production": "neverthrow",
+      "dev": null,
+      "reason": "Required by the subagent harness (Result-based orchestrator commands); available to packages that prefer Result over exceptions at IPC boundaries.",
+      "alternatives_considered": ["ts-results", "effect", "hand-rolled discriminated unions"],
+      "bundle_cost": "~5kB min+gz",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Thin usage at command boundaries; replaceable with hand-rolled Result type by mechanical refactor"
+    },
+    "test-property-based": {
+      "production": null,
+      "dev": "fast-check",
+      "reason": "The conformance suite encodes renown-mathematical-review Propositions 1-7 and the kernel algebra laws as property tests; fast-check runs under bun:test.",
+      "alternatives_considered": ["jsverify (unmaintained)", "hand-rolled generators"],
+      "bundle_cost": "dev-only, not shipped",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Property tests degrade to fixed-vector tests; generators are per-suite and separable"
+    },
+    "typescript-compiler": {
+      "production": null,
+      "dev": "typescript",
+      "reason": "Strict TS on Node >=24 is the product profile (ESM, noUncheckedIndexedAccess, exactOptionalPropertyTypes); tsc -b builds product dist/ output.",
+      "alternatives_considered": ["swc (no typechecking)", "esbuild (no typechecking)"],
+      "bundle_cost": "dev-only, not shipped",
+      "license": "Apache-2.0",
+      "owner": "orchestrator",
+      "rollback_plan": "None needed; the language choice is a frozen program decision (DECISIONS.md 2026-07-27)"
+    },
+    "types-bun": {
+      "production": null,
+      "dev": "@types/bun",
+      "reason": "bun:test is the dev-time test runner (forced by the harness pre-commit diff-scoped `bun test`); tests need bun ambient types.",
+      "alternatives_considered": ["none (implied by runner choice)"],
+      "bundle_cost": "dev-only, not shipped",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "Removed if the harness ever migrates runners"
+    },
+    "types-node": {
+      "production": null,
+      "dev": "@types/node",
+      "reason": "Products ship for Node >=24 (node:sqlite, node:util parseArgs, node:fs); source needs Node ambient types.",
+      "alternatives_considered": ["none (implied by runtime target)"],
+      "bundle_cost": "dev-only, not shipped",
+      "license": "MIT",
+      "owner": "orchestrator",
+      "rollback_plan": "None needed; Node is the frozen runtime target"
+    }
+  }
+}

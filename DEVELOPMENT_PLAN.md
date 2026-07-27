@@ -1,0 +1,108 @@
+# DEVELOPMENT PLAN
+
+Authoritative backlog for the Soverain implementation program. Source plan:
+`~/.claude/plans/review-the-soverain-build-spec-md-docume-squishy-marble.md` (approved
+2026-07-27). Edited only at milestone gates; every delta gets one line in the changelog at
+the bottom. A milestone is **done** when its `checkpoints/mN-demo.sh` runs green from a
+clean checkout.
+
+Model policy: executors = Opus 5 (`--model claude-opus-5`); design + acceptance = Fable
+(project-planner / system-architect / tdd-developer / merge-gate-reviewer with `model: fable`).
+
+## Milestone graph
+
+```
+M0 bootstrap
+ └─ Wave A: M1 renown-core ∥ soverain-kernel ∥ soverain-ir
+     ├─ Wave B: M2 renown-index ∥ M3 harkness-core+run ∥ M4 writ-core
+     │    ├─ Wave C: M5 memore-core ∥ M6 sprint-core ∥ M7 Harken ∥ M8 Written
+     │    │    └─ Wave D: M9 Reknown ∥ M10 Mesmer ∥ M11 Print
+     │    └─ (background from M7) M12 Linux grounding+Landlock → M13 hark sessions
+     └─ Apps (serialized): M14 Athena-rn → M15 Rough Harbors → M16 RSG → M17 Press
+```
+
+## Milestones
+
+- [ ] **M0 — Bootstrap**: baseline commits; harness installed (`subagent/`, hooksPath, DB);
+      workspaces + governance scaffold; ADR-0003; spec freeze (`specs/normative/`, ADR-0004,
+      CONFLICTS.md, find-tradeoffs `renown-1.0-freeze`); dev_plan.md (project-planner) +
+      stream decomposition (system-architect); smoke dispatch with `--auto-merge`.
+      Demo: `bash checkpoints/m0-demo.sh`.
+- [ ] **M1 — renown-core ∥ soverain-kernel ∥ soverain-ir** (Wave A). renown-core: modal
+      lexer, parser → branded 3-tuple forest, laminarity, strip, canonicalization, RN00x
+      errors; Props 1–7 property tests; fixture #1 round-trip green. kernel: WorkAtom,
+      closed Rule DSL (+glob-v1/prefix), FormExpr, five brands, evaluate/compile/explain.
+      ir: Definition protocol, canonical encoding + digest, golden vectors.
+      Demo: `bun renown check` / `strip | diff` on fixture #1.
+- [ ] **M2 — renown-index** (SQLite, posting lists + interval index, incremental reindex,
+      query CLI). Demo: index the repo corpus; `--written/--scope/--inspect` queries.
+      → opens **D1**.
+- [ ] **M3 — harkness-core + harkness-run**: scope algebra, ground(), GroundedScope,
+      fail-closed, exact ADR error string, audit triple-binding; LocalBroker, spawnScoped,
+      superviseAgent; Landlock-representable planner rules ported from v1. Conformance:
+      grounding contract + 10 composition invariants. Demo: `hark ground` decision + digest;
+      fail-closed suite.
+- [ ] **M4 — writ-core**: library via system git, track rules, desks + deterministic
+      snapshot + codegen module, cross-repo desk commit. Demo: two scratch repos, one desk
+      commit lands in both.
+- [ ] **M5 — memore-core**: spectacles {never, guarantee(IR-ref), guidance, modify},
+      clause-structured composition, command shims. Demo: precedence laws; shimmed command.
+- [ ] **M6 — sprint-core**: sprint {spine, tissue, next}; frozen run manifest; run-log DB;
+      injected Spawner/Judge; no auto-promotion. Demo: hello sprint run, resumable.
+- [ ] **M7 — Harken** (product): `hark run <scope> -- cmd`, `hark explain/ground/audit`,
+      HARK_SHADOW mode, advisory labeling. Demo: allow vs deny+audit; claude under scope.
+      → opens **D2**.
+- [ ] **M8 — Written** (product): desk browser, search, cryptographic lock manifest +
+      verify hook. Demo: lock frozen spec; dispatched edit attempt blocked. → opens **D3**.
+- [ ] **M9 — Reknown** (product): .rnd container; permissions over **disjoint governed
+      regions only**; localhost agent API; uninstall-independence with Written absent.
+- [ ] **M10 — Mesmer** (product): instruction → spectacle tree (situations as rags); RAG
+      retrieval over rag index; recorded LLM fixtures in CI. → opens **D4**.
+- [ ] **M11 — Print** (product): register scripts as sprints; runs logged; spine
+      improvements proposal-only. Demo: dispatch-task run through Print. → opens **D5**.
+- [ ] **M12 — Linux grounding + Landlock subset** (background from M7): Lima VM + Linux CI;
+      Gate 0's 8 ADR artifacts; Rust harkd + minimal launcher (`packages/harkness-native/`);
+      landlock-representable subset; conformance passes identically advisory vs enforced.
+- [ ] **M13 — hark session semantics** (background): frozen launch transaction, 12-step
+      launcher, PTY/session lifecycle, revocation fence (per proposed plan; phased).
+- [ ] **M14 — Athena-rn**: execute `athena/renown-mvp-plan.md` (renown vocabulary,
+      deterministic ragraph, typed QueryPlan, gates G1–G4); graph scripts in Print; notes
+      in Reknown.
+- [ ] **M15 — Rough Harbors**: Reknown base app; Ship's-Log → Mesmer atomization; Written
+      search; acceptance per rough_harbors README-AI §20 (Matrix deferred).
+- [ ] **M16 — RSG**: feedmind rebuild TS-local-first; feeds as desks; per-source
+      verbatim/summarize/analyze grants (anchor-table separation); preferences as
+      spectacles; vector store decided at entry (find-tradeoffs).
+- [ ] **M17 — Press**: spectastic extension; memore-backed tooling knowledge; sprint
+      decomposition; persona spectacles; harkness knowledge boundaries.
+
+## Dogfood ratchet
+
+- [ ] **D0** (M0): decisions via DECISIONS/find-tradeoffs; harness worktree audit. Enter at M0 gate.
+- [ ] **D1** (after M2): dev docs renown-annotated + indexed; TaskRequests carry
+      `renown query` context; pre-commit `renown check` on annotated files.
+- [ ] **D2** (after M7 + 1wk clean HARK_SHADOW): dispatch spawns executors via `hark run`
+      with per-task scopes; audit attached to TaskReports.
+- [ ] **D3** (after M8): frozen specs hash-locked (Written); spec edits need unlock + ADR.
+- [ ] **D4** (after M10): PMR output → Mesmer spectacles matched into task context.
+- [ ] **D5** (after M11): orchestrator commands registered as Print sprints; dev_status
+      metrics from the Print run DB.
+
+Gate mechanics: entering = commit `dogfood/gates/dN.json` + DECISIONS entry; leaving needs
+an explicit DECISIONS reversal. Until a package has 2 milestones without a P0, dogfooding
+wraps the dev process, never gates it.
+
+## Standing rules
+
+- **Stack-first**: app/product executors fail honestly on stack gaps (`stack-gap.md` in
+  worktree → `stack-gaps/NNN-*.md` → generic conformance test → stack fix → app resumes
+  with unchanged test_content). No app-side workarounds — merge-gate smell list applies.
+- **Task shape**: TaskRequest = one module boundary; 3–7 subtasks; 5–15 tests each;
+  wave 0 = interfaces + fixtures; one manifest-owner task per wave; `--max-concurrent 3`.
+- **3-attempt locks**: never re-dispatch verbatim; triage (tests wrong / too big / spec
+  ambiguity / human-handoff). >20% locked tasks in a milestone halts it for re-architecture.
+- **Every subtask has real `test_content`** (process rule; schema does not enforce it).
+
+## Changelog
+
+- 2026-07-27: Plan created at M0 start.
