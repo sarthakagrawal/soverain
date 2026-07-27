@@ -182,14 +182,23 @@ describe("metaTree and occurrenceLexeme — inspection (§6.3)", () => {
   });
 
   test("wink5(kind,friendly(platonic9)) has the spec §3.4 shape", () => {
+    // §3.4's diagram prints the as-written lexeme "platonic9", but RagTree.name is the
+    // parsed RagName (m1-interfaces §1.4): glued digits split into name + modifier
+    // (CONFLICTS #1, model_year1996 = model_year[1996]) — same rule this suite already
+    // pins for ^wink5 → name "wink", modifier 5.
     const g = graphOf("{<to the store ^wink5(kind,friendly(platonic9)) today>}");
     const seq = textSequences(g)[0]!;
     const occ = (G.writtenTags(g as never, seq.id as never) as readonly { occurrence: string }[])[0]!;
     const tree = G.metaTree(g as never, occ.occurrence as never) as {
-      name: string; children: readonly { name: string; children: readonly { name: string }[] }[];
+      name: string;
+      children: readonly {
+        name: string;
+        children: readonly { name: string; modifier: { kind: string; value: string } | null }[];
+      }[];
     };
     expect(tree.children.map((c) => c.name)).toEqual(["kind", "friendly"]);
-    expect(tree.children[1]!.children.map((c) => c.name)).toEqual(["platonic9"]);
+    expect(tree.children[1]!.children.map((c) => c.name)).toEqual(["platonic"]);
+    expect(tree.children[1]!.children[0]!.modifier).toEqual({ kind: "scalar", value: "9" } as never);
   });
 
   test("RagTree roots carry occurrence, name, and modifier", () => {
