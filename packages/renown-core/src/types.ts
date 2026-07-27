@@ -325,6 +325,10 @@ export function parseRagLexeme(value: string): ParsedRagLexeme | null {
 
 // ─── ArkType boundary validators (renown-types-1.0 §4) ───────────────────────
 
+export const sequenceId: Type<SequenceId> = type("string").as<SequenceId>();
+
+export const ragId: Type<RagId> = type("string").as<RagId>();
+
 export const ragName: Type<RagName> = type("string")
   .narrow(
     (value, ctx) =>
@@ -332,3 +336,31 @@ export const ragName: Type<RagName> = type("string")
       ctx.reject({ expected: "a lowercase Renown rag name", actual: value }),
   )
   .as<RagName>();
+
+/**
+ * The enforcement boundary that keeps an unvalidated string from acquiring the
+ * `RagLexeme` brand: it narrows through `parseRagLexeme`, so semantic
+ * rejections (reversed and empty denotations) fail here too.
+ */
+export const ragLexeme: Type<RagLexeme> = type("string")
+  .narrow(
+    (value, ctx) =>
+      parseRagLexeme(value) !== null ||
+      ctx.reject({
+        expected: "a Renown rag name with an optional valid modifier",
+        actual: value,
+      }),
+  )
+  .as<RagLexeme>();
+
+export const sequence: Type<Sequence> = type([
+  sequenceId.or(type("null")),
+  "string",
+  ragId.array(),
+]).as<Sequence>();
+
+export const rag: Type<Rag> = type([
+  sequenceId,
+  ragLexeme,
+  ragId.array(),
+]).as<Rag>();
