@@ -110,6 +110,11 @@ wraps the dev process, never gates it.
   before dispatch, `test_content` mirrors the committed bytes (integrity-checked), and
   executor instructions include staging the suite if untracked. (Learned from the smoke
   merge, 2026-07-27: `m0-demo.test.ts` was left behind in the discarded worktree.)
+- **Never blanket-remove `.worktrees/*` while any dispatch is in flight**: cleanup must
+  target only worktrees of *completed or dead* tasks, by id. A `for wt in .worktrees/*/`
+  sweep will delete a live executor's worktree out from under it and orphan the process.
+  (Learned 2026-07-27: a cleanup loop raced a remediation dispatch; the executor was
+  killed and re-dispatched.)
 - **One commit per subtask, and prefer single-subtask tasks**: `.task-report.json` (the
   completion signal) is written by `record-attempt` only when the FINAL subtask's commit
   succeeds — an executor that lands multi-subtask work in fewer commits, or stalls on a
