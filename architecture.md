@@ -210,6 +210,70 @@ contract sections + the normative sections named there — nothing else.
     advisory-mode limit (audit-contract honesty); the revocation fence itself is
     explicitly deferred to M13.
 
+### 2.4 R1 task DAG (renown delta; contract: r1-interfaces.md, ADR-0007)
+
+Wave R1 dispatches as one orchestrate epoch of **13 tasks** in three streams —
+**A** (renown-index: registry@2, verb router, new verbs, export), **C** (code profiles),
+**B** (hardening) — plus one fan-in conformance task. Stream A runs a sequential trunk
+(registry → indexer → cli) and then fans out to four module tasks that touch disjoint
+files (only export writes shared files, and it is serialized behind the trunk); C and B
+are sequential chains. Cross-stream `depends_on_tasks` edges (roundtrip → resolve; fan-in
+→ everything) are declared DAG edges, not file contention. Standing rules honored:
+single-subtask tasks except #10/#12 (2st); one commit per subtask; suites pre-committed
+red on main by tdd-developer and mirrored byte-exact in `test_content`; tests run at
+pre-commit with files staged; `subagent_context` = contract §refs + normative §refs only.
+
+| # | task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|---|
+| 1 | `packages/renown-index/src/registry.ts` | — | r1 §1 | creates `conformance/fixtures-r1.ts` | 1st, 12t |
+| 2 | `packages/renown-index/src/indexer.ts` | #1 | r1 §3.4 | — | 1st, 8t |
+| 3 | `packages/renown-index/src/cli.ts` | #2 | r1 §2.1 | — (no index.ts export; no root edits) | 1st, 10t |
+| 4 | `packages/renown-index/src/ast.ts` | #3 | r1 §2.2 | — | 1st, 9t |
+| 5 | `packages/renown-index/src/adopt.ts` | #3 | r1 §2.3 | — | 1st, 10t |
+| 6 | `packages/renown-index/src/compile.ts` | #3 | r1 §2.4 | — | 1st, 8t |
+| 7 | `packages/renown-index/src/export.ts` | #3 | r1 §2.5 | `renown-index/src/index.ts` + `src/errors.ts` `[ADR-0007]`; extends fixtures-r1.ts | 1st, 12t |
+| 8 | `packages/renown-profiles-code/src/ts-js.ts` | — (C manifest owner; expected: none) | r1 §3.1 | freezes ts region goldens + `divergences-ts-js.json` `[ADR-0007]` | 1st, 13t |
+| 9 | `packages/renown-profiles-code/src/python.ts` | #8 | r1 §3.2 | freezes py goldens + `divergences-python.json` `[ADR-0007]` | 1st, 13t |
+| 10 | `packages/renown-profiles-code/src/resolve.ts` | #9 | r1 §3.0/§3.3 | writes `src/host.ts` (st1) + `profiles-code/src/index.ts` `[ADR-0007]` (st2) | 2st, 14t |
+| 11 | `conformance/renown/fuzz-grammar.ts` | — | r1 §5.2.1 | — | 1st, 8t |
+| 12 | `conformance/renown/roundtrip-and-guarantees.ts` | #11, #1, #10 | r1 §5.2.2 | — | 2st, 16t |
+| 13 | `conformance/renown-index/dataset-and-verbs.ts` | #4, #5, #6, #7, #10, #12 | r1 §5.2.3 | owns `checkpoints/r1-demo.sh`, `conformance/node-smoke-r1.mjs` | 1st, 11t |
+
+144 tests total. Ownership notes: cli.ts is written by #3 **once for the program** (verb
+table complete at birth — merge-gate review item; later verbs arrive via the r1 §2.1.2
+lazy seams); `renown-index/src/index.ts` and `errors.ts` have exactly one R1 writer (#7);
+`profiles-code/src/index.ts` exactly one (#10); `fixtures-r1.ts` is stream-A-owned
+(#1 creates, #7 extends); streams B/C use suite-local fixture URLs. No R1 task touches
+the root `package.json`, the root `tsconfig.json`, `conformance/fixtures.ts`, or any
+frozen golden.
+
+**R1 pre-dispatch checklist (orchestrator actions, in order):**
+
+1. Verify the R0 floor: Wave-B gate closed (root tsconfig carries the five Wave-B
+   references, `bunx tsc -b --force` green, full suite green — the 732-test baseline).
+2. Commit `adr/0007-renown-delta-interfaces.md`, `specs/contracts/r1-interfaces.md`, and
+   this §2.4 (one commit, `[ADR-0007]`).
+3. Commit the pre-written scaffold `packages/renown-profiles-code/{package.json,
+   tsconfig.json}` and run `bun install` so the lockfile registers the workspace member.
+   Do **not** touch the root `tsconfig.json` (the package reference + the
+   `conformance/build-health.test.ts` package-list extension land only at the R1 gate)
+   or the root `package.json` (no new scripts — the existing `renown` script carries all
+   new verbs).
+4. tdd-developer authors the r1 §5.1 fixture inputs (`[ADR-0007]` — guarded path; the
+   `.ts`/`.py` sources are tdd-authored because the architect writes only md/json),
+   computes the two §1.5 @1-digest hex literals **on main before anything merges**, and
+   pre-commits every task's suite red on main with `test_content` mirroring the bytes.
+5. Dispatch the 13-task OrchestrateRequest:
+   `--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 60`.
+   Full `conformance/` after every merge-back; recover died-post-commit branches by
+   verifying gated commits and merging manually (standing rule).
+6. **At the R1 gate** (all merges + `checkpoints/r1-demo.sh` green from a clean
+   checkout): add the `renown-profiles-code` reference to the root `tsconfig.json`,
+   extend build-health's package list, run `bunx tsc -b --force`, Fable merge-gate
+   review (cli verb-table completeness is an explicit checklist item), freeze the §2
+   envelopes (checkpoint **C2**), then close the wave (DEVELOPMENT_PLAN/dev_status/
+   DECISIONS updates).
+
 ## 3. M1 boundary contracts — `src/index.ts` surfaces (summary; signatures in specs/contracts/m1-interfaces.md)
 
 ### 3.1 `@soverain/renown-core` (m1-interfaces §1)
