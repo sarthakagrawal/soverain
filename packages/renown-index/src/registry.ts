@@ -10,6 +10,12 @@
  * precedence); renown-types-1.0.md §5 (interval containment is proved
  * bound-by-bound, never sampled).
  *
+ * Amended by specs/contracts/r1-interfaces.md §1 under [ADR-0007]: the
+ * `renown/registry@2` widening (pool reductions, entities, propositions,
+ * adapters, pool policies). §1.1 pins @1 closed — bytes and results for an @1
+ * file are unchanged. §1.5 pins `environmentDigest` byte-stable for every
+ * environment expressible under @1.
+ *
  * This module completes the M1 deferral: RN006 was reserved in renown-core's
  * `RnCode` and never emitted there, because renown-core is registry-blind by
  * construction (CONFLICTS #3). It goes live here, where a declaration
@@ -60,13 +66,16 @@ export interface DimensionDomain {
   readonly hiClosed: boolean;
 }
 
+/** r1-interfaces §1.2: widened from the m2 `"none"`-only literal. */
+export type PoolReduction = "none" | "max" | "sum";
+
 export interface DimensionDeclaration {
   readonly name: string;
   readonly scale: ScaleType;
   readonly encoding: "unit" | "percent" | null;
   readonly integersOnly: boolean;
   readonly domain: DimensionDomain | null;
-  readonly pool: "none";
+  readonly pool: PoolReduction;
 }
 
 export type ModifierKind = "scalar" | "interval" | "set";
@@ -79,14 +88,47 @@ export interface TagDeclaration {
   readonly modifierKinds: readonly ModifierKind[] | null;
 }
 
+/** r1-interfaces §1.2. `card` is required; a handle without one is not an entity. */
+export interface EntityDeclaration {
+  readonly handle: RagName;
+  readonly card: string;
+  readonly kind: string | null;
+}
+
+/** r1-interfaces §1.2. `card` is optional — a bare handle counts (`card: null`). */
+export interface PropositionDeclaration {
+  readonly handle: RagName;
+  readonly card: string | null;
+}
+
+export interface AdapterDeclaration {
+  readonly name: string;
+  readonly manifest: string;
+}
+
+export interface PoolPolicyDeclaration {
+  readonly name: string;
+  readonly dimension: string;
+  readonly reduction: PoolReduction;
+  readonly independence: string;
+}
+
 export interface RegistryLayer {
   readonly dimensions: readonly DimensionDeclaration[];
   readonly tags: readonly TagDeclaration[];
+  readonly entities: readonly EntityDeclaration[];
+  readonly propositions: readonly PropositionDeclaration[];
+  readonly adapters: readonly AdapterDeclaration[];
+  readonly poolPolicies: readonly PoolPolicyDeclaration[];
 }
 
 export interface RegistryEnvironment {
   readonly dimensions: ReadonlyMap<string, DimensionDeclaration>;
   readonly tags: ReadonlyMap<RagName, TagDeclaration>;
+  readonly entities: ReadonlyMap<RagName, EntityDeclaration>;
+  readonly propositions: ReadonlyMap<RagName, PropositionDeclaration>;
+  readonly adapters: ReadonlyMap<string, AdapterDeclaration>;
+  readonly poolPolicies: ReadonlyMap<string, PoolPolicyDeclaration>;
   readonly digest: string;
 }
 
@@ -118,14 +160,27 @@ const domainSchema = type({
   "hiClosed?": "boolean",
 });
 
-const dimensionSchema = type({
+const SCALE_LITERAL =
+  "'nominal-numeric'|'ordered-identifier'|'ordinal'|'interval'|'ratio'|'probability'|'log-odds'";
+
+/** m2 pin: @1's `pool` admits only `"none"` — §1.1 pin 1, "@1 is closed". */
+const dimensionSchemaV1 = type({
   "+": "reject",
-  scale:
-    "'nominal-numeric'|'ordered-identifier'|'ordinal'|'interval'|'ratio'|'probability'|'log-odds'",
+  scale: SCALE_LITERAL,
   "encoding?": "'unit'|'percent'",
   "integersOnly?": "boolean",
   "domain?": domainSchema,
   "pool?": "'none'",
+});
+
+/** r1-interfaces §1.2: @2 widens `pool` to the full `PoolReduction` set. */
+const dimensionSchemaV2 = type({
+  "+": "reject",
+  scale: SCALE_LITERAL,
+  "encoding?": "'unit'|'percent'",
+  "integersOnly?": "boolean",
+  "domain?": domainSchema,
+  "pool?": "'none'|'max'|'sum'",
 });
 
 const tagSchema = type({
@@ -135,11 +190,45 @@ const tagSchema = type({
   "modifierKinds?": type("'scalar'|'interval'|'set'").array(),
 });
 
-const registryFileSchema = type({
+const entitySchema = type({
+  "+": "reject",
+  card: "string",
+  "kind?": "string",
+});
+
+const propositionSchema = type({
+  "+": "reject",
+  "card?": "string",
+});
+
+const adapterSchema = type({
+  "+": "reject",
+  manifest: "string",
+});
+
+const poolPolicySchema = type({
+  "+": "reject",
+  dimension: "string",
+  reduction: "'none'|'max'|'sum'",
+  independence: "string",
+});
+
+const registryFileSchemaV1 = type({
   "+": "reject",
   schemaVersion: "'renown/registry@1'",
-  dimensions: type({ "[string]": dimensionSchema }),
+  dimensions: type({ "[string]": dimensionSchemaV1 }),
   tags: type({ "[string]": tagSchema }),
+});
+
+const registryFileSchemaV2 = type({
+  "+": "reject",
+  schemaVersion: "'renown/registry@2'",
+  dimensions: type({ "[string]": dimensionSchemaV2 }),
+  tags: type({ "[string]": tagSchema }),
+  "entities?": type({ "[string]": entitySchema }),
+  "propositions?": type({ "[string]": propositionSchema }),
+  "adapters?": type({ "[string]": adapterSchema }),
+  "poolPolicies?": type({ "[string]": poolPolicySchema }),
 });
 
 /** Canonical kind order — pinned so an intersection and a digest agree. */
@@ -153,15 +242,35 @@ function errorPath(segments: readonly PropertyKey[]): string {
   return segments.map((segment) => (typeof segment === "symbol" ? segment.toString() : segment)).join(".");
 }
 
+/** r1-interfaces §1.1 pin 2: `entities`/`propositions`/`adapters` path fields. */
+function isRelativePath(candidate: string): boolean {
+  if (candidate.length === 0 || candidate.startsWith("/")) return false;
+  return candidate.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/** r1-interfaces §1.1 pin 3: adapter and pool-policy names. */
+const registryNamePattern = /^[a-z][a-z0-9-]*$/;
+
 /**
  * The hostile-input boundary for a registry file (§4.2 RX008): malformed JSON,
- * a `schemaVersion` other than `renown/registry@1`, an unknown field, and a
- * bound that is not a §1.9.1 `real` all land here rather than deeper.
+ * an unsupported `schemaVersion`, an unknown field, a bound that is not a
+ * §1.9.1 `real`, and (r1-interfaces §1.1) an @2-only section or non-`"none"`
+ * `pool` under `@1`, a malformed path, or a handle/name violating its grammar
+ * all land here rather than deeper.
+ *
+ * `schemaVersion` `renown/registry@1` parses under exactly the m2 shape — @1
+ * is closed (§1.1 pin 1): the arktype schema for `@1` has no optional slot for
+ * the four new sections and pins `pool` to the `"none"` literal, so either
+ * kind of @2-only content is already an unknown-field/literal-mismatch shape
+ * error there. `renown/registry@2` additionally admits `entities`,
+ * `propositions`, `adapters`, `poolPolicies`, and the widened `pool`.
  *
  * Absent optional fields take their pinned defaults — `encoding` and `domain`
  * and `modifierKinds` become `null`, `integersOnly` and `required` become
- * `false`, `pool` becomes `"none"` — so a parsed layer is always in the full
- * declared shape and the merge never has to reason about absence twice.
+ * `false`, `pool` becomes `"none"`, entity `kind` becomes `null`, proposition
+ * `card` becomes `null`, and an absent new-kind section becomes `[]` — so a
+ * parsed layer is always in the full declared shape and the merge never has
+ * to reason about absence twice.
  */
 export function parseRegistryFile(text: string): RegistryOutcome {
   let json: unknown;
@@ -174,7 +283,26 @@ export function parseRegistryFile(text: string): RegistryOutcome {
     };
   }
 
-  const validated = registryFileSchema(json);
+  const schemaVersion =
+    typeof json === "object" && json !== null && !Array.isArray(json)
+      ? (json as Record<string, unknown>).schemaVersion
+      : undefined;
+
+  if (schemaVersion !== "renown/registry@1" && schemaVersion !== "renown/registry@2") {
+    return {
+      ok: false,
+      errors: [
+        issue(
+          "RX008",
+          "schemaVersion",
+          `\`${String(schemaVersion)}\` is not a supported registry schemaVersion`,
+        ),
+      ],
+    };
+  }
+
+  const validated =
+    schemaVersion === "renown/registry@1" ? registryFileSchemaV1(json) : registryFileSchemaV2(json);
   if (validated instanceof type.errors) {
     return {
       ok: false,
@@ -233,8 +361,75 @@ export function parseRegistryFile(text: string): RegistryOutcome {
     });
   }
 
+  const entities: EntityDeclaration[] = [];
+  const rawEntities = "entities" in validated ? validated.entities : undefined;
+  for (const [handle, declared] of Object.entries(rawEntities ?? {})) {
+    const path = `entities.${handle}`;
+    if (!ragNamePattern.test(handle)) {
+      errors.push(issue("RX008", path, `\`${handle}\` is not a Renown rag name`));
+      continue;
+    }
+    if (!isRelativePath(declared.card)) {
+      errors.push(issue("RX008", `${path}.card`, `\`${declared.card}\` is not a valid relative path`));
+      continue;
+    }
+    entities.push({ handle: handle as RagName, card: declared.card, kind: declared.kind ?? null });
+  }
+
+  const propositions: PropositionDeclaration[] = [];
+  const rawPropositions = "propositions" in validated ? validated.propositions : undefined;
+  for (const [handle, declared] of Object.entries(rawPropositions ?? {})) {
+    const path = `propositions.${handle}`;
+    if (!ragNamePattern.test(handle)) {
+      errors.push(issue("RX008", path, `\`${handle}\` is not a Renown rag name`));
+      continue;
+    }
+    if (declared.card !== undefined && !isRelativePath(declared.card)) {
+      errors.push(issue("RX008", `${path}.card`, `\`${declared.card}\` is not a valid relative path`));
+      continue;
+    }
+    propositions.push({ handle: handle as RagName, card: declared.card ?? null });
+  }
+
+  const adapters: AdapterDeclaration[] = [];
+  const rawAdapters = "adapters" in validated ? validated.adapters : undefined;
+  for (const [name, declared] of Object.entries(rawAdapters ?? {})) {
+    const path = `adapters.${name}`;
+    if (!registryNamePattern.test(name)) {
+      errors.push(issue("RX008", path, `\`${name}\` is not a valid adapter name`));
+      continue;
+    }
+    if (!isRelativePath(declared.manifest)) {
+      errors.push(
+        issue("RX008", `${path}.manifest`, `\`${declared.manifest}\` is not a valid relative path`),
+      );
+      continue;
+    }
+    adapters.push({ name, manifest: declared.manifest });
+  }
+
+  const poolPolicies: PoolPolicyDeclaration[] = [];
+  const rawPoolPolicies = "poolPolicies" in validated ? validated.poolPolicies : undefined;
+  for (const [name, declared] of Object.entries(rawPoolPolicies ?? {})) {
+    const path = `poolPolicies.${name}`;
+    if (!registryNamePattern.test(name)) {
+      errors.push(issue("RX008", path, `\`${name}\` is not a valid pool-policy name`));
+      continue;
+    }
+    if (declared.independence.length === 0) {
+      errors.push(issue("RX008", `${path}.independence`, "`independence` must be non-empty"));
+      continue;
+    }
+    poolPolicies.push({
+      name,
+      dimension: declared.dimension,
+      reduction: declared.reduction,
+      independence: declared.independence,
+    });
+  }
+
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, layer: { dimensions, tags } };
+  return { ok: true, layer: { dimensions, tags, entities, propositions, adapters, poolPolicies } };
 }
 
 // ─── §2.2 pin 2 — the conjunctive merge (renown-spec §4.6) ───────────────────
@@ -282,9 +477,10 @@ function mergeDimension(
   errors: RxIssue[],
 ): DimensionDeclaration {
   const path = `dimensions.${a.name}`;
-  // Compatible iff identical `scale`, `encoding`, `integersOnly` — a mismatch
-  // is a contradiction between layers, and §4.6 forbids resolving it by
-  // precedence, so the environment is invalid however the layers were ordered.
+  // Compatible iff identical `scale`, `encoding`, `integersOnly`, and
+  // (r1-interfaces §1.3) `pool` — a mismatch is a contradiction between
+  // layers, and §4.6 forbids resolving it by precedence, so the environment
+  // is invalid however the layers were ordered.
   if (a.scale !== b.scale) {
     errors.push(issue("RX006", path, `incompatible scales \`${a.scale}\` and \`${b.scale}\``));
   }
@@ -295,6 +491,9 @@ function mergeDimension(
   }
   if (a.integersOnly !== b.integersOnly) {
     errors.push(issue("RX006", path, "layers disagree on `integersOnly`"));
+  }
+  if (a.pool !== b.pool) {
+    errors.push(issue("RX006", path, `incompatible pools \`${a.pool}\` and \`${b.pool}\``));
   }
   return { ...a, domain: intersectDomains(a.domain, b.domain) };
 }
@@ -320,15 +519,79 @@ function mergeTag(a: TagDeclaration, b: TagDeclaration, errors: RxIssue[]): TagD
   return { ...a, required: a.required || b.required, modifierKinds };
 }
 
+/** r1-interfaces §1.3: compatible iff identical `card` and identical `kind`. */
+function mergeEntity(a: EntityDeclaration, b: EntityDeclaration, errors: RxIssue[]): EntityDeclaration {
+  const path = `entities.${a.handle}`;
+  if (a.card !== b.card) {
+    errors.push(issue("RX006", path, `incompatible cards \`${a.card}\` and \`${b.card}\``));
+  }
+  if (a.kind !== b.kind) {
+    errors.push(issue("RX006", path, `incompatible kinds \`${String(a.kind)}\` and \`${String(b.kind)}\``));
+  }
+  return a;
+}
+
+/** r1-interfaces §1.3: compatible iff identical `card` (`null` counts). */
+function mergeProposition(
+  a: PropositionDeclaration,
+  b: PropositionDeclaration,
+  errors: RxIssue[],
+): PropositionDeclaration {
+  const path = `propositions.${a.handle}`;
+  if (a.card !== b.card) {
+    errors.push(issue("RX006", path, `incompatible cards \`${String(a.card)}\` and \`${String(b.card)}\``));
+  }
+  return a;
+}
+
+/** r1-interfaces §1.3: compatible iff identical `manifest`. */
+function mergeAdapter(a: AdapterDeclaration, b: AdapterDeclaration, errors: RxIssue[]): AdapterDeclaration {
+  const path = `adapters.${a.name}`;
+  if (a.manifest !== b.manifest) {
+    errors.push(issue("RX006", path, `incompatible manifests \`${a.manifest}\` and \`${b.manifest}\``));
+  }
+  return a;
+}
+
+/** r1-interfaces §1.3: compatible iff identical `dimension`, `reduction`, `independence`. */
+function mergePoolPolicy(
+  a: PoolPolicyDeclaration,
+  b: PoolPolicyDeclaration,
+  errors: RxIssue[],
+): PoolPolicyDeclaration {
+  const path = `poolPolicies.${a.name}`;
+  if (a.dimension !== b.dimension) {
+    errors.push(issue("RX006", path, `the pool policy names two dimensions, \`${a.dimension}\` and \`${b.dimension}\``));
+  }
+  if (a.reduction !== b.reduction) {
+    errors.push(issue("RX006", path, `incompatible reductions \`${a.reduction}\` and \`${b.reduction}\``));
+  }
+  if (a.independence !== b.independence) {
+    errors.push(issue("RX006", path, "layers disagree on `independence`"));
+  }
+  return a;
+}
+
 /**
  * §2.2 pin 2. The effective declaration is at least as restrictive as each
  * layer — a meet, not an override — so the result is independent of layer order
  * and no layer can loosen another. Any incompatibility is RX006.
+ *
+ * r1-interfaces §1.3 extends the meet to `entities`, `propositions`,
+ * `adapters`, `poolPolicies`, then adds one cross-referential check that only
+ * makes sense once the whole environment is assembled: a pool policy naming
+ * an undeclared dimension, or whose `reduction` differs from that dimension's
+ * effective `pool`, is RX006 — never resolved by precedence, and never a
+ * default the missing dimension is allowed to silently take.
  */
 export function mergeRegistryLayers(layers: readonly RegistryLayer[]): EnvironmentOutcome {
   const errors: RxIssue[] = [];
   const dimensions = new Map<string, DimensionDeclaration>();
   const tags = new Map<RagName, TagDeclaration>();
+  const entities = new Map<RagName, EntityDeclaration>();
+  const propositions = new Map<RagName, PropositionDeclaration>();
+  const adapters = new Map<string, AdapterDeclaration>();
+  const poolPolicies = new Map<string, PoolPolicyDeclaration>();
 
   for (const layer of layers) {
     for (const declaration of layer.dimensions) {
@@ -345,6 +608,34 @@ export function mergeRegistryLayers(layers: readonly RegistryLayer[]): Environme
         existing === undefined ? declaration : mergeTag(existing, declaration, errors),
       );
     }
+    for (const declaration of layer.entities) {
+      const existing = entities.get(declaration.handle);
+      entities.set(
+        declaration.handle,
+        existing === undefined ? declaration : mergeEntity(existing, declaration, errors),
+      );
+    }
+    for (const declaration of layer.propositions) {
+      const existing = propositions.get(declaration.handle);
+      propositions.set(
+        declaration.handle,
+        existing === undefined ? declaration : mergeProposition(existing, declaration, errors),
+      );
+    }
+    for (const declaration of layer.adapters) {
+      const existing = adapters.get(declaration.name);
+      adapters.set(
+        declaration.name,
+        existing === undefined ? declaration : mergeAdapter(existing, declaration, errors),
+      );
+    }
+    for (const declaration of layer.poolPolicies) {
+      const existing = poolPolicies.get(declaration.name);
+      poolPolicies.set(
+        declaration.name,
+        existing === undefined ? declaration : mergePoolPolicy(existing, declaration, errors),
+      );
+    }
   }
 
   for (const declaration of dimensions.values()) {
@@ -355,8 +646,25 @@ export function mergeRegistryLayers(layers: readonly RegistryLayer[]): Environme
     }
   }
 
+  for (const policy of poolPolicies.values()) {
+    const path = `poolPolicies.${policy.name}`;
+    const dimension = dimensions.get(policy.dimension);
+    if (dimension === undefined) {
+      errors.push(issue("RX006", path, `\`${policy.dimension}\` is not a declared dimension`));
+    } else if (dimension.pool !== policy.reduction) {
+      errors.push(
+        issue(
+          "RX006",
+          path,
+          `reduction \`${policy.reduction}\` differs from dimension \`${policy.dimension}\`'s effective pool \`${dimension.pool}\``,
+        ),
+      );
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, environment: { dimensions, tags, digest: environmentDigest({ dimensions, tags }) } };
+  const environment = { dimensions, tags, entities, propositions, adapters, poolPolicies };
+  return { ok: true, environment: { ...environment, digest: environmentDigest(environment) } };
 }
 
 // ─── §2.2 pin 4 — the environment digest ─────────────────────────────────────
@@ -375,6 +683,11 @@ function byName(a: { readonly name: string }, b: { readonly name: string }): num
   return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
 }
 
+/** r1-interfaces §1.5: entities/propositions sort by `handle`, not `name`. */
+function byHandle(a: { readonly handle: string }, b: { readonly handle: string }): number {
+  return a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0;
+}
+
 /**
  * §2.2 pin 4: `sha256` (lowercase hex) of the canonical JSON of the *effective*
  * shape, with map entries sorted by name and every field in its declared shape.
@@ -382,13 +695,37 @@ function byName(a: { readonly name: string }, b: { readonly name: string }): num
  * Sorting is what makes the digest a function of the environment rather than of
  * the order its layers happened to be read in, which is in turn what lets the
  * indexer treat a digest change as "the declarations really moved" (§2.3).
+ *
+ * r1-interfaces §1.5: `dimensions` (with its `pool` field) and `tags` serialize
+ * exactly as in m2 — unchanged, so a pool-less, new-kind-less environment
+ * digests byte-identically to the m2 implementation. The four new sections
+ * append to the digest input, in key order, **only when non-empty**; an empty
+ * section contributes zero bytes rather than serializing as `[]`. (`canonicalJson`
+ * alphabetizes object keys regardless of insertion order, so the "key order" and
+ * "declared field order" pins are automatically satisfied by construction.)
  */
 export function environmentDigest(environment: Omit<RegistryEnvironment, "digest">): string {
-  const shape = {
+  const shape: Record<string, unknown> = {
     schemaVersion: "renown/registry-effective@1",
     dimensions: [...environment.dimensions.values()].sort(byName),
     tags: [...environment.tags.values()].sort(byName),
   };
+  // Optional chaining: an m2-shaped caller passing only `{ dimensions, tags }`
+  // (the widened `RegistryEnvironment` type requires the rest, but nothing
+  // stops a caller compiled against the pre-widening type) means "no R1
+  // content", which digests identically to "R1 content, all empty".
+  if (environment.entities?.size) {
+    shape.entities = [...environment.entities.values()].sort(byHandle);
+  }
+  if (environment.propositions?.size) {
+    shape.propositions = [...environment.propositions.values()].sort(byHandle);
+  }
+  if (environment.adapters?.size) {
+    shape.adapters = [...environment.adapters.values()].sort(byName);
+  }
+  if (environment.poolPolicies?.size) {
+    shape.poolPolicies = [...environment.poolPolicies.values()].sort(byName);
+  }
   return createHash("sha256").update(canonicalJson(shape), "utf8").digest("hex");
 }
 
@@ -396,19 +733,39 @@ export function environmentDigest(environment: Omit<RegistryEnvironment, "digest
  * §2.2 pin 4: a real digest of the empty shape, never a sentinel — so a corpus
  * with no registry at all and a corpus whose registries merged to nothing are
  * the same environment, and compare equal by digest.
+ *
+ * r1-interfaces §1.2/§1.5: gains the four empty maps; its `digest` stays
+ * byte-identical to the m2 value because the four new sections contribute
+ * zero bytes when empty.
  */
-export const EMPTY_ENVIRONMENT: RegistryEnvironment = {
-  dimensions: new Map<string, DimensionDeclaration>(),
-  tags: new Map<RagName, TagDeclaration>(),
-  digest: environmentDigest({
-    dimensions: new Map<string, DimensionDeclaration>(),
-    tags: new Map<RagName, TagDeclaration>(),
-  }),
-};
+export const EMPTY_ENVIRONMENT: RegistryEnvironment = (() => {
+  const dimensions = new Map<string, DimensionDeclaration>();
+  const tags = new Map<RagName, TagDeclaration>();
+  const entities = new Map<RagName, EntityDeclaration>();
+  const propositions = new Map<RagName, PropositionDeclaration>();
+  const adapters = new Map<string, AdapterDeclaration>();
+  const poolPolicies = new Map<string, PoolPolicyDeclaration>();
+  return {
+    dimensions,
+    tags,
+    entities,
+    propositions,
+    adapters,
+    poolPolicies,
+    digest: environmentDigest({ dimensions, tags, entities, propositions, adapters, poolPolicies }),
+  };
+})();
 
 // ─── §2.2 pin 1 — the two layers ─────────────────────────────────────────────
 
-const EMPTY_LAYER: RegistryLayer = { dimensions: [], tags: [] };
+const EMPTY_LAYER: RegistryLayer = {
+  dimensions: [],
+  tags: [],
+  entities: [],
+  propositions: [],
+  adapters: [],
+  poolPolicies: [],
+};
 
 /** A missing file is an empty layer (pin 1); anything else read-side is RX008. */
 function readLayer(path: string, errors: RxIssue[]): RegistryLayer {
