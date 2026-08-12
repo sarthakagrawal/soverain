@@ -34,17 +34,26 @@ M0 bootstrap
       closed Rule DSL (+glob-v1/prefix), FormExpr, five brands, evaluate/compile/explain.
       ir: Definition protocol, canonical encoding + digest, golden vectors.
       Demo: `bun renown check` / `strip | diff` on fixture #1.
-- [ ] **M2 — renown-index** (SQLite, posting lists + interval index, incremental reindex,
-      query CLI). Demo: index the repo corpus; `--written/--scope/--inspect` queries.
-      → opens **D1**.
-- [ ] **M3 — harkness-core + harkness-run**: scope algebra, ground(), GroundedScope,
+- [x] **M2 — renown-index** (SQLite, posting lists + interval index, incremental reindex,
+      query CLI) (Wave B, closed 2026-08-12). Demo: index the repo corpus; `--written/--scope/--inspect` queries.
+      → opened **D1** (2026-08-12).
+- [x] **M3 — harkness-core + harkness-run** (Wave B, closed 2026-08-12): scope algebra, ground(), GroundedScope,
       fail-closed, exact ADR error string, audit triple-binding; LocalBroker, spawnScoped,
       superviseAgent; Landlock-representable planner rules ported from v1. Conformance:
       grounding contract + 10 composition invariants. Demo: `hark ground` decision + digest;
       fail-closed suite.
-- [ ] **M4 — writ-core**: library via system git, track rules, desks + deterministic
+- [x] **M4 — writ-core** (Wave B, closed 2026-08-12): library via system git, track rules, desks + deterministic
       snapshot + codegen module, cross-repo desk commit. Demo: two scratch repos, one desk
       commit lands in both.
+- [ ] **R1–R4 — Renown deep-build program** (inserted 2026-08-12, user-approved plan:
+      `~/.claude/plans/implement-users-atlantic-01-dev-soverain-lexical-token.md`; source:
+      `renown/renown-implementation-plan.md`; contracts `specs/contracts/rN-interfaces.md`,
+      ADRs 0007–0010; architecture.md §2.4+). Delta on M1/M2: code profiles, dataset
+      export, verb router + ast/adopt/compile, fuzz/property hardening (R1); algebra ∥
+      versioned identity ∥ calibration ∥ embeddings (R2); LSP + VS Code extension + MCP
+      serve-before-accept (R3); integrated demo corpus + identity audit (R4). Runs between
+      Wave B and Wave C; Wave C entry unchanged otherwise. Model policy for this program:
+      Sonnet-5 executors, Fable-max design/acceptance (DECISIONS 2026-08-12).
 - [ ] **M5 — memore-core**: spectacles {never, guarantee(IR-ref), guidance, modify},
       clause-structured composition, command shims. Demo: precedence laws; shimmed command.
 - [ ] **M6 — sprint-core**: sprint {spine, tissue, next}; frozen run manifest; run-log DB;
@@ -79,8 +88,10 @@ M0 bootstrap
 ## Dogfood ratchet
 
 - [x] **D0** (M0, entered 2026-07-27): decisions via DECISIONS/find-tradeoffs; harness worktree audit. Enter at M0 gate.
-- [ ] **D1** (after M2): dev docs renown-annotated + indexed; TaskRequests carry
-      `renown query` context; pre-commit `renown check` on annotated files.
+- [x] **D1** (after M2, entered 2026-08-12, `dogfood/gates/d1.json`): repo corpus indexed
+      (118 docs); renown-program TaskRequests carry `renown query` context (manual
+      injection; helper + pre-commit `renown check` hook deferred as dispatched
+      enhancements).
 - [ ] **D2** (after M7 + 1wk clean HARK_SHADOW): dispatch spawns executors via `hark run`
       with per-task scopes; audit attached to TaskReports.
 - [ ] **D3** (after M8): frozen specs hash-locked (Written); spec edits need unlock + ADR.
@@ -125,6 +136,15 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-12: Wave B closed (M2/M3/M4 ✓): the two died-post-commit recoveries had
+  been merged earlier; the remaining spawn §2.4 drift was fixed by the renown program's
+  first dispatch (task e93fbe43, Sonnet-5, 13/13 attempt 2, merge d7884c4 — includes a
+  sanctioned read-only `LocalBroker.sink` getter required by the immutable suite);
+  root tsconfig now references all 8 packages, `tsc -b --force` clean; 732/0 tests;
+  m1–m4 demos green from a clean clone (m0 is green in-repo; its demo checks the
+  local harness install, absent from a virgin clone by design). D1 entered. Renown
+  deep-build program R1–R4 inserted between Wave B and Wave C (user-approved
+  2026-08-12; DECISIONS entry; ADR-0007 + r1-interfaces pre-committed).
 - 2026-07-27: Plan created at M0 start.
 - 2026-07-27: M1 complete: 421 tests green, tsc -b clean, fixture #1 round-trip
   byte-identical, Fable merge-gate FAIL(2 blockers)->remediated->green. Three more
