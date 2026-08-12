@@ -7,55 +7,81 @@ The 5 primitives can be called as libraries into individual pieces of software, 
 ## Motivation
 As of July 2, 2026, the rate of progress of frontier AI models has rapidly eclipsed the world's expectations of what machines can do. Soverain takes as given that the potential capability of machines is unbounded and trivially exceeds the capacity of the present day global economy. While many ask: "what can machines do?", we ask a better question: "what should machines do?" In the words of arguably the greatest writer of the 20th century — with great power comes great responsibility.
 
-These primitives are a first-pass attempt to democratize the institutionalize knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), communication & collaboration (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
+These primitives are a first-pass attempt to democratize the institutional knowledge of 80th percentile software product teams: isolation & containment (harkness), provenance & history (writ), context & annotation (renown), agent memory and standard operating procedures (memore), automation & refactoring (sprint).
 
 ## Install
-Soverain is built for Linux in Rust and TypeScript. All user interaction is through TypeScript files. Install Soverain through the package manager of your choice. All work with Soverain is done in TypeScript. Low level utilities are built in Rust.
+Soverain is built for Linux in Rust and TypeScript. All configuration is TypeScript — types are the interface — and each primitive also ships a small CLI for daily driving. Install Soverain through the package manager of your choice. Low level utilities are built in Rust.
 
 On Linux only, to install Soverain and run the 5 primitives on your system as 24/7 background daemons:
 ```bash 
-npm install soverain
-sudo soverain
+npm install -g soverain
+sudo soverain                 # run all five primitives
+sudo soverain harkness writ   # or name a subset
 ```
 
 On Mac, Windows, and Linux, to install Soverain and set up a folder where you can customize your personal setup:
 ```bash 
-npm install soverain
+npm install -g soverain
 soverain init <target-directory>
 ```
 
-By default, Soverain init will name your personal settings folder "sva" and create it with standard defaults at your root folder "~/sva". "soverain init" and "sudo soverain" both install the soverain system at ~/.soverain.
+Soverain init creates your personal settings folder — named "sva" by default, with standard defaults inside — at the target directory you give it, or at your home folder ("~/sva") when you give none. "soverain init" and "sudo soverain" both install the soverain system at ~/.soverain.
 
-**Note:** Linux users seeking to run the harkness daemon, you can only control file visibility and access to users (AI models, automated services, or human users) when their access excludes both the .soverain install folder and the "sva" folder. Otherwise, the user can modify the access controls established in sva or the background system in .soverain.
+**Note:** For Linux users running the harkness daemon: file visibility and access can only be controlled for a user (an AI model, automated service, or human user) whose access excludes both the `.soverain` install folder and the `sva` folder. Otherwise, that user can modify the access controls established in sva or the background system in .soverain.
 
 ## Quickstart
 Soverain defines knowledge as a process. All soverain types inherit the canonical process type:
 ```typescript
-import {type} from "arktype"
-const process = type({
-	p-goal = [spectacle] // spectacle is syntactic sugar for "sva-spectacle" and defaults to soverain defined default "spectacle" in absence of a user defined "sva-spectacle"
-	p-substrate =  [Desk] // analogous syntatic sugar
-	p-criteria = [Rag] // analogous syntatic sugar
-	p-method = [Sprint]  // analogous syntatic sugar
-	p-scope = [Scope] // analogous syntatic sugar
+import { type } from "arktype"
+
+// each field names a canonical type, and each name is syntactic sugar:
+// "spectacle" resolves to your "sva-spectacle" if you have defined one, and
+// to the soverain default "spectacle" if you have not — likewise for all five
+export const process = type({
+	"p-goal": "spectacle",
+	"p-substrate": "desk",
+	"p-criteria": "rag",
+	"p-method": "sprint",
+	"p-scope": "scope",
 })
 ```
+
+The five primitives are the five coordinates of a process, and every soverain value already is one. Read as a constraint — the default — a value fixes the coordinates it names and stays maximally permissive on the rest: a desk is a process that fixes only `p-substrate`, a harkness scope one that fixes only `p-scope`. Composition is intersection, coordinate by coordinate, which is why any two soverain values `.and()` together without an adapter:
 
 ```typescript
 import { process } from "soverain"
 import { RedTests } from "writ/desks"
-import { Builder, evaluatedConfidence, scraper, tdd } from "sva"
+import { Builder, evaluatedConfidence, redGreen, tdd } from "sva"
 
 // Each entry is a restriction of its corresponding canonical type:
-// spectacle, Desk, Rag, Sprint, and Scope, respectively.
+// spectacle, desk, rag, sprint, and scope, respectively.
 export const svaProcess = process.and({
-	"p-goal": [tdd],
-	"p-substrate": [RedTests],
-	"p-criteria": [evaluatedConfidence],
-	"p-method": [scraper],
-	"p-scope": [Builder],
+	"p-goal": tdd,
+	"p-substrate": RedTests,
+	"p-criteria": evaluatedConfidence,
+	"p-method": redGreen,
+	"p-scope": Builder,
 })
 ```
+
+The runnable reading is a projection, and you ask for it by name. `enact()` fills every coordinate the value did not name with the value's own derived defaults — the narrowest sensible reading of it alone — rather than leaving them open:
+
+```typescript
+import { enact } from "soverain"
+import { confidenceLevel } from "renown/tags"
+
+// as a constraint, the ^confidence-level rag touches only p-criteria.
+// enacted, it is a complete process:
+const rateConfidence = enact(confidenceLevel)
+// p-criteria   the rag itself
+// p-scope      may read the sequences it evaluates, and write exactly its own
+//              tag and meta-tags on them — never the sequence text
+// p-substrate  the desk of sequences carrying the rag
+// p-goal       tissue: the rag's defining sequence; spine: its pinned evaluator
+// p-method     the chain the rag carries, if any
+```
+
+Constraints compose and enactments run. `.and()` never surprises you, because unnamed coordinates stay open; `enact()` never surprises you, because derived defaults only ever narrow.
 
 ## Harkness
 Harkness extends the TypeScript validator "ArkType" to transform resource and
@@ -163,21 +189,34 @@ const SecretAccess = scope({
 const SandboxedBuilder = Builder.exclude(SecretAccess)
 
 // Grounding supplies the resource universe; it does not grant new operations.
-const SvaBuilder = ground(SandboxedBuilder, workspace("~/sva"))
+const EngineBuilder = ground(SandboxedBuilder, workspace("~/dev/new_search_engine"))
 ```
 
+Every dimension a definition does not name is maximally permissive — in
+Harkness, and in every Soverain type that composes with it. An operation-only
+scope covers all resources; a resource-only type, like a writ desk, covers all
+operations. That is what makes the set operations idiomatic: a scope that may
+write files, intersected with a desk of your creative writing, is a process
+that may write files in the creative-writing directory — and nothing else.
+Constrain what you mean to constrain; `.and()` supplies the other half.
+Permissiveness is a property of templates, never of authority: nothing is
+enforceable until `ground()` binds a definition to a workspace, and a grounded
+scope decides nothing beyond it.
+
 Harkness is built to be safe-by-default. `matches()` inspects the denotation of
-an inert policy template; only a `GroundedScope` exposes the authoritative
+an inert policy template; only a grounded scope exposes the authoritative
 `allows()` decision. Failed or unknown grounding and policy decisions are
-denied:
+denied. And the policy root is never groundable: `ground()` refuses any
+workspace that overlaps `~/.soverain` or your sva folder, so no grounded scope
+can reach the rules that define it:
 ```typescript
 const readIndex = {
 	operation: "fs.read",
 	resource: { kind: "file", relativePath: "src/index.ts" },
 } as const
 
-Builder.matches(readIndex)    // true — the policy branch matches, but grants nothing
-SvaBuilder.allows(readIndex)  // true — authoritative inside the grounded ~/sva
+Builder.matches(readIndex)      // true — the policy branch matches, but grants nothing
+EngineBuilder.allows(readIndex)  // true — authoritative inside the grounded workspace
 ```
 
 ## Writ
@@ -190,21 +229,21 @@ Track your first few writings:
 ```bash
 writ "my_personal_essay.txt" # track a single personal essay
 writ "~/poetry" # track an old folder named "poetry" at the home directory as a 'desk'
-writ "~/dev/new_search_engine" # track the entire folder named "new-search-engine" under your software projects as a 'desk', and track the folder "dev" as a desk containing "new-search-engine".
-# no other sibling folders adjacent to "new-search-engine" contained in dev will be tracked
+writ "~/dev/new_search_engine" # track the entire folder named "new_search_engine" under your software projects as a 'desk', and track the folder "dev" as a desk containing "new_search_engine".
+# no other sibling folders adjacent to "new_search_engine" contained in dev will be tracked
 ```
-Under the hood, writ maintains a single "library", which is in practice a single git monorepo for your entire computer. By default, this monorepo can never be pushed to a remote server, such as GitHub. Instead, every writing tracked through writ can be seen through different "desks". A "desk" is a tag on all files in writ, filtered based on user-defined conditions. 
+Under the hood, writ maintains a single "library", which is in practice a single git monorepo for your entire computer. The library keeps its own `.git` inside `~/.soverain`, entirely separate from any repository you already manage. By default, this monorepo can never be pushed to a remote server, such as GitHub. Instead, every writing tracked through writ can be seen through different "desks". A "desk" is a tag on all files in writ, filtered based on user-defined conditions. 
 
 You can use these tags to create views. By default, your library (monorepo) comes with the following desks (tags) that could be useful:
 ```bash
 writ desk -today # show all writings modified today
-# ~/creative_writing/essays/my-personal-essay.txt
+# ~/creative_writing/essays/my_personal_essay.txt
 # ~/dev/new_search_engine/README.md
 # ~/dev/new_search_engine/dist/index.html
 # ~/dev/new_search_engine/src/index.ts
 # ~/dev/new_search_engine/package.json
 # ~/dev/new_search_engine/tsconfig.json
-writ desk -0102003 # show all writings from January 02, 2003
+writ desk -01022003 # show all writings from January 02, 2003
 #
 writ desk poetry # show all writings in the desk poetry
 # ~/poetry/how_much_wood_really.scriv
@@ -217,7 +256,7 @@ writ desk dev # show all writings in dev
 # ~/dev/new_search_engine/tsconfig.json
 # NOTE: dev may have other directories beyond new_search_engine, but they are not tracked.
 ```
-You can pass in commands that must be compiled as flags, like a specific date into a unix timestamp that can be run in the machine, or a natural language date that must be calculated against your local timezone. You can also pass in the name of any desk as a variable. Folder names automatically become desks.
+Flags are compiled before they run: a specific date compiles into a unix timestamp, and a natural-language date is calculated against your local timezone. You can also pass in the name of any desk as a variable. Folder names automatically become desks.
 
 You can also define your own desks as TypeScript types through the writ package:
 ```TypeScript 
@@ -247,7 +286,7 @@ const Accountable = desk({
 	},
 })
 
-// require git commits in a desk that make a feature addition or bug fix as describe above to always include a documentation change
+// require git commits in a desk that make a feature addition or bug fix as described above to always include a documentation change
 const Documented = Accountable.narrow((commit) =>
 	commit.change === "docs" || commit.touches("docs/** | **/*.md")
 )
@@ -263,14 +302,17 @@ import { ground, scope, workspace } from "harkness"
 // becomes an importable, typechecked identifier, regenerated as desks change
 import { poetry, RedTests } from "writ/desks"
 
-// A Desk snapshot is an ArkType resource definition with frozen membership.
-// ground() binds that definition to the authenticated workspace.
-const PoetrySnapshot = poetry.snapshot()
+// A desk constrains resources but, by default, not operations. An
+// operation-only scope constrains operations but, by default, not resources.
+// Their intersection supplies both halves of the policy. Neither grants any
+// authority until ground() authenticates the workspace and snapshots any
+// dynamic desk membership for the lifetime of the grounded scope.
 const Poet = ground(
-	scope({
-		operation: "'fs.read'",
-		resource: PoetrySnapshot,
-	}),
+	poetry.and(
+		scope({
+			operation: "'fs.read'",
+		}),
+	),
 	workspace("~/poetry"),
 )
 
@@ -279,27 +321,32 @@ Poet.allows({
 	resource: { kind: "file", relativePath: "is_the_bird_still_singing.docx" },
 }) // true
 
-// RedTests selects the resources; the surrounding Scope supplies operations.
-const RedTestsSnapshot = RedTests.snapshot()
+// RedTests selects the resources; the scope supplies the operations.
 const Fixer = ground(
-	scope({
-		operation: "'fs.read' | 'fs.write'",
-		resource: RedTestsSnapshot,
-	}),
+	RedTests.and(
+		scope({
+			operation: "'fs.read' | 'fs.write'",
+		}),
+	),
 	workspace("~/dev/new_search_engine"),
 )
 ```
 
-Because writ runs git under the hood, you can use standard git commands in any folder you run Writ on.
+Writ runs git under the hood, but never *your* git. The library is writ's own repository with its own history — no `.git` appears in your folders, and no branch, hook, index, or config of a repository you already manage is ever touched. If a tracked folder is already a git repository, git keeps behaving exactly as if writ did not exist; writ simply observes the same files into the library:
 ```bash
 cd ~/dev/new_search_engine
-git status
-# On branch main
-# nothing to commit, working tree clean
+git status   # your repo, your branches, your remotes — writ leaves them alone
+git push     # fine — this pushes your repo; the library itself still never pushes
+```
 
-# set upstream remote to be at GitHub
-git remote add origin git@github.com:you/new_search_engine.git
-# push local git repo to GitHub
+When a desk deserves a repository of its own, promote it. `writ init` asks first, then creates a fresh git repo at the desk's root and seeds it with the desk's history replayed from the library — provenance from the day tracking began, not the day the repo was born:
+```bash
+writ init poetry
+# Turn desk "poetry" (2 writings, tracked since May) into a git repository at ~/poetry? [y/N] y
+# Initialized ~/poetry/.git — history replayed from the library
+
+cd ~/poetry
+git remote add origin git@github.com:you/poetry.git
 git push -u origin main
 ``` 
 
@@ -315,6 +362,28 @@ writ config track --never "~/journal/do_not_open/**"
 writ config track --always --desk '!danger_secrets' "**/.env* | **/secrets/** | **/*.pem"
 ```
 
+### The audit loop
+Every decision a grounded scope makes is recorded in the library. When the harkness daemon answers `allows()` — yes or no — writ appends the decision to the record of the writing it concerned (the prospective writing, for creations): which grounded scope asked, the proposed action, the deciding branch, and the pin of the policy that decided. Decisions that concern no writing, like `process.spawn`, are recorded against the workspace itself. The library is a history of what happened *and* what was refused.
+
+Decisions are metadata on writings, exactly like `commit` and `lastOpened`, so desks select on them:
+
+```typescript
+import { desk } from "writ"
+import { EngineBuilder } from "sva"
+
+// everything EngineBuilder has ever touched — provenance read off the record
+const BuilderTouched = desk({
+	decisions: { by: EngineBuilder, operation: "'fs.write' | 'fs.create'", allowed: "true" },
+})
+
+// everything it was refused — the shape of the cage, kept in plain sight
+const BuilderDenied = desk({
+	decisions: { by: EngineBuilder, allowed: "false" },
+})
+```
+
+One law carries much of the system: `desk(scraper)` — everything a sprint has ever touched — is a decision filter, and the `^author` provenance meta-tags that memore appends are read from the same record. Authority is exercised through the broker, and the broker writes home.
+
 
 ## Renown 
 Renown is a soft superset of natural language. It extends natural language text files, such as Markdown and comments in high level computer code, with two constructs: sequences and rags. A sequence is any span of text wrapped in `{<` and `>}`, and any `^word` inside the span is a rag on it. Rags are also sequences.
@@ -322,12 +391,12 @@ Renown is a soft superset of natural language. It extends natural language text 
 Rags are a portmanteau of 'row' and 'tag'. In data science, 'rows' are slices of datasets that refer to an aspect of the overall data. 'tags' are metadata that refer to an aspect of the data they modify. rows and tags are related tools to understand data, but are not identical — rows are mutually exclusive with one another, while tags are non-exclusive. Philosophically, rags are *neither* rows *nor* tags. Computationally, the renown compiler will collapse a rag to function as either a row or a tag depending on what you require.
 > *Ask, and you shall receive:* A rag can be evaluated as a row — you can search an entire set of renown files by a rag named "confidence-level", and find all information in the set that relates to "confidence-level". A rag can also be evaluated as a tag — you can consider an entire set of data points and pull the "confidence-level" for each such point.
 
-> *Seek, and you shall find:* rags are *not* Retrieval-Augmented Generation (RAG), which are common systems used alongside Large Language Models (LLM's) to improve consistency and accuracy of queries to established questions. Renown does not require LLM's or machine learning (ML) at all in order to function. But, the similarity between rags and RAG does not represent a conceptual collision in the Soverain worldview. They compose very well —> rags are a natural entrypoint to base RAG systems on.
+> *Seek, and you shall find:* rags are *not* Retrieval-Augmented Generation (RAG), which are common systems used alongside Large Language Models (LLMs) to improve consistency and accuracy of queries to established questions. Renown does not require LLMs or machine learning (ML) at all in order to function. But, the similarity between rags and RAG does not represent a conceptual collision in the Soverain worldview. They compose very well — rags are a natural entrypoint to base RAG systems on.
 >> Philosophically, RAG can be thought of as an extension of rags to a subset of LLM systems. The common issue using RAG is building the retrieval dataset — how should a dataset be categorized and analyzed such that RAG systems can deterministically guarantee the highest levels of accuracy and helpfulness? rags can function as an underlying primitive that obviates that question. Because rags don't require RAG to be useful, it is in the interest of users to maintain them and use them. Initial experimentation by the dev team suggests rags are far more scalable and useful when used by LLM agents, since rags can encode context that is handled intuitively by the human brain but is difficult to communicate through linear text.
 
-> *Knock, and the door will be opened.* The non-rigorous but beautiful intuition is that rags enable countable degrees of contextualization of sequences, which are in turn arbitrary sets of natural language. The semantic content of a sequence can be expressed as a summation over the every subsequence of a sequence and every contained power series of rags, recursively. The base case is natural language documents with a single footnote — for computational ease we have confined the size of a footnote to be a single concept expressed by a finite set of hyphenated words, optionally modified by a real scalar quantity.
+> *Knock, and the door will be opened.* The non-rigorous but beautiful intuition is that rags enable countable degrees of contextualization of sequences, which are in turn arbitrary sets of natural language. The semantic content of a sequence can be expressed as a summation over every subsequence of a sequence and every contained power series of rags, recursively. The base case is natural language documents with a single footnote — for computational ease we have confined the size of a footnote to be a single concept expressed by a finite set of hyphenated words, optionally modified by a value in standard mathematical notation — a scalar, an interval, or a finite set.
 
-> Personal update: to every physicist I have ever mocked, forgive me. I knew not what you were doing. The next time someone at the narrows insults you for "cancelling the infitesimals" I will find someone to hold my beer. The world owes you that much.
+> Personal update: to every physicist I have ever mocked, forgive me. I knew not what you were doing. The next time someone at the narrows insults you for "cancelling the infinitesimals" I will find someone to hold my beer. The world owes you that much.
 
 Every sequence has the same three-element representation: a pointer to its
 nearest proper parent, its literal value, and pointers to the rags written on
@@ -356,9 +425,9 @@ branded identifiers, ArkType validators, modifier representation, graph
 invariants, and virtual corpus/document roots are defined in
 [`renown-types.md`](renown-types.md).
 
-Files can be flagged as renown files by appending `.rn` to the extension, e.g. "scraping_script.py.rn" or "numericalTypes.ts.rn" by convention and compile to the initial base extension (e.g. scraping_script.py.rn —> scraping_script.py). Files written with plain .rn extensions compile to vanilla markdown. Compilation is one-way —> you lose sequence definitions and all rags.
+Files can be flagged as renown files by appending `.rn` to the extension, e.g. "scraping_script.py.rn" or "numericalTypes.ts.rn" by convention, and compile to the initial base extension (e.g. scraping_script.py.rn → scraping_script.py). Files written with plain .rn extensions compile to vanilla markdown. Compilation is one-way — you lose sequence definitions and all rags.
 
-The guarantee has two halves, and both are load-bearing. All files readable as .txt files that contain no unescaped `{<` or `>}` outside code blocks — in practice, ~all of it — are already valid Renown documents and compile down to what consumers are used to. And no document is ever silently corrupted: Renown compiles faithfully or fails loudly with a location. There is no third outcome.
+The guarantee has two halves, and both are load-bearing. All files readable as .txt files that contain no unescaped `{<` or `>}` outside code blocks — in practice, nearly all of them — are already valid Renown documents and compile down to what consumers are used to. And no document is ever silently corrupted: Renown compiles faithfully or fails loudly with a location. There is no third outcome.
 
 ### Quickstart
 
@@ -390,7 +459,7 @@ Sequences nest, and tags flow upward — a tag on an inner span also tags every 
 {<I sold a salmon ^poetic-rhythm>}.
 ## Thursday
 {<They have won ^punchline {<I have retreated from fishing {<forever ^deadpan>}>}.
-{<I shall retire to a writing life now ^posh,comedy>}.>}
+{<I shall retire to a writing life now ^posh ^comedy>}.>}
 ```
 
 A sequence can span the whole file — delimiters live above Markdown's block structure, so headings and paragraphs are fair game:
@@ -461,8 +530,8 @@ const confidence = tag({ value: "0 <= number <= 1" })
 ```
 
 ```renown
-{<the lexer is single-pass ^confidence[0.95]>}   compiles
-{<the lexer is single-pass ^confidence[1.5]>}    RN006 domain-violation
+{<the lexer is single-pass ^confidence0.95>}   compiles
+{<the lexer is single-pass ^confidence1.5>}    RN006 domain-violation
 ```
 
 Declarations are monotone: adding one fails exactly the documents that violate it, and deleting one never breaks a compiling corpus. Migrate a vocabulary the way you migrate a codebase — loosely first, strictly where it earns it.
@@ -474,7 +543,7 @@ Declarations are monotone: adding one fails exactly the documents that violate i
 ```typescript
 import { ground, workspace } from "harkness"
 import { tag } from "renown"
-import { Builder, Deployer, Reviewer } from "sva"
+import { Builder } from "sva"
 
 // the scope becomes the renown tag ^builder
 export const builder = tag(Builder)
@@ -490,30 +559,51 @@ A scope tag nested under an authorship tag records the role under which the work
 renown query --inspect '^author(builder)' ~/notes   # every span builder wrote
 ```
 
-A scope tag modifying an operation tag is access control. `read`, `write`, and `exec` ship with Renown, and the shorthands are nothing but type composition — each one is exactly the operations beneath it:
+A scope tag modifying an operation tag is access control. `read`, `write`, and `exec` ship with Renown, and the shorthands are nothing but type composition — each one is exactly the union of the operations it names:
 
 ```typescript
 import { tag, read, write, exec } from "renown"
 
-// these ship as built-ins; shown because they are two lines each, not magic
-export const rw = tag(read.and(write))   // read + write, no exec
-export const rx = tag(read.and(exec))    // read + exec, no write
+// these ship as built-ins; shown because they are two lines each, not magic.
+// union, not intersection: adding an operation widens a grant, and .or() is
+// how authority widens — nothing here names exec, so exec stays out
+export const rw = tag(read.or(write))    // read + write, no exec
+export const rx = tag(read.or(exec))     // read + exec, no write
+```
+
+Roles for a workspace are idiomatically operations-only — the resource
+dimension stays maximally permissive, so the documents themselves, through
+their permission tags, do the narrowing:
+
+```typescript
+import { scope } from "harkness"
+import { tag } from "renown"
+
+export const Editor = scope({ operation: "'fs.read' | 'fs.write'" })
+export const Deployer = scope({ operation: "'fs.read' | 'fs.write' | 'process.spawn'" })
+export const Reviewer = scope({ operation: "'fs.read'" })
+
+export const editor = tag(Editor)
+export const deployer = tag(Deployer)
 ```
 
 ```renown
-{<^rw(builder) ^rx(deployer)
+{<^rw(editor) ^rx(deployer)
 # Deploy checklist
-Builder may revise this checklist; deployer may only read and run it.
+The editor may revise this checklist; the deployer may only read and run it.
 >}
 ```
 
+To run a document is to run its code blocks: `exec` on a writing grants exactly the fenced commands it contains, nothing more.
+
 With the Harkness daemon running, permission tags compose by intersection with
-the grounded scope assigned to an agent — both must allow, so the system stays
-safe-by-default:
+the grounded scope assigned to an agent — both must allow, and a
+permission-tagged document is closed to every role its tags do not name, so
+the system stays safe-by-default:
 
 ```typescript
 const Notes = workspace("~/notes")
-const BuilderInNotes = ground(Builder, Notes)
+const EditorInNotes = ground(Editor, Notes)
 const DeployerInNotes = ground(Deployer, Notes)
 const ReviewerInNotes = ground(Reviewer, Notes)
 
@@ -522,9 +612,9 @@ const writeDeploy = {
 	resource: { kind: "file", relativePath: "deploy.rn" },
 } as const
 
-BuilderInNotes.allows(writeDeploy)   // true — ^rw(builder) includes write
-DeployerInNotes.allows(writeDeploy)  // false — ^rx(deployer) excludes write
-ReviewerInNotes.allows(writeDeploy)  // false — no grant names reviewer
+EditorInNotes.allows(writeDeploy)    // true — Editor may write in Notes, and ^rw(editor) agrees
+DeployerInNotes.allows(writeDeploy)  // false — Deployer could write, but ^rx(deployer) grants read + run only
+ReviewerInNotes.allows(writeDeploy)  // false — the tags name no reviewer; both halves must allow
 ```
 
 The access-control list is a sentence in the document it protects.
@@ -549,44 +639,30 @@ And because a desk is also an ArkType type, it works as a tag too — `tag(poetr
 And the hat trick? A permission tag written in a document defines a desk, and the desk narrows the scope of the human or AI agent allowed to work on it.
 
 ```typescript
-import { ground, scope, workspace } from "harkness"
+import { ground, workspace } from "harkness"
 import { desk } from "writ"
-import { tag, rw } from "renown"
-
-const Editor = scope({
-	operation: "'fs.write'",
-	resource: {
-		kind: "'file'",
-		relativePath: /\.rn$/,
-	},
-})
-export const editor = tag(Editor)
+// the read+write Editor and its tag, from the deploy checklist above
+import { Editor, editor } from "sva"
 
 // the queue of documents whose own text grants editor read+write
 const EditorQueue = desk({
 	writings: "**/*.rn",
 	renown: "^rw(editor)",
 })
-const EditorQueueSnapshot = EditorQueue.snapshot()
 
-// The Desk is an ArkType resource definition. Intersect it with the editor's
-// request type, then ground the result before it becomes authority.
+// The desk supplies the resources and the scope supplies the operations.
+// ground() snapshots the queue while turning their intersection into authority.
 const ScopedEditor = ground(
-	Editor.and(
-		scope({
-			operation: "'fs.write'",
-			resource: EditorQueueSnapshot,
-		}),
-	),
+	EditorQueue.and(Editor),
 	workspace("~/notes"),
 )
 ```
 
-Drop `^rw(editor)` into a draft and Writ publishes a new queue snapshot;
-Harkness grounds that revision before the draft enters the editor's operative
-scope. Delete the tag and the next grounded revision removes it. No config file
-changed hands, and no authorization decision depends on live mutable query
-state.
+Drop `^rw(editor)` into a draft and it joins the live queue. The next call to
+`ground()` snapshots that queue before the draft enters the editor's operative
+scope; existing grounded scopes remain unchanged. Delete the tag and the next
+grounding removes it. No config file changed hands, and no authorization
+decision depends on live mutable query state.
 
 ### The mathematics, briefly
 
@@ -594,9 +670,9 @@ Renown's semantics is order-theoretic, not geometric. Sequences nest but never p
 
 ## Memore
 
-Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, memoirs are stylized memories -- they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
+Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, memoirs are stylized memories — they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
 
-Memore exposes one base type for users: Spectacles. Spectacles are ways of looking as things, and include deterministic guarantees enforced by ArkType at both compile-time and run-time along with natural language guidance about how that thing is done. A "spectacle" is also something visually striking, and a well written spectacle should lead to spectacles in your work.
+Memore exposes one base type for users: spectacles. Spectacles are ways of looking at things, and include deterministic guarantees — checked by ArkType at compile time, enforced by the daemon and its shims at run time — along with natural language guidance about how that thing is done. A "spectacle" is also something visually striking, and a well written spectacle should lead to spectacles in your work.
 
 ```typescript
 import { scope } from "harkness"
@@ -618,28 +694,30 @@ const git_prefer_merge = spectacle({
 
 // the spectacle contains the deterministic guarantee and the guidance — read by a human or injected as a prompt into an AI agent
 const commit_message = spectacle({
-	guarantee: git_prefer_merge
+	guarantee: git_prefer_merge,
 	guidance: `One imperative subject line under 50 characters, a blank line,
 	then a body explaining what changed and why — never how. The diff
 	already says how.`,
 })
 
 const git_merge_no_breaking = spectacle({
-	guarantee: [link to script that runs conformance test suite]
-	guidance: "make sure the guarantee is evaluating if the potential merge changes the guaranteed functinonality of the applictaion per the documentation"
+	// a sealed guarantee: a deterministic script, pinned by content hash, that
+	// may only deny — arbitrary code can remove authority, never add it
+	guarantee: "./conformance/run-suite.ts",
+	guidance: "make sure the guarantee is evaluating if the potential merge changes the guaranteed functionality of the application per the documentation"
 })
 
 // spetacles compose the way scopes compose — spectacle(a, b) is intersection
 export const git = spectacle(git_merge_no_breaking, commit_message)
 ```
 
-A spectacle exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask how to reconcile divergent branches. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guide in their editor at commit time. An AI agent receives both halves through the type system instead: the Soverain scope assigned to the agent is intersected with the `git` spectacle, so the rebase exclusion is checked like any other Harkness permission, and the guide is injected into the agent's prompt when it generates a commit message.
+A spectacle exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask which strategy reconciles divergent branches — conflicts still surface; strategy questions do not. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guidance in their editor at commit time. An AI agent receives both halves through the type system instead: the Soverain scope assigned to the agent is intersected with the `git` spectacle, so the rebase exclusion is checked like any other Harkness permission, and the guidance is injected into the agent's prompt when it generates a commit message.
 
 spectacles take other spectacles as readily as config:
 
 ```typescript
 const modular_change = spectacle({
-	guide: `A modular change is the smallest edit that leaves the document
+	guidance: `A modular change is the smallest edit that leaves the document
 	coherent: one idea, one seam, reviewable alone, reversible alone.
 	Make one at a time.`,
 })
@@ -649,28 +727,32 @@ const modular_change = spectacle({
 export const tdd = spectacle(git, modular_change)
 ```
 
-Memore spectacles aren't just composable with other primitive types exposed by Soverain -- they are isomorphic. Under the hood, a tdd type and a builder type are both soverain scopes.
+Memore spectacles aren't just composable with the other primitive types exposed by Soverain — they share one supertype. Under the hood, a tdd type and a builder type are both soverain processes, and what the broker enforces is any process's scope projection: the coordinates that name operations and resources.
 ```typescript
-import { ScopeType } from "harkness"
+import { process } from "soverain"
+import { scope } from "harkness"
 import { Builder, tdd } from "sva"
 
-Builder.extends(ScopeType)   // true — a builder is a soverain scope
-tdd.extends(ScopeType)       // true — and so is a spectacle
-Builder.and(tdd)             // one .and(), no adapter: both sides are scopes
+// the scope constructor is itself the canonical type of all scopes
+Builder.extends(scope)     // true — a builder constrains only p-scope
+tdd.extends(scope)         // false — a spectacle is not a scope
+tdd.extends(process)       // true — but every primitive is a process
+Builder.and(tdd)           // one .and(), no adapter: intersection of processes
 ```
 
 All of your scopes can have the same git spectacle:
 ```typescript
-// sva/scopes.ts — the same override pattern harkness itself documents
-import { ScopeType } from "harkness"
+// sva/scopes.ts — the override that the Quickstart's "scope" sugar resolves to
+import { scope as base } from "harkness"
 import { git } from "./spectacles"
 
-// every scope defined through your constructor carries the git spectacle
-export const scope = ScopeType.merge(git)
+// merge() returns a new constructor: every scope it defines is .and()'d with
+// git, so every scope you make carries the spectacle
+export const scope = base.merge(git)
 ```
-This is one of the beautiful conceits of making types first class. Library types are lower-case by convention. As you develop your own defaults, you can create your own types in your "sva" directory. This enables you to have fine-grained control over your system.
+This is one of the beautiful conceits of making types first class. The casing convention is one rule long: everything the libraries ship is lowercase, and so is every ambient default you export from sva — including command-bound names like `git`, which must match their command. Types you name for yourself may take the upper case to mark them as yours: `Builder`, `Editor`, `RedTests`. One glance tells you whose rule you are reading. As you develop your own defaults, you can create your own types in your "sva" directory. This enables you to have fine-grained control over your system.
 
-Although the tdd spectacle is technically a scope, it is a scope that has no file permissions -- no right to read, write, or execute anything. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style.
+The tdd spectacle is a process like any other — the broker enforces its scope projection — but it names no files: the file dimension stays maximally permissive, so tdd neither adds nor subtracts a single read, write, or execution of its own. It constrains exactly what it names: how work proceeds, never what may be touched. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style.
 ```typescript
 import { Builder, Designer, tdd } from "sva"
 
@@ -689,7 +771,8 @@ import { spectacle } from "memore"
 import { tdd } from "sva"
 
 // redefined with a spectacle: every interaction with a writing in RedTests —
-// human or agent — now happens through test-driven development
+// human or agent — now happens through test-driven development. writ codegens
+// the latest definition, so writ/desks exports this RedTests from here on
 const RedTests = desk({
 	writings: "**/*.{ts,tsx}",
 	tests: "'failing'",
@@ -707,7 +790,7 @@ const Poetry = desk({
 				executable: "'eslint' | 'prettier'",
 			},
 		}),
-		guide: "Never use the word 'moist'.",
+		guidance: "Never use the word 'moist'.",
 	}),
 })
 ```
@@ -728,7 +811,7 @@ const attributed = spectacle({
 // a confidence rag that carries the spectacle of its own evaluation
 export const evaluatedConfidence = confidenceLevel.and({
 	spectacle: spectacle({
-		guide: `Confidence is the probability you would bet at. Check the claim
+		guidance: `Confidence is the probability you would bet at. Check the claim
 		against its sources before scoring. 0.5 means you learned nothing;
 		never write 1.`,
 	}),
@@ -736,7 +819,11 @@ export const evaluatedConfidence = confidenceLevel.and({
 ```
 
 ## Sprint
-A sprint is an extension of programming linting tools. A sprint is a recursive data structure containing a spine (deterministic code), tissue (non-deterministic judgement criteria), and a pointer to another sprint or None.
+A sprint is an extension of programming linting tools. A sprint is a recursive data structure containing a spine (a pinned evaluator), tissue (non-deterministic judgement criteria), and a pointer to another sprint, or none.
+
+A spine is a pinned evaluator: a content-addressed deterministic artifact — a sealed script, or a model frozen together with its decoding parameters. The pin is what keeps the hard half hard: the same spine over the same input reproduces, byte for byte, whether the artifact is code or weights. And position sets a pinned artifact's powers: composed as a constraint — the same artifact standing as a spectacle's guarantee — it may only deny; enacted as a spine, it acts.
+
+Tissue, the soft half, is interpreted by the ambient judge: a pinned evaluator resolved from your `sva-judge`, soverain default supplied — the same sugar as every other coordinate. A sprint never names its judge unless it means to, and a sprint whose work is judgement, like an enacted rag, simply has the judge as its spine.
 ```typescript
 import { sprint } from "sprint"
 
@@ -756,13 +843,14 @@ export const scraper = sprint({
 })
 ```
 
-Sprints are spectacles, which are tags, which are desks, which are scopes.
+A sprint has spectacle anatomy — and sprints, spectacles, tags, desks, and scopes are all processes, one type seen from five coordinates. Every projection is already there:
 ```typescript
 import { spectacle } from "memore"
 import { scraper, modular_change } from "sva"
 
-// spine and tissue are spectacle anatomy — the hard half and the soft half.
-// spectacle() composes a sprint like any other spectacle: intersection
+// spine and tissue are spectacle anatomy — guarantee and guidance, the
+// hard half and the soft half. spectacle() composes a sprint like any other
+// spectacle: intersection
 export const careful_scraper = spectacle(scraper, modular_change)
 ```
 ```typescript
@@ -777,7 +865,8 @@ export const scrape = tag(scraper)
 import { desk } from "writ"
 import { scraper } from "sva"
 
-// a sprint viewed as a desk is everything the sprint has ever touched
+// a sprint viewed as a desk is everything the sprint has ever touched —
+// a decision filter over the audit loop's record
 const ScrapeQueue = desk(scraper)
 ```
 ```typescript
