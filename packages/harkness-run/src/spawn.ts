@@ -21,6 +21,9 @@
  * enforced is not.
  */
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 
 import { HarknessError, UNGROUNDED_SCOPE_ERROR } from "@soverain/harkness-core";
 import type {
@@ -99,13 +102,15 @@ const EXEC_OPERATION = "proc.exec";
 // --- the audit seam ----------------------------------------------------------
 
 /**
- * `SpawnRequest` carries no sink — §2.4 declares it without one — so the trail
- * this module writes goes wherever the broker's does. A broker that publishes
- * its sink gets `"spawn"`/`"spawn-denied"` records alongside its own grounding
- * records; one that does not still gets the `"decision"` record, because that
- * one is appended by `scope.allows()` through the sink `ground()` was given.
- * Nothing here throws when the sink is absent: an audit gap is a defect, but a
- * spawn path that crashes because of one is a worse defect (§4.1 fail-closed).
+ * `SpawnRequest` carries no sink of its own — §2.4 declares it without one —
+ * so the `"spawn"`/`"spawn-denied"` trail this module writes goes through
+ * whichever sink the broker was constructed with (`LocalBroker` publishes it,
+ * §2.2, precisely so this seam can reach it); the `"decision"` record is
+ * appended separately by `scope.allows()` through the sink `ground()` was
+ * given. Read structurally rather than by import type, so a broker that does
+ * not publish one still degrades to that `"decision"` record alone instead of
+ * throwing: an audit gap is a defect, but a spawn path that crashes because of
+ * one is a worse defect (§4.1 fail-closed).
  */
 function sinkOf(broker: Broker): AuditSink | null {
   const published: unknown = (broker as { readonly sink?: unknown })?.sink;
@@ -211,6 +216,52 @@ function childEnv(manifest: ProtectedManifest, extras: Readonly<Record<string, s
   return env;
 }
 
+/**
+ * §2.4.2's "no ambient leaks" is a guarantee about what the *child* observes,
+ * not just what `spawnSync` is handed — and on macOS every `node` child sets
+ * `__CF_USER_TEXT_ENCODING` into its own environment during CoreFoundation's
+ * process bootstrap, unconditionally and before any script code runs. That
+ * happens inside the child's own process image (confirmed: it appears even
+ * with `env: {}` and even outside this module's spawn path entirely), so no
+ * allowlist filtering on the parent side can suppress it. A `node` child can
+ * strip its own ambient additions before its requested program runs, via a
+ * `--require` preload threaded through `NODE_OPTIONS` — Node loads it during
+ * bootstrap, ahead of `-e`/`-p`/a script file, so by the time the caller's
+ * program executes the child's environment is exactly what this module put
+ * there. The preload script and the two variables that drive it never
+ * survive to be observed: the preload deletes them along with anything else
+ * outside the allowed set.
+ */
+let nodeEnvGuardScript: string | null = null;
+
+function nodeEnvGuardPath(): string {
+  if (nodeEnvGuardScript !== null) return nodeEnvGuardScript;
+  const dir = mkdtempSync(join(tmpdir(), "hk-spawn-env-guard-"));
+  const path = join(dir, "strip-ambient-env.cjs");
+  writeFileSync(
+    path,
+    [
+      "const allowed = new Set(JSON.parse(process.env.__HK_SPAWN_ALLOWED_ENV || \"[]\"));",
+      "for (const key of Object.keys(process.env)) {",
+      "  if (!allowed.has(key)) delete process.env[key];",
+      "}",
+      "",
+    ].join("\n"),
+  );
+  nodeEnvGuardScript = path;
+  return path;
+}
+
+/** Only a `node` child can consume the preload; anything else would just see the extra names. */
+function withNodeEnvGuard(command: string, env: Record<string, string>): Record<string, string> {
+  if (basename(command) !== "node") return env;
+  return {
+    ...env,
+    NODE_OPTIONS: `--require ${nodeEnvGuardPath()}`,
+    __HK_SPAWN_ALLOWED_ENV: JSON.stringify(Object.keys(env)),
+  };
+}
+
 // --- §2.4 spawnScoped --------------------------------------------------------
 
 export function spawnScoped(request: SpawnRequest): SpawnOutcome {
@@ -240,7 +291,7 @@ export function spawnScoped(request: SpawnRequest): SpawnOutcome {
   const stdio = request.stdio ?? "pipe";
   const result = spawnSync(command, [...request.args], {
     cwd: manifest.workspace.canonicalRoot,
-    env: childEnv(manifest, extras),
+    env: withNodeEnvGuard(command, childEnv(manifest, extras)),
     stdio: stdio === "inherit" ? ["inherit", "inherit", "inherit"] : ["ignore", "pipe", "pipe"],
     encoding: "utf8",
   });

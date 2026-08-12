@@ -752,6 +752,17 @@ export class LocalBroker implements Broker {
   }
 
   /**
+   * Published so `spawnScoped` (§2.4) can audit `"spawn"`/`"spawn-denied"`
+   * through the same trail this broker's own `"grounding"` records use.
+   * `SpawnRequest` carries no sink of its own (§2.4's declared surface), and
+   * this broker is the only other party a caller hands to `spawnScoped` that
+   * was ever given one — a read-only view, no new mutation surface.
+   */
+  get sink(): AuditSink {
+    return this.#sink;
+  }
+
+  /**
    * §2.2.2: the root must exist and be a directory, and the identity is its
    * `realpath` — so every symlinked spelling of one workspace authenticates to
    * one `WorkspaceIdentity` (authority-model §2: canonical identity, never a
