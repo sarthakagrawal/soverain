@@ -28,7 +28,7 @@ import { createDb } from "../db";
 import { writeConfig } from "../config";
 import { insertTask, buildTaskReport, getSubtasks, getTask, updateSubtaskTestContent } from "../repository";
 import { writeDevelopmentPlan } from "../generate-plan";
-import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree, type WorktreeInfo } from "../worktree";
+import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree, verifyBranchAdvanced, type WorktreeInfo } from "../worktree";
 import { loadPromptContext, renderPrompt } from "../render-prompt";
 import { spawnJules, killJules, isJulesAlive } from "../spawn-jules";
 import { computeWaves } from "../compute-waves";
@@ -265,26 +265,42 @@ async function finalizeTask(
     await writeDevelopmentPlan(db, `${task.worktree.path}/TASK_STATUS.md`);
 
     if (outcome === "success" && autoMerge) {
-      log("merging", { file: task.file, branch: task.worktree.branch });
-      const mergeResult = mergeWorktree(task.worktree, baseBranch);
+      const advancement = verifyBranchAdvanced(task.worktree.repoRoot, baseBranch, task.worktree.branch);
 
-      if (mergeResult.isOk() && mergeResult.value.merged) {
-        log("merged", { file: task.file });
-        const cleanup = cleanupWorktree(task.worktree, deleteBranch);
-        if (cleanup.isOk()) {
-          log("cleaned-up", { file: task.file });
-        }
-      } else {
-        // Conflicts or merge error: the work is NOT integrated — do not
-        // report success. Worktree and branch are kept for inspection.
-        finalOutcome = "merge-failed";
-        log("merge-failed", {
+      if (!advancement.advanced) {
+        // DB says completed but the branch never moved: commit-msg likely
+        // rejected the commit after record-attempt (pre-commit) had already
+        // marked it done. Do not merge or clean up — preserve for triage.
+        finalOutcome = "error";
+        log("completion-state-lie", {
           file: task.file,
+          task_id: task.taskId,
           branch: task.worktree.branch,
-          message: mergeResult.isOk()
-            ? "Merge conflicts — aborted; manual resolution required"
-            : mergeResult.error,
+          base: baseBranch,
+          ahead: advancement.ahead,
         });
+      } else {
+        log("merging", { file: task.file, branch: task.worktree.branch });
+        const mergeResult = mergeWorktree(task.worktree, baseBranch);
+
+        if (mergeResult.isOk() && mergeResult.value.merged) {
+          log("merged", { file: task.file });
+          const cleanup = cleanupWorktree(task.worktree, deleteBranch);
+          if (cleanup.isOk()) {
+            log("cleaned-up", { file: task.file });
+          }
+        } else {
+          // Conflicts or merge error: the work is NOT integrated — do not
+          // report success. Worktree and branch are kept for inspection.
+          finalOutcome = "merge-failed";
+          log("merge-failed", {
+            file: task.file,
+            branch: task.worktree.branch,
+            message: mergeResult.isOk()
+              ? "Merge conflicts — aborted; manual resolution required"
+              : mergeResult.error,
+          });
+        }
       }
     }
   }
