@@ -26,10 +26,22 @@
  *   checkDefaultWalkByteIdentity(): string | null;
  * Checkers return null when the pin holds, else a counterexample string.
  *
+ * Amended at R2 pre-dispatch (architecture.md §2.5 step 3a, ADR-0008): the
+ * not-installed byte-check was R1-scoped by construction — r1 §5.2.3 asserts
+ * each message only *until* the owning package exists. The test is now
+ * resolution-conditional: while no future package resolves it still runs
+ * checkNotInstalledMessages() unchanged; once any resolves it verifies each
+ * verb inline — the pinned line byte-exactly for still-absent packages,
+ * delegation (never the dangling line) for installed ones. Every other test
+ * is unchanged.
+ *
  * Single subtask: 11 tests must pass.
  */
 import { describe, test, expect } from "bun:test";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as RIDX from "../../packages/renown-index/src/index.ts";
 import * as PROFILES from "../../packages/renown-profiles-code/src/index.ts";
@@ -38,6 +50,7 @@ import * as M from "./dataset-and-verbs.ts";
 const DEMO = fileURLToPath(new URL("../../checkpoints/r1-demo.sh", import.meta.url));
 const SMOKE = fileURLToPath(new URL("../node-smoke-r1.mjs", import.meta.url));
 const ERRORS_TS = fileURLToPath(new URL("../../packages/renown-index/src/errors.ts", import.meta.url));
+const ROUTER_CLI = fileURLToPath(new URL("../../packages/renown-index/src/cli.ts", import.meta.url));
 
 interface Session {
   readonly corpusRoot: string;
@@ -110,8 +123,60 @@ describe("the mixed corpus indexes with --profiles code (§5.2.3)", () => {
     expect(checker("checkCompileMapInvariants")(session())).toBeNull();
   });
 
-  test("the nine future verbs and query --expand-same-as print their §2.1.2/.6 lines byte-exactly", () => {
-    expect((checker("checkNotInstalledMessages") as () => string | null)()).toBeNull();
+  test("the nine future verbs and query --expand-same-as print their §2.1.2/.6 lines byte-exactly until each package installs", async () => {
+    const FUTURE: readonly (readonly [readonly string[], string, string])[] = [
+      [["algebra"], "@soverain/renown-algebra", "renown algebra: not yet installed (provided by @soverain/renown-algebra)\n"],
+      [["entities"], "@soverain/renown-identity", "renown entities: not yet installed (provided by @soverain/renown-identity)\n"],
+      [["judge"], "@soverain/renown-identity", "renown judge: not yet installed (provided by @soverain/renown-identity)\n"],
+      [["calibrate"], "@soverain/renown-calibrate", "renown calibrate: not yet installed (provided by @soverain/renown-calibrate)\n"],
+      [["pool"], "@soverain/renown-calibrate", "renown pool: not yet installed (provided by @soverain/renown-calibrate)\n"],
+      [["report"], "@soverain/renown-calibrate", "renown report: not yet installed (provided by @soverain/renown-calibrate)\n"],
+      [["similar"], "@soverain/renown-embed", "renown similar: not yet installed (provided by @soverain/renown-embed)\n"],
+      [["lsp"], "@soverain/renown-lsp", "renown lsp: not yet installed (provided by @soverain/renown-lsp)\n"],
+      [["mcp"], "@soverain/renown-mcp", "renown mcp: not yet installed (provided by @soverain/renown-mcp)\n"],
+      [
+        ["query", "--expand-same-as", "0.8", "--written", "^deadpan"],
+        "@soverain/renown-identity",
+        "renown query: identity expansion requires @soverain/renown-identity (not yet installed)\n",
+      ],
+    ];
+    // Probe from the ROUTER's own resolution scope (its package directory) —
+    // conformance/ is a separate workspace member whose imports never see the
+    // future packages, but the router's lazy `import()` resolves from
+    // packages/renown-index/. A package "exists" exactly when the router's
+    // specifier resolves there (entry file present).
+    const resolved = new Set<string>();
+    for (const pkg of new Set(FUTURE.map(([, p]) => p))) {
+      try {
+        Bun.resolveSync(pkg, dirname(ROUTER_CLI));
+        resolved.add(pkg);
+      } catch {
+        // still absent — the byte-check below stays in force for it
+      }
+    }
+    if (resolved.size === 0) {
+      // Pure R1 state: the module's checker still owns the byte-exact sweep.
+      expect((checker("checkNotInstalledMessages") as () => string | null)()).toBeNull();
+      return;
+    }
+    const probeCwd = mkdtempSync(join(tmpdir(), "r1-fanin-probe-"));
+    const probeHome = mkdtempSync(join(tmpdir(), "r1-fanin-probe-home-"));
+    for (const [args, pkg, line] of FUTURE) {
+      const out = spawnSync(process.execPath, [ROUTER_CLI, ...args], {
+        encoding: "utf8",
+        cwd: probeCwd,
+        env: { ...process.env, SOVERAIN_HOME: probeHome },
+      });
+      const stderr = out.stderr ?? "";
+      if (resolved.has(pkg)) {
+        // Delegation reached the package; its own outcome (usage error or
+        // success) applies — the dangling line may never reappear.
+        expect(stderr).not.toContain("not yet installed");
+      } else {
+        expect(out.status).toBe(2);
+        expect(stderr).toBe(line);
+      }
+    }
   });
 
   test("the default walk stays byte-identical to an m2-only index of the same corpus (§0.4.1)", () => {

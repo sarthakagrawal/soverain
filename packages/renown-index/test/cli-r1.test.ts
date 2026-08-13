@@ -9,6 +9,15 @@
  * invocation (§2.1.6); usage lists all seventeen verbs, exit 2 (§2.1.7).
  * Normative: renown-spec-1.0.md §13.1 (verbs).
  *
+ * Amended at R2 pre-dispatch (architecture.md §2.5 step 3a, ADR-0008): the
+ * §2.1.2/.6 not-yet-installed byte-checks were R1-scoped by construction —
+ * r1 §5.2.3 asserts each message only *until* the package exists. They are
+ * now resolution-conditional: each future package is probed with a dynamic
+ * import; while absent the pinned stderr line and exit 2 are asserted
+ * byte-exactly, and once the package resolves the same invocation must reach
+ * the delegate (exit 0 or the verb's own usage error — never the dangling
+ * line). Every other test is unchanged.
+ *
  * Single subtask: 10 tests must pass.
  */
 import { describe, test, expect } from "bun:test";
@@ -38,6 +47,16 @@ function run(args: readonly string[], options?: { readonly cwd?: string; readonl
 function runCore(args: readonly string[]) {
   const out = spawnSync(process.execPath, [CORE_CLI, ...args], { encoding: "utf8" });
   return { code: out.status, stdout: out.stdout ?? "", stderr: out.stderr ?? "" };
+}
+
+/** §2.1.2's resolution probe: a future package "exists" exactly when its root imports. */
+async function installed(pkg: string): Promise<boolean> {
+  try {
+    await import(pkg);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const ALL_VERBS = [
@@ -172,12 +191,19 @@ describe("byte behavior preserved (§2.1.1)", () => {
 });
 
 describe("lazy dispatch and the sanctioned dangling pattern (§2.1.2)", () => {
-  test("every future-package verb prints the exact not-yet-installed line to stderr, exit 2", () => {
+  test("every future-package verb prints the exact not-yet-installed line while absent and delegates once installed", async () => {
     for (const [verb, pkg] of FUTURE) {
-      const out = run([verb]);
-      expect(out.code).toBe(2);
-      expect(out.stdout).toBe("");
-      expect(out.stderr).toBe(`renown ${verb}: not yet installed (provided by ${pkg})\n`);
+      const out = run([verb], { cwd: scratch, home: mkdtempSync(join(tmpdir(), "r1-cli-probe-")) });
+      if (await installed(pkg)) {
+        // The package exists: the router must reach the delegate. The verb's
+        // own outcome (success or its usage error) is its own contract; the
+        // dangling line may never reappear (§2.1.2, r1 §5.2.3 R1-scoped).
+        expect(out.stderr).not.toContain("not yet installed");
+      } else {
+        expect(out.code).toBe(2);
+        expect(out.stdout).toBe("");
+        expect(out.stderr).toBe(`renown ${verb}: not yet installed (provided by ${pkg})\n`);
+      }
     }
   });
 
@@ -194,14 +220,22 @@ describe("lazy dispatch and the sanctioned dangling pattern (§2.1.2)", () => {
 });
 
 describe("identity flags and --profiles validation (§2.1.5–§2.1.6)", () => {
-  test("--expand-same-as and --identity-class each delegate and print the exact identity line, exit 2", () => {
+  test("--expand-same-as and --identity-class each delegate: the exact identity line while absent, never afterwards", async () => {
     const expected = "renown query: identity expansion requires @soverain/renown-identity (not yet installed)\n";
-    const expand = run(["query", "--expand-same-as", "acme", "--written", "^deadpan"], { cwd: scratch });
+    const probeHome = mkdtempSync(join(tmpdir(), "r1-cli-idprobe-"));
+    const expand = run(["query", "--expand-same-as", "acme", "--written", "^deadpan"], { cwd: scratch, home: probeHome });
+    const cls = run(["query", "--identity-class", "orgs", "--written", "^deadpan"], { cwd: scratch, home: probeHome });
     expect(expand.code).toBe(2);
-    expect(expand.stderr).toBe(expected);
-    const cls = run(["query", "--identity-class", "orgs", "--written", "^deadpan"], { cwd: scratch });
     expect(cls.code).toBe(2);
-    expect(cls.stderr).toBe(expected);
+    if (await installed("@soverain/renown-identity")) {
+      // Delegation reached the package: these invocations are its own usage
+      // errors (bad threshold / unknown class), never the dangling line.
+      expect(expand.stderr).not.toContain("not yet installed");
+      expect(cls.stderr).not.toContain("not yet installed");
+    } else {
+      expect(expand.stderr).toBe(expected);
+      expect(cls.stderr).toBe(expected);
+    }
   });
 
   test("index --profiles accepts only the literal `code`: anything else is a usage error, exit 2", () => {
