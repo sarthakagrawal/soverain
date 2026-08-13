@@ -453,6 +453,40 @@ function readJsonl(path: string): readonly Record<string, unknown>[] {
 
 type DatasetOutcome = { readonly ok: true; readonly rows: DatasetRows } | { readonly ok: false; readonly errors: readonly RcIssue[] };
 
+/** The `occurrences.jsonl` fields `toOccRow` reads — wrong-typed values must refuse (RC001), never flow into the join as `NaN`/`undefined`. */
+const OCC_STRING_FIELDS = ["occ_id", "doc_id", "name"] as const;
+const OCC_NULLABLE_STRING_FIELDS = ["seq_id", "carrier_occ", "modifier_kind", "lo", "dimension"] as const;
+const OCC_NUMBER_FIELDS = ["depth", "source_lo"] as const;
+
+/**
+ * `occurrences.jsonl` row-shape validation (stream gate F3): the contract's
+ * error table has no dedicated row-shape code, so a wrong-typed field is
+ * RC001, the same code already used for dataset-directory malformation —
+ * both are "the `--dataset` input is not a well-formed `renown-dataset/1`."
+ */
+function validateOccurrenceRows(dir: string, rows: readonly Record<string, unknown>[]): RcIssue | null {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    for (const field of OCC_STRING_FIELDS) {
+      if (typeof row[field] !== "string") {
+        return { code: "RC001", message: `dataset directory '${dir}': occurrences.jsonl row ${i} field '${field}' must be a string` };
+      }
+    }
+    for (const field of OCC_NULLABLE_STRING_FIELDS) {
+      const value = row[field];
+      if (value !== null && typeof value !== "string") {
+        return { code: "RC001", message: `dataset directory '${dir}': occurrences.jsonl row ${i} field '${field}' must be a string or null` };
+      }
+    }
+    for (const field of OCC_NUMBER_FIELDS) {
+      if (typeof row[field] !== "number") {
+        return { code: "RC001", message: `dataset directory '${dir}': occurrences.jsonl row ${i} field '${field}' must be a number` };
+      }
+    }
+  }
+  return null;
+}
+
 /** `--dataset` must contain a `renown-dataset/1` manifest.json plus the JSONL tables, else RC001 (§3.1). */
 function readDataset(dir: string): DatasetOutcome {
   let manifest: unknown;
@@ -466,12 +500,15 @@ function readDataset(dir: string): DatasetOutcome {
     return { ok: false, errors: [{ code: "RC001", message: `dataset directory '${dir}' does not declare schema 'renown-dataset/1'` }] };
   }
   try {
+    const occurrences = readJsonl(join(dir, "occurrences.jsonl"));
+    const shapeError = validateOccurrenceRows(dir, occurrences);
+    if (shapeError !== null) return { ok: false, errors: [shapeError] };
     return {
       ok: true,
       rows: {
         documents: readJsonl(join(dir, "documents.jsonl")),
         sequences: readJsonl(join(dir, "sequences.jsonl")),
-        occurrences: readJsonl(join(dir, "occurrences.jsonl")),
+        occurrences,
         fullPairs: readJsonl(join(dir, "full_pairs.jsonl")),
       },
     };
