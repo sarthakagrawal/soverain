@@ -543,4 +543,4 @@ export {
   type LockFile,
   type LockHandleEntry,
   type LockOutcome,
-} from "./lock.ts";
+} from "./lock.js";

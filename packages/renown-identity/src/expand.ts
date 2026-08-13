@@ -70,8 +70,8 @@ import {
   type SpanOut,
   type WrittenMatch,
 } from "@soverain/renown-index";
-import { readCard, readLockFile, type CardOutcome, type EntityCard } from "./cards.ts";
-import { createBindingResolver, systemGitHistory, type HandleOccurrence, type LockFile as BindingLockFile } from "./binding.ts";
+import { readCard, readLockFile, type CardOutcome, type EntityCard } from "./cards.js";
+import { createBindingResolver, systemGitHistory, type HandleOccurrence, type LockFile as BindingLockFile } from "./binding.js";
 
 const EXIT_OK = 0;
 const EXIT_USAGE = 2;

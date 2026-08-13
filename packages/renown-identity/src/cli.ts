@@ -55,9 +55,9 @@ import {
   type RegistryEnvironment,
   type RxIssue,
 } from "@soverain/renown-index";
-import { readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.ts";
-import { createBindingResolver, systemGitHistory, RenownIdentityError, type HandleOccurrence } from "./binding.ts";
-import { lintIdentity, type LockFile as EditsLockFile } from "./edits.ts";
+import { readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.js";
+import { createBindingResolver, systemGitHistory, RenownIdentityError, type HandleOccurrence } from "./binding.js";
+import { lintIdentity, type LockFile as EditsLockFile } from "./edits.js";
 import {
   recordedFixtureProvider,
   claudeCliProvider,
@@ -66,7 +66,7 @@ import {
   type JudgeRequest,
   type JudgeRequestContext,
   type JudgeRequestKind,
-} from "./judge.ts";
+} from "./judge.js";
 
 const EXIT_OK = 0;
 const EXIT_FINDINGS = 1;
@@ -576,7 +576,7 @@ async function runEntitiesList(rest: readonly string[], env: Readonly<Record<str
 
   let indexHandle: IndexHandle;
   try {
-    indexHandle = openIndex({ db: parsed.values.db, env });
+    indexHandle = openIndex({ ...(parsed.values.db !== undefined ? { db: parsed.values.db } : {}), env });
   } catch (error) {
     return reportThrown("entities list", error);
   }
@@ -625,7 +625,7 @@ async function runEntitiesReport(rest: readonly string[], env: Readonly<Record<s
 
   let indexHandle: IndexHandle;
   try {
-    indexHandle = openIndex({ db: parsed.values.db, env });
+    indexHandle = openIndex({ ...(parsed.values.db !== undefined ? { db: parsed.values.db } : {}), env });
   } catch (error) {
     return reportThrown("entities report", error);
   }
@@ -782,7 +782,7 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
 
   let indexHandle: IndexHandle;
   try {
-    indexHandle = openIndex({ db: parsed.values.db, env });
+    indexHandle = openIndex({ ...(parsed.values.db !== undefined ? { db: parsed.values.db } : {}), env });
   } catch (error) {
     return reportThrown("entities audit", error);
   }

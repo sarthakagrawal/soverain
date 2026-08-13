@@ -21,7 +21,7 @@
  */
 import type { RagName, SourceSpan } from "@soverain/renown-core";
 import type { RegistryEnvironment } from "@soverain/renown-index";
-import { readCard, type CardFinding, type CardOutcome, type DriftAnnotation, type EntityCard } from "./cards.ts";
+import { readCard, type CardFinding, type CardOutcome, type DriftAnnotation, type EntityCard } from "./cards.js";
 
 // ─── Sibling surfaces not yet landed (§2.1 subtask 2, §2.3) ──────────────────
 

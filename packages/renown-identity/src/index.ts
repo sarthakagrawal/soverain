@@ -10,6 +10,7 @@
  * `conformance/fixtures/renown-identity/drift-vocabulary.json`).
  */
 import type { RegistryLayer } from "@soverain/renown-index";
+import type { CanonicalDecimal } from "@soverain/renown-core";
 
 export type {
   BindsJudgment,
@@ -28,19 +29,19 @@ export type {
   MergeJudgment,
   SameAsJudgment,
   SplitJudgment,
-} from "./cards.ts";
-export { computeLock, encodeLock, parseLock, readCard, readLockFile, scaffoldCardSource, writeLockFile } from "./cards.ts";
+} from "./cards.js";
+export { computeLock, encodeLock, parseLock, readCard, readLockFile, scaffoldCardSource, writeLockFile } from "./cards.js";
 
-export type { GitCommit, GitHistory, HandleOccurrence, LockFile as BindingLockFile, RiCode } from "./binding.ts";
-export { RenownIdentityError, createBindingResolver, systemGitHistory } from "./binding.ts";
+export type { GitCommit, GitHistory, HandleOccurrence, LockFile as BindingLockFile, RiCode } from "./binding.js";
+export { RenownIdentityError, createBindingResolver, systemGitHistory } from "./binding.js";
 
-export type { LintOptions, LintReport } from "./edits.ts";
-export { lintIdentity } from "./edits.ts";
+export type { LintOptions, LintReport } from "./edits.js";
+export { lintIdentity } from "./edits.js";
 
-export type { JudgeProvider, JudgeRequest, JudgeRequestContext, JudgeRequestKind, JudgeValidationOutcome } from "./judge.ts";
-export { canonicalRequestKey, claudeCliProvider, recordedFixtureProvider, validateJudgeOutput } from "./judge.ts";
+export type { JudgeProvider, JudgeRequest, JudgeRequestContext, JudgeRequestKind, JudgeValidationOutcome } from "./judge.js";
+export { canonicalRequestKey, claudeCliProvider, recordedFixtureProvider, validateJudgeOutput } from "./judge.js";
 
-export { runCli } from "./cli.ts";
+export { runCli } from "./cli.js";
 
 // ─── §2.8 the drift vocabulary, mirrored byte-for-byte from the frozen
 // fixture `conformance/fixtures/renown-identity/drift-vocabulary.json` ───────
@@ -54,7 +55,7 @@ export const DRIFT_VOCABULARY: RegistryLayer = {
       scale: "probability",
       encoding: "unit",
       integersOnly: false,
-      domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true },
+      domain: { lo: "0" as CanonicalDecimal, hi: "1" as CanonicalDecimal, loClosed: true, hiClosed: true },
       pool: "none",
     },
     {
@@ -62,7 +63,7 @@ export const DRIFT_VOCABULARY: RegistryLayer = {
       scale: "probability",
       encoding: "unit",
       integersOnly: false,
-      domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true },
+      domain: { lo: "0" as CanonicalDecimal, hi: "1" as CanonicalDecimal, loClosed: true, hiClosed: true },
       pool: "none",
     },
     {
@@ -70,7 +71,7 @@ export const DRIFT_VOCABULARY: RegistryLayer = {
       scale: "probability",
       encoding: "unit",
       integersOnly: false,
-      domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true },
+      domain: { lo: "0" as CanonicalDecimal, hi: "1" as CanonicalDecimal, loClosed: true, hiClosed: true },
       pool: "none",
     },
   ],

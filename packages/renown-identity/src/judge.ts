@@ -34,7 +34,7 @@ import {
   type WrittenPair,
 } from "@soverain/renown-core";
 import { checkDeclarations, type RegistryEnvironment } from "@soverain/renown-index";
-import { RenownIdentityError } from "./binding.ts";
+import { RenownIdentityError } from "./binding.js";
 
 // ─── §2.4 the provider seam ───────────────────────────────────────────────────
 
