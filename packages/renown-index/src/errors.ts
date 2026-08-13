@@ -5,14 +5,16 @@
  * `RxIssue = { code, path, message }`) with §0's error style: hostile-input
  * boundaries return discriminated outcomes carrying `RxIssue`s, programmer
  * misuse (and a fail-closed environment, §1.3/§4.2 RX002) throws
- * `RenownIndexError` with a stable code. No `neverthrow`.
+ * `RenownIndexError` with a stable code. No `neverthrow`. Extended by
+ * specs/contracts/r1-interfaces.md §4.1 [ADR-0007]: RX009 (export output
+ * location invalid or unwritable) and RX010 (unsupported export format).
  *
  * This module exists so that the codes are declared once for the whole package
  * rather than re-declared by each module that raises one; it is pure — nothing
  * here touches the filesystem, the environment, or a database.
  */
 
-/** §4.2. The full code set — no other code is ever raised by this package. */
+/** §4.2, extended by r1-interfaces §4.1. The full code set — no other code is ever raised by this package. */
 export type RxCode =
   | "RX001"
   | "RX002"
@@ -21,7 +23,9 @@ export type RxCode =
   | "RX005"
   | "RX006"
   | "RX007"
-  | "RX008";
+  | "RX008"
+  | "RX009"
+  | "RX010";
 
 /**
  * §4.2. A recorded (not thrown) problem: `path` locates it — a file path, a
