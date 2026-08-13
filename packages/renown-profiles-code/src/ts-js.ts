@@ -47,11 +47,14 @@
  * bucket is safe there. On input the grammar rejects it is not: in
  * `debugger/m[i] return` followed by a `/*}*` + `/` comment, the misread `/`
  * leaves that later comment opener standing in what a conforming reading
- * calls regex interior, and those bytes are emitted as prose. That residue is
- * published in conformance/fixtures/renown-profiles/divergences-ts-js.json, the
- * law for what this scanner may diverge on (§3.1.6); the differential oracle
- * in conformance/renown-profiles/ holds the rest of the claim to a
- * `ts.createSourceFile` trivia reference.
+ * calls regex interior, and those bytes are emitted as prose — a
+ * `grammar-rejected-residue` divergence (ADR-0009), reachable only because no
+ * conforming parse of that token sequence exists in the first place. That
+ * residue is published in conformance/fixtures/renown-profiles/divergences-ts-js.json,
+ * the law for what this scanner may diverge on (§3.1.6, three sanctioned
+ * directions: prose-hidden-as-opaque, loud-failure, grammar-rejected-residue);
+ * the differential oracle in conformance/renown-profiles/ holds the rest of
+ * the claim to a `ts.createSourceFile` trivia reference.
  *
  * Pure module: no IO of any kind. Scans are pure functions of
  * (source, documentId) (§5.4.5).
@@ -147,6 +150,35 @@ function isWordChar(code: number): boolean {
 
 function isHorizontalWhitespace(code: number): boolean {
   return code === 0x20 || code === 0x09 || code === 0x0d || code === 0x0a || code === 0x0c || code === 0x0b;
+}
+
+/**
+ * ECMA-262 LineTerminator set (§12.3/§12.4): LF (0x0a), CR (0x0d), LS
+ * (U+2028) and PS (U+2029) — line comments end here, ASI's prev-significant
+ * reset fires here, and a division-ambiguity window closes here, exactly as
+ * they do at LF today (iteration 5). LS/PS are single UTF-16 code units (3
+ * UTF-8 bytes each), so `charCodeAt` compares them directly; `toByte` already
+ * accounts for the width. Separate concern, untouched: `lineNumberAt` counts
+ * `\n` only, per m1 §1.9's line-numbering law for diagnostics positions.
+ */
+function isLineTerminatorCode(code: number): boolean {
+  return code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029;
+}
+
+/** First line-terminator position at or after `from`, or -1 if none. */
+function indexOfLineTerminator(source: string, from: number): number {
+  for (let i = from; i < source.length; i++) {
+    if (isLineTerminatorCode(source.charCodeAt(i))) return i;
+  }
+  return -1;
+}
+
+/** Whether [start, end) contains any line terminator (LF/CR/LS/PS). */
+function containsLineTerminator(source: string, start: number, end: number): boolean {
+  for (let i = start; i < end; i++) {
+    if (isLineTerminatorCode(source.charCodeAt(i))) return true;
+  }
+  return false;
 }
 
 /**
@@ -390,14 +422,14 @@ function failUnlexableTail(state: ScanState): never {
  */
 function guardWindowLineCrossing(state: ScanState, start: number, end: number): void {
   if (!proseSuppressed(state) || start < state.ambiguityStart) return;
-  if (state.source.lastIndexOf("\n", end - 1) >= start) failUnlexableTail(state);
+  if (containsLineTerminator(state.source, start, end)) failUnlexableTail(state);
 }
 
 function scanLineComment(state: ScanState): void {
   const { source, length } = state;
   const start = state.pos;
   state.pos += 2;
-  while (state.pos < length && source.charCodeAt(state.pos) !== 0x0a) state.pos += 1;
+  while (state.pos < length && !isLineTerminatorCode(source.charCodeAt(state.pos))) state.pos += 1;
   const end = state.pos;
   // A comment is trivia: it does not itself decide the next `/`. The newline
   // that ends this one resets `lastSignificant` for ASI (see scanCode).
@@ -423,7 +455,7 @@ function scanBlockComment(state: ScanState): void {
   // comment still counts for ASI, so only a multi-line one resets the
   // prev-significant token. Keeping the context across a same-line comment is
   // what stops `arr[i] /* c */ / 2` from being misread as a regex start.
-  if (source.lastIndexOf("\n", end - 1) >= start) state.lastSignificant = "other";
+  if (containsLineTerminator(source, start, end)) state.lastSignificant = "other";
   // Same suppression as the line-comment branch; the construct is tracked to
   // its closer, never handing control back mid-comment.
   if (proseSuppressed(state)) {
@@ -530,7 +562,7 @@ function scanRegex(state: ScanState): void {
  */
 function enterDivisionAmbiguity(state: ScanState, level: number): void {
   if (state.ambiguityLevel === null) {
-    const newline = state.source.indexOf("\n", state.pos);
+    const newline = indexOfLineTerminator(state.source, state.pos);
     const eol = newline === -1 ? state.length : newline;
     state.ambiguityStart = state.pos;
     if (!tailProvablyLineClosed(state.source, state.pos, eol, level)) failUnlexableTail(state);
@@ -586,12 +618,13 @@ function scanCode(state: ScanState, interp: boolean, level: number): void {
   while (state.pos < length) {
     const ch = source.charCodeAt(state.pos);
 
-    if (ch === 0x0a) {
-      // A line terminator ends the division-ambiguity window (no regex
-      // reading of its `/` can reach past this newline) and resets the
-      // prev-significant token: ASI may have ended the statement here, so
-      // the previous line's value/close context must not decide the next
-      // line's `/` (`debugger` ⏎ `/[//]x/.test(y)` is a regex statement).
+    if (isLineTerminatorCode(ch)) {
+      // A line terminator (LF, CR, LS, PS — ECMA §12.3/§12.4) ends the
+      // division-ambiguity window (no regex reading of its `/` can reach past
+      // it) and resets the prev-significant token: ASI may have ended the
+      // statement here, so the previous line's value/close context must not
+      // decide the next line's `/` (`debugger` ⏎ `/[//]x/.test(y)` is a
+      // regex statement). CRLF resets twice — harmless, both idempotent.
       state.pos += 1;
       state.lastSignificant = "other";
       if (state.ambiguityLevel !== null && level <= state.ambiguityLevel) state.ambiguityLevel = null;
