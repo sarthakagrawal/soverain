@@ -201,16 +201,19 @@ interface Values {
 /**
  * `renown algebra <expr | -> [--ast] [--root <path>] [--db <path>]
  * [--under <prefix>] [--json]` (§1.5). `argv` is the r1 §2.1.2 future-package
- * seam: the frozen router hands this everything after the `algebra` verb
- * (never the verb token itself — the router's own dispatch table already
- * knows which package owns it).
+ * seam, `[verb, ...rest]`: the router hands this the `algebra` verb token
+ * followed by everything after it. This package owns exactly one verb, so the
+ * leading token is dropped when present rather than dispatched on; a caller
+ * that hands over the bare `rest` (this package's own pre-seam callers) still
+ * works, since no expression operand is spelled `algebra`.
  */
 export async function runCli(argv: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<number> {
+  const args = argv[0] === "algebra" ? argv.slice(1) : argv;
   let values: Values;
   let positionals: string[];
   try {
     const parsed = parseArgs({
-      args: argv as string[],
+      args: args as string[],
       options: {
         ast: { type: "boolean" },
         root: { type: "string" },

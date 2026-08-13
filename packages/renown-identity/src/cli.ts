@@ -40,6 +40,7 @@ import {
   type DocumentId,
   type Modifier,
   type RagName,
+  type SourceSpan,
 } from "@soverain/renown-core";
 import {
   RenownIndexError,
@@ -967,6 +968,8 @@ interface JudgeCardVersion {
   readonly editKind: string | null;
   readonly hasDrift: boolean;
   readonly supersededBy: number | null;
+  /** The `{<…>}` bytes of the sequence carrying this version — §2.4.5's insertion site. */
+  readonly span: SourceSpan | null;
 }
 
 /**
@@ -1008,20 +1011,66 @@ function readCardVersionsForJudge(source: string, path: string, environment: Reg
           supersededBy = target === undefined ? null : judgeDefVersionNumber(target.name, target.modifier);
         }
       }
-      versions.push({ n, text: prose, editKind, hasDrift, supersededBy });
+      versions.push({ n, text: prose, editKind, hasDrift, supersededBy, span: record.span });
     }
   }
   return versions;
 }
 
 /** The version whose edit is drift-judgment-pending: a non-clarify edit kind with no drift(…) recorded yet. */
-function pendingDriftVersion(versions: readonly JudgeCardVersion[]): { readonly before: string; readonly after: string | null } | null {
+function pendingDriftVersion(
+  versions: readonly JudgeCardVersion[],
+): { readonly before: string; readonly after: string | null; readonly span: SourceSpan | null } | null {
   const pending = versions.find(
     (version) => version.editKind !== null && version.editKind !== "clarify" && !version.hasDrift && version.supersededBy !== null,
   );
   if (pending === undefined) return null;
   const target = versions.find((version) => version.n === pending.supersededBy);
-  return { before: pending.text, after: target?.text ?? null };
+  return { before: pending.text, after: target?.text ?? null, span: pending.span };
+}
+
+/**
+ * The `drift(…)` subtree of one accepted `edit-drift` sequence, as source
+ * bytes. The §2.4.4 gate has already established that every top-level written
+ * pair of an accepted `edit-drift` output is a `drift(…)` — this only has to
+ * find where that subtree starts and where its parenthesis balance closes.
+ */
+function driftSubtreeText(sequenceText: string): string | null {
+  const start = sequenceText.indexOf("^drift(");
+  if (start < 0) return null;
+  let depth = 0;
+  for (let index = start + "^drift".length; index < sequenceText.length; index += 1) {
+    const character = sequenceText[index];
+    if (character === "(") depth += 1;
+    else if (character === ")") {
+      depth -= 1;
+      if (depth === 0) return sequenceText.slice(start + 1, index + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * §2.4.5's second write mode: an accepted `edit-drift` tree is *inserted* into
+ * the meta-tree of the version the working card already marks
+ * `superseded_by` — completing the in-progress edit the §2.2 lint demands,
+ * rather than appending a free-standing sequence the lint would never read.
+ * Definition prose, version atoms and `active` markers are untouched: the
+ * edit is exactly the drift subtree, spliced into that one meta group.
+ */
+function insertDriftIntoVersion(cardSource: string, span: SourceSpan, driftTrees: readonly string[]): string | null {
+  if (driftTrees.length === 0) return null;
+  const sequence = cardSource.slice(span.startByte, span.endByte);
+  const close = sequence.lastIndexOf(">}");
+  if (close < 0) return null;
+  const head = sequence.slice(0, close);
+  const addition = driftTrees.join(",");
+  // A version already carrying a meta group (`^def-v1(superseded_by(…),edit(…))`)
+  // gains one more child; a bare `^def-v1` gains the group itself.
+  const rewritten = head.endsWith(")")
+    ? `${head.slice(0, -1)},${addition})`
+    : `${head}(${addition})`;
+  return `${cardSource.slice(0, span.startByte)}${rewritten}${sequence.slice(close)}${cardSource.slice(span.endByte)}`;
 }
 
 async function runJudge(rest: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<number> {
@@ -1058,6 +1107,7 @@ async function runJudge(rest: readonly string[], env: Readonly<Record<string, st
 
   let beforeText: string | null = null;
   let afterText: string | null = null;
+  let pendingSpan: SourceSpan | null = null;
   if (kind === "edit-drift") {
     const versions = readCardVersionsForJudge(cardSource, cardPath, environment);
     if (versions === null) return usageFail("judge", `card '${cardPath}' does not parse cleanly`);
@@ -1065,6 +1115,7 @@ async function runJudge(rest: readonly string[], env: Readonly<Record<string, st
     if (pending === null) return usageFail("judge", `no version on '${handle}' is awaiting a drift judgment`);
     beforeText = pending.before;
     afterText = pending.after;
+    pendingSpan = pending.span;
   }
 
   let counterpartHandle: RagName | null = null;
@@ -1144,8 +1195,22 @@ async function runJudge(rest: readonly string[], env: Readonly<Record<string, st
   let written = false;
   if (accepted && (parsed.values.write ?? false) && annotations.length > 0) {
     const beforeCard = readFileSync(cardFullPath, "utf8");
-    const separator = beforeCard.endsWith("\n\n") ? "" : beforeCard.endsWith("\n") ? "\n" : "\n\n";
-    writeFileSync(cardFullPath, `${beforeCard}${separator}${annotations.join("\n\n")}\n`);
+    // §2.4.5: `edit-drift` inserts into the superseded version's meta-tree;
+    // every other kind appends whole sequences to the card's Judgments end.
+    const inserted =
+      kind === "edit-drift" && pendingSpan !== null && beforeCard === cardSource
+        ? insertDriftIntoVersion(
+            beforeCard,
+            pendingSpan,
+            annotations.map(driftSubtreeText).filter((tree): tree is string => tree !== null),
+          )
+        : null;
+    if (inserted !== null) {
+      writeFileSync(cardFullPath, inserted);
+    } else {
+      const separator = beforeCard.endsWith("\n\n") ? "" : beforeCard.endsWith("\n") ? "\n" : "\n\n";
+      writeFileSync(cardFullPath, `${beforeCard}${separator}${annotations.join("\n\n")}\n`);
+    }
     written = true;
   }
 
