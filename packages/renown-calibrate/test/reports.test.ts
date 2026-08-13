@@ -11,6 +11,16 @@
  * Fixtures: renown-calibrate/synthetic + segments-fixture.json [ADR-0008].
  *
  * Single subtask: 9 tests must pass.
+ *
+ * Stream gate F1 rider (author-path extension): one signed review-queue sort
+ * vector over the pure reviewQueue() surface — salience decimals
+ * ["-0.5","0.3","-2"] must order salience-descending [0.3, -0.5, -2]. The
+ * queue's salience leg sorts numerically today and handles signs correctly;
+ * the decimal-string comparator (reports.ts's compareDecimalStrings, shared
+ * with pool.ts and sign-blind there) sits on the confidence tiebreak and the
+ * --max-confidence filter of the same sort. This vector pins the signed
+ * ordering law so the F1 fix — swapping the helpers to renown-core's
+ * sign-correct compareDecimal — cannot regress the queue.
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -18,6 +28,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseRegistryFile, mergeRegistryLayers } from "@soverain/renown-index";
+import { reviewQueue } from "../src/reports.ts";
 
 const PKG_INDEX = fileURLToPath(new URL("../src/index.ts", import.meta.url));
 const ROUTER = fileURLToPath(new URL("../../renown-index/src/cli.ts", import.meta.url));
@@ -215,5 +227,35 @@ describe("envelope discipline and the package surface (§3.3, §0.5)", () => {
     });
     expect(poolVerb.status).toBe(0);
     expect((JSON.parse(poolVerb.stdout.trim()) as { schema: string }).schema).toBe("renown-pool/1");
+  });
+});
+
+describe("signed salience — stream gate F1 rider", () => {
+  test("review-queue orders signed salience decimals correctly: [-0.5, 0.3, -2] sorts [0.3, -0.5, -2]", () => {
+    const registry = JSON.stringify({
+      schemaVersion: "renown/registry@2",
+      dimensions: {
+        confidence: { scale: "probability", encoding: "unit", integersOnly: false, domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true }, pool: "none" },
+        swing: { scale: "interval", integersOnly: false, pool: "none" },
+      },
+      tags: { confidence: { dimension: "confidence" }, swing: { dimension: "swing" } },
+    });
+    const layer = parseRegistryFile(registry);
+    if (!layer.ok) throw new Error(JSON.stringify(layer.errors));
+    const merged = mergeRegistryLayers([layer.layer]);
+    if (!merged.ok) throw new Error(JSON.stringify(merged.errors));
+
+    const saliences = ["-0.5", "0.3", "-2"];
+    const occurrences: Record<string, unknown>[] = [];
+    for (let i = 0; i < saliences.length; i++) {
+      occurrences.push({ occ_id: `d.rn#c${i}`, doc_id: "d.rn", seq_id: `s${i}`, carrier_occ: null, name: "confidence", depth: 0, modifier_kind: "scalar", lo: "0.5", hi: "0.5", set_json: null, dimension: "confidence", scale: "probability", source_lo: i * 10, source_hi: i * 10 + 2 });
+      occurrences.push({ occ_id: `d.rn#s${i}`, doc_id: "d.rn", seq_id: `s${i}`, carrier_occ: null, name: "swing", depth: 0, modifier_kind: "scalar", lo: saliences[i], hi: saliences[i], set_json: null, dimension: "swing", scale: "interval", source_lo: i * 10 + 5, source_hi: i * 10 + 7 });
+    }
+    const rows = { documents: [], sequences: [], occurrences, fullPairs: [] };
+
+    const outcome = reviewQueue(rows, merged.environment, { confidenceDimension: "confidence", salienceDimension: "swing" });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.result.rows.map((row) => row.salience)).toEqual([0.3, -0.5, -2]);
   });
 });

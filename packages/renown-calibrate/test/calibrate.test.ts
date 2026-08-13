@@ -246,3 +246,29 @@ describe("the pure library surface (§3.1)", () => {
     expect(JSON.stringify(shuffled)).toBe(JSON.stringify(straight));
   });
 });
+
+describe("malformed dataset rows — stream gate F3 rider", () => {
+  test("a JSONL row with a wrong-typed field is an RC001 refusal, never undefined join behavior", () => {
+    // The §5 error table's RC001 wording names the manifest and missing
+    // tables; a wrong-TYPED row field is the same class — "dataset
+    // missing/invalid" — and RC001 is the closest code the table implies
+    // (flagged: the table has no dedicated row-shape code; RC005 "internal
+    // invariant violation" would misattribute an input fault to the tool).
+    // Today toOccRow casts blindly (`row.source_lo as number`), so a string
+    // source_lo flows NaN into the pinned (document, source_lo) accumulation
+    // order — silently undefined behavior instead of a refusal.
+    const corrupted = mkdtempSync(join(tmpdir(), "rc-cal-corrupt-"));
+    for (const name of ["manifest.json", "documents.jsonl", "sequences.jsonl", "occurrences.jsonl", "full_pairs.jsonl"]) {
+      writeFileSync(join(corrupted, name), readFileSync(join(built.dataset, name), "utf8"));
+    }
+    const lines = readFileSync(join(corrupted, "occurrences.jsonl"), "utf8").split("\n").filter((l) => l.length > 0);
+    const row = JSON.parse(lines[0]!) as Record<string, unknown>;
+    row["source_lo"] = "not-a-number";
+    lines[0] = JSON.stringify(row);
+    writeFileSync(join(corrupted, "occurrences.jsonl"), `${lines.join("\n")}\n`);
+
+    const out = run(["--dimension", "confidence", "--outcome", "outcome", "--dataset", corrupted, "--root", SYNTHETIC, "--json"]);
+    expect(out.code).toBe(2);
+    expect(out.stdout + out.stderr).toContain("RC001");
+  });
+});
