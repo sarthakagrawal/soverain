@@ -10,10 +10,15 @@
  * state — including comments inside `${…}` template interpolation, which
  * re-enters code state with nesting tracked via a brace-depth counter local
  * to each interpolation. Everything else (strings, template text, regexes,
- * program tokens, the shebang line) is opaque. At an ambiguous `/` the
- * scanner applies the prev-significant-token rule (identifier, number, `)`,
- * `]`, postfix ⇒ division; else regex start); `//` and `/*` are unambiguous
- * and always open comments regardless of context. An unterminated block
+ * program tokens, the shebang line) is opaque. At a `/` the scanner applies
+ * the prev-significant-token rule: identifier/number/postfix ⇒ unambiguous
+ * division, normal scanning continues; `)`/`]` ⇒ division too, but this is
+ * the one genuinely parser-ambiguous context (r1 §3.1.2 table) — since ECMA
+ * regex literals cannot contain a raw newline, the scanner classifies every
+ * byte from that `/` through end-of-line as opaque (no comment, string,
+ * template, or regex recognition) and resumes ordinary scanning on the next
+ * line; anything else ⇒ regex start. `//` and `/*` are unambiguous and
+ * always open comments regardless of context. An unterminated block
  * comment, string, template literal, or regex fails the whole scan with one
  * RN102 diagnostic pinned to the opening construct — conservative by
  * construction (H11): uncertainty may hide prose as opaque or fail loudly,
@@ -160,7 +165,7 @@ interface ScanState {
   readonly documentId: DocumentId;
   readonly toByte: (index: number) => number;
   pos: number;
-  lastSignificant: "value" | "other";
+  lastSignificant: "value" | "close" | "other";
   opaqueStart: number;
   readonly regions: { kind: RegionKind; startByte: number; endByte: number }[];
   readonly comments: RawComment[];
@@ -267,38 +272,26 @@ function scanRegex(state: ScanState): void {
 }
 
 /**
- * F1 safety fix (r1 §3.1.2, H11): a `/` resolved as division by the
- * prev-significant-token heuristic, immediately followed by `[`, is exactly
- * the shape produced when a genuine regex start (`/[…`) gets misread as
- * division applied to an array/index literal — the heuristic has no way to
- * tell the two apart. Rather than trust `//`/`/*` inside the bracket run as
- * comment openers (which would risk promoting real regex-interior bytes to
- * prose, the forbidden direction), treat the run up to the matching `]` as
- * ambiguous opaque code: no comment, string, or nested-construct scanning
- * happens inside it. This mirrors scanRegex's own in-class handling (a
- * single-level flag, one backslash-escape skip) and widens opacity instead
- * of ever exposing possible program text as prose. An unclosed run (hits a
- * newline first) simply stops suppressing at that point and control returns
- * to ordinary code scanning — still never having opened a comment on bytes
- * that might belong to the ambiguous span.
+ * F1 safety fix, iteration 3 (r1 §3.1.2, H11): a `/` resolved as division is
+ * only genuinely ambiguous — a possible misread regex start — when the
+ * prev-significant token is `)` or `]`; identifier/number/postfix contexts
+ * are unambiguous division per the same table and must not reach this rule.
+ * In the ambiguous case, no bracket-triggered heuristic can structurally
+ * distinguish a misread regex from real division (any in-body shape —
+ * space-before-class, a class opening mid-body, or an escaped slash with no
+ * class at all — defeats a rule keyed on what immediately follows the `/`).
+ * Instead the fix widens opacity to the only sound bound: ECMA regex
+ * literals cannot contain a raw newline, so every possible regex reading of
+ * this `/` ends by end-of-line. The scanner therefore classifies every byte
+ * from the `/` through end-of-line as opaque — no comment, string, template,
+ * or regex recognition — and resumes ordinary scanning on the next line.
+ * This never exposes program text as prose (H11); its honest cost is that a
+ * genuine trailing `// comment` on such a line is hidden as opaque too.
  */
-function scanSuspectBracket(state: ScanState): void {
+function scanDivisionEolOpaque(state: ScanState): void {
   const { source, length } = state;
-  state.pos += 1; // consume the `[`
-  while (state.pos < length) {
-    const ch = source.charCodeAt(state.pos);
-    if (ch === 0x5c) {
-      state.pos += Math.min(2, length - state.pos);
-      continue;
-    }
-    if (ch === 0x5d) {
-      state.pos += 1;
-      state.lastSignificant = "value";
-      return;
-    }
-    if (ch === 0x0a) return;
-    state.pos += 1;
-  }
+  while (state.pos < length && source.charCodeAt(state.pos) !== 0x0a) state.pos += 1;
+  state.lastSignificant = "other";
 }
 
 function scanTemplate(state: ScanState): void {
@@ -350,12 +343,13 @@ function scanCode(state: ScanState, interp: boolean): void {
         scanBlockComment(state);
         continue;
       }
+      if (state.lastSignificant === "close") {
+        scanDivisionEolOpaque(state);
+        continue;
+      }
       if (state.lastSignificant === "value") {
         state.pos += 1;
         state.lastSignificant = "other";
-        if (state.pos < length && source.charCodeAt(state.pos) === 0x5b) {
-          scanSuspectBracket(state);
-        }
         continue;
       }
       scanRegex(state);
@@ -392,7 +386,7 @@ function scanCode(state: ScanState, interp: boolean): void {
 
     if (ch === 0x29 || ch === 0x5d) {
       state.pos += 1;
-      state.lastSignificant = "value";
+      state.lastSignificant = "close";
       continue;
     }
 
