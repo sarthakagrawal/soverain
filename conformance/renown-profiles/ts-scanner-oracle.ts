@@ -1,0 +1,230 @@
+/**
+ * Differential conformance oracle for the ts-js host scanner — the closure
+ * evidence the F1 review requires after three refuted fixes (enumerated
+ * vectors are done; the property is now checked against an independent
+ * reference lexer).
+ *
+ * Reference: the root `typescript` devDependency, driven WITH grammar
+ * context — `createSourceFile` (ScriptTarget.Latest, ScriptKind.TS, no JSX),
+ * whose parser rescans `/` as regex exactly where ECMA grammar expects an
+ * expression; comment trivia is then enumerated as the leading comment
+ * ranges over the parsed token tiling (every comment precedes exactly one
+ * token or the EndOfFileToken). A bare `createScanner` trivia scan is NOT a
+ * usable reference: it is context-free about `/` and shares our scanner's
+ * division blindness — on the ASI probe (`debugger` newline `/[//]x/…`) it
+ * reads the in-class `//` as a comment too, and the oracle would certify the
+ * divergence. THE PROPERTY (r1 §3.1.2 H11, stated differentially): every
+ * byte the profiles scanner classifies prose must lie within a reference
+ * comment trivia range. Prose-SHRINKING divergences are allowed — our scanner may hide
+ * genuine comments as opaque (the published false-negative direction) or
+ * fail the whole scan loudly with RN102; prose-GROWING never: a prose byte
+ * the reference lexer does not consider comment trivia is possible program
+ * text exposed as prose, the forbidden direction.
+ *
+ * The reference works in UTF-16 char offsets; our regions are UTF-8 byte
+ * offsets. Reference spans are converted through a char→byte prefix map
+ * (mirror of the package's private byteMapper — the byte arithmetic is part
+ * of the seam under test, so the oracle carries its own copy).
+ *
+ * Checkers return string | null (the house conformance style): null =
+ * conforming, otherwise a message carrying the minimized counterexample —
+ * source, offending byte range, snippet, and the reference comment spans —
+ * ready to be committed as an enumerated vector in a later iteration.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import tsc from "typescript";
+import fc from "fast-check";
+import { tsJsProfile } from "../../packages/renown-profiles-code/src/ts-js.ts";
+
+const TS_DIR = new URL("../fixtures/renown-profiles/ts/", import.meta.url);
+const REAL_DIR = new URL("../fixtures/renown-profiles/real-world/", import.meta.url);
+
+// ─── UTF-16 char index → UTF-8 byte offset (mirror of ts-js's byteMapper) ────
+
+function unitWidth(source: string, index: number): number {
+  const code = source.charCodeAt(index);
+  if (code < 0x80) return 1;
+  if (code < 0x800) return 2;
+  if (code >= 0xd800 && code <= 0xdbff) {
+    const low = source.charCodeAt(index + 1);
+    return low >= 0xdc00 && low <= 0xdfff ? 2 : 3;
+  }
+  if (code >= 0xdc00 && code <= 0xdfff) {
+    const high = source.charCodeAt(index - 1);
+    return high >= 0xd800 && high <= 0xdbff ? 2 : 3;
+  }
+  return 3;
+}
+
+function byteMapper(source: string): (index: number) => number {
+  let ascii = true;
+  for (let i = 0; i < source.length; i++) {
+    if (source.charCodeAt(i) > 0x7f) {
+      ascii = false;
+      break;
+    }
+  }
+  if (ascii) return (index) => index;
+  const prefix: number[] = new Array<number>(source.length + 1);
+  let bytes = 0;
+  for (let i = 0; i < source.length; i++) {
+    prefix[i] = bytes;
+    bytes += unitWidth(source, i);
+  }
+  prefix[source.length] = bytes;
+  return (index) => prefix[index] ?? bytes;
+}
+
+// ─── The reference lexer's comment spans, in bytes ───────────────────────────
+
+function referenceCommentByteSpans(source: string): readonly (readonly [number, number])[] {
+  const toByte = byteMapper(source);
+  const sourceFile = tsc.createSourceFile("oracle-reference.ts", source, tsc.ScriptTarget.Latest, false, tsc.ScriptKind.TS);
+  const charSpans = new Map<number, number>();
+  // Every comment lives in exactly one token gap (the full-start trivia of a
+  // parsed token, or of the EndOfFileToken — itself a child of the source
+  // file), so walking the token tiling's gaps enumerates all of them. TS
+  // splits gap trivia at line breaks: a comment starting on the previous
+  // token's line is TRAILING trivia, one after a newline is LEADING trivia —
+  // both must be collected. The parser has already rescanned regex literals,
+  // so lookalikes inside them are token text, not trivia; the error-tolerant
+  // parser never throws on adversarial input.
+  const collect = (node: tsc.Node): void => {
+    const children = node.getChildren(sourceFile);
+    if (children.length === 0) {
+      const gap = node.getFullStart();
+      for (const range of tsc.getTrailingCommentRanges(source, gap) ?? []) charSpans.set(range.pos, range.end);
+      for (const range of tsc.getLeadingCommentRanges(source, gap) ?? []) charSpans.set(range.pos, range.end);
+      return;
+    }
+    for (const child of children) collect(child);
+  };
+  collect(sourceFile);
+  return [...charSpans.entries()].map(([start, end]) => [toByte(start), toByte(end)] as const).sort((a, b) => a[0] - b[0]);
+}
+
+// ─── The differential property over one source ───────────────────────────────
+
+/**
+ * null when conforming: the scan failed loudly with RN102 only, or every
+ * prose byte lies inside one reference comment token span. Otherwise a
+ * counterexample message (prose-growing divergence, or a non-RN102 refusal).
+ */
+export function proseWithinReferenceComments(source: string, label: string): string | null {
+  const outcome = tsJsProfile.scan(source, label as never);
+  if (!outcome.ok) {
+    const foreign = outcome.diagnostics.filter((diagnostic) => diagnostic.code !== "RN102");
+    if (foreign.length === 0) return null; // loud failure is the sanctioned direction
+    return `${label}: refused with non-RN102 diagnostics ${JSON.stringify(foreign.map((d) => d.code))} over source ${JSON.stringify(source)}`;
+  }
+  const reference = referenceCommentByteSpans(source);
+  for (const region of outcome.regions) {
+    if (region.kind !== "prose") continue;
+    const contained = reference.some(([start, end]) => start <= region.startByte && region.endByte <= end);
+    if (contained) continue;
+    const snippet = Buffer.from(source, "utf8").subarray(region.startByte, region.endByte).toString("utf8");
+    return (
+      `${label}: prose-growing divergence — bytes [${region.startByte}, ${region.endByte}) ` +
+      `${JSON.stringify(snippet)} are prose but lie in no reference comment token ` +
+      `(reference comment spans: ${JSON.stringify(reference)}) over source ${JSON.stringify(source)}`
+    );
+  }
+  return null;
+}
+
+// ─── Drive 1 + 2: every committed fixture, then the real-world corpus ────────
+
+function fixtureConformance(dir: URL, extensions: readonly string[]): string | null {
+  const names = readdirSync(fileURLToPath(dir))
+    .filter((name) => extensions.some((extension) => name.endsWith(extension)))
+    .sort();
+  if (names.length === 0) return `no fixtures matching ${JSON.stringify(extensions)} under ${dir.pathname}`;
+  for (const name of names) {
+    const source = readFileSync(fileURLToPath(new URL(name, dir)), "utf8");
+    const divergence = proseWithinReferenceComments(source, name);
+    if (divergence !== null) return divergence;
+  }
+  return null;
+}
+
+/** Every committed ts fixture (including .ts.rn compounds and the RN102 vector). */
+export function checkFixtureConformance(): string | null {
+  return fixtureConformance(TS_DIR, [".ts", ".ts.rn"]);
+}
+
+/** The H11 real-world ts corpus files. */
+export function checkRealWorldConformance(): string | null {
+  return fixtureConformance(REAL_DIR, [".ts"]);
+}
+
+// ─── Drive 3: the seeded generator over the dangerous grammar ────────────────
+
+const arbContext = fc.constantFrom("if (x) ", "while (ok) ", "foo() ", "f(a, b) ", "arr[i] ", "m[0] ");
+const arbSlashBody = fc.constantFrom("a", "re", "a[//]b", "[/*]", " [//]", "a\\/", "[a/]x", "ab+c", "a//b", "a/* c", "2 /* c");
+const arbTail = fc.constantFrom("", ".test(y);", " && b();", ";");
+const arbTrailingComment = fc.constantFrom("", " // note", " /* b */");
+
+/** The `)`/`]`-ambiguity family: context, `/`, dangerous body, optional tail. */
+const arbSlashLine = fc
+  .tuple(arbContext, arbSlashBody, arbTail, arbTrailingComment)
+  .map(([context, body0, tail, comment]) => {
+    const body = body0.startsWith("/") || body0.startsWith("*") ? `a${body0}` : body0;
+    return `${context}/${body}${tail}${comment}`;
+  });
+
+/** Unambiguous-regex statements (assignment context) with in-body lookalikes. */
+const arbRegexLine = fc
+  .tuple(fc.constantFrom("const r = ", "let p = ", "return "), arbSlashBody)
+  .map(([head, body0]) => {
+    const body = body0.startsWith("/") || body0.startsWith("*") ? `a${body0}` : body0;
+    return `${head}/${body}/.test(z);`;
+  });
+
+/** Template literals: interpolation with embedded comments and division; multi-line openings. */
+const arbTemplateLine = fc.constantFrom(
+  "const t = `plain ${x} text`;",
+  "const t = `a ${x /* inner */} b`;",
+  "const t = `a ${(v) / w / 2} b`;",
+  "const u = `open\n// looks like a comment`;",
+  "const u = `one\ntwo ${y}\n// three`;",
+  "if (a) /re/ + `\n// text`;",
+);
+
+/** Line-continued strings whose second line opens with comment lookalikes. */
+const arbStringLine = fc.constantFrom(
+  "const s = 'x\\\n// inside';",
+  "const s = \"y\\\n/* also inside\";",
+  "const a = (b) / 'x\\\n// inside';",
+);
+
+/** ASI shapes: value-context line ends, regex-opening next line. */
+const arbAsiPair = fc.constantFrom(
+  "debugger\n/[//]x/.test(y);",
+  "return\n/a[//]b/.test(y);",
+  "f(x)\n/[/*]q/.test(y);",
+);
+
+/** Genuine comments (the prose the scanner may keep or hide, never invent). */
+const arbCommentLine = fc.constantFrom("// real note", "/* one line */", "/* two\n * lines */");
+
+const arbPlainLine = fc.constantFrom("f(a, b);", "const n = 1;", "let z = a + b;", "arr.push(9);");
+
+const arbStatement = fc.oneof(
+  { weight: 4, arbitrary: arbSlashLine },
+  { weight: 2, arbitrary: arbRegexLine },
+  { weight: 3, arbitrary: arbTemplateLine },
+  { weight: 2, arbitrary: arbStringLine },
+  { weight: 2, arbitrary: arbAsiPair },
+  { weight: 2, arbitrary: arbCommentLine },
+  { weight: 2, arbitrary: arbPlainLine },
+);
+
+/** 1–5 statements of the dangerous grammar, newline-joined. */
+export const arbDangerousSource: fc.Arbitrary<string> = fc
+  .array(arbStatement, { minLength: 1, maxLength: 5 })
+  .map((statements) => `${statements.join("\n")}\n`);
+
+/** Seed and run count pinned so a red run replays byte-identically. */
+export const ORACLE_SEED = 20260813;
+export const ORACLE_RUNS = 300;
