@@ -28,11 +28,22 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { type } from "arktype";
-import type { DocumentId, RagName } from "@soverain/renown-core";
+import {
+  markdownProfile,
+  metaTree,
+  parseDocument,
+  validateGraph,
+  writtenTags,
+  type DocumentId,
+  type Modifier,
+  type RagName,
+} from "@soverain/renown-core";
 import {
   RenownIndexError,
+  checkDeclarations,
   inspectOccurrence,
   loadRegistryEnvironment,
   openIndex,
@@ -45,8 +56,17 @@ import {
   type RxIssue,
 } from "@soverain/renown-index";
 import { readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.ts";
-import { createBindingResolver, systemGitHistory, type HandleOccurrence } from "./binding.ts";
+import { createBindingResolver, systemGitHistory, RenownIdentityError, type HandleOccurrence } from "./binding.ts";
 import { lintIdentity, type LockFile as EditsLockFile } from "./edits.ts";
+import {
+  recordedFixtureProvider,
+  claudeCliProvider,
+  validateJudgeOutput,
+  type JudgeProvider,
+  type JudgeRequest,
+  type JudgeRequestContext,
+  type JudgeRequestKind,
+} from "./judge.ts";
 
 const EXIT_OK = 0;
 const EXIT_FINDINGS = 1;
@@ -348,6 +368,31 @@ function readLockFileLocal(root: string): LockFile | null {
   }
 }
 
+/**
+ * `GIT_DIR`/`GIT_WORK_TREE`/etc pin *which* repository `git` resolves to,
+ * overriding path-based discovery entirely. A parent process (a git hook
+ * running this CLI's own test suite, notably) may have these exported for
+ * its own commit; `systemGitHistory` forwards the whole `env` object
+ * verbatim to every spawned `git`, so left unstripped they hijack every
+ * corpus's `repoRoot` lookup into the invoking hook's repository instead of
+ * the corpus's own (or its honest "no git here" null).
+ */
+const GIT_REPO_PINNING_ENV_KEYS: readonly string[] = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_CEILING_DIRECTORIES",
+];
+
+function gitSafeEnv(env: Readonly<Record<string, string | undefined>>): Readonly<Record<string, string | undefined>> {
+  const next: Record<string, string | undefined> = { ...env };
+  for (const key of GIT_REPO_PINNING_ENV_KEYS) delete next[key];
+  return next;
+}
+
 /** Degrades to "no git" honestly (§2.3) rather than crashing when git itself is unavailable in the environment. */
 function safeRepoRoot(gitHistory: { repoRoot(pathInside: string): string | null }, root: string): string | null {
   try {
@@ -603,7 +648,7 @@ async function runEntitiesReport(rest: readonly string[], env: Readonly<Record<s
     }
     const handles = requested === undefined ? allHandles : [requested];
 
-    const gitHistory = systemGitHistory(env);
+    const gitHistory = systemGitHistory(gitSafeEnv(env));
     const repoRoot = safeRepoRoot(gitHistory, root);
     const bindingBasis = repoRoot === null ? "pins-only" : "git";
     const git = repoRoot === null ? null : gitHistory;
@@ -720,13 +765,13 @@ function isInformed(
   handle: string,
   document: string,
   span: { readonly startByte: number; readonly endByte: number },
-): { readonly informed: boolean; readonly grain: "span" | "document" } {
+): { readonly informed: boolean; readonly grain: "span" | "document"; readonly hasMatch: boolean } {
   const matching = receipts.filter((receipt) => receipt.handle === handle && receipt.document === document);
   const withSpan = matching.filter((receipt): receipt is Receipt & { span: { startByte: number; endByte: number } } => receipt.span !== null);
   if (withSpan.length > 0) {
-    return { informed: withSpan.some((receipt) => spanContains(receipt.span, span)), grain: "span" };
+    return { informed: withSpan.some((receipt) => spanContains(receipt.span, span)), grain: "span", hasMatch: true };
   }
-  return { informed: matching.length > 0, grain: "document" };
+  return { informed: matching.length > 0, grain: "document", hasMatch: matching.length > 0 };
 }
 
 async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<number> {
@@ -764,7 +809,7 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
       }
     }
 
-    const gitHistory = systemGitHistory(env);
+    const gitHistory = systemGitHistory(gitSafeEnv(env));
     const repoRoot = safeRepoRoot(gitHistory, root);
     const git = repoRoot === null ? null : gitHistory;
 
@@ -797,6 +842,7 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
     let rawCount = 0;
     let judgedCount = 0;
     const backlog: { readonly ragId: string; readonly document: string; readonly handle: string }[] = [];
+    const receiptGrainByHandle = new Map<string, "span" | "document">();
 
     for (const handle of allHandles) {
       const card = cardByHandle.get(handle);
@@ -805,7 +851,10 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
         if (card !== undefined && hit.span.path === card.path) continue;
         totalCount += 1;
         const informedResult =
-          receiptsRead === null ? { informed: false } : isInformed(receiptsRead.receipts, handle, hit.span.path, hit.span);
+          receiptsRead === null
+            ? { informed: false, hasMatch: false, grain: "document" as const }
+            : isInformed(receiptsRead.receipts, handle, hit.span.path, hit.span);
+        if (informedResult.hasMatch) receiptGrainByHandle.set(handle, informedResult.grain);
         if (informedResult.informed) {
           informedCount += 1;
           continue;
@@ -825,6 +874,9 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
       receipts: receiptsSummary,
       informedUseRate,
       ...(note !== null ? { note } : {}),
+      ...(receiptsRead !== null
+        ? { receiptJoins: [...receiptGrainByHandle].map(([handle, joinGrain]) => ({ handle, joinGrain })) }
+        : {}),
       rawUses: { count: rawCount, judged: judgedCount, backlog },
       unclassifiedEdits,
       frozenHandleViolations,
@@ -840,11 +892,298 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
   }
 }
 
-// ─── `renown judge` (§2.4.5, §2.5) — lands in subtask 2 ──────────────────────
+// ─── `renown judge` (§2.4.5, §2.5) ───────────────────────────────────────────
 
-async function runJudge(_rest: readonly string[], _env: Readonly<Record<string, string | undefined>>): Promise<number> {
-  process.stderr.write("renown judge: not yet implemented\n");
-  return EXIT_USAGE;
+const JUDGE_KINDS: ReadonlySet<string> = new Set(["edit-drift", "raw-use-binds", "same-as"]);
+const JUDGE_PROVIDERS: ReadonlySet<string> = new Set(["recorded", "claude"]);
+
+const PROMPT_TEMPLATE_PATH = fileURLToPath(new URL("../prompts/judge-card-diff.md", import.meta.url));
+
+interface JudgeFlags {
+  readonly root?: string;
+  readonly db?: string;
+  readonly json?: boolean;
+  readonly kind?: string;
+  readonly against?: string;
+  readonly contexts?: string;
+  readonly provider?: string;
+  readonly fixtures?: string;
+  readonly write?: boolean;
+}
+
+function parseJudgeArgs(
+  rest: readonly string[],
+): { readonly ok: true; readonly values: JudgeFlags; readonly positionals: readonly string[] } | { readonly ok: false; readonly message: string } {
+  try {
+    const { values, positionals } = parseArgs({
+      args: rest as string[],
+      options: {
+        root: { type: "string" },
+        db: { type: "string" },
+        json: { type: "boolean" },
+        kind: { type: "string" },
+        against: { type: "string" },
+        contexts: { type: "string" },
+        provider: { type: "string" },
+        fixtures: { type: "string" },
+        write: { type: "boolean" },
+      },
+      allowPositionals: true,
+    });
+    return { ok: true, values, positionals };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "could not parse arguments" };
+  }
+}
+
+/** The §2.4's rendered prompt (`{{token}}` substitution); ignored by the recorded provider, used by the interlocked claude-cli one. */
+function renderJudgePrompt(request: JudgeRequest): string {
+  const template = readFileSync(PROMPT_TEMPLATE_PATH, "utf8");
+  return template
+    .replaceAll("{{kind}}", request.kind)
+    .replaceAll("{{handle}}", request.handle)
+    .replaceAll("{{counterpartHandle}}", request.counterpartHandle ?? "(none)")
+    .replaceAll("{{cardSource}}", request.cardSource)
+    .replaceAll("{{beforeText}}", request.beforeText ?? "(none)")
+    .replaceAll("{{afterText}}", request.afterText ?? "(none)")
+    .replaceAll("{{counterpartCardSource}}", request.counterpartCardSource ?? "(none)")
+    .replaceAll("{{contexts}}", JSON.stringify(request.contexts, null, 2));
+}
+
+/** The exact `{<…>}` bytes of each top-level sequence in an accepted judge output, in source order. */
+function extractSequenceTexts(raw: string): readonly string[] {
+  const parsed = parseDocument(raw, { documentId: "judge-output" as DocumentId, profile: markdownProfile });
+  if (!parsed.ok) return [];
+  const topLevel = [...parsed.graph.sequences.values()]
+    .filter((record) => record.virtualKind === null && record.sequence[0] === parsed.documentRootId)
+    .sort((a, b) => (a.span?.startByte ?? 0) - (b.span?.startByte ?? 0));
+  const texts: string[] = [];
+  for (const record of topLevel) {
+    if (record.span !== null) texts.push(raw.slice(record.span.startByte, record.span.endByte));
+  }
+  return texts;
+}
+
+const JUDGE_EDIT_KINDS: ReadonlySet<string> = new Set(["clarify", "narrow", "widen", "split", "merge"]);
+const JUDGE_DEF_V_NAME = "def-v";
+const JUDGE_BARE_POSITIVE_INTEGER = /^[1-9][0-9]*$/;
+
+function judgeDefVersionNumber(name: string, modifier: Modifier | null): number | null {
+  if (name !== JUDGE_DEF_V_NAME || modifier === null || modifier.kind !== "scalar") return null;
+  return JUDGE_BARE_POSITIVE_INTEGER.test(modifier.value) ? Number(modifier.value) : null;
+}
+
+interface JudgeCardVersion {
+  readonly n: number;
+  readonly text: string;
+  readonly editKind: string | null;
+  readonly hasDrift: boolean;
+  readonly supersededBy: number | null;
+}
+
+/**
+ * A minimal, judge-request-only reading of a card's `def-vN` versions.
+ * Unlike `cards.ts`'s `readCard`, this never applies the §2.1 structure
+ * rules — a card mid-edit awaiting a drift judgment is *expected* to fail
+ * `missing-drift`; that is exactly the state `renown judge --kind
+ * edit-drift` reads it in, so gating on `readCard`'s `ok: true` would make
+ * the one card state this verb exists for unreadable.
+ */
+function readCardVersionsForJudge(source: string, path: string, environment: RegistryEnvironment): readonly JudgeCardVersion[] | null {
+  const parsed = parseDocument(source, { documentId: path as DocumentId, profile: markdownProfile });
+  if (!parsed.ok) return null;
+  if (validateGraph(parsed.graph).length > 0) return null;
+  if (checkDeclarations(parsed.graph, environment).length > 0) return null;
+
+  const graph = parsed.graph;
+  const topLevel = [...graph.sequences.values()].filter(
+    (record) => record.virtualKind === null && record.sequence[0] === parsed.documentRootId,
+  );
+  const versions: JudgeCardVersion[] = [];
+  for (const record of topLevel) {
+    const prose = record.sequence[1];
+    for (const pair of writtenTags(graph, record.id)) {
+      const n = judgeDefVersionNumber(pair.name, pair.modifier);
+      if (n === null) continue;
+      const tree = metaTree(graph, pair.occurrence);
+      let editKind: string | null = null;
+      let hasDrift = false;
+      let supersededBy: number | null = null;
+      for (const child of tree.children) {
+        if (child.name === "edit") {
+          const kind = child.children[0]?.name;
+          if (kind !== undefined && JUDGE_EDIT_KINDS.has(kind)) editKind = kind;
+        } else if (child.name === "drift") {
+          hasDrift = true;
+        } else if (child.name === "superseded_by") {
+          const target = child.children[0];
+          supersededBy = target === undefined ? null : judgeDefVersionNumber(target.name, target.modifier);
+        }
+      }
+      versions.push({ n, text: prose, editKind, hasDrift, supersededBy });
+    }
+  }
+  return versions;
+}
+
+/** The version whose edit is drift-judgment-pending: a non-clarify edit kind with no drift(…) recorded yet. */
+function pendingDriftVersion(versions: readonly JudgeCardVersion[]): { readonly before: string; readonly after: string | null } | null {
+  const pending = versions.find(
+    (version) => version.editKind !== null && version.editKind !== "clarify" && !version.hasDrift && version.supersededBy !== null,
+  );
+  if (pending === undefined) return null;
+  const target = versions.find((version) => version.n === pending.supersededBy);
+  return { before: pending.text, after: target?.text ?? null };
+}
+
+async function runJudge(rest: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<number> {
+  const parsed = parseJudgeArgs(rest);
+  if (!parsed.ok) return usageFail("judge", parsed.message);
+  const [handle, ...extra] = parsed.positionals;
+  if (handle === undefined) return usageFail("judge", "missing <handle> operand");
+  if (extra.length > 0) return usageFail("judge", `unexpected operand '${extra[0]}'`);
+
+  const kind = parsed.values.kind ?? "raw-use-binds";
+  if (!JUDGE_KINDS.has(kind)) return usageFail("judge", `--kind must be one of edit-drift, raw-use-binds, same-as (got '${kind}')`);
+
+  const providerName = parsed.values.provider ?? "recorded";
+  if (!JUDGE_PROVIDERS.has(providerName)) return usageFail("judge", `--provider must be recorded or claude (got '${providerName}')`);
+
+  const rootResolved = resolveRootPlain(parsed.values.root);
+  if (!rootResolved.ok) return usageFail("judge", rootResolved.message);
+  const root = rootResolved.root;
+  const json = parsed.values.json ?? false;
+
+  const environmentOutcome = loadRegistryEnvironment(root, env);
+  if (!environmentOutcome.ok) return reportRxIssues("judge", environmentOutcome.errors);
+  const environment = environmentOutcome.environment;
+
+  const cardPath = declaredCardPath(environment, handle);
+  if (cardPath === null) return usageFail("judge", `unknown handle '${handle}' (no declared card)`);
+  const cardFullPath = join(root, cardPath);
+  let cardSource: string;
+  try {
+    cardSource = readFileSync(cardFullPath, "utf8");
+  } catch (error) {
+    return usageFail("judge", `cannot read card '${cardPath}': ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  let beforeText: string | null = null;
+  let afterText: string | null = null;
+  if (kind === "edit-drift") {
+    const versions = readCardVersionsForJudge(cardSource, cardPath, environment);
+    if (versions === null) return usageFail("judge", `card '${cardPath}' does not parse cleanly`);
+    const pending = pendingDriftVersion(versions);
+    if (pending === null) return usageFail("judge", `no version on '${handle}' is awaiting a drift judgment`);
+    beforeText = pending.before;
+    afterText = pending.after;
+  }
+
+  let counterpartHandle: RagName | null = null;
+  let counterpartCardSource: string | null = null;
+  if (kind === "same-as") {
+    const against = parsed.values.against;
+    if (against === undefined) return usageFail("judge", "--kind same-as requires --against <handle>");
+    const counterpartPath = declaredCardPath(environment, against);
+    if (counterpartPath === null) return usageFail("judge", `unknown counterpart handle '${against}' (no declared card)`);
+    try {
+      counterpartCardSource = readFileSync(join(root, counterpartPath), "utf8");
+    } catch (error) {
+      return usageFail("judge", `cannot read counterpart card '${counterpartPath}': ${error instanceof Error ? error.message : String(error)}`);
+    }
+    counterpartHandle = against as RagName;
+  }
+
+  let contexts: readonly JudgeRequestContext[] = [];
+  if (parsed.values.contexts !== undefined) {
+    let contextsText: string;
+    try {
+      contextsText = readFileSync(parsed.values.contexts, "utf8");
+    } catch (error) {
+      return usageFail("judge", `cannot read --contexts file: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    try {
+      contexts = JSON.parse(contextsText) as readonly JudgeRequestContext[];
+    } catch {
+      return usageFail("judge", `--contexts file '${parsed.values.contexts}' is not valid JSON`);
+    }
+  }
+
+  const request: JudgeRequest = {
+    kind: kind as JudgeRequestKind,
+    handle: handle as RagName,
+    cardSource,
+    beforeText,
+    afterText,
+    counterpartHandle,
+    counterpartCardSource,
+    contexts,
+  };
+
+  let provider: JudgeProvider;
+  if (providerName === "recorded") {
+    if (parsed.values.fixtures === undefined) return usageFail("judge", "--provider recorded requires --fixtures <dir>");
+    provider = recordedFixtureProvider(parsed.values.fixtures);
+  } else {
+    provider = claudeCliProvider(env);
+  }
+
+  let raw: string;
+  try {
+    raw = await provider.respond(request, renderJudgePrompt(request));
+  } catch (error) {
+    const code = error instanceof RenownIdentityError ? `${error.code}: ` : "";
+    const message = error instanceof Error ? error.message : "the judge provider failed";
+    process.stderr.write(`renown judge: ${code}${message}\n`);
+    return EXIT_USAGE;
+  }
+
+  const trimmed = raw.trim();
+  let accepted = true;
+  let rejections: readonly { readonly code: string; readonly message: string }[] = [];
+  let annotations: readonly string[] = [];
+
+  if (trimmed !== "") {
+    const outcome = validateJudgeOutput(raw, request, environment);
+    if (!outcome.ok) {
+      accepted = false;
+      rejections = outcome.reasons.map((reason) => ({ code: "RI007", message: reason }));
+    } else {
+      annotations = extractSequenceTexts(raw);
+    }
+  }
+
+  let written = false;
+  if (accepted && (parsed.values.write ?? false) && annotations.length > 0) {
+    const beforeCard = readFileSync(cardFullPath, "utf8");
+    const separator = beforeCard.endsWith("\n\n") ? "" : beforeCard.endsWith("\n") ? "\n" : "\n\n";
+    writeFileSync(cardFullPath, `${beforeCard}${separator}${annotations.join("\n\n")}\n`);
+    written = true;
+  }
+
+  const envelope = {
+    ok: true,
+    schema: "renown-judge/1",
+    handle,
+    kind,
+    provider: providerName,
+    accepted,
+    annotations,
+    rejections,
+    written,
+  };
+
+  if (json) emitJsonLine(envelope);
+  else {
+    if (accepted) {
+      for (const annotation of annotations) process.stdout.write(`${annotation}\n`);
+      if (annotations.length === 0) process.stdout.write("renown judge: no judgment warranted\n");
+    } else {
+      for (const rejection of rejections) process.stderr.write(`renown judge: ${rejection.code} ${rejection.message}\n`);
+    }
+  }
+
+  return accepted ? EXIT_OK : EXIT_FINDINGS;
 }
 
 // ─── `renown query` — delegated to `./expand.ts` (§2.6), lazily ─────────────
