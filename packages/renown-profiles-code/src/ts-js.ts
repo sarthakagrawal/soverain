@@ -30,10 +30,28 @@
  * may have ended the statement and the previous line's value context must not
  * decide this line's `/`, and a line terminator in code state also closes the
  * window opened on that line. An unterminated block comment, string, template
- * literal, or regex fails the whole scan with one RN102 diagnostic pinned to
- * the opening construct — conservative by construction (H11): uncertainty
- * may hide prose as opaque or fail loudly, but a possible program byte is
- * never exposed as prose.
+ * literal, or regex — and an ambiguous `/` whose tail cannot be proved
+ * line-closed — fails the whole scan with one RN102 diagnostic pinned to the
+ * opening construct.
+ *
+ * H11, stated with its actual conditions rather than universally. Uncertainty
+ * may hide prose as opaque or fail loudly; a possible program byte is never
+ * exposed as prose PROVIDED the input is a program the ECMA grammar accepts.
+ * The guarantee rests on the prev-significant-token rule resolving each `/`
+ * into a bucket the scanner then handles conservatively: `)`/`]` is the
+ * ambiguous one and is covered by the window above, while every word-run not
+ * in the small regex-context allow-list falls into the value bucket, where a
+ * `/` is read as division outright. In a conforming program a regex literal
+ * cannot follow such a word on the same line (the words that may precede one —
+ * `return`, `case`, `typeof`, `of`, … — are allow-listed), so the value
+ * bucket is safe there. On input the grammar rejects it is not: in
+ * `debugger/m[i] return` followed by a `/*}*` + `/` comment, the misread `/`
+ * leaves that later comment opener standing in what a conforming reading
+ * calls regex interior, and those bytes are emitted as prose. That residue is
+ * published in conformance/fixtures/renown-profiles/divergences-ts-js.json, the
+ * law for what this scanner may diverge on (§3.1.6); the differential oracle
+ * in conformance/renown-profiles/ holds the rest of the claim to a
+ * `ts.createSourceFile` trivia reference.
  *
  * Pure module: no IO of any kind. Scans are pure functions of
  * (source, documentId) (§5.4.5).
