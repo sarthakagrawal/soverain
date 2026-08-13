@@ -47,11 +47,23 @@
  * contexts flip their line tails opaque (the edge-regex.ts lines 7/11
  * direction: prose-hidden-as-opaque).
  *
- * 13 tests. At authoring iteration 3 (red phase, current main): the two
- * first-wave F1 vectors, the four counterexample probes, the seeded property
- * and the `)`-context divergence pin fail (8 red); the three overshoot
- * guards, the F2 golden and the identifier-context pin pass (5 green).
- * Post-fix target: 13/13 green.
+ * Iteration 4 (third refutation): the EOL-conservative rule of 1f7d521
+ * classifies the rest of the line opaque WITHOUT LEXING IT, so a multi-line
+ * construct that OPENS in the skipped tail (template literal, line-continued
+ * string, block comment) loses its state at the newline and the next line is
+ * scanned in code state — reopening the F1 direction one line down; and
+ * `lastSignificant` survives newlines, so an ASI line start (`debugger` then
+ * a regex line) is misread as identifier-context division. Four probes pin
+ * those shapes conservative-direction; a fifth pins the template-interp
+ * division shape, which today fails loudly (RN102 unterminated template) —
+ * loud or correctly scanned both pass, prose of program text never; its
+ * publication is enforced by the divergence-disclosure test in the
+ * conformance oracle suite (conformance/renown-profiles/).
+ *
+ * 18 tests. At authoring iteration 4 (red phase, current main = 1f7d521):
+ * the four iteration-4 probes fail; everything else — including the whole
+ * iteration-3 set, now green under the EOL rule — passes (14 green, 4 red).
+ * Post-fix target: 18/18 green.
  */
 import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -301,5 +313,61 @@ describe("post-fix divergence pins (the edge-regex direction: prose-hidden-as-op
     const view = proseView(source, "pin-paren.ts");
     expect(view.rejected).toBe(false);
     expect(view.prose).toEqual([]);
+  });
+});
+
+describe("F1 iteration 4 — the EOL rule drops lexer state at the newline (r1 §3.1.2)", () => {
+  test("(1) a template opening inside the skipped tail: line 2 template text must not become prose", () => {
+    // 1f7d521 skips to EOL as opaque without lexing, so the backtick that
+    // OPENS a template in the skipped tail is never seen; line 2 — really
+    // template text — is scanned as code and its `//` opens a comment:
+    // current prose [16, 25) = "// text`;". Protect all of line 2.
+    const source = "if (a) /re/ + `\n// text`;\n";
+    const lineTwo = source.indexOf("\n") + 1;
+    expectNoProseWithin(source, "iter4-template.ts", lineTwo, source.length);
+  });
+
+  test("(2) a line-continued string: line 2 string text must not become prose (division IS the true reading)", () => {
+    // `(b) / 'x\<newline>// inside';` — the division is CORRECT here and the
+    // string legally continues across the escaped newline; the EOL skip
+    // never lexes the quote, line 2 is scanned as code: current prose
+    // [20, 31) = "// inside';". Protect all of line 2.
+    const source = "const a = (b) / 'x\\\n// inside';\n";
+    const lineTwo = source.indexOf("\n") + 1;
+    expectNoProseWithin(source, "iter4-string.ts", lineTwo, source.length);
+  });
+
+  test("(3) a block comment opening inside the skipped tail: `code();` after its closer must not become prose", () => {
+    // `/* c` opens on line 1 inside the skipped tail and closes mid-line 2;
+    // the unlexed opener means line 2's `//` reads as a line comment
+    // swallowing the whole line: current prose [23, 50) =
+    // "// still comment */ code();". The comment interior is genuine prose
+    // under the true reading (hiding it is sanctioned); `code();` is program
+    // text — protect exactly it.
+    const source = "const q = (b) / 2 /* c\n// still comment */ code();\n";
+    const lo = source.indexOf("code();");
+    expectNoProseWithin(source, "iter4-block.ts", lo, lo + "code();".length);
+  });
+
+  test("(4) ASI: `lastSignificant` must not survive the newline — `debugger` then a regex line", () => {
+    // `debugger` sets value context and the newline is treated as plain
+    // whitespace, so line 2's `/` is read as identifier-context division and
+    // the in-class `//` opens a comment: current prose [11, 25) =
+    // "//]x/.test(y);". Under the true reading line 2 is a regex statement —
+    // protect all of it.
+    const source = "debugger\n/[//]x/.test(y);\n";
+    const lineTwo = source.indexOf("/[");
+    expectNoProseWithin(source, "iter4-asi.ts", lineTwo, source.length);
+  });
+
+  test("(5) disclosure pin: template-interpolation division may stay loud (RN102) or scan correctly — never prose", () => {
+    // Today the EOL skip inside `${…}` consumes the interpolation's closing
+    // brace, the template never terminates, and the whole file fails RN102
+    // (the loud class — sanctioned). A fix may keep that loud outcome (then
+    // the conformance oracle suite's disclosure test requires the divergence
+    // entry) or scan it correctly; the vector contains no comment, so ANY
+    // prose byte is program text exposed. Green at authoring.
+    const source = "const t = `t${(a) / x / 2}u`;\n";
+    expectNoProseWithin(source, "iter4-interp.ts", 0, source.length);
   });
 });
