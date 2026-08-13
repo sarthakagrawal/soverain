@@ -47,11 +47,14 @@
  * bucket is safe there. On input the grammar rejects it is not: in
  * `debugger/m[i] return` followed by a `/*}*` + `/` comment, the misread `/`
  * leaves that later comment opener standing in what a conforming reading
- * calls regex interior, and those bytes are emitted as prose. That residue is
- * published in conformance/fixtures/renown-profiles/divergences-ts-js.json, the
- * law for what this scanner may diverge on (§3.1.6); the differential oracle
- * in conformance/renown-profiles/ holds the rest of the claim to a
- * `ts.createSourceFile` trivia reference.
+ * calls regex interior, and those bytes are emitted as prose — a
+ * `grammar-rejected-residue` divergence (ADR-0009), reachable only because no
+ * conforming parse of that token sequence exists in the first place. That
+ * residue is published in conformance/fixtures/renown-profiles/divergences-ts-js.json,
+ * the law for what this scanner may diverge on (§3.1.6, three sanctioned
+ * directions: prose-hidden-as-opaque, loud-failure, grammar-rejected-residue);
+ * the differential oracle in conformance/renown-profiles/ holds the rest of
+ * the claim to a `ts.createSourceFile` trivia reference.
  *
  * Pure module: no IO of any kind. Scans are pure functions of
  * (source, documentId) (§5.4.5).
