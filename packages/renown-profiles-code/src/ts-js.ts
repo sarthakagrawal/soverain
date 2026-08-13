@@ -266,6 +266,41 @@ function scanRegex(state: ScanState): void {
   fail(state, "RN102", "unterminated regex literal", start, 1);
 }
 
+/**
+ * F1 safety fix (r1 §3.1.2, H11): a `/` resolved as division by the
+ * prev-significant-token heuristic, immediately followed by `[`, is exactly
+ * the shape produced when a genuine regex start (`/[…`) gets misread as
+ * division applied to an array/index literal — the heuristic has no way to
+ * tell the two apart. Rather than trust `//`/`/*` inside the bracket run as
+ * comment openers (which would risk promoting real regex-interior bytes to
+ * prose, the forbidden direction), treat the run up to the matching `]` as
+ * ambiguous opaque code: no comment, string, or nested-construct scanning
+ * happens inside it. This mirrors scanRegex's own in-class handling (a
+ * single-level flag, one backslash-escape skip) and widens opacity instead
+ * of ever exposing possible program text as prose. An unclosed run (hits a
+ * newline first) simply stops suppressing at that point and control returns
+ * to ordinary code scanning — still never having opened a comment on bytes
+ * that might belong to the ambiguous span.
+ */
+function scanSuspectBracket(state: ScanState): void {
+  const { source, length } = state;
+  state.pos += 1; // consume the `[`
+  while (state.pos < length) {
+    const ch = source.charCodeAt(state.pos);
+    if (ch === 0x5c) {
+      state.pos += Math.min(2, length - state.pos);
+      continue;
+    }
+    if (ch === 0x5d) {
+      state.pos += 1;
+      state.lastSignificant = "value";
+      return;
+    }
+    if (ch === 0x0a) return;
+    state.pos += 1;
+  }
+}
+
 function scanTemplate(state: ScanState): void {
   const { source, length } = state;
   const start = state.pos;
@@ -318,6 +353,9 @@ function scanCode(state: ScanState, interp: boolean): void {
       if (state.lastSignificant === "value") {
         state.pos += 1;
         state.lastSignificant = "other";
+        if (state.pos < length && source.charCodeAt(state.pos) === 0x5b) {
+          scanSuspectBracket(state);
+        }
         continue;
       }
       scanRegex(state);
