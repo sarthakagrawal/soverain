@@ -222,13 +222,21 @@ async function dispatchInPackage(verb: string, specifier: string, argv: readonly
   return run(argv, process.env);
 }
 
-async function dispatchFuture(verb: string, pkg: string, argv: readonly string[]): Promise<number> {
+/**
+ * §2.1.2's future-package seam: `runCli([verb, ...rest], env)`. The verb rides
+ * the argv — a multi-verb package (`entities`/`judge`/`query` in
+ * `@soverain/renown-identity`, `calibrate`/`pool`/`report` in
+ * `@soverain/renown-calibrate`) cannot tell which of its verbs was invoked
+ * from `rest` alone, which is exactly why the seam is specified with the verb
+ * present rather than stripped. Single-verb packages ignore the leading token.
+ */
+async function dispatchFuture(verb: string, pkg: string, rest: readonly string[]): Promise<number> {
   const mod = await loadModule(pkg);
   if (mod === undefined) {
     return reportNotInstalled(`renown ${verb}: not yet installed (provided by ${pkg})`);
   }
   const runCli = mod["runCli"] as (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<number>;
-  return runCli(argv, process.env);
+  return runCli([verb, ...rest], process.env);
 }
 
 // ─── check | strip: m1-interfaces §1.7, byte for byte, plus §2.1.3 ─────────

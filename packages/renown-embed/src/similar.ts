@@ -781,12 +781,19 @@ async function runNearAtoms(flags: SimilarFlags, handle: IndexHandle, json: bool
 
 // ─── Entry point ──────────────────────────────────────────────────────────
 
+/**
+ * The r1 §2.1.2 future-package seam, `[verb, ...rest]`: the router hands this
+ * the `similar` verb token followed by everything after it. This package owns
+ * exactly one verb, so the leading token is dropped when present rather than
+ * dispatched on.
+ */
 export async function runCli(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<number> {
+  const args = argv[0] === "similar" ? argv.slice(1) : argv;
   let values: SimilarFlags;
   let positionals: readonly string[];
   try {
     const parsed = parseArgs({
-      args: [...argv],
+      args: [...args],
       options: {
         like: { type: "string" },
         adapter: { type: "string" },
