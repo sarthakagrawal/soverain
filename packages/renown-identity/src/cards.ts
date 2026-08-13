@@ -528,3 +528,19 @@ export function scaffoldCardSource(handle: RagName, kind: string | null): string
   const noun = kind === null ? "entity" : kind;
   return `# ${handle}\n\nCurrent definition:\n\n{<TODO: define this ${noun}. ^def-v1(active)>}\n`;
 }
+
+// ─── `.renown/lock.json` (§2.1 subtask 2) ────────────────────────────────────
+// Pinned on this module's public surface by r2-interfaces.md §2.1; the
+// implementation lives in `./lock.ts` so this file's card-reading surface
+// (subtask 1) stays untouched.
+export {
+  computeLock,
+  encodeLock,
+  parseLock,
+  readLockFile,
+  writeLockFile,
+  type LockClass,
+  type LockFile,
+  type LockHandleEntry,
+  type LockOutcome,
+} from "./lock.ts";
