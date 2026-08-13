@@ -2,51 +2,42 @@
 /**
  * `@soverain/renown-index` — the unified `renown` front door (dev CLI).
  *
- * Contract: specs/contracts/m2-interfaces.md §2.5 — four verbs,
+ * Contract: specs/contracts/r1-interfaces.md §2.1 — the frozen seventeen-verb
+ * table-driven router, written once for the program. After R1 no wave edits
+ * this file again; every later capability arrives through the seams pinned
+ * here:
  *
- *   renown check <file> [--profile <name>] [--json]
- *   renown strip <file> [--profile <name>] [--json]
- *   renown index <root> [--db <path>] [--json]
- *   renown query (--written <sel> | --scope <sel-or-path/> | --inspect <ref>)
- *                [--reverse] [--under <prefix>] [--exact | --overlap | --field]
- *                [--dimension <name>] [--root <path>] [--db <path>] [--json]
+ *   - `check`, `strip`, `index`, `query` are native (this file), byte-pinned
+ *     to m1/m2 for every invocation that uses no R1-new flag, no new
+ *     `--profile` value, and no previously-RN101 input (§2.1.1).
+ *   - `compile`, `ast`, `adopt`, `export` dispatch to in-package modules
+ *     (`./compile.js`, `./ast.js`, `./adopt.js`, `./export.js`) via
+ *     `run(argv, env)` (§2.1.2).
+ *   - `algebra`, `entities`, `judge`, `calibrate`, `pool`, `report`,
+ *     `similar`, `lsp`, `mcp` dispatch to future `@soverain/renown-*`
+ *     packages via `runCli([verb, ...rest], env)` (§2.1.2).
  *
- * `node:util.parseArgs` + `node:fs` only. Exit codes: `0` ok · `1`
- * diagnostics/failed documents reported · `2` usage/environment/IO error.
+ * Every module/package load is `await import(specifier)` with `specifier` a
+ * *value read from the dispatch table* — never a string literal inside the
+ * `import()` call — so `tsc -b` never has to resolve a package that does not
+ * exist yet, and a failed load prints the sanctioned dangling line to stderr
+ * (exit 2, nothing on stdout) rather than crashing.
  *
- * Four properties are worth stating outright, because each of them is a pin
- * rather than a preference:
+ * `check`/`strip` additionally carry the §2.1.3 profile-resolution rule: M1
+ * `profileForPath` first; on a miss, a lazy, best-effort attempt at
+ * `@soverain/renown-profiles-code` (auto-detect or explicit `--profile
+ * ts-js|python`); still nothing → the pre-existing RN101 diagnostic path,
+ * byte-identical to before. `index --profiles code` and `query
+ * --expand-same-as|--identity-class` are the other two lazy seams this file
+ * pins (§2.1.5, §2.1.6).
  *
- * 1. **`check` and `strip` are byte-identical to the renown-core bin** (§2.5,
- *    m1-interfaces §1.7). They are re-implemented here against renown-core's
- *    *exported* surface — `parseDocument`, `stripDocument`, `validateGraph`,
- *    `profileForPath` — rather than shelled out to, and the conformance
- *    cross-check (§5.2) compares the two CLIs' bytes over the same fixtures.
- *    That is why the two verbs below read as a transcription of m1 §1.7: the
- *    diagnostic order, the `--json` shapes, the raw `strip` pipe, and the
- *    "unknown verb / missing file exits 2" verdicts are all pinned behavior,
- *    and `checkpoints/m1-demo.sh` runs against this front door.
- * 2. **`*` is a name-position wildcard, not a selector.** The dimension
- *    selector's denotation rides the lexeme (§2.5: `--written '*[0,0.2]'
- *    --dimension confidence`), so `*` is only meaningful with `--dimension` and
- *    is RX004 without it. A *named* lexeme with `--dimension` additionally
- *    restricts the answer to that name, which is applied here — after the
- *    query — because §2.4's `DimensionSelector` carries a dimension and a
- *    denotation and nothing else, and this CLI does not widen it.
- * 3. **`--scope` is overloaded on purpose, and the overload is decided by
- *    syntax alone** (§2.5): a value that neither starts with `^` nor omits a
- *    trailing `/` is a path filter — sugar for `--under` — and it then needs a
- *    real query kind (`--written` or `--inspect`) to filter. Everything else is
- *    a scope-search selector. This is what makes the dev_plan demo line
- *    `renown query --scope specs/ --written '^scope'` a written search.
- * 4. **A query with no `--root` walks up** (§2.5): the nearest ancestor of the
- *    cwd registered as a corpus root answers, and no registered ancestor is
- *    RX003 rather than an empty result — "nothing is written here" and "this
- *    corpus was never indexed" are different answers.
+ * `node:util.parseArgs` + `node:fs` only, for the native verbs. Exit codes:
+ * `0` ok · `1` diagnostics/failed documents reported · `2`
+ * usage/environment/IO/not-yet-installed error.
  *
  * This module is the only impure module in the package (argv, env, fs,
  * stdout/stderr, `process.exitCode`) and is deliberately NOT re-exported from
- * `index.ts` (§2.5).
+ * `index.ts` (§2.5, m2-interfaces).
  */
 import { readFileSync, realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -62,11 +53,13 @@ import {
   type DocumentId,
   type HostProfile,
   type Modifier,
+  type ParseOutcome,
   type RenownDiagnostic,
+  type StripOutcome,
 } from "@soverain/renown-core";
 
 import { RenownIndexError, type RxIssue } from "./errors.js";
-import { indexCorpus, type IndexReport } from "./indexer.js";
+import { indexCorpus, type IndexCorpusOptions, type IndexReport } from "./indexer.js";
 import {
   inspectOccurrence,
   inspectReverse,
@@ -85,36 +78,89 @@ import {
 } from "./query.js";
 import { openIndex, type IndexHandle, type OpenIndexOptions } from "./schema.js";
 
-// ─── Exit codes (§2.5) ───────────────────────────────────────────────────────
+// ─── Exit codes (§2.5, m2-interfaces; unchanged by §2.1) ────────────────────
 
 const EXIT_OK = 0;
 const EXIT_DIAGNOSTICS = 1;
 const EXIT_USAGE = 2;
 
-const USAGE = [
+// ─── §2.1: the frozen verb table ─────────────────────────────────────────────
+
+const PKG_ALGEBRA = "@soverain/renown-algebra";
+const PKG_IDENTITY = "@soverain/renown-identity";
+const PKG_CALIBRATE = "@soverain/renown-calibrate";
+const PKG_EMBED = "@soverain/renown-embed";
+const PKG_LSP = "@soverain/renown-lsp";
+const PKG_MCP = "@soverain/renown-mcp";
+const PKG_PROFILES_CODE = "@soverain/renown-profiles-code";
+const PKG_SELF = "@soverain/renown-index";
+
+type VerbEntry =
+  | { readonly dispatch: "native" }
+  | { readonly dispatch: "in-package"; readonly specifier: string }
+  | { readonly dispatch: "future"; readonly pkg: string };
+
+/** §2.1's table, complete at birth: renown-spec §13.1 verbs + m1/m2 legacy. */
+const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
+  check: { dispatch: "native" },
+  strip: { dispatch: "native" },
+  index: { dispatch: "native" },
+  query: { dispatch: "native" },
+  compile: { dispatch: "in-package", specifier: "./compile.js" },
+  ast: { dispatch: "in-package", specifier: "./ast.js" },
+  adopt: { dispatch: "in-package", specifier: "./adopt.js" },
+  export: { dispatch: "in-package", specifier: "./export.js" },
+  algebra: { dispatch: "future", pkg: PKG_ALGEBRA },
+  entities: { dispatch: "future", pkg: PKG_IDENTITY },
+  judge: { dispatch: "future", pkg: PKG_IDENTITY },
+  calibrate: { dispatch: "future", pkg: PKG_CALIBRATE },
+  pool: { dispatch: "future", pkg: PKG_CALIBRATE },
+  report: { dispatch: "future", pkg: PKG_CALIBRATE },
+  similar: { dispatch: "future", pkg: PKG_EMBED },
+  lsp: { dispatch: "future", pkg: PKG_LSP },
+  mcp: { dispatch: "future", pkg: PKG_MCP },
+};
+
+const NATIVE_USAGE = [
   "usage:",
-  "  renown check <file> [--profile <markdown|text>] [--json]",
-  "  renown strip <file> [--profile <markdown|text>] [--json]",
-  "  renown index <root> [--db <path>] [--json]",
+  "  renown check <file> [--profile <markdown|text|ts-js|python>] [--json]",
+  "  renown strip <file> [--profile <markdown|text|ts-js|python>] [--json]",
+  "  renown index <root> [--db <path>] [--profiles code] [--json]",
   "  renown query (--written <sel> | --scope <sel-or-path/> | --inspect <ref>) [--reverse]",
   "               [--under <prefix>] [--exact | --overlap] [--dimension <name>]",
+  "               [--expand-same-as <path>] [--identity-class <name>]",
   "               [--root <path>] [--db <path>] [--json]",
 ].join("\n");
 
-/** The M1 profile registry (§1.2, m1 §1.7); `HostProfileName` is its key set. */
+/** §2.1.7: usage naming all seventeen verbs; prose is unpinned, the list is not. */
+const OTHER_VERBS = Object.keys(VERB_TABLE).filter((verb) => VERB_TABLE[verb]?.dispatch !== "native");
+const USAGE = `${NATIVE_USAGE}\n  other verbs: ${OTHER_VERBS.join(", ")}`;
+
+/** The M1 profile registry (§1.2, m1 §1.7); markdown/text stay native forever. */
 const PROFILES: { readonly markdown: HostProfile; readonly text: HostProfile } = {
   markdown: markdownProfile,
   text: textProfile,
 };
 
-function isProfileName(name: string): name is keyof typeof PROFILES {
-  return name === "markdown" || name === "text";
+/** §2.1.3: the four accepted `--profile` values (markdown/text native, ts-js/python lazy). */
+function isProfileName(name: string): name is "markdown" | "text" | "ts-js" | "python" {
+  return name === "markdown" || name === "text" || name === "ts-js" || name === "python";
 }
 
 // ─── Reporting ───────────────────────────────────────────────────────────────
 
 function fail(message: string): number {
   process.stderr.write(`renown: ${message}\n${USAGE}\n`);
+  return EXIT_USAGE;
+}
+
+/**
+ * §2.1.2/.5/.6's sanctioned dangling pattern: one exact line to stderr,
+ * nothing on stdout, exit 2. Every not-yet-installed message in this file
+ * goes through here so none of them accidentally grow a `USAGE` tail.
+ */
+function reportNotInstalled(message: string): number {
+  process.stderr.write(`${message}\n`);
   return EXIT_USAGE;
 }
 
@@ -150,7 +196,42 @@ function issue(code: RxIssue["code"], path: string, message: string): RxIssue {
   return { code, path, message };
 }
 
-// ─── check | strip: m1-interfaces §1.7, byte for byte ────────────────────────
+// ─── Lazy module loading (§2.1.2): computed specifiers only ────────────────
+
+/**
+ * The one place `await import()` is written. `specifier` is always a value
+ * read from `VERB_TABLE` or one of the `PKG_*` constants above — never a
+ * string literal at the call site — so `tsc -b` never resolves a package that
+ * is not installed yet, and a missing module surfaces as `undefined` rather
+ * than an uncaught rejection.
+ */
+async function loadModule(specifier: string): Promise<Record<string, unknown> | undefined> {
+  try {
+    return (await import(specifier)) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+async function dispatchInPackage(verb: string, specifier: string, argv: readonly string[]): Promise<number> {
+  const mod = await loadModule(specifier);
+  if (mod === undefined) {
+    return reportNotInstalled(`renown ${verb}: not yet installed (provided by ${PKG_SELF})`);
+  }
+  const run = mod["run"] as (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<number>;
+  return run(argv, process.env);
+}
+
+async function dispatchFuture(verb: string, pkg: string, argv: readonly string[]): Promise<number> {
+  const mod = await loadModule(pkg);
+  if (mod === undefined) {
+    return reportNotInstalled(`renown ${verb}: not yet installed (provided by ${pkg})`);
+  }
+  const runCli = mod["runCli"] as (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<number>;
+  return runCli(argv, process.env);
+}
+
+// ─── check | strip: m1-interfaces §1.7, byte for byte, plus §2.1.3 ─────────
 
 /** One human line per diagnostic; `null` spans (RN101) print without a line. */
 function renderDiagnostic(file: string, diagnostic: RenownDiagnostic): string {
@@ -172,32 +253,115 @@ function unknownProfileDiagnostic(file: string): RenownDiagnostic {
   };
 }
 
+/**
+ * A parser+stripper pair bound to one document (§2.1.3): the native path
+ * wraps `parseDocument`/`stripDocument` with a `HostProfile`, exactly as
+ * before; the lazy code path wraps `@soverain/renown-profiles-code`'s
+ * `hostParserFor`/`parseHostDocument`/`stripHostDocument`. `check`/`strip`
+ * never see the difference.
+ */
+interface DocParser {
+  readonly parse: (source: string, documentId: DocumentId) => ParseOutcome;
+  readonly strip: (source: string, documentId: DocumentId) => StripOutcome;
+}
+
+function nativeParser(profile: HostProfile): DocParser {
+  return {
+    parse: (source, documentId) => parseDocument(source, { documentId, profile }),
+    strip: (source, documentId) => stripDocument(source, { documentId, profile }),
+  };
+}
+
+/** §2.1.3 auto-detect fallback: installed-but-no-match and not-installed both fall through to RN101. */
+async function attemptProfilesCodeAuto(file: string): Promise<DocParser | undefined> {
+  const mod = await loadModule(PKG_PROFILES_CODE);
+  if (mod === undefined) return undefined;
+  const hostParserFor = mod["hostParserFor"] as (path: string) => { profileName: string; parse: DocParser["parse"] } | null;
+  const parser = hostParserFor(file);
+  if (parser === null) return undefined;
+  const codeProfileByName = mod["codeProfileByName"] as (name: string) => unknown;
+  const stripHostDocument = mod["stripHostDocument"] as (
+    source: string,
+    documentId: DocumentId,
+    profile: unknown,
+  ) => StripOutcome;
+  return {
+    parse: (source, documentId) => parser.parse(source, documentId),
+    strip: (source, documentId) => stripHostDocument(source, documentId, codeProfileByName(parser.profileName)),
+  };
+}
+
+/** §2.1.3 explicit `--profile ts-js|python`: not-installed is the only failure mode. */
+async function attemptProfilesCodeExplicit(name: "ts-js" | "python"): Promise<DocParser | undefined> {
+  const mod = await loadModule(PKG_PROFILES_CODE);
+  if (mod === undefined) return undefined;
+  const codeProfileByName = mod["codeProfileByName"] as (name: string) => unknown;
+  const parseHostDocument = mod["parseHostDocument"] as (
+    source: string,
+    documentId: DocumentId,
+    profile: unknown,
+  ) => ParseOutcome;
+  const stripHostDocument = mod["stripHostDocument"] as (
+    source: string,
+    documentId: DocumentId,
+    profile: unknown,
+  ) => StripOutcome;
+  const codeProfile = codeProfileByName(name);
+  return {
+    parse: (source, documentId) => parseHostDocument(source, documentId, codeProfile),
+    strip: (source, documentId) => stripHostDocument(source, documentId, codeProfile),
+  };
+}
+
 type Resolution =
-  | { readonly ok: true; readonly source: string; readonly profile: HostProfile }
-  | { readonly ok: false; readonly diagnostics: readonly RenownDiagnostic[] };
+  | { readonly ok: true; readonly source: string; readonly parser: DocParser }
+  | { readonly ok: false; readonly reason: "diagnostics"; readonly diagnostics: readonly RenownDiagnostic[] }
+  | { readonly ok: false; readonly reason: "not-installed"; readonly message: string };
 
 /**
- * Read the file, then pick the profile. The order matters: an unreadable path
+ * Read the file, then pick the parser. The order matters: an unreadable path
  * (missing file, directory) is an IO error the caller turns into exit 2, and
- * that verdict must not be pre-empted by the extension dispatch — a directory
- * has no extension either.
+ * that verdict must not be pre-empted by profile dispatch — a directory has
+ * no extension either.
  */
-function resolve(file: string, requested: string | undefined): Resolution {
+async function resolve(file: string, requested: string | undefined): Promise<Resolution> {
   const source = readFileSync(file, "utf8");
-  const profile = requested === undefined ? profileForPath(file) : PROFILES[requested as keyof typeof PROFILES];
-  if (profile === null) return { ok: false, diagnostics: [unknownProfileDiagnostic(file)] };
-  return { ok: true, source, profile };
+
+  if (requested === "markdown" || requested === "text") {
+    return { ok: true, source, parser: nativeParser(PROFILES[requested]) };
+  }
+
+  if (requested === "ts-js" || requested === "python") {
+    const parser = await attemptProfilesCodeExplicit(requested);
+    if (parser === undefined) {
+      return {
+        ok: false,
+        reason: "not-installed",
+        message: `renown: --profile ${requested} requires ${PKG_PROFILES_CODE} (not yet installed)`,
+      };
+    }
+    return { ok: true, source, parser };
+  }
+
+  const native = profileForPath(file);
+  if (native !== null) return { ok: true, source, parser: nativeParser(native) };
+
+  const auto = await attemptProfilesCodeAuto(file);
+  if (auto !== undefined) return { ok: true, source, parser: auto };
+
+  return { ok: false, reason: "diagnostics", diagnostics: [unknownProfileDiagnostic(file)] };
 }
 
 function runCheck(file: string, resolution: Resolution, json: boolean): number {
   if (!resolution.ok) {
+    if (resolution.reason === "not-installed") return reportNotInstalled(resolution.message);
     if (json) emitJsonLine({ ok: false, diagnostics: resolution.diagnostics });
     else reportDiagnostics(file, resolution.diagnostics);
     return EXIT_DIAGNOSTICS;
   }
 
   const documentId = file as DocumentId;
-  const outcome = parseDocument(resolution.source, { documentId, profile: resolution.profile });
+  const outcome = resolution.parser.parse(resolution.source, documentId);
   if (!outcome.ok) {
     if (json) emitJsonLine({ ok: false, diagnostics: outcome.diagnostics });
     else reportDiagnostics(file, outcome.diagnostics);
@@ -222,13 +386,14 @@ function runCheck(file: string, resolution: Resolution, json: boolean): number {
 
 function runStrip(file: string, resolution: Resolution, json: boolean): number {
   if (!resolution.ok) {
+    if (resolution.reason === "not-installed") return reportNotInstalled(resolution.message);
     if (json) emitJsonLine({ ok: false, diagnostics: resolution.diagnostics });
     else reportDiagnostics(file, resolution.diagnostics);
     return EXIT_DIAGNOSTICS;
   }
 
   const documentId = file as DocumentId;
-  const outcome = stripDocument(resolution.source, { documentId, profile: resolution.profile });
+  const outcome = resolution.parser.strip(resolution.source, documentId);
   if (!outcome.ok) {
     if (json) emitJsonLine({ ok: false, diagnostics: outcome.diagnostics });
     else reportDiagnostics(file, outcome.diagnostics);
@@ -243,22 +408,22 @@ function runStrip(file: string, resolution: Resolution, json: boolean): number {
   return EXIT_OK;
 }
 
-function runDocumentVerb(
+async function runDocumentVerb(
   verb: "check" | "strip",
   operands: readonly string[],
   requested: string | undefined,
   json: boolean,
-): number {
+): Promise<number> {
   const [file, ...extra] = operands;
   if (file === undefined) return fail(`${verb} needs a <file> operand`);
   if (extra.length > 0) return fail(`unexpected operand '${extra[0]}'`);
   if (requested !== undefined && !isProfileName(requested)) {
-    return fail(`unknown profile '${requested}' (expected markdown or text)`);
+    return fail(`unknown profile '${requested}' (expected markdown, text, ts-js, or python)`);
   }
 
   let resolution: Resolution;
   try {
-    resolution = resolve(file, requested);
+    resolution = await resolve(file, requested);
   } catch (error) {
     process.stderr.write(`renown: ${error instanceof Error ? error.message : `cannot read '${file}'`}\n`);
     return EXIT_USAGE;
@@ -321,12 +486,32 @@ function corpusCounts(handle: IndexHandle, corpusRoot: string): CorpusCounts {
   return { documents: Number(row["documents"]), failed: Number(row["failed"]) };
 }
 
-// ─── renown index (§2.5) ─────────────────────────────────────────────────────
+// ─── renown index (§2.5, m2-interfaces; + §2.1.5 --profiles code) ──────────
 
-function runIndex(operands: readonly string[], db: string | undefined, json: boolean): number {
+async function runIndex(
+  operands: readonly string[],
+  db: string | undefined,
+  json: boolean,
+  profilesFlag: string | undefined,
+): Promise<number> {
   const [root, ...extra] = operands;
   if (root === undefined) return fail("index needs a <root> operand");
   if (extra.length > 0) return fail(`unexpected operand '${extra[0]}'`);
+  if (profilesFlag !== undefined && profilesFlag !== "code") {
+    return fail(`unknown --profiles value '${profilesFlag}' (expected code)`);
+  }
+
+  // §2.1.5: only with the literal `code` flag do we lazily reach for the
+  // resolver seam; otherwise `indexCorpus` is called exactly as m2, with no
+  // options argument at all, so the m2 byte cross-check keeps passing.
+  let options: IndexCorpusOptions | undefined;
+  if (profilesFlag === "code") {
+    const mod = await loadModule(PKG_PROFILES_CODE);
+    if (mod === undefined) {
+      return reportNotInstalled(`renown index: --profiles code requires ${PKG_PROFILES_CODE} (not yet installed)`);
+    }
+    options = { resolver: mod["hostParserFor"] as NonNullable<IndexCorpusOptions["resolver"]> };
+  }
 
   let handle: IndexHandle;
   try {
@@ -339,7 +524,8 @@ function runIndex(operands: readonly string[], db: string | undefined, json: boo
     // RX006/RX008 (an invalid or malformed registry environment) and RX003 (an
     // unresolvable root) fail the whole operation — §0's fail-closed rule: no
     // layer is picked by precedence so that indexing can continue.
-    const outcome = indexCorpus(handle, root, process.env);
+    const outcome =
+      options === undefined ? indexCorpus(handle, root, process.env) : indexCorpus(handle, root, process.env, options);
     if (!outcome.ok) return reportIssues(outcome.errors, json);
 
     const report = outcome.report;
@@ -748,6 +934,16 @@ function runQuery(operands: readonly string[], flags: QueryFlags): number {
   }
 }
 
+/** §2.1.6: the identity-flags delegation, with its own pinned dangling line. */
+async function delegateQueryIdentity(argvAfterVerb: readonly string[]): Promise<number> {
+  const mod = await loadModule(PKG_IDENTITY);
+  if (mod === undefined) {
+    return reportNotInstalled(`renown query: identity expansion requires ${PKG_IDENTITY} (not yet installed)`);
+  }
+  const runCli = mod["runCli"] as (argv: readonly string[], env: NodeJS.ProcessEnv) => Promise<number>;
+  return runCli(["query", ...argvAfterVerb], process.env);
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 interface Values {
@@ -764,14 +960,18 @@ interface Values {
   readonly overlap?: boolean | undefined;
   readonly field?: boolean | undefined;
   readonly dimension?: string | undefined;
+  readonly profiles?: string | undefined;
+  readonly "expand-same-as"?: string | undefined;
+  readonly "identity-class"?: string | undefined;
 }
 
-function main(argv: readonly string[]): number {
+/** `check|strip|index|query`: parsed and dispatched here, byte-pinned (§2.1.1). */
+async function runNative(verb: "check" | "strip" | "index" | "query", rest: readonly string[]): Promise<number> {
   let values: Values;
   let positionals: readonly string[];
   try {
     const parsed = parseArgs({
-      args: [...argv],
+      args: [...rest],
       options: {
         profile: { type: "string" },
         json: { type: "boolean" },
@@ -787,6 +987,11 @@ function main(argv: readonly string[]): number {
         // §2.4.5: deprecated alias for --overlap.
         field: { type: "boolean" },
         dimension: { type: "string" },
+        // §2.1.5.
+        profiles: { type: "string" },
+        // §2.1.6.
+        "expand-same-as": { type: "string" },
+        "identity-class": { type: "string" },
       },
       allowPositionals: true,
       strict: true,
@@ -797,20 +1002,23 @@ function main(argv: readonly string[]): number {
     return fail(error instanceof Error ? error.message : "could not parse arguments");
   }
 
-  const [verb, ...operands] = positionals;
-  if (verb === undefined) return fail("missing verb");
   const json = values.json === true;
 
   switch (verb) {
     case "check":
     case "strip":
-      return runDocumentVerb(verb, operands, values.profile, json);
+      return runDocumentVerb(verb, positionals, values.profile, json);
 
     case "index":
-      return runIndex(operands, values.db, json);
+      return runIndex(positionals, values.db, json, values.profiles);
 
-    case "query":
-      return runQuery(operands, {
+    case "query": {
+      // §2.1.6: either identity flag delegates the whole invocation, verbatim,
+      // before any native query logic (index open, root resolution) runs.
+      if (values["expand-same-as"] !== undefined || values["identity-class"] !== undefined) {
+        return delegateQueryIdentity(rest);
+      }
+      return runQuery(positionals, {
         written: values.written,
         scope: values.scope,
         inspect: values.inspect,
@@ -824,10 +1032,34 @@ function main(argv: readonly string[]): number {
         db: values.db,
         json,
       });
-
-    default:
-      return fail(`unknown verb '${verb}'`);
+    }
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+/** §2.1: the verb router. No verb / `--help` / an unknown verb: usage, exit 2 (§2.1.7). */
+async function main(argv: readonly string[]): Promise<number> {
+  const [verb, ...rest] = argv;
+  if (verb === undefined) return fail("missing verb");
+
+  const entry = VERB_TABLE[verb];
+  if (entry === undefined) return fail(`unknown verb '${verb}'`);
+
+  switch (entry.dispatch) {
+    case "native":
+      return runNative(verb as "check" | "strip" | "index" | "query", rest);
+    case "in-package":
+      return dispatchInPackage(verb, entry.specifier, rest);
+    case "future":
+      return dispatchFuture(verb, entry.pkg, rest);
+  }
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    process.stderr.write(`renown: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = EXIT_USAGE;
+  },
+);
