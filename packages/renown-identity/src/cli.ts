@@ -55,7 +55,7 @@ import {
   type RegistryEnvironment,
   type RxIssue,
 } from "@soverain/renown-index";
-import { readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.js";
+import { encodeLock, readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.js";
 import { createBindingResolver, systemGitHistory, RenownIdentityError, type HandleOccurrence } from "./binding.js";
 import { lintIdentity, type LockFile as EditsLockFile } from "./edits.js";
 import {
@@ -150,14 +150,6 @@ function deepEqualJson(a: unknown, b: unknown): boolean {
   const otherKeys = Object.keys(bo).sort();
   if (keys.length !== otherKeys.length || keys.some((key, index) => key !== otherKeys[index])) return false;
   return keys.every((key) => deepEqualJson(ao[key], bo[key]));
-}
-
-/** Sorted keys, no whitespace — the §2.1 canonical form, LF appended by the caller. */
-function canonicalJsonLock(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJsonLock).join(",")}]`;
-  const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([key, held]) => `${JSON.stringify(key)}:${canonicalJsonLock(held)}`).join(",")}}`;
 }
 
 // ─── Reporting ───────────────────────────────────────────────────────────────
@@ -344,14 +336,10 @@ function computeLockForRoot(root: string, environment: RegistryEnvironment): Loc
   return { schema: "renown-lock/1", registryDigest: environment.digest, handles };
 }
 
-function encodeLockLocal(lock: LockFile): string {
-  return `${canonicalJsonLock(lock)}\n`;
-}
-
 function writeLockFileLocal(root: string, lock: LockFile): void {
   const dir = join(root, ".renown");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "lock.json"), encodeLockLocal(lock));
+  writeFileSync(join(dir, "lock.json"), encodeLock(lock));
 }
 
 function readLockFileLocal(root: string): LockFile | null {
