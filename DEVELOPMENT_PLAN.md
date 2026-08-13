@@ -126,6 +126,18 @@ wraps the dev process, never gates it.
   sweep will delete a live executor's worktree out from under it and orphan the process.
   (Learned 2026-07-27: a cleanup loop raced a remediation dispatch; the executor was
   killed and re-dispatched.)
+- **`number_of_tests` must equal the declared suite's actual test count, mechanically
+  verified** (`bun test <suite>` parsed total) by the tdd role before dispatch. The gate
+  passes on `passing >= number_of_tests`, so an under-count silently admits a partially
+  failing suite. (Learned 2026-08-13: R1 export shipped 12/13 through a 12-threshold;
+  the 13th — a contract-pinned exit code — needed a remediation dispatch.)
+- **Contract stability-law audits must grep existing suites for inverted assertions**:
+  when a new contract makes a previously-invalid input valid (or vice versa), some older
+  suite may assert the old behavior. Sweep `packages/*/test` + `conformance/` for
+  affected literals at contract-authoring time and schedule author-path amendments at
+  the wave boundary. (Learned 2026-08-13: m2's wrong-version probe used `registry@2`,
+  inverted by r1 §1.1; and R1's own not-installed byte-checks invert when R2 packages
+  land — caught pre-dispatch as checklist item 3a.)
 - **One commit per subtask, and prefer single-subtask tasks**: `.task-report.json` (the
   completion signal) is written by `record-attempt` only when the FINAL subtask's commit
   succeeds — an executor that lands multi-subtask work in fewer commits, or stalls on a
