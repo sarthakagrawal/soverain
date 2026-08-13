@@ -256,3 +256,79 @@ export function bagWeights(
   }
   return out;
 }
+
+// ─── the reference embedder (§4.1, pinned byte-exactly — the C4 pin) ─────────
+
+/** §4.1: the R2 reference adapter's model id — the only v1 provider. */
+export const CHAR_NGRAM_MODEL_ID: "soverain-char-ngram" = "soverain-char-ngram";
+
+const FNV_OFFSET_32 = 2166136261;
+const FNV_PRIME_32 = 16777619;
+const STX = "";
+const ETX = "";
+
+/**
+ * §4.1: `fnv1a32` over one 3-byte window — offset `2166136261`, prime
+ * `16777619`, unsigned 32-bit, the standard byte loop (`Math.imul` + `>>> 0`).
+ */
+function fnv1a32Window(bytes: Uint8Array, start: number): number {
+  let hash = FNV_OFFSET_32;
+  for (let i = 0; i < 3; i += 1) {
+    hash ^= bytes[start + i]!;
+    hash = Math.imul(hash, FNV_PRIME_32);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * §4.1: THE pin. `bytes` = UTF-8 of STX + `text` + ETX; every contiguous
+ * 3-byte window hashes to a bucket (`h % dim`) and a sign (`+1` when the top
+ * bit of `h` is clear, else `-1`, the signed hashing trick); L2-normalize in
+ * float64. A non-empty `text` always yields ≥ 1 trigram, so the norm is
+ * nonzero. No network, no randomness; byte-identical on every platform.
+ */
+export function charNgramVector(text: string, dim: number): Float64Array {
+  const bytes = new TextEncoder().encode(`${STX}${text}${ETX}`);
+  const vec = new Float64Array(dim);
+  for (let i = 0; i + 3 <= bytes.length; i += 1) {
+    const hash = fnv1a32Window(bytes, i);
+    const bucket = hash % dim;
+    const sign = (hash & 0x80000000) === 0 ? 1 : -1;
+    vec[bucket] = vec[bucket]! + sign;
+  }
+  let sumSquares = 0;
+  for (let i = 0; i < dim; i += 1) sumSquares += vec[i]! * vec[i]!;
+  const norm = Math.sqrt(sumSquares);
+  if (norm !== 0) for (let i = 0; i < dim; i += 1) vec[i] = vec[i]! / norm;
+  return vec;
+}
+
+/** §4.1: cosine similarity of two vectors; `0` when either has zero magnitude. */
+export function cosine(a: Float64Array, b: Float64Array): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i]! * b[i]!;
+    normA += a[i]! * a[i]!;
+    normB += b[i]! * b[i]!;
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dot / denom;
+}
+
+/** §4.1: the provider seam for future real models — R2 ships only char-n-gram. */
+export interface EmbeddingProvider {
+  readonly modelId: string;
+  embed(texts: readonly string[]): Promise<readonly Float64Array[]>;
+}
+
+/** §4.1: the built-in char-n-gram provider for `"soverain-char-ngram"`; `null` otherwise (RE003 at the call site). */
+export function providerFor(manifest: EmbedManifest): EmbeddingProvider | null {
+  if (manifest.model.id !== CHAR_NGRAM_MODEL_ID) return null;
+  const dim = manifest.model.dim;
+  return {
+    modelId: CHAR_NGRAM_MODEL_ID,
+    embed: (texts: readonly string[]) => Promise.resolve(texts.map((text) => charNgramVector(text, dim))),
+  };
+}
