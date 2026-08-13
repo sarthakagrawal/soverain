@@ -88,8 +88,9 @@ describe("parseRegistryFile (§2.2)", () => {
     const broken = M.parseRegistryFile("{not json");
     expect(broken.ok).toBe(false);
     if (!broken.ok) expect(broken.errors[0]!.code).toBe("RX008");
+    // @2 became valid under r1 §1.1 [ADR-0007]; @3 is the unknown-version probe.
     const wrongVersion = M.parseRegistryFile(
-      JSON.stringify({ schemaVersion: "renown/registry@2", dimensions: {}, tags: {} }),
+      JSON.stringify({ schemaVersion: "renown/registry@3", dimensions: {}, tags: {} }),
     );
     expect(wrongVersion.ok).toBe(false);
     if (!wrongVersion.ok) expect(wrongVersion.errors[0]!.code).toBe("RX008");
