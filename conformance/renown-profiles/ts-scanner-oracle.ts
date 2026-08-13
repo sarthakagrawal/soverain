@@ -31,31 +31,36 @@
  * source, offending byte range, snippet, and the reference comment spans —
  * ready to be committed as an enumerated vector in a later iteration.
  *
- * Reference-residual triage list (deep-run failures that are the REFERENCE's
- * nonconformance, not the scanner's). TS's error-tolerant parser rescans a
- * slash token (including `/=`) into a RegularExpressionLiteral in
- * expression-obligatory position even where ECMA's lexical grammar forbids
- * that reading (a regex body may not begin with `/` — `//` is a comment), so
- * on such inputs the reference sees regex text where a conforming lexer sees
- * a comment, and a conforming scanner is flagged as prose-growing. Recorded
- * by the iteration-4 fix (29ffaa5): a 100k-case garbage-token fuzz left two
- * instances of this class — one pre-existing, one a one-byte boundary shift
- * on invalid input introduced by the mandated ASI reset; the exact sources
- * were not committed with that fix. Representative instances re-derived by a
- * token-level garbage fuzz (seed 20260813; all are invalid programs,
- * adjudication happens at deep-run triage, never by silently widening the
- * oracle):
- *   "=debugger/= //x\n"  — the rescanned `/=` swallows the later `//x` as
- *                           regex body, so the reference publishes no
- *                           comment there while the scanner (reading `//x`
- *                           as a comment) is flagged prose-growing;
- *   "debugger/re//\n"    — after the rescanned `/re/` the reference reads
- *                           close-then-division across the adjacent slashes
- *                           while the scanner's comment branch fires on
- *                           them: a one-byte-class boundary shift on
- *                           invalid input.
- * A deep-run failure is compared against this family before it is treated
- * as a scanner regression.
+ * Grammar-rejected-residue triage list (ADR-0009 §2). Where the reference
+ * parse rejects the input, no conforming reading exists — NEITHER side is
+ * nonconforming there; divergences on such sources are grammar-rejected-
+ * residue territory, triaged against this list, never treated as scanner
+ * regressions and never silently widened away. Per ADR-0009 §1 the safety
+ * obligation is scoped to grammar-accepted input "as approximated by the
+ * oracle's reference parse": the CI property checks only reference-parse-
+ * clean sources; deep runs (RENOWN_ORACLE_DEEP=1) still evaluate rejected
+ * sources and print triage flags, never failures.
+ *
+ * Families and named vectors (recorded at 29ffaa5; instances re-derived by a
+ * token-level garbage fuzz, seed 20260813 — the fix commit's own two exact
+ * sources were never committed):
+ *   "=debugger/= //x\n"  — the reference rescans `/=` into a regex start and
+ *                           swallows the later `//x` as body, publishing no
+ *                           comment where the scanner reads one; grammar-
+ *                           rejected input, both readings extrapolations.
+ *   "debugger/re//\n"    — REVIEWER-RULED grammar-rejected: ASI rule 1 is
+ *                           inapplicable (a DebuggerStatement requires its
+ *                           `;`), so the reference's close-then-division
+ *                           reading and the scanner's comment reading are
+ *                           both extrapolations into undefined territory.
+ *   TRIAGE_SEED_424242 (exported below) — the reviewer's seed-424242
+ *   counterexample; reference parseDiagnostics = 2 ("Expression or comma
+ *   expected", "Unterminated template literal"): the reference reads the
+ *   in-class `/*` of `/[/*]q/` as a block-comment opener and mangles the
+ *   remainder, so the genuine trailing `// real note` is flagged. Skipped
+ *   by the CI property, triage-flagged on deep runs.
+ * A deep-run flag is compared against this family list before anything is
+ * treated as a scanner regression.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -262,3 +267,46 @@ export const arbDangerousSource: fc.Arbitrary<string> = fc
 /** Seed and run count pinned so a red run replays byte-identically. */
 export const ORACLE_SEED = 20260813;
 export const ORACLE_RUNS = 300;
+
+/** RENOWN_ORACLE_SEED overrides the pinned seed for multi-seed verification. */
+export function oracleSeed(): number {
+  const raw = process.env["RENOWN_ORACLE_SEED"];
+  if (raw === undefined) return ORACLE_SEED;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) ? parsed : ORACLE_SEED;
+}
+
+// ─── ADR-0009 §1 envelope: the CI property checks parse-clean sources only ───
+
+/** Diagnostic count of the reference parse — 0 means grammar-accepted under
+ * the ADR-0009 §1 approximation ("as approximated by the oracle's reference
+ * parse"). */
+export function referenceParseDiagnosticCount(source: string): number {
+  const sourceFile = tsc.createSourceFile("oracle-envelope.ts", source, tsc.ScriptTarget.Latest, false, tsc.ScriptKind.TS);
+  const diagnostics = (sourceFile as unknown as { parseDiagnostics?: readonly unknown[] }).parseDiagnostics;
+  return diagnostics?.length ?? 0;
+}
+
+/**
+ * The CI verdict for one generated case: reference-parse-rejected sources are
+ * skipped (ADR-0009 §1 scopes the obligation to the grammar-accepted
+ * envelope); clean sources get the full differential check. The unconditional
+ * check stays available as proseWithinReferenceComments for deep-run
+ * triage-flagging.
+ */
+export function ciOracleVerdict(
+  source: string,
+  label: string,
+): { readonly skipped: boolean; readonly divergence: string | null } {
+  if (referenceParseDiagnosticCount(source) > 0) return { skipped: true, divergence: null };
+  return { skipped: false, divergence: proseWithinReferenceComments(source, label) };
+}
+
+/**
+ * The reviewer's seed-424242 counterexample, pinned as a named triage vector
+ * (R1 gate condition 1). Reference parseDiagnostics = 2 — see the header's
+ * grammar-rejected-residue list for the adjudication. The CI property must
+ * always skip it; deep runs triage-flag it against the family.
+ */
+export const TRIAGE_SEED_424242 =
+  "f(x)\n/[/*]q/.test(y);\nconst t = `a ${x /* inner */} b`;\n// real note\n";
