@@ -45,6 +45,7 @@ import {
   type DocumentId,
   type HostProfile,
   type Modifier,
+  type ParseOutcome,
   type RagId,
   type RenownDiagnostic,
   type RenownGraph,
@@ -78,6 +79,30 @@ export type IndexOutcome =
   | { readonly ok: true; readonly report: IndexReport }
   | { readonly ok: false; readonly errors: readonly RxIssue[] };
 
+// ─── §3.4 the resolver seam (amends this section under ADR-0007) ────────────
+
+/**
+ * A parser bound to one document. `profileName` is stored verbatim in
+ * `documents.profile`; `parse` produces the same `ParseOutcome` shape
+ * `parseDocument` does, so node ids and spans reaching this module are never
+ * re-derived here regardless of which path produced them (§2.6.1).
+ */
+export interface DocumentParser {
+  readonly profileName: string;
+  parse(source: string, documentId: DocumentId): ParseOutcome;
+}
+
+/**
+ * §3.4.2: the resolver decides eligibility. A path the resolver maps to
+ * `null` is not indexed, even one `profileForPath` would natively profile.
+ */
+export type DocumentParserResolver = (path: string) => DocumentParser | null;
+
+/** §3.4.1: `resolver` absent (or `options` itself absent) is the unchanged m2 path. */
+export interface IndexCorpusOptions {
+  readonly resolver?: DocumentParserResolver;
+}
+
 /** §2.6.4. Bumping this is a contract change; it also invalidates every row. */
 const PARSER_VERSION = "renown-index/m2";
 
@@ -93,20 +118,33 @@ const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set(["node_modules", "dist"
  * `withFileTypes` reports link-level types, so a symlink is neither a file nor
  * a directory here and falls through both branches.
  *
- * Indexed: exactly the paths `profileForPath` profiles. The dispatch decision
- * lives in renown-core (m1 §1.9, H10), so extension lists never appear here.
+ * Indexed: without a resolver, exactly the paths `profileForPath` profiles —
+ * the dispatch decision lives in renown-core (m1 §1.9, H10), so extension
+ * lists never appear here. With a §3.4 resolver, exactly the paths the
+ * resolver maps to a non-null `DocumentParser` (§3.4.2): the eligible set is
+ * the resolver's alone, so a natively-profiled file the resolver declines is
+ * not indexed either.
  *
  * The returned paths are forward-slash and corpus-relative: they *are* the
- * DocumentIds of pin 2, and the profile beside each one is the profile the
- * parser will be handed, chosen from the same string.
+ * DocumentIds of pin 2, and the parser beside each one is the parser that
+ * will be handed that same string as `documentId`.
  */
 interface ScannedFile {
   readonly documentId: DocumentId;
   readonly absolute: string;
-  readonly profile: HostProfile;
+  readonly profileName: string;
+  readonly parseSource: (source: string, documentId: DocumentId) => ParseOutcome;
 }
 
-function walk(root: string): readonly ScannedFile[] {
+/** The default (no-resolver) `DocumentParser`: `profileForPath` plus `parseDocument`. */
+function nativeDocumentParser(profile: HostProfile): DocumentParser {
+  return {
+    profileName: profile.name,
+    parse: (source, documentId) => parseDocument(source, { documentId, profile }),
+  };
+}
+
+function walk(root: string, resolver?: DocumentParserResolver): readonly ScannedFile[] {
   const found: ScannedFile[] = [];
 
   const descend = (directory: string, prefix: string): void => {
@@ -133,9 +171,20 @@ function walk(root: string): readonly ScannedFile[] {
       }
       if (!entry.isFile()) continue;
 
-      const profile = profileForPath(relative);
-      if (profile === null) continue;
-      found.push({ documentId: relative as DocumentId, absolute: join(directory, entry.name), profile });
+      const parser =
+        resolver === undefined
+          ? (() => {
+              const profile = profileForPath(relative);
+              return profile === null ? null : nativeDocumentParser(profile);
+            })()
+          : resolver(relative);
+      if (parser === null) continue;
+      found.push({
+        documentId: relative as DocumentId,
+        absolute: join(directory, entry.name),
+        profileName: parser.profileName,
+        parseSource: parser.parse,
+      });
     }
   };
 
@@ -354,10 +403,10 @@ type DocumentOutcome =
 function parseOne(
   source: string,
   documentId: DocumentId,
-  profile: HostProfile,
+  parseSource: (source: string, documentId: DocumentId) => ParseOutcome,
   environment: RegistryEnvironment,
 ): DocumentOutcome {
-  const outcome = parseDocument(source, { documentId, profile });
+  const outcome = parseSource(source, documentId);
   if (!outcome.ok) return { ok: false, diagnostics: outcome.diagnostics };
 
   // m1 §1.3 pins that every `ok` parse validates to `[]`, so this branch is a
@@ -451,7 +500,7 @@ function writeDocument(
   sql.insertDocument.run(
     corpusId,
     path,
-    file.profile.name,
+    file.profileName,
     digest,
     byteLength,
     outcome.ok ? "ok" : "failed",
@@ -610,6 +659,7 @@ export function indexCorpus(
   handle: IndexHandle,
   corpusRoot: string,
   env: Readonly<Record<string, string | undefined>>,
+  options?: IndexCorpusOptions,
 ): IndexOutcome {
   let root: string;
   try {
@@ -646,7 +696,7 @@ export function indexCorpus(
     stored.set(String(row["path"]), String(row["content_sha256"]));
   }
 
-  const files = walk(root);
+  const files = walk(root, options?.resolver);
   const seen = new Set<string>();
   let parsed = 0;
   let skipped = 0;
@@ -676,7 +726,7 @@ export function indexCorpus(
     const outcome = parseOne(
       bytes.toString("utf8"),
       file.documentId,
-      file.profile,
+      file.parseSource,
       environment.environment,
     );
     db.transaction(() => {
