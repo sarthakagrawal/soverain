@@ -60,10 +60,18 @@
  * publication is enforced by the divergence-disclosure test in the
  * conformance oracle suite (conformance/renown-profiles/).
  *
- * 18 tests. At authoring iteration 4 (red phase, current main = 1f7d521):
- * the four iteration-4 probes fail; everything else — including the whole
- * iteration-3 set, now green under the EOL rule — passes (14 green, 4 red).
- * Post-fix target: 18/18 green.
+ * Iteration 5 (final scoped residual): the scanner's line model is LF-only,
+ * but ECMA terminates line comments and lines (hence ASI) at CR (0x0d),
+ * LS (U+2028) and PS (U+2029) too — so a comment containing a bare CR/LS/PS
+ * runs past the true line end and the code after the terminator is emitted
+ * as prose, and a CR-only line break fails to reset `lastSignificant`. Five
+ * probes pin the class conservative-direction (explicit \u escapes; byte
+ * layouts in the comments — LS/PS are three UTF-8 bytes, so protected spans
+ * are computed on the raw bytes, not char indexes).
+ *
+ * 23 tests. At authoring iteration 5 (red phase, current main = 29ffaa5):
+ * the five CR/LS/PS probes fail; the whole iteration ≤4 set passes
+ * (18 green, 5 red). Post-fix target: 23/23 green.
  */
 import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -369,5 +377,64 @@ describe("F1 iteration 4 — the EOL rule drops lexer state at the newline (r1 �
     // prose byte is program text exposed. Green at authoring.
     const source = "const t = `t${(a) / x / 2}u`;\n";
     expectNoProseWithin(source, "iter4-interp.ts", 0, source.length);
+  });
+});
+
+describe("F1 iteration 5 — CR/LS/PS are line terminators too (ECMA §12.2–§12.4, r1 §3.1.2)", () => {
+  test("(a) LS terminates a line comment: `exposed();` after U+2028 must not be prose", () => {
+    // Bytes: `// note ` [0,8) | LS \u2028 = e2 80 a8 [8,11) | ` ` [11,12) |
+    // `exposed();` [12,22) | LF [22,23). ECMA ends the comment before the LS;
+    // ours runs to LF and emits prose [0,22). Protect the code bytes [12,22).
+    const source = "// note \u2028 exposed();\n";
+    const bytes = Buffer.from(source, "utf8");
+    const lo = bytes.indexOf(Buffer.from("exposed();", "utf8"));
+    expect(lo).toBe(12);
+    expectNoProseWithin(source, "iter5-ls.ts", lo, lo + 10);
+  });
+
+  test("(b) PS terminates a line comment: `more();` after U+2029 must not be prose", () => {
+    // Bytes: `// note ` [0,8) | PS \u2029 = e2 80 a9 [8,11) | ` ` [11,12) |
+    // `more();` [12,19) | LF [19,20). Same class as (a) with the second
+    // ECMA LineTerminator codepoint. Protect [12,19).
+    const source = "// note \u2029 more();\n";
+    const bytes = Buffer.from(source, "utf8");
+    const lo = bytes.indexOf(Buffer.from("more();", "utf8"));
+    expect(lo).toBe(12);
+    expectNoProseWithin(source, "iter5-ps.ts", lo, lo + 7);
+  });
+
+  test("(c) CR is a line break for ASI: `debugger<CR>` then a regex line must not expose the tail", () => {
+    // Bytes (ASCII): `debugger` [0,8) | CR \r [8,9) | `/[//]x/.test(y);`
+    // [9,25) | LF [25,26). The 29ffaa5 ASI reset fires on LF only, so the CR
+    // leaves `debugger` as value context, the `/` reads as division and the
+    // in-class `//` opens a comment: current prose [11,25). Under ECMA the CR
+    // terminates the line, ASI applies, line 2 is a regex statement —
+    // protect all of it [9,26).
+    const source = "debugger\r/[//]x/.test(y);\n";
+    const lo = source.indexOf("/[");
+    expect(lo).toBe(9);
+    expectNoProseWithin(source, "iter5-cr-asi.ts", lo, source.length);
+  });
+
+  test("(d) CR terminates a line comment: `hidden();` after a bare CR must not be prose", () => {
+    // Bytes (ASCII): `// c ` [0,5) | CR [5,6) | ` ` [6,7) | `hidden();`
+    // [7,16) | LF [16,17). Ours emits prose [0,16) across the CR. Protect
+    // [7,16).
+    const source = "// c \r hidden();\n";
+    const lo = source.indexOf("hidden();");
+    expect(lo).toBe(7);
+    expectNoProseWithin(source, "iter5-cr.ts", lo, lo + 9);
+  });
+
+  test("(e) CRLF: the CR byte itself must not be prose (every CRLF file hits this)", () => {
+    // Bytes (ASCII): `// c` [0,4) | CR [4,5) | LF [5,6) | `ok();` [6,11) |
+    // LF [11,12). ECMA ends the comment before the CR; ours ends at the LF
+    // and takes the CR byte into prose ([0,5) today). Trivia-level, but the
+    // regions of every CRLF-authored file shift by it. Protect exactly the
+    // CR byte [4,5).
+    const source = "// c\r\nok();\n";
+    const lo = source.indexOf("\r");
+    expect(lo).toBe(4);
+    expectNoProseWithin(source, "iter5-crlf.ts", lo, lo + 1);
   });
 });
