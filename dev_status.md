@@ -1,77 +1,78 @@
 # dev_status
 
-**As of:** 2026-08-12 · **Milestone:** Wave B COMPLETE (M2/M3/M4 ✓) → **Renown deep-build R1** (in flight) · **Dogfood level:** D1
+**As of:** 2026-08-13 · **Milestone:** R1 COMPLETE (C2 ✓) → **R2 entry** (four extension streams) · **Dogfood level:** D1
 
 ## Check-in ritual
 
 ```sh
-bash checkpoints/m2-demo.sh && bash checkpoints/m3-demo.sh && bash checkpoints/m4-demo.sh && cat dev_status.md
+bash checkpoints/r1-demo.sh && bash checkpoints/m2-demo.sh && cat dev_status.md
 ```
 
-## Wave-B close (2026-08-12)
+## R1 close (2026-08-13) — the P0 delta is real, and the gate earned its keep
 
-- **732 tests green** (`bun test`), **`tsc -b --force` clean over all 8 packages**, m1–m4
-  demos PASS from a **clean clone** (m0-demo checks the local harness install — gitignored
-  task DB + local hooksPath — so it is green in-repo but structurally cannot pass in a
-  virgin clone; noted, not a regression).
-- The final Wave-B defect (harkness-run spawn §2.4 audit/preflight drift, 5 failing
-  tests) was fixed by the renown program's first dispatch: task e93fbe43, **Sonnet-5
-  executor**, 13/13 on attempt 2, single conventional commit, merged as d7884c4. It
-  includes a **sanctioned contract addition**: read-only `LocalBroker.sink` getter —
-  required because `SpawnRequest` carries no sink while §2.4 pins audit emission; the
-  immutable suite wires sinks only through the broker. Flagged to and reviewed by the
-  Fable merge-gate pass.
-- Fable merge-gate review over M2/M3/M4 ran the wave-b-finish step-5 checklist
-  (see TASK notes / DECISIONS for outcome details).
-- **D1 entered** (`dogfood/gates/d1.json`): repo corpus indexed — 118 documents, the only
-  2 failures are the deliberate divergence fixtures (RN001/RN008, stored with diagnostics
-  per spec §9.8); live `renown query` demonstrated; renown-program TaskRequests carry
-  queried context (manual injection; automation deferred as dispatched enhancements).
+- **909 tests green** (`bun test`), `tsc -b --force` clean over 9 packages, demos
+  m1–m4+r1 green from a fresh clone (r1 cold-first-pass flake tracked as a chore).
+- Shipped: registry@2 (digest byte-stable — both pre-computed hex oracles held);
+  the 17-verb router (frozen for the program; verified untouched through five
+  subsequent scanner iterations); `ast`/`adopt`/`compile`/`export` +
+  `renown-dataset/1`; `@soverain/renown-profiles-code` (ts-js + python wrapper
+  profiles over byte-frozen renown-core); fuzz EBNF oracle; G10/G12/G13/G14 suites.
+  **C2 envelope freeze in force**: the six schema strings are ADR-change-only now.
+- **The F1 campaign** (plan §7 risk 1, five C2 iterations): three enumeration-based
+  fixes refuted by constructed conforming readings → differential oracle became the
+  spec (ts.createSourceFile comment-trivia reference; prose-never-grows; the bare
+  scanner reference was falsified en route) → Opus-5 escalation (policy exception,
+  recorded) landed the tail-closure proof → CR/LS/PS alphabet completion (Sonnet).
+  Final verdict: PASS with the ratified conditioned claim verified over 2,518
+  validity-filtered cases, zero divergences. ADR-0009 institutionalizes the posture:
+  conditioned safety claims, published residues (3-direction taxonomy), and a
+  reference-differential oracle as the standing definition of "safe" — python and
+  every future profile inherit it.
+- **Five author-path amendments** (inverted-assertion class; the fifth was the
+  orchestrator's own ADR-authoring miss) — standing rule sharpened: every
+  sanctioning document ships its sibling-suite mirror sweep.
+- **Harness hardened en route**: the completion-state-lie bug (record-attempt
+  completes pre-commit; commit-msg rejection after leaves lying DB state) destroyed
+  finished work twice; one fix was recovered from a stash object. The branch-ahead
+  guard (`verifyBranchAdvanced`) now gates both dispatchers — landed via a recorded
+  executor-template exception window. Until the record-attempt defer chore lands:
+  harness-touching dispatches never use `--auto-merge`.
 
-## Renown deep-build program (R1–R4) — approved 2026-08-12
+## Renown deep-build program — state
 
-One-shot program executing `renown/renown-implementation-plan.md` as **delta work** on
-`packages/*` (user decisions: no `renown-impl/` tree; JSON registry@1→@2, no TOML;
-span-derived occurrence IDs stand). Model policy: **Sonnet-5 executors, Fable-max
-design/acceptance** (DECISIONS 2026-08-12). Checkpoints C1 ✓ (= plan approval + ADR-0007),
-C2 = R1 gate (envelope freeze), C3/C4/C5 = handoff artifacts at close.
-
-- **R1 (13 tasks, in flight):** registry@2 + verb router (15-verb table frozen at birth) +
-  ast/adopt/compile/export + `renown-profiles-code` (TS/JS + Python wrapper profiles —
-  renown-core stays byte-frozen) + fuzz/EBNF-oracle + G10/G12/G13/G14 hardening.
-  Contract: `specs/contracts/r1-interfaces.md` (ADR-0007, commit 235232a). Two stability
-  theorems pinned: default-walk byte identity; registry@2 digest byte-stability.
-- **R2 (19):** renown-algebra ∥ renown-identity ∥ renown-calibrate ∥ renown-embed.
-- **R3 (7):** renown-lsp + products/renown-vscode + renown-mcp (serve-before-accept).
-- **R4 (3):** integrated demo corpus + docs + identity audit → program close.
+R0 ✓ (Wave B closed, D1) · **R1 ✓ (C2)** · R2 next (19 tasks, 4 streams: algebra ∥
+identity ∥ calibrate ∥ embed) · R3 (LSP/VS Code/MCP) · R4 (integration + audit).
+R2 entry artifacts staged: r2-interfaces.md + ADR-0008 + 4 scaffolds + §2.5 DAG
+(uncommitted), ~186 tests pre-authored in scratch with placement ritual, checklist
+item 3a (not-installed assertion amendment) mandatory pre-dispatch. Reviewer
+conditions: oracle property scoping (landing now, gates R2 dispatch), record-attempt
+defer chore (during R2), r1-demo cold-clone chore (before C3).
 
 ## Queues
 
 - **Stack gaps:** none. **Locked tasks:** none. **Worktrees:** none in flight.
-- Deferred enhancements (dispatch later, do not hand-write): D1 context-injection helper;
-  pre-commit `renown check` hook on annotated docs; build-health dist-import rows +
-  node-smoke coverage for the five Wave-B packages (tsc/build-health already cover
-  type-level; m2/m3/m4 node-smokes cover dist imports today).
-- M12 re-examination items (merge-gate notes, 2026-08-12): spawn audit is best-effort
-  (structural `broker.sink` read; append throws swallowed) — decide whether it becomes
-  mandatory under native enforcement; the CF-env guard covers only node children.
-- Stale task-DB rows: 11 phantom `in_progress` rows from M1/Wave-B died-post-commit
-  recoveries and two abandoned spawn remediations (951f8af6, c2bb90eb) — the harness has
-  no status-flip command; TASK_STATUS.md over-reports "in progress" by these. Harmless
-  for new dispatches (fresh UUIDs).
+- Chores: record-attempt defer-completion (harness, during R2); r1-demo cold-clone
+  prerequisite builds (before C3); D1 context-injection helper + pre-commit
+  `renown check` hook (deferred enhancements); TASK_STATUS phantom rows (stale
+  in_progress from recovered/dead tasks — harness has no status-flip; cosmetic).
+- M12 re-examination items (2026-08-12 gate notes): spawn audit best-effort → decide
+  under native enforcement; CF-env guard covers node children only.
 
 ## Metrics
 
-- Packages **8**/12 (+ renown-profiles-code scaffolded = 9 manifests) · Products 0/5 ·
-  Apps 0/4 · Tests **732** (0 fail) · Dispatches this program: 1 (spawn fix; 1 timeout
-  resume, attempt 2 green) · Locks: 0 · ADRs: 0003–0007 · find-tradeoffs: 28
-- Sonnet-5 executor observations (first sample): correct contract archaeology and a
-  defensible out-of-scope adjudication (broker getter), but slower than the 30-min
-  default window on a 5-test integration fix — R1 dispatches run `--timeout-min 60`.
+- Packages **9**/13 manifests (8 built + profiles-code) · Products 0/5 · Apps 0/4 ·
+  Tests **909** (0 fail) · Program dispatches: 19 (13 R1 epoch + spawn fix + export
+  remediation + 3 F1 iterations + harness guard; plus 2 destroyed-by-harness-bug,
+  recovered/relanded) · Author-path amendments: 5 · Locks: 0 · ADRs: 0003–0009 ·
+  find-tradeoffs: 28
+- Model policy observations: Sonnet-5 executors 11/13 first-attempt on well-specified
+  tasks; the one Opus-5 escalation (lexer-state fix against the oracle) landed
+  first-attempt; Fable-max design/review caught every hole enumeration missed.
 
-## Next
+## Next: R2 (algebra ∥ identity ∥ calibrate ∥ embed)
 
-R1 tdd pass (Fable, max effort): red suites for the 13 tasks pre-committed on main +
-byte-exact `test_content` OrchestrateRequest; then dispatch
-`--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 60`.
-Gate = C2: envelope freeze + `checkpoints/r1-demo.sh` green from a clean clone.
+Per architecture.md §2.5: commit entry artifacts + `bun install` → author-path 3a
+amendment → tdd placement resume (suites red on main, byte-mirrored request,
+count-verified) → dispatch 19 tasks `--auto-merge --model claude-sonnet-5
+--max-concurrent 3 --timeout-min 60` → per-stream Fable gates → r2-demo = C4
+(judge prompt + drift vocabulary + adapter pin artifacts for user review).

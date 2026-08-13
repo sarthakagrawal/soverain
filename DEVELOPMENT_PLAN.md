@@ -45,7 +45,31 @@ M0 bootstrap
 - [x] **M4 — writ-core** (Wave B, closed 2026-08-12): library via system git, track rules, desks + deterministic
       snapshot + codegen module, cross-repo desk commit. Demo: two scratch repos, one desk
       commit lands in both.
-- [ ] **R1–R4 — Renown deep-build program** (inserted 2026-08-12, user-approved plan:
+- [x] **R1 — Renown P0 delta** (closed 2026-08-13): registry@2 (kinds + pool, digest
+      byte-stable — both hex oracles green), 17-verb router (computed-specifier lazy
+      seams, frozen for the program), ast/adopt/compile/export + `renown-dataset/1`,
+      `@soverain/renown-profiles-code` (conservative ts-js/python scanners as a wrapper
+      over byte-frozen renown-core, H11 divergence sets frozen), fuzz EBNF oracle +
+      G10/G12/G13/G14 suites. 13 tasks: 11 first-attempt, 1 two-attempt, 1 remediation
+      cycle that correctly refused a suite bug (export). The C2 gate then ran FIVE
+      adversarial iterations on the ts-js scanner (plan §7 risk 1): three
+      enumeration-based fixes refuted by constructed conforming readings
+      (bracket-class family; four counterexamples incl. bracket-free escaped-slash;
+      mid-construct resync + ASI cross-line state), then the differential oracle
+      (ts.createSourceFile comment-trivia reference; bare-scanner reference falsified
+      en route; Opus-5 escalation per policy exception: "prove the division tail
+      line-closed before resyncing"), then the oracle's own alphabet completed
+      (CR/LS/PS line terminators). ADR-0009 ratifies the conditioned H11 claim +
+      a third divergence direction. One sanctioned golden refreeze; honest divergence
+      set (7 entries, 3 directions); 23-test safety suite + 4-test oracle; FIVE
+      author-path amendments (the inverted-assertion class — standing rule sharpened:
+      every sanctioning document ships its sibling-suite mirror sweep; the fifth miss
+      was the orchestrator's own). En route: harness completion-state-lie bug (ate a
+      fix of its own twice); branch-ahead guard landed under a recorded
+      sandbox-exception window (DECISIONS 2026-08-13 ×8). 909/909 green; tsc -b clean
+      ×9 packages; demos m1–m4+r1 green from a fresh clone. C2 envelope freeze per
+      merge-gate review.
+- [ ] **R2–R4 — Renown deep-build program** (inserted 2026-08-12, user-approved plan:
       `~/.claude/plans/implement-users-atlantic-01-dev-soverain-lexical-token.md`; source:
       `renown/renown-implementation-plan.md`; contracts `specs/contracts/rN-interfaces.md`,
       ADRs 0007–0010; architecture.md §2.4+). Delta on M1/M2: code profiles, dataset
@@ -133,11 +157,14 @@ wraps the dev process, never gates it.
   the 13th — a contract-pinned exit code — needed a remediation dispatch.)
 - **Contract stability-law audits must grep existing suites for inverted assertions**:
   when a new contract makes a previously-invalid input valid (or vice versa), some older
-  suite may assert the old behavior. Sweep `packages/*/test` + `conformance/` for
-  affected literals at contract-authoring time and schedule author-path amendments at
-  the wave boundary. (Learned 2026-08-13: m2's wrong-version probe used `registry@2`,
-  inverted by r1 §1.1; and R1's own not-installed byte-checks invert when R2 packages
-  land — caught pre-dispatch as checklist item 3a.)
+  suite may assert the old behavior. Sweep `packages/*/test` + `conformance/`
+  **including node-smoke `.mjs` files and demo scripts** (exact-export sweeps live
+  there) for affected literals at contract-authoring time and schedule author-path
+  amendments at the wave boundary. Gate demos must run from a **fresh clone** — stale
+  `dist/` masks surface-sweep inversions in-repo. (Learned 2026-08-13, three instances:
+  m2's `registry@2` wrong-version probe; R1's not-installed byte-checks — caught
+  pre-dispatch as checklist 3a; node-smoke-m2's exact-16 export set vs the five
+  ADR-0007 additions — caught only by the clean-clone run.)
 - **One commit per subtask, and prefer single-subtask tasks**: `.task-report.json` (the
   completion signal) is written by `record-attempt` only when the FINAL subtask's commit
   succeeds — an executor that lands multi-subtask work in fewer commits, or stalls on a
@@ -148,6 +175,12 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-13: R1 closed (C2 ✓, envelope freeze in force). Five-iteration adversarial
+  gate campaign on the ts-js scanner ended PASS: differential oracle
+  (ts.createSourceFile reference) is the permanent conformance mechanism (ADR-0009 —
+  conditioned claims, 3-direction divergence taxonomy). Five author-path amendments;
+  harness completion-state-lie bug fixed (branch-ahead guard); one Opus-5 escalation
+  per policy exception. 909/909; fresh-clone demos green. R2 entry begins.
 - 2026-08-12: Wave B closed (M2/M3/M4 ✓): the two died-post-commit recoveries had
   been merged earlier; the remaining spawn §2.4 drift was fixed by the renown program's
   first dispatch (task e93fbe43, Sonnet-5, 13/13 attempt 2, merge d7884c4 — includes a

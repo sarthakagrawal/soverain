@@ -231,7 +231,7 @@ pre-commit with files staged; `subagent_context` = contract §refs + normative �
 | 4 | `packages/renown-index/src/ast.ts` | #3 | r1 §2.2 | — | 1st, 9t |
 | 5 | `packages/renown-index/src/adopt.ts` | #3 | r1 §2.3 | — | 1st, 10t |
 | 6 | `packages/renown-index/src/compile.ts` | #3 | r1 §2.4 | — | 1st, 8t |
-| 7 | `packages/renown-index/src/export.ts` | #3 | r1 §2.5 | `renown-index/src/index.ts` + `src/errors.ts` `[ADR-0007]`; extends fixtures-r1.ts | 1st, 12t |
+| 7 | `packages/renown-index/src/export.ts` | #3, #4, #5, #6 | r1 §2.5 | `renown-index/src/index.ts` + `src/errors.ts` `[ADR-0007]`; extends fixtures-r1.ts | 1st, 12t |
 | 8 | `packages/renown-profiles-code/src/ts-js.ts` | — (C manifest owner; expected: none) | r1 §3.1 | freezes ts region goldens + `divergences-ts-js.json` `[ADR-0007]` | 1st, 13t |
 | 9 | `packages/renown-profiles-code/src/python.ts` | #8 | r1 §3.2 | freezes py goldens + `divergences-python.json` `[ADR-0007]` | 1st, 13t |
 | 10 | `packages/renown-profiles-code/src/resolve.ts` | #9 | r1 §3.0/§3.3 | writes `src/host.ts` (st1) + `profiles-code/src/index.ts` `[ADR-0007]` (st2) | 2st, 14t |
@@ -273,6 +273,107 @@ frozen golden.
    review (cli verb-table completeness is an explicit checklist item), freeze the §2
    envelopes (checkpoint **C2**), then close the wave (DEVELOPMENT_PLAN/dev_status/
    DECISIONS updates).
+
+### 2.5 R2 task DAG (four streams; contract: r2-interfaces.md, ADR-0008)
+
+Wave R2 dispatches as one orchestrate epoch of **19 tasks** in four parallel,
+file-disjoint streams over four NEW packages — **A** algebra (`renown-algebra`, 6),
+**B** identity (`renown-identity`, 7 — the critical stream), **C** calibrate
+(`renown-calibrate`, 3), **D** embed (`renown-embed`, 3). Every task writes only under
+its own package directory and its stream's `conformance/renown-<stream>/` directory;
+**no R2 task touches any existing source file** (renown-index cli.ts is ADR-0007-frozen;
+verbs arrive via the R1 lazy seams), the root manifests, `conformance/fixtures.ts`, any
+`fixtures-*.ts`, or any frozen golden. There is **no fixtures-r2.ts** (four parallel
+streams; §4 addendum 6) — suites use suite-local fixture URLs. Within-stream tasks are
+strictly sequential; the only cross-stream edges are the fan-in's (#13 ← #6, #16, #19 —
+declared DAG edges, not file contention). Standing rules honored: 1–2-subtask tasks,
+one commit per subtask, suites pre-committed red on main by tdd-developer and mirrored
+byte-exact in `test_content`, `subagent_context` = contract §refs + normative §refs
+only.
+
+| # | task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|---|
+| 1 | `packages/renown-algebra/src/ast.ts` | — (A manifest owner; expected: none) | r2 §1.1 | — | 1st, 9t |
+| 2 | `packages/renown-algebra/src/parse.ts` | #1 | r2 §1.2 | — | 1st, 9t |
+| 3 | `packages/renown-algebra/src/eval.ts` | #2 | r2 §1.3 | — | 2st, 13t |
+| 4 | `packages/renown-algebra/src/sql-oracle.ts` | #3 | r2 §1.4 | — | 1st, 10t |
+| 5 | `packages/renown-algebra/src/cli.ts` | #4 | r2 §1.5 | `renown-algebra/src/index.ts` `[ADR-0008]` | 1st, 7t |
+| 6 | `conformance/renown-algebra/oracle.test.ts` | #5 | r2 §6.2.1 | freezes `conformance/fixtures/renown-algebra/oracle-expected.json` `[ADR-0008]` | 1st, 10t |
+| 7 | `packages/renown-identity/src/cards.ts` | — (B manifest owner; expected: none) | r2 §2.1 | — | 2st, 11t |
+| 8 | `packages/renown-identity/src/edits.ts` | #7 | r2 §2.2 | — | 1st, 9t |
+| 9 | `packages/renown-identity/src/binding.ts` | #8 | r2 §2.3 | — | 1st, 11t |
+| 10 | `packages/renown-identity/src/judge.ts` | #9 | r2 §2.4 | authors `renown-identity/prompts/judge-card-diff.md` (C4 artifact) | 1st, 9t |
+| 11 | `packages/renown-identity/src/cli.ts` | #10 | r2 §2.5, §2.7 | — | 2st, 11t |
+| 12 | `packages/renown-identity/src/expand.ts` | #11 | r2 §2.6 | `renown-identity/src/index.ts` `[ADR-0008]` | 1st, 7t |
+| 13 | `conformance/renown-identity/scenarios.test.ts` | #12, **#6, #16, #19** (fan-in) | r2 §6.2.2 | owns `checkpoints/r2-demo.sh`, `conformance/node-smoke-r2.mjs` | 2st, 12t |
+| 14 | `packages/renown-calibrate/src/calibrate.ts` | — (C manifest owner; expected: none) | r2 §3.1 | — | 1st, 11t |
+| 15 | `packages/renown-calibrate/src/pool.ts` | #14 | r2 §3.2 | — | 1st, 7t |
+| 16 | `packages/renown-calibrate/src/reports.ts` | #15 | r2 §3.3 | `renown-calibrate/src/index.ts` `[ADR-0008]` | 1st, 9t |
+| 17 | `packages/renown-embed/src/manifest.ts` | — (D manifest owner; expected: none) | r2 §4.1 | — | 2st, 11t |
+| 18 | `packages/renown-embed/src/cache.ts` | #17 | r2 §4.2 | — | 1st, 9t |
+| 19 | `packages/renown-embed/src/similar.ts` | #18 | r2 §4.3 | `renown-embed/src/index.ts` `[ADR-0008]`; freezes `conformance/fixtures/renown-embed/char-ngram-vectors.json` `[ADR-0008]` | 2st, 11t |
+
+~186 tests estimated (tdd-developer finalizes counts). Ownership notes: each package's
+`src/index.ts` has exactly one writer — its stream's **last package task** (#5, #12,
+#16, #19) with `[ADR-0008]`; #13 is the wave's only multi-file task; #9's suites build
+temp git repos programmatically (never the host repo); #10's claude provider is
+interlocked behind `RENOWN_JUDGE=claude` and never runs in CI (recorded fixtures are
+the default).
+
+**Deviations from the advisory DAG (binding; rationale in r2 §8):** (1) the advisory
+calibrate-reports → identity-cli cross-stream edge is **replaced by envelope
+decoupling** — r2 §3.3's `--segments` consumes the pinned `renown-entities-report/1`
+envelope as a file, reports' own suite uses a fixture segments file, and the live join
+is #13's scenario 7; the advisory R4 fallback ("defer segmentation if identity slips")
+is thereby discharged — segmentation ships in R2 unconditionally, honestly labeled when
+unsegmented, and stream C never waits on stream B. (2) The identity `src/index.ts`
+writer is #12 (expand — the last package task), not the cli task the advisory tagged
+(single-writer law: last task writes the manifest). (3) The extensions proposal's
+informal `same-as(x)[p]`/`binds(x)[p]` card spellings are normalized to the frozen
+grammar (`same-as[p](x,…)`) — recorded in ADR-0008. (4) Conformance task files carry
+their real `.test.ts` names (R1's landed that way).
+
+**R2 pre-dispatch checklist (orchestrator actions, in order):**
+
+1. Verify the R1 gate closed: root tsconfig carries the `renown-profiles-code`
+   reference, `bunx tsc -b --force` green, full suite green, §2 envelopes frozen (C2),
+   `checkpoints/r1-demo.sh` green from a clean checkout.
+2. Commit `adr/0008-renown-extension-interfaces.md`, `specs/contracts/r2-interfaces.md`,
+   and this §2.5 (one commit, `[ADR-0008]`).
+3. Commit the four pre-written scaffolds
+   (`packages/renown-{algebra,identity,calibrate,embed}/{package.json,tsconfig.json}` —
+   deps per r2 §0.1) and run `bun install` so the lockfile registers the workspace
+   members. Do **not** touch the root `package.json` (no new scripts — the frozen
+   `renown` router carries all four verbs' delegations already) or the root
+   `tsconfig.json` (the four references + `conformance/build-health.test.ts`
+   package-list extension land only at the R2 gate).
+3a. **Sanctioned author-path amendment (before any R2 dispatch):** the R1 suites
+   `packages/renown-index/test/cli-r1.test.ts` (§2.1.2 not-yet-installed loop +
+   §2.1.5 identity-flag lines) and `conformance/renown-index/dataset-and-verbs.test.ts`
+   (nine-verb byte checks) assert package ABSENCE unconditionally — correct during R1,
+   red the moment each R2 stream's final task lands its `src/index.ts`. The tdd role
+   amends them to resolution-conditional form (probe the package; assert the pinned
+   not-installed line when absent, successful delegation when present), citing r1
+   §5.2.3's R1-scoped intent; one DECISIONS line records the amendment. Found
+   2026-08-12 during R2 contract authoring (r2 open point); do not skip.
+4. tdd-developer authors the r2 §6.1 fixture inputs (`[ADR-0008]` — guarded path; the
+   `.rn`/corpus/JSONL fixture sources are tdd-authored because the architect writes
+   only md/json; `drift-vocabulary.json` byte-per-r2 §2.8, the embed manifest
+   byte-per-r2 §4.1), hand-computes the calibration planted metrics as suite literals,
+   and pre-commits every task's suite red on main with `test_content` mirroring the
+   bytes.
+5. Dispatch the 19-task OrchestrateRequest:
+   `--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 60`.
+   Full `conformance/` after every merge-back; recover died-post-commit branches by
+   verifying gated commits and merging manually (standing rule).
+6. **At the R2 gate** (all merges + `checkpoints/r2-demo.sh` green from a clean
+   checkout): add the four package references to the root `tsconfig.json`, extend
+   build-health's package list, run `bunx tsc -b --force`, Fable merge-gate review
+   (explicit checklist items: the r2 §1.5/§4.3.7 similarity-separation law, the §2.4.5
+   append-only judge law, the §2.5 audit honesty pins, digest/golden non-churn), freeze
+   the r2 envelope set, deliver the **C4 packet** (judge prompt + drift vocabulary +
+   reference-adapter pin) for user review, then close the wave
+   (DEVELOPMENT_PLAN/dev_status/DECISIONS updates).
 
 ## 3. M1 boundary contracts — `src/index.ts` surfaces (summary; signatures in specs/contracts/m1-interfaces.md)
 
