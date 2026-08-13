@@ -319,6 +319,8 @@ describe("renown export — the CLI and the §0.5 single-writer additions", () =
     const home = mkdtempSync(join(tmpdir(), "r1-expcli-home-"));
     const db = join(home, "explicit.db");
     writeFileSync(join(root, "worked-example.rn"), fixtureText("QUERY_WORKED_EXAMPLE"));
+    // author-path fix: without a registry, violations.rn cannot fail (undeclared-never-violates, r1 §1.4) — the exit-1 leg was untestable.
+    writeFileSync(join(root, "renown-registry.json"), fixtureText("QUERY_CORPUS_REGISTRY"));
     if (withViolations) writeFileSync(join(root, "violations.rn"), fixtureText("QUERY_VIOLATIONS"));
     spawnSync(process.execPath, [CLI, "index", root, "--db", db], {
       encoding: "utf8",
