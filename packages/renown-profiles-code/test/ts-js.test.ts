@@ -170,7 +170,7 @@ describe("H3 blocks and the §3.1.3 per-line invariant", () => {
 });
 
 describe("conservatism (H11) and failure (H9)", () => {
-  test("regex and string `//`-lookalikes stay opaque; genuine trailing comments stay prose", () => {
+  test("regex and string `//`-lookalikes stay opaque; trailing comments stay prose only in unambiguous contexts", () => {
     const source = text(TS_DIR, "edge-regex.ts");
     const { regions } = okScan(source, "edge-regex.ts");
     const prose = joined(source, regions, "prose");
@@ -181,8 +181,14 @@ describe("conservatism (H11) and failure (H9)", () => {
     expect(opaque).toContain('"/* not a block comment */"');
     expect(prose).not.toContain("not a block comment");
     expect(prose).toContain("division after a number");
-    expect(prose).toContain("division after `]`");
-    expect(prose).toContain("division after `)`");
+    // Author-path flip: the `)`/`]`-division trailing comments are divergence
+    // entry #2's canonical instances — hidden as opaque by the EOL-conservative
+    // rule since 1f7d521 [ADR-0007]; unambiguous contexts (number above,
+    // identifier in basic.ts) keep their stays-prose assertions.
+    expect(prose).not.toContain("division after `]`");
+    expect(opaque).toContain("division after `]`");
+    expect(prose).not.toContain("division after `)`");
+    expect(opaque).toContain("division after `)`");
   });
 
   test("an unterminated block comment is RN102 with the span pinned to the opening construct", () => {
