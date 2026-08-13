@@ -34,7 +34,7 @@ import { createDb } from "../db";
 import { writeConfig } from "../config";
 import { insertTask, buildTaskReport, getSubtasks, getTask, updateSubtaskTestContent } from "../repository";
 import { writeDevelopmentPlan } from "../generate-plan";
-import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree } from "../worktree";
+import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree, verifyBranchAdvanced } from "../worktree";
 import { loadPromptContext, renderPrompt } from "../render-prompt";
 import { spawnJules, killJules } from "../spawn-jules";
 import { watch } from "fs";
@@ -210,26 +210,41 @@ async function finalize(outcome: "success" | "failed" | "timeout") {
     await writeDevelopmentPlan(db, `${worktree.path}/TASK_STATUS.md`);
 
     if (outcome === "success" && autoMerge) {
-      log("merging", { branch: worktree.branch, target: baseBranch });
-      const mergeResult = mergeWorktree(worktree, baseBranch);
+      const advancement = verifyBranchAdvanced(worktree.repoRoot, baseBranch, worktree.branch);
 
-      if (mergeResult.isOk() && mergeResult.value.merged) {
-        log("merged", { branch: worktree.branch });
-
-        const cleanup = cleanupWorktree(worktree, deleteBranch);
-        if (cleanup.isOk()) {
-          log("cleaned-up", { worktree: worktree.path });
-        }
-      } else {
-        // Conflicts or merge error: the work is NOT integrated — do not
-        // report success. Worktree and branch are kept for inspection.
-        finalOutcome = "merge-failed";
-        log("merge-failed", {
+      if (!advancement.advanced) {
+        // DB says completed but the branch never moved: commit-msg likely
+        // rejected the commit after record-attempt (pre-commit) had already
+        // marked it done. Do not merge or clean up — preserve for triage.
+        finalOutcome = "error";
+        log("completion-state-lie", {
+          task_id: taskId,
           branch: worktree.branch,
-          message: mergeResult.isOk()
-            ? "Merge conflicts — aborted; manual resolution required"
-            : mergeResult.error,
+          base: baseBranch,
+          ahead: advancement.ahead,
         });
+      } else {
+        log("merging", { branch: worktree.branch, target: baseBranch });
+        const mergeResult = mergeWorktree(worktree, baseBranch);
+
+        if (mergeResult.isOk() && mergeResult.value.merged) {
+          log("merged", { branch: worktree.branch });
+
+          const cleanup = cleanupWorktree(worktree, deleteBranch);
+          if (cleanup.isOk()) {
+            log("cleaned-up", { worktree: worktree.path });
+          }
+        } else {
+          // Conflicts or merge error: the work is NOT integrated — do not
+          // report success. Worktree and branch are kept for inspection.
+          finalOutcome = "merge-failed";
+          log("merge-failed", {
+            branch: worktree.branch,
+            message: mergeResult.isOk()
+              ? "Merge conflicts — aborted; manual resolution required"
+              : mergeResult.error,
+          });
+        }
       }
     }
 
@@ -243,6 +258,11 @@ async function finalize(outcome: "success" | "failed" | "timeout") {
     }, null, 2));
   }
 
+  if (finalOutcome === "error") {
+    // completion-state-lie: an infrastructure-level trust failure, not a
+    // subtask failure — takes the same triage exit code as other infra errors.
+    process.exit(2);
+  }
   process.exit(finalOutcome === "success" ? 0 : 1);
 }
 

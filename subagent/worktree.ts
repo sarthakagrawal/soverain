@@ -22,8 +22,27 @@ export interface MergeResult {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+const GIT_ENV_KEPT = new Set(["GIT_EXEC_PATH"]);
+
+/**
+ * git exports absolute GIT_DIR/GIT_INDEX_FILE to hooks it runs, which outrank
+ * `cwd` during repository discovery. Every call here passes an explicit repo
+ * location via `cwd`, so an inherited GIT_DIR can only make it address the
+ * wrong repository (concretely: this process runs from inside the pre-commit
+ * hook while gating this very guard's own tests).
+ */
+function hermeticEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value === undefined) continue;
+    if (key.startsWith("GIT_") && !GIT_ENV_KEPT.has(key)) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
 function run(args: string[], cwd?: string): { exitCode: number; stdout: string; stderr: string } {
-  const proc = Bun.spawnSync(args, { cwd });
+  const proc = Bun.spawnSync(args, { cwd, env: hermeticEnv() });
   return {
     exitCode: proc.exitCode,
     stdout: new TextDecoder().decode(proc.stdout).trim(),
@@ -83,6 +102,24 @@ export function provisionWorktree(
   }
 
   return ok({ path: worktreePath, branch: branchName, repoRoot });
+}
+
+// ─── Verify ──────────────────────────────────────────────────────────────────
+
+/**
+ * Ground truth for "did the task branch actually move" — the DB's completion
+ * status can lie when commit-msg rejects a commit after record-attempt (which
+ * runs inside pre-commit) has already marked the subtask completed. Callers
+ * must check this before trusting a completed status enough to merge.
+ */
+export function verifyBranchAdvanced(
+  repoRoot: string,
+  baseBranch: string,
+  branch: string,
+): { ahead: number; advanced: boolean } {
+  const result = run(["git", "rev-list", "--count", `${baseBranch}..${branch}`], repoRoot);
+  const ahead = parseInt(result.stdout, 10) || 0;
+  return { ahead, advanced: ahead > 0 };
 }
 
 // ─── Merge ───────────────────────────────────────────────────────────────────
