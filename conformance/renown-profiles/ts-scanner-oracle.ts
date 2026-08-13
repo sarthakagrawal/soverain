@@ -30,6 +30,32 @@
  * conforming, otherwise a message carrying the minimized counterexample —
  * source, offending byte range, snippet, and the reference comment spans —
  * ready to be committed as an enumerated vector in a later iteration.
+ *
+ * Reference-residual triage list (deep-run failures that are the REFERENCE's
+ * nonconformance, not the scanner's). TS's error-tolerant parser rescans a
+ * slash token (including `/=`) into a RegularExpressionLiteral in
+ * expression-obligatory position even where ECMA's lexical grammar forbids
+ * that reading (a regex body may not begin with `/` — `//` is a comment), so
+ * on such inputs the reference sees regex text where a conforming lexer sees
+ * a comment, and a conforming scanner is flagged as prose-growing. Recorded
+ * by the iteration-4 fix (29ffaa5): a 100k-case garbage-token fuzz left two
+ * instances of this class — one pre-existing, one a one-byte boundary shift
+ * on invalid input introduced by the mandated ASI reset; the exact sources
+ * were not committed with that fix. Representative instances re-derived by a
+ * token-level garbage fuzz (seed 20260813; all are invalid programs,
+ * adjudication happens at deep-run triage, never by silently widening the
+ * oracle):
+ *   "=debugger/= //x\n"  — the rescanned `/=` swallows the later `//x` as
+ *                           regex body, so the reference publishes no
+ *                           comment there while the scanner (reading `//x`
+ *                           as a comment) is flagged prose-growing;
+ *   "debugger/re//\n"    — after the rescanned `/re/` the reference reads
+ *                           close-then-division across the adjacent slashes
+ *                           while the scanner's comment branch fires on
+ *                           them: a one-byte-class boundary shift on
+ *                           invalid input.
+ * A deep-run failure is compared against this family before it is treated
+ * as a scanner regression.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -220,10 +246,18 @@ const arbStatement = fc.oneof(
   { weight: 2, arbitrary: arbPlainLine },
 );
 
-/** 1–5 statements of the dangerous grammar, newline-joined. */
+/**
+ * ECMA line terminators (§12.3): LF, CR, CRLF, LS (U+2028), PS (U+2029).
+ * The scanner's line model must terminate comments and reset ASI context at
+ * every one of them, so the separator between generated statements is drawn
+ * from the full set rather than hardcoding LF.
+ */
+const arbLineSeparator = fc.constantFrom("\n", "\r", "\r\n", "\u2028", "\u2029");
+
+/** 1–5 statements of the dangerous grammar, each with a drawn terminator. */
 export const arbDangerousSource: fc.Arbitrary<string> = fc
-  .array(arbStatement, { minLength: 1, maxLength: 5 })
-  .map((statements) => `${statements.join("\n")}\n`);
+  .array(fc.tuple(arbStatement, arbLineSeparator), { minLength: 1, maxLength: 5 })
+  .map((pairs) => pairs.map(([statement, separator]) => statement + separator).join(""));
 
 /** Seed and run count pinned so a red run replays byte-identically. */
 export const ORACLE_SEED = 20260813;
