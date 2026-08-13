@@ -32,12 +32,31 @@
  * boundaries computed by hand (arithmetic in the comment) and cross-checks
  * every pinned offset by slicing the raw bytes with Buffer.subarray.
  *
- * 6 tests. At authoring (red phase): the two F1 vectors fail; the three
- * overshoot guards and the F2 golden pass.
+ * Iteration 3: the review refuted the suspect-bracket fix with executed
+ * counterexamples — the first-wave vectors under-specified the property
+ * (position-0 classes only). Appended here via the author path: four
+ * counterexample probes (space-before-class, class mid-regex, mid-regex
+ * class with a distant genuine block-comment closer, escaped slash with no
+ * bracket at all),
+ * a seeded fast-check property encoding the remediation's contract directly
+ * (EOL-conservative: once a `/` after `)`/`]` context resolves as division,
+ * zero prose bytes before end-of-line — genuine trailing comments there are
+ * hidden as opaque, the published false-negative direction), and two
+ * divergence pins fixing the post-fix world: identifier/number/postfix
+ * contexts are unambiguous division and keep their comments prose; `)`/`]`
+ * contexts flip their line tails opaque (the edge-regex.ts lines 7/11
+ * direction: prose-hidden-as-opaque).
+ *
+ * 13 tests. At authoring iteration 3 (red phase, current main): the two
+ * first-wave F1 vectors, the four counterexample probes, the seeded property
+ * and the `)`-context divergence pin fail (8 red); the three overshoot
+ * guards, the F2 golden and the identifier-context pin pass (5 green).
+ * Post-fix target: 13/13 green.
  */
 import { describe, test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import fc from "fast-check";
 import { tsJsProfile } from "../src/ts-js.ts";
 
 const TS_DIR = new URL("../../../conformance/fixtures/renown-profiles/ts/", import.meta.url);
@@ -168,5 +187,119 @@ describe("F2 — non-ASCII byte-offset goldens (ts/non-ascii.ts [ADR-0007])", ()
     const line = neBlock.lines[0]!;
     expect([line.hostStartByte, line.hostEndByte]).toEqual([67, 76]);
     expect(line.prefixBytes + line.contentText + line.suffixBytes).toBe("/* né */");
+  });
+});
+
+describe("F1 iteration 3 — counterexamples that refute a bracket-only fix (r1 §3.1.2)", () => {
+  test("(a) space before the class: `/ [//]/` after `)` must not expose the tail as prose", () => {
+    // The class does not start at the byte after the division-misread `/`, so
+    // any fix keyed to "`[` immediately follows the slash" misses it: C2
+    // emits prose [10, 23) = "//]/.test(y);".
+    const source = "if (x) / [//]/.test(y);\n";
+    const lo = source.indexOf("/ [");
+    expect(lo).toBe(7);
+    expectNoProseWithin(source, "f1-iter3-a.ts", lo, source.length);
+  });
+
+  test("(b) class mid-regex: `/a[//]b/` after `)` must not expose the tail as prose", () => {
+    // The class opens after body atoms, not at position 0 of the regex: C2
+    // emits prose [10, 24) = "//]b/.test(y);".
+    const source = "if (x) /a[//]b/.test(y);\n";
+    const lo = source.indexOf("/a[");
+    expect(lo).toBe(7);
+    expectNoProseWithin(source, "f1-iter3-b.ts", lo, source.length);
+  });
+
+  test("(c) mid-regex `/*` with a distant genuine closer must not swallow the intervening code line", () => {
+    // The in-class `/*` opens a block comment whose close search runs to the
+    // genuine `*/` two lines down: C2 emits prose [10, 47) =
+    // "/*]b/.test(y);\nconst z = 1;\n/* end */" — the whole `const z` line of
+    // real program text as prose. Protected: regex start through the byte
+    // before the genuine trailing block comment (which is legitimately prose).
+    const source = "if (x) /a[/*]b/.test(y);\nconst z = 1;\n/* end */\n";
+    const lo = source.indexOf("/a[");
+    const hi = source.indexOf("/* end");
+    expect(lo).toBe(7);
+    expect(hi).toBe(38);
+    expectNoProseWithin(source, "f1-iter3-c.ts", lo, hi);
+  });
+
+  test("(d) escaped slash, no bracket: `/a\\//` after `)` must not expose `&& b();` as prose", () => {
+    // No character class at all: the regex body escapes its slash, the
+    // scanner's single-char division consume leaves `\` as a plain token and
+    // the following `//` (really the regex closer plus one more slash) opens
+    // a line comment: C2 emits prose [10, 29) = "//  && b(); // real".
+    // Protected: regex start through the byte before the genuine `// real`
+    // comment, covering the exposed `&& b();`.
+    const source = "if (x) /a\\//  && b(); // real\n";
+    const lo = source.indexOf("/a");
+    const hi = source.indexOf("// real");
+    expect(lo).toBe(7);
+    expect(hi).toBe(22);
+    expectNoProseWithin(source, "f1-iter3-d.ts", lo, hi);
+  });
+});
+
+describe("EOL-conservative division ambiguity — the remediation's contract (seeded property)", () => {
+  test("after a `)`/`]`-context division resolution, zero prose bytes before end-of-line (200 seeded cases)", () => {
+    // Encodes the fix's contract directly (r1 §3.1.2: "where the context is
+    // still ambiguous, the scanner classifies through the end of the line as
+    // opaque and continues"): every generated line opens with a `)`- or
+    // `]`-ending context, so its `/` resolves as division under the
+    // prev-significant-token rule; the property demands that not one byte
+    // between that `/` and the end of the line is prose. Genuine trailing
+    // `// note` comments on such lines are deliberately generated: hiding
+    // them as opaque is the published false-negative direction, while
+    // exposing generated class/escape bodies as prose is the F1 hole. An
+    // RN102 refusal (e.g. an unterminated raw `/*` body) passes — fail-loudly
+    // is sanctioned. Red at authoring: bodies containing comment openers
+    // currently flip into comment mode past the division consume.
+    const arbContext = fc.constantFrom("if (x) ", "while (ok) ", "for (;;) ", "foo() ", "f(a, b) ", "arr[i] ", "m[0] ");
+    const arbPiece = fc.constantFrom("a", "x1", "[//]", "[/*]", "[a/]", "\\/", "//", "/*", "a[//]b", " [//]");
+    const arbBody = fc.array(arbPiece, { minLength: 1, maxLength: 4 }).map((pieces) => pieces.join(""));
+    const arbTail = fc.constantFrom("", ".test(y);", " && b();");
+    const arbComment = fc.constantFrom("", " // note");
+    fc.assert(
+      fc.property(arbContext, arbBody, arbTail, arbComment, (context, body0, tail, comment) => {
+        // A body-initial `/` or `*` would make the planted `/` open a genuine
+        // comment at the division position itself — a different (legitimate)
+        // reading, outside this property's family.
+        const body = body0.startsWith("/") || body0.startsWith("*") ? `a${body0}` : body0;
+        const source = `${context}/${body}${tail}${comment}\n`;
+        const slashPos = context.length;
+        const eol = source.length - 1;
+        const outcome = tsJsProfile.scan(source, "f1-property.ts" as never);
+        if (!outcome.ok) return outcome.diagnostics.every((diagnostic) => diagnostic.code === "RN102");
+        return outcome.regions.every(
+          (region) => region.kind !== "prose" || Math.max(region.startByte, slashPos) >= Math.min(region.endByte, eol),
+        );
+      }),
+      { numRuns: 200, seed: 20260813, endOnFailure: true },
+    );
+  });
+});
+
+describe("post-fix divergence pins (the edge-regex direction: prose-hidden-as-opaque)", () => {
+  test("identifier-context division is unambiguous: `x / 2 // note` keeps its comment prose", () => {
+    // §3.1.2 marks identifier/number/postfix contexts unambiguous division —
+    // the EOL-conservative rule must NOT reach them, so genuine comments
+    // after ordinary arithmetic stay prose. Green before and after the fix:
+    // an overshoot that hides this comment breaks the pin.
+    const source = "x / 2 // note\n";
+    const view = proseView(source, "pin-identifier.ts");
+    expect(view.rejected).toBe(false);
+    expect(view.prose).toEqual([[source.indexOf("// note"), source.length - 1]]);
+  });
+
+  test("`)`-context division hides its line tail: `foo() / 3; // c` has no prose at all", () => {
+    // The divergence direction the review enumerated for edge-regex.ts lines
+    // 7/11: after an ambiguous `)`-context division the rest of the line is
+    // opaque, so this genuine comment is hidden (prose-hidden-as-opaque, the
+    // published false-negative direction — never the reverse). Red against
+    // C2, which still classifies the comment prose; green post-fix.
+    const source = "foo() / 3; // c\n";
+    const view = proseView(source, "pin-paren.ts");
+    expect(view.rejected).toBe(false);
+    expect(view.prose).toEqual([]);
   });
 });
