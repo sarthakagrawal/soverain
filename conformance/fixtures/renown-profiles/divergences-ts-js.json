@@ -1,0 +1,22 @@
+[
+  {
+    "case": "regex misclassified as division after `)`/`]` (prev-significant-token rule, §3.1.2, applied unconditionally)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "if (ready) /fo\\/\\/o/.test(x) — the `/` immediately after `)` is always read as division per the pinned rule, even though this `)` closed a control-flow condition and a regex literal genuinely follows; the mis-scanned regex text (including any `//`-lookalike bytes inside it) stays opaque and is never promoted to prose, but a comment-lookalike sequence lying beyond the true regex boundary can also be swallowed into the same opaque run and hidden rather than recognized as prose."
+  },
+  {
+    "case": "regex-vs-division guessed after `}` (block-end vs object-literal-end is not disambiguated)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "const r = {a:1} / 2; // trailing comment — the scanner has no allow-listed rule for `}` context, so it defaults to the regex-start branch; when `}` actually closed an object literal (division was correct), the misidentified regex can run past the intended division and absorb later bytes — including a genuine trailing `//` comment on the same statement — as opaque instead of prose."
+  },
+  {
+    "case": "unterminated string, template literal, block comment, or regex at EOF",
+    "direction": "loud-failure",
+    "example": "const pattern = /never-closed — the scanner never guesses where such a construct would have ended; it fails the whole scan with one RN102 diagnostic pinned to the opening `/` rather than silently treating the remainder of the file as code or as prose."
+  },
+  {
+    "case": "keyword not in the small regex-context allow-list (§3.1.2 lists only identifier/number/`)`/`]`/postfix for division; every other word-run defaults to the value bucket)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "switch (x) /re/.test(y) — `switch` is not among the recognized expression-context keywords, so the word-run rule treats it like an ordinary identifier (value context) and the following `/` is read as division; a `//`-lookalike sequence inside the true regex literal that follows stays opaque rather than being exposed, but never becomes wrongly-visible program text either."
+  }
+]

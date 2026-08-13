@@ -1,9 +1,9 @@
 /**
- * `@soverain/renown-core` — host profiles and the total source partition.
+ * `@soverain/renown-core` -- host profiles and the total source partition.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.2 (signatures, dispatch) and
- * §1.9.7 (the published divergence set is NOT exempt). Normative:
- * specs/normative/renown-spec-1.0.md §2 (H1–H11) and §2.3 (markdown + text
+ * Contract: specs/contracts/m1-interfaces.md S1.2 (signatures, dispatch) and
+ * S1.9.7 (the published divergence set is NOT exempt). Normative:
+ * specs/normative/renown-spec-1.0.md S2 (H1-H11) and S2.3 (markdown + text
  * profiles); CONFLICTS.md #4 (lexical fence detection retained, divergence
  * published rather than silently fixed).
  *
@@ -11,7 +11,7 @@
  */
 import type { DocumentId, RegionKind, RenownDiagnostic } from "./types.js";
 
-// ─── Profile surface (m1-interfaces §1.2) ────────────────────────────────────
+// --- Profile surface (m1-interfaces S1.2) ------------------------------------
 
 /** Extended by later ADRs under the H11 conformance gate. */
 export type HostProfileName = "markdown" | "text";
@@ -33,7 +33,7 @@ export interface HostProfile {
   partition(source: string, documentId: DocumentId): PartitionOutcome;
 }
 
-// ─── UTF-8 byte offsets ──────────────────────────────────────────────────────
+// --- UTF-8 byte offsets ------------------------------------------------------
 
 /**
  * Bytes contributed by one UTF-16 code unit under UTF-8. A surrogate pair
@@ -83,7 +83,7 @@ function byteMapper(source: string): (index: number) => number {
   };
 }
 
-// ─── Lines ───────────────────────────────────────────────────────────────────
+// --- Lines -------------------------------------------------------------------
 
 interface Line {
   /** Code-unit index of the first character of the line. */

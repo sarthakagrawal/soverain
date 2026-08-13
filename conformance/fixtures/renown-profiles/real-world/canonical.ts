@@ -1,25 +1,25 @@
 /**
- * `@soverain/renown-core` — exact-mode canonicalization.
+ * `@soverain/renown-core` -- exact-mode canonicalization.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.5 (collapse rules, `exactKey`
- * rendering) and §1.9.1 (canonical decimal payloads). Normative:
- * specs/normative/renown-spec-1.0.md §6.4 (the exact selector), §10.2 G4–G5;
+ * Contract: specs/contracts/m1-interfaces.md S1.5 (collapse rules, `exactKey`
+ * rendering) and S1.9.1 (canonical decimal payloads). Normative:
+ * specs/normative/renown-spec-1.0.md S6.4 (the exact selector), S10.2 G4-G5;
  * CONFLICTS.md #3 (exact mode is registry-blind).
  *
  * Exact mode is a *syntactic* equality: it never consults a declaration
  * environment, so two modifiers that a registry could prove co-denoting stay
- * distinct here. This is the documented intensionality of §6.4 — on an
- * integer-declared tag `[0,1)` is still ≢ `[0]`.
+ * distinct here. This is the documented intensionality of S6.4 -- on an
+ * integer-declared tag `[0,1)` is still !== `[0]`.
  *
  * Pure module: no IO of any kind.
  */
 import { compareDecimal, type Modifier, type RagName } from "./types.js";
 
 /**
- * The syntax-level collapses of §1.5, applied blind to any registry:
+ * The syntax-level collapses of S1.5, applied blind to any registry:
  *
- *   - a closed degenerate interval `[x,x]` → the scalar `x`;
- *   - a singleton set `{x}` → the scalar `x`;
+ *   - a closed degenerate interval `[x,x]` -> the scalar `x`;
+ *   - a singleton set `{x}` -> the scalar `x`;
  *   - everything else unchanged, openness flags included.
  *
  * Sets arrive sorted and deduplicated from `parseRagLexeme`, so no reordering
@@ -33,7 +33,7 @@ export function canonicalizeModifier(m: Modifier): Modifier {
 
     case "interval":
       // Only a *closed* degenerate interval is scalar sugar; a half-open one
-      // denotes nothing and never reaches this module (§3.3 rejects it).
+      // denotes nothing and never reaches this module (S3.3 rejects it).
       return m.lowerClosed && m.upperClosed && compareDecimal(m.lower, m.upper) === 0
         ? { kind: "scalar", value: m.lower }
         : m;
@@ -49,10 +49,10 @@ export function canonicalizeModifier(m: Modifier): Modifier {
 
 /**
  * The canonical spelling of an already-canonicalized modifier: `[v]`, one of
- * the four interval bracketings, or `{v1,v2,…}`. No spaces anywhere.
+ * the four interval bracketings, or `{v1,v2,...}`. No spaces anywhere.
  *
- * Injective over canonicalized modifiers — a scalar payload holds no comma, a
- * surviving interval always writes two, and sets alone wear braces — which is
+ * Injective over canonicalized modifiers -- a scalar payload holds no comma, a
+ * surviving interval always writes two, and sets alone wear braces -- which is
  * what lets `exactKey` and `exactEquals` agree exactly.
  */
 function renderModifier(m: Modifier): string {
@@ -72,9 +72,9 @@ function renderModifier(m: Modifier): string {
 }
 
 /**
- * κ-equality (§6.4): identity of canonical *form*, not of denotation.
+ * kappa-equality (S6.4): identity of canonical *form*, not of denotation.
  *
- * `null ≡ null` — two bare tags carry the same key — while `null ≢ m` for
+ * `null === null` -- two bare tags carry the same key -- while `null !== m` for
  * every modifier. Payloads are canonical decimals, whose exact identity is
  * string equality, so the rendered forms decide it.
  */
@@ -84,8 +84,8 @@ export function exactEquals(a: Modifier | null, b: Modifier | null): boolean {
 }
 
 /**
- * The exact-mode hash key: `name` · `name[v]` · `name[l,u]` / `name[l,u)` /
- * `name(l,u]` / `name(l,u)` · `name{v1,v2,…}`.
+ * The exact-mode hash key: `name` * `name[v]` * `name[l,u]` / `name[l,u)` /
+ * `name(l,u]` / `name(l,u)` * `name{v1,v2,...}`.
  *
  * Two keys are equal exactly when `exactEquals` holds of their modifiers, so
  * grouping by this string implements the exact selector directly.
