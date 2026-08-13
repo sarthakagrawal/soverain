@@ -92,6 +92,12 @@ const INDEX_SURFACE = [
   "queryScope",
   "inspectOccurrence",
   "inspectReverse",
+  // r1 §0.5 added five names under [ADR-0007]; the exact-set sweep tracks the sanctioned surface.
+  "astDocument",
+  "adoptScan",
+  "adoptRewrite",
+  "compileWithMap",
+  "exportDataset",
 ];
 
 for (const [module, surface, name] of [
