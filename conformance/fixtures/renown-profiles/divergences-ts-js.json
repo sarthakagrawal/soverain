@@ -2,7 +2,12 @@
   {
     "case": "regex misclassified as division after `)`/`]` (prev-significant-token rule, §3.1.2, applied unconditionally)",
     "direction": "prose-hidden-as-opaque",
-    "example": "if (ready) /fo\\/\\/o/.test(x) — the `/` immediately after `)` is always read as division per the pinned rule, even though this `)` closed a control-flow condition and a regex literal genuinely follows; the mis-scanned regex text (including any `//`-lookalike bytes inside it) stays opaque and is never promoted to prose, but a comment-lookalike sequence lying beyond the true regex boundary can also be swallowed into the same opaque run and hidden rather than recognized as prose."
+    "example": "if (ready) /fo\\/\\/o/.test(x) — the `/` immediately after `)` is always read as division per the pinned rule, even though this `)` closed a control-flow condition and a regex literal genuinely follows; the mis-scanned regex text (including any `//`-lookalike bytes inside it) stays opaque and is never promoted to prose, but a comment-lookalike sequence lying beyond the true regex boundary can also be swallowed into the same opaque run and hidden rather than recognized as prose. Before the F1 fix this guarantee failed for character-class shapes: `if (ready) /[//]/.test(x)` reached the comment branches through the misread and promoted regex interior plus trailing genuine code to prose. Closed by the suspect-bracket rule below."
+  },
+  {
+    "case": "division-resolved `/` immediately followed by `[` opens a suspect-bracket run scanned as opaque code (F1 fix — no comment, string, or nested-construct recognition until the matching unescaped `]`, or suppression ends at a newline)",
+    "direction": "prose-hidden-as-opaque",
+    "example": "if (ready) /[//]/.test(x) and if (ready) /[/*]/.test(x) — the bracket run's bytes (a genuine regex character class misread as indexing) can no longer flip the lexer into comment mode, so no program text is exposed as prose. The honest cost is the reverse direction: in the rare genuine-division shape a = b / [ // note\\n 1 ], the real comment inside the array literal is hidden as opaque instead of classified prose. Safe by construction: opacity widens, prose never does."
   },
   {
     "case": "regex-vs-division guessed after `}` (block-end vs object-literal-end is not disambiguated)",
