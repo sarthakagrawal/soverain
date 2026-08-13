@@ -238,7 +238,7 @@ describe("H11 artifacts: frozen goldens and the published divergence set (§3.1.
     }
   });
 
-  test("divergences-ts-js.json publishes only the two sanctioned directions", () => {
+  test("divergences-ts-js.json publishes only the three sanctioned directions", () => {
     const path = fileURLToPath(
       new URL("../../../conformance/fixtures/renown-profiles/divergences-ts-js.json", import.meta.url),
     );
@@ -253,7 +253,10 @@ describe("H11 artifacts: frozen goldens and the published divergence set (§3.1.
     for (const divergence of divergences) {
       expect(typeof divergence.case).toBe("string");
       expect(typeof divergence.example).toBe("string");
-      expect(["prose-hidden-as-opaque", "loud-failure"]).toContain(divergence.direction);
+      // Author-path flip: ADR-0009 ratified the conditioned H11 claim and
+      // sanctioned the third direction, `grammar-rejected-residue` — a
+      // classification effect reachable only on grammar-rejected input.
+      expect(["prose-hidden-as-opaque", "loud-failure", "grammar-rejected-residue"]).toContain(divergence.direction);
     }
   });
 });
