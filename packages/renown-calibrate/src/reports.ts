@@ -36,9 +36,11 @@
  *
  * The join primitives (`OccRow`, the exact-decimal helpers, dataset JSONL
  * reading) are duplicated from calibrate.ts/pool.ts rather than imported —
- * matching this package's existing per-module duplication convention (pool.ts
- * already duplicates calibrate.ts's decimal helpers) — because this module
- * must not edit calibrate.ts to export its private join/metrics internals.
+ * matching this package's existing per-module duplication convention —
+ * because this module must not edit calibrate.ts to export its private
+ * join/metrics internals. The decimal *comparator* is the exception: it comes
+ * from `@soverain/renown-core`'s sign-correct `compareDecimal`, not a local
+ * mirror (stream gate F1).
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,6 +48,7 @@ import { parseArgs } from "node:util";
 
 import { type } from "arktype";
 
+import { compareDecimal, type CanonicalDecimal } from "@soverain/renown-core";
 import { loadRegistryEnvironment, type DimensionDeclaration, type RegistryEnvironment, type RxIssue } from "@soverain/renown-index";
 
 import { calibrate, type CalibrateResult, type DatasetRows, type RcIssue } from "./calibrate.js";
@@ -102,22 +105,7 @@ function buildLevel0Indices(occRows: readonly OccRow[]): {
   return { bySeqLevel0, byNameLevel0 };
 }
 
-// ─── Exact decimal helpers (duplicated from calibrate.ts — no floats) ───────
-
-/** Non-negative canonical decimals only. */
-function compareDecimalStrings(a: string, b: string): number {
-  const [aInt, aFrac = ""] = a.split(".");
-  const [bInt, bFrac = ""] = b.split(".");
-  const aIntNorm = (aInt ?? "0").replace(/^0+(?=\d)/, "");
-  const bIntNorm = (bInt ?? "0").replace(/^0+(?=\d)/, "");
-  if (aIntNorm.length !== bIntNorm.length) return aIntNorm.length - bIntNorm.length;
-  if (aIntNorm !== bIntNorm) return aIntNorm < bIntNorm ? -1 : 1;
-  const width = Math.max(aFrac.length, bFrac.length);
-  const aFracPadded = aFrac.padEnd(width, "0");
-  const bFracPadded = bFrac.padEnd(width, "0");
-  if (aFracPadded === bFracPadded) return 0;
-  return aFracPadded < bFracPadded ? -1 : 1;
-}
+// ─── Exact decimal helpers (comparator from renown-core; rest duplicated from calibrate.ts — no floats) ──
 
 /** Percent encoding divides by 100 exactly — a decimal-point shift, never a float division. */
 function shiftDecimalLeft(value: string, places: number): string {
@@ -149,7 +137,7 @@ function edgeDecimal(k: number, n: number): string {
 /** Largest bin index `k` with `value >= edge(k)` — boundary values and `1` land in the upper/last bin. */
 function binIndex(valueDecimal: string, binsCount: number): number {
   for (let k = binsCount - 1; k >= 0; k--) {
-    if (compareDecimalStrings(valueDecimal, edgeDecimal(k, binsCount)) >= 0) return k;
+    if (compareDecimal(valueDecimal as CanonicalDecimal, edgeDecimal(k, binsCount) as CanonicalDecimal) >= 0) return k;
   }
   return 0;
 }
@@ -298,7 +286,7 @@ export function reviewQueue(rows: DatasetRows, environment: RegistryEnvironment,
     if (occ.dimension !== options.confidenceDimension || occ.modifierKind !== "scalar" || occ.lo === null) continue;
 
     const confidenceDecimal = confidenceEncoding === "percent" ? shiftDecimalLeft(occ.lo, 2) : occ.lo;
-    if (compareDecimalStrings(confidenceDecimal, maxConfidenceDecimal) > 0) continue;
+    if (compareDecimal(confidenceDecimal as CanonicalDecimal, maxConfidenceDecimal as CanonicalDecimal) > 0) continue;
 
     let salience: number | null = null;
     if (options.salienceDimension !== undefined) {
@@ -327,7 +315,7 @@ export function reviewQueue(rows: DatasetRows, environment: RegistryEnvironment,
     if (a.salience === null && b.salience !== null) return 1;
     if (a.salience !== null && b.salience === null) return -1;
     if (a.salience !== null && b.salience !== null && a.salience !== b.salience) return b.salience - a.salience;
-    const conf = compareDecimalStrings(a.confidenceDecimal, b.confidenceDecimal);
+    const conf = compareDecimal(a.confidenceDecimal as CanonicalDecimal, b.confidenceDecimal as CanonicalDecimal);
     if (conf !== 0) return conf;
     if (a.document !== b.document) return a.document < b.document ? -1 : 1;
     return a.sourceLo - b.sourceLo;

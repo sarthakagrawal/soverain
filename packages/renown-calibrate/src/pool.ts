@@ -6,10 +6,11 @@
  * running it is the refusal). Scope: per declared proposition handle, over
  * the same co-written level-0 join as §3.1.1 (calibrate.ts) restricted to the
  * policy's dimension — scalar occurrences pool, interval/set occurrences are
- * itemized as unpoolable and never averaged. `max` reduces by `compareDecimal`
- * (never lexicographic); `sum` reduces by hand-rolled exact fixed-point
- * decimal-string addition (no floats anywhere in a pooled value — §7.6/§7 pin
- * 6). The pooled value always ships alongside the full multiset with
+ * itemized as unpoolable and never averaged. `max` reduces by renown-core's
+ * sign-correct `compareDecimal` (never lexicographic); `sum` reduces by exact
+ * scaled-`BigInt` addition rendered through renown-core's `canonicalDecimal`
+ * (no floats anywhere in a pooled value — §7.6/§7 pin 6). The pooled value
+ * always ships alongside the full multiset with
  * provenance and the policy's named independence label; there is no
  * cross-proposition aggregation (extensions §3.4). `run` matches the r1
  * §2.1.2 in-package seam shape `run(argv, env): Promise<number>`.
@@ -23,6 +24,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
+import { canonicalDecimal, compareDecimal, type CanonicalDecimal } from "@soverain/renown-core";
 import { loadRegistryEnvironment, type RegistryEnvironment, type RxIssue } from "@soverain/renown-index";
 
 import type { DatasetRows, RcIssue } from "./calibrate.js";
@@ -61,41 +63,37 @@ function toOccRow(row: Record<string, unknown>): OccRow {
   };
 }
 
-// ─── Exact decimal helpers (no floats — §3.2 pin 3, §7 pin 6) ───────────────
+// ─── Exact decimal arithmetic (no floats — §3.2 pin 3, §7 pin 6) ────────────
 
-/** Non-negative canonical decimals only (this package's pooled dimensions are ratio/ordinal ≥ 0). */
-function compareDecimalStrings(a: string, b: string): number {
-  const [aInt, aFrac = ""] = a.split(".");
-  const [bInt, bFrac = ""] = b.split(".");
-  const aIntNorm = (aInt ?? "0").replace(/^0+(?=\d)/, "");
-  const bIntNorm = (bInt ?? "0").replace(/^0+(?=\d)/, "");
-  if (aIntNorm.length !== bIntNorm.length) return aIntNorm.length - bIntNorm.length;
-  if (aIntNorm !== bIntNorm) return aIntNorm < bIntNorm ? -1 : 1;
-  const width = Math.max(aFrac.length, bFrac.length);
-  const aFracPadded = aFrac.padEnd(width, "0");
-  const bFracPadded = bFrac.padEnd(width, "0");
-  if (aFracPadded === bFracPadded) return 0;
-  return aFracPadded < bFracPadded ? -1 : 1;
+/** A canonical decimal string scaled to an exact integer at a given fractional exponent. */
+function scaleDecimal(value: string): { readonly units: bigint; readonly exponent: number } {
+  const negative = value.startsWith("-");
+  const unsigned = negative ? value.slice(1) : value;
+  const [integer = "0", fraction = ""] = unsigned.split(".");
+  return { units: BigInt(`${integer}${fraction}`) * (negative ? -1n : 1n), exponent: fraction.length };
 }
 
 /**
- * Hand-rolled fixed-point addition: both operands are scaled to integers by
- * their shared fractional width, added as `BigInt` (exact integer arithmetic
- * — never a float), then rescaled back to a canonical decimal string. `0.1 +
- * 0.2` is `"0.3"` exactly, never `0.30000000000000004`.
+ * Exact fixed-point addition: both operands are scaled to integers at their
+ * shared fractional exponent, added as signed `BigInt` (exact integer
+ * arithmetic — never a float), then rendered through renown-core's
+ * `canonicalDecimal` so the sign and the "-0 renders as 0" law (D5) come from
+ * the same source of truth as `compareDecimal`. `0.1 + 0.2` is `"0.3"`
+ * exactly, `-0.5 + 0.2` is `"-0.3"`, `0.5 + -0.5` is `"0"` — never `"-0"`.
  */
 function addDecimalStrings(a: string, b: string): string {
-  const [aInt, aFracRaw = ""] = a.split(".");
-  const [bInt, bFracRaw = ""] = b.split(".");
-  const width = Math.max(aFracRaw.length, bFracRaw.length);
-  const aFrac = aFracRaw.padEnd(width, "0");
-  const bFrac = bFracRaw.padEnd(width, "0");
-  const sum = BigInt(`${aInt ?? "0"}${aFrac}`) + BigInt(`${bInt ?? "0"}${bFrac}`);
-  const digits = sum.toString().padStart(width + 1, "0");
-  const intPart = digits.slice(0, digits.length - width);
-  const fracPart = digits.slice(digits.length - width).replace(/0+$/, "");
-  const intNorm = intPart.replace(/^0+(?=\d)/, "");
-  return fracPart.length > 0 ? `${intNorm}.${fracPart}` : intNorm;
+  const left = scaleDecimal(a);
+  const right = scaleDecimal(b);
+  const exponent = Math.max(left.exponent, right.exponent);
+  const total = left.units * 10n ** BigInt(exponent - left.exponent) + right.units * 10n ** BigInt(exponent - right.exponent);
+  const negative = total < 0n;
+  const digits = (negative ? -total : total).toString().padStart(exponent + 1, "0");
+  const integerPart = digits.slice(0, digits.length - exponent);
+  const fractionPart = exponent === 0 ? "" : digits.slice(digits.length - exponent);
+  const raw = `${negative ? "-" : ""}${integerPart}${fractionPart.length > 0 ? `.${fractionPart}` : ""}`;
+  const canonical = canonicalDecimal(raw);
+  if (canonical === null) throw new Error(`addDecimalStrings produced a non-canonical decimal: ${raw}`);
+  return canonical;
 }
 
 // ─── §5 RC003 refusal + the pure pool surface (§3.2) ─────────────────────────
@@ -194,7 +192,10 @@ export function pool(rows: DatasetRows, environment: RegistryEnvironment, option
       pooled =
         reduction === "sum"
           ? values.reduce((acc, v) => addDecimalStrings(acc, v.value), "0")
-          : values.reduce((acc, v) => (compareDecimalStrings(v.value, acc) > 0 ? v.value : acc), values[0]!.value);
+          : values.reduce(
+              (acc, v) => (compareDecimal(v.value as CanonicalDecimal, acc as CanonicalDecimal) > 0 ? v.value : acc),
+              values[0]!.value,
+            );
     }
 
     handles.push({ handle, pooled, values, unpoolable });
