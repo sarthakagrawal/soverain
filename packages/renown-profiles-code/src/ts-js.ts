@@ -13,16 +13,45 @@
  * program tokens, the shebang line) is opaque. At a `/` the scanner applies
  * the prev-significant-token rule: identifier/number/postfix ⇒ unambiguous
  * division, normal scanning continues; `)`/`]` ⇒ division too, but this is
- * the one genuinely parser-ambiguous context (r1 §3.1.2 table) — since ECMA
- * regex literals cannot contain a raw newline, the scanner classifies every
- * byte from that `/` through end-of-line as opaque (no comment, string,
- * template, or regex recognition) and resumes ordinary scanning on the next
- * line; anything else ⇒ regex start. `//` and `/*` are unambiguous and
- * always open comments regardless of context. An unterminated block
- * comment, string, template literal, or regex fails the whole scan with one
- * RN102 diagnostic pinned to the opening construct — conservative by
- * construction (H11): uncertainty may hide prose as opaque or fail loudly,
- * but a possible program byte is never exposed as prose.
+ * the one genuinely parser-ambiguous context (r1 §3.1.2 table). There the
+ * scanner first PROVES it may come back: since ECMA regex literals cannot
+ * contain a raw newline, every reading of that `/` resumes code somewhere on
+ * the same line, and unless no such reading leaves a construct open at the
+ * newline the scan fails loudly instead of resyncing on a guess
+ * (`tailProvablyLineClosed`). Given the proof it opens a *division-ambiguity
+ * window* to the end of that line: lexing continues in full — strings,
+ * templates, regexes and comments are all tracked to their terminators — but
+ * prose emission is suppressed, so every byte of the window, comments
+ * included, is opaque and no misread regex interior can reach a comment
+ * branch. Anything else ⇒ regex start. `//` and `/*` are unambiguous and
+ * always open comments regardless of context, except inside an open window.
+ * Comments are trivia and leave the prev-significant token alone; a line
+ * terminator — including one inside a block comment — resets it, since ASI
+ * may have ended the statement and the previous line's value context must not
+ * decide this line's `/`, and a line terminator in code state also closes the
+ * window opened on that line. An unterminated block comment, string, template
+ * literal, or regex — and an ambiguous `/` whose tail cannot be proved
+ * line-closed — fails the whole scan with one RN102 diagnostic pinned to the
+ * opening construct.
+ *
+ * H11, stated with its actual conditions rather than universally. Uncertainty
+ * may hide prose as opaque or fail loudly; a possible program byte is never
+ * exposed as prose PROVIDED the input is a program the ECMA grammar accepts.
+ * The guarantee rests on the prev-significant-token rule resolving each `/`
+ * into a bucket the scanner then handles conservatively: `)`/`]` is the
+ * ambiguous one and is covered by the window above, while every word-run not
+ * in the small regex-context allow-list falls into the value bucket, where a
+ * `/` is read as division outright. In a conforming program a regex literal
+ * cannot follow such a word on the same line (the words that may precede one —
+ * `return`, `case`, `typeof`, `of`, … — are allow-listed), so the value
+ * bucket is safe there. On input the grammar rejects it is not: in
+ * `debugger/m[i] return` followed by a `/*}*` + `/` comment, the misread `/`
+ * leaves that later comment opener standing in what a conforming reading
+ * calls regex interior, and those bytes are emitted as prose. That residue is
+ * published in conformance/fixtures/renown-profiles/divergences-ts-js.json, the
+ * law for what this scanner may diverge on (§3.1.6); the differential oracle
+ * in conformance/renown-profiles/ holds the rest of the claim to a
+ * `ts.createSourceFile` trivia reference.
  *
  * Pure module: no IO of any kind. Scans are pure functions of
  * (source, documentId) (§5.4.5).
@@ -166,6 +195,15 @@ interface ScanState {
   readonly toByte: (index: number) => number;
   pos: number;
   lastSignificant: "value" | "close" | "other";
+  /**
+   * The `scanCode` level at which a division-ambiguity window is currently
+   * open (0 = file body, +1 per `${…}` interpolation), or null when none is.
+   * While a window is open every byte is opaque — comments reached inside it
+   * are consumed and tracked but never emitted as prose (§3.1.2, H11).
+   */
+  ambiguityLevel: number | null;
+  /** Index of the `/` that opened the current window (RN102 pin site). */
+  ambiguityStart: number;
   opaqueStart: number;
   readonly regions: { kind: RegionKind; startByte: number; endByte: number }[];
   readonly comments: RawComment[];
@@ -190,17 +228,188 @@ function flushOpaque(state: ScanState, upto: number): void {
   state.opaqueStart = upto;
 }
 
+/** True while a division-ambiguity window holds prose emission back (§3.1.2). */
+function proseSuppressed(state: ScanState): boolean {
+  return state.ambiguityLevel !== null;
+}
+
+/** Longest scanned tail for the proof below; beyond it, unprovable ⇒ loud. */
+const MAX_PROVABLE_TAIL = 4096;
+
+/**
+ * One candidate reading of a window tail: read [from, eol) as code and report
+ * whether it opens a construct that is STILL open at the newline — the only
+ * thing that makes resuming code state on the next line unsound.
+ *
+ * `level` seeds the frames the scanner already holds (each interpolation level
+ * is a template plus its `${`), so a `}` or a backtick in the tail that closes
+ * one of THOSE is a close, not an open, and only frames pushed inside the
+ * suffix (those above the low-water mark) count as left open. Templates and
+ * their interpolations are the only frames that matter: they are what may
+ * legally contain a raw newline. An unclosed `{` is not danger, an unclosed
+ * quote is not either (a string cannot span a line break — the line
+ * continuation case is handled once, by the caller), while a `/*` whose
+ * closer lies past the newline is danger outright. Comment openers are
+ * deliberately NOT honored: under this candidate's reading the regex ended at
+ * `from`, so `//` bytes are code, and a hidden opener must be reported.
+ */
+function suffixLeavesConstructOpen(source: string, from: number, eol: number, level: number): boolean {
+  const frames: ("template" | "interp" | "brace")[] = [];
+  for (let i = 0; i < level; i++) frames.push("template", "interp");
+  let low = frames.length;
+  let i = from;
+  const sink = (): void => {
+    frames.pop();
+    low = Math.min(low, frames.length);
+  };
+
+  while (i < eol) {
+    const ch = source.charCodeAt(i);
+    if (ch === 0x5c) {
+      i += 2;
+      continue;
+    }
+    const top = frames[frames.length - 1];
+    if (top === "template") {
+      if (ch === 0x60) {
+        sink();
+        i += 1;
+        continue;
+      }
+      if (ch === 0x24 && i + 1 < eol && source.charCodeAt(i + 1) === 0x7b) {
+        frames.push("interp");
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === 0x60) {
+      frames.push("template");
+      i += 1;
+      continue;
+    }
+    if (ch === 0x7b) {
+      frames.push("brace");
+      i += 1;
+      continue;
+    }
+    if (ch === 0x7d) {
+      if (top === "brace" || top === "interp") sink();
+      i += 1;
+      continue;
+    }
+    if (ch === 0x22 || ch === 0x27) {
+      i += 1;
+      while (i < eol) {
+        const inner = source.charCodeAt(i);
+        if (inner === 0x5c) {
+          i += 2;
+          continue;
+        }
+        i += 1;
+        if (inner === ch) break;
+      }
+      continue;
+    }
+    if (ch === 0x2f && i + 1 < eol && source.charCodeAt(i + 1) === 0x2a) {
+      const close = source.indexOf("*/", i + 2);
+      if (close === -1 || close + 2 > eol) return true;
+      i = close + 2;
+      continue;
+    }
+    i += 1;
+  }
+
+  for (let f = low; f < frames.length; f++) if (frames[f] !== "brace") return true;
+  return false;
+}
+
+/**
+ * The precondition iteration 3's end-of-line rule never checked: may the
+ * scanner resume code state on the next line at all?
+ *
+ * Every reading of an ambiguous `/` either takes it as division — code
+ * resumes right after it — or as a regex, and since ECMA regex literals
+ * cannot contain a raw newline that regex must close at some later `/` on
+ * this line, with code resuming right after THAT (flags are word characters
+ * and open nothing). So the candidate resume points are exactly the positions
+ * after each `/` in the tail, and the tail is provably line-closed when no
+ * candidate leaves a construct open at the newline. Plus one whole-tail test:
+ * a trailing `\` is a line continuation, the one way a string can reach the
+ * next line.
+ *
+ * The common tail — no backtick, no `/*` — cannot open anything that spans a
+ * line and is accepted in one pass; that is what keeps trailing comments like
+ * ``// division after `]` `` (matched quotes) and the frozen goldens still.
+ * Anything unprovable (including a pathologically long line, which would make
+ * the per-candidate scan quadratic) is refused loudly instead.
+ */
+function tailProvablyLineClosed(source: string, start: number, eol: number, level: number): boolean {
+  let backslashes = 0;
+  for (let i = eol - 1; i >= start && source.charCodeAt(i) === 0x5c; i--) backslashes += 1;
+  if (backslashes % 2 === 1) return false;
+
+  let risky = false;
+  for (let i = start; i < eol && !risky; i++) {
+    const ch = source.charCodeAt(i);
+    risky = ch === 0x60 || (ch === 0x2f && i + 1 < eol && source.charCodeAt(i + 1) === 0x2a);
+  }
+  if (!risky) return true;
+  if (eol - start > MAX_PROVABLE_TAIL) return false;
+
+  for (let i = start; i < eol; i++) {
+    if (source.charCodeAt(i) !== 0x2f) continue;
+    if (suffixLeavesConstructOpen(source, i + 1, eol, level)) return false;
+  }
+  return true;
+}
+
+/** RN102 rather than resume code state after an unverifiable window tail. */
+function failUnlexableTail(state: ScanState): never {
+  return fail(
+    state,
+    "RN102",
+    "ambiguous division tail hides a possible line-crossing construct",
+    state.ambiguityStart,
+    1,
+  );
+}
+
+/**
+ * A construct that OPENS inside an ambiguity window and carries the scan
+ * across a line break is a bet on the division reading that cannot be
+ * checked: under the competing regex reading these bytes are ordinary code
+ * after a regex that ended at the newline, so a different construct may be
+ * the one still open, and the two readings resume in different states. The
+ * window's whole point is that it may not resync on a guess (r1 §3.1.2), so
+ * the scan fails loudly instead — the sanctioned direction. Constructs that
+ * opened before the window (an enclosing template around an interpolation
+ * that contains the ambiguous `/`) are the scanner's own verified state and
+ * are exempt.
+ */
+function guardWindowLineCrossing(state: ScanState, start: number, end: number): void {
+  if (!proseSuppressed(state) || start < state.ambiguityStart) return;
+  if (state.source.lastIndexOf("\n", end - 1) >= start) failUnlexableTail(state);
+}
+
 function scanLineComment(state: ScanState): void {
   const { source, length } = state;
   const start = state.pos;
-  flushOpaque(state, start);
   state.pos += 2;
   while (state.pos < length && source.charCodeAt(state.pos) !== 0x0a) state.pos += 1;
   const end = state.pos;
+  // A comment is trivia: it does not itself decide the next `/`. The newline
+  // that ends this one resets `lastSignificant` for ASI (see scanCode).
+  // Inside an ambiguity window the bytes are consumed but stay opaque: this
+  // `//` may be regex interior, and program text must never become prose.
+  // (Openers hidden in the skipped tail were already ruled out when the
+  // window opened — `tailProvablyLineClosed` reads these bytes as code.)
+  if (proseSuppressed(state)) return;
+  flushOpaque(state, start);
   state.comments.push({ kind: "line", start, end });
   state.regions.push({ kind: "prose", startByte: state.toByte(start), endByte: state.toByte(end) });
   state.opaqueStart = end;
-  state.lastSignificant = "other";
 }
 
 function scanBlockComment(state: ScanState): void {
@@ -209,12 +418,22 @@ function scanBlockComment(state: ScanState): void {
   const closeIdx = source.indexOf("*/", start + 2);
   if (closeIdx === -1) fail(state, "RN102", "unterminated block comment", start, 2);
   const end = closeIdx + 2;
+  state.pos = end;
+  // Trivia (see scanLineComment) — but a line terminator inside a block
+  // comment still counts for ASI, so only a multi-line one resets the
+  // prev-significant token. Keeping the context across a same-line comment is
+  // what stops `arr[i] /* c */ / 2` from being misread as a regex start.
+  if (source.lastIndexOf("\n", end - 1) >= start) state.lastSignificant = "other";
+  // Same suppression as the line-comment branch; the construct is tracked to
+  // its closer, never handing control back mid-comment.
+  if (proseSuppressed(state)) {
+    guardWindowLineCrossing(state, start, end);
+    return;
+  }
   flushOpaque(state, start);
   state.comments.push({ kind: "block", start, end });
   state.regions.push({ kind: "prose", startByte: state.toByte(start), endByte: state.toByte(end) });
-  state.pos = end;
   state.opaqueStart = end;
-  state.lastSignificant = "other";
 }
 
 function scanString(state: ScanState, quote: number): void {
@@ -229,6 +448,7 @@ function scanString(state: ScanState, quote: number): void {
     }
     if (ch === quote) {
       state.pos += 1;
+      guardWindowLineCrossing(state, start, state.pos);
       state.lastSignificant = "value";
       return;
     }
@@ -272,7 +492,7 @@ function scanRegex(state: ScanState): void {
 }
 
 /**
- * F1 safety fix, iteration 3 (r1 §3.1.2, H11): a `/` resolved as division is
+ * F1 safety fix, iteration 4 (r1 §3.1.2, H11): a `/` resolved as division is
  * only genuinely ambiguous — a possible misread regex start — when the
  * prev-significant token is `)` or `]`; identifier/number/postfix contexts
  * are unambiguous division per the same table and must not reach this rule.
@@ -280,21 +500,49 @@ function scanRegex(state: ScanState): void {
  * distinguish a misread regex from real division (any in-body shape —
  * space-before-class, a class opening mid-body, or an escaped slash with no
  * class at all — defeats a rule keyed on what immediately follows the `/`).
- * Instead the fix widens opacity to the only sound bound: ECMA regex
+ * Iteration 3 therefore widened opacity to the only sound bound: ECMA regex
  * literals cannot contain a raw newline, so every possible regex reading of
- * this `/` ends by end-of-line. The scanner therefore classifies every byte
- * from the `/` through end-of-line as opaque — no comment, string, template,
- * or regex recognition — and resumes ordinary scanning on the next line.
- * This never exposes program text as prose (H11); its honest cost is that a
- * genuine trailing `// comment` on such a line is hidden as opaque too.
+ * this `/` ends by end-of-line.
+ *
+ * Iteration 3 implemented that bound by SKIPPING to end-of-line without
+ * lexing, which dropped the lexer state at the newline: a construct that
+ * opens inside the skipped tail and legally crosses the line break (a
+ * template literal, a line-continued string, a `/*` whose `*` + `/` closer is
+ * further down) was never seen, so the next line resumed in code state
+ * INSIDE that construct and its comment-lookalikes became prose one line
+ * down — the F1 direction, reopened. Coming back on the next line is only
+ * sound if NO reading of the tail can still be inside a construct there, so
+ * iteration 4 checks exactly that (`tailProvablyLineClosed`) and refuses
+ * loudly when it does not hold — the sanctioned alternative to a
+ * mid-construct resync. `if (a) /re/ + \`` and `(b) / 'x\` (line-continued)
+ * are refusals; `foo() / 3; // c` and ``arr[0] / arr[1]; // after `]` `` are
+ * proved and resume.
+ *
+ * Given the proof the window only suppresses prose. `state.ambiguityLevel`
+ * marks it open; scanning proceeds normally (strings, templates, regexes and
+ * comments are all recognized and tracked to their terminators, so control is
+ * never handed back mid-construct) while every byte it covers is classified
+ * opaque, and an unterminated construct still fails loudly with RN102. The
+ * window closes at the first newline reached in code state at the level that
+ * opened it. This never exposes program text as prose (H11); its honest cost
+ * is that a genuine trailing `// comment` on such a line is hidden as opaque
+ * too, and that unprovable tails cost a whole-scan refusal.
  */
-function scanDivisionEolOpaque(state: ScanState): void {
-  const { source, length } = state;
-  while (state.pos < length && source.charCodeAt(state.pos) !== 0x0a) state.pos += 1;
+function enterDivisionAmbiguity(state: ScanState, level: number): void {
+  if (state.ambiguityLevel === null) {
+    const newline = state.source.indexOf("\n", state.pos);
+    const eol = newline === -1 ? state.length : newline;
+    state.ambiguityStart = state.pos;
+    if (!tailProvablyLineClosed(state.source, state.pos, eol, level)) failUnlexableTail(state);
+    state.ambiguityLevel = level;
+  } else {
+    state.ambiguityLevel = Math.min(state.ambiguityLevel, level);
+  }
+  state.pos += 1;
   state.lastSignificant = "other";
 }
 
-function scanTemplate(state: ScanState): void {
+function scanTemplate(state: ScanState, level: number): void {
   const { source, length } = state;
   const start = state.pos;
   state.pos += 1;
@@ -306,12 +554,13 @@ function scanTemplate(state: ScanState): void {
     }
     if (ch === 0x60) {
       state.pos += 1;
+      guardWindowLineCrossing(state, start, state.pos);
       state.lastSignificant = "value";
       return;
     }
     if (ch === 0x24 && state.pos + 1 < length && source.charCodeAt(state.pos + 1) === 0x7b) {
       state.pos += 2;
-      scanCode(state, true);
+      scanCode(state, true, level + 1);
       continue;
     }
     state.pos += 1;
@@ -325,13 +574,29 @@ function scanTemplate(state: ScanState): void {
  * (returning to the enclosing template) versus opening/closing ordinary code
  * braces, so arbitrary nesting (objects, blocks, further templates) tracks
  * correctly (§3.1: "interpolation re-enters code state, nesting tracked").
+ *
+ * `level`: the interpolation nesting depth (0 = file body). A division
+ * ambiguity window records the level that opened it so that a newline inside
+ * a deeper interpolation cannot close a window belonging to an outer line.
  */
-function scanCode(state: ScanState, interp: boolean): void {
+function scanCode(state: ScanState, interp: boolean, level: number): void {
   const { source, length } = state;
   let depth = 0;
 
   while (state.pos < length) {
     const ch = source.charCodeAt(state.pos);
+
+    if (ch === 0x0a) {
+      // A line terminator ends the division-ambiguity window (no regex
+      // reading of its `/` can reach past this newline) and resets the
+      // prev-significant token: ASI may have ended the statement here, so
+      // the previous line's value/close context must not decide the next
+      // line's `/` (`debugger` ⏎ `/[//]x/.test(y)` is a regex statement).
+      state.pos += 1;
+      state.lastSignificant = "other";
+      if (state.ambiguityLevel !== null && level <= state.ambiguityLevel) state.ambiguityLevel = null;
+      continue;
+    }
 
     if (ch === 0x2f) {
       const next = state.pos + 1 < length ? source.charCodeAt(state.pos + 1) : -1;
@@ -344,7 +609,7 @@ function scanCode(state: ScanState, interp: boolean): void {
         continue;
       }
       if (state.lastSignificant === "close") {
-        scanDivisionEolOpaque(state);
+        enterDivisionAmbiguity(state, level);
         continue;
       }
       if (state.lastSignificant === "value") {
@@ -362,7 +627,7 @@ function scanCode(state: ScanState, interp: boolean): void {
     }
 
     if (ch === 0x60) {
-      scanTemplate(state);
+      scanTemplate(state, level);
       continue;
     }
 
@@ -565,6 +830,8 @@ function scanTsJsSource(source: string, documentId: DocumentId): ScanOutcome {
     toByte: byteMapper(source),
     pos: 0,
     lastSignificant: "other",
+    ambiguityLevel: null,
+    ambiguityStart: 0,
     opaqueStart: 0,
     regions: [],
     comments: [],
@@ -575,7 +842,7 @@ function scanTsJsSource(source: string, documentId: DocumentId): ScanOutcome {
       const newline = source.indexOf("\n");
       state.pos = newline === -1 ? state.length : newline;
     }
-    scanCode(state, false);
+    scanCode(state, false, 0);
     flushOpaque(state, state.length);
   } catch (error) {
     if (error instanceof ScanFailure) return { ok: false, diagnostics: [error.diagnostic] };
