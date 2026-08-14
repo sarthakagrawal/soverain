@@ -397,3 +397,12 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | C-AUD-1 | §11 | the published identity claim is exactly as far as receipts and corpus support, carried by one frozen, byte-reproducible artifact |
 | C-CLI-3 | §12 | every envelope-bearing `--json` result carries a versioned schema string except the unversioned m1/m2 core shapes |
 | C-CLI-4 | §12 | this table names every frozen envelope schema string once |
+| M-1 | misconceptions.md | a meta-tag does not make the text sequence searchable by that name |
+| M-2 | misconceptions.md | inheritance does not copy a meta-tree |
+| M-3 | misconceptions.md | `buyers_regret` is not shorthand for `buyer(regret)` |
+| M-4 | misconceptions.md | `vintage-1996` is not automatically equivalent to model year 1996 plus a vintage probability |
+| M-5 | misconceptions.md | a probability interval is not a probability distribution |
+| M-6 | misconceptions.md | two confidence values are not automatically averaged or added |
+| M-7 | misconceptions.md | a scalar is not automatically a vector coefficient |
+| M-8 | misconceptions.md | Renown never computes an embedding |
+| M-9 | misconceptions.md | opaque byte invariance is not a universal same-program theorem |
