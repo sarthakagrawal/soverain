@@ -17,18 +17,20 @@
  * markers for all of those already appear in guide.md (§2.3's floor is a
  * subset of what the guide claims), but their checkers land with subtask 2.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { StagedCorpus } from "./harness.ts";
+import { driveReceipts, type StagedCorpus } from "./harness.ts";
 
 // ─── Fixture locations (suite-local `new URL(...)` constants — the standing
 // no-`fixtures-r4.ts` rule, r4 §0.4) ───────────────────────────────────────
 
 const DRIFT_VOCAB_PATH = fileURLToPath(new URL("../fixtures/renown-identity/drift-vocabulary.json", import.meta.url));
 const JUDGE_FIXTURES_DIR = fileURLToPath(new URL("../fixtures/renown-identity/judge/", import.meta.url));
+const SYNTHETIC_CALIBRATE_DIR = fileURLToPath(new URL("../fixtures/renown-calibrate/synthetic/", import.meta.url));
+const NEAR_CORPUS_DIR = fileURLToPath(new URL("../fixtures/renown-embed/near-corpus/", import.meta.url));
 
 // ─── The r4 §2.5 execution-contract surfaces (verbatim) ───────────────────
 
@@ -707,8 +709,545 @@ const JUDGE_CLAIMS: readonly ClaimCheck[] = [
 ];
 
 // ════════════════════════════════════════════════════════════════════════════
-// The registry (subtask 2 appends C-CAL / C-EMB / C-LSP / C-MCP / C-AUD-1 /
-// M-1…M-9 here; every id is unique across the whole array — §2.5.1)
+// C-CAL — calibration, over the pre-committed synthetic fixture
+// (conformance/fixtures/renown-calibrate/synthetic — read-only; `index`
+// writes only to a temp `--db` under SOVERAIN_HOME and `export` only to a
+// temp `--out`, so the committed fixture tree is never mutated).
+// ════════════════════════════════════════════════════════════════════════════
+
+interface CalibrateDataset {
+  readonly root: string;
+  readonly dataset: string;
+}
+
+let calibrateMemo: Promise<CalibrateDataset> | null = null;
+
+/** Index + export the synthetic fixture once; every C-CAL/M-5/M-6 checker reads the one dataset. */
+function calibrateDataset(ctx: ClaimContext): Promise<CalibrateDataset> {
+  calibrateMemo ??= (async () => {
+    const root = SYNTHETIC_CALIBRATE_DIR;
+    const out = mkdtempSync(join(tmpdir(), "r4-doc-claim-cal-dataset-"));
+    const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+    if (indexed.exitCode !== 0) {
+      throw new Error(`calibrate synthetic fixture failed to index (exit ${String(indexed.exitCode)}): ${indexed.stderr}`);
+    }
+    const exported = await ctx.runRouter(["export", "--out", out, "--root", root, "--json"], ctx.env);
+    if (exported.exitCode !== 0) {
+      throw new Error(`export of the calibrate synthetic fixture failed (exit ${String(exported.exitCode)}): ${exported.stderr}`);
+    }
+    return { root, dataset: out };
+  })();
+  return calibrateMemo;
+}
+
+interface CalibrateEnvelope {
+  readonly logLoss: number | null;
+  readonly logLossInfinite: number;
+  readonly samples: number;
+  readonly excluded: { readonly nonScalarPredictions: number; readonly metaTagUses: number };
+  readonly bins: readonly { readonly lo: string; readonly hi: string; readonly n: number }[];
+}
+
+const CALIBRATE_CLAIMS: readonly ClaimCheck[] = [
+  {
+    id: "C-CAL-1",
+    async run(ctx) {
+      const { root, dataset } = await calibrateDataset(ctx);
+      const { envelope } = await runJson(ctx, ["calibrate", "--dimension", "certainty", "--outcome", "outcome", "--dataset", dataset, "--root", root, "--json"]);
+      const calib = envelope as CalibrateEnvelope | null;
+      if (calib === null) return { id: "C-CAL-1", pass: false, detail: "calibrate --dimension certainty --outcome outcome produced no envelope" };
+      if (calib.logLoss !== null) return { id: "C-CAL-1", pass: false, detail: `a maximally-wrong 0-certainty prediction against alpha's resolved outcome 1 produced logLoss=${String(calib.logLoss)}, expected null` };
+      if (calib.logLossInfinite < 1) return { id: "C-CAL-1", pass: false, detail: `expected logLossInfinite >= 1, got ${String(calib.logLossInfinite)}` };
+      return {
+        id: "C-CAL-1",
+        pass: true,
+        detail:
+          `calibrate --dimension certainty --outcome outcome over the synthetic fixture: certainty0 scored against ` +
+          `alpha's resolved outcome 1 (a maximally-wrong 0/1 prediction) makes one log-loss term infinite; the ` +
+          `envelope reports logLoss:null and logLossInfinite:${String(calib.logLossInfinite)} — the offending term is ` +
+          "counted, never clamped into a finite-looking number.",
+      };
+    },
+  },
+  {
+    id: "C-CAL-2",
+    async run(ctx) {
+      const { root, dataset } = await calibrateDataset(ctx);
+      const undeclared = await ctx.runRouter(["pool", "--policy", "ghost-pool", "--dataset", dataset, "--root", root, "--json"], ctx.env);
+      const none = await ctx.runRouter(["pool", "--policy", "flat-none", "--dataset", dataset, "--root", root, "--json"], ctx.env);
+      if (undeclared.exitCode !== 2) return { id: "C-CAL-2", pass: false, detail: `pool --policy ghost-pool (undeclared) exited ${String(undeclared.exitCode)}, expected 2` };
+      if (none.exitCode !== 2) return { id: "C-CAL-2", pass: false, detail: `pool --policy flat-none (declared with reduction:"none") exited ${String(none.exitCode)}, expected 2` };
+      const undeclaredEnv = lastJsonLine(undeclared.stdout) as { errors?: readonly { code?: string }[] } | null;
+      const noneEnv = lastJsonLine(none.stdout) as { errors?: readonly { code?: string }[] } | null;
+      if (!(undeclaredEnv?.errors ?? []).some((e) => e.code === "RC003")) {
+        return { id: "C-CAL-2", pass: false, detail: `expected an RC003-carrying refusal for the undeclared policy, got ${JSON.stringify(undeclaredEnv)}` };
+      }
+      if (!(noneEnv?.errors ?? []).some((e) => e.code === "RC003")) {
+        return { id: "C-CAL-2", pass: false, detail: `expected an RC003-carrying refusal for the reduction:"none" policy, got ${JSON.stringify(noneEnv)}` };
+      }
+      return {
+        id: "C-CAL-2",
+        pass: true,
+        detail:
+          "pool --policy ghost-pool (a name absent from the registry's poolPolicies) and --policy flat-none " +
+          "(declared, but with reduction:\"none\") both refuse RC003, exit 2 — pooling never silently defaults " +
+          "to a built-in reduction.",
+      };
+    },
+  },
+];
+
+// ════════════════════════════════════════════════════════════════════════════
+// C-EMB — similarity, over the pre-committed near-corpus fixture (copied into
+// a fresh temp root before indexing, so the committed fixture tree is never
+// mutated).
+// ════════════════════════════════════════════════════════════════════════════
+
+interface EmbedSession {
+  readonly root: string;
+}
+
+let embedMemo: Promise<EmbedSession> | null = null;
+
+function embedSession(ctx: ClaimContext): Promise<EmbedSession> {
+  embedMemo ??= (async () => {
+    const root = mkdtempSync(join(tmpdir(), "r4-doc-claim-embed-"));
+    cpSync(NEAR_CORPUS_DIR, root, { recursive: true });
+    const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+    if (indexed.exitCode !== 0) throw new Error(`near-corpus fixture failed to index (exit ${String(indexed.exitCode)}): ${indexed.stderr}`);
+    return { root };
+  })();
+  return embedMemo;
+}
+
+interface SimilarEnvelope {
+  readonly adapter: { readonly name: string; readonly model: { readonly id: string; readonly version: string; readonly dim: number } };
+  readonly results: readonly { readonly span: { readonly path: string }; readonly cosine: Readonly<Record<string, number>> }[];
+}
+
+const EMBED_CLAIMS: readonly ClaimCheck[] = [
+  {
+    id: "C-EMB-1",
+    async run(ctx) {
+      const { root } = await embedSession(ctx);
+      const { result, envelope } = await runJson(ctx, ["similar", "the follow-up interview about the unwound purchase", "--root", root, "--json"]);
+      if (result.exitCode !== 0) return { id: "C-EMB-1", pass: false, detail: `similar <text> exited ${String(result.exitCode)}, expected 0: ${result.stderr}` };
+      const env = envelope as (SimilarEnvelope & Record<string, unknown>) | null;
+      if (env?.adapter?.name !== "char-ngram" || env.adapter.model?.id !== "soverain-char-ngram") {
+        return { id: "C-EMB-1", pass: false, detail: `similar --json did not stamp the adapter/model identity: ${JSON.stringify(env?.adapter)}` };
+      }
+      if ((env.results ?? []).length === 0) return { id: "C-EMB-1", pass: false, detail: "similar --json returned zero results over a corpus with a near-verbatim prose target" };
+      if ("matches" in env) return { id: "C-EMB-1", pass: false, detail: "similar --json unexpectedly carries a 'matches' key — a similarity score must never read as an exact/algebra match" };
+      return {
+        id: "C-EMB-1",
+        pass: true,
+        detail:
+          `similar --json stamps every result set with the embedding adapter's identity (${env.adapter.name}, model ` +
+          `${env.adapter.model.id}@${env.adapter.model.version}) and reports 'results' — never 'matches' — so a ` +
+          "similarity score can never be mistaken for a match produced by the deterministic core.",
+      };
+    },
+  },
+  {
+    id: "C-EMB-2",
+    async run(ctx) {
+      const { root } = await embedSession(ctx);
+      const nearAtoms = await ctx.runRouter(["similar", "--near-atoms", "--root", root, "--json"], ctx.env);
+      if (nearAtoms.exitCode !== 1) return { id: "C-EMB-2", pass: false, detail: `similar --near-atoms over a corpus with a planted near-duplicate pair exited ${String(nearAtoms.exitCode)}, expected 1` };
+      const env = lastJsonLine(nearAtoms.stdout) as { schema?: string; pairs?: readonly { a: string; b: string }[] } | null;
+      if (env?.schema !== "renown-near-atoms/1" || (env.pairs ?? []).length === 0) {
+        return { id: "C-EMB-2", pass: false, detail: `expected a non-empty renown-near-atoms/1 envelope, got ${JSON.stringify(env)}` };
+      }
+      return {
+        id: "C-EMB-2",
+        pass: true,
+        detail: `similar --near-atoms finds ${String(env.pairs!.length)} near-duplicate atom pair(s) (e.g. '${env.pairs![0]!.a}'/'${env.pairs![0]!.b}') and exits 1 — the report is a lint, exactly like any other finding-bearing verb in this program.`,
+      };
+    },
+  },
+];
+
+// ════════════════════════════════════════════════════════════════════════════
+// C-LSP / C-MCP / C-AUD-1 — the write-time surface, driven for real over a
+// freshly staged corpus (never a fixture stand-in — the drive is the
+// evidence, r4 §2.5.2).
+// ════════════════════════════════════════════════════════════════════════════
+
+async function indexStagedForCode(ctx: ClaimContext, staged: StagedCorpus): Promise<{ readonly exitCode: number; readonly stderr: string }> {
+  const env = { ...ctx.env, SOVERAIN_HOME: staged.home };
+  return ctx.runRouter(["index", staged.root, "--profiles", "code", "--json"], env);
+}
+
+const LSP_CLAIMS: readonly ClaimCheck[] = [
+  {
+    id: "C-LSP-1",
+    async run(ctx) {
+      const staged = await ctx.stage();
+      const indexed = await indexStagedForCode(ctx, staged);
+      if (indexed.exitCode !== 0) return { id: "C-LSP-1", pass: false, detail: `index before driving the LSP leg exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const channels = await driveReceipts(staged);
+      if (channels.lsp < 1) return { id: "C-LSP-1", pass: false, detail: `driveReceipts reported ${String(channels.lsp)} strictly-valid lsp receipt line(s), expected >= 1` };
+      const lspFile = join(staged.root, ".renown", "receipts", "lsp.jsonl");
+      if (!existsSync(lspFile)) return { id: "C-LSP-1", pass: false, detail: "driveReceipts reported a valid lsp receipt but .renown/receipts/lsp.jsonl does not exist" };
+      return {
+        id: "C-LSP-1",
+        pass: true,
+        detail:
+          "driving the real LSP server over a freshly staged corpus: completion requested inside the in-progress " +
+          "'^e_harbor-office' occurrence in docs/quarter-close.md served that handle's active definition, and " +
+          `accepting it (workspace/executeCommand renown.recordReceipt) wrote ${String(channels.lsp)} strictly-valid ` +
+          "renown-receipt/1 line(s) to .renown/receipts/lsp.jsonl.",
+      };
+    },
+  },
+];
+
+const MCP_CLAIMS: readonly ClaimCheck[] = [
+  {
+    id: "C-MCP-1",
+    async run(ctx) {
+      const staged = await ctx.stage();
+      const indexed = await indexStagedForCode(ctx, staged);
+      if (indexed.exitCode !== 0) return { id: "C-MCP-1", pass: false, detail: `index before driving the MCP leg exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const channels = await driveReceipts(staged);
+      if (channels.mcp < 3) return { id: "C-MCP-1", pass: false, detail: `driveReceipts reported ${String(channels.mcp)} strictly-valid mcp receipt line(s), expected >= 3` };
+      const mcpFile = join(staged.root, ".renown", "receipts", "mcp.jsonl");
+      if (!existsSync(mcpFile)) return { id: "C-MCP-1", pass: false, detail: "driveReceipts reported valid mcp receipts but .renown/receipts/mcp.jsonl does not exist" };
+      return {
+        id: "C-MCP-1",
+        pass: true,
+        detail:
+          "driving the real MCP server: the first 'check' call on docs/intake-log.md is rejected with a " +
+          "serve-before-accept envelope naming the definition, the identical retry then passes, and a proactive " +
+          `'definition' call serves the same handle without waiting for a rejection — ${String(channels.mcp)} ` +
+          "strictly-valid renown-receipt/1 line(s) landed in .renown/receipts/mcp.jsonl.",
+      };
+    },
+  },
+  {
+    id: "C-AUD-1",
+    async run(ctx) {
+      const staged = await ctx.stage();
+      const indexed = await indexStagedForCode(ctx, staged);
+      if (indexed.exitCode !== 0) return { id: "C-AUD-1", pass: false, detail: `index before the audit drive exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const channels = await driveReceipts(staged);
+      if (channels.lsp < 1 || channels.mcp < 1) {
+        return { id: "C-AUD-1", pass: false, detail: `expected both channels to contribute at least one receipt before the rate can be measured; got lsp=${String(channels.lsp)}, mcp=${String(channels.mcp)}` };
+      }
+      const env = { ...ctx.env, SOVERAIN_HOME: staged.home };
+      const { envelope } = await runJson(ctx, ["entities", "audit", "--root", staged.root, "--json"], env);
+      const audit = envelope as { receipts: { records: number; malformed: number; files: number } | null; informedUseRate: number | null } | null;
+      if (audit?.receipts === null || audit?.receipts === undefined) return { id: "C-AUD-1", pass: false, detail: `entities audit reported receipts:null even though receipts were just driven: ${JSON.stringify(audit)}` };
+      if (audit.receipts.malformed !== 0) return { id: "C-AUD-1", pass: false, detail: `entities audit reported ${String(audit.receipts.malformed)} malformed receipt(s), expected 0` };
+      if (audit.informedUseRate === null) return { id: "C-AUD-1", pass: false, detail: "informedUseRate was null despite well-formed receipts existing" };
+      if (!(audit.informedUseRate > 0 && audit.informedUseRate < 1)) {
+        return { id: "C-AUD-1", pass: false, detail: `expected informedUseRate strictly inside (0,1), got ${String(audit.informedUseRate)}` };
+      }
+      return {
+        id: "C-AUD-1",
+        pass: true,
+        detail:
+          `over a live drive (lsp=${String(channels.lsp)}, mcp=${String(channels.mcp)} well-formed receipts, 0 ` +
+          `malformed), entities audit reports informedUseRate=${String(audit.informedUseRate)} — informed/total over ` +
+          "well-formed receipts, strictly between 0 and 1 for this corpus. The publication artifact's " +
+          "byte-reproduction half (renown/docs/identity-audit.json) is task #3's — that artifact does not exist yet.",
+      };
+    },
+  },
+];
+
+// ════════════════════════════════════════════════════════════════════════════
+// M-1…M-9 — renown-spec §13.3's nine misconceptions, each demonstrated by
+// executing the naive expectation and showing the actual behavior.
+// ════════════════════════════════════════════════════════════════════════════
+
+/** §6.7's worked example, standalone (registry declares only `confidence`; `deadpan`/`punchline`/`posh` stay undeclared — undeclared names never violate). */
+interface MetaCorpus {
+  readonly root: string;
+}
+
+let metaCorpusMemo: Promise<MetaCorpus> | null = null;
+
+function metaCorpus(ctx: ClaimContext): Promise<MetaCorpus> {
+  metaCorpusMemo ??= (async () => {
+    const registry = JSON.stringify({
+      schemaVersion: "renown/registry@2",
+      dimensions: {
+        confidence: { scale: "probability", encoding: "unit", integersOnly: false, domain: { lo: "0", hi: "1", loClosed: true, hiClosed: true }, pool: "none" },
+      },
+      tags: { confidence: { dimension: "confidence" } },
+    });
+    const doc =
+      "{<They have won ^punchline\n" +
+      "  {<I have retreated from fishing {<forever ^deadpan(confidence[0.7])>}>}.\n" +
+      "  I shall retire {<to a writing life ^deadpan,posh>} now.>}\n";
+    const root = writeMiniCorpus("r4-doc-claim-meta-", { "renown-registry.json": registry, "docs/worked-example.rn": doc });
+    const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+    if (indexed.exitCode !== 0) throw new Error(`meta-tag worked-example corpus failed to index (exit ${String(indexed.exitCode)}): ${indexed.stderr}`);
+    return { root };
+  })();
+  return metaCorpusMemo;
+}
+
+function matchCount(envelope: unknown): number {
+  return Array.isArray((envelope as { matches?: unknown[] } | null)?.matches) ? (envelope as { matches: unknown[] }).matches.length : 0;
+}
+
+/** Object KEY names only (never string values, which can coincidentally contain a scanned-for substring — e.g. a temp path). */
+function collectKeys(node: unknown, out: string[]): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectKeys(item, out);
+  } else if (node !== null && typeof node === "object") {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      out.push(key);
+      collectKeys(value, out);
+    }
+  }
+}
+
+const MISCONCEPTION_CLAIMS: readonly ClaimCheck[] = [
+  {
+    id: "M-1",
+    async run(ctx) {
+      const { root } = await metaCorpus(ctx);
+      const { envelope: deadpanEnv } = await runJson(ctx, ["query", "--written", "^deadpan", "--root", root, "--json"]);
+      const { envelope: confidenceEnv } = await runJson(ctx, ["query", "--written", "^confidence", "--root", root, "--json"]);
+      const deadpanMatches = matchCount(deadpanEnv);
+      const confidenceMatches = matchCount(confidenceEnv);
+      if (deadpanMatches === 0) return { id: "M-1", pass: false, detail: "control failed: written 'deadpan' (a level-0 tag) matched nothing" };
+      if (confidenceMatches !== 0) return { id: "M-1", pass: false, detail: `written 'confidence' (a meta-tag on the nested deadpan occurrence) matched ${String(confidenceMatches)} sequence(s); expected 0 — a meta-tag would then be making its carrying sequence searchable by that name` };
+      return {
+        id: "M-1",
+        pass: true,
+        detail: `written search for 'deadpan' (a level-0 tag) matches ${String(deadpanMatches)} sequence(s), while written search for 'confidence' — present only as a meta-tag nested inside one of those very occurrences — matches 0: a meta-tag is reached through inspection, never through ordinary written search, so it never makes the text sequence carrying it searchable by that name.`,
+      };
+    },
+  },
+  {
+    id: "M-2",
+    async run(ctx) {
+      const { root } = await metaCorpus(ctx);
+      const { envelope: scopeDeadpanEnv } = await runJson(ctx, ["query", "--scope", "^deadpan", "--root", root, "--json"]);
+      const { envelope: scopeConfidenceEnv } = await runJson(ctx, ["query", "--scope", "^confidence", "--root", root, "--json"]);
+      const { envelope: reverseEnv } = await runJson(ctx, ["query", "--inspect", "confidence", "--reverse", "--root", root, "--json"]);
+      const scopeDeadpan = matchCount(scopeDeadpanEnv);
+      const scopeConfidence = matchCount(scopeConfidenceEnv);
+      const reverseMatches = matchCount(reverseEnv);
+      if (scopeDeadpan === 0) return { id: "M-2", pass: false, detail: "control failed: scope 'deadpan' (inherited upward through containment) matched nothing at the outermost sequence" };
+      if (scopeConfidence !== 0) return { id: "M-2", pass: false, detail: `scope 'confidence' matched ${String(scopeConfidence)} sequence(s) at the outermost level; expected 0 — inheritance would then be copying the meta-tree, not just the level-0 pair` };
+      if (reverseMatches === 0) return { id: "M-2", pass: false, detail: "reverse inspection for 'confidence' found nothing — the meta-tag data should still exist, only unreachable via inheritance/scope" };
+      return {
+        id: "M-2",
+        pass: true,
+        detail: `scope 'deadpan' inherits upward through two levels of containment and matches ${String(scopeDeadpan)} sequence(s) at the outermost level; scope 'confidence' — the meta-tag nested on that very same deadpan occurrence — matches 0 there, even though reverse inspection still finds it (${String(reverseMatches)} match(es)): upward inheritance propagates only the (name, modifier) pair, never the meta-tree beneath an occurrence.`,
+      };
+    },
+  },
+  {
+    id: "M-3",
+    async run(ctx) {
+      const registry = JSON.stringify({ schemaVersion: "renown/registry@2", dimensions: {}, tags: {} });
+      const root = writeMiniCorpus("r4-doc-claim-m3-", {
+        "renown-registry.json": registry,
+        "docs/atom.rn": "{<I bought a car ^purchase(buyers_regret[0.4])>}\n",
+        "docs/tree.rn": "{<I bought a car ^purchase(buyer(regret[0.4]))>}\n",
+      });
+      const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+      if (indexed.exitCode !== 0) return { id: "M-3", pass: false, detail: `index exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const { envelope: atomEnv } = await runJson(ctx, ["query", "--inspect", "buyers_regret", "--reverse", "--root", root, "--json"]);
+      const { envelope: buyerEnv } = await runJson(ctx, ["query", "--inspect", "buyer", "--reverse", "--root", root, "--json"]);
+      const { envelope: regretEnv } = await runJson(ctx, ["query", "--inspect", "regret", "--reverse", "--root", root, "--json"]);
+      const atomMatches = matchCount(atomEnv);
+      const buyerMatches = matchCount(buyerEnv);
+      const regretMatches = matchCount(regretEnv);
+      if (atomMatches !== 1) return { id: "M-3", pass: false, detail: `expected exactly 1 occurrence named 'buyers_regret' (the atom document), got ${String(atomMatches)}` };
+      if (buyerMatches !== 1) return { id: "M-3", pass: false, detail: `expected exactly 1 occurrence named 'buyer' (the two-node tree document), got ${String(buyerMatches)}` };
+      if (regretMatches !== 1) return { id: "M-3", pass: false, detail: `expected exactly 1 occurrence named 'regret' (nested under 'buyer' in the tree document, distinct from 'buyers_regret'), got ${String(regretMatches)}` };
+      return {
+        id: "M-3",
+        pass: true,
+        detail:
+          "'buyers_regret' (one opaque atom) and 'buyer' -> 'regret' (two distinct occurrences joined by a " +
+          "directed edge) each resolve to exactly one occurrence in their own document and never in the other's — " +
+          "no query, index, or graph traversal treats the atom and the tree as the same claim or converts one into the other.",
+      };
+    },
+  },
+  {
+    id: "M-4",
+    async run(ctx) {
+      const registry = JSON.stringify({ schemaVersion: "renown/registry@2", dimensions: {}, tags: {} });
+      const root = writeMiniCorpus("r4-doc-claim-m4-", {
+        "renown-registry.json": registry,
+        "docs/category.rn": "{<a 1996 car ^car(vintage-1996)>}\n",
+        "docs/analytical.rn": "{<a 1996 car ^car(model_year1996,vintage[0.9])>}\n",
+      });
+      const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+      if (indexed.exitCode !== 0) return { id: "M-4", pass: false, detail: `index exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const { envelope: categoryEnv } = await runJson(ctx, ["query", "--inspect", "vintage-1996", "--reverse", "--root", root, "--json"]);
+      const { envelope: vintageEnv } = await runJson(ctx, ["query", "--inspect", "vintage", "--reverse", "--root", root, "--json"]);
+      const { envelope: yearEnv } = await runJson(ctx, ["query", "--inspect", "model_year1996", "--reverse", "--root", root, "--json"]);
+      const categoryMatches = matchCount(categoryEnv);
+      const vintageMatches = matchCount(vintageEnv);
+      const yearMatches = matchCount(yearEnv);
+      if (categoryMatches !== 1) return { id: "M-4", pass: false, detail: `expected exactly 1 occurrence named 'vintage-1996' (the atomic-category document), got ${String(categoryMatches)}` };
+      if (vintageMatches !== 1) return { id: "M-4", pass: false, detail: `expected exactly 1 occurrence named 'vintage' (the analytical-pair document, distinct from 'vintage-1996'), got ${String(vintageMatches)}` };
+      if (yearMatches !== 1) return { id: "M-4", pass: false, detail: `expected exactly 1 occurrence named 'model_year1996', got ${String(yearMatches)}` };
+      return {
+        id: "M-4",
+        pass: true,
+        detail:
+          "'vintage-1996' (one atomic category) and the pair 'model_year1996'+'vintage[0.9]' (an ordered model-year " +
+          "value and an independent probability-like judgment) each resolve as their own distinct occurrence, never " +
+          "merged, equated, or converted into one another by any core operation.",
+      };
+    },
+  },
+  {
+    id: "M-5",
+    async run(ctx) {
+      const { root, dataset } = await calibrateDataset(ctx);
+      const { envelope } = await runJson(ctx, ["calibrate", "--dimension", "confidence", "--outcome", "outcome", "--dataset", dataset, "--root", root, "--json"]);
+      const calib = envelope as CalibrateEnvelope | null;
+      if (calib === null) return { id: "M-5", pass: false, detail: "calibrate --dimension confidence --outcome outcome produced no envelope" };
+      if (calib.excluded.nonScalarPredictions < 1) {
+        return { id: "M-5", pass: false, detail: `expected the hedged interval prediction confidence[0.2,0.4] to be excluded as non-scalar, got excluded.nonScalarPredictions=${String(calib.excluded.nonScalarPredictions)}` };
+      }
+      return {
+        id: "M-5",
+        pass: true,
+        detail:
+          `alpha's hedged confidence[0.2,0.4] interval prediction is excluded from scoring entirely ` +
+          `(excluded.nonScalarPredictions=${String(calib.excluded.nonScalarPredictions)}), never treated as a ` +
+          "probability distribution with an implied mean folded into logLoss or Brier — an interval denotes a set " +
+          "of admitted values, not a distribution with a computable expectation.",
+      };
+    },
+  },
+  {
+    id: "M-6",
+    async run(ctx) {
+      const { root, dataset } = await calibrateDataset(ctx);
+      const { envelope } = await runJson(ctx, ["calibrate", "--dimension", "confidence", "--outcome", "outcome", "--dataset", dataset, "--root", root, "--json"]);
+      const calib = envelope as CalibrateEnvelope | null;
+      if (calib === null) return { id: "M-6", pass: false, detail: "calibrate --dimension confidence --outcome outcome produced no envelope" };
+      if (calib.samples !== 4) {
+        return { id: "M-6", pass: false, detail: `expected 4 independent scoring samples (alpha alone writes confidence[0.8] and confidence[0.6] as two separate occurrences, never averaged into one 0.7), got samples=${String(calib.samples)}` };
+      }
+      const occupiedBins = calib.bins.filter((bin) => bin.n > 0).length;
+      if (occupiedBins < 4) {
+        return { id: "M-6", pass: false, detail: `expected 4 distinct occupied bins (0.8, 0.6, 0.3, 0.5 each scoring separately), got ${String(occupiedBins)}` };
+      }
+      return {
+        id: "M-6",
+        pass: true,
+        detail:
+          `proposition prop_alpha-ships alone carries two separately-written confidence occurrences (0.8 and 0.6) ` +
+          `and both score as two independent samples — samples=${String(calib.samples)} total across ` +
+          `${String(occupiedBins)} distinct occupied bins, never collapsed into one averaged or summed value per proposition.`,
+      };
+    },
+  },
+  {
+    id: "M-7",
+    async run(ctx) {
+      const root = mkdtempSync(join(tmpdir(), "r4-doc-claim-m7-"));
+      cpSync(NEAR_CORPUS_DIR, root, { recursive: true });
+      writeFileSync(join(root, "docs", "coef-a.rn"), "{<A weighted claim about timing. ^emphasis[10]>}\n");
+      writeFileSync(join(root, "docs", "coef-b.rn"), "{<A weighted claim about timing. ^emphasis[90]>}\n");
+      const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
+      if (indexed.exitCode !== 0) return { id: "M-7", pass: false, detail: `index exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const { result, envelope } = await runJson(ctx, ["similar", "A weighted claim about timing", "--root", root, "--json"]);
+      if (result.exitCode !== 0) return { id: "M-7", pass: false, detail: `similar <text> exited ${String(result.exitCode)}, expected 0: ${result.stderr}` };
+      const env = envelope as SimilarEnvelope | null;
+      const coefA = (env?.results ?? []).find((r) => r.span.path === "docs/coef-a.rn");
+      const coefB = (env?.results ?? []).find((r) => r.span.path === "docs/coef-b.rn");
+      if (coefA === undefined || coefB === undefined) {
+        return { id: "M-7", pass: false, detail: `expected both coef-a.rn and coef-b.rn among the results, got ${JSON.stringify((env?.results ?? []).map((r) => r.span.path))}` };
+      }
+      if (coefA.cosine["bag"] !== coefB.cosine["bag"]) {
+        return { id: "M-7", pass: false, detail: `emphasis[10] and emphasis[90] on otherwise-identical prose produced different bag-channel cosines (${String(coefA.cosine["bag"])} vs ${String(coefB.cosine["bag"])}) — a scalar modifier's magnitude must never silently become a vector weight` };
+      }
+      return {
+        id: "M-7",
+        pass: true,
+        detail:
+          `two sequences with identical prose differ only in a scalar modifier ('^emphasis[10]' vs '^emphasis[90]'); ` +
+          `the bag-channel cosine is identical for both (${String(coefA.cosine["bag"])}) — the adapter's declared ` +
+          "'presence' weighting never turns the scalar's magnitude into a vector coefficient.",
+      };
+    },
+  },
+  {
+    id: "M-8",
+    async run(ctx) {
+      const { root } = await embedSession(ctx);
+      const { envelope: indexEnv } = await runJson(ctx, ["index", root, "--json"]);
+      const keys: string[] = [];
+      collectKeys(indexEnv, keys);
+      const suspect = keys.filter((key) => /embed|vector/i.test(key));
+      if (suspect.length > 0) {
+        return { id: "M-8", pass: false, detail: `index --json unexpectedly carries a field naming embeddings/vectors: ${suspect.join(", ")} (envelope ${JSON.stringify(indexEnv)})` };
+      }
+      const badAst = JSON.stringify({ schema: "renown-algebra/1", expr: { op: "embed", text: "x" } });
+      const algebraResult = await ctx.runRouter(["algebra", "--ast", badAst, "--json"], ctx.env);
+      if (algebraResult.exitCode !== 2) {
+        return { id: "M-8", pass: false, detail: `an AST document naming an 'embed' op exited ${String(algebraResult.exitCode)}, expected 2 — the algebra schema has no embedding construct to accept` };
+      }
+      const { result: similarResult, envelope: similarEnv } = await runJson(ctx, ["similar", "a query", "--root", root, "--json"]);
+      if (similarResult.exitCode !== 0) return { id: "M-8", pass: false, detail: `similar <text> exited ${String(similarResult.exitCode)}, expected 0` };
+      const stamped = (similarEnv as { adapter?: { name?: string } } | null)?.adapter?.name;
+      if (stamped === undefined) {
+        return { id: "M-8", pass: false, detail: "similar --json did not stamp an adapter name — if renown itself silently computed embeddings, no external adapter identity would be required" };
+      }
+      return {
+        id: "M-8",
+        pass: true,
+        detail:
+          "index --json never mentions an embedding or vector field; the algebra schema rejects an 'embed' op the " +
+          `same way it rejects 'similar' (exit 2, no such construct); and the one place an embedding IS computed, ` +
+          `'similar --json', requires and stamps an explicit external adapter identity ('${stamped}') — renown ` +
+          "itself never computes or stores an embedding.",
+      };
+    },
+  },
+  {
+    id: "M-9",
+    async run(ctx) {
+      const root = mkdtempSync(join(tmpdir(), "r4-doc-claim-m9-"));
+      const filePath = join(root, "opaque-invariance.ts");
+      const original =
+        'const line1 = "line one";\n' +
+        "// {<A tracked note. ^some_tag>}\n" +
+        'const secretMarker = "raw code containing {<not-a-tag ^also_not_a_tag>} bytes";\n';
+      writeFileSync(filePath, original);
+      const { result, envelope } = await runJson(ctx, ["strip", filePath, "--json"]);
+      if (result.exitCode !== 0) return { id: "M-9", pass: false, detail: `strip exited ${String(result.exitCode)}, expected 0: ${result.stderr}` };
+      const output = (envelope as { output?: string } | null)?.output;
+      if (output === undefined) return { id: "M-9", pass: false, detail: "strip --json produced no 'output' field" };
+      if (output === original) return { id: "M-9", pass: false, detail: "stripped output was byte-identical to the input — the demonstration needs a prose byte to actually change" };
+      const opaqueLine = 'const secretMarker = "raw code containing {<not-a-tag ^also_not_a_tag>} bytes";';
+      if (!output.includes(opaqueLine)) {
+        return { id: "M-9", pass: false, detail: `the opaque string literal did not survive stripping byte-for-byte: ${JSON.stringify(output)}` };
+      }
+      if (output.includes("{<A tracked note. ^some_tag>}")) {
+        return { id: "M-9", pass: false, detail: "the prose comment's renown tag survived stripping unchanged — it should have been removed, since it is prose, not opaque" };
+      }
+      return {
+        id: "M-9",
+        pass: true,
+        detail:
+          "stripping a code host whose comment carries a real renown tag and whose string literal carries " +
+          "look-alike bytes: the comment's tag is removed (prose bytes change) while the string literal survives " +
+          "byte-for-byte (opaque bytes only) — opaque byte invariance binds the bytes classified opaque, never the " +
+          "whole compiled program.",
+      };
+    },
+  },
+];
+
+// ════════════════════════════════════════════════════════════════════════════
+// The registry — every id is unique across the whole array (§2.5.1)
 // ════════════════════════════════════════════════════════════════════════════
 
 export const CLAIMS: readonly ClaimCheck[] = [
@@ -717,4 +1256,9 @@ export const CLAIMS: readonly ClaimCheck[] = [
   ...ALGEBRA_CLAIMS,
   ...IDENTITY_CLAIMS,
   ...JUDGE_CLAIMS,
+  ...CALIBRATE_CLAIMS,
+  ...EMBED_CLAIMS,
+  ...LSP_CLAIMS,
+  ...MCP_CLAIMS,
+  ...MISCONCEPTION_CLAIMS,
 ];
