@@ -1,0 +1,57 @@
+{
+  "name": "renown-vscode",
+  "displayName": "Renown",
+  "description": "Write-time definition service for renown corpora: registry completion with receipts, definition hover, diagnostics, dimension inlay hints, entity-card preview, and the informed-use audit status bar.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "publisher": "soverain",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:renown"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "renown",
+        "extensions": [
+          ".rn"
+        ],
+        "aliases": [
+          "Renown"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "command": "renown.showCard",
+        "title": "Renown: Show Entity Card"
+      },
+      {
+        "command": "renown.refreshAudit",
+        "title": "Renown: Refresh Audit Status"
+      }
+    ]
+  },
+  "scripts": {
+    "build:client": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs",
+    "build:server": "bun build src/server-main.ts --outfile dist/server.js --target node --format cjs",
+    "build": "bun run build:client && bun run build:server",
+    "package": "bun run build && bunx vsce package --no-dependencies --allow-missing-repository --skip-license -o renown-vscode.vsix",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^10.1.0",
+    "@soverain/renown-lsp": "*"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.91.0",
+    "@vscode/vsce": "^3.9.0"
+  }
+}
