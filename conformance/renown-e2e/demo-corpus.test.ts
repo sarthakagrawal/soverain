@@ -29,13 +29,57 @@
  * through the guarded dynamic import in `harness()` below, so each test fails
  * individually, loudly, and countably. Do not convert it to a static import.
  *
+ * THE FIXTURE-BYTES READS (tests 5 and 12): every other claim here is read
+ * off an envelope. Three §1.1 pins cannot be, because the value they pin reaches
+ * NO envelope in the catalog — so the byte-freeze cannot guard them either (it
+ * only sees what an envelope publishes; a same-byte-length edit to something
+ * invisible keeps all fourteen tests green AND reproduces the frozen file).
+ *
+ *   (1) `split-into` must NAME two declared successor handles with cards. The
+ *       atom does not occur anywhere in demo-corpus-expected.json, and the
+ *       successors' own list rows report `occurrences: 0` because meta children
+ *       of a judgment are not level-0 occurrences. Renaming a successor inside
+ *       the atom to an undeclared, cardless handle of identical byte length is
+ *       invisible. Test 5 closes it.
+ *   (2) The pinned `(def-vN)` use. Step 11 runs PRE-JUDGE, when `e_quay-crane`
+ *       has no resolvable version, so `createBindingResolver` returns
+ *       `no-versions` BEFORE it reads the pin and the occurrence freezes as
+ *       `binding/basis/class: null, reason: "no-versions"` — byte-identical to
+ *       what an UNPINNED use of the same handle produces. Strip `(def-v1)` and
+ *       the only frozen byte that moves is `export.counts.occurrences`, an
+ *       aggregate a dozen unrelated edits also move. Tests 5 and 12 close it.
+ *   (3) The §1.1 registry row's "r2 §2.8 drift vocabulary (byte-per-§2.8, as
+ *       `entities scaffold` would merge it)". Only two of the six §2.8 DRIFT
+ *       tags are exercised by any card here — `referent-split` on the split
+ *       card and `scope-narrowed`, which step 13 writes — while `binds` and
+ *       `same-as` carry the other two §2.8 dimensions; the remaining four drift
+ *       kinds are named nowhere in the corpus. And the lint reads the vocabulary
+ *       as ONE BIT: `vocabularyDeclared` (renown-identity/src/edits.ts) asks
+ *       only whether the `drift-likelihood` DIMENSION exists, and
+ *       `driftKindDeclared` only ever validates the kind a card actually uses.
+ *       So deleting `renamed`, `scope-widened`, `referent-merged` or
+ *       `attribute-changed`, or altering a dimension's `integersOnly`/`domain`/
+ *       `modifierKinds`, produces no finding and moves no envelope field. The
+ *       one incidental guard, `index`'s `report.registryDigest`, fails twice
+ *       over: it hashes WHATEVER IS THERE rather than conformance to §2.8, and
+ *       a fixture regeneration re-freezes a wrong value silently. Test 5 closes
+ *       it against the frozen §2.8 fixture.
+ *
+ * All three are closed the same way: read the value out of the repo's read-only
+ * fixtures and JOIN it to something an envelope does publish, so neither side
+ * alone can satisfy the check. Corpus bytes are read from the repo
+ * fixture, never from `staged.root` — the staged tree is a temp copy this suite
+ * itself mutates (step 13 `judge --write`), so it is not a stable oracle. Test
+ * 5's read (3) touches `staged.root`'s registry, but only to assert it IS the
+ * fixture: a same-file check, never an oracle.
+ *
  * Task 1: 14 tests — subtask 1 of 2 = tests 1–9 (the read-only catalog, steps
  * 01–21, plus the normalizeEnvelope unit vectors); subtask 2 of 2 = tests
  * 10–14 (the drive, the informed audit, and the frozen expectation).
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +90,18 @@ const HARNESS_URL = new URL("./harness.ts", import.meta.url).href;
 const EXPECTED_FILE = fileURLToPath(new URL("../fixtures/renown-e2e/demo-corpus-expected.json", import.meta.url));
 const JUDGE_FIXTURES = fileURLToPath(new URL("../fixtures/renown-e2e/judge/", import.meta.url));
 const ADOPT_FIXTURE = fileURLToPath(new URL("../fixtures/renown-e2e/adopt/collisions.md", import.meta.url));
+/** The overlays as they sit in the repo — read-only, and the only stable
+ *  spelling of the corpus bytes (see THE FIXTURE-BYTES READS in the
+ *  header). Their union is the corpus at HEAD: test 1 pins that stage-2 changes
+ *  exactly `docs/quarter-close.md` and `entities/e_quay-crane.rn`, so no
+ *  document path is contributed by both. */
+const CORPUS_STAGE1 = fileURLToPath(new URL("../fixtures/renown-e2e/corpus/stage-1/", import.meta.url));
+const CORPUS_STAGE2 = fileURLToPath(new URL("../fixtures/renown-e2e/corpus/stage-2/", import.meta.url));
+/** The frozen §2.8 spelling of the drift vocabulary — r2 §2.8 pins this file
+ *  byte-for-byte, `packages/renown-identity` mirrors it into `DRIFT_VOCABULARY`
+ *  and into the constants `entities scaffold` merges, and the r2/renown-lsp
+ *  suites consume it. Read-only, from the repo: test 5's §2.8 oracle. */
+const DRIFT_VOCABULARY_FILE = fileURLToPath(new URL("../fixtures/renown-identity/drift-vocabulary.json", import.meta.url));
 
 // ─── The §1.5 harness surface, declared structurally (never statically imported) ───
 
@@ -359,6 +415,263 @@ function git(root: string, ...args: string[]): string {
   return out.stdout;
 }
 
+/**
+ * The successor handles named by the one `^split-into(…)` judgment in a card's
+ * SOURCE BYTES — §1.1's "naming" half, which no envelope carries (header).
+ * Reads the atom the way `readSplit` does (packages/renown-identity/src/
+ * cards.ts): the judgment's top-level children are the successors, minus the
+ * `name(…)` meta children (`effective(def-vN)` in this corpus).
+ *
+ * Throws — never returns `[]` — when the judgment is absent, duplicated, or
+ * unbalanced, so deleting the judgment fails the caller loudly instead of
+ * emptying its check into a vacuous pass.
+ */
+function splitIntoSuccessors(source: string, where: string): readonly string[] {
+  const marker = "^split-into(";
+  const open = source.indexOf(marker);
+  if (open === -1) throw new Error(`§1.1: ${where} carries no \`split-into\` judgment`);
+  if (source.indexOf(marker, open + 1) !== -1) {
+    throw new Error(`§1.1: ${where} carries more than one \`split-into\` judgment`);
+  }
+
+  // Balance from the atom's own '(' so a nested meta child cannot end the list.
+  let depth = 0;
+  let close = -1;
+  for (let i = open + marker.length - 1; i < source.length; i++) {
+    const ch = source.charAt(i);
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1) throw new Error(`§1.1: ${where}'s \`split-into\` argument list never closes`);
+
+  const children: string[] = [];
+  let current = "";
+  let nesting = 0;
+  for (const ch of source.slice(open + marker.length, close)) {
+    if (ch === "(") nesting += 1;
+    else if (ch === ")") nesting -= 1;
+    if (ch === "," && nesting === 0) {
+      children.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  children.push(current);
+  return children.map((child) => child.trim()).filter((child) => child !== "" && !child.includes("("));
+}
+
+/** A `^handle(…def-vN…)` pinned use as it sits in a corpus document's bytes. */
+interface PinnedUse {
+  readonly handle: string;
+  readonly version: string;
+  readonly document: string;
+  /** `<document>#b<start>-<end>` over the rag-name lexeme — the id the indexer publishes. */
+  readonly ragId: string;
+}
+
+/** §2.3's explicit-pin spelling, as `binding.ts`/`cli.ts` both test it. */
+const EXPLICIT_PIN = /^def-v[1-9][0-9]*$/;
+/** `^<name>(<flat meta group>)` — a written occurrence carrying direct meta children. */
+const WRITTEN_WITH_META = /\^([A-Za-z_][A-Za-z0-9_-]*)\(([^()]*)\)/g;
+
+function pinnedUsesIn(source: string, document: string): PinnedUse[] {
+  // The id arithmetic below is byte arithmetic while `match.index` counts UTF-16
+  // units; the corpus is all-ASCII by construction, so assert that rather than
+  // assume it — a non-ASCII byte would silently shift every computed span.
+  const nonAscii = source.split("").findIndex((ch) => ch.charCodeAt(0) > 127);
+  if (nonAscii !== -1) {
+    throw new Error(
+      `§1.1: ${document} carries a non-ASCII byte at offset ${String(nonAscii)}; ` +
+        "this scan's occurrence-id arithmetic assumes byte == char",
+    );
+  }
+  const found: PinnedUse[] = [];
+  for (const match of source.matchAll(WRITTEN_WITH_META)) {
+    const handle = match[1] ?? "";
+    const version = (match[2] ?? "")
+      .split(",")
+      .map((child) => child.trim())
+      .find((child) => EXPLICIT_PIN.test(child));
+    if (version === undefined) continue; // a meta group, but not a pin (`^def-v1(active)`)
+    // Ids run over the rag-name lexeme only: the `^` sigil and any meta group
+    // are excluded (renown-core `parse.ts` — `spanOf(lexemeStart, lexemeEnd)`).
+    const start = match.index + 1;
+    found.push({ handle, version, document, ragId: `${document}#b${String(start)}-${String(start + handle.length)}` });
+  }
+  return found;
+}
+
+/**
+ * Every pinned `(def-vN)` use in the corpus's DOCUMENTS — §1.1's "one **pinned**
+ * `(def-vN)` use on a **non-frozen** handle (survives)", which no envelope
+ * carries (header, read (2)). Read from the repo overlays, never from
+ * `staged.root`.
+ *
+ * Both overlays are scanned because the corpus the catalog runs against is
+ * stage-1 overlaid by stage-2 — scanning stage-1 alone would miss a pin ADDED
+ * in stage-2 (the amendment-8 D2 trap: a pinned post-freeze use of the frozen
+ * handle is a second violation, not a survivor).
+ *
+ * Entity cards are excluded deliberately: there `^def-vN(…)` is a version
+ * DECLARATION, not a use, and occurrences inside a handle's own card are
+ * outside the audit's universe entirely (r2 §2.5 skips them).
+ *
+ * Fails loudly rather than quietly returning `[]`: a re-spelling this scan
+ * cannot read (a nested meta group, a document directory that is not flat) must
+ * break the caller's count check, not empty it into a vacuous pass.
+ */
+function pinnedDocumentUses(): readonly PinnedUse[] {
+  const uses: PinnedUse[] = [];
+  for (const overlay of [CORPUS_STAGE1, CORPUS_STAGE2]) {
+    for (const dir of ["docs", "src"]) {
+      const abs = join(overlay, dir);
+      if (!existsSync(abs)) continue;
+      const entries = [...readdirSync(abs, { withFileTypes: true })]
+        .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      for (const entry of entries) {
+        if (!entry.isFile()) {
+          throw new Error(`§1.1: ${dir}/${entry.name} is not a flat file; this scan assumes flat corpus document directories`);
+        }
+        uses.push(...pinnedUsesIn(readFileSync(join(abs, entry.name), "utf8"), `${dir}/${entry.name}`));
+      }
+    }
+  }
+  return uses;
+}
+
+// ─── The §2.8 drift vocabulary (header, read (3)) ────────────────────────────
+
+/**
+ * §2.8's own NAMES, spelled HERE rather than read from either file. Without
+ * them the comparison below would say only "the corpus registry agrees with
+ * `drift-vocabulary.json`", which one edit applied to BOTH files would satisfy;
+ * with them it says "…and that file is §2.8". Names only, deliberately: the
+ * field VALUES ride on the frozen fixture, which r2 §2.8 pins byte-for-byte and
+ * which renown-identity (`DRIFT_VOCABULARY`, and the constants `entities
+ * scaffold` merges), renown-lsp and the r2 conformance suites all mirror — so it
+ * is not a file this suite alone could quietly re-spell.
+ */
+const VOCABULARY_DIMENSIONS = ["binds-likelihood", "drift-likelihood", "same-as-likelihood"] as const;
+const VOCABULARY_TAGS = [
+  "attribute-changed",
+  "binds",
+  "referent-merged",
+  "referent-split",
+  "renamed",
+  "same-as",
+  "scope-narrowed",
+  "scope-widened",
+] as const;
+
+/** Marks a name the registry does not declare AT ALL, so a DELETED dimension or
+ *  tag fails the deep-equal with a legible diff instead of leaning on
+ *  `toEqual`'s ignore-an-undefined-property rule. */
+const NOT_DECLARED = "<not declared by the corpus registry>";
+
+function jsonObject(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function blockAt(value: unknown, key: string, where: string): Record<string, unknown> {
+  const block = jsonObject(value)[key];
+  if (typeof block !== "object" || block === null || Array.isArray(block)) {
+    throw new Error(`§2.8: ${where} declares no \`${key}\` object`);
+  }
+  return block as Record<string, unknown>;
+}
+
+function sliceNamed(block: Record<string, unknown>, names: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(
+    names.map((name): readonly [string, unknown] => [
+      name,
+      Object.prototype.hasOwnProperty.call(block, name) ? block[name] : NOT_DECLARED,
+    ]),
+  );
+}
+
+/**
+ * The corpus registry's §2.8 blocks against the frozen vocabulary, as one
+ * `{ actual, expected }` deep-equal pair — §1.1's registry row, "the r2 §2.8
+ * drift vocabulary (byte-per-§2.8, as `entities scaffold` would merge it)",
+ * which nothing else in this suite reads (header, read (3)).
+ *
+ * Sliced and deep-equalled rather than string-compared, so key ORDER and JSON
+ * whitespace are not spuriously load-bearing (§2.8 itself says "byte-for-byte
+ * (modulo JSON whitespace)") — but never weakened to a subset check:
+ *   · every canonical dimension and tag is PROJECTED OUT of the registry, with
+ *     `NOT_DECLARED` standing in where it is absent, so a deletion fails;
+ *   · each projected value is compared WHOLE, so an altered `domain`,
+ *     `integersOnly`, `scale`, `encoding`, `modifierKinds`, `required` or `pool`
+ *     fails — as does an extra field added inside one of them; and
+ *   · `tagsInventedOnAVocabularyDimension` carries back any tag the registry
+ *     declares on a §2.8 dimension that §2.8 does not name, so an addition
+ *     fails. The corpus's own `confidence`/`outcome`/`salience`/`corroboration`
+ *     tags are untouched by this — they name their own dimensions, and the
+ *     calibrate/pool/review-queue steps exercise them.
+ *
+ * The first two clauses are exactly `entities scaffold`'s merge predicate
+ * (renown-identity/src/cli.ts — `deepEqualJson(existing[name], shape)` per name,
+ * plus a missing-name list), so a green comparison IS the statement that
+ * scaffold over this registry would report neither a conflict nor an addition.
+ * The third is the clause scaffold cannot make: it only ever adds its own eight.
+ */
+function driftVocabularyComparison(registryValue: unknown): {
+  readonly expected: Record<string, unknown>;
+  readonly actual: Record<string, unknown>;
+  readonly canonicalNames: { readonly dimensions: readonly string[]; readonly tags: readonly string[] };
+} {
+  const canonical = JSON.parse(readFileSync(DRIFT_VOCABULARY_FILE, "utf8")) as unknown;
+  // Fail loudly if the frozen vocabulary ever grows a block this scan does not
+  // compare, rather than silently narrowing to the two blocks it knows about.
+  const canonicalKeys = Object.keys(jsonObject(canonical)).sort();
+  if (canonicalKeys.join(" ") !== "dimensions schemaVersion tags") {
+    throw new Error(
+      `§2.8: the frozen vocabulary's top-level keys are [${canonicalKeys.join(", ")}] — this comparison covers ` +
+        "schemaVersion/dimensions/tags; extend it rather than let a new block go unchecked",
+    );
+  }
+  const canonicalDimensions = blockAt(canonical, "dimensions", "the frozen §2.8 vocabulary");
+  const canonicalTags = blockAt(canonical, "tags", "the frozen §2.8 vocabulary");
+  const registryDimensions = blockAt(registryValue, "dimensions", "the corpus registry");
+  const registryTags = blockAt(registryValue, "tags", "the corpus registry");
+
+  const vocabularyDimensionNames = Object.keys(canonicalDimensions);
+  const vocabularyTagNames = Object.keys(canonicalTags);
+  const invented = Object.entries(registryTags)
+    .filter(([name]) => !vocabularyTagNames.includes(name))
+    .filter(([, shape]) => {
+      const dimension = jsonObject(shape)["dimension"];
+      return typeof dimension === "string" && vocabularyDimensionNames.includes(dimension);
+    })
+    .map(([name]) => name)
+    .sort();
+
+  return {
+    expected: {
+      schemaVersion: jsonObject(canonical)["schemaVersion"],
+      dimensions: canonicalDimensions,
+      tags: canonicalTags,
+      tagsInventedOnAVocabularyDimension: [],
+    },
+    actual: {
+      // The vocabulary's field shapes ARE `renown/registry@2` shapes, so the two
+      // layers must agree on the schema that gives those fields meaning.
+      schemaVersion: jsonObject(registryValue)["schemaVersion"],
+      dimensions: sliceNamed(registryDimensions, vocabularyDimensionNames),
+      tags: sliceNamed(registryTags, vocabularyTagNames),
+      tagsInventedOnAVocabularyDimension: invented,
+    },
+    canonicalNames: { dimensions: [...vocabularyDimensionNames].sort(), tags: [...vocabularyTagNames].sort() },
+  };
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 // Subtask 1 — the staged corpus and the read-only catalog (steps 01–21)
 // ════════════════════════════════════════════════════════════════════════════
@@ -486,7 +799,10 @@ describe("§1.3 steps 09–11 — the identity state, the lock, and the git bind
   test("5. entities-list / entities-refresh (byte-idempotent) / entities-report", async () => {
     const p = await phase1();
 
-    const list = checked<{ schema: string; handles: readonly { handle: string; frozen: boolean; active: string | null }[] }>(p, "entities-list");
+    const list = checked<{
+      schema: string;
+      handles: readonly { handle: string; frozen: boolean; active: string | null; versions: number }[];
+    }>(p, "entities-list");
     expect(list.schema).toBe("renown-entities-list/1");
     expect(list.handles.length).toBe(10); // 7 entities + 3 propositions, all carded
     const frozen = list.handles.filter((h) => h.frozen);
@@ -531,6 +847,107 @@ describe("§1.3 steps 09–11 — the identity state, the lock, and the git bind
     expect(list.handles.filter((h) => !h.frozen && h.active === null).map((h) => h.handle).sort())
       .toEqual(preflight.findings.filter((f) => f.kind === "missing-drift").map((f) => f.handle).sort());
 
+    // §1.1's split pin, second half: "`split-into` naming two declared successor
+    // handles with cards". The table above holds the first half (exactly one
+    // frozen handle). The names it points at reach no envelope at all — see THE
+    // FIXTURE-BYTES READS in the header — so this is the only guard on them,
+    // and it is a JOIN: the successor NAMES come from the frozen card's bytes,
+    // their declared/carded/unfrozen STATUS from the ten-row table above, so
+    // neither side alone can satisfy it. Registry-first, so the card being read
+    // is the one the FROZEN HANDLE declares rather than a path guessed here.
+    const registryBytes = readFileSync(join(CORPUS_STAGE1, "renown-registry.json"), "utf8");
+    const registry = JSON.parse(registryBytes) as {
+      entities: Record<string, { card: string } | undefined>;
+    };
+    const carrier = frozen[0]!.handle; // pinned `e_dockyard-trust` above
+    const carrierCard = registry.entities[carrier]?.card;
+    if (carrierCard === undefined) {
+      throw new Error(`§1.1: the frozen handle '${carrier}' declares no entity card in the fixture registry`);
+    }
+    const successors = splitIntoSuccessors(
+      readFileSync(join(CORPUS_STAGE1, carrierCard), "utf8"),
+      `stage-1/${carrierCard} (the card of frozen handle '${carrier}')`,
+    );
+    const rowOf = new Map(list.handles.map((row) => [row.handle, row] as const));
+    const successorStatus = successors.map((name) => {
+      const row = rowOf.get(name);
+      if (row === undefined) {
+        // The rows ARE the declared handles (`entities list` walks the registry),
+        // so a name with no row is a successor that was never declared.
+        throw new Error(
+          `§1.1: \`split-into\` on ${carrier} names '${name}', which is not a declared handle — ` +
+            `renown-entities-list/1 declares ${[...rowOf.keys()].sort().join(", ")}`,
+        );
+      }
+      // `versions`/`active` are non-zero/non-null only when the declared card
+      // file exists and reads clean (a declared handle with no readable card
+      // lists as `versions: 0, active: null`), which is the "with cards" half of
+      // the pin — mere presence of a row would only prove "declared".
+      return { carded: row.versions >= 1 && row.active !== null, frozen: row.frozen, isCarrier: name === carrier };
+    });
+    // Exactly two — the two-element literal fixes the length, so an emptied or
+    // widened extraction fails here rather than passing over a shorter list.
+    expect(successorStatus).toEqual([
+      { carded: true, frozen: false, isCarrier: false },
+      { carded: true, frozen: false, isCarrier: false },
+    ]);
+    expect(new Set(successors).size).toBe(2); // two DISTINCT successors, not one twice
+
+    // §1.1's registry row, "the r2 §2.8 drift vocabulary (byte-per-§2.8, as
+    // `entities scaffold` would merge it)" — the same registry file the split
+    // pin above walked, read for its OTHER unguarded claim. Four of the six
+    // §2.8 drift tags (`scope-widened`, `referent-merged`, `renamed`,
+    // `attribute-changed`) are named by no card in this corpus, and the lint
+    // reads the vocabulary as one bit, so nothing else here and nothing in the
+    // frozen artifact can see them (header, read (3)). Three parts, none
+    // sufficient alone.
+    //
+    // (a) The ORACLE is §2.8 itself, not merely a file the corpus agrees with:
+    //     one edit applied to both fixtures would satisfy (b) on its own.
+    const vocabulary = driftVocabularyComparison(registry);
+    expect(vocabulary.canonicalNames).toEqual({
+      dimensions: [...VOCABULARY_DIMENSIONS],
+      tags: [...VOCABULARY_TAGS],
+    });
+
+    // (b) The corpus registry declares exactly it — every §2.8 dimension and tag
+    //     present, none deleted, none invented on a §2.8 dimension, every field
+    //     value identical. See `driftVocabularyComparison` for which mutation
+    //     each clause catches; it is a deep-equal (key order and whitespace are
+    //     not load-bearing) over slices (the registry's own `confidence`,
+    //     `outcome`, `salience` and `corroboration` declarations, which steps 15
+    //     to 18 exercise, stay legal).
+    expect(vocabulary.actual).toEqual(vocabulary.expected);
+
+    // (c) The join into the envelope world — without it (a) and (b) are a
+    //     file-to-file diff. The vocabulary the corpus DECLARES is the one the
+    //     running system ACCEPTS: `lintCards` calls `vocabularyMissingFinding`
+    //     unconditionally (renown-identity/src/edits.ts), so the absence is
+    //     MEASURED, not unreachable — the finding population is non-empty at
+    //     this very audit (`findingsObserved`), and dropping `drift-likelihood`
+    //     from the registry turns the warning on while also failing (b).
+    //     `loadRegistryEnvironment` merges the user layer under SOVERAIN_HOME
+    //     with `<corpusRoot>/renown-registry.json`, so the layer the audit read
+    //     is the STAGED copy — pinned here to be the same bytes (a) and (b) were
+    //     computed from, and pinned as stage-1's because stage-2 overlays no
+    //     registry of its own. Reading `staged.root` here does not breach the
+    //     header's no-oracle rule: the staged bytes are never the source of a
+    //     claim, they are only asserted to BE the fixture's.
+    expect({
+      stagedRegistryIsTheFixture:
+        readFileSync(join(p.staged.root, "renown-registry.json"), "utf8") === registryBytes,
+      stage2AlsoDeclaresARegistry: existsSync(join(CORPUS_STAGE2, "renown-registry.json")),
+      vocabularyMissing: preflight.findings
+        .filter((f) => f.kind === "vocabulary-missing")
+        .map((f) => `${f.kind}:${f.severity}:${f.path}`),
+      findingsObserved: preflight.findings.length > 0,
+    }).toEqual({
+      stagedRegistryIsTheFixture: true,
+      stage2AlsoDeclaresARegistry: false,
+      vocabularyMissing: [],
+      findingsObserved: true,
+    });
+
     const refresh = checked<{ schema: string; handles: number }>(p, "entities-refresh");
     expect(refresh.schema).toBe("renown-entities-refresh/1");
     expect(refresh.handles).toBe(10);
@@ -538,11 +955,65 @@ describe("§1.3 steps 09–11 — the identity state, the lock, and the git bind
     expect(p.lockFirst.length).toBeGreaterThan(0);
     expect(p.lockSecond).toBe(p.lockFirst); // r2 §2.1: timestamp-free, byte-idempotent
 
-    const report = checked<{ schema: string; bindingBasis: string; handles: readonly { handle: string; occurrences: readonly unknown[] }[] }>(p, "entities-report");
+    const report = checked<{
+      schema: string;
+      bindingBasis: string;
+      handles: readonly { handle: string; occurrences: readonly { ragId: string }[] }[];
+    }>(p, "entities-report");
     expect(report.schema).toBe("renown-entities-report/1");
     expect(report.bindingBasis).toBe("git"); // the staged corpus is a real repo
     expect(report.handles.length).toBe(10);
     expect(report.handles.flatMap((h) => h.occurrences).length).toBeGreaterThan(0);
+
+    // §1.1's docs row: "one **pinned** `(def-vN)` use on a **non-frozen** handle
+    // (survives)" — which is also amendment 8's D2 decision vector (a pin
+    // exempts nothing while git is present, so the survivor must NOT sit on the
+    // frozen handle), a recorded ruling that had no test behind it.
+    //
+    // Nothing above can see the pin. Step 11 runs PRE-JUDGE, so `e_quay-crane`
+    // has no resolvable version and `createBindingResolver` returns
+    // `no-versions` before it ever reads `occ.pin`: the pinned occurrence
+    // reports `binding/basis/class: null, reason: "no-versions"`, byte-identical
+    // to an UNPINNED use of the same handle. So this is the same JOIN shape as
+    // the split above — the pin's NAME, VERSION and SPAN come from the fixture
+    // bytes; its declared/non-frozen STATUS and the reality of the occurrence
+    // come from the envelopes — and neither side alone can satisfy it. The
+    // remaining half, "the version exists, so no `invalid-pin`", needs a card
+    // that resolves and is therefore asserted in test 12 (step 22).
+    const pinnedUses = pinnedDocumentUses();
+    if (pinnedUses.length !== 1) {
+      // The count claim, carrying its own diagnostic: 0 means the pin was
+      // stripped (or re-spelled past this scan), >1 means one was added.
+      throw new Error(
+        `§1.1 pins exactly ONE pinned \`(def-vN)\` use across the corpus documents; found ${String(pinnedUses.length)}: ` +
+          (pinnedUses.map((use) => `${use.document} ^${use.handle}(${use.version})`).join(" | ") || "(none)"),
+      );
+    }
+    const pinStatus = pinnedUses.map((use) => {
+      const row = rowOf.get(use.handle);
+      if (row === undefined) {
+        // The rows ARE the declared handles, as for the successors above.
+        throw new Error(
+          `§1.1: the pinned use \`^${use.handle}(${use.version})\` at ${use.ragId} names a handle that is not ` +
+            `declared — renown-entities-list/1 declares ${[...rowOf.keys()].sort().join(", ")}`,
+        );
+      }
+      const reportRow = report.handles.find((h) => h.handle === use.handle);
+      return {
+        frozen: row.frozen,
+        isFrozenCarrier: use.handle === carrier,
+        // A "pin" written where no occurrence parses is not a pinned USE: the id
+        // computed from the fixture bytes must be one the report publishes under
+        // that same handle, which is what makes the fixture-side read a join.
+        onIndexedOccurrence: (reportRow?.occurrences ?? []).some((o) => o.ragId === use.ragId),
+      };
+    });
+    // The one pin's status: declared (the throw above), non-frozen, not the
+    // frozen carrier, and sitting on an occurrence the report actually
+    // publishes. The one-element literal deliberately re-fixes the count too, so
+    // the count claim survives even if the diagnostic throw above is ever
+    // refactored away.
+    expect(pinStatus).toEqual([{ frozen: false, isFrozenCarrier: false, onIndexedOccurrence: true }]);
   }, 300_000);
 });
 
@@ -589,7 +1060,7 @@ describe("§1.3 steps 15–18 — calibration, identity segmentation, pooling, a
     const calibrate = checked<{
       schema: string; dimension: string; outcome: string; encoding: string;
       propositions: Record<string, number>; samples: number; minBinN: number;
-      bins: readonly { n: number; belowFloor: boolean }[];
+      bins: readonly { n: number; observed: number; belowFloor: boolean }[];
       groups: Record<string, unknown> | null;
       doctrineLint: { groupBy: string; missing: number; bare: number; multiChild: number } | null;
     }>(p, "calibrate");
@@ -603,6 +1074,30 @@ describe("§1.3 steps 15–18 — calibration, identity segmentation, pooling, a
     expect(calibrate.bins.every((b) => b.belowFloor)).toBe(true);
     expect(calibrate.doctrineLint).toEqual({ groupBy: "judge", missing: 1, bare: 0, multiChild: 0 });
     expect(Object.keys(calibrate.groups ?? {}).sort()).toEqual(["(ungrouped)", "sextant", "tidewatch"]);
+
+    // §1.1's propositions row also pins "two resolved-binary (**outcomes 0 and 1
+    // represented**)", and NOTHING above can see it: `propositions`, `samples`,
+    // the three occupied bins and `belowFloor` are every one of them invariant
+    // under flipping `outcome0` → `outcome1` in docs/outcomes.md — same byte
+    // length, still resolved-binary, still three distinct predictions. §1.1
+    // takes explicit care to exclude exactly this degeneracy on the informed-use
+    // side (the rate-bounds row forbids a degenerate 0 or 1) and leaves it
+    // unguarded here, so it is asserted here.
+    //
+    // A bin's `observed` is its `outcomeSum / n` (renown-calibrate/src/
+    // reports.ts), so `Σ n·observed` is the number of samples that resolved 1.
+    // The bound is EXACT at both ends rather than approached: an all-ones bin
+    // has `observed === 1` (x/x) and an all-zeros bin `observed === 0`, so a
+    // corpus where every proposition resolves the same way attains 0 or
+    // `samples` and fails. `binned === samples` is the control that makes the
+    // upper bound decisive — without it, "fewer positives than samples" could
+    // mean a dropped sample rather than an observed 0.
+    const occupied = calibrate.bins.filter((b) => b.n > 0);
+    const binned = occupied.reduce((total, b) => total + b.n, 0);
+    const resolvedOne = occupied.reduce((total, b) => total + b.n * b.observed, 0);
+    expect(binned).toBe(calibrate.samples);
+    expect(resolvedOne).toBeGreaterThan(0); // some proposition resolved `outcome1`
+    expect(resolvedOne).toBeLessThan(calibrate.samples); // …and some resolved `outcome0`
 
     // Step 16 — the identity stream's only coupling into the reports.
     const segmented = checked<{ schema: string; report: string; segmentation: string }>(p, "report-segments");
@@ -858,6 +1353,53 @@ describe("§1.3 step 22 + §1.6(f) — the audit the drive makes measurable", ()
     const introduced = informed.findings.filter((f) => !beforeKeys.includes(key(f)));
     expect(cleared.map((f) => `${f.kind}:${f.handle}`)).toEqual(["missing-drift:e_quay-crane"]);
     expect(introduced.map((f) => `${f.kind}:${f.severity}:${f.handle}`)).toEqual(["stale-lock:warning:e_quay-crane"]);
+
+    // §1.1's pinned use, second half: it **survives**. Test 5 proved there is
+    // exactly one pin, on a declared non-frozen handle, sitting on a real
+    // occurrence; what is left is that its version EXISTS on the card, which
+    // shows up only as the absence of an `invalid-pin` finding — and step 22 is
+    // the only audit that can speak to it.
+    //
+    // `occurrenceFindings` (renown-identity/src/edits.ts) pin-checks an
+    // occurrence only when its handle has an `ok` card. Pre-judge, this card is
+    // NOT ok — its `missing-drift` is a *structural* finding, so `readCard`
+    // returns `ok: false` and the handle never enters `byHandle` — so the pin
+    // branch is unreachable at step 12 and asserting "no `invalid-pin` at
+    // preflight" would be vacuous. It is deliberately not asserted. Two positive
+    // controls make step 22's absence mean something:
+    //   · `staleLockFindings` skips `!outcome.ok` cards, so the `stale-lock`
+    //     warning introduced just above for THIS handle is itself the witness
+    //     that its card now reads clean and the pin branch ran; and
+    //   · the pinned occurrence is in the audit's own population — the id
+    //     computed from the fixture bytes is one this audit lists.
+    // Relocating the pin to some other (perfectly legal) handle must fail the
+    // first control: not because such a corpus would be wrong, but because this
+    // proof's witness would no longer cover it, and the argument has to be
+    // re-made here rather than silently lost.
+    //
+    // `frozen-handle-use` is checked over both audits and is not vacuous either
+    // way: the population is non-empty at both (the `e_dockyard-trust`
+    // violation, pinned at 1 above), so a pin relocated onto the frozen handle
+    // would show up here as a second, differently-named violation.
+    const pins = pinnedDocumentUses();
+    const pin = pins[0];
+    if (pins.length !== 1 || pin === undefined) {
+      throw new Error(`§1.1 pins exactly one pinned \`(def-vN)\` use across the corpus documents; found ${String(pins.length)}`);
+    }
+    const label = (f: { kind: string; handle: string; path: string }): string => `${f.kind}:${f.handle}:${f.path}`;
+    expect({
+      pinnedCardResolvesAtStep22: introduced.some((f) => f.kind === "stale-lock" && f.handle === pin.handle),
+      pinnedOccurrenceInAuditPopulation: informed.rawUses.backlog.some((b) => b.ragId === pin.ragId),
+      invalidPins: informed.findings.filter((f) => f.kind === "invalid-pin").map(label),
+      frozenUsesOfThePinnedHandle: [...preflight.findings, ...informed.findings]
+        .filter((f) => f.kind === "frozen-handle-use" && f.handle === pin.handle)
+        .map(label),
+    }).toEqual({
+      pinnedCardResolvesAtStep22: true,
+      pinnedOccurrenceInAuditPopulation: true,
+      invalidPins: [],
+      frozenUsesOfThePinnedHandle: [],
+    });
   }, 300_000);
 
   test("13. a receipts-free staged copy still reports the honest nulls (the r2 §2.5 regression, pinned e2e)", async () => {
