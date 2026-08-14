@@ -16,7 +16,14 @@
  * NodeModule form: { run: { module, transport, runtime? }, debug: { … } }.
  * Dynamic import keeps the pre-implementation red per-test.
  *
- * Task 4, subtask 1 of 2: 9 tests (13 for the task).
+ * R3-gate R1 amendment: §2.2.3's "request/envelope failure" state gains
+ * its resolved-envelope leg — the server answers renown/audit with the
+ * ok:false failure envelope (no informedUseRate field) rather than a
+ * rejection, and the bar must still read "Renown: audit unavailable",
+ * never the NaN-informed branch.
+ *
+ * Task 4, subtask 1 of 2: 9 tests + the R1 amendment leg = 10 (14 for
+ * the task).
  */
 import { describe, test, expect, mock } from "bun:test";
 import { join } from "node:path";
@@ -284,6 +291,29 @@ describe("the audit status bar (§2.2.3)", () => {
     };
     await refresh();
     await until(() => bar.text === "Renown: audit unavailable", "the unavailable state");
+  });
+
+  test("a resolved ok:false audit envelope is the unavailable state, never NaN-informed (R3 gate R1)", async () => {
+    const { client } = await activateFresh();
+    const bar = statusBars.at(-1);
+    if (bar === undefined) throw new Error("vacuity: no status bar item was created");
+    const refresh = registeredCommands.get("renown.refreshAudit");
+    if (refresh === undefined) throw new Error("vacuity: renown.refreshAudit is not registered");
+    // The server RESOLVES a router failure as a successful LSP response
+    // carrying the failure envelope (r3 §1.1.6 — never throws into the
+    // connection): { ok: false, schema, errors: [RL002…] } with NO
+    // informedUseRate field at all. §2.2.3 pins request/ENVELOPE failure
+    // to the unavailable state — `undefined !== null` must not pick the
+    // informed branch and render NaN. A packaged install (no router in
+    // the vsix) lands on this envelope by default.
+    client.responder = async (method) =>
+      method === "renown/audit"
+        ? { ok: false, schema: "renown-entities-audit/1", errors: [{ code: "RL002", message: "router subprocess failed" }] }
+        : null;
+    bar.text = "";
+    await refresh();
+    await until(() => bar.text !== "", "a status render after the ok:false refresh");
+    expect(bar.text).toBe("Renown: audit unavailable");
   });
 
   test("activation itself triggers the first refresh", async () => {
