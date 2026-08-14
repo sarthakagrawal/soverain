@@ -518,7 +518,20 @@ and a C5-driven change to the published claim = a new ADR.
 
 ### 3.3 Regeneration equalities (final-sweep assertions, always-on tier)
 
-(a) a fresh stage → drive → audit run, normalized and wrapped per §3.2,
+(a) a fresh run that **replays the §1.3 catalog through `audit-informed`** —
+**amendment 12**: at minimum every step that mutates identity state (01 `index`,
+10 `entities refresh`, 13 `judge --write`, 14 `reindex`, the §1.5 receipt drive,
+then the audit), **not** the shorthand "stage → drive → audit" this clause used
+to say. That shorthand omitted step 13, so the regenerated audit still carried
+`missing-drift` and never acquired the `stale-lock` warning, while the
+expectation's `audit-informed` — taken at the END of the full catalog — carried
+the opposite pair. The two clauses were mutually unsatisfiable: (b) below
+requires byte-equality with a full-catalog audit, and §3.2 already pins the
+artifact's `audit` object to "the `audit-informed` **step**'s envelope,
+verbatim". Measured: publication `[missing-drift(error), frozen-handle-use]` vs
+expectation `[stale-lock(warning), frozen-handle-use]`. The publication must be
+the audit the catalog actually produces — anything shorter publishes a number
+the demo never demonstrates. Normalized and wrapped per §3.2, it
 byte-equals the committed `renown/docs/identity-audit.json` (absent → §1.4.3
 freeze semantics: self-check, write, `[ADR-0011]` commit); (b) the artifact's
 `audit` object byte-equals `demo-corpus-expected.json`'s `audit-informed` step
