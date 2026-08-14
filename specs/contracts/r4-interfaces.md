@@ -180,7 +180,12 @@ so history is byte-reproducible.
 
 ### 1.3 The step catalog (pinned ids, order = execution order, one staged corpus per run)
 
-Representative invocations; exact argv are suite constants. Every step runs
+Representative invocations; exact argv are suite constants. **Amendment 9
+corrects two that would mislead:** step 01's root is **positional**
+(`index <c> --profiles code --json`; `index --root <c>` exits 2 with the usage
+block), and step 15's `calibrate` **requires `--root <c>`** to locate the
+registry — without it the dimension is unlicensed and the step exits **2** with
+`RC002`, not the pinned 1. Every step runs
 through the frozen router against the staged root + a temp `SOVERAIN_HOME`;
 `<exit>` is asserted; the stdout envelope (where listed) is normalized (§1.4)
 and recorded under the step id.
@@ -231,7 +236,19 @@ Pins:
 
 1. **Normalization rule (the ONLY transformations, applied by `normalizeEnvelope`
    — §1.5):** (a) every occurrence, in any string value, of the staged corpus
-   root (realpath and as-spawned spellings) → the literal `<corpusRoot>`; of the
+   root in **all three** of its spellings → the literal `<corpusRoot>`: the
+   realpath (macOS renders `/tmp/x` as `/private/tmp/x`), the as-spawned
+   spelling, and — **amendment 9** — the **router-cwd-relative** spelling
+   `path.relative(<router cwd>, root)`. The third is not optional bookkeeping:
+   `ast`/`compile` render `document.path` relative to the process cwd, so the
+   emitted bytes carry a `../` run whose LENGTH depends on how deep the repo is
+   checked out (verified: `../../../../tmp/…` from the repo root vs
+   `../../../tmp/…` one level up). Freezing that spelling would put a
+   checkout-depth-dependent string in `demo-corpus-expected.json` and fail the
+   §7 clean-clone gate on any machine whose clone sits at a different depth —
+   the program's recurring clean-clone inversion class. `runRouter` therefore
+   pins its cwd to the repo root so the relative spelling is deterministic.
+   Likewise every occurrence of the
    temp `SOVERAIN_HOME` → `<home>`; of any other `<tmp>` path the step created
    (dataset dir, segments file) → `<tmp>`; (b) the value of every key named
    `generatedAt` or `servedAt` → `"<timestamp>"`. **Nothing else** — no sorting
