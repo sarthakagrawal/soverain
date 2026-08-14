@@ -38,8 +38,44 @@ Conventions:
 |---|---|---|---|---|---|
 | 1 | `DECISIONS.md` R4 execution-shape entry | orchestrator (opus-5) | `fa3ebe9` | read; cross-check against this file's header | no |
 | 2 | `renown/R4-ATTRIBUTION.md` (this file) | orchestrator (opus-5) | `fa3ebe9` | — | no |
-| 3 | `conformance/fixtures/renown-e2e/**` — 24 files: stage-1 (18), stage-2 overlay (2), `adopt/collisions.md`, 2 placeholder judge fixtures, `DESIGN-NOTE.md` | tdd-role (opus-5) | _uncommitted — pending mechanical verification_ | see "mechanical verification owed" below | **yes** |
+| 3 | `conformance/fixtures/renown-e2e/**` — 25 files: stage-1 (18), stage-2 overlay (2), `adopt/collisions.md`, 2 keyed judge fixtures, `binds-contexts.json`, `DESIGN-NOTE.md` | tdd-role (opus-5) for the bytes; orchestrator (opus-5) for keying + verification | `b4687c1` | replay the "verified against a live corpus" table below | **yes** |
 | 4 | r4 contract amendment 8 (§1.1, §1.2, §1.6(f), §5.1) + DECISIONS entry | orchestrator (opus-5) | `dc93cdf` | re-read the five verdicts against `edits.ts:308/351`, `tokens.ts:392`, `judge.ts:332`, `cli.ts:550` | **yes** |
+| 5 | r4 contract amendment 9 (§1.4.1 three-spelling normalization; §1.3 argv corrections) + DECISIONS entry | orchestrator (opus-5) | `1194545` | re-run `ast` from two cwd depths and diff `document.path` | **yes** |
+| 6 | `conformance/fixtures/renown-e2e/judge/binds-contexts.json` | orchestrator (opus-5) | `b4687c1` | re-derive the key via the RI006 loop; must stay `9ccbec1b16f4b1ef` | **yes** |
+
+## Verified against a live corpus (orchestrator, pre-dispatch)
+
+Staged by hand — stage-1 `d885585`, stage-2 `94765c5`, committer
+`RENOWN E2E <e2e@soverain.invalid>`, epoch-fixed dates — and driven through the
+frozen router. Every row is measured. The gate re-derives these from a fresh
+stage; a divergence is a real regression, not a fixture quirk.
+
+| Step | Measured |
+|---|---|
+| 01 index (root **positional**) | exit 0 · scanned 17 · parsed 17 · skipped 0 · **failed 0** |
+| 12 audit-preflight | exit 1 · `receipts null` · `informedUseRate null` · pinned note · `rawUses 16` · `judged 1` · **`frozenHandleViolations 1`** · findings `[missing-drift, frozen-handle-use]` |
+| 13 judge-drift | exit 0 · `accepted true` · `written true` (fixture `3b8405372ff38dc1`) |
+| 14 reindex | exit 0 · `parsed 1` · `skipped 16` · `missing-drift` cleared |
+| 22-equivalent (catalog order) | **`stale-lock` warning present only post-judge** (amendment 8 D5) · `frozenHandleViolations 1` at both audits |
+| 20 near-atoms | exit 1 · `epsilon 0.4` · **exactly one** pair `{warehouse-intake, warehouse_intake}` @ **0.1875** · no noise pairs |
+| 15 calibrate (**`--root` required**) | exit 1 · declared 3 / resolved 2 / unresolved 1 · samples 3 · bins 0.3/0.6/0.8 · all `belowFloor` · `doctrineLint.missing 1` |
+| 21 expand | exit 0 · **exactly one** expansion @ 0.8 (`e_pilot-boat`, `0.85`) · control `0.35` excluded, appears only @ 0.3 |
+| 11 entities report | exit 0 · `bindingBasis "git"` |
+| 03/04 code host | exit 0 · `renown-ast/1` `profile "ts-js"` on the bare `.ts` · `renown-compile/1` |
+| 06 export | exit 0 · documents 17 · sequences 54 · occurrences 119 · fullPairs 48 |
+
+**Discharged from the owed list:** the binds occurrence id (`judged 1` proves it —
+a wrong id leaves `judged 0`), both judge keys (byte-matched first try), the
+near-atom distances, the calibration partition, the expand thresholds, the `.ts`
+profile resolution, and `frozenHandleViolations = 1`.
+
+**Still owed at the gate (cannot be measured pre-dispatch):** the informed-use
+**numerator** and `channels {lsp:1, mcp:3}` need the two stdio servers driven
+through `harness.ts`, which is task #1's deliverable. The **denominator 16 is
+verified**, so §1.6(b)'s `0 < rate < 1` currently rests on a verified denominator
+plus a designed strict-subset numerator. **The gate must prove the numerator
+against the live drive** — this is the single most load-bearing unverified number
+in the wave, and it is the one the published claim depends on.
 
 _(rows appended as the wave proceeds)_
 
