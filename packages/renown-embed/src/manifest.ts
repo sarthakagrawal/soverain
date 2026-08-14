@@ -299,7 +299,7 @@ export function charNgramVector(text: string, dim: number): Float64Array {
   let sumSquares = 0;
   for (let i = 0; i < dim; i += 1) sumSquares += vec[i]! * vec[i]!;
   const norm = Math.sqrt(sumSquares);
-  if (norm !== 0) for (let i = 0; i < dim; i += 1) vec[i] = vec[i]! / norm;
+  if (norm !== 0) for (let i = 0; i < dim; i += 1) vec[i] = (vec[i] as number) / norm;
   return vec;
 }
 
