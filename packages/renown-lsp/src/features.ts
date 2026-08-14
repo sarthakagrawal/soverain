@@ -20,13 +20,17 @@ import {
   occurrenceLexeme,
   parseDocument,
   profileForPath,
+  validateGraph,
   type DocumentId,
+  type GraphViolation,
   type RagId,
   type RagName,
+  type RenownDiagnostic,
+  type RenownGraph,
 } from "@soverain/renown-core";
-import type { RegistryEnvironment } from "@soverain/renown-index";
+import { checkDeclarations, type RegistryEnvironment } from "@soverain/renown-index";
 
-import { byteOffsetToPosition, positionToByteOffset, type ServerState } from "./server.js";
+import { byteOffsetToPosition, positionToByteOffset, renownDiagnosticToRange, type ServerState } from "./server.js";
 
 // ─── §1.2 shared document shape ───────────────────────────────────────────────
 
@@ -254,4 +258,183 @@ export function definitionAt(state: ServerState, doc: FeatureDocument, position:
       end: byteOffsetToPosition(cardText, Number(endByteText)),
     },
   };
+}
+
+// ─── §1.2.4 diagnostics ─────────────────────────────────────────────────────
+
+export interface Diagnostic {
+  readonly range: Range;
+  readonly severity: number;
+  readonly code: string;
+  readonly source: string;
+  readonly message: string;
+}
+
+const DIAGNOSTIC_SEVERITY_ERROR = 1;
+const DIAGNOSTIC_SEVERITY_HINT = 4;
+const GRAPH_VIOLATION_CODE = "RN102";
+const NEAR_ATOM_CODE = "near-atom";
+
+function toDiagnostic(text: string, diagnostic: RenownDiagnostic): Diagnostic {
+  return {
+    range: renownDiagnosticToRange(text, diagnostic),
+    severity: DIAGNOSTIC_SEVERITY_ERROR,
+    code: diagnostic.code,
+    source: "renown",
+    message: diagnostic.message,
+  };
+}
+
+function graphViolationDiagnostic(violation: GraphViolation): Diagnostic {
+  return {
+    range: ZERO_RANGE,
+    severity: DIAGNOSTIC_SEVERITY_ERROR,
+    code: GRAPH_VIOLATION_CODE,
+    source: "renown",
+    message: `${violation.invariant}: ${violation.message}`,
+  };
+}
+
+interface NamedOccurrence {
+  readonly name: RagName;
+  readonly startByte: number;
+  readonly endByte: number;
+}
+
+/** Every rag occurrence's `name` span — excludes any trailing modifier text. */
+function namedOccurrences(graph: RenownGraph): readonly NamedOccurrence[] {
+  const occurrences: NamedOccurrence[] = [];
+  for (const [id, record] of graph.sequences) {
+    if (!graph.ragIds.has(id as RagId)) continue;
+    const span = record.span;
+    if (span === null) continue;
+    const { name } = occurrenceLexeme(graph, id as RagId);
+    occurrences.push({ name, startByte: span.startByte, endByte: span.startByte + Buffer.byteLength(name, "utf8") });
+  }
+  return occurrences;
+}
+
+/** §1.2.6: severity-4 "near-atom" hints for every occurrence named in a reported pair. */
+function nearAtomDiagnostics(state: ServerState, doc: FeatureDocument, graph: RenownGraph): readonly Diagnostic[] {
+  const envelope = state.nearAtoms;
+  if (envelope === null) return [];
+
+  const diagnostics: Diagnostic[] = [];
+  for (const occurrence of namedOccurrences(graph)) {
+    for (const pair of envelope.pairs) {
+      const other = pair.a === occurrence.name ? pair.b : pair.b === occurrence.name ? pair.a : null;
+      if (other === null) continue;
+      diagnostics.push({
+        range: {
+          start: byteOffsetToPosition(doc.text, occurrence.startByte),
+          end: byteOffsetToPosition(doc.text, occurrence.endByte),
+        },
+        severity: DIAGNOSTIC_SEVERITY_HINT,
+        code: NEAR_ATOM_CODE,
+        source: "renown",
+        message: `'${occurrence.name}' is a near-atom of '${other}' (cosineDistance ${pair.cosineDistance})`,
+      });
+    }
+  }
+  return diagnostics;
+}
+
+/** §1.2.4: parseDocument + validateGraph + checkDeclarations, plus §1.2.6's near-atom hints; fail-closed on parse failure. */
+export function documentDiagnostics(state: ServerState, doc: FeatureDocument): readonly Diagnostic[] {
+  const profile = profileForPath(doc.path) ?? markdownProfile;
+  const parsed = parseDocument(doc.text, { documentId: doc.path as DocumentId, profile });
+  if (!parsed.ok) return parsed.diagnostics.map((diagnostic) => toDiagnostic(doc.text, diagnostic));
+
+  const graphViolations = validateGraph(parsed.graph);
+  if (graphViolations.length > 0) return graphViolations.map(graphViolationDiagnostic);
+
+  const declarationDiagnostics = checkDeclarations(parsed.graph, state.environment).map((diagnostic) =>
+    toDiagnostic(doc.text, diagnostic),
+  );
+  return [...declarationDiagnostics, ...nearAtomDiagnostics(state, doc, parsed.graph)];
+}
+
+// ─── §1.2.5 inlay hints ──────────────────────────────────────────────────────
+
+export interface InlayHint {
+  readonly position: Position;
+  readonly label: string;
+  readonly kind: number;
+  readonly paddingLeft?: boolean;
+}
+
+const INLAY_HINT_KIND_TYPE = 1;
+
+/** §1.2.5: a scalar modifier on a tag with a declared dimension hints the dimension right after `]`; fail-closed. */
+export function inlayHints(state: ServerState, doc: FeatureDocument): readonly InlayHint[] {
+  const profile = profileForPath(doc.path) ?? markdownProfile;
+  const parsed = parseDocument(doc.text, { documentId: doc.path as DocumentId, profile });
+  if (!parsed.ok) return [];
+
+  const hints: InlayHint[] = [];
+  for (const [id, record] of parsed.graph.sequences) {
+    if (!parsed.graph.ragIds.has(id as RagId)) continue;
+    const span = record.span;
+    if (span === null) continue;
+    const { name, modifier } = occurrenceLexeme(parsed.graph, id as RagId);
+    if (modifier === null || modifier.kind !== "scalar") continue;
+    const tag = state.environment.tags.get(name);
+    if (tag === undefined) continue;
+    if (!state.environment.dimensions.has(tag.dimension)) continue;
+
+    hints.push({
+      position: byteOffsetToPosition(doc.text, span.endByte),
+      label: `: ${tag.dimension}`,
+      kind: INLAY_HINT_KIND_TYPE,
+      paddingLeft: true,
+    });
+  }
+  return hints;
+}
+
+// ─── §1.2.6 near-atom quick-fix ───────────────────────────────────────────────
+
+export interface TextEdit {
+  readonly range: Range;
+  readonly newText: string;
+}
+
+export interface WorkspaceEdit {
+  readonly changes: Record<string, readonly TextEdit[]>;
+}
+
+export interface CodeAction {
+  readonly title: string;
+  readonly kind: string;
+  readonly diagnostics?: readonly Diagnostic[];
+  readonly edit?: WorkspaceEdit;
+}
+
+/** §1.2.6: one quickfix per counterpart, replacing exactly the occurrence's name token span. */
+export function codeActionsAt(
+  state: ServerState,
+  doc: FeatureDocument,
+  diagnostics: readonly Diagnostic[],
+): readonly CodeAction[] {
+  const envelope = state.nearAtoms;
+  if (envelope === null) return [];
+
+  const actions: CodeAction[] = [];
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.code !== NEAR_ATOM_CODE) continue;
+    const start = positionToCharIndex(doc.text, diagnostic.range.start);
+    const end = positionToCharIndex(doc.text, diagnostic.range.end);
+    const occurrenceName = doc.text.slice(start, end);
+
+    for (const pair of envelope.pairs) {
+      const other = pair.a === occurrenceName ? pair.b : pair.b === occurrenceName ? pair.a : null;
+      if (other === null) continue;
+      actions.push({
+        title: `Replace with '${other}' (near-atom)`,
+        kind: "quickfix",
+        edit: { changes: { [doc.uri]: [{ range: diagnostic.range, newText: other }] } },
+      });
+    }
+  }
+  return actions;
 }
