@@ -1,89 +1,93 @@
 # dev_status
 
-**As of:** 2026-08-13 · **Milestone:** R1 COMPLETE (C2 ✓) → **R2 entry** (four extension streams) · **Dogfood level:** D1
+**As of:** 2026-08-14 · **Milestone:** R2 COMPLETE (wave gate MERGE APPROVED) → **R3 entry** (write-time surface) · **Dogfood level:** D1
 
-> **IN FLIGHT (renown completion run, 2026-08-14 — `plans/renown-completion.md`):** this file is
-> two waves stale below this line (R2's 19 tasks are merged; full rewrite lands at R2 close).
-> Live dispatch state: **r2/hygiene-fixes dispatched** (embed manifest.ts bang-slash + identity lock.ts specifier, Sonnet-5, auto-merge, t45 — `specs/requests/r2/hygiene-fixes.json`; fanin-completion merged d33cc15 after a lie-race recovery). Updated at every dispatch boundary; resumption anchors =
-> this line + `specs/requests/` + `subagent_tasks.sqlite` + task branches/worktrees.
+> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
+> flight_. Updated at every dispatch boundary; resumption anchors = this line + `specs/requests/`
+> + `subagent_tasks.sqlite` + task branches/worktrees.
 
 ## Check-in ritual
 
 ```sh
-bash checkpoints/r1-demo.sh && bash checkpoints/m2-demo.sh && cat dev_status.md
+bash checkpoints/r2-demo.sh && bash checkpoints/r1-demo.sh && cat dev_status.md
 ```
 
-## R1 close (2026-08-13) — the P0 delta is real, and the gate earned its keep
+## R2 close (2026-08-14) — four extensions live behind the frozen router, and the gate paid twice
 
-- **909 tests green** (`bun test`), `tsc -b --force` clean over 9 packages, demos
-  m1–m4+r1 green from a fresh clone (r1 cold-first-pass flake tracked as a chore).
-- Shipped: registry@2 (digest byte-stable — both pre-computed hex oracles held);
-  the 17-verb router (frozen for the program; verified untouched through five
-  subsequent scanner iterations); `ast`/`adopt`/`compile`/`export` +
-  `renown-dataset/1`; `@soverain/renown-profiles-code` (ts-js + python wrapper
-  profiles over byte-frozen renown-core); fuzz EBNF oracle; G10/G12/G13/G14 suites.
-  **C2 envelope freeze in force**: the six schema strings are ADR-change-only now.
-- **The F1 campaign** (plan §7 risk 1, five C2 iterations): three enumeration-based
-  fixes refuted by constructed conforming readings → differential oracle became the
-  spec (ts.createSourceFile comment-trivia reference; prose-never-grows; the bare
-  scanner reference was falsified en route) → Opus-5 escalation (policy exception,
-  recorded) landed the tail-closure proof → CR/LS/PS alphabet completion (Sonnet).
-  Final verdict: PASS with the ratified conditioned claim verified over 2,518
-  validity-filtered cases, zero divergences. ADR-0009 institutionalizes the posture:
-  conditioned safety claims, published residues (3-direction taxonomy), and a
-  reference-differential oracle as the standing definition of "safe" — python and
-  every future profile inherit it.
-- **Five author-path amendments** (inverted-assertion class; the fifth was the
-  orchestrator's own ADR-authoring miss) — standing rule sharpened: every
-  sanctioning document ships its sibling-suite mirror sweep.
-- **Harness hardened en route**: the completion-state-lie bug (record-attempt
-  completes pre-commit; commit-msg rejection after leaves lying DB state) destroyed
-  finished work twice; one fix was recovered from a stash object. The branch-ahead
-  guard (`verifyBranchAdvanced`) now gates both dispatchers — landed via a recorded
-  executor-template exception window. Until the record-attempt defer chore lands:
-  harness-touching dispatches never use `--auto-merge`.
+- **1114 tests green** (`bun test`, 87 files, 0 fail), `tsc -b --force` clean over 13
+  packages, demos m1–m4+r1+r2 green from a fresh clone (clone ritual: `bun install` →
+  `tsc -b --force` → five delegation links: profiles-code + the four R2 packages).
+- Shipped: `renown-algebra` (set algebra with SQL oracle + infix front end),
+  `renown-identity` (entity cards, versioned identity, judge with §2.4.5 insert law,
+  audit with honesty pins), `renown-calibrate` (calibration/pool/report with
+  renown-core decimal canonicality), `renown-embed` (char-n-gram reference adapter,
+  content-addressed cache, similar/near-atoms) — all reached ONLY through the frozen
+  ADR-0007 router (the fan-in proved the seam: `runCli([verb, ...rest])`, fixed live).
+  **r2 §7 pin-8 envelope freeze in force: 17 schema strings, ADR-change-only now.**
+- **Wave gate (completion run, Fable-max):** MERGE APPROVED at d801eba, zero blockers.
+  Four laws adversarially verified (similarity-separation smuggle probes all rejected;
+  judge insert is a true splice with byte-identical-card rejection; audit honesty
+  live-probed null-vs-computed; golden non-churn = exactly the one recorded amendment).
+  RECORD items carried to R3: receipts-writer strictness (A2), the 0-of-0
+  informedUseRate ruling (A4), two bounded hardening candidates (A3/A5).
+- **The prior session died at this boundary**; the completion run recovered the fan-in's
+  demo artifacts, then the gate machinery itself surfaced three latent one-line defects
+  (embed `!`-before-`/` scanner residue breaking repo-corpus indexability; two identity
+  `.ts`-specifier dist leaks — one hidden from grep by raw NUL bytes, since respelled).
+  All dispatched, merged, and re-verified; the exact-five r1-demo pin holds again.
+- **Harness: the completion-state-lie kill race is CLOSED** (`waitForJulesExit` — the
+  success path now waits for executor exit before any kill; suite 6/6 + branch-ahead
+  5/5). It took three live guard catches — including the fix's own dispatch — and the
+  proven attempt-2 reproduce-commit recovery each time.
+- **Two-reviewer completion audit (user directive):** Reviewer B — process record
+  CLEAN (29 R2-era DB rows fully reconciled; all six amendments commit-verified; both
+  escalations transcript-mapped), transcript conduct CLEAN, no PMR owed; R3 packet
+  READY-WITH-FIXES (three pre-commit blockers, rulings in hand). Reviewer A — the wave
+  gate above.
 
 ## Renown deep-build program — state
 
-R0 ✓ (Wave B closed, D1) · **R1 ✓ (C2)** · R2 next (19 tasks, 4 streams: algebra ∥
-identity ∥ calibrate ∥ embed) · R3 (LSP/VS Code/MCP) · R4 (integration + audit).
-R2 entry artifacts staged: r2-interfaces.md + ADR-0008 + 4 scaffolds + §2.5 DAG
-(uncommitted), ~186 tests pre-authored in scratch with placement ritual, checklist
-item 3a (not-installed assertion amendment) mandatory pre-dispatch. Reviewer
-conditions: oracle property scoping (landing now, gates R2 dispatch), record-attempt
-defer chore (during R2), r1-demo cold-clone chore (before C3).
+R0 ✓ (Wave B, D1) · R1 ✓ (C2) · **R2 ✓ (envelope freeze)** · **R3 next** (7 tasks:
+lsp 4-serial ∥ mcp 2 + fan-in) · R4 (integration + audit + close, ADR-0011).
+R3 entry packet authored and reviewer-cleared pending three fixes (NUL respell at
+r3-interfaces.md:520; VS Code CJS ruling — `--format cjs` pins + `server-main.ts`
+entry; §0.6 router-resolution pin respell to root-export dirname form) + two AMENDs
+(near-atoms row ownership folded into checklist step 3; step-1 C4 wording aligned to
+the queue ruling). C4 packet queued for user review (paths in DECISIONS).
 
 ## Queues
 
-- **Stack gaps:** none. **Locked tasks:** none. **Worktrees:** none in flight.
-- Chores: record-attempt defer-completion (harness, during R2); r1-demo cold-clone
-  prerequisite builds (before C3); D1 context-injection helper + pre-commit
-  `renown check` hook (deferred enhancements); TASK_STATUS phantom rows (stale
-  in_progress from recovered/dead tasks — harness has no status-flip; cosmetic);
-  **sixth inversion queued** (stream-gate N1): the r1 dataset-and-verbs +
-  cli-r1 "not yet installed" byte-pins for calibrate/pool/report (and remaining
-  future verbs) invert when packages resolve — author-path amendment planned WITH
-  the R2 fan-in, not discovered at the gate. (The 3a amendment already made these
-  resolution-conditional — verify the conditional probes flip correctly once
-  implementations land, rather than assuming.)
+- **Stack gaps:** none. **Locked tasks:** none. **Worktrees:** none in flight
+  (branch `task/1805f5c9-*` retained as an inert adjudicated-discard record).
+- Chores: record-attempt residuals (defer-completion is FIXED; remaining: B6
+  attempts-column stores expect-count not test-count — fold into any future
+  record-attempt touch); TASK_STATUS phantom rows (cosmetic); D1 context-injection
+  helper + pre-commit `renown check` hook (deferred enhancements).
+- Human checkpoints queued (never blocking, per the one-shot ruling): **C4** judge
+  prompt + drift vocabulary + adapter pin review · **C3** VS Code manual smoke
+  (after R3) · **C5** final sign-off (after R4). Handoff doc lands at program close.
 - M12 re-examination items (2026-08-12 gate notes): spawn audit best-effort → decide
   under native enforcement; CF-env guard covers node children only.
 
 ## Metrics
 
-- Packages **9**/13 manifests (8 built + profiles-code) · Products 0/5 · Apps 0/4 ·
-  Tests **909** (0 fail) · Program dispatches: 19 (13 R1 epoch + spawn fix + export
-  remediation + 3 F1 iterations + harness guard; plus 2 destroyed-by-harness-bug,
-  recovered/relanded) · Author-path amendments: 5 · Locks: 0 · ADRs: 0003–0009 ·
+- Packages **13** manifests, all built + referenced (`tsc -b` ×13) · Products 0/5
+  (renown-vscode scaffold pending R3 entry) · Tests **1114** (0 fail) · Program
+  dispatches: 53 DB rows (R1-era 19 · R2-era 29 = 19 planned + 10
+  re-dispatch/recovery · completion-run 5) · Author-path amendments: 6 · Locks: 0 ·
+  Opus-5 escalations: 2 (both recorded) · ADRs: 0003–0009 (+0010 staged) ·
   find-tradeoffs: 28
-- Model policy observations: Sonnet-5 executors 11/13 first-attempt on well-specified
-  tasks; the one Opus-5 escalation (lexer-state fix against the oracle) landed
-  first-attempt; Fable-max design/review caught every hole enumeration missed.
+- Model policy observations: Sonnet-5 executors remain strong on well-specified
+  single-purpose tasks (all five completion-run dispatches landed attempt-1 or via
+  the lie-race recovery — zero capability failures); Fable-max review again caught
+  what enumeration missed (three latent defects, two contract-blocking packet bugs).
 
-## Next: R2 (algebra ∥ identity ∥ calibrate ∥ embed)
+## Next: R3 (write-time surface — the identity claim's condition)
 
-Per architecture.md §2.5: commit entry artifacts + `bun install` → author-path 3a
-amendment → tdd placement resume (suites red on main, byte-mirrored request,
-count-verified) → dispatch 19 tasks `--auto-merge --model claude-sonnet-5
---max-concurrent 3 --timeout-min 60` → per-stream Fable gates → r2-demo = C4
-(judge prompt + drift vocabulary + adapter pin artifacts for user review).
+Per architecture.md §2.6: architect micro-pass applies the three reviewer fixes + two
+amends to the uncommitted packet → registry entries commit BEFORE scaffolds → one
+`[ADR-0010]` contract commit (+ the sanctioned r2 §0.3 near-atoms row) → scaffolds +
+`bun install` → six delegation links + dry-run → tdd authors §5.1 fixtures + 7 red
+suites (~84 tests; A2 receipts-writer strictness pinned) → dispatch
+`--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 45` → R3 gate
+(six checks) → queue C3 → close.

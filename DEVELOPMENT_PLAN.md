@@ -175,6 +175,17 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-14: R2 closed (Fable wave gate: MERGE APPROVED, zero blockers). All 19 tasks
+  merged + completion-run remediations (fan-in demo artifacts recovered from the prior
+  session's death; three one-line hygiene fixes the gate machinery itself surfaced —
+  embed bang-slash indexability, two identity `.ts`-specifier dist leaks — plus raw-NUL
+  respells that had been hiding a file from grep). The r2 §7 pin-8 envelope set (17
+  schemas) is frozen; C4 packet queued for user review per the one-shot deviation
+  ruling. Four per-stream Fable gates + the wave gate; two Opus-5 escalations total
+  (recorded). The completion-state-lie kill race is closed harness-side
+  (waitForJulesExit, suite 6/6) after three live guard catches. 1114/1114 tests,
+  tsc clean ×13, m1–m4+r1+r2 demos green from a fresh clone (five-link ritual
+  documented). R3 entry begins under plans/renown-completion.md.
 - 2026-08-13: R1 closed (C2 ✓, envelope freeze in force). Five-iteration adversarial
   gate campaign on the ts-js scanner ended PASS: differential oracle
   (ts.createSourceFile reference) is the permanent conformance mechanism (ADR-0009 —
