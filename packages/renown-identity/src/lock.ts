@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type } from "arktype";
 import type { RegistryEnvironment } from "@soverain/renown-index";
-import type { CardOutcome } from "./cards.ts";
+import type { CardOutcome } from "./cards.js";
 
 // ─── §2.1 the frozen shape ────────────────────────────────────────────────────
 
