@@ -4,7 +4,7 @@
 
 > **IN FLIGHT (renown completion run, 2026-08-14 — `plans/renown-completion.md`):** this file is
 > two waves stale below this line (R2's 19 tasks are merged; full rewrite lands at R2 close).
-> Live dispatch state: _none in flight_. Updated at every dispatch boundary; resumption anchors =
+> Live dispatch state: **r2/fanin-completion dispatched** (r2-demo.sh + node-smoke-r2.mjs, Sonnet-5, auto-merge, t45 — `specs/requests/r2/fanin-completion.json`). Updated at every dispatch boundary; resumption anchors =
 > this line + `specs/requests/` + `subagent_tasks.sqlite` + task branches/worktrees.
 
 ## Check-in ritual
