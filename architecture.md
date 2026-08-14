@@ -483,6 +483,126 @@ precedent).
    set, queue the **C3 handoff** (human drives the extension — the gate does not
    substitute), then close the wave (DEVELOPMENT_PLAN/dev_status/DECISIONS updates).
 
+### 2.7 R4 task DAG (integration + program close; contract: r4-interfaces.md, ADR-0011)
+
+Wave R4 executes as **three sequential `dispatch-task.ts` runs** — deliberately
+not one orchestrate epoch (the chain is strict #1→#2→#3 and the
+dependency-dispatch hole is still open; completion-plan Phase-8 ruling) — over
+**zero new packages**: R4 writes no line under `packages/**` or `products/**`
+and adds no npm dependency. Homes: `conformance/renown-e2e/` (all executable
+work), `conformance/fixtures/renown-e2e/` (corpus + frozen expectation),
+`renown/docs/` (published docs + the audit publication),
+`checkpoints/renown-demo.sh`. The wave's product is the program's close: the
+e2e demo corpus exercising all four R2 extensions AND the R3 write-time surface
+(receipts → the first *published* informed-use rate), the machine-verified
+docs, the program-wide seeded sweep, and the §1.3-honest identity-audit
+publication. Standing rules honored: 2-subtask tasks, one commit per subtask,
+suites pre-committed red on main by tdd-developer and mirrored byte-exact in
+`test_content`, `subagent_context` = contract §refs + normative §refs only,
+plus the r4 §0.5 **seven-link** delegation ritual in EVERY task's instructions
+block (adds `renown-profiles-code` to r3 §0.7's six — the demo and sweep drive
+`--profiles code` and code-host verbs through the router).
+
+| # | task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|---|
+| 1 | `conformance/renown-e2e/demo-corpus.test.ts` | — (sequenced by dispatch order) | r4 §1, §5.2.1 | creates `conformance/renown-e2e/harness.ts`; freezes `conformance/fixtures/renown-e2e/demo-corpus-expected.json` `[ADR-0011]` | 2st, ~13t |
+| 2 | `conformance/renown-e2e/doc-claims.ts` | #1 (merge-gated, not epoch-scheduled) | r4 §2, §5.2.2 | writes `renown/docs/guide.md`, `renown/docs/misconceptions.md`, `conformance/renown-e2e/doc-claims.test.ts` | 2st, ~13t |
+| 3 | `conformance/renown-e2e/final-sweep.test.ts` | #2 (merge-gated) | r4 §3, §4, §5.2.3, §6 | owns `checkpoints/renown-demo.sh`, `conformance/node-smoke-r4.mjs`; freezes `renown/docs/identity-audit.json` `[ADR-0011]` | 2st, ~9t |
+
+~35 tests total (tdd-developer finalizes; `number_of_tests` = mechanically
+verified suite totals — standing rule). Ownership notes: `harness.ts` (staging
++ normalization + receipt driver) has exactly one writer (#1); #2 and #3 import
+it, never edit it. `renown/docs/` holds documents and the frozen publication
+only — the doc-claims checker lives in `conformance/renown-e2e/` (executables
+belong to conformance). Both frozen artifacts follow the computed-then-frozen
+first-green-run pattern with the r4 §1.6/§3.3 self-checks mandatory before any
+freeze. No `fixtures-r4.ts`; suite-local fixture URLs (§4 addendum 6).
+
+**Deviations from the advisory DAG (binding; rationale in ADR-0011 + r4 §0.6):**
+(1) the demo is **`checkpoints/renown-demo.sh`**, not the advisory's
+"r4-demo.sh" — the approved plan's own line 91 and the completion-plan Phase-7
+ruling supersede line 130; the close-out demo carries the program's name.
+(2) R4's guarded tag is **`[ADR-0011]`**, not the advisory map's "ADR-0010" —
+0009 was consumed by the conditioned H11 claim, shifting R3→0010, R4→0011
+(ADR-0010 numbering note). (3) Task files carry their real homes and `.test.ts`
+names (R1–R3 precedent): advisory `demo-corpus.ts` →
+`conformance/renown-e2e/demo-corpus.test.ts`; advisory "renown/docs/…
+doc-claims.ts" → checker in `conformance/renown-e2e/doc-claims.ts` with the
+docs in `renown/docs/`; advisory `final-sweep.ts` → `final-sweep.test.ts`.
+(4) Three sequential single-task dispatches replace the epoch (Phase-8 ruling).
+(5) The delegation ritual is seven links (r4 §0.5). (6) The audit publication
+`renown/docs/identity-audit.json` is written by #3 (final sweep — the task that
+generates the receipts it publishes), not by the docs task; #2's guide cites
+the artifact by path and rule and inlines no numbers.
+
+**R4 pre-dispatch checklist (orchestrator actions, in order):**
+
+1. Verify the R3 gate closed: three references (`renown-lsp`, `renown-mcp`,
+   `products/renown-vscode`) in the root tsconfig, `bunx tsc -b --force` green,
+   full suite green, the r3 §6 envelope/method set frozen,
+   `checkpoints/r3-demo.sh` green from a clean clone, C3 handoff queued.
+2. **Fold this §2.7 into architecture.md** (from `specs/contracts/
+   r4-dag-draft.md`, which is deleted in the same commit), flip
+   `adr/0011-renown-program-close.md` Status → `accepted (2026-MM-DD)`, and
+   commit ADR-0011 + `specs/contracts/r4-interfaces.md` + this §2.7 as one
+   commit, `[ADR-0011]`.
+3. **No scaffolds, no `bun install`, no dependency-registry merge** — R4 adds
+   no packages and no deps (record the zero explicitly). The task-created
+   directories (`conformance/renown-e2e/`, `renown/docs/`) need no
+   pre-commit.
+4. Recreate/verify the **seven** delegation links (r4 §0.5 ritual verbatim) and
+   confirm the R1 resolution-conditional suites still pass (all seven packages
+   now resolve — every probe takes the delegation branch; DECISIONS 2026-08-13
+   step-3a precedent).
+5. tdd-developer authors the r4 §5.1 fixture inputs (`[ADR-0011]` — the
+   stage-1/stage-2 corpus, cards, docs, the annotated code host, the adapter
+   manifest, `adopt/collisions.md`, the recorded judge fixtures keyed against
+   the final corpus bytes), pre-commits all three suites red on main with
+   `test_content` mirroring the bytes and `number_of_tests` mechanically
+   verified, and writes the three TaskRequest JSONs to
+   `specs/requests/r4/task-{1,2,3}.json` — committed BEFORE any dispatch
+   (DECISIONS 2026-08-14 standing practice).
+6. **Three sequential dispatches** — for N in 1, 2, 3:
+   `bun subagent/orchestrator-commands/dispatch-task.ts --input
+   specs/requests/r4/task-N.json --auto-merge --model claude-sonnet-5
+   --timeout-min 60`, launching N+1 only after task N is **merged**
+   (branch-ahead verified), full `conformance/` is green, and N's frozen
+   artifact (if any) is committed `[ADR-0011]`. Standing crash-after-gate SOP
+   applies unchanged (§2.6 step 7: verify gated commits + branch-ahead, manual
+   `Merge …` with the ADR tag when guarded surfaces are staged, extraction and
+   destruction never share a chain, artifacts verified non-empty before any
+   worktree removal).
+7. **At the R4 gate** (all three merged): full-tree `bun test`; `bunx tsc -b
+   --force`; the clean-clone demo batch — `checkpoints/m{1,2,3,4}-demo.sh`,
+   `r1-demo.sh`, `r2-demo.sh`, `r3-demo.sh`, **`renown-demo.sh`** — ALL green
+   from one fresh clone (bun install → tsc -b --force → seven links → demos);
+   Fable merge-gate review with the pinned checklist: **audit-number honesty**
+   vs implementation-plan §1.3 (fresh regeneration ≡ committed
+   `identity-audit.json` ≡ the expectation's `audit-informed` step; every null
+   carries a reason; no published metric beyond the frozen audit envelope +
+   strict receipt counts; strict-writer counts equal the reader's — the A2
+   cross-check), **doc-claims coverage** (extracted ids = registry = appendix
+   table; the §2.3 floor complete; every claim green), **freeze integrity**
+   (both frozen artifacts committed `[ADR-0011]` and byte-stable under re-run),
+   **program-wide golden non-churn** (clean `git status` over
+   `conformance/fixtures/**` and all frozen artifacts after the full batch — a
+   gate ritual, never a suite assertion), **demo content law** (the §1.3 step
+   catalog complete incl. the code-profile steps; the pinned
+   `RENOWN CHECK-IN: PASS` final line), and **claims-appendix ≡ inline
+   markers**.
+8. **Close the program**: freeze the r4 §6 set (the program's last freeze —
+   every renown envelope corpus-wide is now closed; later changes = new ADR);
+   deliver `renown/HANDOFF.md` via the human-handoff role (C3 vsix drive, C4
+   judge-prompt/vocabulary/adapter-pin review, C5 demo + audit-numbers
+   sign-off — all queued, none blocking; a C5-driven claim change = new ADR);
+   then the close bookkeeping — DEVELOPMENT_PLAN renown-program tick +
+   changelog, dev_status final rewrite, DECISIONS close entries (wave close,
+   publication record, handoff record), memory update (retire the stale
+   "Opus executes" note), and a PMR via pmr-analyst if any user correction
+   occurred during the program, else a recorded skip-with-reason.
+
+---8<--- verbatim §2.7 text ends ---8<---
+
 ## 3. M1 boundary contracts — `src/index.ts` surfaces (summary; signatures in specs/contracts/m1-interfaces.md)
 
 ### 3.1 `@soverain/renown-core` (m1-interfaces §1)
