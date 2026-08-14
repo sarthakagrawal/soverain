@@ -71,6 +71,7 @@ collides). Layout:
 | `.renown/cache/embeddings/<adapter-name>.db` | embed (§4.2) | embed | ephemeral, regenerable, gitignore-worthy |
 | `.renown/adapters/<name>.json` | user/scaffold (convention; r1 §1.1 example path) | embed (§4.1) | durable, commit-worthy |
 | `.renown/dataset/` | conventional default `--dataset` target (§3.1; user runs `renown export --out .renown/dataset`) | calibrate | ephemeral, regenerable |
+| `.renown/near-atoms.json` | user/CI (`renown similar --near-atoms --json > .renown/near-atoms.json`) | R3 LSP (near-atom hints + quick-fix, r3 §1.2.6 — row added under ADR-0010) | ephemeral, regenerable |
 
 Pins:
 

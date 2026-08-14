@@ -375,6 +375,114 @@ their real `.test.ts` names (R1's landed that way).
    reference-adapter pin) for user review, then close the wave
    (DEVELOPMENT_PLAN/dev_status/DECISIONS updates).
 
+### 2.6 R3 task DAG (write-time surface; contract: r3-interfaces.md, ADR-0010)
+
+Wave R3 dispatches as one orchestrate epoch of **7 tasks** in two file-disjoint
+streams plus a fan-in over two NEW packages and the program's first product — **L**
+lsp (`renown-lsp` + `products/renown-vscode`, 4 tasks — the critical stream: the
+identity claim's condition) and **M** mcp (`renown-mcp`, 2 tasks). Every task writes
+only under its own home; **no R3 task touches any existing source file** (the router
+stays ADR-0007-frozen — `lsp`/`mcp` arrive via the pinned launcher seams), the root
+manifests (the workspace glob already covers `products/*`), any `fixtures-*.ts`, or
+any frozen golden. R3 is the first and only writer of `renown-receipt/1`
+(`.renown/receipts/{lsp,mcp}.jsonl`); at the fan-in, `renown entities audit` reports
+a **non-null informedUseRate** for the first time in the program. Standing rules
+honored: 1–2-subtask tasks, one commit per subtask, suites pre-committed red on main
+by tdd-developer and mirrored byte-exact in `test_content`, `subagent_context` =
+contract §refs + normative §refs only, plus the r3 §0.7 delegation-link ritual in
+EVERY task's instructions block.
+
+| # | task.file | depends_on_tasks | contract § | shared-file writes | size |
+|---|---|---|---|---|---|
+| 1 | `packages/renown-lsp/src/server.ts` | — (L manifest owner; expected: none) | r3 §1.1, §0.6 | — | 1st, ~10t |
+| 2 | `packages/renown-lsp/src/features.ts` | #1 | r3 §1.2 | — | 2st, ~13t |
+| 3 | `packages/renown-lsp/src/receipts.ts` | #2 | r3 §1.3–1.5, §5.2.1 | `renown-lsp/src/index.ts` `[ADR-0010]` | 1st, ~11t |
+| 4 | `products/renown-vscode/src/extension.ts` | #3 | r3 §2 | owns `products/renown-vscode/**` (may add `.vscodeignore`, `.vscode/launch.json`) | 2st, ~12t |
+| 5 | `packages/renown-mcp/src/server.ts` | — (M manifest owner; expected: none) | r3 §3.1–3.2 | — | 1st, ~12t |
+| 6 | `packages/renown-mcp/src/identity-tools.ts` | #5 | r3 §3.3, §0.6 | `renown-mcp/src/index.ts` `[ADR-0010]` | 1st, ~13t |
+| 7 | `conformance/renown-mcp/transcripts.test.ts` | #6, **#4** (fan-in) | r3 §5.2.2, §5.3 | owns `checkpoints/r3-demo.sh`, `conformance/node-smoke-r3.mjs`, `conformance/renown-mcp/demo-driver.ts` | 2st, ~13t |
+
+~84 tests estimated (tdd-developer finalizes; `number_of_tests` = mechanically
+verified suite totals — standing rule). Ownership notes: each package's
+`src/index.ts` has exactly one writer — its stream's last package task (#3, #6),
+`[ADR-0010]`; #7 is the wave's only multi-file task; #4's suites never launch a real
+editor (mocked-vscode seam, r3 §2.3) and its packaging smoke asserts the pinned vsix
+listing (r3 §2.5); the r3 §0.2 stdout + EOF-exit laws are merge-gate checklist items
+for #1–#6.
+
+**Deviations from the advisory DAG (binding; rationale in r3 §0/§7):** (1) the R3
+ADR is **ADR-0010**, not the advisory's "ADR-0009" — 0009 was consumed 2026-08-13 by
+the conditioned H11 safety claim; R4's close ADR shifts to 0011. (2) The extension
+task is **serialized after receipts** (#4 ← #3), not parallel as drawn: the vsix
+bundles the finished server (self-contained artifact, r3 §2.4–2.5). (3) Dependency
+pins are **^10.1.0** for vscode-languageserver/-client (registry-verified current
+stable major, ESM builds; the advisory's ^9 is CJS-only and superseded), floors
+`engines.vscode`/`@types/vscode` at `^1.91.0`/`~1.91.0`; `@vscode/vsce` `^3.9.0`
+joins as an adjudicated fifth dep (devDep — r3 §2.5). (4) `entities audit`/`judge`
+data rides the **router subprocess seam** (r3 §0.6): renown-identity exports `runCli`
+only, and stdio servers cannot share their stdout with a CLI — the R2
+envelope-decoupling doctrine extended to a process boundary rather than widening
+R2's frozen surface. (5) The MCP `entities` tool excludes `scaffold` and the server
+writes nothing to the corpus but receipts (v1 fence). (6) The near-atom quick-fix is
+implemented **server-side** (LSP codeAction consuming `.renown/near-atoms.json` — a
+new r2 §0.3 layout row under ADR-0010), so every LSP client gets it; the extension
+stays thin. (7) The conformance task carries its real `.test.ts` name (R1
+precedent).
+
+**R3 pre-dispatch checklist (orchestrator actions, in order):**
+
+1. Verify the R2 gate closed: four package references in the root tsconfig,
+   `bunx tsc -b --force` green, full suite green, the r2 §7.8 envelope set frozen
+   (receipts shape now law), `checkpoints/r2-demo.sh` green from a clean checkout,
+   C4 packet delivered, or queued with the recorded one-shot deviation
+   (DECISIONS 2026-08-14).
+2. **Merge `specs/contracts/r3-dependency-entries.json` into
+   `dependency-registry.json` and commit — BEFORE the scaffolds** (check-deps gate;
+   the entries are the binding governance even where the hook's root-only trigger
+   does not fire).
+3. Commit `adr/0010-renown-write-time-surface.md`,
+   `specs/contracts/r3-interfaces.md`, and this §2.6 (one commit, `[ADR-0010]`);
+   the same commit ALSO adds the one `.renown/near-atoms.json` row to
+   r2-interfaces.md §0.3's layout table, citing ADR-0010 inline (the sanctioned
+   r2 amendment — r3 §1.2.6/§6 — lands with the commit that sanctions it).
+4. Commit the three pre-written scaffolds
+   (`packages/renown-{lsp,mcp}/{package.json,tsconfig.json}`,
+   `products/renown-vscode/{package.json,tsconfig.json,README.md,src/server-main.ts}`)
+   and run
+   `bun install` so the lockfile registers the members and the vscode-* deps
+   resolve. Do **not** touch the root `package.json` or `tsconfig.json` (the three
+   references + build-health extension land only at the R3 gate).
+5. Recreate the six delegation links (r3 §0.7 ritual) in the repo root, and verify
+   the R1 resolution-conditional suites still pass with scaffolds present and
+   implementations absent (the not-installed branch must still hold for `lsp`/`mcp`
+   until #3/#6 merge; DECISIONS 2026-08-13 precedent — dry-run the delegation branch
+   with a throwaway `src/index.ts` before dispatch, then remove it).
+6. tdd-developer authors the r3 §5.1 fixture inputs (`[ADR-0010]` — corpus, cards,
+   `.renown/near-atoms.json`, MCP transcripts with `clientInfo.name` pinned
+   `"conformance"`, session seeds) and pre-commits every task's suite red on main
+   with `test_content` mirroring the bytes and `number_of_tests` mechanically
+   verified.
+7. Dispatch the 7-task OrchestrateRequest:
+   `--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 45`.
+   Full `conformance/` after every merge-back. **Standing operating procedure for
+   crash-after-gate** (the R2 lessons, now ritual): a task whose executor dies after
+   gated commits is recovered by verifying the branch's gated commits and
+   branch-ahead state, merging manually (`Merge …` prefix, `[ADR-0010]` when a
+   guarded surface is staged), and only then cleaning up; extraction and worktree
+   destruction never share a command chain, and artifacts are verified non-empty
+   before any worktree removal; dependents of a failed/unmerged dependency are held
+   (the dependency-dispatch hole) — watch locks/deaths and intervene before
+   dependents burn attempts.
+8. **At the R3 gate** (all merges + `checkpoints/r3-demo.sh` green from a clean
+   checkout): add the three references (`renown-lsp`, `renown-mcp`,
+   `products/renown-vscode`) to the root `tsconfig.json`, extend build-health's
+   package list, run `bunx tsc -b --force`, Fable merge-gate review (explicit
+   checklist: the stdout law over recorded sessions, the EOF-exit law, receipt
+   pre-write validation + append-onlyness, serve-set correctness vs the §3.3.4
+   oracle, the vsix listing, no MCP corpus writes beyond receipts), freeze the r3 §6
+   set, queue the **C3 handoff** (human drives the extension — the gate does not
+   substitute), then close the wave (DEVELOPMENT_PLAN/dev_status/DECISIONS updates).
+
 ## 3. M1 boundary contracts — `src/index.ts` surfaces (summary; signatures in specs/contracts/m1-interfaces.md)
 
 ### 3.1 `@soverain/renown-core` (m1-interfaces §1)
