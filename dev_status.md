@@ -3,8 +3,9 @@
 **As of:** 2026-08-14 · **Milestone:** R3 COMPLETE (wave gate MERGE APPROVED; informedUseRate 0.25) → **R4 entry** (integration + close) · **Dogfood level:** D1
 
 > **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
-> flight_ → **R4 task #1 dispatching** (`specs/requests/r4/task-1.json`, Sonnet-5, --auto-merge,
-> 60min). R4 author path COMPLETE at 6b1d303 (checklist step 5: 25 fixture files + 3 red suites
+> flight_ → **R4 task #1 COMPLETE** (harness + frozen expectation merged at 29828e4; suite 14/14
+> after amendment 11; informedUseRate **0.1875** measured) → **task #2 dispatching**
+> (`specs/requests/r4/task-2.json`, Sonnet-5, --auto-merge, 60min). R4 author path COMPLETE at 6b1d303 (checklist step 5: 25 fixture files + 3 red suites
 > 14/13/9 = 36 tests + 3 requests; amendments 8/9/10 landed — nine verified contract defects
 > corrected pre-dispatch). Tree is intentionally RED here: 31 of the 36 new tests fail by design
 > (5 final-sweep child re-runs pass pre-dispatch). Under the recorded Opus-tdd deviation
