@@ -429,7 +429,17 @@ describe("§1.3 steps 01–06 — the read surface over one corpus, every extens
     // Step 06 — the pre-judge dataset every later report consumes.
     const exported = checked<{ schema: string; outDir: string; counts: Record<string, number>; failedDocuments: readonly unknown[] }>(p, "export");
     expect(exported.schema).toBe("renown-export/1");
-    expect(exported.counts).toEqual({ documents: 17, sequences: 54, occurrences: 119, fullPairs: 48 });
+    // PRE-JUDGE BY CATALOG ORDER — §1.3's own step-06 note ("Step 15's dataset
+    // is the step-06 export (pre-judge …); recorded so nobody 'fixes' the
+    // ordering"). `export` runs at step 06; step 13's `judge --write` grafts a
+    // drift subtree onto e_quay-crane's card, and those new card-internal atoms
+    // are additional occurrences. A run that exports AFTER the judge therefore
+    // reports a HIGHER `occurrences` — that number belongs to a different
+    // corpus state, not to this step. Do not raise 113 on the strength of a
+    // post-judge measurement; the ordering is the demonstration, not an
+    // accident. (`documents`, `sequences`, and `fullPairs` are unchanged by the
+    // judge — it edits one existing card, adding no document and no sequence.)
+    expect(exported.counts).toEqual({ documents: 17, sequences: 54, occurrences: 113, fullPairs: 48 });
     expect(exported.failedDocuments).toEqual([]);
     expect(existsSync(join(p.scratch, "dataset", "manifest.json"))).toBe(true);
   }, 300_000);
@@ -482,7 +492,44 @@ describe("§1.3 steps 09–11 — the identity state, the lock, and the git bind
     const frozen = list.handles.filter((h) => h.frozen);
     expect(frozen.map((h) => h.handle)).toEqual(["e_dockyard-trust"]);
     expect(frozen[0]!.active).toBeNull(); // a frozen handle has no active version
-    expect(list.handles.filter((h) => !h.frozen).every((h) => h.active !== null)).toBe(true);
+
+    // The exact (frozen, active) partition at step 09 — PRE-JUDGE. A blanket
+    // "every non-frozen handle has an active version" is FALSE over this corpus
+    // by design: `active: null` arises for two different reasons here.
+    //   · e_dockyard-trust — frozen, so `active` is null by construction (the
+    //     assertion above); its versions are still enumerated.
+    //   · e_quay-crane — NOT frozen, but its stage-2 narrow edit carries no
+    //     `drift(…)` yet, so the card does not resolve and no version can be
+    //     active. That is exactly why step 12 fires `missing-drift` and why
+    //     step 13 exists. The judge supplies the missing classification, after
+    //     which this handle DOES gain an active version — so this table must
+    //     never be re-measured on a post-judge corpus.
+    // The remaining eight resolve to a real active version.
+    expect(
+      [...list.handles]
+        .sort((x, y) => (x.handle < y.handle ? -1 : x.handle > y.handle ? 1 : 0))
+        .map((h) => ({ handle: h.handle, frozen: h.frozen, active: h.active })),
+    ).toEqual([
+      { handle: "e_dockyard-trust", frozen: true, active: null },
+      { handle: "e_harbor-office", frozen: false, active: "def-v2" },
+      { handle: "e_pilot-boat", frozen: false, active: "def-v1" },
+      { handle: "e_quay-crane", frozen: false, active: null },
+      { handle: "e_ropewalk-yard", frozen: false, active: "def-v1" },
+      { handle: "e_slipway-works", frozen: false, active: "def-v1" },
+      { handle: "e_tug-fleet", frozen: false, active: "def-v1" },
+      { handle: "prop_berth-lease-renews", frozen: false, active: "def-v1" },
+      { handle: "prop_dredging-completes", frozen: false, active: "def-v1" },
+      { handle: "prop_hull-refit-ships", frozen: false, active: "def-v1" },
+    ]);
+
+    // …and the law the table instantiates, so a corpus edit that moves the
+    // unjudged narrow edit to a different handle fails here loudly instead of
+    // drifting: the ONLY non-frozen handle without an active version is the one
+    // step 12 names in its `missing-drift` finding. Non-vacuous — the table
+    // above pins that set to exactly one member.
+    const preflight = envelopeOf<AuditEnvelope>(p, "audit-preflight");
+    expect(list.handles.filter((h) => !h.frozen && h.active === null).map((h) => h.handle).sort())
+      .toEqual(preflight.findings.filter((f) => f.kind === "missing-drift").map((f) => f.handle).sort());
 
     const refresh = checked<{ schema: string; handles: number }>(p, "entities-refresh");
     expect(refresh.schema).toBe("renown-entities-refresh/1");
