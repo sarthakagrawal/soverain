@@ -154,9 +154,9 @@ chooses the exact prose/handles/values; every requirement conformance-visible):
 | Requirement | Pin |
 |---|---|
 | registry | one corpus-root `renown-registry.json`, `renown/registry@2`: the r2 §2.8 drift vocabulary (byte-per-§2.8, as `entities scaffold` would merge it); a `confidence` dimension (scale `probability`, encoding `unit`) and an `outcome` dimension forming the r2 §3.1 join (mirror the renown-calibrate synthetic declarations); one `salience`-style dimension for the review-queue step; one poolable dimension with `pool: "sum"` + a matching `poolPolicies` entry (reduction `sum`, named independence); one `adapters` entry naming `.renown/adapters/char-ngram.json` (manifest byte-per-r2 §4.1); ≥ 4 `entities` + ≥ 3 `propositions` |
-| entity cards | one handle with a **clarify chain** (def-v1→def-v2, one class); one handle with a **narrow edit** whose drift judgment arrives via the `judge-drift` recorded judge run (its superseded version is `superseded_by`-marked with `edit(narrow)` and NO drift subtree in the fixture — the missing-drift lint fires at `audit-preflight` and clears after `judge-drift`); one handle **split** (frozen; `split-into` naming two declared successor handles with cards); one `same-as[p]` edge between two handles with `p` chosen so the §1.3 expand step's threshold includes it and a second, lower-`p` control edge is excluded |
+| entity cards | one handle with a **clarify chain** (def-v1→def-v2, one class); one handle with a **narrow edit** whose drift judgment arrives via the `judge-drift` recorded judge run (its superseded version is `superseded_by`-marked with `edit(narrow)` and NO drift subtree in the fixture — the missing-drift lint fires at `audit-preflight` and clears after `judge-drift`); one handle **split** (frozen; `split-into` naming two declared successor handles with cards) — **the split card is frozen in stage-1, never in stage-2** (amendment 8, D1: exemption (a) is ancestor-or-**equal** and staging commits each overlay as ONE commit, so a split landing in the same commit as the quarantined use exempts it and drives `frozenHandleViolations` silently to 0); one `same-as[p]` edge between two handles with `p` chosen so the §1.3 expand step's threshold includes it and a second, lower-`p` control edge is excluded |
 | propositions | ≥ 3 declared, with same-sequence confidence occurrences (r2 §3.1.1): two resolved-binary (outcomes 0 and 1 represented), one unresolved; enough samples that `calibrate` produces ≥ 2 non-empty bins with at least one `belowFloor` under the default `--min-bin-n` |
-| docs | markdown docs carrying: ≥ 8 level-0 occurrences of declared handles (the audit denominator); one **post-freeze unpinned** use of the split handle in stage-2 (the quarantine vector — exactly one `frozen-handle-use` error) and one **pinned** `(def-vN)` use (survives); ≥ 1 raw use with a `binds` judgment on its card clearing one backlog entry; a `judge(...)` meta-tag doctrine on confidence occurrences (the `--group-by` vector); one occurrence each of a planted near-pair (separator-variant names, char-ngram distance ≤ 0.4) plus control atoms |
+| docs | markdown docs carrying: ≥ 8 level-0 occurrences of declared handles (the audit denominator); one **post-freeze unpinned** use of the split handle in stage-2 (the quarantine vector — exactly one `frozen-handle-use` error) and one **pinned** `(def-vN)` use on a **non-frozen** handle (survives) — **amendment 8, D2:** a pin exempts nothing while git is present (`exemptNoGit` is gated on `git === null`), so a pinned post-freeze use of the *frozen* handle would be a SECOND violation, not a survivor; ≥ 1 raw use with a `binds` judgment on its card clearing one backlog entry; a `judge(...)` meta-tag doctrine on confidence occurrences (the `--group-by` vector); one occurrence each of a planted near-pair (separator-variant names, char-ngram distance ≤ 0.4) plus control atoms |
 | code host | one annotated `.ts.rn` (or `.ts`) source under `src/` with ≥ 1 sequence + tag in comments — the R1 surface appears in the flow (steps 01/03/04); it must index clean under `--profiles code` |
 | adopt vector | `conformance/fixtures/renown-e2e/adopt/collisions.md` — OUTSIDE the corpus overlays (a literal `{<` would fail the corpus parse): ≥ 1 `open-digraph` collision in prose; step 05 runs on a temp copy |
 | judge fixtures | `conformance/fixtures/renown-e2e/judge/*.json` — recorded-provider fixtures (r2 §2.4.1 keying) for the `judge-drift` step's `edit-drift` run and the card's `binds` judgment; **keyed against the final corpus bytes** — any later corpus edit re-keys them (regeneration = new ADR, the r2 §6.1 rule) |
@@ -169,8 +169,9 @@ chooses the exact prose/handles/values; every requirement conformance-visible):
 `stageCorpus` (§1.5) creates a temp root, copies stage-1, `git init` + commits
 (`stage-1`), overlay-copies stage-2 (adds + overwrites), commits (`stage-2`).
 Stage-1 holds the pre-edit cards and the pre-freeze docs (including the use of
-the split handle that history exonerates); stage-2 holds the edited cards
-(narrow, split) and the later docs (including the one quarantined use). This
+the split handle that history exonerates) **and the frozen split card itself**;
+stage-2 holds the edited cards (**narrow only** — amendment 8, D1) and the later
+docs (including the one quarantined use). This
 gives real `basis: "history"` bindings, a genuine pre-freeze/post-freeze
 distinction (r2 §2.2's freeze rule), and a worktree-basis vector if a doc is
 left uncommitted (none is, in v1 — recorded fence). Committer identity/date are
@@ -302,8 +303,14 @@ count; (e) the `expand` envelope itemizes exactly one expansion; (f) the pinned
 delta between the two audits is exactly: the `receipts` block (null → counts),
 `informedUseRate` (null → the rate), `rawUses` (reduced by the informed
 occurrences), and the `missing-drift` finding (present at preflight, cleared by
-the judged edit of steps 13–14) — `frozenHandleViolations` and every other
-finding identical.
+the judged edit of steps 13–14), plus the three keys **amendment 8 (D5)** adds to
+the permitted delta: a `stale-lock` **warning** for the judged handle, present only
+at `audit-informed` (the lock is written by step 10's `refresh` alone; step 13's
+`judge --write` changes the card bytes and no second refresh follows, so
+`cardSha256` mismatches after the judgment and not before — a true report of the
+corpus's real state, not a defect to design around); `note` (receipts-null only);
+and `receiptJoins` (receipts-non-null only). `frozenHandleViolations` and every
+other finding identical.
 
 ---
 
@@ -567,7 +574,12 @@ The architect writes md/json only; `.rn`/`.ts`/card/doc sources are tdd-authored
 (`corpus/stage-1/**`, `corpus/stage-2/**` — registry, cards, docs, the annotated
 code host, `.renown/adapters/char-ngram.json`), `adopt/collisions.md`, and
 `judge/*.json` (recorded fixtures keyed against the final corpus bytes — an
-edit to any card re-keys them; regeneration = new ADR). Computed-then-frozen by
+edit to any card re-keys them; regeneration = new ADR), plus
+`judge/binds-contexts.json` (**amendment 8, D4**): the `--contexts` payload for
+the `raw-use-binds` run. Without it the judgment is undriveable, not merely
+thin — §2.4.4 validation requires the output to name one of the **supplied**
+occurrence ids, and `--contexts` defaults to `[]`, so the constraint is
+unsatisfiable when the file is absent. Computed-then-frozen by
 tasks (`[ADR-0011]`): `demo-corpus-expected.json` (#1, §1.4),
 `renown/docs/identity-audit.json` (#3, §3.2). No other R4 fixture exists; no
 seed file is added (the sweep consumes the committed ones, §3.1).
