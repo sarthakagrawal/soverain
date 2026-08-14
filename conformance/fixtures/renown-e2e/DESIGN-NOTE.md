@@ -36,8 +36,8 @@
 | `corpus/stage-2/entities/e_quay-crane.rn` | the narrow edit, drift deliberately absent |
 | `corpus/stage-2/docs/quarter-close.md` | the ONE quarantined post-freeze use + the LSP drive target |
 | `adopt/collisions.md` | outside both overlays — the `open-digraph` vector for step 05 |
-| `judge/PENDING-KEY-edit-drift-e_quay-crane.json` | recorded fixture for step 13 (**filename is a placeholder**, §5) |
-| `judge/PENDING-KEY-raw-use-binds-e_harbor-office.json` | recorded fixture backing the card's `binds` judgment (§5) |
+| `judge/3b8405372ff38dc1.json` | recorded fixture for step 13 (key derived by the RI006 loop; byte-matched first try) |
+| `judge/9ccbec1b16f4b1ef.json` | recorded fixture backing the card's `binds` judgment (§5) |
 
 **stage-2 is a strict overlay**: it restates nothing. Exactly two paths change or
 appear at the stage-2 commit — `entities/e_quay-crane.rn` (overwrite) and
@@ -110,7 +110,7 @@ of the catalog, and why no `handle-without-card` finding can arise.
 |---|---|---|
 | one annotated `.ts.rn` (or `.ts`) under `src/` with ≥ 1 sequence + tag in comments; indexes clean under `--profiles code` | `corpus/stage-1/src/ship-estimate.ts:1` and `:3` (line comments), `:7-10` (block comment) | **`.ts`, not `.ts.rn`, deliberately** — see §7 D3: `profileForPath` claims `.ts.rn` as *markdown* before the code profiles are consulted, so `ast`/`compile` on a `.ts.rn` path would silently use the markdown host and put G12's identity-map claim at risk. A bare `.ts` resolves to `ts-js` under both `profileForPathExtended` (indexing) and the §2.1.3 fall-through (`ast`/`compile`) with no flag |
 | `adopt/collisions.md` OUTSIDE the corpus overlays, ≥ 1 `open-digraph` collision in prose | `adopt/collisions.md:9` (`{<` mid-sentence), `:10` (`>}`), `:12` (a bare `{<`), `:14` (a literal `^`) | three collision sites and one escape site; a literal `{<` inside either overlay would break the corpus parse, which is why this file is a sibling of `corpus/`, not a member |
-| recorded-provider fixtures (r2 §2.4.1 keying) for the `judge-drift` `edit-drift` run and the card's `binds` judgment | `judge/PENDING-KEY-edit-drift-e_quay-crane.json`, `judge/PENDING-KEY-raw-use-binds-e_harbor-office.json` | contents authored exactly; **filenames are placeholders** — the content-addressed key cannot be computed without running the tool (§5, §6) |
+| recorded-provider fixtures (r2 §2.4.1 keying) for the `judge-drift` `edit-drift` run and the card's `binds` judgment | `judge/3b8405372ff38dc1.json`, `judge/9ccbec1b16f4b1ef.json` | contents authored exactly; keys DERIVED and verified by the orchestrator via the RI006 loop; both byte-matched on the first attempt (§5, §6) |
 | every corpus doc indexes `ok` | all 17 indexed documents | the quarantined use and the raw uses are *identity-level* findings produced by `entities audit`, not parse failures. No document contains a bare `{<`, an unterminated sequence, an RN006-violating modifier, or a non-ASCII byte |
 | `0 < rate < 1` | 3/16 = **0.1875** | full argument in §3.1 |
 
@@ -318,8 +318,8 @@ committed under an obviously-invalid placeholder name:
 
 | Placeholder | Rename to | Produced by |
 |---|---|---|
-| `judge/PENDING-KEY-edit-drift-e_quay-crane.json` | `<16 hex>.json` | `renown judge e_quay-crane --kind edit-drift --provider recorded --fixtures <dir> --write` at step 13 — run it once, read the key out of the RI006 message (`no recorded judge fixture for request key <16 hex>`), rename, re-run |
-| `judge/PENDING-KEY-raw-use-binds-e_harbor-office.json` | `<16 hex>.json` | `renown judge e_harbor-office --kind raw-use-binds --contexts <file> --provider recorded --fixtures <dir>` (**no `--write`**) |
+| `judge/3b8405372ff38dc1.json` | `<16 hex>.json` | `renown judge e_quay-crane --kind edit-drift --provider recorded --fixtures <dir> --write` at step 13 — run it once, read the key out of the RI006 message (`no recorded judge fixture for request key <16 hex>`), rename, re-run |
+| `judge/9ccbec1b16f4b1ef.json` | `<16 hex>.json` | `renown judge e_harbor-office --kind raw-use-binds --contexts <file> --provider recorded --fixtures <dir>` (**no `--write`**) |
 
 The *contents* are exact and require no derivation:
 

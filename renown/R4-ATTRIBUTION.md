@@ -45,7 +45,13 @@ Conventions:
 
 ## Verified against a live corpus (orchestrator, pre-dispatch)
 
-Staged by hand — stage-1 `d885585`, stage-2 `94765c5`, committer
+Staged by hand — stage-1 `d885585`, stage-2 **`309444a`** (the gate re-derived this
+deterministically across two independent code paths; the earlier entry said
+`94765c5`, which does **not** re-derive. **This is not a regression:** the stage-2
+overlay bytes are unchanged, the frozen artifacts embed no commit SHAs at all, and
+every measured value below reproduces. The staging SHA is an artifact of when the
+hand-stage ran, not a pinned surface — corrected so a reviewer is not sent after a
+value that cannot be reproduced), committer
 `RENOWN E2E <e2e@soverain.invalid>`, epoch-fixed dates — and driven through the
 frozen router. Every row is measured. The gate re-derives these from a fresh
 stage; a divergence is a real regression, not a fixture quirk.
@@ -81,8 +87,10 @@ in the wave, and it is the one the published claim depends on.
 | 8 | amendments 10, 11, 12 (contract + suite halves) | orchestrator (opus-5) for contract; tdd-role (opus-5) for suite edits | `6b1d303`, `a84b5aa`, `50b2d81`, `d4469b4` | re-adjudicate D6–D9 and the §3.3(a) inconsistency against source | **yes** |
 | 9 | `conformance/renown-e2e/harness.ts` + `conformance/fixtures/renown-e2e/demo-corpus-expected.json` | executor (sonnet-5) | `07354cb` (merge `29828e4`) | `bun test conformance/renown-e2e/demo-corpus.test.ts` → 14/14 | no |
 | 10 | `renown/docs/guide.md`, `renown/docs/misconceptions.md`, `conformance/renown-e2e/doc-claims.ts` | executor (sonnet-5) | `34f8501`, `00b3c0d` (merge `f0bf88b`) | `bun test conformance/renown-e2e/doc-claims.test.ts` → 13/13 | no |
-| 11 | `checkpoints/renown-demo.sh`, `conformance/node-smoke-r4.mjs`, `renown/docs/identity-audit.json` | executor (sonnet-5), **extracted from a pre-commit death by** orchestrator (opus-5) | _pending_ | `node conformance/node-smoke-r4.mjs`; `bash checkpoints/renown-demo.sh` → `RENOWN CHECK-IN: PASS` | **yes** |
-| 12 | `renown/HANDOFF.md` | orchestrator (opus-5) | _pending_ | — | no |
+| 11 | `checkpoints/renown-demo.sh`, `conformance/node-smoke-r4.mjs`, `renown/docs/identity-audit.json` | executor (sonnet-5), **extracted from a pre-commit death by** orchestrator (opus-5) | `8f73dc2` | `node conformance/node-smoke-r4.mjs`; `bash checkpoints/renown-demo.sh` → `RENOWN CHECK-IN: PASS` | **gate-verified: contract-conformant, not merely present** |
+| 12 | `renown/HANDOFF.md` | orchestrator (opus-5) | `8f73dc2` | — | no |
+| 13 | amendment 13 (divergence set + two demo pins) | tdd-role (opus-5) | `61ce328` | `bun test conformance/renown/roundtrip-corpus.test.ts`; `bash checkpoints/{m2,r1}-demo.sh` | no — gate confirmed no fifth site |
+| 14 | amendment 14 (gate blocker B1 + A1/A2) | tdd-role (opus-5) | _pending_ | `bun test conformance/renown-e2e/doc-claims.test.ts` → 13/13 | **yes** |
 
 _(rows appended as the wave proceeds)_
 

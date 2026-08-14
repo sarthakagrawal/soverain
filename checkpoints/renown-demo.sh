@@ -120,7 +120,6 @@ mkdir -p "$ADOPT_DIR"
 ADOPT_COPY="$ADOPT_DIR/collisions.md"
 cp conformance/fixtures/renown-e2e/adopt/collisions.md "$ADOPT_COPY"
 SEGMENTS_FILE="$SCRATCH/segments.json"
-FILTER_FILE="$SCRATCH/filter.json"
 CODE_HOST="$CORPUS_ROOT/src/ship-estimate.ts"
 JUDGE_FIXTURES="$ROOT/conformance/fixtures/renown-e2e/judge"
 
@@ -176,8 +175,43 @@ run_step report-segments        1 report calibration --dimension confidence --ou
 run_step pool                   0 pool --policy corroboration-sum --dataset "$DATASET" --root "$CORPUS_ROOT" --json
 run_step review-queue           0 report review-queue --confidence-dimension confidence --salience-dimension salience --dataset "$DATASET" --root "$CORPUS_ROOT" --json
 
-cp "$STEP_OUT/algebra-monotone.json" "$FILTER_FILE"
-run_step similar-hybrid         0 similar --filter "$FILTER_FILE" 'dredging completes before the freeze' --root "$CORPUS_ROOT" --json
+# Step 19 — the one REAL shell pipe in the program (r4-interfaces §2.7 step 19,
+# amendment 10 D7 + amendment 14 A2). The suite form must write step 07's
+# envelope to a file: `runRouter` spawns with stdin closed, so `--filter -`
+# there reads EOF and reports `filtered: 0, results: []` at exit 0 — a step
+# that proves nothing. A shell has real pipes, so the composition itself is
+# driven here, once, where it can be: `algebra --json` writes straight into
+# `similar --filter -`'s stdin — the pipeline r2-interfaces §4.3.4 pins and
+# renown/docs/guide.md §5 describes in prose. `pipefail` is already set, so a
+# failure on either side of the pipe surfaces as this step's exit code, and
+# `filtered` is asserted NON-ZERO below: that assertion is what keeps the pipe
+# non-vacuous, since an unread or empty stdin would also exit 0. Still one
+# catalog step, still captured at $STEP_OUT/similar-hybrid.json.
+set +e
+renown algebra 'scope(salience) & written(confidence)' --root "$CORPUS_ROOT" --json \
+    2>"$STEP_OUT/similar-hybrid.producer.stderr" \
+  | renown similar --filter - 'dredging completes before the freeze' --root "$CORPUS_ROOT" --json \
+    >"$STEP_OUT/similar-hybrid.json" 2>"$STEP_OUT/similar-hybrid.stderr"
+SIMILAR_PIPE_STATUS=$?
+set -e
+if [ "$SIMILAR_PIPE_STATUS" -ne 0 ]; then
+  echo "✗ step 'similar-hybrid' (algebra --json | similar --filter -) exited $SIMILAR_PIPE_STATUS, expected 0" >&2
+  echo "  producer (algebra) stderr:" >&2
+  tail -n 20 "$STEP_OUT/similar-hybrid.producer.stderr" >&2
+  echo "  consumer (similar --filter -) stderr:" >&2
+  tail -n 20 "$STEP_OUT/similar-hybrid.stderr" >&2
+  exit 1
+fi
+ok "similar-hybrid (exit $SIMILAR_PIPE_STATUS, driven through a real shell pipe)"
+
+FILTERED="$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(j.filtered))' "$STEP_OUT/similar-hybrid.json")"
+RANKED="$(node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String((j.results ?? []).length))' "$STEP_OUT/similar-hybrid.json")"
+echo "  similar-hybrid: filtered=$FILTERED ranked=$RANKED"
+case "$FILTERED" in
+  ""|null|undefined|0) fail "the piped '--filter -' step reported filtered=$FILTERED — stdin carried no renown-algebra-result/1 envelope into similar, so the composition proved nothing" ;;
+esac
+[ "$RANKED" -ge 1 ] || fail "the piped '--filter -' step ranked no sequence — the prefilter admitted nothing"
+
 run_step near-atoms             1 similar --near-atoms --root "$CORPUS_ROOT" --json
 run_step expand                 0 query --written '^e_harbor-office' --expand-same-as 0.8 --root "$CORPUS_ROOT" --json
 

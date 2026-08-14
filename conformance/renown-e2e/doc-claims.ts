@@ -930,27 +930,70 @@ const MCP_CLAIMS: readonly ClaimCheck[] = [
       const staged = await ctx.stage();
       const indexed = await indexStagedForCode(ctx, staged);
       if (indexed.exitCode !== 0) return { id: "C-AUD-1", pass: false, detail: `index before the audit drive exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
+      const env = { ...ctx.env, SOVERAIN_HOME: staged.home };
+
+      // Amendment 14 / A1. r4 §2.3 pins an EQUALITY — "the published rate
+      // equals informed/total over well-formed receipts" — so a (0,1) range
+      // check under-proves it. The envelope publishes `informedUseRate` and
+      // `rawUses.count` but never `total`, so the denominator is MEASURED
+      // rather than pinned as a constant: this same corpus is audited BEFORE
+      // the drive, where no receipt exists to inform anything and every handle
+      // use outside its own card therefore lands in `rawUses`. That pre-drive
+      // `rawUses.count` is the total. Nothing between the two audits touches
+      // the index (the drive only appends `.renown/receipts/*.jsonl`, and no
+      // re-index runs), so both audits count the same use population — the
+      // §1.6(f) bracketing the demo's two audit steps already rely on.
+      const { envelope: preEnvelope } = await runJson(ctx, ["entities", "audit", "--root", staged.root, "--json"], env);
+      const pre = preEnvelope as AuditEnvelope | null;
+      if (pre === null) return { id: "C-AUD-1", pass: false, detail: "the pre-drive entities audit produced no envelope, so the use total could not be measured" };
+      if ((pre.informedUseRate ?? 0) !== 0) {
+        return { id: "C-AUD-1", pass: false, detail: `the pre-drive audit already reports informedUseRate=${String(pre.informedUseRate)}; on a freshly staged corpus no use can be informed, and if one is then rawUses.count is not the total` };
+      }
+      const total = pre.rawUses.count;
+      if (total < 2) return { id: "C-AUD-1", pass: false, detail: `the pre-drive audit counted ${String(total)} handle use(s); a rate over fewer than two uses cannot be strictly inside (0,1)` };
+
       const channels = await driveReceipts(staged);
       if (channels.lsp < 1 || channels.mcp < 1) {
         return { id: "C-AUD-1", pass: false, detail: `expected both channels to contribute at least one receipt before the rate can be measured; got lsp=${String(channels.lsp)}, mcp=${String(channels.mcp)}` };
       }
-      const env = { ...ctx.env, SOVERAIN_HOME: staged.home };
       const { envelope } = await runJson(ctx, ["entities", "audit", "--root", staged.root, "--json"], env);
-      const audit = envelope as { receipts: { records: number; malformed: number; files: number } | null; informedUseRate: number | null } | null;
+      const audit = envelope as AuditEnvelope | null;
       if (audit?.receipts === null || audit?.receipts === undefined) return { id: "C-AUD-1", pass: false, detail: `entities audit reported receipts:null even though receipts were just driven: ${JSON.stringify(audit)}` };
-      if (audit.receipts.malformed !== 0) return { id: "C-AUD-1", pass: false, detail: `entities audit reported ${String(audit.receipts.malformed)} malformed receipt(s), expected 0` };
+      if (audit.receipts.malformed !== 0) return { id: "C-AUD-1", pass: false, detail: `entities audit reported ${String(audit.receipts.malformed)} malformed receipt(s), expected 0 — the rate is only claimed over well-formed receipts` };
       if (audit.informedUseRate === null) return { id: "C-AUD-1", pass: false, detail: "informedUseRate was null despite well-formed receipts existing" };
-      if (!(audit.informedUseRate > 0 && audit.informedUseRate < 1)) {
-        return { id: "C-AUD-1", pass: false, detail: `expected informedUseRate strictly inside (0,1), got ${String(audit.informedUseRate)}` };
+
+      const raw = audit.rawUses.count;
+      if (raw >= total) return { id: "C-AUD-1", pass: false, detail: `the drive informed nothing: rawUses.count stayed at ${String(raw)} of ${String(total)} uses` };
+      if (raw < 1) return { id: "C-AUD-1", pass: false, detail: `every one of the ${String(total)} uses is informed (rawUses.count=0), so this corpus cannot exhibit a rate strictly inside (0,1)` };
+      const informed = total - raw;
+      const expected = informed / total;
+      // The equality itself, in the CLI's own arithmetic: informedCount /
+      // totalCount over the same two integers, so an exact `===` is the right
+      // comparison — a rounded, clamped, receipt-denominated or otherwise
+      // fabricated rate all fail here. 0 < rate < 1 then FOLLOWS from
+      // 1 <= informed < total and is not re-asserted (it could not fail).
+      if (audit.informedUseRate !== expected) {
+        return {
+          id: "C-AUD-1",
+          pass: false,
+          detail:
+            `the published informedUseRate ${String(audit.informedUseRate)} is not informed/total: the pre-drive audit counted ` +
+            `${String(total)} handle uses, ${String(raw)} of them are still raw after the drive, so informed/total = ` +
+            `(${String(total)} - ${String(raw)}) / ${String(total)} = ${String(expected)}`,
+        };
       }
       return {
         id: "C-AUD-1",
         pass: true,
         detail:
-          `over a live drive (lsp=${String(channels.lsp)}, mcp=${String(channels.mcp)} well-formed receipts, 0 ` +
-          `malformed), entities audit reports informedUseRate=${String(audit.informedUseRate)} — informed/total over ` +
-          "well-formed receipts, strictly between 0 and 1 for this corpus. The publication artifact's " +
-          "byte-reproduction half (renown/docs/identity-audit.json) is task #3's — that artifact does not exist yet.",
+          `over a live drive (lsp=${String(channels.lsp)}, mcp=${String(channels.mcp)} well-formed receipts, 0 malformed), the ` +
+          `published informedUseRate is EXACTLY informed/total: the same corpus audited before the drive counted ${String(total)} ` +
+          `handle uses with none informed; after it, ${String(raw)} remain raw, so informed/total = (${String(total)} - ` +
+          `${String(raw)}) / ${String(total)} = ${String(expected)}, which is the number the envelope publishes bit-for-bit ` +
+          "(and is therefore strictly inside (0,1) for this corpus). Both counts come from the audit's own envelopes, never a " +
+          "pinned constant. The claim's other half — that renown/docs/identity-audit.json byte-reproduces under regeneration — " +
+          "belongs to final-sweep's always-on §3.3(a) assertion over that committed artifact (r4 §2.3, amendment 10 D8); the two " +
+          "suites partition the claim and neither half goes unproven.",
       };
     },
   },
@@ -1151,30 +1194,124 @@ const MISCONCEPTION_CLAIMS: readonly ClaimCheck[] = [
   {
     id: "M-7",
     async run(ctx) {
+      // Amendment 14 / B1. The equality this claim publishes is only worth
+      // anything if a magnitude leak could BREAK it. Three properties make the
+      // probe able to fail, each replacing a way the pre-amendment probe could
+      // not:
+      //
+      //  (a) TWO atoms per sequence, not one. Cosine is scale-invariant, so a
+      //      one-atom bag reads identically at every weight — cos(q, w*v) does
+      //      not depend on w at all. Each planted sequence therefore carries
+      //      `refund-window` (bare) alongside `emphasis[n]`, so a leaked
+      //      magnitude changes the MIXTURE of the two atoms, i.e. the bag
+      //      vector's direction, which cosine does see.
+      //  (b) A query that lands NON-ZERO on that bag. The pre-amendment probe
+      //      queried 'A weighted claim about timing' against a bag holding the
+      //      single atom `emphasis`, whose eight trigrams share no bucket with
+      //      that query's: both sides measured exactly 0, and `0 !== 0` can
+      //      never fail. The query is now the atom text itself, and the
+      //      manifest pins `atom_text: "verbatim"`, so the query vector IS
+      //      charNgramVector('emphasis') — the same function over the same
+      //      framing — and the bag cosine is the closed form
+      //      (1 + c)/sqrt(2 + 2c) = sqrt((1 + c)/2), c = cos(v('refund-window'),
+      //      v('emphasis')) ~ 0, i.e. about 0.707. Non-zero is asserted below,
+      //      so this can never silently regress to a dead channel again.
+      //  (c) THREE magnitudes, not two. Under a `value`-mode leak the cosine
+      //      would read f(b) = (b + c)/sqrt(b*b + 2bc + 1), which is either
+      //      strictly monotone or unimodal in b, so at most TWO distinct
+      //      magnitudes can ever share a value. Requiring 10, 50 and 90 to
+      //      agree is unsatisfiable for ANY weighting that reads the magnitude
+      //      (under `value` mode they would read about 0.995 / 0.9998 /
+      //      0.99994) and exactly satisfied under the manifest's declared
+      //      `presence` mode, which weighs 1 per written pair regardless of
+      //      modifier.
+      //
+      // The embedding cache cannot launder the difference either: a bag row is
+      // keyed on sha256 of the sorted `exactKey` array, and `exactKey` renders
+      // the canonical modifier (renown-core canonical.ts), so the three
+      // sequences occupy three distinct cache rows.
       const root = mkdtempSync(join(tmpdir(), "r4-doc-claim-m7-"));
       cpSync(NEAR_CORPUS_DIR, root, { recursive: true });
-      writeFileSync(join(root, "docs", "coef-a.rn"), "{<A weighted claim about timing. ^emphasis[10]>}\n");
-      writeFileSync(join(root, "docs", "coef-b.rn"), "{<A weighted claim about timing. ^emphasis[90]>}\n");
+      const PROSE = "The refund-window aside about timing.";
+      const PLANTED = [
+        { file: "coef-a.rn", magnitude: "10" },
+        { file: "coef-b.rn", magnitude: "90" },
+        { file: "coef-c.rn", magnitude: "50" },
+      ] as const;
+      for (const { file, magnitude } of PLANTED) {
+        writeFileSync(join(root, "docs", file), `{<${PROSE} ^refund-window,emphasis[${magnitude}]>}\n`);
+      }
       const indexed = await ctx.runRouter(["index", root, "--json"], ctx.env);
       if (indexed.exitCode !== 0) return { id: "M-7", pass: false, detail: `index exited ${String(indexed.exitCode)}, expected 0: ${indexed.stderr}` };
-      const { result, envelope } = await runJson(ctx, ["similar", "A weighted claim about timing", "--root", root, "--json"]);
+
+      // `--k 50`: the planted trio takes the candidate universe to exactly the
+      // default k of 10, so the window is pinned wide rather than left at its
+      // edge — a probe that silently fell out of the result set would read as
+      // "absent", not as "equal".
+      const { result, envelope } = await runJson(ctx, ["similar", "emphasis", "--k", "50", "--root", root, "--json"]);
       if (result.exitCode !== 0) return { id: "M-7", pass: false, detail: `similar <text> exited ${String(result.exitCode)}, expected 0: ${result.stderr}` };
       const env = envelope as SimilarEnvelope | null;
-      const coefA = (env?.results ?? []).find((r) => r.span.path === "docs/coef-a.rn");
-      const coefB = (env?.results ?? []).find((r) => r.span.path === "docs/coef-b.rn");
-      if (coefA === undefined || coefB === undefined) {
-        return { id: "M-7", pass: false, detail: `expected both coef-a.rn and coef-b.rn among the results, got ${JSON.stringify((env?.results ?? []).map((r) => r.span.path))}` };
+      const ranked = env?.results ?? [];
+
+      const probes: { readonly file: string; readonly magnitude: string; readonly bag: number; readonly prose: number }[] = [];
+      for (const { file, magnitude } of PLANTED) {
+        const row = ranked.find((r) => r.span.path === `docs/${file}`);
+        if (row === undefined) {
+          return { id: "M-7", pass: false, detail: `docs/${file} is absent from the similar results, so nothing about it was measured; ranked ${JSON.stringify(ranked.map((r) => r.span.path))}` };
+        }
+        const bag = row.cosine["bag"];
+        const prose = row.cosine["prose"];
+        if (typeof bag !== "number" || typeof prose !== "number") {
+          return { id: "M-7", pass: false, detail: `docs/${file} carries no bag/prose cosine pair: ${JSON.stringify(row.cosine)}` };
+        }
+        probes.push({ file, magnitude, bag, prose });
       }
-      if (coefA.cosine["bag"] !== coefB.cosine["bag"]) {
-        return { id: "M-7", pass: false, detail: `emphasis[10] and emphasis[90] on otherwise-identical prose produced different bag-channel cosines (${String(coefA.cosine["bag"])} vs ${String(coefB.cosine["bag"])}) — a scalar modifier's magnitude must never silently become a vector weight` };
+
+      // (b) — the equality below is only discriminating over a live channel. A
+      // 0 on every side would compare equal no matter what the adapter did.
+      const dead = probes.filter((probe) => probe.bag === 0);
+      if (dead.length > 0) {
+        return {
+          id: "M-7",
+          pass: false,
+          detail:
+            `the bag-channel cosine is exactly 0 for ${dead.map((probe) => `docs/${probe.file}`).join(", ")}: the query does not reach ` +
+            "these documents' bag vectors at all, so an equality between them would hold for a magnitude-weighting adapter too and would prove nothing",
+        };
       }
+
+      // (c) — the claim: identical prose, three magnitudes, one bag cosine.
+      const bags = [...new Set(probes.map((probe) => probe.bag))];
+      if (bags.length !== 1) {
+        return {
+          id: "M-7",
+          pass: false,
+          detail:
+            `sequences with identical prose differing only in '^emphasis[n]' produced ${String(bags.length)} distinct bag-channel cosines ` +
+            `(${probes.map((probe) => `${probe.magnitude} => ${String(probe.bag)}`).join(", ")}) — a scalar modifier's magnitude must never silently become a vector weight`,
+        };
+      }
+
+      // Construction control (proves the probe, not the claim): the three
+      // documents are prose-identical, so the prose channel must agree too. If
+      // it does not, the magnitude was not their only difference and the bag
+      // equality above was measured over the wrong thing.
+      const proses = [...new Set(probes.map((probe) => probe.prose))];
+      if (proses.length !== 1) {
+        return { id: "M-7", pass: false, detail: `the three planted documents are not prose-identical after all (prose cosines ${JSON.stringify(proses)}) — the scalar magnitude is not their only difference` };
+      }
+
       return {
         id: "M-7",
         pass: true,
         detail:
-          `two sequences with identical prose differ only in a scalar modifier ('^emphasis[10]' vs '^emphasis[90]'); ` +
-          `the bag-channel cosine is identical for both (${String(coefA.cosine["bag"])}) — the adapter's declared ` +
-          "'presence' weighting never turns the scalar's magnitude into a vector coefficient.",
+          `three sequences with identical prose ('${PROSE}'), each carrying '^refund-window' alongside '^emphasis[n]' for n = ` +
+          `${probes.map((probe) => probe.magnitude).join(", ")}, all report the SAME bag-channel cosine against the query 'emphasis': ` +
+          `${String(bags[0])} — non-zero, which is what gives the equality force. The second atom makes the bag vector's DIRECTION ` +
+          "depend on the two atoms' relative weight, so any weighting that read the magnitude would have to map 10, 50 and 90 onto one " +
+          "cosine, and (b + c)/sqrt(b*b + 2bc + 1) cannot do that for three distinct b. The adapter's declared 'presence' weighting " +
+          `reads whether the tag was written at all, never the scalar's magnitude (the prose channel agrees at ${String(proses[0])} ` +
+          "for all three, confirming the magnitude was their only difference).",
       };
     },
   },
@@ -1182,9 +1319,26 @@ const MISCONCEPTION_CLAIMS: readonly ClaimCheck[] = [
     id: "M-8",
     async run(ctx) {
       const { root } = await embedSession(ctx);
-      const { envelope: indexEnv } = await runJson(ctx, ["index", root, "--json"]);
+      // Amendment 14: the run's exit code and the envelope's shape are checked
+      // BEFORE the key sweep. Dropping the result and walking a null envelope
+      // would leave `keys` empty, and the filter below would then run over an
+      // empty set — reporting "no embedding field" having examined no field.
+      const { result: indexResult, envelope: indexEnv } = await runJson(ctx, ["index", root, "--json"]);
+      if (indexResult.exitCode !== 0) {
+        return { id: "M-8", pass: false, detail: `index --json exited ${String(indexResult.exitCode)}, expected 0: ${indexResult.stderr}` };
+      }
+      if (indexEnv === null || typeof indexEnv !== "object") {
+        return { id: "M-8", pass: false, detail: `index --json produced no envelope to sweep (exit ${String(indexResult.exitCode)}): ${indexResult.stdout.slice(0, 200)}` };
+      }
       const keys: string[] = [];
       collectKeys(indexEnv, keys);
+      // Positive control: every m2 index envelope carries report.parsed /
+      // report.failed, so their presence proves the sweep walked a real
+      // envelope and the absence of an embedding key below is a measurement.
+      const controls = ["report", "parsed", "failed"].filter((key) => !keys.includes(key));
+      if (controls.length > 0) {
+        return { id: "M-8", pass: false, detail: `the swept index envelope is missing the control key(s) ${controls.join(", ")}, so the sweep did not walk an m2 index envelope: ${JSON.stringify(indexEnv).slice(0, 200)}` };
+      }
       const suspect = keys.filter((key) => /embed|vector/i.test(key));
       if (suspect.length > 0) {
         return { id: "M-8", pass: false, detail: `index --json unexpectedly carries a field naming embeddings/vectors: ${suspect.join(", ")} (envelope ${JSON.stringify(indexEnv)})` };
@@ -1193,6 +1347,13 @@ const MISCONCEPTION_CLAIMS: readonly ClaimCheck[] = [
       const algebraResult = await ctx.runRouter(["algebra", "--ast", badAst, "--json"], ctx.env);
       if (algebraResult.exitCode !== 2) {
         return { id: "M-8", pass: false, detail: `an AST document naming an 'embed' op exited ${String(algebraResult.exitCode)}, expected 2 — the algebra schema has no embedding construct to accept` };
+      }
+      // Exit 2 is also the usage code, so the exit alone would also be produced
+      // by an argv error: the RA001 envelope is what proves the 'embed' op was
+      // refused BY THE SCHEMA (the C-ALG-3 construction, same rejection class).
+      const algebraEnv = lastJsonLine(algebraResult.stdout) as { ok?: boolean; errors?: readonly { code?: string }[] } | null;
+      if (algebraEnv?.ok !== false || !(algebraEnv.errors ?? []).some((error) => error.code === "RA001")) {
+        return { id: "M-8", pass: false, detail: `expected an RA001-carrying failure envelope for the 'embed' op, got ${JSON.stringify(algebraEnv)}` };
       }
       const { result: similarResult, envelope: similarEnv } = await runJson(ctx, ["similar", "a query", "--root", root, "--json"]);
       if (similarResult.exitCode !== 0) return { id: "M-8", pass: false, detail: `similar <text> exited ${String(similarResult.exitCode)}, expected 0` };
@@ -1204,8 +1365,9 @@ const MISCONCEPTION_CLAIMS: readonly ClaimCheck[] = [
         id: "M-8",
         pass: true,
         detail:
-          "index --json never mentions an embedding or vector field; the algebra schema rejects an 'embed' op the " +
-          `same way it rejects 'similar' (exit 2, no such construct); and the one place an embedding IS computed, ` +
+          `a sweep of all ${String(keys.length)} field names in the index --json envelope (report.parsed/report.failed among them, ` +
+          "so the sweep walked the real envelope) finds none naming an embedding or vector; the algebra schema rejects an 'embed' op " +
+          "the same way it rejects 'similar' (RA001, exit 2, no such construct); and the one place an embedding IS computed, " +
           `'similar --json', requires and stamps an explicit external adapter identity ('${stamped}') — renown ` +
           "itself never computes or stores an embedding.",
       };
