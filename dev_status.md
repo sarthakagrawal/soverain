@@ -2,9 +2,10 @@
 
 **As of:** 2026-08-14 · **Milestone:** R2 COMPLETE (wave gate MERGE APPROVED) → **R3 entry** (write-time surface) · **Dogfood level:** D1
 
-> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
-> flight_. Updated at every dispatch boundary; resumption anchors = this line + `specs/requests/`
-> + `subagent_tasks.sqlite` + task branches/worktrees.
+> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: **R3 epoch
+> dispatched** — 7 tasks / 10 subtasks / 86 tests (`specs/requests/r3/epoch.json`, Sonnet-5,
+> auto-merge, mc3, t45; race-fixed dispatcher). Updated at every dispatch boundary; resumption
+> anchors = this line + `specs/requests/` + `subagent_tasks.sqlite` + task branches/worktrees.
 
 ## Check-in ritual
 
