@@ -72,6 +72,6 @@ test("renown-embed dist imports under Node and exports charNgramVector", () => {
 });
 
 test("no .ts-extension relative imports remain in emitted package sources", () => {
-  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src"]);
+  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src", "packages/renown-algebra/src", "packages/renown-identity/src", "packages/renown-calibrate/src", "packages/renown-embed/src"]);
   expect(r.stdout.trim()).toBe("");
 });
