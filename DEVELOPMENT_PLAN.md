@@ -175,6 +175,17 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-14: R3 closed (Fable wave gate: MERGE APPROVED, zero blockers) — the
+  write-time surface is live: renown-lsp (server/features/receipts), renown-mcp
+  (NDJSON protocol, seven tools, serve-before-accept), and the renown-vscode
+  product (CJS bundles, vsix). The identity claim's condition is met: first
+  non-null informedUseRate 0.25 over real two-channel receipts. r3 §6 freeze in
+  force. Seven tasks via one epoch + four turn-end-stop recoveries (the stop
+  pattern is now diagnosed and mitigated by the standard run-to-completion
+  clause); the gate's one AMEND (NaN status bar on the packaged-install default
+  path) fixed same-day. 1204 tests, tsc clean ×15 + product standalone,
+  r1+r2+r3 demos green from a fresh clone (seven-link ritual). C3 queued. R4
+  entry begins.
 - 2026-08-14: R2 closed (Fable wave gate: MERGE APPROVED, zero blockers). All 19 tasks
   merged + completion-run remediations (fan-in demo artifacts recovered from the prior
   session's death; three one-line hygiene fixes the gate machinery itself surfaced —

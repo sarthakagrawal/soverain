@@ -1,11 +1,11 @@
 # dev_status
 
-**As of:** 2026-08-14 · **Milestone:** R2 COMPLETE (wave gate MERGE APPROVED) → **R3 entry** (write-time surface) · **Dogfood level:** D1
+**As of:** 2026-08-14 · **Milestone:** R3 COMPLETE (wave gate MERGE APPROVED; informedUseRate 0.25) → **R4 entry** (integration + close) · **Dogfood level:** D1
 
-> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: **R3 epoch
-> dispatched** — 7 tasks / 10 subtasks / 86 tests (`specs/requests/r3/epoch.json`, Sonnet-5,
-> auto-merge, mc3, t45; race-fixed dispatcher). Updated at every dispatch boundary; resumption
-> anchors = this line + `specs/requests/` + `subagent_tasks.sqlite` + task branches/worktrees.
+> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
+> flight_. R3 closed at c658f1d (gate verdict at 2e21d52 + same-day R1 fix). Updated at every
+> dispatch boundary; resumption anchors = this line + `specs/requests/` + `subagent_tasks.sqlite`
+> + task branches/worktrees.
 
 ## Check-in ritual
 
@@ -48,13 +48,15 @@ bash checkpoints/r2-demo.sh && bash checkpoints/r1-demo.sh && cat dev_status.md
 
 ## Renown deep-build program — state
 
-R0 ✓ (Wave B, D1) · R1 ✓ (C2) · **R2 ✓ (envelope freeze)** · **R3 next** (7 tasks:
-lsp 4-serial ∥ mcp 2 + fan-in) · R4 (integration + audit + close, ADR-0011).
-R3 entry packet authored and reviewer-cleared pending three fixes (NUL respell at
-r3-interfaces.md:520; VS Code CJS ruling — `--format cjs` pins + `server-main.ts`
-entry; §0.6 router-resolution pin respell to root-export dirname form) + two AMENDs
-(near-atoms row ownership folded into checklist step 3; step-1 C4 wording aligned to
-the queue ruling). C4 packet queued for user review (paths in DECISIONS).
+R0 ✓ (Wave B, D1) · R1 ✓ (C2) · R2 ✓ (envelope freeze) · **R3 ✓ (§6 freeze;
+informedUseRate 0.25 — the identity claim's condition is met)** · **R4 next**
+(3 serial tasks: e2e demo corpus → docs + doc-claims → final sweep + audit
+publication; ADR-0011 drafted, flips to accepted at entry). Human checkpoints
+queued: C4 (judge prompt + adapter pin review) · C3 (packaged-extension manual
+smoke — vsix is cargo-trimmed and the audit status bar is honest on the no-router
+default path) · C5 (final sign-off). Gate RECORDs carried into R4: resolver
+freshness divergence note, MCP convention-card fallback note, A3/A5 hardening
+candidates.
 
 ## Queues
 
@@ -72,23 +74,24 @@ the queue ruling). C4 packet queued for user review (paths in DECISIONS).
 
 ## Metrics
 
-- Packages **13** manifests, all built + referenced (`tsc -b` ×13) · Products 0/5
-  (renown-vscode scaffold pending R3 entry) · Tests **1114** (0 fail) · Program
-  dispatches: 53 DB rows (R1-era 19 · R2-era 29 = 19 planned + 10
-  re-dispatch/recovery · completion-run 5) · Author-path amendments: 6 · Locks: 0 ·
-  Opus-5 escalations: 2 (both recorded) · ADRs: 0003–0009 (+0010 staged) ·
-  find-tradeoffs: 28
+- Packages **15** built + referenced (`tsc -b` ×15) · Products **1**/5 shipped
+  (renown-vscode: CJS bundles + trimmed vsix; C3 manual smoke queued) · Tests
+  **1204** (0 fail) · Program dispatches: 64 DB rows (R1-era 19 · R2-era 29 ·
+  completion-run 16 = R2-close 5 + R3 epoch 7 + 4 recoveries/fixes) · Author-path
+  amendments: 7 · Locks: 0 · Opus-5 escalations: 2 (both recorded, none this run) ·
+  ADRs: 0003–0010 (+0011 drafted) · find-tradeoffs: 28
 - Model policy observations: Sonnet-5 executors remain strong on well-specified
   single-purpose tasks (all five completion-run dispatches landed attempt-1 or via
   the lie-race recovery — zero capability failures); Fable-max review again caught
   what enumeration missed (three latent defects, two contract-blocking packet bugs).
 
-## Next: R3 (write-time surface — the identity claim's condition)
+## Next: R4 (integration + audit + program close)
 
-Per architecture.md §2.6: architect micro-pass applies the three reviewer fixes + two
-amends to the uncommitted packet → registry entries commit BEFORE scaffolds → one
-`[ADR-0010]` contract commit (+ the sanctioned r2 §0.3 near-atoms row) → scaffolds +
-`bun install` → six delegation links + dry-run → tdd authors §5.1 fixtures + 7 red
-suites (~84 tests; A2 receipts-writer strictness pinned) → dispatch
-`--auto-merge --model claude-sonnet-5 --max-concurrent 3 --timeout-min 45` → R3 gate
-(six checks) → queue C3 → close.
+Per the drafted §2.7 (specs/contracts/r4-dag-draft.md): fold §2.7 into
+architecture.md → flip ADR-0011 to accepted → one `[ADR-0011]` entry commit →
+tdd authors r4 fixtures + 3 red suites (~35 tests) + 3 request JSONs → three
+SEQUENTIAL `dispatch-task.ts` runs (`--auto-merge --model claude-sonnet-5
+--timeout-min 60`), each gated on predecessor merge + full conformance → R4 gate
+(audit honesty vs §1.3, doc-claims coverage, freeze integrity, program-wide golden
+non-churn, ALL demos clean-clone) → freeze r4 set → program close (HANDOFF.md for
+C3/C4/C5, memory update, final report).
