@@ -30,7 +30,7 @@ import { insertTask, buildTaskReport, getSubtasks, getTask, updateSubtaskTestCon
 import { writeDevelopmentPlan } from "../generate-plan";
 import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree, verifyBranchAdvanced, type WorktreeInfo } from "../worktree";
 import { loadPromptContext, renderPrompt } from "../render-prompt";
-import { spawnJules, killJules, isJulesAlive } from "../spawn-jules";
+import { spawnJules, killJules, isJulesAlive, waitForJulesExit } from "../spawn-jules";
 import { computeWaves } from "../compute-waves";
 import { dirname } from "node:path";
 
@@ -254,6 +254,9 @@ async function finalizeTask(
   task: ActiveTask,
   outcome: "success" | "failed" | "error",
 ): Promise<TaskOutcome> {
+  if (outcome === "success") {
+    await waitForJulesExit(task.pid, 120_000);
+  }
   await killJules(task.pid);
 
   const report = buildTaskReport(db, task.taskId);
