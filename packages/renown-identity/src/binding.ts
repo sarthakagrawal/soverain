@@ -36,7 +36,7 @@ import {
   type RagName,
   type SourceSpan,
 } from "@soverain/renown-core";
-import type { EntityCard } from "./cards.ts";
+import type { EntityCard } from "./cards.js";
 
 // ─── §5 errors ────────────────────────────────────────────────────────────────
 
@@ -377,7 +377,7 @@ export function createBindingResolver(options: {
 
   return {
     resolve(occ: HandleOccurrence): BindingOutcome {
-      const key = `${occ.document} ${String(occ.span.startByte)} ${String(occ.span.endByte)} ${occ.pin ?? ""}`;
+      const key = `${occ.document}\u0000${String(occ.span.startByte)}\u0000${String(occ.span.endByte)}\u0000${occ.pin ?? ""}`;
       const cached = resultCache.get(key);
       if (cached !== undefined) return cached;
       const outcome = resolveUncached(occ);
