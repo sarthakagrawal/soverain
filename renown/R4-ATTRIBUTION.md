@@ -36,10 +36,47 @@ Conventions:
 
 | # | Artifact | Role/model | Commit | Re-derivation / proof command | independent-check-owed |
 |---|---|---|---|---|---|
-| 1 | `DECISIONS.md` R4 execution-shape entry | orchestrator (opus-5) | _pending_ | read; cross-check against this file's header | no |
-| 2 | `renown/R4-ATTRIBUTION.md` (this file) | orchestrator (opus-5) | _pending_ | — | no |
+| 1 | `DECISIONS.md` R4 execution-shape entry | orchestrator (opus-5) | `fa3ebe9` | read; cross-check against this file's header | no |
+| 2 | `renown/R4-ATTRIBUTION.md` (this file) | orchestrator (opus-5) | `fa3ebe9` | — | no |
+| 3 | `conformance/fixtures/renown-e2e/**` — 24 files: stage-1 (18), stage-2 overlay (2), `adopt/collisions.md`, 2 placeholder judge fixtures, `DESIGN-NOTE.md` | tdd-role (opus-5) | _uncommitted — pending mechanical verification_ | see "mechanical verification owed" below | **yes** |
+| 4 | r4 contract amendment 8 (§1.1, §1.2, §1.6(f), §5.1) + DECISIONS entry | orchestrator (opus-5) | `dc93cdf` | re-read the five verdicts against `edits.ts:308/351`, `tokens.ts:392`, `judge.ts:332`, `cli.ts:550` | **yes** |
 
 _(rows appended as the wave proceeds)_
+
+## Mechanical verification owed on row 3 (orchestrator; the tdd role has no shell)
+
+The author pass flagged every derived value rather than guessing it. Blocking
+items, all to be discharged against a hand-staged corpus before the fixtures are
+committed `[ADR-0011]`:
+
+1. **Both judge-fixture cache keys** — filenames are `sha256(canonicalJson(request))[0:16]`
+   and the stored `request` must canonically byte-match what the tool builds
+   ([judge.ts:84](packages/renown-identity/src/judge.ts:84),
+   [judge.ts:123](packages/renown-identity/src/judge.ts:123)). Files currently sit at
+   placeholder names `judge/PENDING-KEY-*.json`. Loop: run the judge step → read the
+   expected key out of the RI006 message → rename → re-run until the stored request
+   matches. **Contract-implicit dependency, recorded:** §5.1 pre-commits these before
+   dispatch #1, but keying needs a staged corpus and staging is `harness.ts` —
+   task #1's deliverable. Resolution: hand-stage with `cp` + `git init/commit`
+   (the R2 precedent landed its judge fixtures the same way, one commit `6919cd6`).
+2. `judge/binds-contexts.json` (added to §5.1 by amendment 8, D4) — **not yet written**;
+   its content depends on the verified occurrence id below.
+3. The binds occurrence id `docs/harbor-notes.md#b19-34` (byte arithmetic in the
+   design note §4; cross-validated against the passing `field-log.md#b122-133` precedent).
+4. `informedUseRate = 3/16 = 0.1875` — denominator 16 level-0 declared-handle
+   occurrences, numerator 3 (2 MCP gate serves + 1 LSP acceptance; the proactive
+   `definition` receipt has `document: null` and informs nothing). Strict subset both
+   ends, so §1.6(b)'s `0 < rate < 1` holds by construction, not by luck.
+5. `channels = {lsp:1, mcp:3}`, `receipts.files = 2`, `records = 4`;
+   `frozenHandleViolations = 1` at BOTH audits (the D1 amendment exists to protect this);
+   `rawUses` 16→13; `missing-drift` 1→0.
+6. Near-atom distances: planted pair ≈ 0.1875, control ≈ 1.0. Three further pairs sit
+   near the 0.4 threshold (`{def-v1,def-v2}` ≈ 0.333 **will** fire; `{active,effective}`
+   ≈ 0.456 and `{split,split-into}` ≈ 0.434 sit just outside) — measure, then record the
+   actual pair set rather than tuning the corpus to a guess.
+7. Calibration bin partition (declared 3, resolved 2, unresolved 1, three non-empty bins,
+   all `belowFloor`, `doctrineLint.missing` 1); the `0.85`/`0.35` expand threshold
+   behaviour; `.ts` profile resolution + the G12 identity map.
 
 ## What the gate must re-prove, not accept
 
