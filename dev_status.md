@@ -3,7 +3,11 @@
 **As of:** 2026-08-14 · **Milestone:** R3 COMPLETE (wave gate MERGE APPROVED; informedUseRate 0.25) → **R4 entry** (integration + close) · **Dogfood level:** D1
 
 > **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
-> flight_. R4 author path OPEN (checklist step 5) under the recorded Opus-tdd deviation
+> flight_ → **R4 task #1 dispatching** (`specs/requests/r4/task-1.json`, Sonnet-5, --auto-merge,
+> 60min). R4 author path COMPLETE at 6b1d303 (checklist step 5: 25 fixture files + 3 red suites
+> 14/13/9 = 36 tests + 3 requests; amendments 8/9/10 landed — nine verified contract defects
+> corrected pre-dispatch). Tree is intentionally RED here: 31 of the 36 new tests fail by design
+> (5 final-sweep child re-runs pass pre-dispatch). Under the recorded Opus-tdd deviation
 > (DECISIONS 2026-08-14, "R4 execution shape"); attribution ledger `renown/R4-ATTRIBUTION.md`.
 > Baseline re-verified at entry: 1204/0, `tsc -b --force` exit 0, seven links present. Updated at
 > every dispatch boundary; resumption anchors = this line + `specs/requests/` +
