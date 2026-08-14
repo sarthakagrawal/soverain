@@ -185,7 +185,14 @@ corrects two that would mislead:** step 01's root is **positional**
 (`index <c> --profiles code --json`; `index --root <c>` exits 2 with the usage
 block), and step 15's `calibrate` **requires `--root <c>`** to locate the
 registry — without it the dimension is unlicensed and the step exits **2** with
-`RC002`, not the pinned 1. Every step runs
+`RC002`, not the pinned 1. **Amendment 10 (D9) extends that correction to steps
+16, 17 and 18:** `pool` and both `report` forms default `root` to
+`process.cwd()` and `datasetDir` to `join(root, ".renown", "dataset")`
+([pool.ts:290](packages/renown-calibrate/src/pool.ts:290),
+[reports.ts:674](packages/renown-calibrate/src/reports.ts:674)), so with
+`runRouter`'s cwd pinned to the repo root (amendment 9) they would silently read
+**the repository** instead of the staged corpus. All three now carry
+`--root <c>` and `--dataset <tmp>/dataset`. Every step runs
 through the frozen router against the staged root + a temp `SOVERAIN_HOME`;
 `<exit>` is asserted; the stdout envelope (where listed) is normalized (§1.4)
 and recorded under the step id.
@@ -207,10 +214,10 @@ and recorded under the step id.
 | 13 | `judge-drift` | `judge <handle> --kind edit-drift --provider recorded --fixtures <dir> --write` | 0 | `renown-judge/1`, `accepted: true`, `written: true` |
 | 14 | `reindex` | `index --root <c> --profiles code --json` | 0 | m2 index JSON (`parsed` ≥ 1 — the judged card re-indexes) |
 | 15 | `calibrate` | `calibrate --dimension confidence --outcome outcome --dataset <tmp>/dataset --group-by judge --json` | 1 | `renown-calibrate/1` (belowFloor + unresolved warnings; doctrine lint populated) |
-| 16 | `report-segments` | `entities report --json` → file → `report calibration --segments <file> …` | 1 | `renown-report/1`, `segmentation: "identity-class"` |
-| 17 | `pool` | `pool --policy <name> --json` | 0 | `renown-pool/1` (multiset alongside, independence named) |
-| 18 | `review-queue` | `report review-queue --confidence-dimension confidence --salience-dimension <d> --json` | 0 | `renown-report/1` |
-| 19 | `similar-hybrid` | `algebra '…' --json` piped to `similar --filter - '<text>' --json` | 0 | `renown-similar/1` (`filtered` non-null, adapter stamped) |
+| 16 | `report-segments` | `entities report --json` → file → `report calibration --segments <file> --root <c> --dataset <tmp>/dataset …` | 1 | `renown-report/1`, `segmentation: "identity-class"` |
+| 17 | `pool` | `pool --policy <name> --root <c> --dataset <tmp>/dataset --json` | 0 | `renown-pool/1` (multiset alongside, independence named) |
+| 18 | `review-queue` | `report review-queue --confidence-dimension confidence --salience-dimension <d> --root <c> --dataset <tmp>/dataset --json` | 0 | `renown-report/1` |
+| 19 | `similar-hybrid` | **suite form (amendment 10, D7):** step 07's envelope written to a temp file, then `similar --filter <file> '<text>' --json`. The pipe form is **undriveable through `runRouter`**, which spawns with stdin closed: `readFilterSource("-")` is `readFileSync(0)` ([similar.ts:508](packages/renown-embed/src/similar.ts:508)) and measurement shows both closed stdin and `/dev/null` yield `filtered: 0, results: []` — exit 0 with `filtered` non-null and the step proving **nothing**. `--filter <file>` differs only in `readFileSync(spec)` vs `readFileSync(0)` and shares the identical `parseFilterIds` path, so composition is proven non-vacuously. The true pipe form stays in `checkpoints/renown-demo.sh` §3.4 step 3, where a real shell pipe exists — proven once, where it can be | 0 | `renown-similar/1` (`filtered` **non-zero**, adapter stamped) |
 | 20 | `near-atoms` | `similar --near-atoms --json` | 1 | `renown-near-atoms/1` (the planted pair, control pair absent) |
 | 21 | `expand` | `query --written '^<handle>' --expand-same-as <p> --json` | 0 | `renown-identity-query/1` (one itemized expansion; control edge excluded) |
 | — | *(drive: §1.5 receipt generation — both channels; not an expected.json step)* | | | |
@@ -370,7 +377,8 @@ table row without a marker, fails the §2.5 coverage law.
 |---|---|---|
 | C-CLI-1 | exit-code law: 0 ok · 1 findings · 2 usage/environment, program-wide | r2 §5 |
 | C-CLI-2 | unknown verb → usage listing all seventeen verbs, exit 2 | r1 §2.1.7 |
-| C-CLI-3 | every `--json` result carries a versioned `schema` string | r1 §2.5 |
+| C-CLI-3 | every **envelope-bearing** `--json` result carries a versioned `schema` string, and that set is exactly the r1/r2/r3/r4 freeze lists; the m1/m2 core shapes (`check`, `strip`, `index`, `query`) predate the convention and are pinned **unversioned** (**amendment 10, D6** — measured: `query --json` → `{ok,kind,matches,coverage,corpus}`, `check --json` → `{ok,diagnostics}`, `index --json` → `{ok,report,failedDocuments}`, none carrying `schema`. The former wording — "every `--json` result" — was false against the shipped CLI and no honest checker could pass it) | r1 §2.5 |
+| C-CLI-4 | the guide's §12 envelope table names every frozen `schema` string of the r1/r2/r3/r4 freeze lists, one row each (**amendment 10**: closes the R4-entry hole — §2.5.1's bijection binds claim markers and the §13 appendix only, so a missing envelope row would drift silently; §2.3 permits ids beyond the floor and this one is **required**) | §2.1.12 |
 | C-CORE-1 | a clean file strips byte-identically (G10) | r1 §5.2.2 |
 | C-CORE-2 | values are never rescaled: `90` under percent ≠ `0.9`; RN006 fires instead | r1 §5.2.2 G14 |
 | C-CORE-3 | code hosts never lose lines: compile's map is the identity (G12) | r1 §2.4 |
@@ -390,7 +398,7 @@ table row without a marker, fails the §2.5 coverage law.
 | C-EMB-2 | the near-atom report is a lint: pairs found → exit 1 | r2 §4.3.6 |
 | C-LSP-1 | completion serves the active definition; acceptance writes a validated receipt | r3 §1.2–1.3 |
 | C-MCP-1 | serve-before-accept: the first use rejects with the definition attached; the retry passes; receipts logged | r3 §3.3 |
-| C-AUD-1 | the published rate equals informed/total over well-formed receipts, and the publication artifact reproduces under regeneration | §3.2–§3.3 |
+| C-AUD-1 | the published rate equals informed/total over well-formed receipts — proven by task #2's checker over a live drive. **Amendment 10, D8:** the claim's second half (the publication artifact reproduces under regeneration) is **not** task #2's to prove — `renown/docs/identity-audit.json` is #3's artifact (§0.4) and #2 is dispatched and gated before #3 exists, so a #2-side reproduction check could only pass vacuously. That half is discharged by `final-sweep`'s §3.3(a) always-on assertion. The two suites partition the claim; nothing goes unproven | §3.2–§3.3 |
 
 ### 2.4 `renown/docs/misconceptions.md`
 
