@@ -15,6 +15,13 @@ test("tsc -b typechecks the project references cleanly", () => {
   expect(r.status).toBe(0);
 }, 300_000);
 
+test("renown-vscode product typechecks standalone in bundler mode", () => {
+  const r = sh("bunx", ["tsc", "-p", "products/renown-vscode"]);
+  const out = (r.stdout ?? "") + (r.stderr ?? "");
+  expect(out).not.toMatch(/error TS\d+/);
+  expect(r.status).toBe(0);
+}, 300_000);
+
 test("soverain-kernel dist imports under Node and exports evaluate", () => {
   const r = sh("node", [
     "-e",
@@ -71,7 +78,23 @@ test("renown-embed dist imports under Node and exports charNgramVector", () => {
   expect(r.status).toBe(0);
 });
 
+test("renown-lsp dist imports under Node and exports parseReceiptLine", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-lsp/dist/index.js').then(m => { if (typeof m.parseReceiptLine !== 'function' || typeof m.byteOffsetToPosition !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
+test("renown-mcp dist imports under Node and exports handleMessage", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-mcp/dist/index.js').then(m => { if (typeof m.handleMessage !== 'function' || typeof m.createMcpServer !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
 test("no .ts-extension relative imports remain in emitted package sources", () => {
-  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src", "packages/renown-algebra/src", "packages/renown-identity/src", "packages/renown-calibrate/src", "packages/renown-embed/src"]);
+  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src", "packages/renown-algebra/src", "packages/renown-identity/src", "packages/renown-calibrate/src", "packages/renown-embed/src", "packages/renown-lsp/src", "packages/renown-mcp/src"]);
   expect(r.stdout.trim()).toBe("");
 });
