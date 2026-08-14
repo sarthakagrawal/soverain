@@ -11,11 +11,14 @@
  * text-content JSON envelope, failures isError + uniform envelope; the
  * §3.1.9 composition seam createMcpServer({ state, gate?, extraTools? })
  * + handleMessage(server, line)), §3.2 (session state in-process only),
- * §0.2 (stdout + EOF-exit laws). The suites construct the server with
- * `createMcpServer({ state: { env } })` — no gate, no extra tools: the
- * four deterministic tools stand alone here; §3.3's task composes the
- * seven-tool server. Fixtures: conformance/fixtures/renown-r3/corpus
- * [ADR-0010]. Dynamic imports keep the red per-test.
+ * §0.2 (stdout + EOF-exit laws). The in-process tests construct the
+ * server with `createMcpServer({ state: { env } })` — no gate, no extra
+ * tools: the four deterministic tools stand alone there. The SPAWNED
+ * tests drive src/server.ts's self-start, which lazily composes §3.3's
+ * identity-tools: with task 6 merged the spawned surface is the frozen
+ * seven-tool list (post-#6 amendment — the recorded inversion class).
+ * Fixtures: conformance/fixtures/renown-r3/corpus [ADR-0010]. Dynamic
+ * imports keep the red per-test.
  *
  * Task 5, subtask 1 of 1: 12 tests.
  */
@@ -340,7 +343,18 @@ describe("the spawned server (§0.2, §3.1.8)", () => {
     session.send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "frobnicate", arguments: {} } });
     session.send({ jsonrpc: "2.0", id: 4, method: "tools/list" });
     const listed = await session.response((m) => m.id === 4, "the surviving tools/list");
-    expect((listed.result as { tools: { name: string }[] }).tools.map((t) => t.name)).toEqual(["ast", "check", "compile", "query"]);
+    // The spawned self-start composes identity-tools (§3.3 merged): the
+    // surviving surface is the frozen seven, sorted — unlike the in-process
+    // no-extraTools seam above, which stays the four deterministic tools.
+    expect((listed.result as { tools: { name: string }[] }).tools.map((t) => t.name)).toEqual([
+      "ast",
+      "check",
+      "compile",
+      "definition",
+      "entities",
+      "judge",
+      "query",
+    ]);
     expect((await session.response((m) => m.error?.code === -32700, "-32700")).id).toBeNull();
     expect((await session.response((m) => m.id === 2, "-32002 for the pre-init unknown method")).error?.code).toBe(-32002);
     expect((await session.response((m) => m.id === 3, "-32602")).error?.code).toBe(-32602);
