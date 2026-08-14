@@ -202,14 +202,33 @@ export function checkG10CleanIdentity(): string | null {
 // ─── The published divergence set (§1.9.7, CONFLICTS #4) ────────────────────
 
 const KNOWN_DIVERGENCES: readonly { readonly suffix: string; readonly code: string }[] = [
+  // §1.9.7 / CONFLICTS #4 — the two spec divergences, measured on main.
   { suffix: "conformance/fixtures/renown/indented-code-digraph.md", code: "RN001" },
   { suffix: "conformance/fixtures/renown/sequence-over-indented-code.md", code: "RN008" },
+  // r4 §1.1 — the `adopt` input vector. It carries a literal `{<` open digraph
+  // in ordinary prose *by design* (that collision is the whole point of the
+  // fixture: r4 §1.3 step 05 runs `adopt-scan` on a temp copy and expects exit
+  // 1), so it belongs in the published divergence set rather than being
+  // filtered out of the corpus walk — an exclusion would disarm the exact-set
+  // law below for the entire `renown-e2e` fixture tree. Measured at the same
+  // pipeline state as the two above — the m1 §1.3 `check` pair (parse, then
+  // `validateGraph`) that this module's `check()` mirrors, matching
+  // `renown check <path> --json` → exit 1, RN001 "`{<` is never closed" at
+  // startLine 12, the bare unclosed digraph on line 12 of the fixture.
+  { suffix: "conformance/fixtures/renown-e2e/adopt/collisions.md", code: "RN001" },
 ];
 
 /**
- * The two published divergence fixtures fail `check` loudly with their
+ * The three published divergence fixtures fail `check` loudly with their
  * measured codes, and they are the ONLY tracked prose files that fail —
  * never silently skipped from the corpus walk.
+ *
+ * The count is pinned exactly, in both directions: a new tracked prose file
+ * that fails `check` must be admitted to the table above (with the code it was
+ * measured at) rather than excluded from the walk, and a divergence that stops
+ * diverging must leave the table. Weakening this to an inequality, or
+ * filtering any fixture subtree out of `listTrackedProseFiles`, would silently
+ * disarm the guard.
  */
 export function checkKnownDivergencesFailLoudly(): string | null {
   const files = listTrackedProseFiles();

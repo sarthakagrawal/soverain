@@ -9,10 +9,12 @@
 #
 # The repo corpus **deliberately contains failing documents** (m2-interfaces
 # §6.5): the two M1 published-divergence fixtures and M2's declaration-violating
-# `violations.rn`. Exit 1 from step 1, with exactly those three paths listed and
-# nothing else, IS the green outcome — a corpus that indexed clean would mean the
-# divergence fixtures had stopped diverging. Every query afterwards answers over
-# the indexed remainder, which is the other half of the pin.
+# `violations.rn`, joined at R4 by the adopt input vector
+# `renown-e2e/adopt/collisions.md`. Exit 1 from step 1, with exactly those four
+# paths listed and nothing else, IS the green outcome — a corpus that indexed
+# clean would mean the divergence fixtures had stopped diverging. Every query
+# afterwards answers over the indexed remainder, which is the other half of the
+# pin.
 #
 # `violations.rn` violates a *declaration*, so a declaration environment has to
 # be in force for it to fail at all. The demo seeds the dev data home's user
@@ -39,9 +41,16 @@ export SOVERAIN_HOME="$PWD/.soverain-dev"
 renown() { bun run --silent renown "$@"; }
 
 # The §6.5 expected failures, in the order `renown index --json` reports them
-# (`ORDER BY d.path`). This list is the assertion: not "at least these", not "at
-# most these" — exactly these.
+# (`ORDER BY d.path`, binary collation: `-` (0x2D) sorts before `/` (0x2F), so
+# the `renown-e2e` tree precedes `renown/`). Compared unsorted below, so this
+# order is load-bearing. The list is the assertion: not "at least these", not
+# "at most these" — exactly these.
 EXPECTED_FAILURES=(
+  # The r4 §1.1 adopt input vector, deliberately carrying an unclosed `{<` open
+  # digraph (RN001, "`{<` is never closed", line 12) because that is precisely
+  # what r4 §1.3 step 05 `adopt-scan` consumes. It lives OUTSIDE `corpus/`, so
+  # the e2e corpus itself still indexes clean.
+  "conformance/fixtures/renown-e2e/adopt/collisions.md"
   "conformance/fixtures/renown/indented-code-digraph.md"
   "conformance/fixtures/renown/query-corpus/violations.rn"
   "conformance/fixtures/renown/sequence-over-indented-code.md"
@@ -108,13 +117,13 @@ EXPECTED="$(printf '%s\n' "${EXPECTED_FAILURES[@]}")"
 if [ "$OBSERVED" != "$EXPECTED" ]; then
   echo "expected:" >&2; printf '  %s\n' "${EXPECTED_FAILURES[@]}" >&2
   echo "observed:" >&2; printf '%s\n' "$OBSERVED" | sed 's/^/  /' >&2
-  fail "the repo corpus does not fail on exactly the three deliberate documents"
+  fail "the repo corpus does not fail on exactly the four deliberate documents"
 fi
 printf '  ✓ %s\n' "${EXPECTED_FAILURES[@]}"
 [ "$INDEX_CODE" -eq 1 ] || fail "expected exit 1 while failed documents exist, got $INDEX_CODE"
-[ "$FAILED" -eq 3 ] || [ "$SKIPPED" -gt 0 ] \
+[ "$FAILED" -eq 4 ] || [ "$SKIPPED" -gt 0 ] \
   || fail "failed $FAILED with nothing skipped — the counters disagree with the failure list"
-echo "✓ exit 1 with exactly the three deliberate failures — the green outcome"
+echo "✓ exit 1 with exactly the four deliberate failures — the green outcome"
 
 echo
 echo "== 3. the dev_plan query lines =="
