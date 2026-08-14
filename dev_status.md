@@ -1,104 +1,94 @@
 # dev_status
 
-**As of:** 2026-08-14 · **Milestone:** R3 COMPLETE (wave gate MERGE APPROVED; informedUseRate 0.25) → **R4 entry** (integration + close) · **Dogfood level:** D1
+**As of:** 2026-08-14 · **Milestone:** **R4 COMPLETE — the renown deep-build program
+(R0–R4) is closed in code** · **Dogfood level:** D1
 
-> **IN FLIGHT (renown completion run — `plans/renown-completion.md`):** dispatch state: _none in
-> flight_ → **R4 task #1 COMPLETE** (harness + frozen expectation merged at 29828e4; suite 14/14
-> after amendment 11; informedUseRate **0.1875** measured) → **task #2 dispatching**
-> (`specs/requests/r4/task-2.json`, Sonnet-5, --auto-merge, 60min). R4 author path COMPLETE at 6b1d303 (checklist step 5: 25 fixture files + 3 red suites
-> 14/13/9 = 36 tests + 3 requests; amendments 8/9/10 landed — nine verified contract defects
-> corrected pre-dispatch). Tree is intentionally RED here: 31 of the 36 new tests fail by design
-> (5 final-sweep child re-runs pass pre-dispatch). Under the recorded Opus-tdd deviation
-> (DECISIONS 2026-08-14, "R4 execution shape"); attribution ledger `renown/R4-ATTRIBUTION.md`.
-> Baseline re-verified at entry: 1204/0, `tsc -b --force` exit 0, seven links present. Updated at
-> every dispatch boundary; resumption anchors = this line + `specs/requests/` +
-> `subagent_tasks.sqlite` + task branches/worktrees + the attribution ledger.
+> **IN FLIGHT:** _nothing_. The program is closed. **One acceptance is OWED, not done:**
+> the R4 wave gate ran on a fresh **Opus** agent because Fable capacity was exhausted —
+> **Fable acceptance remains outstanding** and is queued in `renown/HANDOFF.md` beside
+> C3/C4/C5. Resumption anchors = this line + `specs/requests/` + `subagent_tasks.sqlite`
+> + `renown/R4-ATTRIBUTION.md`.
 
 ## Check-in ritual
 
 ```sh
-bash checkpoints/r2-demo.sh && bash checkpoints/r1-demo.sh && cat dev_status.md
+bash checkpoints/renown-demo.sh && cat dev_status.md
 ```
 
-## R2 close (2026-08-14) — four extensions live behind the frozen router, and the gate paid twice
+## The published claim
 
-- **1114 tests green** (`bun test`, 87 files, 0 fail), `tsc -b --force` clean over 13
-  packages, demos m1–m4+r1+r2 green from a fresh clone (clone ritual: `bun install` →
-  `tsc -b --force` → five delegation links: profiles-code + the four R2 packages).
-- Shipped: `renown-algebra` (set algebra with SQL oracle + infix front end),
-  `renown-identity` (entity cards, versioned identity, judge with §2.4.5 insert law,
-  audit with honesty pins), `renown-calibrate` (calibration/pool/report with
-  renown-core decimal canonicality), `renown-embed` (char-n-gram reference adapter,
-  content-addressed cache, similar/near-atoms) — all reached ONLY through the frozen
-  ADR-0007 router (the fan-in proved the seam: `runCli([verb, ...rest])`, fixed live).
-  **r2 §7 pin-8 envelope freeze in force: 17 schema strings, ADR-change-only now.**
-- **Wave gate (completion run, Fable-max):** MERGE APPROVED at d801eba, zero blockers.
-  Four laws adversarially verified (similarity-separation smuggle probes all rejected;
-  judge insert is a true splice with byte-identical-card rejection; audit honesty
-  live-probed null-vs-computed; golden non-churn = exactly the one recorded amendment).
-  RECORD items carried to R3: receipts-writer strictness (A2), the 0-of-0
-  informedUseRate ruling (A4), two bounded hardening candidates (A3/A5).
-- **The prior session died at this boundary**; the completion run recovered the fan-in's
-  demo artifacts, then the gate machinery itself surfaced three latent one-line defects
-  (embed `!`-before-`/` scanner residue breaking repo-corpus indexability; two identity
-  `.ts`-specifier dist leaks — one hidden from grep by raw NUL bytes, since respelled).
-  All dispatched, merged, and re-verified; the exact-five r1-demo pin holds again.
-- **Harness: the completion-state-lie kill race is CLOSED** (`waitForJulesExit` — the
-  success path now waits for executor exit before any kill; suite 6/6 + branch-ahead
-  5/5). It took three live guard catches — including the fix's own dispatch — and the
-  proven attempt-2 reproduce-commit recovery each time.
-- **Two-reviewer completion audit (user directive):** Reviewer B — process record
-  CLEAN (29 R2-era DB rows fully reconciled; all six amendments commit-verified; both
-  escalations transcript-mapped), transcript conduct CLEAN, no PMR owed; R3 packet
-  READY-WITH-FIXES (three pre-commit blockers, rulings in hand). Reviewer A — the wave
-  gate above.
+`renown/docs/identity-audit.json` (`renown-audit-publication/1`, frozen `[ADR-0011]`):
 
-## Renown deep-build program — state
+| Field | Value |
+|---|---|
+| `claim.informedUseRate` | **0.1875** — 3 informed of 16 level-0 occurrences |
+| `channels` | `{lsp: 1, mcp: 3}` (strict receipt line counts) |
+| `audit.receipts` | `{records: 4, malformed: 0, files: 2}` |
+| `claim.scope` | `demo-corpus` — **not** the repository's own corpus |
+| `repoCorpus.informedUseRate` | `null`, with a machine-readable reason |
+| `unsupported` | `[]` |
 
-R0 ✓ (Wave B, D1) · R1 ✓ (C2) · R2 ✓ (envelope freeze) · **R3 ✓ (§6 freeze;
-informedUseRate 0.25 — the identity claim's condition is met)** · **R4 next**
-(3 serial tasks: e2e demo corpus → docs + doc-claims → final sweep + audit
-publication; ADR-0011 drafted, flips to accepted at entry). Human checkpoints
-queued: C4 (judge prompt + adapter pin review) · C3 (packaged-extension manual
-smoke — vsix is cargo-trimmed and the audit status bar is honest on the no-router
-default path) · C5 (final sign-off). Gate RECORDs carried into R4: resolver
-freshness divergence note, MCP convention-card fallback note, A3/A5 hardening
-candidates.
+The claim is deliberately narrow: strict within `(handle, identity-class, informed use)`,
+measured over one demo corpus, with four named residuals it does not resolve. The gate
+re-derived every number with an **independent implementation** of the measurement — its
+own occurrence scan, its own receipts parse, its own span join, never calling the
+product's `isInformed()` — and got 16 / 3 / 0.1875 / 4. All three informed occurrences
+match by **exact span**, not document grain. `0 < rate < 1` is structural at both ends:
+13 of 16 occurrences live in documents the drive never opens.
 
-## Queues
+## R4 close — what shipped
 
-- **Stack gaps:** none. **Locked tasks:** none. **Worktrees:** none in flight
-  (branch `task/1805f5c9-*` retained as an inert adjudicated-discard record).
-- Chores: record-attempt residuals (defer-completion is FIXED; remaining: B6
-  attempts-column stores expect-count not test-count — fold into any future
-  record-attempt touch); TASK_STATUS phantom rows (cosmetic); D1 context-injection
-  helper + pre-commit `renown check` hook (deferred enhancements).
-- Human checkpoints queued (never blocking, per the one-shot ruling): **C4** judge
-  prompt + drift vocabulary + adapter pin review · **C3** VS Code manual smoke
-  (after R3) · **C5** final sign-off (after R4). Handoff doc lands at program close.
-- M12 re-examination items (2026-08-12 gate notes): spawn audit best-effort → decide
-  under native enforcement; CF-env guard covers node children only.
+- `conformance/fixtures/renown-e2e/` — the staged two-overlay demo corpus (25 files),
+  exercising all four R2 extensions plus the R3 write-time surface in one flow.
+- `conformance/renown-e2e/` — `harness.ts` (staging, normalization, dual-server receipt
+  driver), `demo-corpus.test.ts` (14), `doc-claims.ts` + `doc-claims.test.ts` (13),
+  `final-sweep.test.ts` (9).
+- `renown/docs/` — `guide.md` (13 sections), `misconceptions.md` (M-1…M-9), and the
+  frozen `identity-audit.json`.
+- `checkpoints/renown-demo.sh` (ten pinned steps, deep sweep, `RENOWN CHECK-IN: PASS`)
+  and `conformance/node-smoke-r4.mjs`.
+
+## Gate result
+
+1240/1240 tests · `tsc -b --force` clean in repo **and** in a fresh clone · **all eight
+demos green from a clean clone at a different path depth**, clone `git status` empty
+(program-wide golden non-churn) · node-smoke exit 0. Verdict: BLOCKED on one defect,
+cleared by amendment 14; the four AMENDs closed or declined-with-reason.
+
+## What is owed (none blocking)
+
+- **Fable acceptance of R4** — the gate ran on an Opus substitute. This is the one
+  outstanding review of the program.
+- **C3** packaged-extension manual smoke · **C4** judge prompt + drift vocabulary +
+  adapter pin · **C5** demo + audit-numbers sign-off. All in `renown/HANDOFF.md`.
+- Recorded, not fixed (deliberate scope cap at amendment 17): the clarify chain's
+  "one class" is unread by any assertion (partly defended — changing `edit(clarify)`
+  fires `missing-drift`, which test 6 pins exactly); `salience` and `outcome` declaration
+  shapes are name-deep.
+- Chore queue: the shared-suite threshold hole (three variants — `passing >=
+  number_of_tests` cannot gate a suite split across subtasks); the executor turn-end stop
+  pattern (six instances; the run-to-completion clause reduces but does not eliminate it);
+  `products/renown-vscode/out-tsc/` untracked and outside the indexer's skip set;
+  B6 attempts-column; TASK_STATUS phantom rows.
 
 ## Metrics
 
-- Packages **15** built + referenced (`tsc -b` ×15) · Products **1**/5 shipped
-  (renown-vscode: CJS bundles + trimmed vsix; C3 manual smoke queued) · Tests
-  **1204** (0 fail) · Program dispatches: 64 DB rows (R1-era 19 · R2-era 29 ·
-  completion-run 16 = R2-close 5 + R3 epoch 7 + 4 recoveries/fixes) · Author-path
-  amendments: 7 · Locks: 0 · Opus-5 escalations: 2 (both recorded, none this run) ·
-  ADRs: 0003–0010 (+0011 drafted) · find-tradeoffs: 28
-- Model policy observations: Sonnet-5 executors remain strong on well-specified
-  single-purpose tasks (all five completion-run dispatches landed attempt-1 or via
-  the lie-race recovery — zero capability failures); Fable-max review again caught
-  what enumeration missed (three latent defects, two contract-blocking packet bugs).
+- Packages **15** · Products **1**/5 · Tests **1240** (0 fail) · ADRs 0003–**0011**
+- Program dispatches: 70 DB rows (R4 = 6, of which 5 ended in a stop or death — **zero
+  capability failures**; every executor's work was correct where it existed)
+- Author-path amendments: **17** (7 through R3, 10 in R4)
+- Model policy this wave (both recorded deviations): executors Sonnet-5; tdd author path
+  **Opus**; final gate **Opus substitute** — Fable exhausted.
 
-## Next: R4 (integration + audit + program close)
+## Method note worth keeping
 
-Per the drafted §2.7 (specs/contracts/r4-dag-draft.md): fold §2.7 into
-architecture.md → flip ADR-0011 to accepted → one `[ADR-0011]` entry commit →
-tdd authors r4 fixtures + 3 red suites (~35 tests) + 3 request JSONs → three
-SEQUENTIAL `dispatch-task.ts` runs (`--auto-merge --model claude-sonnet-5
---timeout-min 60`), each gated on predecessor merge + full conformance → R4 gate
-(audit honesty vs §1.3, doc-claims coverage, freeze integrity, program-wide golden
-non-churn, ALL demos clean-clone) → freeze r4 set → program close (HANDOFF.md for
-C3/C4/C5, memory update, final report).
+Mutation testing at the gate found **five** coverage gaps that reading, reviewing, and a
+continuously-green suite all missed — including one sub-pin with literally zero coverage,
+invisible even to the byte-freeze. Any gate that freezes an artifact should mutation-test
+the pins that artifact is supposed to protect.
+
+## Next
+
+Wave C (M5 memore-core, M6 sprint-core, M7 Harken, M8 Written) per `DEVELOPMENT_PLAN.md`.
+The renown program's envelope corpus is closed: any later change to any frozen renown
+surface is a new ADR under architecture.md §5.

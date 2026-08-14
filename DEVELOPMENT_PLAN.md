@@ -69,7 +69,8 @@ M0 bootstrap
       sandbox-exception window (DECISIONS 2026-08-13 ×8). 909/909 green; tsc -b clean
       ×9 packages; demos m1–m4+r1 green from a fresh clone. C2 envelope freeze per
       merge-gate review.
-- [ ] **R2–R4 — Renown deep-build program** (inserted 2026-08-12, user-approved plan:
+- [x] **R2–R4 — Renown deep-build program** (closed 2026-08-14; R4 gate green on every
+      mechanical leg, **Fable acceptance OWED** — see changelog) (inserted 2026-08-12, user-approved plan:
       `~/.claude/plans/implement-users-atlantic-01-dev-soverain-lexical-token.md`; source:
       `renown/renown-implementation-plan.md`; contracts `specs/contracts/rN-interfaces.md`,
       ADRs 0007–0010; architecture.md §2.4+). Delta on M1/M2: code profiles, dataset
@@ -175,6 +176,31 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-14: **R4 closed — the renown deep-build program (R0–R4) is complete in code.**
+  The e2e demo corpus drives all four R2 extensions and the R3 write-time surface end to
+  end; the published documents are machine-verified against the shipped CLI; the
+  program-wide seeded sweep runs deep in the demo; and the identity audit is **published**
+  at `renown/docs/identity-audit.json` — `informedUseRate` **0.1875** (3 informed of 16
+  level-0 occurrences), `channels {lsp:1, mcp:3}`, `receipts {records:4, malformed:0,
+  files:2}`, `repoCorpus` null with a machine-readable reason, `unsupported []`. Gate:
+  1240/1240 tests, `tsc -b --force` clean in repo and clone, **all eight demos green from
+  a fresh clone at a different path depth with an empty `git status`**. r4 §6 freeze in
+  force — **the program's whole envelope corpus is now closed**; any later change to any
+  frozen renown surface is a new ADR.
+  **Seventeen author-path amendments**, each adjudicated against source or live
+  measurement. Nine were found before dispatch, eight during. The two most consequential
+  were silent passes: a pinned step whose `filtered` non-null assertion was satisfied by
+  its own failure mode, and a regeneration clause that would have published an audit taken
+  from a *shorter run than the demo performs*. Five more coverage gaps were found by
+  **mutation testing** at the gate — all five were green for reasons unrelated to what
+  they claimed, including one (`split-into` successor naming) with literally zero coverage.
+  **Execution honesty:** six dispatches produced five stop-or-death events; no capability
+  failures — every executor's work was correct where it existed, and the wave was carried
+  by the recovery ritual. **Two deviations recorded, neither silent:** the tdd author path
+  ran the tdd-developer role on **Opus** (Fable capacity exhausted), and the final
+  merge-gate ran on a **fresh Opus agent** for the same reason — so **Fable acceptance
+  remains OWED** and is queued alongside C3/C4/C5 in `renown/HANDOFF.md`. Per-artifact
+  authorship and re-derivation commands are in `renown/R4-ATTRIBUTION.md`.
 - 2026-08-14: R3 closed (Fable wave gate: MERGE APPROVED, zero blockers) — the
   write-time surface is live: renown-lsp (server/features/receipts), renown-mcp
   (NDJSON protocol, seven tools, serve-before-accept), and the renown-vscode
