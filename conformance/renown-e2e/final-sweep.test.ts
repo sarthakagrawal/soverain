@@ -9,9 +9,12 @@
  * mutated, never supplemented; RENOWN_JUDGE is never set), §3.2 (the
  * `renown-audit-publication/1` artifact and its three mechanical laws —
  * provenance closure, null-with-reason, reproducibility), §3.3 (the four
- * regeneration equalities), §5.2.3 (the suite obligations), §6 (what freezes),
- * §0.2 (hermeticity), §4.2/§4.3 (exit codes asserted exactly; a child failure
- * carries the child's identity and a bounded output tail).
+ * regeneration equalities — (a) as corrected by AMENDMENT 12: a regeneration
+ * REPLAYS the §1.3 catalog through `audit-informed`; it is not the
+ * "stage → drive → audit" shorthand the clause used to carry, which omitted
+ * step 13 and so could never satisfy (b)), §5.2.3 (the suite obligations),
+ * §6 (what freezes), §0.2 (hermeticity), §4.2/§4.3 (exit codes asserted
+ * exactly; a child failure carries the child's identity and a bounded tail).
  * Consumes conformance/renown-e2e/harness.ts (task #1, merged) and
  * conformance/fixtures/renown-e2e/demo-corpus-expected.json [ADR-0011];
  * freezes renown/docs/identity-audit.json [ADR-0011].
@@ -41,6 +44,19 @@ const HARNESS_PATH = fileURLToPath(new URL("./harness.ts", import.meta.url));
 const HARNESS_URL = new URL("./harness.ts", import.meta.url).href;
 const EXPECTED_FILE = join(REPO, "conformance", "fixtures", "renown-e2e", "demo-corpus-expected.json");
 const PUBLICATION = join(REPO, "renown", "docs", "identity-audit.json");
+/**
+ * §1.3 step 13's recorded-judge fixture directory, resolved from THIS MODULE's
+ * URL rather than from a relative string. `runRouter` pins the child's cwd to
+ * the repo root (amendment 9), but this suite's own cwd is whatever `bun test`
+ * was invoked from — the demo script, the gate, and a bare `bun test` do not
+ * agree — and `--fixtures` is resolved by the child against its own cwd. An
+ * absolute path is the only spelling that is invariant across all three, and it
+ * never reaches a frozen artifact (the judge envelope is not published).
+ */
+const JUDGE_FIXTURES = join(REPO, "conformance", "fixtures", "renown-e2e", "judge");
+/** §1.1's planted narrow edit: the one handle whose card enters the run
+ *  awaiting a drift classification, and so the one step 13 judges. */
+const JUDGED_HANDLE = "e_quay-crane";
 
 const DEEP = process.env["RENOWN_SWEEP_DEEP"] === "1";
 
@@ -211,27 +227,94 @@ interface Regeneration {
 }
 
 let regenerationMemo: Promise<Regeneration> | null = null;
-/** Memoized so the four §3.3 tests share one stage → drive → audit run. */
+/** Memoized so the four §3.3 tests share one catalog replay. */
 function regenerate(): Promise<Regeneration> {
   regenerationMemo ??= runRegeneration();
   return regenerationMemo;
 }
 
+/** Envelopes ride the LAST non-empty stdout line (demo-corpus.test.ts's rule —
+ *  a verb may print progress ahead of its envelope). */
+function lastEnvelope<T>(stdout: string, id: string): T {
+  const line = stdout.split("\n").filter((text) => text.trim() !== "").at(-1) ?? "";
+  try {
+    return JSON.parse(line) as T;
+  } catch {
+    throw new Error(`regeneration: step ${id} emitted no JSON envelope on stdout (last non-empty line: ${JSON.stringify(line.slice(0, 200))})`);
+  }
+}
+
 async function runRegeneration(): Promise<Regeneration> {
   const h = await harness();
+  if (!existsSync(JUDGE_FIXTURES)) throw new Error("red: conformance/fixtures/renown-e2e/judge/ does not exist yet (r4 §1.3 step 13 — task #1 commits it [ADR-0011])");
   const staged = await h.stageCorpus();
   const env: Record<string, string | undefined> = { ...process.env, SOVERAIN_HOME: staged.home };
 
-  const indexed = await h.runRouter(["index", staged.root, "--profiles", "code", "--json"], env);
-  if (indexed.exitCode !== 0) throw new Error(`regeneration: index exited ${String(indexed.exitCode)}`);
-  const refreshed = await h.runRouter(["entities", "refresh", "--root", staged.root, "--json"], env);
-  if (refreshed.exitCode !== 0) throw new Error(`regeneration: entities refresh exited ${String(refreshed.exitCode)}`);
+  const step = async (id: string, args: readonly string[], expected: number, why = ""): Promise<RouterResult> => {
+    const out = await h.runRouter(args, env);
+    if (out.exitCode !== expected) {
+      throw new Error(
+        `regeneration: step ${id} exited ${String(out.exitCode)}; §1.3 pins ${String(expected)}${why === "" ? "" : ` (${why})`}\n${tail(`${out.stdout}\n${out.stderr}`, 20)}`,
+      );
+    }
+    return out;
+  };
 
+  // ── §3.3(a) AS AMENDED (amendment 12) ──────────────────────────────────────
+  // The clause used to say "a fresh stage → drive → audit run". That shorthand
+  // omitted step 13, so the regenerated audit still carried `missing-drift` and
+  // never acquired the `stale-lock` warning — the exact opposite pair from the
+  // `audit-informed` envelope that (b) demands byte-equality with, which is
+  // taken at the END of the 22-step catalog. The two clauses were mutually
+  // unsatisfiable. A regeneration therefore REPLAYS the §1.3 catalog through
+  // `audit-informed`: at minimum every step that MUTATES identity state, in
+  // catalog order. (The steps left out — 02–09, 11, 12, 15–21 — are reads, or
+  // write only to the temp dataset/scratch, so the audit's four inputs (the
+  // index, the cards on disk, `.renown/lock.json`, `.renown/receipts/`) are
+  // identical to the catalog's at the moment it audits.)
+  //
+  // THE ORDER IS THE DEMONSTRATION, NOT AN ACCIDENT. `refresh` (10) writes
+  // `.renown/lock.json` carrying the card's PRE-judgment `cardSha256`; step 13
+  // then rewrites those bytes and NO second refresh follows, so the hash
+  // mismatches at audit time and `stale-lock` is a true report of the corpus's
+  // real state (§1.6(f), amendment 8 D5). Hoisting the refresh after the judge —
+  // or "helpfully" adding a second one — deletes the warning and breaks (b).
+  // Do not tidy this.
+  await step("01 index", ["index", staged.root, "--profiles", "code", "--json"], 0);
+  await step("10 entities-refresh", ["entities", "refresh", "--root", staged.root, "--json"], 0);
+
+  const judged = await step(
+    "13 judge-drift",
+    ["judge", JUDGED_HANDLE, "--kind", "edit-drift", "--provider", "recorded", "--fixtures", JUDGE_FIXTURES, "--root", staged.root, "--write", "--json"],
+    0,
+    "the recorded provider accepts; RENOWN_JUDGE is never set (§3.1, r2 §2.4.2)",
+  );
+  // Exit 0 alone is not enough. A recorded provider that accepted nothing, or
+  // accepted without writing, would leave `missing-drift` standing and quietly
+  // regenerate the very artifact this amendment exists to correct — so the
+  // §1.3 step-13 envelope is asserted here, not assumed.
+  const judgeVerdict = lastEnvelope<{ schema: string; accepted: boolean; written: boolean }>(judged.stdout, "13 judge-drift");
+  if (judgeVerdict.schema !== "renown-judge/1" || !judgeVerdict.accepted || !judgeVerdict.written) {
+    throw new Error(
+      `regeneration: step 13 did not land the judgment (${JSON.stringify({ schema: judgeVerdict.schema, accepted: judgeVerdict.accepted, written: judgeVerdict.written })}) — ` +
+        "§1.3 pins renown-judge/1 with accepted: true, written: true",
+    );
+  }
+
+  const reindexed = await step("14 reindex", ["index", staged.root, "--profiles", "code", "--json"], 0);
+  // Non-vacuity: the judged card's bytes changed, so hash-based invalidation
+  // has to re-parse at least it. The exact {parsed, skipped, failed} triple is
+  // demo-corpus.test.ts's to pin — this suite only needs the reindex to be real.
+  const reindexReport = lastEnvelope<{ report: { parsed: number } }>(reindexed.stdout, "14 reindex").report;
+  if (reindexReport.parsed < 1) throw new Error(`regeneration: step 14 re-parsed ${String(reindexReport.parsed)} documents — the judged card did not re-index (§1.3 step 14)`);
+
+  // The §1.5 drive and the audit come after the reindex, exactly as the catalog
+  // runs them (the LSP leg completes at an INDEXED occurrence, so a stale index
+  // would give the receipt a different span and a different join grain).
   const channels = await h.driveReceipts(staged);
 
-  const audited = await h.runRouter(["entities", "audit", "--root", staged.root, "--json"], env);
-  if (audited.exitCode !== 1) throw new Error(`regeneration: entities audit exited ${String(audited.exitCode)} (the surviving frozen-handle-use pins it to 1)`);
-  const audit = JSON.parse(audited.stdout.trim()) as AuditEnvelope;
+  const audited = await step("22 audit-informed", ["entities", "audit", "--root", staged.root, "--json"], 1, "the surviving frozen-handle-use pins it to 1");
+  const audit = lastEnvelope<AuditEnvelope>(audited.stdout, "22 audit-informed");
   const normalizedAudit = h.normalizeEnvelope(audit, staged, []) as Record<string, unknown>;
 
   // §3.1.5 / §1.5.3: the strict line counts, recomputed here rather than
@@ -323,7 +406,7 @@ describe("§3.1 — the program-wide seeded re-run", () => {
 // ════════════════════════════════════════════════════════════════════════════
 
 describe("§3.2/§3.3 — the audit publication reproduces, agrees, and stays honest", () => {
-  test("6. (a) a fresh stage → drive → audit run byte-equals renown/docs/identity-audit.json", async () => {
+  test("6. (a) a fresh replay of the §1.3 catalog through audit-informed byte-equals renown/docs/identity-audit.json", async () => {
     const run = await regenerate();
 
     // Shape first, so a freeze can never record a malformed artifact.
