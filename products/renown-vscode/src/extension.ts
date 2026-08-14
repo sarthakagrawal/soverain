@@ -82,10 +82,14 @@ async function refreshAudit(): Promise<void> {
   if (client === undefined || statusBarItem === undefined) return;
   try {
     const audit = (await client.sendRequest("renown/audit", {})) as AuditEnvelope;
-    if (audit.informedUseRate !== null) {
+    if (typeof audit.informedUseRate === "number") {
       statusBarItem.text = `Renown: ${Math.round(audit.informedUseRate * 100)}% informed`;
-    } else {
+    } else if (audit.informedUseRate === null) {
       statusBarItem.text = "Renown: no receipts";
+    } else {
+      // ok:false router-failure envelope: resolved, not thrown (r3 §1.1.6),
+      // and carries no informedUseRate field at all.
+      throw new Error("renown/audit resolved a failure envelope");
     }
     const records = audit.receipts?.records ?? 0;
     const rawUses = audit.rawUses?.count ?? 0;
