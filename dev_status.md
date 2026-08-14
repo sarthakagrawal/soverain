@@ -2,6 +2,11 @@
 
 **As of:** 2026-08-13 · **Milestone:** R1 COMPLETE (C2 ✓) → **R2 entry** (four extension streams) · **Dogfood level:** D1
 
+> **IN FLIGHT (renown completion run, 2026-08-14 — `plans/renown-completion.md`):** this file is
+> two waves stale below this line (R2's 19 tasks are merged; full rewrite lands at R2 close).
+> Live dispatch state: _none in flight_. Updated at every dispatch boundary; resumption anchors =
+> this line + `specs/requests/` + `subagent_tasks.sqlite` + task branches/worktrees.
+
 ## Check-in ritual
 
 ```sh
@@ -54,7 +59,13 @@ defer chore (during R2), r1-demo cold-clone chore (before C3).
 - Chores: record-attempt defer-completion (harness, during R2); r1-demo cold-clone
   prerequisite builds (before C3); D1 context-injection helper + pre-commit
   `renown check` hook (deferred enhancements); TASK_STATUS phantom rows (stale
-  in_progress from recovered/dead tasks — harness has no status-flip; cosmetic).
+  in_progress from recovered/dead tasks — harness has no status-flip; cosmetic);
+  **sixth inversion queued** (stream-gate N1): the r1 dataset-and-verbs +
+  cli-r1 "not yet installed" byte-pins for calibrate/pool/report (and remaining
+  future verbs) invert when packages resolve — author-path amendment planned WITH
+  the R2 fan-in, not discovered at the gate. (The 3a amendment already made these
+  resolution-conditional — verify the conditional probes flip correctly once
+  implementations land, rather than assuming.)
 - M12 re-examination items (2026-08-12 gate notes): spawn audit best-effort → decide
   under native enforcement; CF-env guard covers node children only.
 
