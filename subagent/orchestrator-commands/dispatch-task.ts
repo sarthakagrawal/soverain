@@ -36,7 +36,7 @@ import { insertTask, buildTaskReport, getSubtasks, getTask, updateSubtaskTestCon
 import { writeDevelopmentPlan } from "../generate-plan";
 import { provisionWorktree, mergeWorktree, cleanupWorktree, resolveInsideWorktree, verifyBranchAdvanced } from "../worktree";
 import { loadPromptContext, renderPrompt } from "../render-prompt";
-import { spawnJules, killJules } from "../spawn-jules";
+import { spawnJules, killJules, waitForJulesExit } from "../spawn-jules";
 import { watch } from "fs";
 import { dirname } from "node:path";
 
@@ -199,6 +199,9 @@ async function finalize(outcome: "success" | "failed" | "timeout") {
   log("task-finished", { outcome, task_id: taskId });
 
   // Kill Jules if still running
+  if (outcome === "success") {
+    await waitForJulesExit(jules.pid, 120_000);
+  }
   await killJules(jules.pid);
 
   // Build final report

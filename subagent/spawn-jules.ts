@@ -103,6 +103,23 @@ export function isJulesAlive(pid: number): boolean {
 }
 
 /**
+ * Wait for a Jules process to exit on its own, without signaling it.
+ *
+ * Polls `isJulesAlive` every `pollMs` until the process is gone (resolves
+ * true, immediately for an already-dead pid) or `graceMs` elapses with it
+ * still alive (resolves false). Pure observation — no DB access, never
+ * sends a signal. Callers decide what to do on false (e.g. kill).
+ */
+export async function waitForJulesExit(pid: number, graceMs: number, pollMs = 500): Promise<boolean> {
+  const start = Date.now();
+  while (isJulesAlive(pid)) {
+    if (Date.now() - start >= graceMs) return false;
+    await Bun.sleep(pollMs);
+  }
+  return true;
+}
+
+/**
  * Kill a Jules process gracefully, then forcefully if needed.
  *
  * Signals the process group (Jules is spawned detached, so its pid is the
