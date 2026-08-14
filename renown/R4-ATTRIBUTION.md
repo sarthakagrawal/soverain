@@ -77,7 +77,36 @@ plus a designed strict-subset numerator. **The gate must prove the numerator
 against the live drive** — this is the single most load-bearing unverified number
 in the wave, and it is the one the published claim depends on.
 
+| 7 | `conformance/renown-e2e/{demo-corpus,doc-claims,final-sweep}.test.ts` (36 tests) + `specs/requests/r4/task-{1,2,3}.json` | tdd-role (opus-5) | `6b1d303` | `bun test <suite>` — counts must read 14 / 13 / 9; `test_content` must byte-match each suite | **yes** |
+| 8 | amendments 10, 11, 12 (contract + suite halves) | orchestrator (opus-5) for contract; tdd-role (opus-5) for suite edits | `6b1d303`, `a84b5aa`, `50b2d81`, `d4469b4` | re-adjudicate D6–D9 and the §3.3(a) inconsistency against source | **yes** |
+| 9 | `conformance/renown-e2e/harness.ts` + `conformance/fixtures/renown-e2e/demo-corpus-expected.json` | executor (sonnet-5) | `07354cb` (merge `29828e4`) | `bun test conformance/renown-e2e/demo-corpus.test.ts` → 14/14 | no |
+| 10 | `renown/docs/guide.md`, `renown/docs/misconceptions.md`, `conformance/renown-e2e/doc-claims.ts` | executor (sonnet-5) | `34f8501`, `00b3c0d` (merge `f0bf88b`) | `bun test conformance/renown-e2e/doc-claims.test.ts` → 13/13 | no |
+| 11 | `checkpoints/renown-demo.sh`, `conformance/node-smoke-r4.mjs`, `renown/docs/identity-audit.json` | executor (sonnet-5), **extracted from a pre-commit death by** orchestrator (opus-5) | _pending_ | `node conformance/node-smoke-r4.mjs`; `bash checkpoints/renown-demo.sh` → `RENOWN CHECK-IN: PASS` | **yes** |
+| 12 | `renown/HANDOFF.md` | orchestrator (opus-5) | _pending_ | — | no |
+
 _(rows appended as the wave proceeds)_
+
+## Execution record — six dispatches, five stop-or-death events
+
+Every R4 dispatch ended early. None was a capability failure; the executors'
+work was correct each time it existed. The wave was carried by the recovery
+ritual, and the gate should read the dispatch log with that in mind.
+
+| Dispatch | Outcome | Recovery |
+|---|---|---|
+| task-1 | stopped after subtask 1 | branch-ahead verified, merged `29828e4`; 2 failures were **suite** defects (one the orchestrator's contaminated measurement) → amendment 11, no re-dispatch |
+| task-2 | stopped after subtask 1 | merged `f0bf88b`; re-dispatched subtask 2 with the threshold raised to the **full suite** (its declared 6 was already satisfied by 7 passing tests) |
+| task-2-sub2 | **completed cleanly**, 13/13 | — |
+| task-3 | pre-commit death, 0 attempts | subtask 1 verified a genuine no-op; its finding (**the worktree ships with no `node_modules`**) carried into the re-dispatch |
+| task-3-sub2 | pre-commit death, all 3 deliverables written | extracted by hand, verified, committed as a recovery |
+
+**Threshold weakness, three variants, for the harness chore queue.** `passing >=
+number_of_tests` cannot gate a shared suite: (a) it admitted 2 failing tests in
+subtask 1's own scope at task-1 because later-subtask passes inflated the count;
+(b) a subtask-2 re-dispatch inherits a **pre-satisfied** threshold; (c) task-3's
+subtask 2 has deliverables that are gate-executed, not bun-test-executed
+(§5.2.3), so the test gate cannot see them at all. Each was mitigated by hand
+this wave; none is fixed in the harness.
 
 ## Mechanical verification owed on row 3 (orchestrator; the tdd role has no shell)
 
