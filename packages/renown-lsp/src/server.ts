@@ -42,6 +42,18 @@ import {
 import { loadRegistryEnvironment, type RegistryEnvironment } from "@soverain/renown-index";
 import { readCard, readLockFile, type CardOutcome, type LockOutcome } from "@soverain/renown-identity";
 
+import {
+  codeActionsAt,
+  completionsAt,
+  definitionAt,
+  documentDiagnostics,
+  hoverAt,
+  inlayHints,
+  type FeatureDocument,
+  type RecordReceiptArgs,
+} from "./features.js";
+import { appendReceipt, type ReceiptRecord } from "./receipts.js";
+
 // ─── §4 errors (RL001–RL005) ──────────────────────────────────────────────────
 
 export type RlCode = "RL001" | "RL002" | "RL003" | "RL004" | "RL005";
@@ -357,6 +369,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
     let state: ServerState | null = null;
     let corpusRoot = process.cwd();
     let dynamicWatchRegistration = false;
+    let clientInfo: { readonly name?: string; readonly version?: string } | null = null;
 
     const reloadState = (): void => {
       try {
@@ -366,9 +379,24 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
       }
     };
 
+    const featureDocumentFor = (uri: string): FeatureDocument | null => {
+      const document = documents.get(uri);
+      if (document === undefined) return null;
+      const path = corpusRelativePath(corpusRoot, uri) ?? uri;
+      return { uri, path, text: document.getText() };
+    };
+
+    const publishDiagnosticsFor = (uri: string): void => {
+      if (state === null) return;
+      const doc = featureDocumentFor(uri);
+      if (doc === null) return;
+      void connection.sendDiagnostics({ uri, diagnostics: documentDiagnostics(state, doc) as never });
+    };
+
     connection.onInitialize((params: InitializeParams): InitializeResult => {
       corpusRoot = resolveCorpusRoot(params);
       dynamicWatchRegistration = params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
+      clientInfo = params.clientInfo ?? null;
       reloadState();
       return {
         capabilities: {
@@ -392,6 +420,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
 
     connection.onDidChangeWatchedFiles(() => reloadState());
     documents.onDidSave(() => reloadState());
+    documents.onDidChangeContent((change) => publishDiagnosticsFor(change.document.uri));
 
     connection.onRequest("renown/audit", async (): Promise<unknown> => {
       try {
@@ -409,6 +438,72 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
     connection.onRequest("renown/card", (params: { readonly uri: string; readonly position: Position }): CardSummaryResult | null => {
       if (state === null) return null;
       return resolveCardAt(state, documents, params.uri, params.position);
+    });
+
+    connection.onCompletion((params) => {
+      if (state === null) return [];
+      const doc = featureDocumentFor(params.textDocument.uri);
+      if (doc === null) return [];
+      return completionsAt(state, doc, params.position) as never;
+    });
+
+    connection.onHover((params) => {
+      if (state === null) return null;
+      const doc = featureDocumentFor(params.textDocument.uri);
+      if (doc === null) return null;
+      return hoverAt(state, doc, params.position) as never;
+    });
+
+    connection.onDefinition((params) => {
+      if (state === null) return null;
+      const doc = featureDocumentFor(params.textDocument.uri);
+      if (doc === null) return null;
+      return definitionAt(state, doc, params.position) as never;
+    });
+
+    connection.languages.inlayHint.on((params) => {
+      if (state === null) return [];
+      const doc = featureDocumentFor(params.textDocument.uri);
+      if (doc === null) return [];
+      return inlayHints(state, doc) as never;
+    });
+
+    connection.onCodeAction((params) => {
+      if (state === null) return [];
+      const doc = featureDocumentFor(params.textDocument.uri);
+      if (doc === null) return [];
+      return codeActionsAt(state, doc, params.context.diagnostics as never) as never;
+    });
+
+    connection.onExecuteCommand(async (params) => {
+      if (params.command !== "renown.recordReceipt" || state === null) return null;
+      const args = params.arguments?.[0] as RecordReceiptArgs | undefined;
+      if (args === undefined) return null;
+
+      const document = corpusRelativePath(corpusRoot, args.uri);
+      const span =
+        document === null
+          ? null
+          : (() => {
+              const text = documents.get(args.uri)?.getText() ?? "";
+              const startByte = positionToByteOffset(text, args.range.start);
+              return { startByte, endByte: startByte + Buffer.byteLength(args.handle, "utf8") };
+            })();
+
+      const record: ReceiptRecord = {
+        schema: "renown-receipt/1",
+        servedAt: new Date().toISOString(),
+        channel: "lsp",
+        writer: `lsp:${clientInfo?.name ?? "unknown"}`,
+        handle: args.handle,
+        defVersion: args.defVersion,
+        contextSha256: args.contextSha256,
+        document,
+        span,
+      };
+      appendReceipt(corpusRoot, record);
+      await connection.sendNotification("renown/receipt", { handle: args.handle, defVersion: args.defVersion, channel: "lsp" });
+      return null;
     });
 
     documents.listen(connection);
