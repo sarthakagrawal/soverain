@@ -39,6 +39,38 @@ test("renown-core dist imports under Node and exports parseDocument", () => {
   expect(r.status).toBe(0);
 });
 
+test("renown-algebra dist imports under Node and exports parseInfix", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-algebra/dist/index.js').then(m => { if (typeof m.parseInfix !== 'function' || typeof m.evaluate !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
+test("renown-identity dist imports under Node and exports readCard", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-identity/dist/index.js').then(m => { if (typeof m.readCard !== 'function' || typeof m.computeLock !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
+test("renown-calibrate dist imports under Node and exports calibrate", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-calibrate/dist/index.js').then(m => { if (typeof m.calibrate !== 'function' || typeof m.pool !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
+test("renown-embed dist imports under Node and exports charNgramVector", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/renown-embed/dist/index.js').then(m => { if (typeof m.charNgramVector !== 'function' || typeof m.cosine !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
 test("no .ts-extension relative imports remain in emitted package sources", () => {
   const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src"]);
   expect(r.stdout.trim()).toBe("");
