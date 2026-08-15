@@ -17,7 +17,21 @@
  * the build cannot be relocated to a temp dir). The vsix is removed after
  * the listing assertion — dist/ is gitignored, the vsix is not.
  *
- * Task 4, subtask 2 of 2: 4 tests (13 for the task).
+ * [ADR-0013] adds the manifest surface this file now pins: the
+ * four-command `contributes.commands` set bidirectionally against the
+ * registered ids (D3), `contributes.languages` still bound to `.rn` alone
+ * and the 0.2.0 version (D5), and the three-key
+ * `contributes.configuration` set with its types and defaults (D2/D5). No
+ * §2.5 assertion is inverted — the vsix listing floor is unchanged and no
+ * manifest field appears in the listing — so the four tests above are
+ * carried forward unchanged.
+ *
+ * Counts, mechanically: 4 pre-ADR-0013 tests here + 2 new = 6;
+ * extension.test.ts 10 + 13 = 23. Task 4, subtask 2 of 2 (29 for the
+ * task). The e960e1a headers disagreed — this file claimed 13 for the
+ * task, extension.test.ts claimed 14, and the true total was 10 + 4 = 14:
+ * the R3-gate R1 amendment added a test to the sibling and updated only
+ * that file's header. Both headers are corrected together here.
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -84,6 +98,129 @@ describe("the vsix packaging smoke (§2.5)", () => {
       expect(listing.stdout).toContain("extension/dist/server.js");
     } finally {
       rmSync(vsix, { force: true });
+    }
+  });
+});
+
+// ─── [ADR-0013] the contributed manifest surface (D2, D3, D5) ────────────────
+
+interface ContributedCommand {
+  command: string;
+  title: string;
+}
+
+interface ContributedLanguage {
+  id: string;
+  extensions: string[];
+  aliases: string[];
+}
+
+interface ConfigurationProperty {
+  type: string;
+  default?: unknown;
+  description?: string;
+}
+
+interface Manifest {
+  version: string;
+  contributes: {
+    // Optional in the type, mandatory in the assertions: an absent block must
+    // read as a clear red, not as a TypeError from a non-null assumption.
+    commands?: ContributedCommand[];
+    configuration?: { title: string; properties: Record<string, ConfigurationProperty> };
+    languages?: ContributedLanguage[];
+  };
+}
+
+function readManifest(): Manifest {
+  const path = join(PRODUCT, "package.json");
+  if (!existsSync(path)) throw new Error(`vacuity: no extension manifest at ${path}`);
+  return JSON.parse(readFileSync(path, "utf8")) as Manifest;
+}
+
+/**
+ * The ids the extension actually registers, read out of the source rather
+ * than imported: this file has no vscode mock seam (that is extension.test.ts,
+ * and §2.3 pins it to exactly two mocked specifiers). The pinned call style is
+ * a literal id at each `registerCommand("…")` site, which is what
+ * src/extension.ts already does; the count assertion below turns a scan that
+ * matches nothing into a red test rather than a vacuous pass.
+ */
+function registeredCommandIds(): string[] {
+  const path = join(PRODUCT, "src", "extension.ts");
+  if (!existsSync(path)) throw new Error(`vacuity: no extension source at ${path}`);
+  const source = readFileSync(path, "utf8");
+  return [...source.matchAll(/registerCommand\(\s*"([^"]+)"/g)].map((match) => match[1]!);
+}
+
+describe("the contributed command and configuration surface (ADR-0013 D3/D5)", () => {
+  const PINNED_COMMANDS: Record<string, string> = {
+    "renown.refreshAudit": "Renown: Refresh Audit Status",
+    "renown.restartServer": "Renown: Restart Language Server",
+    "renown.showAudit": "Renown: Show Audit Report",
+    "renown.showCard": "Renown: Show Entity Card",
+  };
+
+  const PINNED_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
+    "renown.corpusRoot": { type: "string", default: "" },
+    "renown.receipts.enabled": { type: "boolean", default: true },
+    "renown.serverPath": { type: "string", default: "" },
+  };
+
+  test("the contributed surface: four pinned commands bidirectionally, languages still .rn-only, version 0.2.0", () => {
+    const manifest = readManifest();
+    const contributed = manifest.contributes.commands;
+    if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
+    expect(Array.isArray(contributed)).toBe(true);
+    expect(contributed.length).toBe(4);
+
+    const contributedIds = contributed.map((entry) => entry.command).sort();
+    expect(contributedIds).toEqual(Object.keys(PINNED_COMMANDS).sort());
+    for (const entry of contributed) {
+      expect(entry.title).toBe(PINNED_COMMANDS[entry.command]);
+    }
+
+    // Bidirectional: a contributed id the extension never registers is a
+    // palette entry that does nothing; a registered id that is not contributed
+    // is unreachable from the palette. Both directions are pinned here.
+    const registered = registeredCommandIds();
+    expect(registered.length).toBe(4);
+    expect([...registered].sort()).toEqual(contributedIds);
+
+    // D5: contributes.languages is unchanged. Reach is widened by the D1
+    // selector, NOT by binding more extensions to the "renown" language id —
+    // adding ".md" here would retype every markdown file in every workspace
+    // as renown and break markdown editing outside this extension entirely.
+    expect(manifest.contributes.languages).toEqual([
+      { id: "renown", extensions: [".rn"], aliases: ["Renown"] },
+    ]);
+
+    // D5: the increment ships as 0.2.0.
+    expect(manifest.version).toBe("0.2.0");
+  });
+
+  test("contributes.configuration is exactly the three renown.* keys with their pinned types and defaults", () => {
+    const manifest = readManifest();
+    const configuration = manifest.contributes.configuration;
+    if (configuration === undefined) throw new Error("red: contributes.configuration is not declared");
+    // The pinned form is the single object, not the array form.
+    expect(Array.isArray(configuration)).toBe(false);
+    expect(configuration.title).toBe("Renown");
+
+    const properties = configuration.properties;
+    expect(Object.keys(properties).sort()).toEqual(Object.keys(PINNED_CONFIGURATION).sort());
+
+    for (const [key, pinned] of Object.entries(PINNED_CONFIGURATION)) {
+      const property = properties[key];
+      if (property === undefined) throw new Error(`vacuity: ${key} is not contributed`);
+      expect(property.type).toBe(pinned.type);
+      // Declared, not merely absent-and-falsy: VS Code shows the declared
+      // default in the settings UI, and D2's semantics are stated in terms of
+      // it (receipts on by default, both paths empty by default).
+      expect(Object.hasOwn(property, "default")).toBe(true);
+      expect(property.default).toEqual(pinned.default);
+      expect(typeof property.description).toBe("string");
+      expect((property.description ?? "").length).toBeGreaterThan(0);
     }
   });
 });

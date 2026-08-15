@@ -248,7 +248,7 @@ lock, and binding state.
 
 ### 1.2 `src/features.ts` — completion, hover, diagnostics, inlay hints, go-to-card, near-atoms (2 subtasks)
 
-Features apply to documents whose languageId is `renown` or whose path ends `.rn`
+Features apply to documents matching the ADR-0013 reach set (languageId `renown`, `markdown`, or `plaintext`, scheme `file`) — the r3 form named `renown`/`.rn` only
 (profile via `profileForPath`, default markdown). A document whose parse fails has no
 completion/hover/definition/inlay semantics (fail-closed); it has diagnostics.
 
@@ -374,7 +374,7 @@ contributes client wiring, the card preview, and the audit status bar. It consum
 `name: "renown-vscode"`, `publisher: "soverain"`, `displayName: "Renown"`,
 `engines: { vscode: "^1.91.0" }`, `main: "./dist/extension.js"`,
 `type: "commonjs"` (the host `require()`s `main` — §2.4),
-`activationEvents: ["onLanguage:renown"]` (commands auto-activate ≥ 1.74);
+`activationEvents`: **amended by ADR-0013** to cover the reach set (`onLanguage:renown`, `onLanguage:markdown`, `onLanguage:plaintext`) — the r3 form `["onLanguage:renown"]` left the extension inert in the files annotations actually live in (commands auto-activate ≥ 1.74);
 `contributes.languages: [{ id: "renown", extensions: [".rn"], aliases: ["Renown"] }]`;
 `contributes.commands: ["renown.showCard" ("Renown: Show Entity Card"),
 "renown.refreshAudit" ("Renown: Refresh Audit Status")]`. `private: true` (repo law;
@@ -383,7 +383,7 @@ contributes client wiring, the card preview, and the audit status bar. It consum
 ### 2.2 `src/extension.ts` — activation and client wiring (2 subtasks)
 
 1. **`activate(context)`** constructs one `LanguageClient` (id `"renown"`, name
-   `"Renown"`): `documentSelector: [{ language: "renown" }]`; `serverOptions` runs
+   `"Renown"`): `documentSelector` — **amended by ADR-0013** to the three-filter reach array (`renown`, `markdown`, `plaintext`, each with `scheme: "file"`); the r3 form was `[{ language: "renown" }]`. Code hosts are deliberately EXCLUDED: `renown-lsp` does not depend on `renown-profiles-code` and `profileForPath` returns null for `.ts`/`.py`, so they would fall back to `markdownProfile` and lex `^` operators as rag occurrences. `serverOptions` runs
    the **bundled** server `context.asAbsolutePath("dist/server.js")` with
    `transport: TransportKind.stdio` and `runtime` = `"bun"` when a `bun` executable
    is spawnable (probe once; the repo's primary runtime), else the extension host's
