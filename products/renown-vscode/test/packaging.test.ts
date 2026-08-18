@@ -14,8 +14,9 @@
  *
  * The suite runs the scaffold's own scripts as subprocesses in the
  * product directory (the bundles resolve ../../../packages/renown-lsp, so
- * the build cannot be relocated to a temp dir). The vsix is removed after
- * the listing assertion — dist/ is gitignored, the vsix is not.
+ * the build cannot be relocated to a temp dir). Packaging accepts an
+ * explicit output path: tests own and remove a temporary vsix, while the
+ * tracked release artifact is proved byte-identical before and after.
  *
  * [ADR-0013] adds the manifest surface this file now pins: the
  * `contributes.commands` set bidirectionally against the registered ids
@@ -38,9 +39,11 @@
  * the R3-gate R1 amendment added a test to the sibling and updated only
  * that file's header. Both headers are corrected together here.
  */
-import { describe, test, expect } from "bun:test";
+import { afterAll, beforeAll, describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,24 +89,56 @@ describe("the bun CJS bundles (§2.4)", () => {
 });
 
 describe("the vsix packaging smoke (§2.5)", () => {
-  test("the pinned package script exits 0 and produces renown-vscode.vsix", () => {
-    const out = run(["run", "package"], 300_000);
-    expect(out.status).toBe(0);
-    expect(existsSync(join(PRODUCT, "renown-vscode.vsix"))).toBe(true);
+  const trackedVsix = join(PRODUCT, "renown-vscode.vsix");
+  const originalBytes = readFileSync(trackedVsix);
+  const originalDigest = createHash("sha256").update(originalBytes).digest("hex");
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), "renown-vscode-package-"));
+  const temporaryVsix = join(temporaryDirectory, "renown-vscode-test.vsix");
+  let packageResult: ReturnType<typeof run> = { status: null, stdout: "", stderr: "not run" };
+
+  beforeAll(() => {
+    packageResult = run(["run", "scripts/package-vsix.ts", temporaryVsix], 300_000);
+  });
+
+  afterAll(() => {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  });
+
+  test("the package helper exits 0 and writes only the explicit output", () => {
+    expect(packageResult.status).toBe(0);
+    expect(packageResult.stderr).not.toContain("error:");
+    expect(existsSync(temporaryVsix)).toBe(true);
   }, 310_000);
 
-  test("the vsix listing meets the frozen floor: manifest + both bundles under extension/", () => {
-    const vsix = join(PRODUCT, "renown-vscode.vsix");
-    if (!existsSync(vsix)) throw new Error("red: the package script has not produced renown-vscode.vsix");
-    try {
-      const listing = spawnSync("unzip", ["-l", vsix], { encoding: "utf8" });
-      expect(listing.status).toBe(0);
-      expect(listing.stdout).toContain("extension/package.json");
-      expect(listing.stdout).toContain("extension/dist/extension.js");
-      expect(listing.stdout).toContain("extension/dist/server.js");
-    } finally {
-      rmSync(vsix, { force: true });
+  test("the temporary vsix is self-contained and contains exactly both bundles", () => {
+    if (!existsSync(temporaryVsix)) throw new Error("red: the package helper did not produce its explicit output");
+    const listing = spawnSync("unzip", ["-l", temporaryVsix], { encoding: "utf8" });
+    expect(listing.status).toBe(0);
+    expect(listing.stdout).toContain("extension/package.json");
+    expect(listing.stdout.match(/extension\/dist\/extension\.js/g)?.length).toBe(1);
+    expect(listing.stdout.match(/extension\/dist\/server\.js/g)?.length).toBe(1);
+    expect(listing.stdout).not.toMatch(/\.node(?:\s|$)/m);
+
+    for (const bundle of ["extension/dist/extension.js", "extension/dist/server.js"]) {
+      const extracted = spawnSync("unzip", ["-p", temporaryVsix, bundle], {
+        encoding: "utf8",
+        maxBuffer: 8 * 1024 * 1024,
+      });
+      expect(extracted.status).toBe(0);
+      expect(extracted.stdout).not.toMatch(/require\(["']@soverain\//);
     }
+  });
+
+  test("packaging never changes or deletes the tracked release artifact", () => {
+    const afterBytes = readFileSync(trackedVsix);
+    expect(createHash("sha256").update(afterBytes).digest("hex")).toBe(originalDigest);
+    expect(afterBytes.equals(originalBytes)).toBe(true);
+    const status = spawnSync("git", ["status", "--short", "--", "renown-vscode.vsix"], {
+      cwd: PRODUCT,
+      encoding: "utf8",
+    });
+    expect(status.status).toBe(0);
+    expect(status.stdout).toBe("");
   });
 });
 
