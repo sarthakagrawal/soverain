@@ -1,10 +1,11 @@
 import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { assertFirstLine, ensureParent, git, INVOCATION, repoRoot, requireClean, run, sha256, utcRunId } from "./lib.ts";
+import { assertFirstLine, ensureParent, git, INVOCATION, relativeTo, repoRoot, requireClean, run, sha256, utcRunId } from "./lib.ts";
 
 type Role = { branch: string; worktree: string };
 type Roles = { orchestratorBranch: string; roles: Record<"venture" | "missionary" | "synthesis" | "sober" | "oracle", Role> };
+type InputSource = { name: string; source: string };
 
 const root = repoRoot();
 const args = new Set(process.argv.slice(2));
@@ -65,10 +66,60 @@ function expectedOnly(worktree: string, expected: string): void {
   }
 }
 
-async function invoke(roleName: keyof Roles["roles"], outputRelative: string, assignment: string, commitMessage: string): Promise<string> {
+function stageInputBundle(roleName: keyof Roles["roles"], bundleName: string, sources: InputSource[]): Record<string, string> {
   const role = roles.roles[roleName];
   const worktree = rolePath(role);
-  const prompt = `${INVOCATION}\n\n${assignment}\n\nRead the local SOUL.md. Work only in ${worktree}. Do not access sibling worktrees, other branches, or other SOUL files. Write only ${outputRelative}. Do not commit; the orchestrator will verify and commit the public output.`;
+  const bundleRelative = `rewrite-loop/runs/${runId}/inputs/${bundleName}`;
+  const bundleAbsolute = resolve(worktree, bundleRelative);
+  if (existsSync(bundleAbsolute)) throw new Error(`role input bundle already exists: ${bundleRelative}`);
+  const records = sources.map(({ name, source }) => {
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) throw new Error(`unsafe input name: ${name}`);
+    const content = readFileSync(source);
+    const destination = resolve(bundleAbsolute, name);
+    ensureParent(destination);
+    writeFileSync(destination, content);
+    return {
+      name,
+      source: relativeTo(root, source),
+      local: `${bundleRelative}/${name}`,
+      sha256: sha256(content),
+    };
+  });
+  const manifest = resolve(bundleAbsolute, "input-manifest.json");
+  writeFileSync(manifest, `${JSON.stringify({
+    schema: "soverain/rewrite-input-bundle@1",
+    runId,
+    role: roleName,
+    bundle: bundleName,
+    records,
+  }, null, 2)}\n`);
+  git(worktree, "add", "--", bundleRelative);
+  git(worktree, "commit", "-m", `chore(rewrite): stage ${runId} ${bundleName} inputs`);
+  event("inputs-staged", {
+    role: roleName,
+    bundle: bundleName,
+    inputCommit: git(worktree, "rev-parse", "HEAD"),
+    records,
+  });
+  return {
+    ...Object.fromEntries(records.map((record) => [record.name, resolve(worktree, record.local)])),
+    __manifest: manifest,
+  };
+}
+
+async function invoke(
+  roleName: keyof Roles["roles"],
+  outputRelative: string,
+  bundleName: string,
+  inputs: InputSource[],
+  assignment: (localInputs: Record<string, string>) => string,
+  commitMessage: string,
+): Promise<string> {
+  const role = roles.roles[roleName];
+  const worktree = rolePath(role);
+  const localInputs = stageInputBundle(roleName, bundleName, inputs);
+  const localAssignment = assignment(localInputs);
+  const prompt = `${INVOCATION}\n\n${localAssignment}\n\nRead the local SOUL.md and the staged, digest-bound public input bundle at ${localInputs.__manifest}. Work only in ${worktree}. Do not access sibling worktrees, other branches, or other SOUL files. Write only ${outputRelative}. Do not commit; the orchestrator will verify and commit the public output.`;
   const promptPath = resolve(runRoot, "prompts", `${outputRelative.replaceAll("/", "__")}.md`);
   ensureParent(promptPath);
   writeFileSync(promptPath, `${prompt}\n`);
@@ -111,10 +162,18 @@ for (let iteration = 1; iteration <= iterations; iteration += 1) {
   // intentionally serialized: two simultaneous cherry-picks would race on the
   // orchestration worktree's index and make the evidence trail nondeterministic.
   const questionBrief = resolve(root, "rewrite-loop/question-brief.md");
-  const venturePath = await invoke("venture", venture, `Critique ${currentDraft} and answer ${questionBrief} as the commercially severe venture witness. Use BLUF, quantify assumptions where possible, name a smallest investable offer, and define falsifiable kill criteria. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} venture pass ${n}`);
-  const missionaryPath = await invoke("missionary", missionary, `Critique ${currentDraft} and answer ${questionBrief} in first person as the enthusiastic nontechnical missionary podcaster. Demand a no-CLI five-minute first success and describe the smallest offer you would buy. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} missionary pass ${n}`);
+  const criticInputs = [
+    { name: "current-draft.md", source: currentDraft },
+    { name: "question-brief.md", source: questionBrief },
+  ];
+  const venturePath = await invoke("venture", venture, `venture-${n}`, criticInputs, (local) => `Critique ${local["current-draft.md"]} and answer ${local["question-brief.md"]} as the commercially severe venture witness. Use BLUF, quantify assumptions where possible, name a smallest investable offer, and define falsifiable kill criteria. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} venture pass ${n}`);
+  const missionaryPath = await invoke("missionary", missionary, `missionary-${n}`, criticInputs, (local) => `Critique ${local["current-draft.md"]} and answer ${local["question-brief.md"]} in first person as the enthusiastic nontechnical missionary podcaster. Demand a no-CLI five-minute first success and describe the smallest offer you would buy. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} missionary pass ${n}`);
   const synthesis = `rewrite-loop/runs/${runId}/iterations/${n}/synthesis.md`;
-  currentDraft = await invoke("synthesis", synthesis, `Rewrite the product decision using current draft ${currentDraft}, product-boundary brief ${questionBrief}, venture analysis ${venturePath}, and missionary analysis ${missionaryPath}. Make hard decisions rather than averaging. Preserve Soverain's spiritual purpose and Renown's rigor while producing a legible, profitable, nontechnical offer. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} synthesis pass ${n}`);
+  currentDraft = await invoke("synthesis", synthesis, `synthesis-${n}`, [
+    ...criticInputs,
+    { name: "venture-analysis.md", source: venturePath },
+    { name: "missionary-analysis.md", source: missionaryPath },
+  ], (local) => `Rewrite the product decision using current draft ${local["current-draft.md"]}, product-boundary brief ${local["question-brief.md"]}, venture analysis ${local["venture-analysis.md"]}, and missionary analysis ${local["missionary-analysis.md"]}. Make hard decisions rather than averaging. Preserve Soverain's spiritual purpose and Renown's rigor while producing a legible, profitable, nontechnical offer. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} synthesis pass ${n}`);
   event("iteration-complete", { iteration, synthesis: currentDraft });
 }
 
@@ -123,11 +182,42 @@ git(root, "add", "--", "soverain-rewrite-draft-2.md");
 git(root, "commit", "-m", `docs(rewrite): publish ${runId} second draft`);
 event("draft-published", { source: currentDraft, destination: "soverain-rewrite-draft-2.md", commit: git(root, "rev-parse", "HEAD") });
 
-await invoke("oracle", `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, `Analyze ${resolve(root, "rewrite-loop/original-request.md")} and ${resolve(root, "rewrite-loop/design-rationale.md")}. Do not invent hidden chain-of-thought. Turn every prophecy into an actionable consequence.`, `docs(rewrite): add ${runId} oracle review`);
+await invoke("oracle", `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, "oracle", [
+  { name: "original-request.md", source: resolve(root, "rewrite-loop/original-request.md") },
+  { name: "design-rationale.md", source: resolve(root, "rewrite-loop/design-rationale.md") },
+], (local) => `Analyze ${local["original-request.md"]} and ${local["design-rationale.md"]}. Do not invent hidden chain-of-thought. Turn every prophecy into an actionable consequence.`, `docs(rewrite): add ${runId} oracle review`);
 run(["bun", "run", "rewrite:harkness", "--", `--run-id=${runId}`], root);
 run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
 run(["bun", "run", "rewrite:metadata", "--", `--run-id=${runId}`], root);
-await invoke("sober", `rewrite-loop/runs/${runId}/reviews/sober-review.md`, `Audit the completed run at ${runRoot}, its preliminary Harkness evidence and manifest, the Git history, and public outputs. State plainly what worked, failed, was theater, is unreproducible, or needs correction. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} sober review`);
+const historyPath = resolve(runRoot, "metadata/pre-sober-git-history.txt");
+writeFileSync(historyPath, `${git(root, "log", "--format=%H%x09%aI%x09%s", "--max-count=100")}\n`);
+const soberCandidates: InputSource[] = [
+  "rewrite-loop/original-request.md",
+  "rewrite-loop/question-brief.md",
+  "rewrite-loop/PROCESS.md",
+  "rewrite-loop/PROCESS.rn",
+  "rewrite-loop/design-rationale.md",
+  "rewrite-loop/source-register.md",
+  "soverain-rewrite-draft-2.md",
+  `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`,
+  `rewrite-loop/runs/${runId}/metadata/plan.json`,
+  `rewrite-loop/runs/${runId}/metadata/events.jsonl`,
+  `rewrite-loop/runs/${runId}/metadata/harkness.json`,
+  `rewrite-loop/runs/${runId}/metadata/harkness-first-attempt.json`,
+  `rewrite-loop/runs/${runId}/metadata/manifest.json`,
+].filter((relative) => existsSync(resolve(root, relative))).map((relative) => ({
+  name: relative.replaceAll("/", "__"),
+  source: resolve(root, relative),
+}));
+for (let iteration = 1; iteration <= iterations; iteration += 1) {
+  const n = String(iteration).padStart(2, "0");
+  for (const name of ["venture-analysis.md", "missionary-analysis.md", "synthesis.md"]) {
+    const relative = `rewrite-loop/runs/${runId}/iterations/${n}/${name}`;
+    soberCandidates.push({ name: relative.replaceAll("/", "__"), source: resolve(root, relative) });
+  }
+}
+soberCandidates.push({ name: "pre-sober-git-history.txt", source: historyPath });
+await invoke("sober", `rewrite-loop/runs/${runId}/reviews/sober-review.md`, "sober", soberCandidates, (local) => `Audit every public artifact listed in the local input manifest ${local.__manifest}. This is the complete staged run record, including preliminary Harkness evidence, manifest, exact public outputs, and a Git-history snapshot. State plainly what worked, failed, was theater, is unreproducible, or needs correction. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} sober review`);
 event("audits-complete", { oracle: `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, sober: `rewrite-loop/runs/${runId}/reviews/sober-review.md` });
 
 // Rebuild after the sober commit so the manifest and viewer name the final

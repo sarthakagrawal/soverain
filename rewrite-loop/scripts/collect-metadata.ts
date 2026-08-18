@@ -7,6 +7,7 @@ import { ensureParent, git, repoRoot, run, sha256 } from "./lib.ts";
 const root = repoRoot();
 const runId = process.argv.find((value) => value.startsWith("--run-id="))?.slice("--run-id=".length) ?? "reference-2026-08-18";
 const outputRoot = resolve(root, "rewrite-loop/runs", runId, "metadata");
+const statusBeforeCollection = git(root, "status", "--porcelain=v1");
 ensureParent(resolve(outputRoot, "manifest.json"));
 
 function walk(path: string): string[] {
@@ -46,7 +47,7 @@ const manifest = {
     branch: git(root, "branch", "--show-current"),
     head: git(root, "rev-parse", "HEAD"),
     base: "38fb1a5f212bd62d660afbe8a93ce490b2732353",
-    status: git(root, "status", "--porcelain=v1"),
+    statusBeforeCollection,
     recentCommits: git(root, "log", "--format=%H%x09%aI%x09%s", "--max-count=80"),
     worktrees: git(root, "worktree", "list", "--porcelain"),
   },
@@ -71,7 +72,7 @@ const manifest = {
     "Public design rationale is recorded; private model chain-of-thought is neither captured nor disclosed.",
     "Codex service-side implementation details and unavailable telemetry cannot be reconstructed from local files.",
     "Generated viewer data embeds this manifest and is therefore excluded from the manifest hash set; viewer source, checks, and final rendered behavior are verified separately.",
-    "Primary reference outputs remain byte-identical to their role commits; a concurrent mid-run influence-heading amendment and its later rewrites are recorded separately rather than retroactively altering those outputs.",
+    "Reference passes 1–2 preserve the pre-amendment brief gap; passes 3–5 are frozen from the corrected invocation-compliant role commits, with superseded attempts retained in Git and the manual event ledger.",
   ],
 };
 writeFileSync(resolve(outputRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

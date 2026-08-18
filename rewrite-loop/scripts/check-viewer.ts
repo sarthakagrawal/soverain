@@ -22,6 +22,10 @@ if (!html.includes("Skip to recommendation")) failures.push("missing keyboard sk
 if (!html.includes("aria-controls=\"manifest-panel\"")) failures.push("receipts drawer lacks accessible control relationship");
 if (!html.includes("THE GEORGE CARLIN TEST")) failures.push("missing requested George Carlin anti-sanctimony lens");
 if (!html.includes("Keep the products separate")) failures.push("viewer does not lead with the product-boundary recommendation");
+if (!html.includes("Keep them separate. Make evidence pay rent.")) failures.push("viewer hero does not mirror the canonical separation decision");
+for (const boundary of ["Soverain2", "Vibe Shell", "bshown", "Learn Haven"]) {
+  if (!js.includes(`[\"${boundary}\"`)) failures.push(`viewer verdicts omit ${boundary}`);
+}
 if (!css.includes(".table-scroll")) failures.push("deep decision tables lack a responsive overflow treatment");
 if (!dataSource.startsWith("window.SOVERAIN_REWRITE_DATA = ")) failures.push("data.js does not expose the expected local payload");
 
