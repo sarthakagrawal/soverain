@@ -109,8 +109,34 @@ A signature authenticates selected bytes; it does not convert an agent-authored 
 
 ## Follow-up additions
 
-_None yet._
+### 2026-08-18T18:18:47Z — Remove `Require the human owner to personally author the protected baseline in a human-only session.` Change the next requirement so `the human will be shown the and a md overview of what was done elsewhere, and the changes will only be merged if the human consents.` `I approve the changes made to the README in the commit you shared, merge that.` Consent proof: `Task approval + digest (Recommended)`. Rule scope: `All protected surfaces (Recommended)`. `PLEASE IMPLEMENT THIS PLAN: Consent-gated reconciliation and README acceptance.`
 
+Origin: `direct-human`.
+
+No passage in the stored analysis fully answered this question; this addition is new synthesis based only on the searched store paths.
+
+### Superseding human decision: exact-diff consent replaces personal authorship
+
+The human rejected the earlier requirement that protected bytes be personally authored in a human-only session. For every protected surface, an agent may prepare a frozen candidate. Before merge, the human must receive the complete exact protected and user-facing diffs, a simple Markdown overview of work done elsewhere, a summary of affected functionality, and current verification evidence. An explicit affirmative reply in the task binds consent to the displayed candidate digest and exact path set. Any later change to the base, bytes, paths, overview, or evidence invalidates that consent and requires another review. Unapproved or rejected bytes remain blocked.
+
+Consent authorizes merging the matching candidate only. It does not authorize push, deployment, promotion, or activation. Hardware-backed signing remains an activation requirement, and independent review, clean authority state, stack and parity gates, impacted-consumer receipts, and fail-closed promotion remain unchanged.
+
+### Accepted README decision
+
+The human approved the complete `README.md` path-level delta from parent `a73204ee03addb5d861dc03a2dd954a1ddf82b64` to commit `31818d22079810f7eb463b75d15b08b60c9a5d89`. The approved evidence is: baseline Git blob `2fb15280f413ce35d12457c164eb0eb2f91e3f2e`; resulting Git blob `180dd353a87a640c78e626c0afc986f864d44284`; binary patch SHA-256 `3d590e18b38d28dc9d47cf8b60dd96733b8e1a610db32e25a2e31aa01f70a779`; and resulting file SHA-256 `27d7d424c898a507d5b6a96637d554af85c49f02c2f6be5d7d671902de5256b4`.
+
+Because `31818d2` is already an ancestor of current `main` and the current `README.md` is the approved blob, reconciliation must retain it rather than create a redundant merge or cherry-pick. The approval covers only `README.md`; it does not approve the co-committed `soverain-design-review.md`, any Renown proposal, schema, validator, export, manifest, product change, or other dirty work.
+
+### Required reconciliation-plan correction
+
+The approval plan must replace its personal-authorship rule with a mandatory informed-consent boundary, mark the exact README decision accepted, and distinguish intent review, exact-byte consent, merge authorization, and activation authorization. Failure to obtain valid exact-byte consent—not inability to personally author bytes—is the freeze condition. All unrelated work lines remain pending.
+
+Answer returned:
+
+No passage in `genAI-tradeoffs` fully answers this question; the following is new synthesis based only on the stored material.
+
+The prior recommendation is superseded for protected-change authorship. Agents may prepare protected candidates, but the exact protected and user-facing diffs, a simple Markdown overview of other work, affected functionality, and verification evidence must be shown to the human before merge. Explicit task approval must bind to the frozen candidate digest and exact paths. Changed, omitted, rejected, or unapproved bytes remain blocked. Consent permits merge only; hardware-backed signing and all clean-candidate gates remain required for activation.
+
+The complete `README.md` delta from parent `a73204ee03addb5d861dc03a2dd954a1ddf82b64` to commit `31818d22079810f7eb463b75d15b08b60c9a5d89` is approved and retained. That commit is already in current history, so no redundant merge is required. This approval does not cover `soverain-design-review.md` or any other protected, product, or dirty path.
 ## Question and revision log
-
-_None yet._
+- 2026-08-18T18:18:47Z — Question: "Remove `Require the human owner to personally author the protected baseline in a human-only session.` Change the next requirement so `the human will be shown the and a md overview of what was done elsewhere, and the changes will only be merged if the human consents.` `I approve the changes made to the README in the commit you shared, merge that.` Consent proof: `Task approval + digest (Recommended)`. Rule scope: `All protected surfaces (Recommended)`. `PLEASE IMPLEMENT THIS PLAN: Consent-gated reconciliation and README acceptance.`"; origin: `direct-human`; answer mode: `generated`; Content commit: `PENDING`.
