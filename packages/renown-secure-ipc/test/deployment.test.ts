@@ -53,6 +53,7 @@ describe("the static certified deployment contract", () => {
       expect(directive(source, "UMask")).toEqual(["0077"]);
       expect(directive(source, "NoNewPrivileges")).toEqual(["yes"]);
       expect(directive(source, "ProtectSystem")).toEqual(["strict"]);
+      expect(directive(source, "ProtectHome")).toEqual(["yes"]);
       expect(directive(source, "PrivateDevices")).toEqual(["yes"]);
       expect(directive(source, "ProtectProc")).toEqual(["invisible"]);
       expect(directive(source, "RestrictAddressFamilies")).toEqual(["AF_UNIX"]);

@@ -77,10 +77,11 @@ including a `soul.md` if you choose to use one. Symlinks, omitted files, extra
 files, and unsafe permissions fail checkpoint creation.
 
 `RENOWN_IDENTITY_ROOT` must be a disjoint directory outside both the repository
-and corpus. The agent service receives a read-only repository mount and a
-writable identity root; only `renown-apply` receives repository write access.
-This separation is mandatory even if keeping agent state inside the Renown
-repository would be more convenient.
+and corpus, and it must not be beneath any user's home directory. All three
+services set `ProtectHome=yes`. The agent service receives a read-only
+repository mount and a writable identity root; only `renown-apply` receives
+repository write access. This separation is mandatory even if keeping agent
+state inside the Renown repository would be more convenient.
 
 `RENOWN_AUDIT_RECEIPT_ROOT` must be an audit-owned mode-`0700` directory on
 durable storage. Each disclosure receipt file is mode `0600`, contains only
