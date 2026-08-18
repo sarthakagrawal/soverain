@@ -1,0 +1,187 @@
+#!/usr/bin/env bun
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { deploymentArtifactDigest } from "./artifacts.ts";
+import { runDarksightCommand } from "../darksight/cli.ts";
+import { deriveCapabilityLedger } from "./capabilities.ts";
+import { gateCandidate, formatGateResult } from "./gate.ts";
+import type { FleetSnapshot } from "./model.ts";
+import { promote } from "./promotion.ts";
+import {
+  adoptionReport,
+  capabilityReport,
+  greenfieldReport,
+  migrationPacket,
+  readinessReport,
+  stackGapsReport,
+} from "./reports.ts";
+import { writeLocalReceipt } from "./receipts.ts";
+import { scanFleet } from "./scanner.ts";
+import { verifyProject } from "./verify.ts";
+import { DEFAULT_DEV_ROOT, REPO_ROOT, stableJson } from "./util.ts";
+
+const parsed = parseArgs({
+  args: Bun.argv.slice(2),
+  allowPositionals: true,
+  strict: true,
+  options: {
+    "dev-root": { type: "string" },
+    "authority-root": { type: "string" },
+    at: { type: "string" },
+    json: { type: "boolean", default: false },
+    base: { type: "string" },
+    candidate: { type: "string" },
+    "candidate-ref": { type: "string" },
+    submitter: { type: "string", default: "agent" },
+    full: { type: "boolean", default: false },
+    "require-ratification": { type: "boolean", default: true },
+    project: { type: "string" },
+    epoch: { type: "string" },
+    receipt: { type: "string", multiple: true, default: [] },
+    "dry-run": { type: "boolean", default: false },
+    artifact: { type: "string" },
+    now: { type: "string" },
+    write: { type: "boolean", default: true },
+    execute: { type: "boolean", default: false },
+  },
+});
+
+const command = parsed.positionals[0] ?? "help";
+const root = resolve(parsed.values["authority-root"] ?? REPO_ROOT);
+const devRoot = resolve(parsed.values["dev-root"] ?? DEFAULT_DEV_ROOT);
+
+function snapshot(): FleetSnapshot {
+  return scanFleet({ devRoot, authorityRoot: root, ...(parsed.values.at ? { now: parsed.values.at } : {}) });
+}
+
+function writeReports(value: FleetSnapshot) {
+  const ledger = deriveCapabilityLedger(value.generatedAt, root);
+  const reports = new Map<string, string>([
+    ["adoption-and-violations.md", adoptionReport(value)],
+    ["production-readiness.md", readinessReport(value)],
+    ["greenfield-opportunities.md", greenfieldReport(value)],
+    ["stack-gaps.md", stackGapsReport(value, ledger)],
+    ["capabilities.md", capabilityReport(ledger)],
+  ]);
+  const localRoot = join(root, "fleet/.local");
+  const reportRoot = join(root, "fleet/reports");
+  const packetRoot = join(root, "fleet/migration-packets");
+  mkdirSync(localRoot, { recursive: true });
+  mkdirSync(reportRoot, { recursive: true });
+  mkdirSync(packetRoot, { recursive: true });
+  writeFileSync(join(localRoot, "snapshot.json"), stableJson(value), { encoding: "utf8", mode: 0o600 });
+  const committedSnapshot: FleetSnapshot = {
+    ...value,
+    projects: value.projects.map((project) => ({
+      ...project,
+      evidence: project.evidence.map((item) => ({
+        ...item,
+        excerpt: `[redacted; sha256:${item.digest}]`,
+      })),
+      scanErrors: project.scanErrors.map((error) => error.replaceAll(devRoot, "$DEV_ROOT").replaceAll(root, "$SOVERAIN2_ROOT")),
+    })),
+  };
+  writeFileSync(join(reportRoot, "registry.json"), stableJson(committedSnapshot), "utf8");
+  writeFileSync(join(reportRoot, "capabilities.json"), stableJson(ledger), "utf8");
+  for (const [name, text] of reports) writeFileSync(join(reportRoot, name), text, "utf8");
+  for (const projectId of ["mita", "ai-skill-creation", "proctor", "athena", "analog-futures", "capture-one"]) {
+    const project = value.projects.find((item) => item.id === projectId);
+    if (project) writeFileSync(join(packetRoot, `${projectId}.md`), migrationPacket(project, value.generatedAt), "utf8");
+  }
+}
+
+function readSnapshot(path: string): FleetSnapshot {
+  return JSON.parse(readFileSync(path, "utf8")) as FleetSnapshot;
+}
+
+switch (command) {
+  case "darksight": {
+    const exitCode = runDarksightCommand({
+      action: parsed.positionals[1] ?? "help",
+      root,
+      json: parsed.values.json,
+      write: parsed.values.write,
+      execute: parsed.values.execute,
+      full: parsed.values.full,
+      ...(parsed.values.now ? { now: parsed.values.now } : {}),
+      ...(parsed.values.artifact ? { artifact: parsed.values.artifact } : {}),
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    break;
+  }
+  case "scan": { // static-only; does not execute sibling code
+    const value = snapshot();
+    if (parsed.values.json) process.stdout.write(stableJson(value));
+    else process.stdout.write(`${value.reconciliation.classifiedEntries}/${value.reconciliation.topLevelEntries} top-level entries classified; ${value.reconciliation.discoveredBoundaries} boundaries; ${value.buildBriefs.length} six-file briefs; ${value.reconciliation.entriesWithErrors} entries with explicit scan errors.\n`);
+    break;
+  }
+  case "report": {
+    const value = snapshot();
+    writeReports(value);
+    process.stdout.write(`Wrote redacted registry, five reports, capability ledger, and migration packets for ${value.projects.length} top-level entries.\n`);
+    break;
+  }
+  case "verify": {
+    if (!parsed.values.project) throw new Error("fleet verify requires --project <id>.");
+    const value = snapshot();
+    const receipt = verifyProject({
+      snapshot: value,
+      projectId: parsed.values.project,
+      devRoot,
+      authorityRoot: root,
+      ...(parsed.values.epoch ? { epoch: parsed.values.epoch } : {}),
+    });
+    const path = writeLocalReceipt(receipt, root);
+    process.stdout.write(`${stableJson(receipt)}receipt: ${path}\n`);
+    if (receipt.result !== "pass") process.exitCode = 2;
+    break;
+  }
+  case "gate": {
+    const value = snapshot();
+    const base = parsed.values.base ?? "HEAD^";
+    const submitter = parsed.values.submitter;
+    if (submitter !== "agent" && submitter !== "human") throw new Error("--submitter must be agent or human.");
+    const result = gateCandidate({
+      root: resolve(parsed.values.candidate ?? root),
+      base,
+      submitter,
+      snapshot: value,
+      runFullSuite: parsed.values.full,
+      requireRatification: parsed.values["require-ratification"],
+    });
+    process.stdout.write(`${formatGateResult(result)}\n`);
+    if (!result.ok) process.exitCode = 1;
+    break;
+  }
+  case "promote": {
+    if (!parsed.values.candidate || !parsed.values["candidate-ref"] || !parsed.values.base) throw new Error("fleet promote requires --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit>.");
+    const value = snapshot();
+    const submitter = parsed.values.submitter;
+    if (submitter !== "agent" && submitter !== "human") throw new Error("--submitter must be agent or human.");
+    const result = promote({
+      root,
+      candidatePath: parsed.values.candidate,
+      candidateRef: parsed.values["candidate-ref"],
+      base: parsed.values.base,
+      submitter,
+      snapshot: value,
+      receiptPaths: parsed.values.receipt,
+      dryRun: parsed.values["dry-run"],
+    });
+    process.stdout.write(`${result.ok ? "PASS" : "FAIL"} ${result.message}\n`);
+    if (!result.ok) process.exitCode = 1;
+    break;
+  }
+  case "artifact-digest": {
+    if (!parsed.values.artifact) throw new Error("fleet artifact-digest requires --artifact <directory>.");
+    process.stdout.write(`${deploymentArtifactDigest(resolve(parsed.values.artifact))}\n`);
+    break;
+  }
+  case "help": {
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>\n");
+    break;
+  }
+  default:
+    throw new Error(`Unknown fleet command: ${command}`);
+}
