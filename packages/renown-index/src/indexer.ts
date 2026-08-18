@@ -40,6 +40,7 @@ import {
   occurrenceLexeme,
   parseDocument,
   profileForPath,
+  unsupportedRenownGrammarDiagnostic,
   validateGraph,
   type CanonicalDecimal,
   type DocumentId,
@@ -677,6 +678,26 @@ export function indexCorpus(
     };
   }
 
+  const files = walk(root, options?.resolver);
+
+  // ADR-0021 bridge: reject the whole corpus before the first database write.
+  // A recognized 1.1 declaration must never leave a failed document row,
+  // registry row, receipt, or partially refreshed corpus behind.
+  const unsupported: RxIssue[] = [];
+  for (const file of files) {
+    let source: string;
+    try {
+      source = readFileSync(file.absolute, "utf8");
+    } catch {
+      continue;
+    }
+    const diagnostic = unsupportedRenownGrammarDiagnostic(source, file.documentId);
+    if (diagnostic !== null) {
+      unsupported.push({ code: "RN103", path: file.documentId, message: diagnostic.message });
+    }
+  }
+  if (unsupported.length > 0) return { ok: false, errors: unsupported };
+
   const environment = loadRegistryEnvironment(root, env);
   if (!environment.ok) return { ok: false, errors: environment.errors };
   const digest = environment.environment.digest;
@@ -696,7 +717,6 @@ export function indexCorpus(
     stored.set(String(row["path"]), String(row["content_sha256"]));
   }
 
-  const files = walk(root, options?.resolver);
   const seen = new Set<string>();
   let parsed = 0;
   let skipped = 0;

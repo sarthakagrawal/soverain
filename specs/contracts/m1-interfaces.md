@@ -559,3 +559,29 @@ Fixture *files* are pre-committed to `main` before Wave-A dispatch (`[ADR-0005]`
 Tasks earlier in the DAG use inline vectors plus the two existing exports; `test_content`
 never guesses fixture paths. Prop 6 (declaration monotonicity) ships at M1 only as its
 degenerate empty-environment instance; its real suite arrives with the M2 registry.
+
+## ADR-0021 compatibility bridge addendum
+
+The additive bridge surface is defined by
+`specs/contracts/renown-1.1-bridge.md` and exported flat from
+`@soverain/renown-core`:
+
+```ts
+export type RenownGrammarVersion = "renown/1.0" | "renown/1.1";
+export interface RenownVersionInspection {
+  readonly grammarVersion: RenownGrammarVersion;
+  readonly declared: boolean;
+  readonly directiveEnd: number;
+}
+export const RENOWN_1_1_DIRECTIVE: "#!renown/1.1";
+export const RENOWN_SUPPORTED_GRAMMAR_VERSIONS: readonly RenownGrammarVersion[];
+export function inspectRenownGrammarVersion(source: string): RenownVersionInspection;
+export function unsupportedRenownGrammarDiagnostic(
+  source: string,
+  documentId: DocumentId,
+  supported?: readonly RenownGrammarVersion[],
+): RenownDiagnostic | null;
+```
+
+`RN103` is the stable unsupported-recognized-grammar diagnostic. The bridge
+reports it before partition, parse, graph construction, or strip output.

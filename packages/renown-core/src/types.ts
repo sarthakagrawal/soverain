@@ -107,6 +107,7 @@ export type RnCode =
   | "RN008"
   | "RN101"
   | "RN102"
+  | "RN103"
   | "RNL01";
 
 export interface RenownDiagnostic {

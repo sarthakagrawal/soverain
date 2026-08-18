@@ -32,6 +32,7 @@ import {
   type SourceSpan,
 } from "./types.js";
 import type { HostProfile } from "./tokens.js";
+import { unsupportedRenownGrammarDiagnostic } from "./version.js";
 
 // ─── Public surface (m1-interfaces §1.3) ─────────────────────────────────────
 
@@ -298,6 +299,9 @@ type ModifierScan =
 
 export function parseDocument(source: string, options: ParseOptions): ParseOutcome {
   const { documentId, profile } = options;
+
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
 
   // 1. Host partition first (§9.1).
   const partition = profile.partition(source, documentId);

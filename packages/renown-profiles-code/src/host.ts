@@ -39,6 +39,7 @@ import {
   stripDocument,
   textProfile,
   validateGraph,
+  unsupportedRenownGrammarDiagnostic,
   type DocumentId,
   type ParseOutcome,
   type RagId,
@@ -314,6 +315,8 @@ export function remapGraph(
 // ─── §3.0 steps 2–4 — parseHostDocument ──────────────────────────────────────
 
 export function parseHostDocument(source: string, documentId: DocumentId, profile: CodeProfile): ParseOutcome {
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
   const scan = profile.scan(source, documentId);
   if (!scan.ok) return { ok: false, diagnostics: scan.diagnostics };
 
@@ -336,6 +339,8 @@ export function parseHostDocument(source: string, documentId: DocumentId, profil
 // ─── §3.0 step 5 — host-shaped strip ─────────────────────────────────────────
 
 export function stripHostDocument(source: string, documentId: DocumentId, profile: CodeProfile): StripOutcome {
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
   const scan = profile.scan(source, documentId);
   if (!scan.ok) return { ok: false, diagnostics: scan.diagnostics };
 

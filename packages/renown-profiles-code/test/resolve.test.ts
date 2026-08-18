@@ -113,6 +113,17 @@ describe("hostParserFor — the §3.4.4 structural seam", () => {
     expect(metaIds.length).toBe(1);
     expect(graph.sequences.get(metaIds[0]!)!.sequence[1]).toBe("confidence[0.7]");
   });
+
+  test("code hosts reject a byte-zero 1.1 declaration with RN103 before scanning or output", () => {
+    const source = "#!renown/1.1\n// {<future ^Uppercase>}\n";
+    const parser = R.hostParserFor("future.ts.rn")!;
+    const parsed = parser.parse(source, "future.ts.rn" as never);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.diagnostics.map((item) => item.code)).toEqual(["RN103"]);
+    const stripped = R.stripHostDocument(source, "future.ts.rn" as never, R.tsJsProfile);
+    expect(stripped.ok).toBe(false);
+    expect("output" in stripped).toBe(false);
+  });
 });
 
 describe("the package surface (§3.3, §0.5)", () => {

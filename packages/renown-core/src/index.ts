@@ -49,6 +49,16 @@ export {
   rag,
 } from "./types.js";
 
+// ─── ADR-0021 bridge — document grammar negotiation ─────────────────────────
+
+export type { RenownGrammarVersion, RenownVersionInspection } from "./version.js";
+export {
+  RENOWN_1_1_DIRECTIVE,
+  RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+  inspectRenownGrammarVersion,
+  unsupportedRenownGrammarDiagnostic,
+} from "./version.js";
+
 // ─── §1.2 tokens.ts — host profiles and partition ────────────────────────────
 
 export type { HostProfileName, HostRegion, PartitionOutcome, HostProfile } from "./tokens.js";

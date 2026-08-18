@@ -531,3 +531,13 @@ share it; `conformance/fixtures.ts` is not edited in Wave B). Exports (all
    `violations.rn`): the demo asserts that exactly the expected paths fail (exit 1
    with those failures listed is the green outcome), and that queries still answer
    over the indexed remainder.
+
+## ADR-0021 compatibility bridge addendum
+
+Before opening an indexing transaction or writing corpus, environment,
+document, sequence, occurrence, or modifier rows, `indexCorpus` scans every
+eligible document for the exact Renown 1.1 declaration. If one is present, the
+whole operation returns an issue whose stable code is `RN103`, names the
+document path, and performs zero database writes. This bridge code is admitted
+at the index boundary in addition to the RX-class vocabulary; existing RX
+meanings are unchanged.

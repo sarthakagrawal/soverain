@@ -267,4 +267,16 @@ describe("failed documents and invalid environments (§2.3.5, §0 fail-closed)",
     if (!outcome.ok) expect(outcome.errors.some((e) => e.code === "RX006")).toBe(true);
     s.handle.close();
   });
+
+  test("the 1.1 bridge returns RN103 before writing any index rows", () => {
+    const s = session();
+    writeFileSync(join(s.corpus, "future.rn"), "#!renown/1.1\n{<future ^Uppercase>}\n");
+    const outcome = M.indexCorpus(s.handle, s.corpus, s.env);
+    expect(outcome.ok).toBe(false);
+    if (!outcome.ok) expect(outcome.errors).toEqual([expect.objectContaining({ code: "RN103", path: "future.rn" })]);
+    for (const table of ["corpora", "documents", "sequences", "occurrences", "modifier_intervals", "modifier_set_values", "dimensions", "declarations"]) {
+      expect(s.rows(`SELECT * FROM ${table}`)).toEqual([]);
+    }
+    s.handle.close();
+  });
 });
