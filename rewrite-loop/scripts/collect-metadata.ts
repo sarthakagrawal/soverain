@@ -20,7 +20,16 @@ const artifactRoots = [resolve(root, "rewrite-loop"), resolve(root, "soverain-re
 const draft2 = resolve(root, "soverain-rewrite-draft-2.md");
 if (statSafe(draft2)) artifactRoots.push(draft2);
 const paths = artifactRoots.flatMap((path) => statSync(path).isDirectory() ? walk(path) : [path])
-  .filter((path) => !path.endsWith("/metadata/hashes.sha256") && !path.endsWith("/metadata/manifest.json"))
+  // Generated viewer payloads embed the manifest, while the manifest hashes
+  // the stable source artifacts. Excluding the payload and self-produced
+  // verification files prevents an impossible recursive hash dependency.
+  .filter((path) => ![
+    "/metadata/hashes.sha256",
+    "/metadata/manifest.json",
+    "/metadata/verification.json",
+    "/viewer/data.js",
+    "/viewer/data.json",
+  ].some((suffix) => path.endsWith(suffix)))
   .sort();
 const hashes = paths.map((path) => `${sha256(readFileSync(path))}  ${relative(root, path)}`);
 writeFileSync(resolve(outputRoot, "hashes.sha256"), `${hashes.join("\n")}\n`);
@@ -61,6 +70,8 @@ const manifest = {
     "Harkness enforcement in this repository is advisory and is not an OS sandbox.",
     "Public design rationale is recorded; private model chain-of-thought is neither captured nor disclosed.",
     "Codex service-side implementation details and unavailable telemetry cannot be reconstructed from local files.",
+    "Generated viewer data embeds this manifest and is therefore excluded from the manifest hash set; viewer source, checks, and final rendered behavior are verified separately.",
+    "The first two preserved passes predate the current product-boundary amendment and design-influence ledger requirement.",
   ],
 };
 writeFileSync(resolve(outputRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
