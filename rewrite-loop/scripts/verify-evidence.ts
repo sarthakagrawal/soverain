@@ -40,21 +40,29 @@ for (const line of hashLines) {
 checks.hashes = { listed: hashLines.length, verified: verifiedHashes };
 
 const requiredOutputs: string[] = [];
+const runIterations = `rewrite-loop/runs/${runId}/iterations`;
+const useRunOutputs = existsSync(resolve(root, runIterations, "01", "synthesis.md"));
+const influenceLedgerRequiredFrom = runId === "reference-2026-08-18" && !useRunOutputs ? 3 : 1;
 for (let iteration = 1; iteration <= 5; iteration += 1) {
   const n = String(iteration).padStart(2, "0");
   for (const name of ["venture-analysis.md", "missionary-analysis.md", "synthesis.md"]) {
-    const relative = `rewrite-loop/iterations/${n}/${name}`;
+    const relative = `${useRunOutputs ? runIterations : "rewrite-loop/iterations"}/${n}/${name}`;
     requiredOutputs.push(relative);
     const content = read(relative);
-    if (iteration >= 3 && !content.includes("## Influence and acknowledgments")) {
+    if (iteration >= influenceLedgerRequiredFrom && !content.includes("## Influence and acknowledgments")) {
       failures.push(`missing influence ledger: ${relative}`);
     }
   }
 }
-checks.iterations = { requiredOutputs: requiredOutputs.length, influenceLedgerRequiredFrom: 3, preservedGap: [1, 2] };
+checks.iterations = {
+  requiredOutputs: requiredOutputs.length,
+  source: useRunOutputs ? runIterations : "rewrite-loop/iterations",
+  influenceLedgerRequiredFrom,
+  preservedGap: influenceLedgerRequiredFrom === 3 ? [1, 2] : [],
+};
 
 const finalDraft = read("soverain-rewrite-draft-2.md");
-const iterationFive = read("rewrite-loop/iterations/05/synthesis.md");
+const iterationFive = read(`${useRunOutputs ? runIterations : "rewrite-loop/iterations"}/05/synthesis.md`);
 if (finalDraft !== iterationFive) failures.push("canonical draft is not byte-identical to iteration 05 synthesis");
 checks.canonicalDraft = { byteIdenticalToIterationFive: finalDraft === iterationFive };
 

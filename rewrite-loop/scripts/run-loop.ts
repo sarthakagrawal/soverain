@@ -124,8 +124,20 @@ git(root, "commit", "-m", `docs(rewrite): publish ${runId} second draft`);
 event("draft-published", { source: currentDraft, destination: "soverain-rewrite-draft-2.md", commit: git(root, "rev-parse", "HEAD") });
 
 await invoke("oracle", `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, `Analyze ${resolve(root, "rewrite-loop/original-request.md")} and ${resolve(root, "rewrite-loop/design-rationale.md")}. Do not invent hidden chain-of-thought. Turn every prophecy into an actionable consequence.`, `docs(rewrite): add ${runId} oracle review`);
-await invoke("sober", `rewrite-loop/runs/${runId}/reviews/sober-review.md`, `Audit the completed run at ${runRoot}, the Git history, and public outputs. State plainly what worked, failed, was theater, is unreproducible, or needs correction.`, `docs(rewrite): add ${runId} sober review`);
+run(["bun", "run", "rewrite:harkness", "--", `--run-id=${runId}`], root);
+run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
+run(["bun", "run", "rewrite:metadata", "--", `--run-id=${runId}`], root);
+await invoke("sober", `rewrite-loop/runs/${runId}/reviews/sober-review.md`, `Audit the completed run at ${runRoot}, its preliminary Harkness evidence and manifest, the Git history, and public outputs. State plainly what worked, failed, was theater, is unreproducible, or needs correction. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} sober review`);
+event("audits-complete", { oracle: `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, sober: `rewrite-loop/runs/${runId}/reviews/sober-review.md` });
 
+// Rebuild after the sober commit so the manifest and viewer name the final
+// analytical head. Generated viewer data is excluded from the manifest hash
+// set because it embeds the manifest itself.
+run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
 run(["bun", "run", "rewrite:metadata", "--", `--run-id=${runId}`], root);
 run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
-process.stdout.write(`${JSON.stringify({ ok: true, runId, finalDraft: "soverain-rewrite-draft-2.md" }, null, 2)}\n`);
+run(["bun", "run", "rewrite:verify-evidence", "--", `--run-id=${runId}`], root);
+run(["bun", "run", "rewrite:check-viewer"], root);
+git(root, "add", "--", `rewrite-loop/runs/${runId}`, "rewrite-loop/viewer/data.json", "rewrite-loop/viewer/data.js");
+git(root, "commit", "-m", `chore(rewrite): preserve ${runId} evidence`);
+process.stdout.write(`${JSON.stringify({ ok: true, runId, finalDraft: "soverain-rewrite-draft-2.md", evidenceCommit: git(root, "rev-parse", "HEAD") }, null, 2)}\n`);
