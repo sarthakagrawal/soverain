@@ -124,6 +124,33 @@ let corpusRoot: string | null = null;
 let documentCorpusResolver: CorpusContextResolver | undefined;
 let definitionViewer: DefinitionViewerController | undefined;
 const documentLenses = new Map<string, VersionChoice>();
+let aiController: { run(command: "renown.ai.preview" | "renown.ai.proposeInsertion" | "renown.ai.createMachineZone" | "renown.ai.showSessionAudit", mode: "local-preview" | "certified-linux"): Promise<void>; dispose(): void } | undefined;
+
+function configuredAiMode(): "off" | "local-preview" | "certified-linux" {
+  const value = vscode.workspace.getConfiguration("renown").get<unknown>("ai.mode", "off");
+  return value === "local-preview" || value === "certified-linux" ? value : "off";
+}
+
+async function runAiCommand(
+  context: vscode.ExtensionContext,
+  command: "renown.ai.preview" | "renown.ai.proposeInsertion" | "renown.ai.createMachineZone" | "renown.ai.showSessionAudit",
+): Promise<void> {
+  const mode = configuredAiMode();
+  if (mode === "off") {
+    void vscode.window.showInformationMessage("Renown AI is off. Set renown.ai.mode to local-preview or certified-linux to use it.");
+    return;
+  }
+  try {
+    if (aiController === undefined) {
+      const module = await import("./ai-controller.js");
+      aiController = module.createAiController(context);
+    }
+    await aiController.run(command, mode);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(`Renown AI: ${message}`);
+  }
+}
 
 function isBunSpawnable(): boolean {
   try {
@@ -478,6 +505,39 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
 
+  // AI is an additive, lazy surface. These handlers are inert until invoked:
+  // activation never imports the broker client, opens a socket, reads an API
+  // key, discovers a model, or checks the certified Linux services.
+  context.subscriptions.push(vscode.commands.registerCommand("renown.ai.openPanel", () => {
+    void vscode.commands.executeCommand("renown.aiStatus.focus");
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.ai.preview", () => runAiCommand(context, "renown.ai.preview")));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.ai.proposeInsertion", () => runAiCommand(context, "renown.ai.proposeInsertion")));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.ai.createMachineZone", () => runAiCommand(context, "renown.ai.createMachineZone")));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.ai.showSessionAudit", () => runAiCommand(context, "renown.ai.showSessionAudit")));
+
+  const aiTree = {
+    getTreeItem: (item: vscode.TreeItem): vscode.TreeItem => item,
+    getChildren: (): vscode.TreeItem[] => {
+      const mode = configuredAiMode();
+      const statement = mode === "off"
+        ? "No broker or model is contacted"
+        : mode === "local-preview"
+          ? "Uncertified; explicit text only"
+          : "Fail-closed certified Linux broker";
+      return [
+        { label: `Mode: ${mode}`, collapsibleState: vscode.TreeItemCollapsibleState.None },
+        { label: statement, collapsibleState: vscode.TreeItemCollapsibleState.None },
+      ];
+    },
+  } satisfies vscode.TreeDataProvider<vscode.TreeItem>;
+  context.subscriptions.push(vscode.window.registerTreeDataProvider("renown.aiStatus", aiTree));
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
+    if (!event.affectsConfiguration("renown.ai") || aiController === undefined) return;
+    aiController.dispose();
+    aiController = undefined;
+  }));
+
   // Write-time typing sugar for .rn documents (ADR-0014 grammar v2). Leaves
   // canonical renown in the buffer; registers no command or setting of its
   // own -- the resolution panel and version lens commands below are
@@ -505,7 +565,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 }
 
 export async function deactivate(): Promise<void> {
-  if (client === undefined) return;
-  await client.stop();
+  try {
+    aiController?.dispose();
+  } catch {
+    // AI teardown is isolated from the pre-existing language client.
+  } finally {
+    aiController = undefined;
+  }
+  if (client !== undefined) await client.stop();
   documentCorpusResolver = undefined;
 }

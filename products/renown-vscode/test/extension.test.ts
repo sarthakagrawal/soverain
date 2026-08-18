@@ -90,6 +90,9 @@ const infoMessages: string[] = [];
 const warningMessages: string[] = [];
 const errorMessages: string[] = [];
 const outputChannels: OutputChannel[] = [];
+const treeProviders = new Map<string, { getChildren(): readonly { label?: string }[] }>();
+const executedCommands: string[] = [];
+const configurationListeners: ((event: { affectsConfiguration(section: string): boolean }) => void)[] = [];
 const configValues = new Map<string, unknown>();
 let workspaceFolders: FolderLike[] | undefined;
 let activeEditor: EditorLike | undefined;
@@ -242,11 +245,19 @@ mock.module("vscode", () => ({
     get activeTextEditor() {
       return activeEditor;
     },
+    registerTreeDataProvider: (id: string, provider: { getChildren(): readonly { label?: string }[] }) => {
+      treeProviders.set(id, provider);
+      return { dispose: () => treeProviders.delete(id) };
+    },
   },
   commands: {
     registerCommand: (id: string, handler: (...args: unknown[]) => unknown) => {
       registeredCommands.set(id, handler);
       return { dispose: () => undefined };
+    },
+    executeCommand: (id: string) => {
+      executedCommands.push(id);
+      return Promise.resolve(undefined);
     },
   },
   workspace: {
@@ -269,10 +280,15 @@ mock.module("vscode", () => ({
         update: () => Promise.resolve(undefined),
       };
     },
+    onDidChangeConfiguration: (listener: (event: { affectsConfiguration(section: string): boolean }) => void) => {
+      configurationListeners.push(listener);
+      return { dispose: () => undefined };
+    },
   },
   Uri: { file: (fsPath: string) => fileUri(fsPath) },
   StatusBarAlignment: { Left: 1, Right: 2 },
   ViewColumn: { Beside: -2 },
+  TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
 }));
 
 mock.module("vscode-languageclient/node", () => ({
@@ -288,6 +304,9 @@ function reset(): void {
   warningMessages.length = 0;
   errorMessages.length = 0;
   outputChannels.length = 0;
+  treeProviders.clear();
+  executedCommands.length = 0;
+  configurationListeners.length = 0;
   configValues.clear();
   // The quiet default: a real corpus root that carries renown-registry.json,
   // so the D4 sentinel stays silent for every test that is not about it.
@@ -408,6 +427,35 @@ describe("activation and client wiring (§2.2.1)", () => {
     } finally {
       delete process.env["RENOWN_LSP_SERVER_PATH"];
     }
+  });
+
+  test("AI defaults off without creating its channel/status/client or perturbing v0.4 activation", async () => {
+    const { client } = await activateFresh();
+    expect(client.started).toBe(1);
+    expect(statusBars.length).toBe(1);
+    expect(outputChannels.map((channel) => channel.name)).toEqual(["Renown"]);
+    expect(treeProviders.has("renown.aiStatus")).toBe(true);
+    expect(treeProviders.get("renown.aiStatus")?.getChildren().map((item) => item.label)).toEqual([
+      "Mode: off",
+      "No broker or model is contacted",
+    ]);
+
+    const preview = registeredCommands.get("renown.ai.preview");
+    if (preview === undefined) throw new Error("vacuity: renown.ai.preview is not registered");
+    await preview();
+    expect(infoMessages.at(-1)).toContain("Renown AI is off");
+    expect(outputChannels.map((channel) => channel.name)).toEqual(["Renown"]);
+    expect(statusBars.length).toBe(1);
+    expect(client.started).toBe(1);
+  });
+
+  test("the passive AI panel focuses without loading a broker", async () => {
+    await activateFresh();
+    const open = registeredCommands.get("renown.ai.openPanel");
+    if (open === undefined) throw new Error("vacuity: renown.ai.openPanel is not registered");
+    await open();
+    expect(executedCommands).toEqual(["renown.aiStatus.focus"]);
+    expect(outputChannels.map((channel) => channel.name)).toEqual(["Renown"]);
   });
 });
 

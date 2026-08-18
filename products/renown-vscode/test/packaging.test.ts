@@ -217,6 +217,14 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.previewReknownNote": "Renown: Preview Reknown Note",
   };
 
+  const PINNED_AI_COMMANDS: Record<string, string> = {
+    "renown.ai.openPanel": "Renown AI: Open Panel",
+    "renown.ai.preview": "Renown AI: Local Preview",
+    "renown.ai.proposeInsertion": "Renown AI: Propose Insertion",
+    "renown.ai.createMachineZone": "Renown AI: Create Machine Zone",
+    "renown.ai.showSessionAudit": "Renown AI: Show Session Audit",
+  };
+
   const PINNED_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
     "renown.authoring.enabled": { type: "boolean", default: true },
     "renown.corpusRoot": { type: "string", default: "" },
@@ -228,24 +236,36 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.saveCommits.validators": { type: "array", default: [] },
   };
 
-  test("the contributed v0.4 commands are bidirectional and .rnd remains directory-only", () => {
+  const PINNED_AI_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
+    "renown.ai.mode": { type: "string", default: "off" },
+    "renown.ai.insertionPolicy": { type: "string", default: "machine-zones" },
+    "renown.ai.vocabularyRetries": { type: "integer", default: 2 },
+  };
+
+  test("the v0.4 command surface is frozen while AI commands are exact and additive", () => {
     const manifest = readManifest();
     const contributed = manifest.contributes.commands;
     if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
     expect(Array.isArray(contributed)).toBe(true);
-    expect(contributed.length).toBe(16);
+    expect(contributed.length).toBe(21);
 
     const contributedIds = contributed.map((entry) => entry.command).sort();
-    expect(contributedIds).toEqual(Object.keys(PINNED_COMMANDS).sort());
+    expect(contributedIds).toEqual([...Object.keys(PINNED_COMMANDS), ...Object.keys(PINNED_AI_COMMANDS)].sort());
     for (const entry of contributed) {
-      expect(entry.title).toBe(PINNED_COMMANDS[entry.command]);
+      expect(entry.title).toBe(PINNED_COMMANDS[entry.command] ?? PINNED_AI_COMMANDS[entry.command]);
+    }
+
+    // This is deliberately a subset pin: every inherited v0.4 id/title must
+    // survive unchanged even as the exact additive AI table is asserted too.
+    for (const [id, title] of Object.entries(PINNED_COMMANDS)) {
+      expect(contributed).toContainEqual({ command: id, title });
     }
 
     // Bidirectional: a contributed id the extension never registers is a
     // palette entry that does nothing; a registered id that is not contributed
     // is unreachable from the palette. Both directions are pinned here.
     const registered = registeredCommandIds();
-    expect(registered.length).toBe(16);
+    expect(registered.length).toBe(21);
     expect([...registered].sort()).toEqual(contributedIds);
 
     // D5: contributes.languages is unchanged. Reach is widened by the D1
@@ -257,10 +277,10 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     ]);
 
     // [ADR-0014]: the increment ships as 0.3.0.
-    expect(manifest.version).toBe("0.4.0");
+    expect(manifest.version).toBe("0.5.0");
   });
 
-  test("contributes.configuration includes the four deterministic-save settings", () => {
+  test("the eight v0.4 settings are frozen and the three AI settings default fail-closed", () => {
     const manifest = readManifest();
     const configuration = manifest.contributes.configuration;
     if (configuration === undefined) throw new Error("red: contributes.configuration is not declared");
@@ -269,9 +289,12 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     expect(configuration.title).toBe("Renown");
 
     const properties = configuration.properties;
-    expect(Object.keys(properties).sort()).toEqual(Object.keys(PINNED_CONFIGURATION).sort());
+    expect(Object.keys(properties).sort()).toEqual([
+      ...Object.keys(PINNED_CONFIGURATION),
+      ...Object.keys(PINNED_AI_CONFIGURATION),
+    ].sort());
 
-    for (const [key, pinned] of Object.entries(PINNED_CONFIGURATION)) {
+    for (const [key, pinned] of Object.entries({ ...PINNED_CONFIGURATION, ...PINNED_AI_CONFIGURATION })) {
       const property = properties[key];
       if (property === undefined) throw new Error(`vacuity: ${key} is not contributed`);
       expect(property.type).toBe(pinned.type);

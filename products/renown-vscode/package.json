@@ -2,7 +2,7 @@
   "name": "renown-vscode",
   "displayName": "Renown",
   "description": "Write-time definition service for renown corpora: registry completion with receipts, definition hover, diagnostics, dimension inlay hints, entity-card preview, and the informed-use audit status bar.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "commonjs",
   "publisher": "soverain",
@@ -95,6 +95,26 @@
       {
         "command": "renown.previewReknownNote",
         "title": "Renown: Preview Reknown Note"
+      },
+      {
+        "command": "renown.ai.openPanel",
+        "title": "Renown AI: Open Panel"
+      },
+      {
+        "command": "renown.ai.preview",
+        "title": "Renown AI: Local Preview"
+      },
+      {
+        "command": "renown.ai.proposeInsertion",
+        "title": "Renown AI: Propose Insertion"
+      },
+      {
+        "command": "renown.ai.createMachineZone",
+        "title": "Renown AI: Create Machine Zone"
+      },
+      {
+        "command": "renown.ai.showSessionAudit",
+        "title": "Renown AI: Show Session Audit"
       }
     ],
     "configuration": {
@@ -161,6 +181,37 @@
           },
           "description": "Trusted-workspace validators as argv arrays. No shell is used; {path} names the captured snapshot.",
           "order": 8
+        },
+        "renown.ai.mode": {
+          "type": "string",
+          "enum": [
+            "off",
+            "local-preview",
+            "certified-linux"
+          ],
+          "default": "off",
+          "description": "Optional local AI mode. Off performs no AI broker or model activity.",
+          "markdownDescription": "Controls the optional Renown AI surface. `off` (default) never contacts an AI broker or model. `local-preview` sends only explicitly entered, pasted, or selected text to the Mac local broker and cannot apply changes. `certified-linux` fails closed unless the external Linux enforcement services are certified.",
+          "order": 9
+        },
+        "renown.ai.insertionPolicy": {
+          "type": "string",
+          "enum": [
+            "machine-zones",
+            "top-level",
+            "any-valid-point"
+          ],
+          "default": "machine-zones",
+          "description": "Where an approved certified machine proposal may insert new sequences.",
+          "order": 10
+        },
+        "renown.ai.vocabularyRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 2,
+          "description": "Validation retries for certified use-only-corpus-vocabulary requests.",
+          "order": 11
         }
       }
     },
@@ -169,6 +220,10 @@
         {
           "id": "renown.reknownNotes",
           "name": "Reknown Notes"
+        },
+        {
+          "id": "renown.aiStatus",
+          "name": "Renown AI"
         }
       ]
     },
