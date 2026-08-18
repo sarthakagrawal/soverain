@@ -1,0 +1,230 @@
+<section id="sr-vault" aria-labelledby="sr-title">
+  <style>
+    #sr-vault {
+      --ink: var(--foreground);
+      --paper: var(--background);
+      --stone: var(--card);
+      --stone-ink: var(--card-foreground);
+      --quiet: var(--muted);
+      --quiet-ink: var(--muted-foreground);
+      --line: var(--border);
+      --signal: var(--primary);
+      --signal-ink: var(--primary-foreground);
+      --glow: var(--accent);
+      --glow-ink: var(--accent-foreground);
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, transparent 49.8%, color-mix(in srgb, var(--line) 55%, transparent) 50%, transparent 50.2%),
+        var(--paper);
+      border: 2px solid var(--ink);
+      box-shadow: 10px 10px 0 var(--ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      overflow: hidden;
+      max-width: 1180px;
+      margin: 12px auto;
+    }
+    #sr-vault * { box-sizing: border-box; }
+    #sr-vault .sr-mast {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      padding: clamp(22px, 5vw, 62px);
+      background: var(--ink);
+      color: var(--paper);
+      border-bottom: 8px solid var(--signal);
+      position: relative;
+    }
+    #sr-vault .sr-mast::after {
+      content: "";
+      position: absolute;
+      inset: 16px 16px -46px 50%;
+      border: 2px solid var(--paper);
+      border-bottom: 0;
+      border-radius: 50% 50% 0 0;
+      opacity: .22;
+      pointer-events: none;
+    }
+    #sr-vault .sr-kicker, #sr-vault .sr-label {
+      margin: 0 0 10px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    #sr-vault h2 {
+      margin: 0;
+      max-width: 15ch;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(42px, 8vw, 92px);
+      font-weight: 500;
+      line-height: .88;
+      letter-spacing: -.055em;
+    }
+    #sr-vault .sr-verdict {
+      align-self: end;
+      max-width: 38ch;
+      margin: 0;
+      font: 700 clamp(14px, 2vw, 20px)/1.35 system-ui, sans-serif;
+      position: relative;
+      z-index: 1;
+    }
+    #sr-vault .sr-deal {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 2px solid var(--ink);
+      background: var(--paper);
+    }
+    #sr-vault .sr-cell { padding: 22px; border-right: 2px solid var(--ink); }
+    #sr-vault .sr-cell:last-child { border-right: 0; }
+    #sr-vault .sr-cell strong { display: block; font: 800 clamp(18px, 3vw, 30px)/1 system-ui, sans-serif; }
+    #sr-vault .sr-cell span { display: block; margin-top: 8px; color: var(--quiet-ink); font-size: 12px; line-height: 1.4; }
+    #sr-vault .sr-arches {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      padding: 30px 22px 16px;
+      background: var(--quiet);
+      border-bottom: 2px solid var(--ink);
+    }
+    #sr-vault .sr-arch {
+      min-height: 205px;
+      padding: 40px 14px 16px;
+      border: 2px solid var(--ink);
+      border-radius: 999px 999px 0 0;
+      background: var(--stone);
+      color: var(--stone-ink);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      position: relative;
+    }
+    #sr-vault .sr-arch::before {
+      content: attr(data-pass);
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      translate: -50% 0;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper);
+      font-weight: 900;
+    }
+    #sr-vault .sr-arch h3 { margin: 0 0 8px; font: 800 13px/1.1 system-ui, sans-serif; text-transform: uppercase; }
+    #sr-vault .sr-arch p { margin: 0; font-size: 11px; line-height: 1.45; color: var(--quiet-ink); }
+    #sr-vault .sr-arch:last-child { background: var(--signal); color: var(--signal-ink); }
+    #sr-vault .sr-arch:last-child p { color: inherit; }
+    #sr-vault .sr-depth {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 0;
+    }
+    #sr-vault .sr-panel { padding: clamp(22px, 4vw, 42px); border-right: 2px solid var(--ink); }
+    #sr-vault .sr-panel:last-child { border-right: 0; background: var(--stone); }
+    #sr-vault .sr-panel h3 { margin: 0 0 18px; font: 900 clamp(20px, 3vw, 34px)/1 system-ui, sans-serif; text-transform: uppercase; }
+    #sr-vault details { border-top: 2px solid var(--ink); }
+    #sr-vault details:last-child { border-bottom: 2px solid var(--ink); }
+    #sr-vault summary { cursor: pointer; padding: 14px 2px; font-weight: 900; list-style-position: inside; }
+    #sr-vault details[open] summary { color: var(--signal); }
+    #sr-vault details div { padding: 0 8px 16px 24px; font: 14px/1.55 system-ui, sans-serif; }
+    #sr-vault ul { margin: 0; padding-left: 18px; }
+    #sr-vault li + li { margin-top: 8px; }
+    #sr-vault .sr-quote {
+      margin: 0 0 22px;
+      padding: 18px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      font: 700 15px/1.5 Georgia, serif;
+    }
+    #sr-vault .sr-quote b { display: block; margin-bottom: 8px; font: 900 10px/1 system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
+    #sr-vault .sr-carlin {
+      margin: 0;
+      padding: 20px;
+      background: var(--glow);
+      color: var(--glow-ink);
+      border: 3px solid var(--ink);
+      font: 900 18px/1.25 system-ui, sans-serif;
+      transform: rotate(-1deg);
+    }
+    #sr-vault .sr-footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 12px 18px;
+      background: var(--ink);
+      color: var(--paper);
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    @media (max-width: 760px) {
+      #sr-vault { box-shadow: 5px 5px 0 var(--ink); }
+      #sr-vault .sr-mast, #sr-vault .sr-depth { grid-template-columns: 1fr; }
+      #sr-vault .sr-deal { grid-template-columns: 1fr 1fr; }
+      #sr-vault .sr-cell:nth-child(2) { border-right: 0; }
+      #sr-vault .sr-cell:nth-child(-n+2) { border-bottom: 2px solid var(--ink); }
+      #sr-vault .sr-arches { grid-template-columns: 1fr; }
+      #sr-vault .sr-arch { min-height: 126px; padding-top: 28px; border-radius: 70px 70px 0 0; }
+      #sr-vault .sr-panel { border-right: 0; border-bottom: 2px solid var(--ink); }
+      #sr-vault .sr-footer { flex-direction: column; }
+    }
+  </style>
+
+  <header class="sr-mast">
+    <div>
+      <p class="sr-kicker">Soverain × Learn Haven / Decision vault</p>
+      <h2 id="sr-title">Sell the proof. Earn the platform.</h2>
+    </div>
+    <p class="sr-verdict">A profitable productized service is plausible. A venture-funded platform is not yet earned.</p>
+  </header>
+
+  <div class="sr-deal" aria-label="Commercial recommendation">
+    <div class="sr-cell"><strong>$2,500</strong><span>Paid Archive-to-Study Proof</span></div>
+    <div class="sr-cell"><strong>$25,000</strong><span>Prepaid five-study portfolio</span></div>
+    <div class="sr-cell"><strong>$5,000</strong><span>Second-batch reservation</span></div>
+    <div class="sr-cell"><strong>1 buyer</strong><span>Christian media organization with ten candidate catalogs</span></div>
+  </div>
+
+  <section class="sr-arches" aria-label="Five iteration decisions">
+    <article class="sr-arch" data-pass="1"><h3>Wedge</h3><p>Stop selling a universe. Sell one cited, creator-approved transformation.</p></article>
+    <article class="sr-arch" data-pass="2"><h3>Buyer</h3><p>The creator loves it but cannot fund or operate it. Separate payer from beneficiary.</p></article>
+    <article class="sr-arch" data-pass="3"><h3>Price</h3><p>A $2,500 audit earns the right to propose a $25,000 batch.</p></article>
+    <article class="sr-arch" data-pass="4"><h3>Proof</h3><p>Test rights inventory and the real checkout-to-approved-release handoff.</p></article>
+    <article class="sr-arch" data-pass="5"><h3>Faithfulness</h3><p>The first full study must pass creator review and learner comprehension before scale.</p></article>
+  </section>
+
+  <div class="sr-depth">
+    <section class="sr-panel" aria-labelledby="sr-gates">
+      <p class="sr-label">Open the hidden crevices</p>
+      <h3 id="sr-gates">What must be true</h3>
+      <details open>
+        <summary>Authority before automation</summary>
+        <div><ul><li>The sponsor pays but cannot publish in the creator's name.</li><li>The creator alone approves, pauses, exports, and withdraws.</li><li>Rights evidence and creator consent are separate receipts.</li></ul></div>
+      </details>
+      <details>
+        <summary>One narrow product seam</summary>
+        <div>Soverain owns source selection, exact-span evidence, consent, transformation receipts, sealing, revocation analysis, and export. Learn Haven owns learner identity, entitlement handoff, accessible rendering, progress, and operational support. They exchange one versioned release envelope; they do not merge repositories.</div>
+      </details>
+      <details>
+        <summary>Commercial kill gates</summary>
+        <div><ul><li>Ten catalogs audited; at least eight rights-ready.</li><li>One exact sponsor checkout-to-release rehearsal passes.</li><li>The first four-week study meets the creator-faithfulness gate.</li><li>A 250-account census and unrelated full-price conversions precede venture claims.</li></ul></div>
+      </details>
+      <details>
+        <summary>Deliberate non-goals</summary>
+        <div>No general LMS, public community, automated rights clearance, certification, Bluesky federation, repository merger, or invented Soverain authority in the initial critical path.</div>
+      </details>
+    </section>
+
+    <aside class="sr-panel" aria-label="Critical witnesses">
+      <p class="sr-label">The two witnesses</p>
+      <blockquote class="sr-quote"><b>Venture critic</b>The offer may become a good service business. Until repeat purchase, labor decline, and market breadth are evidenced, it is not a venture business.</blockquote>
+      <blockquote class="sr-quote"><b>Missionary podcaster</b>I will enter the audit without a terminal. I will not approve production until the complete study proves it kept my meaning, boundaries, and voice.</blockquote>
+      <p class="sr-carlin">If you call a subsidized concierge pilot “scalable,” the only thing scaling is the vocabulary.</p>
+    </aside>
+  </div>
+
+  <footer class="sr-footer"><span>Five passes / fifteen frozen role outputs</span><span>Git provenance, not an OS security boundary</span></footer>
+</section>

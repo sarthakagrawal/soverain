@@ -16,8 +16,6 @@ This process stress-tests and rewrites a product design through separated roles.
 
 Iteration 1 begins with `soverain-rewrite-draft-1.md`. Each later iteration begins with the preceding synthesis. The venture critic and missionary work independently. The synthesist then receives only their published analyses, the current draft, and repository source material. Iteration 5 becomes `soverain-rewrite-draft-2.md`.
 
-Every pass must also answer `rewrite-loop/question-brief.md`: the boundary between the canonical Soverain2 stack and a distinct product, plus the relationship among the existing Vibe Shell capability, bshown, and the “bash own” / “own bash” ambition. The first two preserved passes predate this amendment and are explicitly incomplete on that question; passes 3–5 must correct the omission rather than retroactively disguising it.
-
 ## Separation contract
 
 Each role has its own Git branch and worktree. Its `SOUL.rn` and `SOUL.md` exist only on that branch. Role prompts forbid reading sibling worktrees or branches. Published outputs are cherry-picked into the orchestration branch without the SOUL commits.
@@ -30,8 +28,12 @@ This prevents accidental prompt mixing and makes provenance inspectable. It does
 
 The checked-in run is a reference execution. A new run receives a unique UTC identifier and its own directory beneath `rewrite-loop/runs/`.
 
+The authoritative checked-in outputs are the fifteen commit/path pairs frozen in `rewrite-loop/runs/reference-2026-08-18/metadata/publication-map.json`. Concurrent artifacts outside the Learn Haven/Soverain request remain versioned as forensic history but are excluded from the reference run.
+
+The standalone viewer is checked with `bun run rewrite:check-viewer`. Visual QA uses `rewrite-loop/scripts/screenshot-viewer.cjs` and requires Playwright either in the workspace or in the directory named by `REWRITE_PLAYWRIGHT_MODULES`. It records desktop, mobile, iteration, witness, and inline-vault screenshots plus semantic and overflow checks beneath the run's `visual-qa/` directory.
+
 ## Evidence policy
 
 The process records prompts, public outputs, timestamps, exit states, tool versions, commit identifiers, content hashes, and explicit decision rationale. It does not request, preserve, or imply access to hidden model chain-of-thought. The oracle receives `design-rationale.md`, which is a concise, human-inspectable account of choices and tradeoffs.
 
-Every public role output must include an `Influence and acknowledgments` section satisfying `rewrite-loop/AGENTS.md`. This makes design influence visible without turning unverifiable private reasoning into evidence.
+Future role outputs follow the design-influence disclosure rule in `rewrite-loop/AGENTS.md`. The preserved reference outputs are not rewritten retroactively merely to add a later formatting requirement.

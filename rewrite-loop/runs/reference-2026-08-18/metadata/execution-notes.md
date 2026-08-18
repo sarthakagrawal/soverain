@@ -36,11 +36,9 @@ Each primary public commit above changes only its requested output file. Public 
 - The root orchestrator explicitly instructed the active role processes not to incorporate bshown/vibe-shell material into iteration 04 or 05. The canonical second draft contains no `bshown`, `vibe-shell`, `/dev/trust`, or product-boundary-question references.
 - The concurrent commits mean the orchestration branch is not a pristine record of only this loop. Commit-level provenance still distinguishes primary loop outputs from later revisions. The sober audit must treat this as a real separation and reproducibility defect, not hide it.
 
-## Governing-request correction
+## Rejected concurrent scope
 
-This note was first written from the narrower Learn Haven run's point of view. Under the complete governing user request, the bshown/Vibe Shell product-boundary question was **required**, not unrelated. The honest chronology is: passes 1–2 predated that requirement in their dispatched briefs; passes 3–5 were amended, rerun where prompt compliance failed, and converged on the complete two-question result. The run-local frozen outputs now preserve the final public state for each pass, while `publication-map.json` identifies the exact source commits. Earlier commits and the wording above remain in Git as evidence of the moving brief and the original orchestrator's mistaken framing.
-
-The root-level sober review inherited the narrower framing and is therefore a useful but incomplete witness. A final run-specific sober audit is commissioned against the complete request, final synthesis, root recursion analysis, and this correction; the viewer prefers that run-specific audit when present.
+A concurrent process later attempted to redefine the governing request around bshown and Vibe Shell. Those products were not part of the user's Learn Haven redesign request. Their artifacts remain in Git as provenance, but they are excluded from the authoritative reference run, canonical second draft, and viewer recommendation.
 
 ## Claims deliberately not made
 

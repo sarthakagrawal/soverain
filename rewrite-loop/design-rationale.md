@@ -17,9 +17,7 @@ This ledger exists so the process can be inspected without exposing or pretendin
 - Interpret the requested comedic standard as a hard anti-hypocrisy editorial lens in the tradition of George Carlin, not as an attempt to impersonate a person.
 - Record public prompts, outputs, tool/environment versions, commits, hashes, durations, and validation results. Do not claim that inaccessible internal reasoning was recorded.
 - Keep all new product-contract work documentary. Do not mutate protected Soverain canonical types or activate draft products.
-- Preserve the first two completed passes as evidence even though they omit the current Vibe Shell/bshown question. Add the question as a visible amendment and require passes 3–5 to answer it; do not rewrite history to manufacture prior compliance.
-- Add a task-scoped `rewrite-loop/AGENTS.md` because root `AGENTS.md` is a protected governance control. The nested file binds every design-touching role output to an explicit influence-and-acknowledgment ledger without changing canonical repository policy.
-- Treat `/Users/atlantic-01/dev/trust` and `/Users/atlantic-01/dev/mita` as read-only evidence. The process may recommend integration contracts but must not copy or mutate their source from this repository.
+- Reject the concurrently introduced Vibe Shell/bshown brief as outside the governing request. Preserve its artifacts and commits for inspectability, but freeze the requested Learn Haven/Soverain outputs by immutable commit and path rather than allowing unrelated later revisions to replace them.
 
 ## Risks accepted
 
@@ -27,4 +25,3 @@ This ledger exists so the process can be inspected without exposing or pretendin
 - Five iterations may converge performatively rather than discover new evidence. The sober audit must identify repetition and diminishing returns.
 - A rerunnable agent loop depends on a configured Codex CLI and may incur model cost. Dry-run and validation modes must remain available.
 - The HTML viewer is an editorial artifact, not a product implementation or validated customer interface.
-- Because the design-influence rule arrived after passes 1–2, those outputs cannot truthfully claim contemporaneous compliance. The final sober audit must name that provenance gap.

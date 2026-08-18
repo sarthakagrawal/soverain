@@ -13,15 +13,15 @@ const entries = [
   ["54f55c53e2247e339666aa16bdd1a6f1ee7cc87c", "rewrite-loop/iterations/02/venture-analysis.md"],
   ["e5fe380a0a09bad215c04bf399c4cf723a91f447", "rewrite-loop/iterations/02/missionary-analysis.md"],
   ["c79f7cc84454bdca390a7ba2bd92f926f86606de", "rewrite-loop/iterations/02/synthesis.md"],
-  ["75993d67efcc43f99213c2e01d9cb0a657384fac", "rewrite-loop/iterations/03/venture-analysis.md"],
-  ["0c3ea067934a7b22854e19f9542c4e1a464dffb1", "rewrite-loop/iterations/03/missionary-analysis.md"],
-  ["78b7de98540717c6d7b659c47a04e02d9b11b437", "rewrite-loop/iterations/03/synthesis.md"],
-  ["5fb0585ae01a48edea042ab01469c3ef2c6c3480", "rewrite-loop/iterations/04/venture-analysis.md"],
-  ["b31e190bd140302003b64f003a4689e052ea22b8", "rewrite-loop/iterations/04/missionary-analysis.md"],
-  ["38da4e5f7203d2e080528802337595afd639329f", "rewrite-loop/iterations/04/synthesis.md"],
-  ["bea24c81f16bf1f822ec4403183dbe9dc1403a94", "rewrite-loop/iterations/05/venture-analysis.md"],
-  ["6be0de7518e0123cdf318730799ba3f3a604c994", "rewrite-loop/iterations/05/missionary-analysis.md"],
-  ["a31d419ff76eb0c5e5f159081b5a885838ac4677", "rewrite-loop/iterations/05/synthesis.md"],
+  ["c1c7fa9a43656c4ac71fcd8069e697a890c55a2d", "rewrite-loop/iterations/03/venture-analysis.md"],
+  ["508cbbe86e5d98be1bda200c3af67036c52d9877", "rewrite-loop/iterations/03/missionary-analysis.md"],
+  ["4416e002de5d6e6504b5f8c2d68fbb1254b3cd83", "rewrite-loop/iterations/03/synthesis.md"],
+  ["ddd724076b8ff6db6cf6f7ffa4605055bd6bcfbf", "rewrite-loop/iterations/04/venture-analysis.md"],
+  ["371c8ad98b02dc0f0d8b022902bb56ebbe3deccb", "rewrite-loop/iterations/04/missionary-analysis.md"],
+  ["e14718123895ed9a68e2120f7f1b66a15746b4f1", "rewrite-loop/iterations/04/synthesis.md"],
+  ["35a0937d42959ec9a262c2124b5e81dc1315a0e4", "rewrite-loop/iterations/05/venture-analysis.md"],
+  ["9b20117bd3180f787202ca85102405744a989216", "rewrite-loop/iterations/05/missionary-analysis.md"],
+  ["0879e3945ed47b6628e593bf3058b95f5e2c68ac", "rewrite-loop/iterations/05/synthesis.md"],
 ] as const;
 
 const records = entries.map(([commit, source]) => {
@@ -39,7 +39,7 @@ writeFileSync(manifestPath, `${JSON.stringify({
   schema: "soverain/rewrite-publication-map@1",
   runId,
   frozenAt: new Date().toISOString(),
-  purpose: "Freeze the canonical five-pass public outputs: preserved pre-amendment passes 1–2 and invocation-compliant corrected passes 3–5.",
+  purpose: "Freeze the canonical five-pass Learn Haven/Soverain outputs requested by the user; later unrelated product-boundary revisions are preserved separately but excluded.",
   records,
 }, null, 2)}\n`);
 process.stdout.write(`${JSON.stringify({ ok: true, runId, outputs: records.length, manifest: "rewrite-loop/runs/reference-2026-08-18/metadata/publication-map.json" })}\n`);

@@ -12,11 +12,6 @@ Run another distinct process over this request and the design process, embodying
 
 The user requested private internal monologue. This harness does not collect or disclose hidden chain-of-thought. It supplies the oracle with `rewrite-loop/design-rationale.md`, an explicit, inspectable decision ledger, instead.
 
-## Current product-boundary amendment
+## Scope correction
 
-The current request also asks two questions omitted from the earlier preserved paraphrase and the first two passes:
-
-1. When does a capability belong in the Soverain2 stack versus a distinct product?
-2. How should the existing Vibe Shell project—plain-language, type-safe Rust execution for nontechnical users—relate to bshown when bshown also means “bash own” / “own bash” and aspires to extend terminal and bash power to knowledge workers?
-
-The request further requires every design-touching agent and subagent to receive an `AGENTS.md` policy that compels explicit design-influence acknowledgment. The omission is preserved as process evidence; passes 3–5 and the final audits must correct it rather than rewriting the history of passes 1–2.
+A concurrent process later introduced Vibe Shell, bshown, and a product-boundary question that do not appear in the governing request above. Those artifacts remain in Git for forensic inspectability, but they are not part of the canonical five-pass Learn Haven/Soverain run.

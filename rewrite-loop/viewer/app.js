@@ -8,17 +8,21 @@
     if (!source) return '<p class="empty">No artifact was published.</p>';
     const lines = source.split(/\r?\n/);
     let html = "";
-    let list = "";
-    let quote = false;
-    const close = () => { if (list) { html += `</${list}>`; list = ""; } if (quote) { html += "</blockquote>"; quote = false; } };
-    for (let index = 0; index < lines.length; index += 1) {
+    const heading = (line) => /^#{1,4} /.test(line);
+    const unordered = (line) => /^[-*] /.test(line);
+    const ordered = (line) => /^\d+\. /.test(line);
+    const tableStart = (index) => /^\|.+\|\s*$/.test(lines[index] || "") && /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(lines[index + 1] || "");
+    const blockStart = (index) => heading(lines[index] || "") || unordered(lines[index] || "") || ordered(lines[index] || "") || /^> /.test(lines[index] || "") || /^```/.test(lines[index] || "") || tableStart(index);
+    let index = 0;
+    while (index < lines.length) {
       const line = lines[index];
-      if (/^#{1,3} /.test(line)) {
-        close();
+      if (line.trim() === "") {
+        index += 1;
+      } else if (heading(line)) {
         const level = line.match(/^#+/)[0].length;
         html += `<h${level}>${inline(line.slice(level + 1))}</h${level}>`;
-      } else if (/^\|.+\|\s*$/.test(line) && /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(lines[index + 1] || "")) {
-        close();
+        index += 1;
+      } else if (tableStart(index)) {
         const cells = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
         const headers = cells(line);
         index += 2;
@@ -27,30 +31,49 @@
           rows.push(cells(lines[index]));
           index += 1;
         }
-        index -= 1;
         html += `<div class="table-scroll"><table><thead><tr>${headers.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-      } else if (/^[-*] /.test(line)) {
-        if (quote) { html += "</blockquote>"; quote = false; }
-        if (list && list !== "ul") { html += `</${list}>`; list = ""; }
-        if (!list) { html += "<ul>"; list = "ul"; }
-        html += `<li>${inline(line.slice(2))}</li>`;
-      } else if (/^\d+\. /.test(line)) {
-        if (quote) { html += "</blockquote>"; quote = false; }
-        if (list && list !== "ol") { html += `</${list}>`; list = ""; }
-        if (!list) { html += "<ol>"; list = "ol"; }
-        html += `<li>${inline(line.replace(/^\d+\. /, ""))}</li>`;
+      } else if (/^```/.test(line)) {
+        const language = line.slice(3).trim();
+        const code = [];
+        index += 1;
+        while (index < lines.length && !/^```/.test(lines[index])) {
+          code.push(lines[index]);
+          index += 1;
+        }
+        if (index < lines.length) index += 1;
+        html += `<pre${language ? ` data-language="${escape(language)}"` : ""}><code>${escape(code.join("\n"))}</code></pre>`;
+      } else if (unordered(line) || ordered(line)) {
+        const kind = unordered(line) ? "ul" : "ol";
+        const marker = kind === "ul" ? /^[-*] / : /^\d+\. /;
+        html += `<${kind}>`;
+        while (index < lines.length && marker.test(lines[index])) {
+          let item = lines[index].replace(marker, "").trim();
+          index += 1;
+          while (index < lines.length && lines[index].trim() && !unordered(lines[index]) && !ordered(lines[index]) && !heading(lines[index]) && !/^> |^```/.test(lines[index]) && !tableStart(index)) {
+            item += ` ${lines[index].trim()}`;
+            index += 1;
+          }
+          html += `<li>${inline(item)}</li>`;
+          while (index < lines.length && lines[index].trim() === "") index += 1;
+        }
+        html += `</${kind}>`;
       } else if (/^> /.test(line)) {
-        if (list) { html += `</${list}>`; list = ""; }
-        if (!quote) { html += "<blockquote>"; quote = true; }
-        html += `<p>${inline(line.slice(2))}</p>`;
-      } else if (line.trim() === "") {
-        close();
+        const quoted = [];
+        while (index < lines.length && /^> /.test(lines[index])) {
+          quoted.push(lines[index].slice(2).trim());
+          index += 1;
+        }
+        html += `<blockquote><p>${inline(quoted.join(" "))}</p></blockquote>`;
       } else {
-        close();
-        html += `<p>${inline(line)}</p>`;
+        const paragraph = [line.trim()];
+        index += 1;
+        while (index < lines.length && lines[index].trim() && !blockStart(index)) {
+          paragraph.push(lines[index].trim());
+          index += 1;
+        }
+        html += `<p>${inline(paragraph.join(" "))}</p>`;
       }
     }
-    close();
     return html;
   }
 
@@ -67,7 +90,9 @@
   document.getElementById("final-document").innerHTML = markdown(final);
   document.getElementById("oracle-document").innerHTML = markdown(data.oracle);
   document.getElementById("sober-document").innerHTML = markdown(data.sober);
-  document.getElementById("root-analysis-document").innerHTML = markdown(data.rootAnalysis);
+  const rootAnalysis = document.getElementById("root-analysis-document");
+  if (data.rootAnalysis) rootAnalysis.innerHTML = markdown(data.rootAnalysis);
+  else rootAnalysis.hidden = true;
   document.getElementById("process-document").innerHTML = markdown(data.process);
   document.getElementById("rationale-document").innerHTML = markdown(data.rationale);
   document.getElementById("build-id").textContent = `${data.runId || "unlabeled"} · ${(data.repository && data.repository.head || "no-head").slice(0, 12)}`;
