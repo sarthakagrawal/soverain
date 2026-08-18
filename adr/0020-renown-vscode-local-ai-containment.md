@@ -149,3 +149,29 @@ host-recovery claims. No software can truthfully guarantee recovery from a
 compromised kernel or erase information already disclosed to an arbitrary
 model. The shipped UI and documentation must report those limits rather than
 represent a best-effort control as a deterministic guarantee.
+
+## 2026-08-18 implementation clarification
+
+Cancellation destroys the editor-to-broker connection and propagates through
+the broker to the active LM Studio HTTP stream.
+
+The native worker is an exact byte relay at the disclosure boundary, not the
+language model. LM Studio remains a trusted Mac process. The relay can prove
+which bytes crossed its isolated invocation; it cannot prove what a separate
+model process retained or infer facts absent from a request.
+
+The certified coordinator independently reloads every Writ-selected Git blob
+and checks object ID, byte bounds, bytes, content digest, and receipt digest.
+The audit service stores the verified content-addressed receipt before a
+one-way disclosure challenge is issued.
+
+The agent service sees the repository read-only; only the apply UID has a
+writable repository path. Identity state uses a disjoint root outside both
+repository and corpus.
+
+Audit sockets authorize by service role. The agent role may create checkpoint,
+fragment-release, proposal, and revocation records; the apply role may create
+apply records and prove the referenced proposal intent. Neither role may close
+another role's intent. Receipt files are owner-only, content-addressed,
+schema-checked, and fsynced with their directory. Audit status fails if a
+referenced receipt is missing and reports the verified access inventory.

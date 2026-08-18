@@ -42,6 +42,11 @@ Open the Command Palette and type the name.
 | `Renown: Retry Save Commits` | Retries parser/validator/Git-blocked save-history items |
 | `Renown: Split Definition` / `Merge Definition` | Freezes and records an identity transition |
 | `Renown: Create/Open/Adopt/Preview Reknown Note` | Works with immutable-generation `.rnd/` directory packages |
+| `Renown AI: Open Panel` | Shows the selected AI mode and its honest availability state |
+| `Renown AI: Local Preview` | Sends only the prompt and optional selection you approve to local LM Studio and opens a read-only preview |
+| `Renown AI: Propose Insertion` | Creates a certified, reviewable insertion proposal; it does not apply it |
+| `Renown AI: Create Machine Zone` | Inserts a user-authored empty zone that certified proposals may target |
+| `Renown AI: Show Session Audit` | Shows certification evidence and the content-addressed access-receipt inventory |
 
 ## Settings
 
@@ -55,6 +60,9 @@ Open the Command Palette and type the name.
 | `renown.saveCommits.includeAutoSaves` | Includes Auto Save events when enabled |
 | `renown.saveCommits.metadata` | Adds validated deterministic metadata strings |
 | `renown.saveCommits.validators` | Runs trusted validators as argv arrays without a shell |
+| `renown.ai.mode` | Selects `off`, uncertified `local-preview`, or fail-closed `certified-linux`; default is `off` |
+| `renown.ai.insertionPolicy` | Limits certified insertions to machine zones, top-level boundaries, or any parser-valid boundary |
+| `renown.ai.vocabularyRetries` | Sets zero to two code-validated retries for corpus-vocabulary-only requests |
 
 Each setting explains itself in the Settings editor. Search for `renown` there.
 
@@ -65,6 +73,52 @@ The bottom bar shows one of three messages.
 - `Renown: N% informed` — N percent of your tags trace to a checked, current record.
 - `Renown: no receipts` — Renown has recorded nothing yet.
 - `Renown: audit unavailable` — Renown could not do the count.
+
+## Optional local AI
+
+The existing Renown feature set does not require AI. With the default
+`renown.ai.mode = off`, activation creates no AI client, model request, AI
+output channel, or AI artifact. AI failures do not disable completion,
+authoring, definitions, `.rnd` packages, save history, or the existing audit
+status.
+
+For an uncertified, read-only Mac preview:
+
+1. In LM Studio, enable its authenticated local server on
+   `127.0.0.1:1234`, assign the exact aliases `local-math` and `local-writer`,
+   and disable CORS and MCP.
+2. From the repository root, set `LM_STUDIO_API_KEY` in the broker process's
+   environment and run `bun run renown-agent`. Do not put the token in source,
+   settings, shell history, or logs.
+3. Set `renown.ai.mode` to `local-preview`, then run **Renown AI: Local
+   Preview**. Renown discloses the prompt you enter and a current selection
+   only if you explicitly include it. The result opens under the read-only
+   `renown-ai-preview:` scheme and has no apply path.
+
+The broker uses only the authenticated OpenAI-compatible LM Studio endpoints
+`http://127.0.0.1:1234/v1/models` and
+`http://127.0.0.1:1234/v1/chat/completions`. It requires both aliases before
+each inference and has no cloud, redirect, alternate-model, or non-loopback
+fallback. Formal work routes to `local-math`; language work routes to
+`local-writer`; mixed work sends validated conclusions from math to writer.
+Corpus-vocabulary-only generation is enforced and rechecked in code.
+
+`certified-linux` is a separate deployment. It never downgrades to preview and
+remains unavailable unless all seven prerequisites report true. The conditional
+guarantee covers broker-mediated disclosure of exact, committed `.rn` ranges
+and publication as a new insertion whose original prefix and suffix are
+byte-identical. Trusted code adds `^machine-provenance1` to every inserted
+sequence. The native Linux worker is a byte-release relay, not the model; LM
+Studio still runs on the Mac. See `deploy/renown-local-ai/README.md` and
+`specs/contracts/renown-agent-1.md` before enabling this mode.
+
+Each certified disclosure has a durable content-addressed receipt containing
+path, byte range, and content digests but no plaintext. Identity checkpoints
+cover the configured agent-state inventory, including a `soul.md` only if you
+choose to list one. Scope narrowing revokes the session and restores only a
+compatible earlier identity checkpoint. This does not erase facts already
+shown to a model, roll back accepted Git history, or repair a compromised
+kernel, administrator account, firmware, LM Studio process, or witness.
 
 ## Install
 

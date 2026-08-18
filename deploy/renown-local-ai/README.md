@@ -19,6 +19,12 @@ kernel, administrator, firmware, or all audit witnesses.
 
 `local-preview` does not use this deployment and is not certified.
 
+The native Harkness worker is an exact byte-release relay, not LM Studio and
+not a model sandbox. LM Studio stays on the Mac and is part of the trusted base.
+The Linux controls prove the relay's filesystem, process, descriptor, network,
+resource, and revocation state; they do not erase information from the model or
+make claims about a compromised Mac, Linux kernel, administrator, or firmware.
+
 ## Required identities and sockets
 
 Create three locked, non-root accounts with distinct numeric UIDs:
@@ -56,7 +62,8 @@ make only its owning service UID able to traverse its parent directory.
 - `renown-apply`: 32-byte approval key and approval ledger; only the Written
   public key.
 - `renown-audit`: 32-byte audit-chain key, Mac-witness transport key, and only
-  the witness public key.
+  the witness public key; append-only audit log; durable content-addressed
+  access-receipt root.
 - Mac witness: Ed25519 witness private key, matching transport key, and witness
   log. Neither private key nor the audit-chain key belongs in another service.
 - Root/operator: native-deployment attestation private key, kept offline after
@@ -74,6 +81,14 @@ and corpus. The agent service receives a read-only repository mount and a
 writable identity root; only `renown-apply` receives repository write access.
 This separation is mandatory even if keeping agent state inside the Renown
 repository would be more convenient.
+
+`RENOWN_AUDIT_RECEIPT_ROOT` must be an audit-owned mode-`0700` directory on
+durable storage. Each disclosure receipt file is mode `0600`, contains only
+committed path/range/digest metadata, and is fsynced with its directory before
+the disclosure challenge is returned. `audit.status` verifies every receipt
+referenced by the chain and returns certification state plus this access
+inventory. A missing, extra, malformed, misowned, or digest-mismatched receipt
+is a certification failure; never reconstruct one from memory or plaintext.
 
 ## Native certification
 
@@ -124,6 +139,12 @@ fsynced before a separately signed witness acknowledgement is accepted.
 Enable all socket units, then start the two tunnels. Set VS Code
 `renown.ai.mode` to `certified-linux` only after `Renown AI: Show Session Audit`
 reports all seven prerequisites true. No mode falls back.
+
+The audit view is evidence, not a containment switch. Check its prerequisite
+booleans, signed native evidence, quarantine state, and access-receipt inventory
+before each new scope. Do not interpret an old green status as authority after
+HEAD, kernel, binary, deployment, policy, scope, witness, tunnel, or editor
+state changes.
 
 If a receipt, chain, witness, cgroup, socket, signature, or restore check fails,
 stop all Renown services and preserve the audit/provenance/Git evidence. Rotate

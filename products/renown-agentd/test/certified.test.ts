@@ -231,4 +231,13 @@ describe("certified disclosure and proposal orchestration", () => {
     await expect(f.coordinator.openSession(base)).resolves.toMatchObject({ paths: ["notes.rn"] });
     await expect(f.coordinator.openSession({ ...base, identityRoot: f.identityRoot, identityPaths: ["state.md"] })).rejects.toMatchObject({ code: "AI_PROTOCOL" });
   });
+
+  test("identity state is rejected when it overlaps the repository or corpus", async () => {
+    const f = fixture();
+    await expect(f.coordinator.openSession({
+      repositoryRoot: f.repository, corpusRoot: f.repository,
+      scopeRevision: "scope-1", policyRevision: "policy-1", paths: ["notes.rn"], query: null,
+      identityRoot: f.repository, identityPaths: ["notes.rn"], insertionPolicy: "top-level",
+    })).rejects.toMatchObject({ code: "AI_SCOPE" });
+  });
 });

@@ -19,8 +19,15 @@ const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const USER_GUIDE = fileURLToPath(new URL("../../products/renown-vscode/docs/user-guide.md", import.meta.url));
 const VOCAB_DOC = fileURLToPath(new URL("../../products/renown-vscode/docs/ste-controlled-vocabulary.md", import.meta.url));
 
+// In the isolated child, begin evaluating the mock-backed registry at module
+// startup. Bun 1.3 applies package mocks reliably during test-module setup;
+// waiting until the first test callback can leave a conditional export cached.
+const isolatedRegistry = process.env["RENOWN_VSCODE_CLAIMS_ISOLATED"] === "1"
+  ? import("./vscode-doc-claims.ts")
+  : null;
+
 async function loaded() {
-  const mod = await import("./vscode-doc-claims.ts");
+  const mod = await (isolatedRegistry ?? import("./vscode-doc-claims.ts"));
   return mod as typeof import("./vscode-doc-claims.ts");
 }
 
@@ -152,7 +159,7 @@ describe("§7 settings and troubleshooting", () => {
 });
 
 describe("§9 the optional AI chapter", () => {
-  test("8. VSC-AI-1..3 -- traceable to real source, and nothing calls it today", async () => {
+  test("8. VSC-AI-1..3 -- off, local preview, and certified boundaries are traceable to source", async () => {
     await runBatch(["VSC-AI-1", "VSC-AI-2", "VSC-AI-3"]);
   }, 60_000);
 });

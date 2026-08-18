@@ -3,7 +3,7 @@
 // seam) — no vscode call runs at module top level; everything lives inside
 // activate/deactivate and the functions they wire up.
 import * as vscode from "vscode";
-import { LanguageClient, TransportKind } from "vscode-languageclient/node";
+import { LanguageClient, TransportKind } from "./language-client.js";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";

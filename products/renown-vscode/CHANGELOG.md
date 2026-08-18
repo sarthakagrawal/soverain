@@ -2,6 +2,40 @@
 
 All notable changes to the Renown extension are recorded here.
 
+## [0.5.0]
+
+### Added
+
+- An opt-in local AI surface with `off`, read-only Mac `local-preview`, and
+  fail-closed `certified-linux` modes; the default remains `off`.
+- Authenticated LM Studio routing for exact `local-math` and `local-writer`
+  aliases, including formal-first mixed work and code-enforced corpus
+  vocabulary checks.
+- Certified exact-path Writ disclosures from committed `.rn` Git objects,
+  independently verified and recorded as durable content-addressed access
+  receipts without plaintext.
+- Native Linux isolation attestation, service-UID separation, owner-only Unix
+  sockets, signed write authority, witnessed append-only audit, cgroup
+  revocation, and encrypted identity checkpoints.
+- Reviewable insertion proposals whose trusted apply path preserves every
+  original byte and adds `^machine-provenance1` to every inserted sequence.
+
+### Changed
+
+- The LSP client import now passes through a local test seam; the production
+  runtime and packaged behavior are unchanged.
+- Documentation conformance now proves the additive v0.5 surface while keeping
+  all eight v0.4 settings, ten v0.4 commands, Reknown Notes view, and existing
+  editor behavior pinned.
+
+### Security
+
+- Broker protocols reject unknown fields, stale or incomplete editor evidence,
+  oversized requests, ambiguous replies, unauthorized audit roles, model tool
+  calls, endpoint/model substitutions, and certified-to-preview downgrade.
+- Closing or cancelling a VS Code request aborts the broker request and the
+  underlying LM Studio HTTP stream.
+
 ## [0.4.0]
 
 ### Added

@@ -29,9 +29,8 @@
  * -- rather than a new one, so a real activate() runs and real exported pure
  * functions (resolveCorpusRoot, resolveServerModule) are exercised. Manifest
  * claims (settings, commands) read products/renown-vscode/package.json
- * directly. AI-surface claims (§8) grep the real renown-mcp/renown-embed
- * source for the symbols the guide names, and grep the extension's own
- * source to confirm it calls neither package today.
+ * directly. AI-surface claims (§9) inspect the real extension, broker,
+ * provenance, and access-receipt sources for each documented boundary.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -57,7 +56,7 @@ export async function runVscodeClaims(ids: readonly string[], ctx: ClaimContext)
     try {
       results.push(await check.run(ctx));
     } catch (error) {
-      results.push({ id, pass: false, detail: error instanceof Error ? error.message : String(error) });
+      results.push({ id, pass: false, detail: error instanceof Error ? (error.stack ?? error.message) : String(error) });
     }
   }
   return results;
@@ -67,8 +66,6 @@ export async function runVscodeClaims(ids: readonly string[], ctx: ClaimContext)
 // cross-import of package internals, plain relative paths only) ───────────
 
 const PRODUCT_REL = "products/renown-vscode";
-const MCP_SRC_REL = "packages/renown-mcp/src";
-const EMBED_SRC_REL = "packages/renown-embed/src";
 const GUIDE_REL = `${PRODUCT_REL}/docs/user-guide.md`;
 
 function productPath(repoRoot: string, ...parts: string[]): string {
@@ -169,6 +166,7 @@ class FakeLanguageClient {
 }
 
 mock.module("vscode", () => ({
+  TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
   window: {
     createStatusBarItem: (alignment?: unknown) => {
       const bar: StatusBar & { show(): void; hide(): void; dispose(): void } = {
@@ -232,6 +230,14 @@ mock.module("vscode", () => ({
 }));
 
 mock.module("vscode-languageclient/node", () => ({ TransportKind, LanguageClient: FakeLanguageClient }));
+mock.module(new URL("../../products/renown-vscode/src/language-client.ts", import.meta.url).href, () => ({
+  TransportKind,
+  LanguageClient: FakeLanguageClient,
+}));
+mock.module(new URL("../../products/renown-vscode/src/language-client.js", import.meta.url).href, () => ({
+  TransportKind,
+  LanguageClient: FakeLanguageClient,
+}));
 
 function reset(rootWithRegistry: string): void {
   registeredCommands.clear();
@@ -645,8 +651,8 @@ const SETTINGS_CLAIMS: readonly ClaimCheck[] = [
 ];
 
 // ════════════════════════════════════════════════════════════════════════════
-// §8 the optional AI chapter -- traceability to real source, and the honest
-// "nothing calls it today" half
+// §9 optional local AI -- traceability to the exact off, preview, and
+// certified enforcement surfaces
 // ════════════════════════════════════════════════════════════════════════════
 
 function readGuide(repoRoot: string): string {
@@ -667,21 +673,21 @@ const AI_CLAIMS: readonly ClaimCheck[] = [
   {
     id: "VSC-AI-1",
     run(ctx) {
+      const manifest = readManifest(ctx.repoRoot);
       const extensionSrc = readSrc(ctx.repoRoot, "extension.ts");
-      const serverMainSrc = readSrc(ctx.repoRoot, "server-main.ts");
-      const combined = `${extensionSrc}\n${serverMainSrc}`;
-      const forbiddenImportPattern = /from\s+["']@soverain\/renown-(mcp|embed)["']/;
-      if (forbiddenImportPattern.test(combined)) {
-        return Promise.resolve({ id: "VSC-AI-1", pass: false, detail: "the extension's own source imports @soverain/renown-mcp or @soverain/renown-embed, contradicting the 'no code in this extension calls' claim" });
-      }
-      const networkCallPattern = /https?:\/\/(api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com)/i;
-      if (networkCallPattern.test(combined)) {
-        return Promise.resolve({ id: "VSC-AI-1", pass: false, detail: "the extension's own source contains a literal call target for a hosted model API" });
+      const settings = manifest.contributes.configuration.properties;
+      const commands = new Set(manifest.contributes.commands.map((entry) => entry.command));
+      const requiredCommands = ["renown.ai.openPanel", "renown.ai.preview", "renown.ai.proposeInsertion", "renown.ai.createMachineZone", "renown.ai.showSessionAudit"];
+      const lazy = /await import\("\.\/ai-controller\.js"\)/.test(extensionSrc)
+        && !/import \{[^}]*createAiController[^}]*\} from "\.\/ai-controller\.js"/.test(extensionSrc);
+      if (settings["renown.ai.mode"]?.default !== "off" || requiredCommands.some((id) => !commands.has(id))
+        || !lazy || !extensionSrc.includes('get<unknown>("ai.mode", "off")')) {
+        return Promise.resolve({ id: "VSC-AI-1", pass: false, detail: `modeDefault=${String(settings["renown.ai.mode"]?.default)}; commands=${requiredCommands.filter((id) => commands.has(id)).length}/5; lazy=${String(lazy)}` });
       }
       return Promise.resolve({
         id: "VSC-AI-1",
         pass: true,
-        detail: "grepped products/renown-vscode/src/extension.ts and src/server-main.ts: neither imports @soverain/renown-mcp or @soverain/renown-embed, and neither names a hosted model API endpoint",
+        detail: "the manifest defaults renown.ai.mode to off, all five AI commands are additive, and extension activation loads the AI controller only after an enabled command is invoked",
       });
     },
   },
@@ -689,31 +695,25 @@ const AI_CLAIMS: readonly ClaimCheck[] = [
     id: "VSC-AI-2",
     run(ctx) {
       const chapter = chapter9(ctx.repoRoot);
-      const namedTools = [...chapter.matchAll(/`([a-z]+)`/g)]
-        .map((m) => m[1]!)
-        .filter((name) => ["ast", "check", "compile", "query", "definition", "entities", "judge"].includes(name));
-      const uniqueNamed = [...new Set(namedTools)];
-      if (uniqueNamed.length !== 7) {
-        return Promise.resolve({ id: "VSC-AI-2", pass: false, detail: `chapter 8 names ${String(uniqueNamed.length)} of the 7 expected MCP tool ids in backticks: ${JSON.stringify(uniqueNamed)}` });
-      }
-      const serverSrc = readFileSync(join(ctx.repoRoot, MCP_SRC_REL, "server.ts"), "utf8");
-      const identitySrc = readFileSync(join(ctx.repoRoot, MCP_SRC_REL, "identity-tools.ts"), "utf8");
-      const combined = `${serverSrc}\n${identitySrc}`;
-      const missing = uniqueNamed.filter((name) => !new RegExp(`name:\\s*"${name}"`).test(combined));
-      if (missing.length > 0) {
-        return Promise.resolve({ id: "VSC-AI-2", pass: false, detail: `chapter 8 names tool id(s) not found as a registered 'name: "<id>"' in packages/renown-mcp/src: ${missing.join(", ")}` });
-      }
-      if (!/renown mcp/.test(chapter)) {
-        return Promise.resolve({ id: "VSC-AI-2", pass: false, detail: "chapter 8 does not name the 'renown mcp' surface it is describing" });
-      }
-      const extensionSrc = readSrc(ctx.repoRoot, "extension.ts");
-      if (/renown\s*mcp|@soverain\/renown-mcp/i.test(extensionSrc)) {
-        return Promise.resolve({ id: "VSC-AI-2", pass: false, detail: "the extension's own source already references the MCP surface, so 'not called by this extension today' would be false" });
+      const lm = readFileSync(join(ctx.repoRoot, "products/renown-agentd/src/lm-studio.ts"), "utf8");
+      const server = readFileSync(join(ctx.repoRoot, "products/renown-agentd/src/server.ts"), "utf8");
+      const controller = readSrc(ctx.repoRoot, "ai-controller.ts");
+      const required = [
+        'const HOST = "127.0.0.1"', 'const PORT = 1234', 'const MODELS_PATH = "/v1/models"',
+        'const CHAT_PATH = "/v1/chat/completions"', '"local-math"', '"local-writer"',
+        '"Authorization": `Bearer ${this.token}`', 'stream: true', 'LM_STUDIO_API_KEY',
+      ];
+      const missing = required.filter((text) => !`${lm}\n${server}`.includes(text));
+      const previewOnly = controller.includes('mode !== "local-preview"')
+        && controller.includes('vscode.workspace.openTextDocument(uri)')
+        && controller.includes("renown-ai-preview");
+      if (missing.length > 0 || !previewOnly || !chapter.includes("local-preview")) {
+        return Promise.resolve({ id: "VSC-AI-2", pass: false, detail: `missing=${JSON.stringify(missing)}; previewOnly=${String(previewOnly)}` });
       }
       return Promise.resolve({
         id: "VSC-AI-2",
         pass: true,
-        detail: `all 7 MCP tool ids named in chapter 8 (${uniqueNamed.join(", ")}) are real 'name: "..."' registrations in packages/renown-mcp/src, and the extension's own source calls none of them`,
+        detail: "local-preview is pinned to authenticated loopback LM Studio, exact model aliases, model discovery before inference, streaming, and a read-only virtual preview result",
       });
     },
   },
@@ -721,21 +721,25 @@ const AI_CLAIMS: readonly ClaimCheck[] = [
     id: "VSC-AI-3",
     run(ctx) {
       const chapter = chapter9(ctx.repoRoot);
-      if (!chapter.includes("@soverain/renown-embed")) {
-        return Promise.resolve({ id: "VSC-AI-3", pass: false, detail: "chapter 8 does not name the @soverain/renown-embed package it is describing" });
-      }
-      const manifestSrc = readFileSync(join(ctx.repoRoot, EMBED_SRC_REL, "manifest.ts"), "utf8");
-      if (!/CHAR_NGRAM_MODEL_ID.*=.*"soverain-char-ngram"/.test(manifestSrc)) {
-        return Promise.resolve({ id: "VSC-AI-3", pass: false, detail: "packages/renown-embed/src/manifest.ts no longer declares CHAR_NGRAM_MODEL_ID = 'soverain-char-ngram' -- the 'exactly one, non-learning provider' claim needs re-grounding" });
-      }
-      const providerCount = [...manifestSrc.matchAll(/^export const \w+_MODEL_ID:/gm)].length;
-      if (providerCount !== 1) {
-        return Promise.resolve({ id: "VSC-AI-3", pass: false, detail: `packages/renown-embed/src/manifest.ts declares ${String(providerCount)} *_MODEL_ID constant(s), expected exactly 1 (the 'today it ships exactly one provider' claim)` });
+      const server = readFileSync(join(ctx.repoRoot, "products/renown-agentd/src/server.ts"), "utf8");
+      const certified = readFileSync(join(ctx.repoRoot, "products/renown-agentd/src/certified.ts"), "utf8");
+      const provenance = readFileSync(join(ctx.repoRoot, "packages/renown-provenance/src/proposal.ts"), "utf8");
+      const receipts = readFileSync(join(ctx.repoRoot, "packages/renown-audit/src/receipts.ts"), "utf8");
+      const prerequisites = ["nativeHarkness", "sessionRevocation", "writRenown", "writtenEnforcement", "auditV2", "identityCheckpoints", "witnessedAudit"];
+      const invariant = provenance.includes("before.subarray(0, proposal.bytePosition)")
+        && provenance.includes("before.subarray(proposal.bytePosition)")
+        && provenance.includes('MACHINE_PROVENANCE_ATOM = "machine-provenance"')
+        && provenance.includes("MACHINE_PROVENANCE_POINTER = 1");
+      const governed = certified.includes("verifyWritRead") && certified.includes("storeReceipt(receipt)")
+        && receipts.includes("export class AccessReceiptStore") && receipts.includes("fsyncSync(directory)");
+      if (prerequisites.some((name) => !server.includes(name)) || !invariant || !governed
+        || !chapter.includes("certified-linux") || !chapter.includes("conditional")) {
+        return Promise.resolve({ id: "VSC-AI-3", pass: false, detail: `prerequisites=${prerequisites.filter((name) => server.includes(name)).length}/7; insertionInvariant=${String(invariant)}; governedReads=${String(governed)}` });
       }
       return Promise.resolve({
         id: "VSC-AI-3",
         pass: true,
-        detail: "chapter 8 names @soverain/renown-embed; its manifest source declares exactly one model id, CHAR_NGRAM_MODEL_ID = 'soverain-char-ngram', a fixed non-learning method",
+        detail: "certified-linux exposes all seven fail-closed prerequisites, independently verifies and stores Writ receipts, and constructs provenance-tagged insertions from byte-identical prefix/suffix spans",
       });
     },
   },
@@ -1175,6 +1179,9 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
         "renown.saveCommits.includeAutoSaves": { type: "boolean", default: false },
         "renown.saveCommits.metadata": { type: "object", default: {} },
         "renown.saveCommits.validators": { type: "array", default: [] },
+        "renown.ai.mode": { type: "string", default: "off" },
+        "renown.ai.insertionPolicy": { type: "string", default: "machine-zones" },
+        "renown.ai.vocabularyRetries": { type: "integer", default: 2 },
       };
       const actualKeys = Object.keys(settings).sort();
       const expectedKeys = Object.keys(expected).sort();
@@ -1182,7 +1189,7 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       if (JSON.stringify(actualKeys) !== JSON.stringify(expectedKeys) || mismatch !== undefined) {
         return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: false, detail: `keys=${JSON.stringify(actualKeys)}; mismatch=${String(mismatch)}` });
       }
-      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the manifest contributes exactly the eight documented v0.4 settings with their pinned types and defaults" });
+      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the eight frozen v0.4 settings retain their pinned types/defaults and v0.5 adds exactly three opt-in AI settings" });
     },
   },
   {
@@ -1210,10 +1217,10 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       const missing = requiredCommands.filter((id) => !commands.has(id));
       const notes = manifest.contributes.views?.explorer?.find((view) => view.id === "renown.reknownNotes");
       const contextAction = manifest.contributes.menus?.["explorer/context"]?.find((entry) => entry.command === "renown.openReknownNote");
-      if (manifest.version !== "0.4.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd")) {
+      if (manifest.version !== "0.5.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd")) {
         return { id: "VSC-SURFACE-V4-1", pass: false, detail: `version=${manifest.version}; missing=${missing.join(",")}; notes=${JSON.stringify(notes)}; context=${JSON.stringify(contextAction)}` };
       }
-      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "the v0.4 manifest contributes all ten new commands, the Reknown Notes view, and its .rnd directory context action" };
+      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "v0.5 preserves all ten frozen v0.4 commands, the Reknown Notes view, and its .rnd directory context action" };
     },
   },
   {

@@ -203,8 +203,10 @@ To force a fresh check without waiting:
 
 ## 7. Settings and troubleshooting
 
-Open VS Code Settings (`Ctrl+,` / `Cmd+,`) and search "renown" to find all
-eight settings (claim VSC-SETTINGS-V4-1).
+Open VS Code Settings (`Ctrl+,` / `Cmd+,`) and search "renown" to find the
+eight settings used in chapters 1 through 8. Version 0.5 keeps their earlier
+types and defaults and adds three optional settings listed in chapter 9
+(claim VSC-SETTINGS-V4-1).
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -324,36 +326,68 @@ Renown shows one message naming the folder, with a button that turns it
 into one; nothing else in this chapter works until that button is used
 (claim VSC-GITGATE-1).
 
-## 9. (Optional) About connected AI features
+## 9. (Optional) Use local AI without changing human text
 
+This chapter is optional. It covers artificial intelligence and does not use
+the controlled vocabulary from chapters 1 through 7.
 
-This chapter is optional. It covers artificial intelligence and does not
-use the controlled vocabulary from chapters 1 through 7.
+**Start from off.** `renown.ai.mode` defaults to `off`. In that mode, normal
+activation does not create an AI client, contact a broker or model, open an AI
+output channel, or create an AI artifact. The five AI commands and passive
+Renown AI view are additive; completion, authoring, definitions, `.rnd`
+packages, save history, and the existing audit keep their v0.4 behavior even
+when AI is unavailable (claim VSC-AI-1).
 
-Renown for VS Code has no connected AI feature today. The extension never
-calls an external AI model, never sends your text to one, and never uses
-machine learning to grade, generate, or judge anything you write. Every
-feature in chapters 1 through 7 — completion, the entity card, and the
-audit status item — runs entirely from your registry file and your own
-text, with no model in the loop (claim VSC-AI-1).
+The three optional settings are `renown.ai.mode`,
+`renown.ai.insertionPolicy`, and `renown.ai.vocabularyRetries`. Their defaults
+are `off`, `machine-zones`, and `2` respectively. The Settings editor describes
+the insertion-policy choices and the zero-to-two retry bound.
 
-Two seams elsewhere in the Renown program COULD carry a connected AI
-feature into this extension later, and neither does today:
+**Use local preview on the Mac.** LM Studio must expose its authenticated
+OpenAI-compatible server only at `http://127.0.0.1:1234/v1`, with exact model
+aliases `local-math` and `local-writer`. Start the external broker with
+`LM_STUDIO_API_KEY` in its process environment, then select `local-preview`.
+The extension sends the prompt you enter and includes an editor selection only
+after you choose that disclosure. Before each inference the broker checks
+`/v1/models` for both aliases, uses the authenticated streaming chat endpoint,
+and has no cloud, redirect, alternate-model, or non-loopback fallback. The
+result opens as a read-only `renown-ai-preview:` document and cannot be applied
+to the corpus. Formal work uses `local-math`, language work uses
+`local-writer`, and mixed work gives the writer only validated math conclusions
+and immutable placeholders. A corpus-vocabulary-only request is checked and
+retried by code rather than trusted to the model (claim VSC-AI-2).
 
-- **A tool surface for AI agents.** A separate program surface,
-  `renown mcp`, exposes seven tools (`ast`, `check`, `compile`, `query`,
-  `definition`, `entities`, `judge`) that an AI agent could call. No code
-  in this extension calls that surface today (claim VSC-AI-2). **Not yet
-  built:** a connection from this extension to that tool surface.
-- **A pluggable similarity provider.** A separate package,
-  `@soverain/renown-embed`, defines a provider interface for turning text
-  into a comparable numeric form. Today it ships exactly one provider, a
-  fixed, non-learning word-count method with no external model call
-  (claim VSC-AI-3). **Not yet built:** a learned or hosted provider behind
-  that interface, and any surface in this extension for similarity search.
+**Treat certified Linux as a conditional guarantee.** `certified-linux` never
+downgrades to preview. It stays unavailable unless native Harkness, session
+revocation, Writ selection, Written authority, audit v2, identity checkpoints,
+and witnessed audit are all current. A session binds exact, clean, committed
+`.rn` paths and an optional bounded rag query. Writ selects ranges from the
+committed Git objects; the broker independently verifies every object, range,
+content digest, and receipt before Harkness can authorize release. The durable
+access receipt records paths, byte ranges, and digests, never plaintext.
 
-Neither item above has a date. Nothing in this chapter is a promise; both
-items are possibilities the program's design leaves room for, nothing more.
+A model can return only complete Renown sequences, never a patch or filesystem
+operation. Trusted apply code injects `^machine-provenance1` into every new
+sequence, binds a one-use approval to the original bytes and authority state,
+and proves `after = prefix || insertion || suffix` with prefix and suffix
+byte-identical to the human file. It publishes only the target and its
+provenance sidecar after parser, registry, lock, editor, save-queue, and Git
+checks pass (claim VSC-AI-3).
+
+The native Linux worker is a byte-release relay, not the language model. LM
+Studio remains on the Mac, and the trusted base includes the broker, parser,
+Git transaction code, operating systems, LM Studio, keys, and witnesses. The
+guarantee covers actions that pass through those trusted services. It does not
+erase information already disclosed, constrain facts learned during model
+training, detect every act of a compromised kernel or administrator, or repair
+a compromised trusted base.
+
+Before each new disclosure, certified mode checkpoints the configured identity
+inventory. That list may include a `soul.md`, but Renown does not require one.
+After scope narrowing, the session is revoked and only the newest checkpoint
+whose receipt dependencies remain allowed can be restored. Accepted Git,
+provenance, and audit history remain. Suspected bypass requires quarantine, key
+rotation, new session genesis, and reimaging when the host cannot be trusted.
 
 ## 10. Claims appendix
 
@@ -380,9 +414,9 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | VSC-SUGAR-2 | §4 | a comma then a caret wraps the whole current line as a marked sentence |
 | VSC-SUGAR-3 | §4 | a square bracket opens a marked sentence outside one and stays a value bracket inside one |
 | VSC-SUGAR-4 | §4 | punctuation then a semicolon turns a comma-separated list at the end of a line into names attached to that line |
-| VSC-AI-1 | §9 | no code in this extension calls an external AI model, sends text to one, or uses machine learning |
-| VSC-AI-2 | §9 | the named MCP tool surface exists in the program and is not called by this extension today |
-| VSC-AI-3 | §9 | the named similarity-provider seam exists and today ships only a fixed, non-learning provider |
+| VSC-AI-1 | §9 | AI defaults off and remains additive to every frozen v0.4 feature |
+| VSC-AI-2 | §9 | local preview uses only authenticated loopback LM Studio, exact model routes, explicit text, and a read-only result |
+| VSC-AI-3 | §9 | certified mode fails closed and only publishes receipt-bound, provenance-tagged byte insertions |
 | VSC-AUTHOR-1 | §8 | finishing a line rewrites it as a marked sentence, tagged or not |
 | VSC-AUTHOR-2 | §8 | punctuation, a semicolon, and a comma list attaches every name in the list to the sentence right before the semicolon |
 | VSC-AUTHOR-3 | §8 | a several-word name is combined into one name and written into the tag list immediately, meaning marked as owed |
@@ -396,7 +430,7 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | VSC-VERSION-1 | §8 | changing a meaning keeps every earlier one exactly as written and adds a new, separate entry |
 | VSC-VERSIONLENS-1 | §8 | As Composed, Latest, and per-rag Custom lenses select hover and navigation definitions without rewriting source |
 | VSC-RND-1 | §8 | `.rnd/` uses immutable public-schema generations, stable member IDs, and no-op identical saves |
-| VSC-SURFACE-V4-1 | §8 | v0.4 contributes the definition, migration, save retry, split/merge, Reknown Note commands, Notes view, and `.rnd/` context action |
+| VSC-SURFACE-V4-1 | §8 | v0.5 preserves the v0.4 definition, migration, save retry, split/merge, Reknown Note commands, Notes view, and `.rnd/` context action |
 | VSC-SAVE-1 | §8 | manual save commits default on, Auto Save defaults out, and deterministic batches use factual structural summaries |
-| VSC-SETTINGS-V4-1 | §7 | the manifest contributes all eight settings with pinned types and defaults |
+| VSC-SETTINGS-V4-1 | §7 | the eight v0.4 settings retain pinned types and defaults and v0.5 adds exactly three AI settings |
 | VSC-GITGATE-1 | §8 | outside a saved-history folder, Renown shows one message naming the folder with a button that fixes it, and nothing else in the chapter works until then |
