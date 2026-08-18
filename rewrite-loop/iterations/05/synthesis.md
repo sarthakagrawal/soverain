@@ -17,19 +17,22 @@ bash” is its authority doctrine: an operator can see, approve, apply, and acco
 for a bounded action on their own machine. It is not a claim that Rust can infer
 intent or make arbitrary shell commands safe.
 
-**bshown should be a later, separate governed knowledge-work product powered by
-Vibe Shell, not a rename of the engine and not a module of Soverain2.** Its promise
-is to give nontechnical knowledge workers bounded actions with ordinary-language
-previews, explicit authority, receipts, and recovery. Do not build a generic bshown
-platform. If paid pull eventually justifies it, build exactly one **bshown Action,
-powered by Vibe Shell** through a public engine contract, with one bshown support
-door and independent pricing and release control.
+**bshown's proposed “own bash” expansion should be a later, separate governed
+knowledge-work SKU powered by Vibe Shell, not a rename of the engine and not a module
+of Soverain2.** The existing bshown writer/research product and its honest current
+capabilities remain active. The expansion's promise would be to give nontechnical
+knowledge workers bounded actions with ordinary-language previews, explicit
+authority, receipts, and recovery. Do not build a generic bshown platform. If paid
+pull eventually justifies it, build exactly one **bshown Action, powered by Vibe
+Shell** through a public engine contract, with one bshown support door and
+independent pricing and release control.
 
 **Learn Haven should remain a sponsor-funded, productized curriculum service with
 no Vibe Shell or bshown dependency.** Sell the $2,500 rights-and-launch audit now.
 Offer the $25,000 five-study production batch only after the audit's exact paid
 learner rehearsal passes. Adopt one additional fail-closed gate before launching a
-full study under a human creator's name: a paid, named Creator of Record must
+full study under a human creator's chosen public identity: a paid, accountable
+Creator of Record must
 approve and personally publish the exact first study, and five intended learners
 must receive that release without rescue. Creator assent is a veto, not a score;
 learner observation tests editorial clarity, not doctrine. The other four studies
@@ -85,10 +88,10 @@ the artifact does not become an authority.
 | **Soverain2** | Canonical semantic primitives, authority resolution, protected governance, conformance, compatibility receipts | Workflow UX, SKUs, support, creator content, shell policy, product releases | No end-customer SKU; canonical-governance failures belong to Soverain2 maintainers |
 | **Vibe Shell core** | Rust action schema, capability validation, local plan/preview/apply protocol, conflict detection, bounded undo, run receipts | Human intent, truth of content, business policy, remote community, product-specific adapters | Internal engine; execution defects belong to Vibe Shell |
 | **Vibe Shell product** | Client Delivery Closeout offer, onboarding, action-pack configuration, operator approval, local support, price, safety halt | Arbitrary shell access, bshown knowledge workflow, sponsor curriculum, Soverain governance | Agency operations lead and budget owner; Vibe Shell owns promised behavior |
-| **bshown** | Future knowledge-worker language and interface, its own bounded Action, product authorization, support, pricing, release decision | Generic “do anything” automation, engine internals, Client Delivery Closeout, canonical semantics | Future knowledge-work buyer; bshown owns interpretation and user-facing failure |
+| **bshown** | Its existing writer/research product and honest current capabilities; any future knowledge-worker language and interface, bounded Action, product authorization, support, pricing, and release decision | Generic “do anything” automation, engine internals, Client Delivery Closeout, canonical semantics | Existing users retain the current product; a future “own bash” SKU would own interpretation and user-facing failure |
 | **Learn Haven** | Rights audit, cited editorial transformation, creator approval surface, exact study bytes, rendering, delivery-side correction, production receipts | Sponsor checkout/identity/refunds, creator conscience, moderation, pastoral counsel, community platform | Sponsor pays; Learn Haven owns its audit, editorial work, and served-byte match |
 | **Sponsor** | Invitation, price and terms, listener recruiting, checkout, identity, entitlement, accessibility entry, refunds, first-line human help | Creator approval, Learn Haven editorial claims, Soverain authority | Sponsor owns commercial and learner-service failures |
-| **Creator of Record** | Judgment about faithful representation, qualifications, attribution, pastoral boundary, final Publish or refusal | Checkout, technical setup, listener rescue, moderation, unpaid rewriting | A named legal person; no sponsor, metric, or AI may override the veto |
+| **Creator of Record** | Judgment about faithful representation, qualifications, attribution, pastoral boundary, final Publish or refusal | Checkout, technical setup, listener rescue, moderation, unpaid rewriting | A legal person known to accountable contracting parties, who may use a different or pseudonymous public byline; no sponsor, metric, or AI may override the veto |
 | **Learner** | Consent to purchase, right to see roles and terms, use or non-use, correction/refund/help request, egress | Proof of doctrine, endorsement, or permanent understanding | The learner is not a telemetry unit and payment is not assent to meaning |
 
 Each deployable product has its own repository authority, release train, support
@@ -206,13 +209,16 @@ shell programmers. The metaphor governs the relationship—legible agency under
 explicit limits. It is not the novice headline, because a buyer should not have to
 understand a pun before understanding the outcome.
 
-bshown is presently a product reservation, not a SKU. It has no public price and no
-platform implementation budget. Do not build an adapter from internal enthusiasm.
-Paid pull must first identify a single repeated outcome, a single buyer class, a
-budget owner, a cost of the present failure, and willingness to prepay for the same
-bounded action. The resulting offer must freeze its inputs, outputs, approvals,
-support boundary, failure owner, and price before implementation. Custom requests
-remain research or consulting, not votes for a universal product.
+The existing bshown writer/research product remains active on the strength of its
+current honest capabilities; this decision neither archives it nor recasts those
+capabilities as evidence for terminal automation. What remains a product reservation
+is the proposed “own bash” generalization: a Vibe Shell adapter, broad
+knowledge-worker SKU, and platform implementation budget. Do not build that expansion
+from internal enthusiasm. Paid pull must first identify a single repeated outcome, a
+single buyer class, a budget owner, a cost of the present failure, and willingness to
+prepay for the same bounded action. The resulting offer must freeze its inputs,
+outputs, approvals, support boundary, failure owner, and price before implementation.
+Custom requests remain research or consulting, not votes for a universal product.
 
 If that gate is earned, implement one adapter named **bshown Action, powered by Vibe
 Shell**. bshown owns the ordinary-language interpretation, domain policy, user
@@ -221,10 +227,11 @@ Both approvals must be present in the receipt. There is one bshown-facing help d
 No bshown data model or adapter becomes a Soverain2 primitive merely because both
 products use the word “authority.”
 
-Until the Vibe Shell sale gate returns a result, no bshown pricing experiment,
-adapter, generalized command language, marketplace, plugin system, or “knowledge
-worker operating system” is authorized. The most honest price for an unavailable
-product is not a number; it is **not for sale**.
+Until the Vibe Shell sale gate returns a result, no “own bash” pricing experiment,
+Vibe Shell adapter, generalized command language, marketplace, plugin system, or
+“knowledge worker operating system” is authorized. This restriction does not apply
+to the existing writer/research product within its current capabilities. The most
+honest price for the unavailable expansion is not a number; it is **not for sale**.
 
 ## Learn Haven: sponsored education with exact human authority
 
@@ -297,8 +304,13 @@ creator's fee is a cost of truthful publication, not a success bonus.
 
 ### The first-study faithfulness gate
 
-The production agreement names one **Creator of Record by legal name**. That human
-reviews every learner-visible page of the first complete study and can open each
+The production agreement identifies one **Creator of Record as a legal person to the
+contracting and accountable parties**. That legal identity may remain confidential;
+learners see the creator's chosen public name, byline, or pseudonym. The receipt binds
+the private identity to the public identity through access-controlled authority
+records without publishing the private identity. Accountability never requires
+public deanonymization. That human reviews every learner-visible page of the first
+complete study and can open each
 material quotation, paraphrase, inference, practice, answer, and qualification
 against its cited source. Learn Haven supplies a plain-language view, citations,
 change history, and a Publish control; the creator does not use a terminal or
@@ -358,8 +370,9 @@ or later version for the person and bytes that were approved.
 
 ### Learn Haven receipts and economics
 
-The audit receipt binds the source and rights matrix, creator legal identity and
-authority, release-root and sample digests, citations and audio spans, invitation,
+The audit receipt binds the source and rights matrix, an access-controlled creator
+legal-identity authority record, the learner-visible public/byline identity,
+release-root and sample digests, citations and audio spans, invitation,
 price, terms and role-language digests, sponsor environment and journey version,
 purchase/account/entitlement/refund identifiers, device and browser class, elapsed
 time and step outcomes for each pseudonymous tester, every hint/repair/retry/mismatch
@@ -425,10 +438,12 @@ on unbounded creator rewriting. Quote that work separately and do not count it a
 fixed-offer margin.
 
 **The venture line is evidence, not aspiration.** Vibe Shell and Learn Haven each
-have the separate diligence thresholds above. bshown has none because it is not yet
-for sale. Soverain2 is infrastructure and governance, not a customer acquisition
-story. A meaningful company may remain a consultancy or productized service; the
-shame would be mislabeling the cash, not earning it.
+have the separate diligence thresholds above. The proposed bshown “own bash” SKU has
+none because that expansion is not yet for sale; this decision makes no claim about
+the existing writer/research product's economics. Soverain2 is infrastructure and
+governance, not a customer acquisition story. A meaningful company may remain a
+consultancy or productized service; the shame would be mislabeling the cash, not
+earning it.
 
 ### Kill and stop criteria
 
@@ -443,8 +458,11 @@ shame would be mislabeling the cash, not earning it.
   failed editorial-clarity observation; refund the $20,000 undelivered balance.
 - Halt an affected Learn Haven release on withdrawal, consent, rights, role,
   entitlement, accessibility-entry, refund/help, or egress failure.
-- Archive bshown as an active roadmap item until independent paid pull names one
-  bounded action. Similarity to Vibe Shell is not pull.
+- Keep the existing bshown writer/research product available within its honest
+  current capabilities, but archive the proposed “own bash” generalization, Vibe
+  Shell adapter, broad knowledge-worker SKU, and platform budget as active roadmap
+  items until independent paid pull names one bounded action. Similarity to Vibe
+  Shell is not pull.
 - Reject Soverain2 admission until the three-consumer, six-month, conformance, audit,
   and exact-governance conditions are all satisfied.
 - End recursive design now. Reopen this decision only with a gate result, a named
@@ -471,8 +489,10 @@ shame would be mislabeling the cash, not earning it.
 6. **Only after an audit pass, contract the $25,000 batch with paid creator review,
    tranche protection, and the first-study gate.** Do not start studies two through
    five until creator Publish and learner observation both pass.
-7. **Leave bshown dormant.** If later paid pull identifies one exact Action, specify
-   that product and its price then; use Vibe Shell only through a versioned public
+7. **Maintain existing bshown; leave only its “own bash” expansion dormant.** Do not
+   suppress or misdescribe the writer/research product's honest current capabilities.
+   If later paid pull identifies one exact Vibe Shell-powered Action, specify that
+   expansion and its price then; use Vibe Shell only through a versioned public
    contract.
 8. **Extract only after repetition; propose Soverain admission only after independent
    use.** Follow the two-product engine threshold and the three-consumer/six-month
@@ -489,8 +509,9 @@ shame would be mislabeling the cash, not earning it.
 - No terminal requirement for nontechnical buyers.
 - No Vibe Shell marketplace, generic plugin system, remote content ingestion, or
   provider exposure of folder contents in the first SKU.
-- No bshown operating system, broad knowledge-work platform, adapter collection, or
-  public price before one paid action is defined.
+- No bshown “own bash” operating system, broad knowledge-work platform, adapter
+  collection, or expansion price before one paid action is defined; this is not a
+  prohibition on the existing writer/research product.
 - No Learn Haven direct-to-creator SKU, LMS replacement, checkout, learner identity
   system, learner profiles, product-run community, messaging, moderation, pastoral
   counsel, sanctions, or always-on creator access.
@@ -563,13 +584,25 @@ gate cannot conscript free pastoral or editorial labor. The 4-of-5 teach-back ru
 is retained only as an editorial-label clarity observation; it has no authority
 over doctrine or creator judgment.
 
-**My decisions and rejections.** I made bshown a dormant product reservation rather
-than a second current SKU, kept “bash own / own bash” as an authority doctrine rather
-than a novice claim, and refused to invent a bshown price before a bounded paid
-outcome exists. I rejected merging any lane, adding a Soverain2 primitive, treating
-the faithfulness gate as a doctrinal score, making the creator responsible for
-technical delivery, or using passing gates as venture proof. I also reject the
-notion that more recursive prose can substitute for the already specified sale.
+**My decisions and rejections.** I preserved the existing bshown writer/research
+product within its honest capabilities and made only its proposed “own bash”
+generalization a dormant product reservation rather than a second current SKU. I
+kept “bash own / own bash” as an authority doctrine rather than a novice claim and
+refused to invent an expansion price before a bounded paid outcome exists. I rejected
+merging any lane, adding a Soverain2 primitive, treating the faithfulness gate as a
+doctrinal score, making the creator responsible for technical delivery, or using
+passing gates as venture proof. I also reject the notion that more recursive prose
+can substitute for the already specified sale.
+
+**Root-review clarification.** Root review identified that the word “dormant” could
+wrongly archive the existing bshown writer/research product and that “legal name”
+could wrongly force a Creator of Record to deanonymize publicly. I adopted both
+clarifications. The observable changes preserve bshown's honest current capabilities
+while limiting dormancy to the proposed “own bash” generalization, Vibe Shell
+adapter, broad knowledge-worker SKU, and platform budget; they also bind a
+confidential legal identity to a chosen learner-visible byline through
+access-controlled authority records. Accountability remains exact without becoming
+public exposure.
 
 **Unresolved and deliberately handed to evidence.** It remains unknown whether 3
 of 25 agencies will prepay; whether pilots will be safe, repeated, valuable, and
