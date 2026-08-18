@@ -8,20 +8,39 @@
     if (!source) return '<p class="empty">No artifact was published.</p>';
     const lines = source.split(/\r?\n/);
     let html = "";
-    let list = false;
+    let list = "";
     let quote = false;
-    const close = () => { if (list) { html += "</ul>"; list = false; } if (quote) { html += "</blockquote>"; quote = false; } };
-    for (const line of lines) {
+    const close = () => { if (list) { html += `</${list}>`; list = ""; } if (quote) { html += "</blockquote>"; quote = false; } };
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
       if (/^#{1,3} /.test(line)) {
         close();
         const level = line.match(/^#+/)[0].length;
         html += `<h${level}>${inline(line.slice(level + 1))}</h${level}>`;
+      } else if (/^\|.+\|\s*$/.test(line) && /^\|?(\s*:?-+:?\s*\|)+\s*$/.test(lines[index + 1] || "")) {
+        close();
+        const cells = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+        const headers = cells(line);
+        index += 2;
+        const rows = [];
+        while (index < lines.length && /^\|.+\|\s*$/.test(lines[index])) {
+          rows.push(cells(lines[index]));
+          index += 1;
+        }
+        index -= 1;
+        html += `<div class="table-scroll"><table><thead><tr>${headers.map((cell) => `<th>${inline(cell)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${inline(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       } else if (/^[-*] /.test(line)) {
         if (quote) { html += "</blockquote>"; quote = false; }
-        if (!list) { html += "<ul>"; list = true; }
+        if (list && list !== "ul") { html += `</${list}>`; list = ""; }
+        if (!list) { html += "<ul>"; list = "ul"; }
         html += `<li>${inline(line.slice(2))}</li>`;
+      } else if (/^\d+\. /.test(line)) {
+        if (quote) { html += "</blockquote>"; quote = false; }
+        if (list && list !== "ol") { html += `</${list}>`; list = ""; }
+        if (!list) { html += "<ol>"; list = "ol"; }
+        html += `<li>${inline(line.replace(/^\d+\. /, ""))}</li>`;
       } else if (/^> /.test(line)) {
-        if (list) { html += "</ul>"; list = false; }
+        if (list) { html += `</${list}>`; list = ""; }
         if (!quote) { html += "<blockquote>"; quote = true; }
         html += `<p>${inline(line.slice(2))}</p>`;
       } else if (line.trim() === "") {
@@ -40,7 +59,7 @@
     const lines = source.split(/\r?\n/).map((line) => line.trim());
     const bluf = lines.findIndex((line) => /^##?\s+(bottom line up front|bluf)/i.test(line));
     const candidates = lines.slice(bluf >= 0 ? bluf + 1 : 0).filter((line) => line && !line.startsWith("#") && !line.startsWith("-") && !line.startsWith(">"));
-    return candidates[0] || "See the final brief below.";
+    return (candidates[0] || "See the final brief below.").replace(/[*_`]/g, "");
   }
 
   const final = data.final || data.draft1 || "";
@@ -52,12 +71,11 @@
   document.getElementById("rationale-document").innerHTML = markdown(data.rationale);
   document.getElementById("build-id").textContent = `${data.runId || "unlabeled"} · ${(data.repository && data.repository.head || "no-head").slice(0, 12)}`;
 
-  const last = (data.iterations || []).at(-1) || {};
   const verdicts = [
-    ["Buyer", "Archive-rich creator"],
-    ["Offer", "Paid proof sprint"],
-    ["Interface", "Browser + concierge"],
-    ["Proof", `${(data.iterations || []).length} recorded passes`],
+    ["Soverain2", "Invariants only"],
+    ["Vibe Shell", "Distinct product"],
+    ["bshown", "Adapter after pull"],
+    ["Evidence", `${(data.iterations || []).length} recorded passes`],
   ];
   document.getElementById("verdict-grid").innerHTML = verdicts.map(([label, value]) => `<div class="verdict"><span class="eyebrow">${escape(label)}</span><strong>${escape(value)}</strong></div>`).join("");
 
