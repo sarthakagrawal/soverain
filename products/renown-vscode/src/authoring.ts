@@ -33,6 +33,10 @@ const IDENTITY_PROTOCOL_ATOMS = new Set([
   "binds",
   "judge",
   "basis",
+  // Fixed, undeclared protocol atoms. Certified proposal code, never a model,
+  // writes these. They must not enter auto-registration or definition pinning.
+  "machine-provenance",
+  "machine-zone",
 ]);
 
 function isEntityCardSource(source: string): boolean {

@@ -30,6 +30,15 @@ describe("parser-recognized authoring completion", () => {
     expect(analysis.occurrences[2]?.pin).toBe(2);
   });
 
+  test("machine protocol atoms never auto-register or receive definition pins", () => {
+    const root = corpus();
+    const source = "{<A generated note. ^machine-provenance1>}\n{<A human zone. ^machine-zone1>}\n";
+    const analysis = analyzeAuthoringDocument(root, join(root, "notes.rn"), source, process.env);
+    expect(analysis).toEqual({ ok: true, occurrences: [], undeclared: [] });
+    if (!analysis.ok) return;
+    expect(pinEditsFor(source, analysis.occurrences)).toEqual([]);
+  });
+
   test("letters never complete a prefix; whitespace closes exactly the recognized occurrence", () => {
     const root = corpus();
     const source = "{<A note. ^christian >}\n";
