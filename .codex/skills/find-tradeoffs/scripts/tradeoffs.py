@@ -1141,6 +1141,39 @@ def command_plan_add(root: Path, args: argparse.Namespace) -> str:
     return f"saved plan for {row['slug']}; commit {commit_hash}"
 
 
+def command_plan_revise(root: Path, args: argparse.Namespace) -> str:
+    rows = read_rows(root)
+    row = find_row(rows, args.slug)
+    destination = plan_path_from_link(root, row["plan_link"], row["slug"])
+    if destination is None or not destination.is_file():
+        raise TradeoffsError("tradeoff has no existing plan to revise")
+    expected = text(args.expected_sha256, "--expected-sha256", True).lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise TradeoffsError("--expected-sha256 must be a 64-character SHA-256 digest")
+    current = hashlib.sha256(destination.read_bytes()).hexdigest()
+    if current != expected:
+        raise TradeoffsError(
+            f"plan digest changed: expected {expected}, found {current}"
+        )
+    content = load_input(args.markdown, ".md").decode("utf-8")
+    if not content.strip() or not content.lstrip().startswith("#"):
+        raise TradeoffsError("plan Markdown must begin with a heading")
+    if not content.endswith("\n"):
+        content += "\n"
+    replacement = content.encode("utf-8")
+    if replacement == destination.read_bytes():
+        return f"plan for {row['slug']} is unchanged; no commit created"
+    def mutate() -> None:
+        atomic_write(destination, replacement)
+    commit_hash = commit_mutation(
+        root,
+        [destination],
+        f"find-tradeoffs: revise plan for {row['slug']}",
+        mutate,
+    )
+    return f"revised plan for {row['slug']}; commit {commit_hash}"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Manage a linted, Git-committed genAI-tradeoffs store.")
     parser.add_argument("--project", default=".", help="path inside the target Git worktree")
@@ -1200,6 +1233,11 @@ def build_parser() -> argparse.ArgumentParser:
     plan_add.add_argument("slug")
     plan_add.add_argument("markdown")
     plan_add.set_defaults(handler=command_plan_add, mutates=True)
+    plan_revise = plans.add_parser("revise")
+    plan_revise.add_argument("slug")
+    plan_revise.add_argument("markdown")
+    plan_revise.add_argument("--expected-sha256", required=True)
+    plan_revise.set_defaults(handler=command_plan_revise, mutates=True)
     return parser
 
 

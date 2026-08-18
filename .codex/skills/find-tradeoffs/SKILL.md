@@ -145,6 +145,10 @@ reasoning. Provide only the tradeoff slug, the durable directory path, and instr
 only relevant files there. Have it return plan text without writing files. Save that text through
 `plan add`, which must lint and commit it. Do not execute the plan without separate authorization.
 
+Revise an existing authorized plan only through `plan revise`. Supply the SHA-256 of the exact
+current plan with `--expected-sha256`; the command must reject stale input, dirty managed paths,
+invalid Markdown, and no-op revisions before committing the replacement as one transaction.
+
 This fresh-subagent procedure is the enforceable equivalent of clearing chat context. Never claim
 that the parent conversation was literally erased.
 

@@ -215,6 +215,7 @@ python3 scripts/tradeoffs.py --project /absolute/project feedback latency-versus
 python3 scripts/tradeoffs.py --project /absolute/project comment latency-versus-verification --text "Verbatim human comment"
 python3 scripts/tradeoffs.py --project /absolute/project followup latency-versus-verification /tmp/followup.json
 python3 scripts/tradeoffs.py --project /absolute/project plan add latency-versus-verification /tmp/plan.md
+python3 scripts/tradeoffs.py --project /absolute/project plan revise latency-versus-verification /tmp/revised-plan.md --expected-sha256 <current-plan-sha256>
 ```
 
 ## Transaction and lint rules
@@ -231,3 +232,7 @@ feedback encodings, complete visible Markdown/metadata agreement, exactly two al
 expert-source credential fields and all eight labels, plan authorization, directory contents,
 README equality, UTF-8/LF/final-newline formatting, and unresolved provenance. It performs no
 network calls; human-source truth remains an agent research obligation.
+
+`plan revise` may replace only an existing authorized plan. It requires the SHA-256 of the
+current plan, refuses pre-existing changes to that plan, validates the replacement with the full
+store linter, and creates no commit when the replacement bytes are unchanged.
