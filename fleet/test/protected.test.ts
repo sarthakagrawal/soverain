@@ -22,13 +22,13 @@ function repository() {
   roots.push(root);
   mkdirSync(join(root, "fleet", "config"), { recursive: true });
   const allowed = join(root, "allowed_signers");
-  writeFileSync(allowed, "soverain-human sk-ssh-ed25519@openssh.com AAAATEST\n", "utf8");
+  writeFileSync(allowed, "soverain-human ssh-ed25519 AAAATEST\n", "utf8");
   const manifest: ProtectedSurfaceManifest = {
     schemaVersion: 2,
     humanRatified: true,
     authorityRoot: root,
     allowedSignersFile: allowed,
-    requiredKeyType: "sk-ssh-ed25519@openssh.com",
+    requiredKeyType: "ssh-ed25519",
     protectedGlobs: ["README.md", "packages/*/src/types.ts", "fleet/config/protected-surface.manifest.json"],
     proposalRoot: "fleet/type-change-proposals",
     renownAuthorityRecord: "specs/normative/renown-authority.json",
@@ -62,7 +62,7 @@ describe("protected surface", () => {
       humanRatified: false,
       authorityRoot: "/srv/soverain2",
       allowedSignersFile: "/etc/allowed",
-      requiredKeyType: "sk-ssh-ed25519@openssh.com",
+      requiredKeyType: "ssh-ed25519",
       protectedGlobs: ["README.md", "packages/*/src/types.ts", "specs/normative/**"],
       proposalRoot: "fleet/type-change-proposals",
       renownAuthorityRecord: "specs/normative/renown-authority.json",

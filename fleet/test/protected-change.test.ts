@@ -36,7 +36,7 @@ function fixture() {
     humanRatified: true,
     authorityRoot: root,
     allowedSignersFile: join(root, "allowed_signers"),
-    requiredKeyType: "sk-ssh-ed25519@openssh.com",
+    requiredKeyType: "ssh-ed25519",
     protectedGlobs: ["README.md", "fleet/config/**", "fleet/protected-changes/**"],
     proposalRoot: "fleet/type-change-proposals",
     renownAuthorityRecord: "specs/normative/renown-authority.json",
@@ -50,7 +50,7 @@ function fixture() {
   writeFileSync(join(root, "fleet/config/signer-policy.json"), stableJson({
     schemaVersion: 2,
     humanRatified: true,
-    requiredKeyType: "sk-ssh-ed25519@openssh.com",
+    requiredKeyType: "ssh-ed25519",
     allowedSignersFile: join(root, "allowed_signers"),
     allowedPrincipal: "soverain-human",
     agentSubmissionMayTouchProtectedSurface: true,
