@@ -20,7 +20,7 @@ const artifactRoots = [resolve(root, "rewrite-loop"), resolve(root, "soverain-re
 const draft2 = resolve(root, "soverain-rewrite-draft-2.md");
 if (statSafe(draft2)) artifactRoots.push(draft2);
 const paths = artifactRoots.flatMap((path) => statSync(path).isDirectory() ? walk(path) : [path])
-  .filter((path) => !path.includes("/metadata/hashes.sha256"))
+  .filter((path) => !path.endsWith("/metadata/hashes.sha256") && !path.endsWith("/metadata/manifest.json"))
   .sort();
 const hashes = paths.map((path) => `${sha256(readFileSync(path))}  ${relative(root, path)}`);
 writeFileSync(resolve(outputRoot, "hashes.sha256"), `${hashes.join("\n")}\n`);
