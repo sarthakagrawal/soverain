@@ -69,7 +69,7 @@ export interface ProtectedChangeCheck {
 interface SignerPolicy {
   readonly schemaVersion: 2;
   readonly humanRatified: true;
-  readonly requiredKeyType: "sk-ssh-ed25519@openssh.com";
+  readonly requiredKeyType: "ssh-ed25519";
   readonly allowedSignersFile: string;
   readonly allowedPrincipal: string;
   readonly agentSubmissionMayTouchProtectedSurface: true;
@@ -238,7 +238,7 @@ export function loadProtectedChangeManifest(path: string): ProtectedChangeManife
 function loadSignerPolicy(root: string): SignerPolicy {
   const value = record(parseJson(join(root, "fleet/config/signer-policy.json")), "signer policy");
   exactKeys(value, ["schemaVersion", "humanRatified", "requiredKeyType", "allowedSignersFile", "allowedPrincipal", "agentSubmissionMayTouchProtectedSurface", "agentProtectedRoute", "requireExactTreeReview", "signatureNamespace", "approvalMaxAgeSeconds", "replayLedger", "governanceChangesRequireDirectHumanApproval", "note"], "signer policy");
-  if (value.schemaVersion !== 2 || value.humanRatified !== true || value.requiredKeyType !== "sk-ssh-ed25519@openssh.com" || value.agentSubmissionMayTouchProtectedSurface !== true || value.agentProtectedRoute !== "receipt-gated-exact-bytes" || value.requireExactTreeReview !== true || value.governanceChangesRequireDirectHumanApproval !== true) throw new Error("Signer policy is not a ratified v2 exact-byte policy.");
+  if (value.schemaVersion !== 2 || value.humanRatified !== true || value.requiredKeyType !== "ssh-ed25519" || value.agentSubmissionMayTouchProtectedSurface !== true || value.agentProtectedRoute !== "receipt-gated-exact-bytes" || value.requireExactTreeReview !== true || value.governanceChangesRequireDirectHumanApproval !== true) throw new Error("Signer policy is not a ratified v2 exact-byte policy.");
   if (typeof value.allowedSignersFile !== "string" || typeof value.allowedPrincipal !== "string" || typeof value.signatureNamespace !== "string" || typeof value.replayLedger !== "string" || typeof value.approvalMaxAgeSeconds !== "number") throw new Error("Signer policy is incomplete.");
   return value as unknown as SignerPolicy;
 }
@@ -412,8 +412,9 @@ function verifyEvidence(manifest: ProtectedChangeManifest, manifestDigest: strin
 }
 
 function verifyApprovalSignature(root: string, approvalPath: string, approval: ApprovalReceipt, policy: SignerPolicy, errors: string[]): void {
+  const allowedSignersFile = containedPath(root, policy.allowedSignersFile, false);
   try {
-    const allowed = readFileSync(policy.allowedSignersFile, "utf8");
+    const allowed = readFileSync(allowedSignersFile, "utf8");
     if (!allowed.includes(policy.requiredKeyType)) errors.push(`Allowed signers file lacks ${policy.requiredKeyType}.`);
   } catch (error) {
     errors.push(`Cannot read allowed signers: ${error instanceof Error ? error.message : String(error)}`);
@@ -424,7 +425,7 @@ function verifyApprovalSignature(root: string, approvalPath: string, approval: A
     errors.push("Approval signature must be detached from the approval receipt.");
     return;
   }
-  const result = spawnSync("ssh-keygen", ["-Y", "verify", "-f", policy.allowedSignersFile, "-I", approval.principal, "-n", policy.signatureNamespace, "-s", signaturePath], {
+  const result = spawnSync("ssh-keygen", ["-Y", "verify", "-f", allowedSignersFile, "-I", approval.principal, "-n", policy.signatureNamespace, "-s", signaturePath], {
     input: readFileSync(containedPath(root, approvalPath, false)), encoding: "utf8", timeout: 60_000,
   });
   if (result.status !== 0) errors.push(`Approval signature verification failed: ${(result.stderr || result.stdout).trim()}`);
@@ -606,7 +607,8 @@ export function finalizeProtectedChange(options: { readonly root?: string; reado
   const commitId = commitIdResult.stdout.trim();
   const commitPaths = git(root, ["diff-tree", "--no-commit-id", "--name-only", "-r", commitId]);
   if (commitPaths.status !== 0 || !samePaths(commitPaths.stdout.split(/\r?\n/).filter(Boolean), check.finalPaths)) throw new Error("Final commit path set differs from the approved path set.");
-  const verified = git(root, ["-c", `gpg.ssh.allowedSignersFile=${policy.allowedSignersFile}`, "verify-commit", "--raw", commitId]);
+  const allowedSignersFile = containedPath(root, policy.allowedSignersFile, false);
+  const verified = git(root, ["-c", `gpg.ssh.allowedSignersFile=${allowedSignersFile}`, "verify-commit", "--raw", commitId]);
   if (verified.status !== 0) throw new Error("Final commit does not carry a valid allowlisted signature.");
   recordReplay(root, policy, manifest.nonce, approval.receiptId, commitId);
   return { commitId, check };

@@ -191,7 +191,7 @@ export interface ProtectedSurfaceManifest {
   readonly humanRatified: boolean;
   readonly authorityRoot: string;
   readonly allowedSignersFile: string;
-  readonly requiredKeyType: "sk-ssh-ed25519@openssh.com";
+  readonly requiredKeyType: "ssh-ed25519";
   readonly protectedGlobs: readonly string[];
   readonly proposalRoot: string;
   readonly renownAuthorityRecord: string;

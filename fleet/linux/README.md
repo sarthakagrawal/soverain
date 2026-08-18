@@ -1,6 +1,6 @@
 # Linux authority deployment kit
 
-This kit is intentionally not deployed by the repository task. It prepares one Linux host to become the sole Soverain dependency authority after the human owner supplies the host, reconciles the intended Git baseline, ratifies the protected-surface manifest, and installs the hardware-backed signing key.
+This kit is intentionally not deployed by the repository task. It prepares one Linux host to become the sole Soverain dependency authority after the human owner supplies the host, reconciles the intended Git baseline, ratifies the protected-surface manifest, and verifies the repository-allowlisted signing key.
 
 For a clean, one-command build-host installation from the canonical clone, use `bootstrap/linux/bootstrap.sh`; its full operating contract is in `bootstrap/linux/README.md`. The bootstrap installs this Fleet kit but does not cross the human-only ratification, signing, or activation boundaries described below.
 
@@ -20,7 +20,7 @@ For a clean, one-command build-host installation from the canonical clone, use `
 2. Run `sudo fleet/linux/bin/provision.sh /path/to/kit-source`.
 3. As the human account, reconcile the dirty Mac worktree into the intended canonical baseline and install exactly that clean checkout at `/srv/soverain2`.
 4. Review and personally ratify `fleet/config/protected-surface.manifest.json` and `fleet/config/signer-policy.json`.
-5. Put the hardware-backed FIDO SSH public key in `/etc/soverain-fleet/allowed_signers` using principal `soverain-human`; do not forward a signing agent into agent or builder sessions.
+5. Review `fleet/config/allowed_signers`, confirm the `soverain-human` public key belongs to the human owner, and do not expose its private key to agent or builder sessions.
 6. Build `fleet/linux/podman/Containerfile`, inspect it, and record the immutable image digest. Set `SOVERAIN_VERIFY_IMAGE` to that digest, never to a floating tag.
 7. Run the hostile fixture through `verify-project.sh` and confirm all prohibited operations are denied.
 8. Run `/usr/local/libexec/soverain-fleet/doctor`; every check must pass.
@@ -29,7 +29,7 @@ For a clean, one-command build-host installation from the canonical clone, use `
 
 ## Promotion and recovery
 
-Promotion accepts only a clean candidate worktree under `/srv/soverain-candidates`, matching full commit ID, human-ratified protected manifest, valid affected-consumer receipts for the same tree digest, clean active authority, and a fast-forward update. An agent candidate touching a protected path must carry the exact receipt chain verified by the protected-change controller; governance paths remain direct-human-only. The final protected commit and approval receipt must be signed by the sole allowlisted FIDO key.
+Promotion accepts only a clean candidate worktree under `/srv/soverain-candidates`, matching full commit ID, human-ratified protected manifest, valid affected-consumer receipts for the same tree digest, clean active authority, and a fast-forward update. An agent candidate touching a protected path must carry the exact receipt chain verified by the protected-change controller; governance paths remain direct-human-only. The final protected commit and approval receipt must be signed by the sole repository-allowlisted human key.
 
 The promotion lock quiesces new launches. Compiled consumer artifacts are staged before the epoch advances; projects may not choose a stack revision. A failed pre-promotion gate changes nothing. A post-activation defect is recovered through a new globally gated revert commit and coordinated fleet epoch—never by pinning one application to an older stack.
 

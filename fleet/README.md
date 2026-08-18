@@ -90,7 +90,7 @@ The v2 manifest keeps the protected surface fail-closed while permitting one
 narrow agent-authorship route. A tracked manifest names every payload byte and
 mode, a different fresh-context agent audits the frozen candidate,
 deterministic gate evidence is bound to that candidate, and the human signs
-the exact approval receipt with the allowlisted hardware-backed key. The
+the exact approval receipt with the repository-allowlisted key. The
 controller rejects stale, forged, expired, replayed, path-broadened, or
 post-audit changes.
 
@@ -101,6 +101,6 @@ agent authors a byte. Governance controls themselves remain direct-human-only.
 ## Activation state
 
 This checkout is not an active fleet authority. Do not provision a server or
-enable the broker until the FIDO signing key and Linux identities are
+enable the broker until the allowlisted signing key and Linux identities are
 provisioned and all currently affected consumers have fresh passing receipts.
 See `fleet/linux/README.md` for the later operator task.

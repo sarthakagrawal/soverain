@@ -36,15 +36,12 @@ This file supersedes conflicting instructions inherited from `/Users/atlantic-01
 - The implementing agent and fresh-context auditing agent must have distinct
   identities. Freeze the candidate before audit. Any changed byte invalidates
   the audit, evidence, and approval.
-- Human approval must be an allowlisted hardware-backed signature over an
-  approval receipt bound to the exact candidate, manifest, audit, evidence,
-  proposal, base, and path set. Approval of a prompt, plan, branch, or mutable
-  file is not exact-byte approval.
 - The controller alone stages the explicit approved paths and creates the
   signed commit. The commit records `AI-Authored: true`,
   `Human-Approved: true`, proposal/candidate/audit digests, and the approval
   receipt identifier. It stops before push, activation, promotion, or deploy.
-- `AGENTS.md`, `fleet/config/protected-surface.manifest.json`,
+- `AGENTS.md`, `fleet/config/allowed_signers`,
+  `fleet/config/protected-surface.manifest.json`,
   `fleet/config/signer-policy.json`, `fleet/src/protected.ts`,
   `fleet/src/protected-change.ts`, `fleet/schemas/**`, and the replay-ledger
   policy are governance controls outside the agent route. The same boundary

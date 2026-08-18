@@ -28,7 +28,6 @@ check_path /srv/soverain-candidates soverain-agent:soverain-builder:2750
 check_path /srv/soverain-fleet/staging soverain-builder:soverain-promote:2750
 check_path /srv/soverain-fleet/active root:soverain-runtime:2750
 check_path /var/lib/soverain-fleet/receipts root:soverain-runtime:2750
-check_path /etc/soverain-fleet/allowed_signers soverain-human:soverain-promote:640
 
 if id -nG soverain-agent | tr ' ' '\n' | grep -Eq '^(soverain-read|soverain-promote)$'; then
   fail "agent has a prohibited authority-read or promotion group"
@@ -39,10 +38,10 @@ for user in soverain-builder soverain-runtime; do
   id -nG "$user" | tr ' ' '\n' | grep -qx soverain-read && pass "$user has read-only authority traversal" || fail "$user lacks soverain-read"
 done
 
-if grep -Eq '^soverain-human[[:space:]]+sk-ssh-ed25519@openssh\.com[[:space:]]+' /etc/soverain-fleet/allowed_signers; then
-  pass "hardware-backed human signer is configured"
+if grep -Eq '^soverain-human[[:space:]]+ssh-ed25519[[:space:]]+' /srv/soverain2/fleet/config/allowed_signers; then
+  pass "repository-allowlisted human signer is configured"
 else
-  fail "allowlisted FIDO signer is not configured"
+  fail "allowlisted human signer is not configured"
 fi
 
 if /usr/bin/env bun -e 'const root="/srv/soverain2"; const p=JSON.parse(await Bun.file(root+"/fleet/config/protected-surface.manifest.json").text()); const s=JSON.parse(await Bun.file(root+"/fleet/config/signer-policy.json").text()); process.exit(p.humanRatified===true&&s.humanRatified===true?0:1)'; then

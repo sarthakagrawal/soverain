@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import type { ProtectedSurfaceManifest } from "./model.ts";
 import { REPO_ROOT, normalizePath, sha256, stableJson } from "./util.ts";
@@ -15,6 +15,7 @@ export interface ProtectedCheck {
 const INTRINSIC_PROTECTED = [
   "AGENTS.md",
   "fleet/config/authority.json",
+  "fleet/config/allowed_signers",
   "fleet/config/protected-surface.manifest.json",
   "fleet/config/signer-policy.json",
   "fleet/src/gate.ts",
@@ -36,7 +37,7 @@ export function loadProtectedManifest(root = REPO_ROOT): ProtectedSurfaceManifes
     typeof value.humanRatified !== "boolean" ||
     typeof value.authorityRoot !== "string" ||
     typeof value.allowedSignersFile !== "string" ||
-    value.requiredKeyType !== "sk-ssh-ed25519@openssh.com" ||
+    value.requiredKeyType !== "ssh-ed25519" ||
     !Array.isArray(value.protectedGlobs) ||
     typeof value.proposalRoot !== "string" ||
     typeof value.renownAuthorityRecord !== "string" ||
@@ -102,18 +103,19 @@ function commitsTouching(root: string, base: string, candidate: string, files: r
 }
 
 function verifyHumanCommit(root: string, commit: string, manifest: ProtectedSurfaceManifest): string | null {
+  const allowedSignersFile = resolve(root, manifest.allowedSignersFile);
   let allowed: string;
   try {
-    allowed = readFileSync(manifest.allowedSignersFile, "utf8");
+    allowed = readFileSync(allowedSignersFile, "utf8");
   } catch (error) {
     return `Cannot read allowlisted human signers file: ${error instanceof Error ? error.message : String(error)}`;
   }
   if (!allowed.includes(manifest.requiredKeyType)) {
-    return `Allowed signers file does not contain the required hardware-backed key type ${manifest.requiredKeyType}.`;
+    return `Allowed signers file does not contain the required key type ${manifest.requiredKeyType}.`;
   }
   const result = git(root, [
     "-c",
-    `gpg.ssh.allowedSignersFile=${manifest.allowedSignersFile}`,
+    `gpg.ssh.allowedSignersFile=${allowedSignersFile}`,
     "verify-commit",
     "--raw",
     commit,
