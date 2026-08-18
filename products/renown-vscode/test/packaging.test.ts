@@ -118,6 +118,7 @@ describe("the vsix packaging smoke (§2.5)", () => {
     expect(listing.stdout.match(/extension\/dist\/extension\.js/g)?.length).toBe(1);
     expect(listing.stdout.match(/extension\/dist\/server\.js/g)?.length).toBe(1);
     expect(listing.stdout).not.toMatch(/\.node(?:\s|$)/m);
+    expect(listing.stdout).not.toContain("extension/dev-plan.md");
 
     for (const bundle of ["extension/dist/extension.js", "extension/dist/server.js"]) {
       const extracted = spawnSync("unzip", ["-p", temporaryVsix, bundle], {
