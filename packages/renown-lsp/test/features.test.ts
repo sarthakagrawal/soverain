@@ -163,7 +163,7 @@ describe("completion (§1.2.1)", () => {
 });
 
 describe("hover and go-to-card (§1.2.2–.3, §1.2.7)", () => {
-  test("hover over a declared occurrence serves the active atom + definition; non-handles are null", async () => {
+  test("hover serves defined identities and explains declared tags and unresolved rags in .rn files", async () => {
     const m = await features();
     const root = corpusCopy();
     const state = await stateOver(root);
@@ -177,7 +177,17 @@ describe("hover and go-to-card (§1.2.2–.3, §1.2.7)", () => {
     expect(hover?.contents.value).toContain(ACME_V2);
 
     expect(hoverAt(state, doc, posOf(doc.text, doc.text.indexOf("Acme announced") + 1))).toBeNull();
-    expect(hoverAt(state, doc, posOf(doc.text, doc.text.indexOf("ship-confidence") + 2))).toBeNull();
+    const tag = hoverAt(state, doc, posOf(doc.text, doc.text.indexOf("binds") + 2));
+    expect(tag?.contents.value).toContain("Declared tag");
+    expect(tag?.contents.value).toContain("binds-likelihood");
+
+    const unresolved = hoverAt(state, doc, posOf(doc.text, doc.text.indexOf("ship-confidence") + 2));
+    expect(unresolved?.contents.value).toContain("^ship-confidence");
+    expect(unresolved?.contents.value).toContain("Needs definition");
+
+    const rnDoc = { ...doc, uri: doc.uri.replace(/notes\.md$/, "notes.rn"), path: "docs/notes.rn" };
+    const rnHover = hoverAt(state, rnDoc, posOf(rnDoc.text, rnDoc.text.indexOf("e_acme-corp") + 4));
+    expect(rnHover?.contents.value).toContain("def-v2");
   });
 
   test("hover reports each distinct drift kind on the card, sorted", async () => {

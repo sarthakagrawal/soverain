@@ -5,17 +5,8 @@ import type * as vscode from "vscode";
 import { canonicalDecimal, ragNamePattern } from "../../../packages/renown-core/src/index.ts";
 import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
 import { readCard } from "../../../packages/renown-identity/src/cards.ts";
-import { repositoryJudgmentAuthor, runSemanticWrite, setRepositoryJudgmentAuthor } from "./semantic-write.js";
-
-interface RegistryShape {
-  schemaVersion?: string;
-  dimensions?: Record<string, unknown>;
-  tags?: Record<string, unknown>;
-  entities?: Record<string, { card: string; kind?: string }>;
-  propositions?: Record<string, { card?: string }>;
-  adapters?: Record<string, unknown>;
-  poolPolicies?: Record<string, unknown>;
-}
+import { ensureCanonicalDefinitionCards } from "./definition-repair.js";
+import { repositoryJudgmentAuthor, setRepositoryJudgmentAuthor } from "./semantic-write.js";
 
 function vscodeApi(): typeof import("vscode") {
   return require("vscode") as typeof import("vscode");
@@ -106,23 +97,11 @@ async function perform(
   if (judgment === null) return;
   const frozen = buildFrozenDefinitionSource(source, operation, targets, judgment);
   if (frozen === null) return;
-  const registry = JSON.parse(readFileSync(join(corpusRoot, "renown-registry.json"), "utf8")) as RegistryShape;
-  const entities = { ...(registry.entities ?? {}) };
-  const propositions = { ...(registry.propositions ?? {}) };
-  const writes: { path: string; contents: string; role: "card" }[] = [{ path: cardPath, contents: frozen, role: "card" }];
-  for (const target of targets) {
-    if (target in entities || target in propositions || target in (registry.tags ?? {})) continue;
-    const counterpart = `entities/${target}.rn`;
-    if (target.startsWith("prop_")) propositions[target] = { card: counterpart };
-    else entities[target] = { card: counterpart };
-    writes.push({ path: counterpart, contents: `# ${target}\n\nCurrent definition:\n\nundefined\n`, role: "card" });
-  }
-  const nextRegistry: RegistryShape = { ...registry, entities, propositions };
-  const outcome = runSemanticWrite(corpusRoot, {
+  const outcome = ensureCanonicalDefinitionCards(corpusRoot, targets.map((target) => ({ handle: target })), {
     operation: `definition-${operation}`,
     subject: `refactor(renown): ${operation} ${handle}`,
-    writes: [...writes, { path: "renown-registry.json", contents: `${JSON.stringify(nextRegistry, null, 2)}\n`, role: "registry" }],
     metadata: { handle, counterparts: targets.join(","), likelihood: judgment.likelihood, judge: judgment.author },
+    additionalWrites: [{ path: cardPath, contents: frozen, role: "card" }],
   });
   if (!outcome.ok) void api.window.showErrorMessage(outcome.message);
   else reload(corpusRoot);

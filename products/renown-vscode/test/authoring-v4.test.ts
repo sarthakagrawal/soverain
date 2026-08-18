@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, mkdtempSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,15 +19,40 @@ function corpus(): string {
 }
 
 describe("parser-recognized authoring completion", () => {
-  test("single and hyphenated names are discovered from the graph while protocol/meta rags are excluded", () => {
+  test("single, hyphenated, and meta names are obligations while only the generated direct pin is excluded", () => {
     const root = corpus();
     const source = "{<A note. ^christian ^critical-film ^e_acme-corp(def-v2,basis(review))>}\n";
     const analysis = analyzeAuthoringDocument(root, join(root, "notes.rn"), source, process.env);
     expect(analysis.ok).toBe(true);
     if (!analysis.ok) return;
-    expect(analysis.undeclared).toEqual(["christian", "critical-film"]);
-    expect(analysis.occurrences.map((item) => item.handle)).toEqual(["christian", "critical-film", "e_acme-corp"]);
+    expect(analysis.undeclared).toEqual(["basis", "christian", "critical-film", "review"]);
+    expect(analysis.occurrences.map((item) => item.handle)).toEqual(["christian", "critical-film", "e_acme-corp", "basis", "review"]);
     expect(analysis.occurrences[2]?.pin).toBe(2);
+  });
+
+  test("a typed tag declaration does not suppress its card and a completed tree discovers every rag once", () => {
+    const root = corpus();
+    const source = "{<A note. ^scope-narrowed[0.8] ^wink(happy,curious(kind)) ^under_score ^prop_claim>}\n";
+    const analysis = analyzeAuthoringDocument(root, join(root, "notes.rn"), source, process.env);
+    if (!analysis.ok) throw new Error(analysis.message);
+    expect(analysis.obligations.map((item) => item.handle)).toEqual([
+      "curious", "happy", "kind", "prop_claim", "scope-narrowed", "under_score", "wink",
+    ]);
+    expect(analysis.obligations.find((item) => item.handle === "scope-narrowed")?.state.kind).toBe("missing-card");
+    const closing = source.indexOf("))") + 2;
+    expect(completedOccurrences(source, analysis.occurrences, { startOffset: closing, insertedText: " ", startLine: 0 }).map((item) => item.handle)).toEqual([
+      "wink", "happy", "curious", "kind",
+    ]);
+  });
+
+  test("registered card documents, malformed documents, and ineligible hosts produce no repair candidates", () => {
+    const root = corpus();
+    const cardPath = join(root, "entities", "e_acme-corp.rn");
+    const cardAnalysis = analyzeAuthoringDocument(root, cardPath, readFileSync(cardPath, "utf8"), process.env);
+    expect(cardAnalysis.ok && cardAnalysis.occurrences.length === 0).toBe(true);
+    const ineligible = analyzeAuthoringDocument(root, join(root, "notes.md"), "{<Note. ^topic>}\n", process.env);
+    expect(ineligible.ok && ineligible.occurrences.length === 0).toBe(true);
+    expect(analyzeAuthoringDocument(root, join(root, "broken.rn"), "{<broken ^topic", process.env).ok).toBe(false);
   });
 
   test("letters never complete a prefix; whitespace closes exactly the recognized occurrence", () => {

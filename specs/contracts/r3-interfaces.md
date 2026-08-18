@@ -268,10 +268,13 @@ completion/hover/definition/inlay semantics (fail-closed); it has diagnostics.
 2. **Occurrence detection** (shared by hover/definition/card): parse the current
    document text (`parseDocument` under its profile); the occurrence at a position is
    the one whose lexeme span (`occurrenceLexeme`) contains the position's byte offset.
-3. **Hover**: over an occurrence whose name is a declared handle → markdown contents
-   **containing** the active version atom, the active definition text, the literal
-   `frozen` when the handle is frozen, and each distinct drift kind recorded on the
-   card (sorted); exact template unpinned. No card / not a handle → null.
+3. **Hover**: every parsed rag occurrence returns markdown contents. A handle with a
+   readable definition **contains** the selected version atom and definition text,
+   the literal `frozen` when the handle is frozen, and each distinct drift kind
+   recorded on the card (sorted). A declared tag reports its dimension and modifier
+   contract. An undeclared rag or a handle without a readable card reports that it
+   needs a definition. Positions outside an occurrence still return null. Exact
+   templates are unpinned. This total occurrence behavior is amended by ADR-0018.
 4. **Diagnostics** (push model, on `didOpen` + every `didChange`, no debounce —
    determinism): `parseDocument` + `validateGraph` + `checkDeclarations` against the
    effective environment; every resulting RenownDiagnostic maps via §1.1.5 with

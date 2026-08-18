@@ -23,7 +23,7 @@ Second, an entity card shows the full definition for the tag under your
 cursor. Third, an audit status item in the bottom bar shows what percent of
 your tagged text used a checked, current tag. The extension activates for
 markdown files, plain text files, files with the `.rn` extension, and the
-writable view of a `.rnd/` note package; it does not claim other file types
+writable view of a regular Git-pinned `.rnd` document; it does not claim other file types
 (claim VSC-REACH-1).
 
 Renown never guesses a tag's meaning for you. A registry file states each
@@ -246,7 +246,7 @@ This chapter is optional and does not use the controlled vocabulary from
 chapters 1 through 7.
 
 Write-time changes below run only in a `.rn` file or the editable projection of
-a `.rnd/` package, and only when `renown.authoring.enabled` is on (the default).
+a `.rnd` document, and only when `renown.authoring.enabled` is on (the default).
 Markdown and plain text keep completion, hover, checks, and navigation without
 writing to the corpus (claim VSC-AUTHOR-SCOPE-1).
 
@@ -266,8 +266,8 @@ becomes
 {<Haven't you seen the movie? ^christian ^comedy ^clever ^recursive>}
 ```
 
-A name of several words becomes one combined name and is written into your
-project folder's tag list right away, with its meaning marked as owed
+A name of several words becomes one combined name and is reported as a new rag
+whose meaning is owed
 (claim VSC-AUTHOR-3). Renown never rewrites a heading, a list line, a
 fenced or indented code block, an already-marked sentence, or the small
 file that holds one tag's full meaning (claim VSC-AUTHOR-4). Running the
@@ -275,20 +275,41 @@ same rewrite over an already-marked file changes nothing
 (claim VSC-AUTHOR-5).
 
 **Completed names and source pins.** Renown waits until the parser recognizes a
-whole rag and you close the token; typing the letters of a longer name never
-registers its prefixes. A completed undeclared name receives an `undefined`
-card, while a completed use of a defined name receives a direct `def-vN` child
-without losing its existing modifiers or meta-rags (claim VSC-AUTHOR-PIN-1).
+whole rag tree and you close the token; typing the letters of a longer name
+never registers its prefixes. Every user-written direct rag and nested meta-rag
+in that completed tree receives exactly one canonical card. A declaration in
+`tags` constrains modifiers and dimensions but does not define the rag, so a
+used typed rag also receives an entity or proposition card. New cards contain
+literal `undefined`; a completed use of a defined rag receives a direct
+`def-vN` child without losing its other modifiers or meta-rags. Newly completed
+trees are repaired when you explicitly save, so abandoning a buffer creates no
+files or commits. For an existing document, use the viewer's
+single batch action (claim VSC-AUTHOR-PIN-1).
 
-**The definition viewer.** Open the command palette and select "Renown: Show
-Definition Viewer". Its searchable right-side panel groups Pending/Blocked,
-Needs Definition Here, Defined Here, Corpus Backlog, Frozen/Invalid, and All
-Rags; a first definition can be entered in place, while a defined row opens its
-card (claim VSC-VIEWER-1). The older "Show Resolution Panel" command opens this
-same viewer. The needs-definition and defined groups are derived from the rags
-used in the open document (claim VSC-PANEL-1). Saving a meaning writes and
-records the definition transaction together, never one without the other
-(claim VSC-PANEL-2).
+**The `renown` sidecar.** The lowercase `renown` view stays in the Secondary
+Side Bar and follows the latest `.rn` source or editable `.rnd` projection.
+Markdown, plain text, view focus, temporary missing-editor events, and an
+opened definition card do not replace that source. The quiet path inside the
+view names the followed source. Each current rag appears once, in first-use
+order; nested meta-rags indent beneath their parent and repeated uses show a
+small count. Meanings appear as literal `{<… ^def-vN(active)>}` sequences, and
+the searchable corpus archive stays collapsed below them. Missing meanings are
+empty red rules, and blocked meanings show their exact reason. There are no
+cards, text boxes, or status-section duplicates (claim VSC-VIEWER-1).
+
+Select an empty rule or an active meaning to edit it. Enter records the change,
+Shift+Enter adds a line break, and Escape restores the prior meaning. A chosen
+historical lens and a frozen identity remain read-only. Drafts stay with the
+source and rag when you switch files, and a failed write keeps its draft and
+shows the exact failure beside that sequence. The small repair action still
+creates literal-`undefined` cards for every missing rag in the followed source
+(claim VSC-PANEL-1). Defining a rag with no card creates its registry entry,
+`def-v1(active)` card, and lock update in one transaction and one recorded
+change; later edits use the append-only revision path (claim VSC-PANEL-2).
+
+"Renown: Show Definition Viewer" and the older "Show Resolution Panel"
+command both reveal this same native view. Selecting a rag returns to its first
+use in the followed source, never to its canonical card.
 
 **Changing a meaning keeps every earlier one.** Renown never erases an
 earlier meaning; a changed meaning becomes a new, separate entry, and the
@@ -301,17 +322,28 @@ Custom can choose a version independently for each rag. Hover and definition
 navigation use the selected lens without changing source text
 (claim VSC-VERSIONLENS-1).
 
-**Reknown note packages.** A `.rnd` note is a directory, never a regular file.
-Its `reknown/package@1` manifest points to an immutable
-`reknown/generation@1` generation whose ordered `.rn` members have stable
-UUIDs and SHA-256 digests. Saving an unchanged projection creates nothing;
-changed sequences create a complete new generation while matched sequences
-keep their member IDs (claim VSC-RND-1).
+**Reknown documents.** A current `.rnd` note is a small regular
+`reknown/document@2` manifest. Its ordered stable sequence UUIDs pin immutable
+Git blobs. The current editable heads are ordinary visible files under a
+neighboring `<name>.rnd.parts/` folder, and `.renown/sequences.json` maps UUIDs
+to those descriptive paths. Opening always shows the pinned blobs. A newer
+direct `.rn` save gets a Compare/Apply badge and does not advance any document
+until you choose it. Saving rejects unwrapped prose, stray headings, malformed
+regions, stale repository/index/head state, and ambiguous split/merge identity
+before changing files (claim VSC-RND-1).
 
-Use the Reknown Notes view or the Create, Open, Adopt, and Preview Reknown Note
-commands. The v0.4 command surface also includes pin migration, save-commit
-retry, split and merge definition operations, and the definition viewer/lens
-commands (claim VSC-SURFACE-V4-1).
+Legacy `.rnd/` directories open read-only. Migration shows the mapping first,
+preserves member UUIDs, and retains the old package under recoverable migration
+storage. Converting a base `.rn` is also explicit and never deletes the source.
+The transparent manifest, heads, and Git blobs are not encrypted and do not
+enforce reader permissions.
+
+Use the Reknown Notes view or the Create, Open, Compose, Preview, Convert,
+Record, Compare, Apply, and Migrate commands. Workspace Trust is required for
+every mutation, hook, and validator; an untrusted folder retains read-only
+projection, hover, navigation, and inspection. The definition viewer/lens,
+pin-migration, save retry, and split/merge definition commands remain available
+in trusted workspaces (claim VSC-SURFACE-V4-1).
 
 **Save history.** A manual save collects changed Renown sources for 250 ms,
 derives one shared content ID, and queues one deterministic, parser-validated
@@ -385,18 +417,18 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | VSC-AI-3 | §9 | the named similarity-provider seam exists and today ships only a fixed, non-learning provider |
 | VSC-AUTHOR-1 | §8 | finishing a line rewrites it as a marked sentence, tagged or not |
 | VSC-AUTHOR-2 | §8 | punctuation, a semicolon, and a comma list attaches every name in the list to the sentence right before the semicolon |
-| VSC-AUTHOR-3 | §8 | a several-word name is combined into one name and written into the tag list immediately, meaning marked as owed |
+| VSC-AUTHOR-3 | §8 | a several-word name is combined into one rag name and reported with its meaning owed |
 | VSC-AUTHOR-4 | §8 | a heading, a list line, a code block, an already-marked sentence, and a tag's own meaning file are never rewritten |
 | VSC-AUTHOR-5 | §8 | running the rewrite again over an already-marked file changes nothing |
 | VSC-AUTHOR-SCOPE-1 | §8 | corpus writes are limited to `.rn` files and editable `.rnd/` projections while Markdown and plain text stay read-only |
-| VSC-AUTHOR-PIN-1 | §8 | completed parser-recognized names avoid partial prefixes and defined uses receive explicit pins without losing existing meta-rags |
-| VSC-VIEWER-1 | §8 | the searchable definition viewer renders the six required status sections and safe inline/open controls |
-| VSC-PANEL-1 | §8 | the definition viewer identifies names owing a meaning and names already used with one |
-| VSC-PANEL-2 | §8 | saving a meaning from the viewer writes it and records the change together, never one without the other |
+| VSC-AUTHOR-PIN-1 | §8 | every completed direct/meta-rag owes a card despite `tags` declarations, while generated pins avoid obligations and preserve existing children |
+| VSC-VIEWER-1 | §8 | the URI-keyed lowercase `renown` Secondary Side Bar view follows its source and renders unique ordered/nested literal sequences plus a collapsed searchable archive |
+| VSC-PANEL-1 | §8 | missing meanings are inline red rules, blocked reasons are exact, active meanings are editable, and historical/frozen meanings are read-only |
+| VSC-PANEL-2 | §8 | a first inline meaning creates registry, `def-v1(active)` card, lock, and one recorded change atomically; later meanings append versions |
 | VSC-VERSION-1 | §8 | changing a meaning keeps every earlier one exactly as written and adds a new, separate entry |
 | VSC-VERSIONLENS-1 | §8 | As Composed, Latest, and per-rag Custom lenses select hover and navigation definitions without rewriting source |
-| VSC-RND-1 | §8 | `.rnd/` uses immutable public-schema generations, stable member IDs, and no-op identical saves |
-| VSC-SURFACE-V4-1 | §8 | v0.4 contributes the definition, migration, save retry, split/merge, Reknown Note commands, Notes view, and `.rnd/` context action |
+| VSC-RND-1 | §8 | regular `.rnd` manifests pin Git blobs for stable sequence UUIDs while visible `.rn` heads update only through CAS/reconciliation |
+| VSC-SURFACE-V4-1 | §8 | the extension contributes definition, revision, conversion, migration, save retry, split/merge, Reknown document commands, Notes view, and `.rnd` custom opener |
 | VSC-SAVE-1 | §8 | manual save commits default on, Auto Save defaults out, and deterministic batches use factual structural summaries |
 | VSC-SETTINGS-V4-1 | §7 | the manifest contributes all eight settings with pinned types and defaults |
 | VSC-GITGATE-1 | §8 | outside a saved-history folder, Renown shows one message naming the folder with a button that fixes it, and nothing else in the chapter works until then |

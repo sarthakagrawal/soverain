@@ -40,14 +40,15 @@
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const PRODUCT = fileURLToPath(new URL("..", import.meta.url));
 
-function run(args: readonly string[], timeout: number): { status: number | null; stdout: string; stderr: string } {
-  const out = spawnSync(process.execPath, args, { cwd: PRODUCT, encoding: "utf8", timeout });
+function run(args: readonly string[], timeout: number, env: Readonly<Record<string, string>> = {}): { status: number | null; stdout: string; stderr: string } {
+  const out = spawnSync(process.execPath, args, { cwd: PRODUCT, encoding: "utf8", timeout, env: { ...process.env, ...env } });
   return { status: out.status, stdout: out.stdout ?? "", stderr: out.stderr ?? "" };
 }
 
@@ -86,25 +87,26 @@ describe("the bun CJS bundles (§2.4)", () => {
 });
 
 describe("the vsix packaging smoke (§2.5)", () => {
-  test("the pinned package script exits 0 and produces renown-vscode.vsix", () => {
-    const out = run(["run", "package"], 300_000);
-    expect(out.status).toBe(0);
-    expect(existsSync(join(PRODUCT, "renown-vscode.vsix"))).toBe(true);
-  }, 310_000);
-
-  test("the vsix listing meets the frozen floor: manifest + both bundles under extension/", () => {
-    const vsix = join(PRODUCT, "renown-vscode.vsix");
-    if (!existsSync(vsix)) throw new Error("red: the package script has not produced renown-vscode.vsix");
+  test("the package script writes to a temporary path and leaves the user's VSIX untouched", () => {
+    const existingPath = join(PRODUCT, "renown-vscode.vsix");
+    const existing = existsSync(existingPath) ? readFileSync(existingPath) : null;
+    const directory = mkdtempSync(join(tmpdir(), "renown-vsix-smoke-"));
+    const vsix = join(directory, "renown-vscode.vsix");
     try {
+      const out = run(["run", "package"], 300_000, { RENOWN_VSIX_OUT: vsix });
+      expect(out.status).toBe(0);
+      expect(existsSync(vsix)).toBe(true);
       const listing = spawnSync("unzip", ["-l", vsix], { encoding: "utf8" });
       expect(listing.status).toBe(0);
       expect(listing.stdout).toContain("extension/package.json");
       expect(listing.stdout).toContain("extension/dist/extension.js");
       expect(listing.stdout).toContain("extension/dist/server.js");
+      expect(listing.stdout).toContain("extension/media/renown-caret.svg");
+      expect(existsSync(existingPath) ? readFileSync(existingPath) : null).toEqual(existing);
     } finally {
-      rmSync(vsix, { force: true });
+      rmSync(directory, { recursive: true, force: true });
     }
-  });
+  }, 310_000);
 });
 
 // ─── [ADR-0013] the contributed manifest surface (D2, D3, D5) ────────────────
@@ -128,12 +130,18 @@ interface ConfigurationProperty {
 
 interface Manifest {
   version: string;
+  engines: { vscode: string };
+  capabilities?: { untrustedWorkspaces?: { supported: string; description: string; restrictedConfigurations: string[] } };
   contributes: {
     // Optional in the type, mandatory in the assertions: an absent block must
     // read as a clear red, not as a TypeError from a non-null assumption.
     commands?: ContributedCommand[];
     configuration?: { title: string; properties: Record<string, ConfigurationProperty> };
     languages?: ContributedLanguage[];
+    viewsContainers?: { secondarySidebar?: { id: string; title: string; icon: string }[] };
+    views?: Record<string, { id: string; name: string; type?: string }[]>;
+    viewsWelcome?: { view: string; contents: string }[];
+    customEditors?: { viewType: string; displayName: string; selector: { filenamePattern: string }[]; priority: string }[];
   };
 }
 
@@ -180,6 +188,11 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.openReknownNote": "Renown: Open Reknown Note",
     "renown.adoptReknownNote": "Renown: Adopt Reknown Note",
     "renown.previewReknownNote": "Renown: Preview Reknown Note",
+    "renown.recordSequenceRevision": "Renown: Record Sequence Revision",
+    "renown.applySequenceUpdate": "Renown: Apply Sequence Update",
+    "renown.compareSequenceRevision": "Renown: Compare Sequence Revision",
+    "renown.migrateLegacyRnd": "Renown: Migrate Legacy Document",
+    "renown.convertRnToRnd": "Renown: Convert .rn to .rnd",
   };
 
   const PINNED_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
@@ -193,12 +206,12 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.saveCommits.validators": { type: "array", default: [] },
   };
 
-  test("the contributed v0.4 commands are bidirectional and .rnd remains directory-only", () => {
+  test("the contributed v0.5 commands are bidirectional and .rnd uses a default projection opener", () => {
     const manifest = readManifest();
     const contributed = manifest.contributes.commands;
     if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
     expect(Array.isArray(contributed)).toBe(true);
-    expect(contributed.length).toBe(16);
+    expect(contributed.length).toBe(21);
 
     const contributedIds = contributed.map((entry) => entry.command).sort();
     expect(contributedIds).toEqual(Object.keys(PINNED_COMMANDS).sort());
@@ -210,7 +223,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     // palette entry that does nothing; a registered id that is not contributed
     // is unreachable from the palette. Both directions are pinned here.
     const registered = registeredCommandIds();
-    expect(registered.length).toBe(16);
+    expect(registered.length).toBe(21);
     expect([...registered].sort()).toEqual(contributedIds);
 
     // D5: contributes.languages is unchanged. Reach is widened by the D1
@@ -221,8 +234,33 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
       { id: "renown", extensions: [".rn"], aliases: ["Renown"] },
     ]);
 
-    // [ADR-0014]: the increment ships as 0.3.0.
-    expect(manifest.version).toBe("0.4.0");
+    expect(manifest.version).toBe("0.5.0");
+    expect(manifest.engines.vscode).toBe("^1.106.0");
+    expect(manifest.capabilities?.untrustedWorkspaces?.supported).toBe("limited");
+    expect(manifest.capabilities?.untrustedWorkspaces?.description).toContain("all Git hooks, validators, definition writes, migrations, and revision publication are disabled");
+    expect(manifest.contributes.customEditors).toEqual([{
+      viewType: "renown.rndDocument",
+      displayName: "Reknown Document",
+      selector: [{ filenamePattern: "*.rnd" }],
+      priority: "default",
+    }]);
+  });
+
+  test("the manifest contributes exactly one lowercase renown Secondary Side Bar webview", () => {
+    const manifest = readManifest();
+    expect(manifest.contributes.viewsContainers?.secondarySidebar).toEqual([
+      { id: "renown", title: "renown", icon: "media/renown-caret.svg" },
+    ]);
+    expect(manifest.contributes.views?.renown).toEqual([
+      { id: "renown.sidecar", name: "renown", type: "webview" },
+    ]);
+    expect(manifest.contributes.viewsWelcome).toHaveLength(1);
+    const notesWelcome = manifest.contributes.viewsWelcome?.[0];
+    expect(notesWelcome?.view).toBe("renown.reknownNotes");
+    expect(notesWelcome?.contents).toContain("small regular manifest");
+    expect(notesWelcome?.contents).toContain("visible `.rn` sequence heads");
+    expect(notesWelcome?.contents).toContain("command:renown.createReknownNote");
+    expect(notesWelcome?.contents).toContain("command:renown.adoptReknownNote");
   });
 
   test("contributes.configuration includes the four deterministic-save settings", () => {

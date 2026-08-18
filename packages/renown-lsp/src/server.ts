@@ -342,6 +342,12 @@ export interface ProjectionSpanMap {
   readonly projectionStartByte: number;
   readonly projectionEndByte: number;
   readonly memberId: string;
+  /** Stable v2 identity; `memberId` is the protocol-v2 compatibility alias. */
+  readonly sequenceId?: string;
+  /** Immutable Git blob rendered in the projection. */
+  readonly pinnedBlob?: string;
+  /** Corpus-relative visible loose-head path, or null for a detached sequence. */
+  readonly currentPath?: string | null;
   readonly memberPath: string;
   readonly memberStartByte: number;
   readonly memberEndByte: number;
@@ -351,6 +357,8 @@ export interface VirtualProjectionInitialization {
   readonly uri: string;
   readonly corpusRoot: string;
   readonly logicalPath: string;
+  /** Exact virtual document bytes at registration time. */
+  readonly text?: string;
   readonly spans: readonly ProjectionSpanMap[];
 }
 

@@ -5,7 +5,10 @@
 accepted
 
 > Accepted 2026-08-18. Extends ADR-0013 and ADR-0014 without changing the
-> Renown grammar or the frozen normative language specification.
+> Renown grammar or the frozen normative language specification. ADR-0016
+> amends definition completeness. ADR-0017 supersedes the viewer-hosting and
+> interaction decisions for extension v0.4.2. ADR-0019 supersedes §4 and the
+> `.rnd`-specific save-history mechanics with regular Git-pinned manifests.
 
 ## Context
 
@@ -28,9 +31,10 @@ machine-readable package schemas are
 
 Authoring discovers occurrences only from the parsed Renown graph. A token is
 complete only after a non-name closure, sequence/meta closure, Enter, or paste;
-letters, digits, `_`, and `-` never close it. Entity-card structure, declaration
-tags, identity-protocol atoms, explicit `def-vN` children, and nested meta-rags
-are excluded from registration.
+letters, digits, `_`, and `-` never close it. As amended by ADR-0016, registered
+entity-card documents and generated direct `def-vN` children are excluded by
+context; declaration tags do not suppress cards, and nested meta-rags are
+included.
 
 Writes are limited to `file:` documents whose language is `renown` and writable
 `reknown-rnd:` projections. Markdown and plain text remain read-only language
@@ -64,10 +68,11 @@ the asynchronous content-save queue.
 
 ### 3. Definitions, navigation, and lenses
 
-One definition viewer follows the active eligible editor beside it and respects
-an explicit close. It renders Pending/Blocked, Needs Definition Here, Defined
-Here, Corpus Backlog, Frozen/Invalid, and searchable All Rags. The legacy
-`renown.showResolutionPanel` id is an alias for the viewer.
+As amended by ADR-0017, one URI-keyed `WebviewView` follows the active eligible
+source from a native Secondary Side Bar container and names the source inside
+the view. It renders unique first-occurrence-ordered rags as literal definition
+sequences with a collapsed searchable corpus archive. The legacy
+`renown.showResolutionPanel` id remains an alias.
 
 Hover and definition navigation select a version through the document lens.
 As Composed chooses an explicit occurrence pin before labelled legacy

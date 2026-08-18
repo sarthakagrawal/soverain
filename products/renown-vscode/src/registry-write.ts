@@ -3,14 +3,12 @@
  * versioned definition edits (design_questions/20260818_rn-authoring-sugar-
  * and-resolution-panel.md, "Decided").
  *
- * Two operations, both fail-closed and both atomic per file:
+ * Two compatibility operations, both fail-closed through the repository
+ * semantic-write coordinator:
  *
- *   - `coinRag` — a phrase became a rag name with no definition yet. Writes
- *     the card FIRST (`entities/<handle>.rn`, definition literally
- *     `undefined`, no version atom at all -- there is nothing to mint a
- *     version against yet), then the registry entry. Card-before-registry
- *     means a failure between the two steps leaves an orphan card, never a
- *     registry entry that points at a card that does not exist.
+ *   - `coinRag` — compatibility wrapper over the unified, journaled
+ *     ensureCanonicalDefinitionCards batch. Cards, registry, and lock land in
+ *     one commit or are all rolled back.
  *   - `mintDefinitionVersion` — an author wrote or rewrote a rag's meaning.
  *     Operates on the card's RAW TEXT at the section level ("Current
  *     definition:" / "History:"), not on a re-derived parse: the version
@@ -22,20 +20,13 @@
  *     atom is allowed to undergo (active -> superseded) happens exactly
  *     once, at the moment the next version is minted, and never again.
  *
- * Every write goes through `writeFileAtomic`: content lands in a sibling
- * temp file, then an `fs.renameSync` (atomic on the same filesystem) puts
- * it in place. A crash or a permissions failure mid-write leaves either the
- * old bytes or the new bytes at the real path -- never a partial file. Every
- * failure mode returns a `WriteFailure` with a named reason and an
- * actionable message; nothing in this module throws into the extension
- * host.
- *
- * No change to `packages/renown-core`. `ragNamePattern` is imported, never
- * redefined.
+ * Every failure mode returns a named, actionable result rather than throwing
+ * into the extension host.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ragNamePattern } from "../../../packages/renown-core/src/types.ts";
+import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
+import { ensureCanonicalDefinitionCards } from "./definition-repair.js";
 import { runSemanticWrite } from "./semantic-write.js";
 
 export type WriteFailureReason =
@@ -85,16 +76,6 @@ export interface DefinitionDriftJudgment {
   readonly basis?: string | null;
 }
 
-interface RegistryFileShape {
-  schemaVersion?: string;
-  dimensions?: Record<string, unknown>;
-  tags?: Record<string, unknown>;
-  entities?: Record<string, { card: string; kind?: string }>;
-  propositions?: Record<string, unknown>;
-  adapters?: Record<string, unknown>;
-  poolPolicies?: Record<string, unknown>;
-}
-
 function describeError(error: unknown): string {
   if (error instanceof Error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -103,55 +84,12 @@ function describeError(error: unknown): string {
   return String(error);
 }
 
-function registryPathFor(corpusRoot: string): string {
-  return join(corpusRoot, "renown-registry.json");
-}
-
-function readRegistry(corpusRoot: string): { ok: true; registry: RegistryFileShape } | WriteFailure {
-  const path = registryPathFor(corpusRoot);
-  // The registryFileSchemaV2 arktype schema (renown-index/src/registry.ts) rejects
-  // unknown keys and REQUIRES `dimensions` and `tags` even when empty -- a registry
-  // file this module creates from nothing must satisfy that schema on the next
-  // real read (loadRegistryEnvironment), not just round-trip through this module's
-  // own JSON.parse. Confirmed by driving a real coinRag -> loadRegistryEnvironment
-  // round trip during this build: omitting these two keys produced an RX008 the
-  // first version of this function did not catch.
-  if (!existsSync(path)) return { ok: true, registry: { schemaVersion: "renown/registry@2", dimensions: {}, tags: {} } };
-  let raw: string;
-  try {
-    raw = readFileSync(path, "utf8");
-  } catch (error) {
-    return {
-      ok: false,
-      reason: "registry-unreadable",
-      message: `Renown: could not read "${path}" (${describeError(error)}).`,
-    };
-  }
-  try {
-    return { ok: true, registry: JSON.parse(raw) as RegistryFileShape };
-  } catch (error) {
-    return {
-      ok: false,
-      reason: "registry-malformed",
-      message: `Renown: "${path}" is not valid JSON (${describeError(error)}); fix it by hand before Renown can write to it.`,
-    };
-  }
-}
-
 /**
- * Coins a rag: writes `entities/<handle>.rn` (definition literally
- * `undefined`, no version atom) and then the registry entry pointing at it.
- * Fails on an invalid name, a name already declared as a tag or entity, or
- * an existing file at the card path -- coining never overwrites.
+ * Compatibility wrapper for the unified canonical-definition transaction.
+ * A tag declaration is deliberately not a collision: typed rags still owe a
+ * canonical entity/proposition card.
  */
 export function coinRag(corpusRoot: string, handle: string, kind: string | null): CoinOutcome {
-  if (!ragNamePattern.test(handle)) {
-    return {
-      ok: false,
-      reason: "invalid-name",
-      message: `Renown: "${handle}" is not a valid rag name (letters, digits, and single hyphens/underscores between letter/digit groups only); it was not coined.`,
-    };
-  }
   if (!existsSync(corpusRoot)) {
     return {
       ok: false,
@@ -160,62 +98,30 @@ export function coinRag(corpusRoot: string, handle: string, kind: string | null)
     };
   }
 
-  const read = readRegistry(corpusRoot);
-  if (!read.ok) return read;
-  const { registry } = read;
-
-  const entities = registry.entities ?? {};
-  const tags = registry.tags ?? {};
-  const propositions = registry.propositions ?? {};
-  if (handle in entities || handle in tags || handle in propositions) {
-    return {
-      ok: false,
-      reason: "name-collision",
-      message: `Renown: "${handle}" is already declared in the registry; it was not recoined.`,
-    };
-  }
-
-  const cardRelPath = `entities/${handle}.rn`;
-  const cardAbsPath = join(corpusRoot, "entities", `${handle}.rn`);
-  if (existsSync(cardAbsPath)) {
-    return {
-      ok: false,
-      reason: "name-collision",
-      message: `Renown: a file already exists at "${cardRelPath}"; "${handle}" was not recoined.`,
-    };
-  }
-
-  // "the meaning is owed, not the syntax" -- literal `undefined`, no version
-  // atom until a real definition is minted.
-  const cardSource = `# ${handle}\n\nCurrent definition:\n\nundefined\n`;
-  const proposition = handle.startsWith("prop_");
-  const nextRegistry: RegistryFileShape = proposition
-    ? {
-        ...registry,
-        schemaVersion: registry.schemaVersion ?? "renown/registry@2",
-        propositions: { ...propositions, [handle]: { card: cardRelPath } },
-      }
-    : {
-        ...registry,
-        schemaVersion: registry.schemaVersion ?? "renown/registry@2",
-        entities: { ...entities, [handle]: kind === null ? { card: cardRelPath } : { card: cardRelPath, kind } },
-      };
-  const transaction = runSemanticWrite(corpusRoot, {
-    operation: proposition ? "register-proposition" : "register-entity",
+  const transaction = ensureCanonicalDefinitionCards(corpusRoot, [{ handle, kind }], {
+    operation: handle.startsWith("prop_") ? "register-proposition" : "register-entity",
     subject: `chore(renown): register ${handle}`,
-    writes: [
-      { path: cardRelPath, contents: cardSource, role: "card" },
-      { path: "renown-registry.json", contents: `${JSON.stringify(nextRegistry, null, 2)}\n`, role: "registry" },
-    ],
-    metadata: { handle, kind: proposition ? "proposition" : kind },
+    metadata: { handle, kind: handle.startsWith("prop_") ? "proposition" : kind },
   });
   if (!transaction.ok) {
     return {
       ok: false,
-      reason: "registry-unwritable",
+      reason: transaction.reason === "invalid-name"
+        ? "invalid-name"
+        : transaction.reason === "conflict"
+          ? "name-collision"
+          : transaction.reason === "invalid-registry"
+            ? "registry-malformed"
+            : "registry-unwritable",
       message: transaction.message,
     };
   }
+  const loaded = loadRegistryEnvironment(corpusRoot, process.env);
+  if (!loaded.ok) return { ok: false, reason: "registry-unreadable", message: `Renown: could not reload the canonical path for "${handle}".` };
+  const cardRelPath = loaded.environment.entities.get(handle as never)?.card
+    ?? loaded.environment.propositions.get(handle as never)?.card
+    ?? `entities/${handle}.rn`;
+  const cardAbsPath = join(corpusRoot, cardRelPath);
   return { ok: true, handle, cardPath: cardAbsPath, cardRelPath };
 }
 
@@ -325,4 +231,46 @@ export function mintDefinitionVersion(
     };
   }
   return { ok: true, handle, version: minted.version, cardPath: cardAbsPath, supersededVersion: minted.supersededVersion };
+}
+
+/**
+ * Publishes an inline meaning through the appropriate semantic path. A rag
+ * whose card does not exist yet is registered and receives def-v1(active) in
+ * the same registry/card/lock commit. Existing cards retain the append-only
+ * revision path above.
+ */
+export function writeDefinition(
+  corpusRoot: string,
+  handle: string,
+  definitionText: string,
+  editKind: "clarify" | "narrow" | "widen" = "clarify",
+): VersionMintOutcome {
+  if (definitionText.trim().length === 0) {
+    return { ok: false, reason: "card-unwritable", message: `Renown: the meaning for "${handle}" is empty; no definition was written.` };
+  }
+  const loaded = loadRegistryEnvironment(corpusRoot, process.env);
+  if (!loaded.ok) {
+    return { ok: false, reason: "registry-unreadable", message: `Renown: could not load the registry for "${handle}".` };
+  }
+  const declaration = loaded.environment.entities.get(handle as never)
+    ?? loaded.environment.propositions.get(handle as never);
+  const cardRelPath = declaration?.card ?? `entities/${handle}.rn`;
+  const cardAbsPath = join(corpusRoot, cardRelPath);
+  if (existsSync(cardAbsPath)) {
+    if (declaration === undefined || declaration.card === null) {
+      return { ok: false, reason: "name-collision", message: `Renown: "${cardRelPath}" already exists and cannot be silently adopted for "${handle}".` };
+    }
+    return mintDefinitionVersion(corpusRoot, handle, cardRelPath, definitionText, editKind);
+  }
+
+  const transaction = ensureCanonicalDefinitionCards(corpusRoot, [{ handle }], {
+    operation: "define-missing",
+    subject: `feat(renown): define ${handle}`,
+    metadata: { handle, from: "missing-card", to: "def-v1", editKind: null },
+    initialDefinitions: { [handle]: definitionText },
+  });
+  if (!transaction.ok) {
+    return { ok: false, reason: "card-unwritable", message: transaction.message };
+  }
+  return { ok: true, handle, version: 1, cardPath: cardAbsPath, supersededVersion: null };
 }

@@ -2,22 +2,32 @@
   "name": "renown-vscode",
   "displayName": "Renown",
   "description": "Write-time definition service for renown corpora: registry completion with receipts, definition hover, diagnostics, dimension inlay hints, entity-card preview, and the informed-use audit status bar.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "commonjs",
   "publisher": "soverain",
   "engines": {
-    "vscode": "^1.91.0"
+    "vscode": "^1.106.0"
   },
   "categories": [
     "Programming Languages"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Untrusted workspaces can inspect .rn and .rnd documents, but all Git hooks, validators, definition writes, migrations, and revision publication are disabled.",
+      "restrictedConfigurations": [
+        "renown.saveCommits.validators"
+      ]
+    }
+  },
   "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:markdown",
     "onLanguage:plaintext",
     "onLanguage:renown",
-    "onFileSystem:reknown-rnd"
+    "onFileSystem:reknown-rnd",
+    "onCustomEditor:renown.rndDocument"
   ],
   "contributes": {
     "languages": [
@@ -95,6 +105,38 @@
       {
         "command": "renown.previewReknownNote",
         "title": "Renown: Preview Reknown Note"
+      },
+      {
+        "command": "renown.recordSequenceRevision",
+        "title": "Renown: Record Sequence Revision"
+      },
+      {
+        "command": "renown.applySequenceUpdate",
+        "title": "Renown: Apply Sequence Update"
+      },
+      {
+        "command": "renown.compareSequenceRevision",
+        "title": "Renown: Compare Sequence Revision"
+      },
+      {
+        "command": "renown.migrateLegacyRnd",
+        "title": "Renown: Migrate Legacy Document"
+      },
+      {
+        "command": "renown.convertRnToRnd",
+        "title": "Renown: Convert .rn to .rnd"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "renown.rndDocument",
+        "displayName": "Reknown Document",
+        "selector": [
+          {
+            "filenamePattern": "*.rnd"
+          }
+        ],
+        "priority": "default"
       }
     ],
     "configuration": {
@@ -124,8 +166,8 @@
         "renown.authoring.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Enable the grammar-v2 authoring layer: whole-line wrapping, coining rags, and the resolution panel.",
-          "markdownDescription": "Turns the write-time authoring layer on or off.\n\nOn (default): finishing a line wraps it as canonical renown, a coined phrase is written to the registry immediately, and the resolution panel and version lens commands work.\n\nOff: the extension still reads and checks your corpus, and the three original typing shortcuts (`[`, `word^`, `,^`) keep working. Nothing is written to your corpus.",
+          "description": "Enable canonical line authoring, completed-rag definition repair, and source pins.",
+          "markdownDescription": "Turns the write-time authoring layer on or off.\n\nOn (default): finishing a line wraps it as canonical renown, every completed direct or meta-rag gets its owed canonical definition card, and defined uses get source pins. A `tags` declaration still constrains syntax; it does not replace the card.\n\nOff: the extension still reads and checks your corpus, and the three original typing shortcuts (`[`, `word^`, `,^`) keep working. Nothing is written to your corpus.",
           "order": 4
         },
         "renown.saveCommits.enabled": {
@@ -164,7 +206,23 @@
         }
       }
     },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "renown",
+          "title": "renown",
+          "icon": "media/renown-caret.svg"
+        }
+      ]
+    },
     "views": {
+      "renown": [
+        {
+          "id": "renown.sidecar",
+          "name": "renown",
+          "type": "webview"
+        }
+      ],
       "explorer": [
         {
           "id": "renown.reknownNotes",
@@ -172,12 +230,33 @@
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "renown.reknownNotes",
+        "contents": "No Reknown documents exist in this workspace. A `.rnd` document is a small regular manifest that pins visible `.rn` sequence heads to Git blobs.\n[Create a Reknown Document](command:renown.createReknownNote)\n[Compose existing .rn files](command:renown.adoptReknownNote)"
+      }
+    ],
     "menus": {
       "explorer/context": [
         {
           "command": "renown.openReknownNote",
-          "when": "explorerResourceIsFolder && resourceFilename =~ /\\.rnd$/",
+          "when": "resourceFilename =~ /\\.rnd$/",
           "group": "navigation@20"
+        },
+        {
+          "command": "renown.migrateLegacyRnd",
+          "when": "explorerResourceIsFolder && resourceFilename =~ /\\.rnd$/",
+          "group": "navigation@21"
+        },
+        {
+          "command": "renown.convertRnToRnd",
+          "when": "resourceExtname == .rn",
+          "group": "navigation@22"
+        },
+        {
+          "command": "renown.recordSequenceRevision",
+          "when": "resourceExtname == .rn",
+          "group": "navigation@23"
         }
       ],
       "view/title": [
@@ -260,15 +339,16 @@
     "build:server": "bun build src/server-main.ts --outfile dist/server.js --target node --format cjs --conditions bun",
     "build": "bun run build:client && bun run build:server",
     "dev": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs --sourcemap=inline --watch --no-clear-screen",
-    "package": "bun run build && bunx vsce package --no-dependencies --allow-missing-repository --skip-license -o renown-vscode.vsix",
+    "package": "bun run build && bunx vsce package --no-dependencies --allow-missing-repository --skip-license -o \"${RENOWN_VSIX_OUT:-renown-vscode.vsix}\"",
     "test": "bun test"
   },
   "dependencies": {
     "vscode-languageclient": "^10.1.0",
-    "@soverain/renown-lsp": "*"
+    "@soverain/renown-lsp": "*",
+    "@soverain/renown-rnd": "*"
   },
   "devDependencies": {
-    "@types/vscode": "~1.91.0",
+    "@types/vscode": "~1.106.0",
     "@vscode/vsce": "^3.9.0"
   }
 }

@@ -230,7 +230,34 @@ export interface Hover {
   readonly contents: MarkupContent;
 }
 
-/** §1.2.3: active atom + definition text + `frozen` + sorted distinct drift kinds; null off-occurrence or non-handle. */
+function unresolvedHover(name: RagName): Hover {
+  return {
+    contents: {
+      kind: "markdown",
+      value: `**^${name}**\n\nNeeds definition. Open the Renown definition viewer to add one.`,
+    },
+  };
+}
+
+function declaredTagHover(state: ServerState, name: RagName): Hover | null {
+  const tag = state.environment.tags.get(name);
+  if (tag === undefined) return null;
+  const kinds = tag.modifierKinds === null ? "any" : tag.modifierKinds.join(", ");
+  const requirement = tag.required ? "required" : "optional";
+  return {
+    contents: {
+      kind: "markdown",
+      value: [
+        `**^${name}**`,
+        "Declared tag",
+        `Dimension: **${tag.dimension}**`,
+        `Modifier: ${requirement}; ${kinds}`,
+      ].join("\n\n"),
+    },
+  };
+}
+
+/** §1.2.3: every parsed rag has useful hover; defined identities add version, state, and drift detail. */
 export function hoverAt(state: ServerState, doc: FeatureDocument, position: Position, lens?: DefinitionLens): Hover | null {
   const byteOffset = positionToByteOffset(doc.text, position);
   const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
@@ -239,9 +266,11 @@ export function hoverAt(state: ServerState, doc: FeatureDocument, position: Posi
   const outcome = state.cards.get(occurrence.name);
   const declaredPath = state.environment.entities.get(occurrence.name)?.card ?? state.environment.propositions.get(occurrence.name)?.card ?? null;
   if (outcome === undefined || !outcome.ok) {
-    if (declaredPath === null || !existsSync(join(state.corpusRoot, declaredPath))) return null;
+    const tagHover = declaredTagHover(state, occurrence.name);
+    if (tagHover !== null) return tagHover;
+    if (declaredPath === null || !existsSync(join(state.corpusRoot, declaredPath))) return unresolvedHover(occurrence.name);
     const link = pathToFileURL(join(state.corpusRoot, declaredPath)).href;
-    return { contents: { kind: "markdown", value: `**undefined**\n\nNeeds definition.\n\n[Open placeholder card](${link})` } };
+    return { contents: { kind: "markdown", value: `**^${occurrence.name}** · **undefined**\n\nNeeds definition.\n\n[Open placeholder card](${link})` } };
   }
   const card = outcome.card;
   const selected = selectedDefinition(state, occurrence, lens);

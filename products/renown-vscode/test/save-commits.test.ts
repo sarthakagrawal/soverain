@@ -83,7 +83,7 @@ describe("deterministic save history", () => {
     expect(git(root, "show", "-s", "--format=%B", "HEAD")).toContain("Renown-Meta:");
   });
 
-  test("a package save commits changed members first and activates a complete generation last", () => {
+  test("a v2 document save commits manifest, index, and changed visible heads atomically", () => {
     const root = mkdtempSync(join(tmpdir(), "renown-package-save-v4-"));
     git(root, "init", "-q");
     git(root, "config", "user.name", "Human Author");
@@ -111,16 +111,16 @@ describe("deterministic save history", () => {
 
     const manager = new SaveCommitManager({ enabled: true, includeAutoSaves: true, metadata: {}, validators: [] }, () => root);
     manager.capturePackage(packageRoot, saved.value);
-    expect(manager.pendingCount).toBe(2);
+    expect(manager.pendingCount).toBe(1);
     const results = manager.flush();
-    expect(results).toHaveLength(2);
+    expect(results).toHaveLength(1);
     expect(results.every((result) => result.ok)).toBe(true);
     expect(new Set(results.map((result) => result.item.batchId)).size).toBe(1);
     expect(results.at(-1)?.item.saveReason).toBe("rnd-activation");
     expect(git(root, "diff", "--cached", "--name-only")).toBe("unrelated.txt");
-    const generationFiles = git(root, "ls-tree", "-r", "--name-only", "HEAD", "--", `notes.rnd/.generations/${saved.value.generationId}`).split("\n").filter(Boolean);
-    expect(generationFiles).toHaveLength(3);
-    expect(generationFiles.some((path) => path.endsWith("generation.json"))).toBe(true);
-    expect(generationFiles.filter((path) => path.endsWith(".rn"))).toHaveLength(2);
+    const committed = git(root, "show", "--pretty=format:", "--name-only", "HEAD").split("\n").filter(Boolean);
+    expect(committed).toContain("notes.rnd");
+    expect(committed).toContain(".renown/sequences.json");
+    expect(committed.filter((path) => path.startsWith("notes.rnd.parts/") && path.endsWith(".rn"))).toHaveLength(1);
   });
 });

@@ -80,12 +80,15 @@ function readManifest(repoRoot: string): {
   readonly name: string;
   readonly displayName: string;
   readonly main: string;
+  readonly engines: { readonly vscode: string };
   readonly activationEvents: readonly string[];
   readonly contributes: {
     readonly commands: readonly { command: string; title: string }[];
     readonly configuration: { properties: Record<string, { type: string; default: unknown; description: string }> };
-    readonly views?: Record<string, readonly { id: string; name: string }[]>;
+    readonly viewsContainers?: { readonly secondarySidebar?: readonly { id: string; title: string; icon: string }[] };
+    readonly views?: Record<string, readonly { id: string; name: string; type?: string }[]>;
     readonly menus?: Record<string, readonly { command: string; when?: string }[]>;
+    readonly customEditors?: readonly { viewType: string; displayName: string; priority: string; selector: readonly { filenamePattern: string }[] }[];
   };
 } {
   const path = productPath(repoRoot, "package.json");
@@ -183,6 +186,8 @@ mock.module("vscode", () => ({
       panels.push(panel);
       return panel;
     },
+    registerWebviewViewProvider: () => ({ dispose: () => undefined }),
+    onDidChangeActiveTextEditor: () => ({ dispose: () => undefined }),
     createOutputChannel: (name: string) => {
       const channel: OutputChannel & {
         appendLine(v: string): void; append(v: string): void; replace(v: string): void; clear(): void;
@@ -208,9 +213,12 @@ mock.module("vscode", () => ({
       registeredCommands.set(id, handler);
       return { dispose: () => undefined };
     },
+    executeCommand: () => Promise.resolve(undefined),
   },
   workspace: {
     get workspaceFolders() { return workspaceFolders; },
+    onDidChangeTextDocument: () => ({ dispose: () => undefined }),
+    fs: { isWritableFileSystem: () => true },
     getConfiguration: (section?: string) => {
       const prefix = section === undefined || section === "" ? "" : `${section}.`;
       return {
@@ -313,7 +321,7 @@ const MANIFEST_CLAIMS: readonly ClaimCheck[] = [
     id: "VSC-REACH-1",
     async run(ctx) {
       const manifest = readManifest(ctx.repoRoot);
-      const expected = ["onLanguage:markdown", "onLanguage:plaintext", "onLanguage:renown", "onFileSystem:reknown-rnd"];
+      const expected = ["onLanguage:markdown", "onLanguage:plaintext", "onLanguage:renown", "onFileSystem:reknown-rnd", "onCustomEditor:renown.rndDocument"];
       if (JSON.stringify(manifest.activationEvents) !== JSON.stringify(expected)) {
         return { id: "VSC-REACH-1", pass: false, detail: `package.json activationEvents = ${JSON.stringify(manifest.activationEvents)}, expected ${JSON.stringify(expected)}` };
       }
@@ -1030,23 +1038,26 @@ const AUTHORING_V2_CLAIMS: readonly ClaimCheck[] = [
         JSON.stringify({ schemaVersion: "renown/registry@2", dimensions: {}, tags: {}, entities: { e_defined: { card: "entities/e_defined.rn" }, e_owed: { card: "entities/e_owed.rn" } } }),
       );
       mkdirSync(join(root, "entities"), { recursive: true });
-      writeFileSync(join(root, "entities", "e_defined.rn"), "# e_defined\n\nCurrent definition:\n\n{<A defined thing. ^def-v1(active)>}\n");
+      writeFileSync(join(root, "entities", "e_defined.rn"), "# e_defined\n\nCurrent definition:\n\n{<A current thing. ^def-v2(active)>}\n\nHistory:\n\n{<An earlier thing. ^def-v1(superseded_by(def-v2),edit(clarify))>}\n");
       writeFileSync(join(root, "entities", "e_owed.rn"), "# e_owed\n\nCurrent definition:\n\nundefined\n");
+      writeFileSync(join(root, "entities", "collision.rn"), "user-owned\n");
       const docPath = join(root, "notes.rn");
-      const docText = "{<Uses both. ^e_defined ^e_owed>}\n";
+      const docText = "{<Uses both. ^e_owed(nested_owed) ^e_defined(def-v1) ^collision>}\n";
       writeFileSync(docPath, docText);
+      gitInit(root);
 
-      const module = await resolutionPanelModule(ctx.repoRoot);
-      const result = module.computePanelRows(root, docPath, docText, process.env);
-      if (!result.ok || result.rows === undefined) {
-        return { id: "VSC-PANEL-1", pass: false, detail: result.message ?? "computePanelRows failed" };
-      }
-      const owed = result.rows.find((r) => r.handle === "e_owed");
-      const defined = result.rows.find((r) => r.handle === "e_defined");
-      if (owed?.status !== "needs-resolution" || defined?.status !== "defined") {
+      const module = await import(`file://${productPath(ctx.repoRoot, "src", "definition-viewer.ts")}`) as typeof import("../../products/renown-vscode/src/definition-viewer.ts");
+      const result = module.buildDefinitionViewerModel(root, docPath, docText, { kind: "as-written" }, process.env, `file://${docPath}`);
+      if (!result.ok) return { id: "VSC-PANEL-1", pass: false, detail: result.message };
+      const owed = result.rows.find((row) => row.handle === "e_owed");
+      const nested = result.rows.find((row) => row.handle === "nested_owed");
+      const historical = result.rows.find((row) => row.handle === "e_defined");
+      const blocked = result.rows.find((row) => row.handle === "collision");
+      const html = module.renderDefinitionViewerHtml(result, "nonce", "vscode-resource:");
+      if (!owed?.editable || !nested?.editable || historical?.editable || !historical?.historical || blocked?.failure !== 'an undeclared file already exists at "entities/collision.rn"' || !html.includes("meaning--unresolved") || !html.includes("meaning--blocked")) {
         return { id: "VSC-PANEL-1", pass: false, detail: `rows = ${JSON.stringify(result.rows)}` };
       }
-      return { id: "VSC-PANEL-1", pass: true, detail: "needs-resolution and defined-and-used both list the rags used in the open document" };
+      return { id: "VSC-PANEL-1", pass: true, detail: "missing direct/meta meanings are editable unresolved rules, blocked reasons are exact, and a historical lens is read-only" };
     },
   },
   {
@@ -1058,9 +1069,7 @@ const AUTHORING_V2_CLAIMS: readonly ClaimCheck[] = [
       const docText = "{<Uses it. ^e_new>}\n";
       writeFileSync(docPath, docText);
       gitInit(root);
-      const rw = await registryWriteModule(ctx.repoRoot);
-      const coin = rw.coinRag(root, "e_new", null);
-      if (!coin.ok) return { id: "VSC-PANEL-2", pass: false, detail: `coinRag failed: ${String(coin.message)}` };
+      const baseline = gitCommand(root, ["rev-parse", "HEAD"]).stdout.trim();
 
       const module = await resolutionPanelModule(ctx.repoRoot);
       const outcome = module.saveResolutionPanel(root, docPath, docText, { handle: "e_new", definitionText: "A brand new thing." }, process.env);
@@ -1074,7 +1083,13 @@ const AUTHORING_V2_CLAIMS: readonly ClaimCheck[] = [
       if (!log.stdout.includes("define")) {
         return { id: "VSC-PANEL-2", pass: false, detail: `no defining commit landed: ${log.stdout}` };
       }
-      return { id: "VSC-PANEL-2", pass: true, detail: "saving a definition writes it and commits it together; nothing is left uncommitted" };
+      const count = gitCommand(root, ["rev-list", "--count", `${baseline}..HEAD`]).stdout.trim();
+      const registry = JSON.parse(readFileSync(join(root, "renown-registry.json"), "utf8")) as { entities?: Record<string, { card: string }> };
+      const card = readFileSync(join(root, "entities", "e_new.rn"), "utf8");
+      if (count !== "1" || registry.entities?.e_new?.card !== "entities/e_new.rn" || !card.includes("^def-v1(active)") || !existsSync(join(root, ".renown", "lock.json"))) {
+        return { id: "VSC-PANEL-2", pass: false, detail: `count=${count}; registry=${JSON.stringify(registry)}; card=${card}` };
+      }
+      return { id: "VSC-PANEL-2", pass: true, detail: "one first-definition commit creates the registry entry, def-v1(active) card, and lock with no uncommitted target bytes" };
     },
   },
   {
@@ -1206,14 +1221,22 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
         "renown.showDefinitionViewer", "renown.selectDefinitionLens", "renown.migratePins",
         "renown.retrySaveCommits", "renown.splitDefinition", "renown.mergeDefinition",
         "renown.createReknownNote", "renown.openReknownNote", "renown.adoptReknownNote", "renown.previewReknownNote",
+        "renown.recordSequenceRevision", "renown.compareSequenceRevision", "renown.applySequenceUpdate",
+        "renown.convertRnToRnd", "renown.migrateLegacyRnd",
       ];
       const missing = requiredCommands.filter((id) => !commands.has(id));
       const notes = manifest.contributes.views?.explorer?.find((view) => view.id === "renown.reknownNotes");
+      const container = manifest.contributes.viewsContainers?.secondarySidebar;
+      const sidecar = manifest.contributes.views?.renown;
       const contextAction = manifest.contributes.menus?.["explorer/context"]?.find((entry) => entry.command === "renown.openReknownNote");
-      if (manifest.version !== "0.4.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd")) {
-        return { id: "VSC-SURFACE-V4-1", pass: false, detail: `version=${manifest.version}; missing=${missing.join(",")}; notes=${JSON.stringify(notes)}; context=${JSON.stringify(contextAction)}` };
+      const nativeSidecar = manifest.engines.vscode === "^1.106.0"
+        && JSON.stringify(container) === JSON.stringify([{ id: "renown", title: "renown", icon: "media/renown-caret.svg" }])
+        && JSON.stringify(sidecar) === JSON.stringify([{ id: "renown.sidecar", name: "renown", type: "webview" }]);
+      const customEditor = manifest.contributes.customEditors?.find((entry) => entry.viewType === "renown.rndDocument");
+      if (manifest.version !== "0.5.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd") || !nativeSidecar || customEditor?.priority !== "default") {
+        return { id: "VSC-SURFACE-V4-1", pass: false, detail: `version=${manifest.version}; missing=${missing.join(",")}; notes=${JSON.stringify(notes)}; sidecar=${JSON.stringify({ container, sidecar })}; context=${JSON.stringify(contextAction)}` };
       }
-      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "the v0.4 manifest contributes all ten new commands, the Reknown Notes view, and its .rnd directory context action" };
+      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "the v0.5 manifest keeps the native sidecar, adds revision/conversion/migration commands, and defaults physical .rnd files to the native projection opener" };
     },
   },
   {
@@ -1238,10 +1261,17 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       const registry = JSON.parse(readFileSync(join(corpus, "renown-registry.json"), "utf8")) as { entities?: Record<string, unknown>; propositions?: Record<string, unknown> };
       const placeholders = readFileSync(join(corpus, "entities", "topic.rn"), "utf8").endsWith("\nundefined\n")
         && readFileSync(join(corpus, "entities", "prop_claim.rn"), "utf8").endsWith("\nundefined\n");
-      if (prefix.length !== 0 || closed.map((item) => item.handle).join() !== "christian" || !pinned.includes("^e_known(def-v3,basis(review))") || !registered?.ok || registry.entities?.topic === undefined || registry.propositions?.prop_claim === undefined || !placeholders) {
-        return { id: "VSC-AUTHOR-PIN-1", pass: false, detail: `prefix=${prefix.length}; closed=${closed.map((item) => item.handle)}; pinned=${pinned}; registered=${JSON.stringify(registered)}; placeholders=${placeholders}` };
+      const fixtureRoot = join(ctx.repoRoot, "conformance", "fixtures", "renown-r3", "corpus");
+      const treeSource = "{<Typed and nested. ^scope-narrowed[0.8] ^wink(happy,curious(kind)) ^e_acme-corp(def-v2)>}\n";
+      const analysis = module.analyzeAuthoringDocument(fixtureRoot, join(fixtureRoot, "docs", "claim.rn"), treeSource, process.env);
+      const obligations = analysis.ok ? analysis.obligations.map((item) => item.handle) : [];
+      const completeTree = ["curious", "happy", "kind", "scope-narrowed", "wink"].every((handle) => obligations.includes(handle));
+      const generatedPinExcluded = !obligations.includes("def-v");
+      const typedStillOwed = analysis.ok && analysis.obligations.find((item) => item.handle === "scope-narrowed")?.state.kind === "missing-card";
+      if (prefix.length !== 0 || closed.map((item) => item.handle).join() !== "christian" || !pinned.includes("^e_known(def-v3,basis(review))") || !registered?.ok || registry.entities?.topic === undefined || registry.propositions?.prop_claim === undefined || !placeholders || !completeTree || !generatedPinExcluded || !typedStillOwed) {
+        return { id: "VSC-AUTHOR-PIN-1", pass: false, detail: `prefix=${prefix.length}; closed=${closed.map((item) => item.handle)}; pinned=${pinned}; registered=${JSON.stringify(registered)}; placeholders=${placeholders}; obligations=${obligations}; typedStillOwed=${typedStillOwed}` };
       }
-      return { id: "VSC-AUTHOR-PIN-1", pass: true, detail: "partial prefixes do not close; completed entity/proposition handles receive literal-undefined cards; and a generated def-v3 pin preserves existing meta-rags" };
+      return { id: "VSC-AUTHOR-PIN-1", pass: true, detail: "partial prefixes do not close; typed direct/meta-rags owe literal-undefined cards; generated pins are excluded; and inserted pins preserve existing children" };
     },
   },
   {
@@ -1251,22 +1281,39 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       const html = module.renderDefinitionViewerHtml({
         ok: true,
         document: "notes.rn",
-        rows: [{ handle: "unsafe<script>", section: "Needs Definition Here", useCount: 2, pins: [1], activeVersion: null, selectedVersion: null, definition: null, cardPath: "entities/unsafe.rn", frozen: false, failure: null }],
+        documentUri: "file:///notes.rn",
+        outline: null,
+        rows: [{ key: "file%3A%2F%2F%2Fnotes.rn::unsafe<script>", handle: "unsafe<script>", section: "Needs Definition Here", current: true, depth: 1, firstStartByte: 4, firstEndByte: 18, useCount: 2, pins: [1], activeVersion: null, selectedVersion: null, definition: null, cardPath: "entities/unsafe.rn", frozen: false, historical: false, editable: true, readOnlyReason: null, failure: null, definitionState: "missing-card", repairable: true }],
       }, "nonce", "vscode-resource:");
-      const sections = ["Pending / Blocked", "Needs Definition Here", "Defined Here", "Corpus Backlog", "Frozen / Invalid", "All Rags"];
       const host = readFileSync(productPath(ctx.repoRoot, "src", "definition-viewer.ts"), "utf8");
-      const besideSingleton = host.includes("vscode.ViewColumn.Beside") && host.includes("#panel: vscode.WebviewPanel | null") && host.includes("#closedByUser");
-      if (sections.some((section) => !html.includes(`<h2>${section}</h2>`)) || !html.includes("Search all rags") || html.includes("unsafe<script>") || !besideSingleton) {
-        return { id: "VSC-VIEWER-1", pass: false, detail: "the rendered viewer is missing a required section/search field or failed to escape an injected handle" };
+      const manifest = readManifest(ctx.repoRoot);
+      const nativeSingleton = host.includes("registerWebviewViewProvider(RENOWN_SIDECAR_VIEW_ID")
+        && !host.includes("createWebviewPanel")
+        && manifest.contributes.viewsContainers?.secondarySidebar?.length === 1
+        && manifest.contributes.views?.renown?.length === 1;
+      const uriController = host.includes("#documentUri") && host.includes("event.document.uri.toString() !== this.#documentUri") && host.includes("isCanonicalDefinitionDocument");
+      const composition = html.includes('id="source" class="source" title="notes.rn">notes.rn')
+        && html.includes("^def-v1(active)")
+        && html.includes("corpus archive")
+        && html.includes("archive-search")
+        && html.includes('contenteditable="plaintext-only"')
+        && html.includes("repair missing cards")
+        && !html.includes("<textarea")
+        && !html.includes("Renown Definitions")
+        && !html.includes("unsafe<script>");
+      if (!composition || !nativeSingleton || !uriController) {
+        return { id: "VSC-VIEWER-1", pass: false, detail: `composition=${composition}; native=${nativeSingleton}; uri=${uriController}` };
       }
-      return { id: "VSC-VIEWER-1", pass: true, detail: "one close-aware beside panel renders all six required sections, search, inline definition controls, and escaped handle content" };
+      return { id: "VSC-VIEWER-1", pass: true, detail: "one URI-keyed native sidecar renders escaped literal sequences, unresolved inline editing, and a collapsed searchable archive without an editor panel or textarea" };
     },
   },
   {
     id: "VSC-RND-1",
     async run(ctx): Promise<ClaimResult> {
       const module = await import(`file://${productPath(ctx.repoRoot, "src", "rnd-package.ts")}`) as typeof import("../../products/renown-vscode/src/rnd-package.ts");
-      const root = join(freshDir("vsc-doc-claim-rnd-"), "notes.rnd");
+      const corpus = freshDir("vsc-doc-claim-rnd-");
+      gitInit(corpus);
+      const root = join(corpus, "notes.rnd");
       const ids = [
         "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
         "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444",
@@ -1277,15 +1324,15 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       const projection = module.projectionForPackage(created.value);
       const identical = module.saveReknownProjection(root, projection.text, () => ids[at++]!);
       const changed = module.saveReknownProjection(root, projection.text.replace("First note.", "First revised note."), () => ids[at++]!);
-      const stable = changed.ok && changed.value.changed && changed.value.parentGeneration === created.value.generation.generationId && changed.value.changedMembers[0]?.memberId === created.value.members[0]?.memberId;
+      const stable = changed.ok && changed.value.changed && changed.value.changedMembers[0]?.sequenceId === created.value.members[0]?.sequenceId;
       const literal = join(freshDir("vsc-doc-claim-rnd-file-"), "bad.rnd");
       writeFileSync(literal, "not a package");
       const literalRejected = !module.readReknownPackage(literal).ok;
-      const digestMatches = created.value.members[0]?.sha256 === createHash("sha256").update(created.value.members[0]!.source).digest("hex");
-      if (module.RND_PACKAGE_SCHEMA !== "reknown/package@1" || module.RND_GENERATION_SCHEMA !== "reknown/generation@1" || !identical.ok || identical.value.changed || !stable || !literalRejected || !digestMatches) {
-        return { id: "VSC-RND-1", pass: false, detail: `schemas=${module.RND_PACKAGE_SCHEMA}/${module.RND_GENERATION_SCHEMA}; identical=${JSON.stringify(identical)}; stable=${stable}; literalRejected=${literalRejected}; digest=${digestMatches}` };
+      const visibleHead = created.value.members[0]?.absolutePath !== null && existsSync(created.value.members[0]!.absolutePath!);
+      if (module.RND_DOCUMENT_SCHEMA !== "reknown/document@2" || !identical.ok || identical.value.changed || !stable || !literalRejected || !visibleHead) {
+        return { id: "VSC-RND-1", pass: false, detail: `schema=${module.RND_DOCUMENT_SCHEMA}; identical=${JSON.stringify(identical)}; stable=${stable}; literalRejected=${literalRejected}; visibleHead=${visibleHead}` };
       }
-      return { id: "VSC-RND-1", pass: true, detail: "the public package schemas are pinned, an identical projection save creates no generation, and a changed sequence retains its member UUID" };
+      return { id: "VSC-RND-1", pass: true, detail: "a regular v2 manifest pins Git blobs, identical save is a no-op, visible .rn heads exist, and a one-to-one edit retains sequence UUID" };
     },
   },
   {

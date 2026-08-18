@@ -192,6 +192,8 @@ mock.module("vscode", () => ({
       panels.push(panel);
       return panel;
     },
+    registerWebviewViewProvider: () => ({ dispose: () => undefined }),
+    onDidChangeActiveTextEditor: () => ({ dispose: () => undefined }),
     createOutputChannel: (name: string) => {
       const channel: OutputChannel & {
         appendLine(value: string): void;
@@ -248,11 +250,14 @@ mock.module("vscode", () => ({
       registeredCommands.set(id, handler);
       return { dispose: () => undefined };
     },
+    executeCommand: () => Promise.resolve(undefined),
   },
   workspace: {
     get workspaceFolders() {
       return workspaceFolders;
     },
+    onDidChangeTextDocument: () => ({ dispose: () => undefined }),
+    fs: { isWritableFileSystem: () => true },
     // Accepts every read style: getConfiguration("renown").get("corpusRoot"),
     // getConfiguration().get("renown.corpusRoot"), and the (key, default) form.
     getConfiguration: (section?: string) => {
@@ -635,6 +640,7 @@ describe("document reach (ADR-0013 D1, ADR-0015)", () => {
       "onLanguage:plaintext",
       "onLanguage:renown",
       "onFileSystem:reknown-rnd",
+      "onCustomEditor:renown.rndDocument",
     ]);
   });
 });
