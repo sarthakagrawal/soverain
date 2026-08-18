@@ -9,6 +9,57 @@
 > C3/C4/C5. Resumption anchors = this line + `specs/requests/` + `subagent_tasks.sqlite`
 > + `renown/R4-ATTRIBUTION.md`.
 
+## Unactivated Shore draft — 2026-08-18
+
+`products/shore` now contains a locally verified implementation draft covering
+consent-scoped Writ reading, exact-span evidence, Sprint-verified sealed
+readings, append-only correction, claims-only no-install review, resolver
+comparison, and segmented calibration. The actual legacy artifact imports as 25
+claims and 107 evidence spans without copying its hidden source path or raw
+quotations into the normalized reading.
+
+The draft now also includes multi-desk grants, selected-only exact-span search,
+explicit cache deletion, an exact-packet reviewed command judge backed only by
+recorded fixtures in CI, Writ-backed resolver drafts, a prior-reading selector,
+evidence challenges, per-excerpt opt-in review sharing, a prior-reading selector,
+and live browser acceptance for the 25-claim/107-span legacy reading. The legacy
+import preserves its sealed historical statements while normalizing every
+product-facing label to Shore. Split/merge remain fail-closed because their
+required Renown source/target lineage cannot fit the preliminary protected
+resolution shape.
+
+The completion pass reopens every cited blob and exact span at publication,
+preserves first-observation identity under repeated extraction, and treats an
+identical resolution import as replay rather than a new proposition version.
+The Tide Table now separates evidence change, interpretation correction,
+meaning change, possible person change, and poor calibration; reliability rows
+remain suppressed until five compatible binary outcomes exist.
+
+Verification on 2026-08-18: all 425 selected Shore/Sprint/Writ/Renown tests pass
+(the two ephemeral-loopback cases pass when run outside the network sandbox),
+the Writ + Sprint + Shore TypeScript build is clean, browser JavaScript parses,
+and `products/shore/demos/all.ts` passes all five named build gates. In-app
+browser acceptance imported the actual legacy artifact, saved and reloaded a
+partly-corrected proposition with a scoped evidence challenge, exported one
+explicitly selected excerpt, disclosed a resolver-relative calibration row at
+the five-sample floor, and passed a 390-pixel responsive/accessibility sweep
+with no horizontal overflow, duplicate IDs, or unnamed controls.
+The repository-wide sweep is **1392 pass / 1 fail**: the sole failure is the
+frozen M4 exact-export conformance check rejecting the five proposed Writ root
+exports (`commitPaths`, `deskHistory`, `readBlobText`, `snapshotDeskAt`, and
+`stagedEntries`). That is the intended human-only activation gate, not a product
+test failure; this agent did not amend the frozen assertion or ratify the export
+surface.
+
+This is **not an activated stack capability**. The draft also exercises an M6
+`packages/sprint-core` implementation and additive Writ read/history surfaces,
+but current Fleet policy classifies their package/type/export paths as
+human-only and the initial protected-surface manifest remains unratified. The
+human action and acceptance experiment are isolated in
+`fleet/type-change-proposals/shore-stack-boundaries.md`; no agent commit or
+promotion is permitted before that gate is resolved. The M5–M17 backlog below
+remains authoritative and intact.
+
 ## Check-in ritual
 
 ```sh
