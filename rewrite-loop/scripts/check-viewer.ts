@@ -20,6 +20,9 @@ if (/https?:\/\//i.test(html + css + js)) failures.push("viewer must not depend 
 if (/\bfetch\s*\(/.test(js) || /XMLHttpRequest/.test(js)) failures.push("viewer must work from local files without network reads");
 if (!html.includes("Skip to recommendation")) failures.push("missing keyboard skip link");
 if (!html.includes("aria-controls=\"manifest-panel\"")) failures.push("receipts drawer lacks accessible control relationship");
+if (!html.includes("THE GEORGE CARLIN TEST")) failures.push("missing requested George Carlin anti-sanctimony lens");
+if (!html.includes("Keep the products separate")) failures.push("viewer does not lead with the product-boundary recommendation");
+if (!css.includes(".table-scroll")) failures.push("deep decision tables lack a responsive overflow treatment");
 if (!dataSource.startsWith("window.SOVERAIN_REWRITE_DATA = ")) failures.push("data.js does not expose the expected local payload");
 
 if (failures.length > 0) {
