@@ -1,7 +1,6 @@
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
-import type { KeyLike } from "node:crypto";
+import { createPublicKey, type KeyLike } from "node:crypto";
 
 import type { AuditIntentInput, AuditResultInput, AuditRecord } from "@soverain/renown-audit";
 import {
@@ -17,6 +16,7 @@ import {
   RESERVED_PROTOCOL_ATOMS,
   appendProvenanceSidecar,
   inspectInsertionTarget,
+  rootCommitment,
   validateProposalPair,
   verifyWrittenManifest,
   type InsertionProposal,
@@ -35,10 +35,6 @@ function canonicalJson(value: unknown): string {
       .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
   }
   return JSON.stringify(value);
-}
-
-export function rootCommitment(kind: "repository" | "corpus", absolutePath: string): string {
-  return createHash("sha256").update(`renown/${kind}-root@1\0`).update(realpathSync(absolutePath)).digest("hex");
 }
 
 export interface ApplyAuditSink {
@@ -120,6 +116,9 @@ export class ApplyService {
   ) {}
 
   get quarantined(): boolean { return this.#quarantined; }
+  get writtenPublicKeyDigest(): string {
+    return sha256(createPublicKey(this.writtenPublicKey).export({ type: "spki", format: "der" }));
+  }
 
   private fail(code: string, message: string): ApplyOutcome {
     return { ok: false, code, message, quarantined: this.#quarantined };

@@ -1,0 +1,36 @@
+[Unit]
+Description=Renown witnessed audit v2 authority
+Requires=renown-audit-agent.socket renown-audit-apply.socket
+After=renown-audit-agent.socket renown-audit-apply.socket
+
+[Service]
+Type=simple
+User=renown-audit
+Group=renown-audit
+EnvironmentFile=/etc/renown/auditd.env
+ExecStart=/usr/bin/bun run /opt/renown/products/renown-auditd/src/cli.ts
+UMask=0077
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/renown/audit
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RemoveIPC=yes
+SystemCallArchitectures=native
+Restart=on-failure
+RestartSec=2

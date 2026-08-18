@@ -82,7 +82,36 @@ describe("renown-agent/1 local service", () => {
       ok: true,
       result: { task: "writer", text: "preview result", model: "local-writer" },
     });
-    expect(seen).toEqual([{ task: "writer", prompt: "explicit prompt", selection: "explicit selection" }]);
+    expect(seen.map(({ signal: _signal, ...value }) => value)).toEqual([{ task: "writer", prompt: "explicit prompt", selection: "explicit selection" }]);
+    expect(seen[0]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  test("disconnecting the only client aborts the broker-side model request", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "renown-agentd-test-"));
+    temporary.push(directory);
+    const path = join(directory, "agent.sock");
+    let observed: AbortSignal | undefined;
+    let resolveObserved: (() => void) | undefined;
+    const aborted = new Promise<void>((resolve) => { resolveObserved = resolve; });
+    const server = await startAgentServer({
+      mode: "local-preview", token: "not-logged", path,
+      lmClient: { generate: async (value) => await new Promise<GenerateResult>((_resolve, reject) => {
+        observed = value.signal;
+        value.signal?.addEventListener("abort", () => { resolveObserved?.(); reject(new Error("aborted")); }, { once: true });
+      }) },
+    });
+    running.push(server);
+    const socket = createConnection({ path });
+    await new Promise<void>((resolve, reject) => {
+      socket.once("connect", () => {
+        socket.write(`${JSON.stringify({ id: "cancel-1", method: "preview", params: { task: "writer", prompt: "x", selection: null } })}\n`, resolve);
+      });
+      socket.once("error", reject);
+    });
+    for (let attempt = 0; attempt < 100 && observed === undefined; attempt += 1) await Bun.sleep(1);
+    socket.destroy();
+    await aborted;
+    expect(observed?.aborted).toBe(true);
   });
 
   test("certified mode reports every missing prerequisite and never downgrades to preview", async () => {

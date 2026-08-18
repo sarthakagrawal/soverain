@@ -134,8 +134,8 @@ if [[ "${root_entries}" != "home tmp " ]]; then
   exit 1
 fi
 
-proof="$(${binary} revoke --cgroup "${cgroup}" --session-id "${session}" --audit-result-hash "$(printf 'a%.0s' {1..64})")"
-if [[ "${proof}" != *'"schemaVersion":"renown/revocation-proof@1"'* || "${proof}" != *'"cgroupEmpty":true'* ]]; then
+proof="$(${binary} revoke --cgroup "${cgroup}" --session-id "${session}" --audit-intent-hash "$(printf 'a%.0s' {1..64})")"
+if [[ "${proof}" != *'"schemaVersion":"renown/native-revocation@1"'* || "${proof}" != *'"cgroupEmpty":true'* || "${proof}" != *'"auditIntentHash"'* ]]; then
   echo "FAIL: revocation proof is malformed: ${proof}"
   exit 1
 fi

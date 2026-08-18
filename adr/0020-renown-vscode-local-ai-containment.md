@@ -1,4 +1,4 @@
-# ADR-0016: Renown VS Code local AI, certified containment, and insertion provenance
+# ADR-0020: Renown VS Code local AI, certified containment, and insertion provenance
 
 ## Status
 
@@ -149,4 +149,3 @@ host-recovery claims. No software can truthfully guarantee recovery from a
 compromised kernel or erase information already disclosed to an arbitrary
 model. The shipped UI and documentation must report those limits rather than
 represent a best-effort control as a deterministic guarantee.
-

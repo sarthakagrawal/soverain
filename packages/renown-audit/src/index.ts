@@ -18,3 +18,5 @@ export {
   commitInput,
   verifyAuditFile,
 } from "./log.js";
+export type { AccessReceipt } from "./receipts.js";
+export { AccessReceiptStore, validateAccessReceipt } from "./receipts.js";

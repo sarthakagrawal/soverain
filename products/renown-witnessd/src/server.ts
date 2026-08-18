@@ -66,7 +66,7 @@ export async function startWitnessServer(options: {
         if (input.slice(newline + 1).trim() !== "") throw new Error("one request is allowed");
         const parsed = object(JSON.parse(input.slice(0, newline)) as unknown);
         if (parsed === null || !exact(parsed, ["protocol", "method", "record", "nonce", "auth"])
-          || parsed["protocol"] !== "renown-witness/1" || parsed["method"] !== "acknowledge"
+          || parsed["protocol"] !== "renown-witness/1" || (parsed["method"] !== "acknowledge" && parsed["method"] !== "health")
           || typeof parsed["nonce"] !== "string" || !/^[0-9a-f]{48}$/u.test(parsed["nonce"])
           || typeof parsed["auth"] !== "string" || !/^[0-9a-f]{64}$/u.test(parsed["auth"])) throw new Error("invalid request envelope");
         if (seen.has(parsed["nonce"])) throw new Error("replayed witness request");
@@ -75,8 +75,15 @@ export async function startWitnessServer(options: {
         if (!timingSafeEqual(Buffer.from(parsed["auth"], "hex"), Buffer.from(expected, "hex"))) throw new Error("request authentication failed");
         seen.add(parsed["nonce"]);
         if (seen.size > 100_000) seen.clear();
-        const ack = options.witness.acknowledge(parsed["record"] as AuditRecord);
-        socket.end(`${JSON.stringify({ ok: true, ack })}\n`);
+        if (parsed["method"] === "health") {
+          if (parsed["record"] !== null) throw new Error("health request must not contain a record");
+          const health = { schemaVersion: "renown-witness-health@1", nonce: parsed["nonce"], witnessedAudit: true };
+          const proof = createHmac("sha256", options.authKey).update("renown-witness-health/1\0").update(canonicalJson(health)).digest("hex");
+          socket.end(`${JSON.stringify({ ok: true, health, proof })}\n`);
+        } else {
+          const ack = options.witness.acknowledge(parsed["record"] as AuditRecord);
+          socket.end(`${JSON.stringify({ ok: true, ack })}\n`);
+        }
       } catch (error) {
         reject(socket, error instanceof Error ? error.message : "witness request failed");
       }

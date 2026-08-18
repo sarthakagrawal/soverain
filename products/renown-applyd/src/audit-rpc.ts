@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
+import { dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +17,11 @@ export class AuditRpcClient implements ApplyAuditSink {
   }
 
   private request(method: string, params: unknown): unknown {
+    const socket = lstatSync(this.socketPath); const parent = lstatSync(dirname(this.socketPath));
+    const uid = typeof process.getuid === "function" ? process.getuid() : socket.uid;
+    if (!socket.isSocket() || socket.isSymbolicLink() || socket.uid !== uid || (socket.mode & 0o777) !== 0o600
+      || !parent.isDirectory() || parent.isSymbolicLink() || (parent.mode & 0o022) !== 0
+      || (parent.uid !== 0 && parent.uid !== uid)) throw new Error("AUDIT_RPC: audit socket is not owner-controlled");
     const id = randomBytes(12).toString("hex");
     const input = Buffer.from(`${JSON.stringify({ id, method, params })}\n`, "utf8");
     const jsClient = fileURLToPath(new URL("./audit-client.js", import.meta.url));

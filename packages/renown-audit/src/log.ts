@@ -394,6 +394,11 @@ export class AuditLog {
     });
   }
 
+  get referencedWritReceiptDigests(): readonly string[] {
+    return Object.freeze([...new Set(this.#state.records.flatMap((record) =>
+      record.writReceiptDigest === null ? [] : [record.writReceiptDigest]))].sort());
+  }
+
   /** Proves that an exact intent is present in the verified, witnessed chain. */
   assertWitnessedIntent(recordHash: string, action: AuditAction): void {
     if (!HEX_64.test(recordHash)) throw new AuditLogError("RA001", "intent hash is invalid");

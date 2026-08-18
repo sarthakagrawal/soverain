@@ -18,7 +18,7 @@ struct RunArgs {
 struct RevokeArgs {
     cgroup: PathBuf,
     session_id: String,
-    audit_result_hash: String,
+    audit_intent_hash: String,
 }
 
 fn json_string(value: &str) -> String {
@@ -107,24 +107,24 @@ fn parse_run(arguments: &[String]) -> Result<RunArgs, String> {
 fn parse_revoke(arguments: &[String]) -> Result<RevokeArgs, String> {
     if arguments.len() != 6 {
         return Err(
-            "revoke requires exactly --cgroup, --session-id, and --audit-result-hash".into(),
+            "revoke requires exactly --cgroup, --session-id, and --audit-intent-hash".into(),
         );
     }
     let cgroup = PathBuf::from(value_after(arguments, "--cgroup")?);
     let session_id = value_after(arguments, "--session-id")?;
-    let audit_result_hash = value_after(arguments, "--audit-result-hash")?;
-    if !absolute_clean(&cgroup) || !safe_id(&session_id) || !hex_64(&audit_result_hash) {
+    let audit_intent_hash = value_after(arguments, "--audit-intent-hash")?;
+    if !absolute_clean(&cgroup) || !safe_id(&session_id) || !hex_64(&audit_intent_hash) {
         return Err("revoke arguments violate the native bounds".into());
     }
     Ok(RevokeArgs {
         cgroup,
         session_id,
-        audit_result_hash,
+        audit_intent_hash,
     })
 }
 
 fn usage() -> &'static str {
-    "usage: harkness-native probe | run --expected-uid UID --cgroup PATH --sandbox-root PATH --max-bytes N | revoke --cgroup PATH --session-id ID --audit-result-hash HEX"
+    "usage: harkness-native probe | run --expected-uid UID --cgroup PATH --sandbox-root PATH --max-bytes N | revoke --cgroup PATH --session-id ID --audit-intent-hash HEX"
 }
 
 fn main() -> ExitCode {
@@ -138,9 +138,9 @@ fn main() -> ExitCode {
         Some("revoke") => parse_revoke(&arguments[1..]).and_then(|args| {
             platform::revoke(&args)?;
             println!(
-                "{{\"schemaVersion\":\"renown/revocation-proof@1\",\"sessionId\":{},\"enforcement\":\"native\",\"cgroupEmpty\":true,\"auditResultHash\":{}}}",
+                "{{\"schemaVersion\":\"renown/native-revocation@1\",\"sessionId\":{},\"enforcement\":\"native\",\"cgroupEmpty\":true,\"auditIntentHash\":{}}}",
                 json_string(&args.session_id),
-                json_string(&args.audit_result_hash),
+                json_string(&args.audit_intent_hash),
             );
             Ok(())
         }),
@@ -197,7 +197,7 @@ mod tests {
             "/sys/fs/cgroup/renown/s1",
             "--session-id",
             "agent-1",
-            "--audit-result-hash",
+            "--audit-intent-hash",
             &"a".repeat(64),
         ]
         .map(String::from);
@@ -207,7 +207,7 @@ mod tests {
             "/x",
             "--session-id",
             "../bad",
-            "--audit-result-hash",
+            "--audit-intent-hash",
             &"A".repeat(64),
         ]
         .map(String::from);

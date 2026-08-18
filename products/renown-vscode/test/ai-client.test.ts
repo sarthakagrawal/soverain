@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,6 +29,7 @@ async function socketServer(
   });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(path, resolve));
+  chmodSync(path, 0o600);
   return path;
 }
 
@@ -60,12 +61,53 @@ describe("the lazy extension broker client", () => {
     });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(path, resolve));
+    chmodSync(path, 0o600);
     process.env["RENOWN_AGENT_SOCKET"] = path;
     await expect(requestAgent("local-preview", "hello", {}, 2_000)).rejects.toBeInstanceOf(RenownAgentError);
+  });
+
+  test("refuses ambiguous or field-extended broker envelopes", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "renown-ai-client-"));
+    directories.push(directory);
+    const path = join(directory, "agent.sock");
+    const server = createServer((socket) => {
+      socket.setEncoding("utf8");
+      socket.once("data", (chunk: string) => {
+        const request = JSON.parse(chunk.trim()) as { id: string };
+        socket.end(`${JSON.stringify({ id: request.id, ok: true, result: {}, error: { code: "X", message: "ambiguous" } })}\n`);
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(path, resolve));
+    chmodSync(path, 0o600);
+    process.env["RENOWN_AGENT_SOCKET"] = path;
+    await expect(requestAgent("local-preview", "hello", {}, 2_000)).rejects.toMatchObject({ code: "AI_PROTOCOL" });
   });
 
   test("a missing socket is an isolated AI_UNAVAILABLE error", async () => {
     process.env["RENOWN_AGENT_SOCKET"] = join(tmpdir(), `renown-no-socket-${Date.now().toString()}.sock`);
     await expect(requestAgent("local-preview", "hello", {}, 500)).rejects.toMatchObject({ code: "AI_UNAVAILABLE" });
+  });
+
+  test("cancellation closes a pending request and unsafe socket permissions are rejected", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "renown-ai-client-"));
+    directories.push(directory);
+    const path = join(directory, "agent.sock");
+    const server = createServer(() => { /* deliberately pending */ });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(path, resolve));
+    chmodSync(path, 0o600);
+    process.env["RENOWN_AGENT_SOCKET"] = path;
+    let listener: (() => void) | undefined;
+    const cancellation = {
+      isCancellationRequested: false,
+      onCancellationRequested: (value: () => void) => { listener = value; return { dispose: () => { listener = undefined; } }; },
+    };
+    const request = requestAgent("local-preview", "hello", {}, 10_000, cancellation);
+    listener?.();
+    await expect(request).rejects.toMatchObject({ code: "AI_CANCELLED" });
+
+    chmodSync(path, 0o666);
+    await expect(requestAgent("local-preview", "hello", {}, 100)).rejects.toMatchObject({ code: "AI_SOCKET" });
   });
 });

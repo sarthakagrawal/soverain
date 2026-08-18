@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import fc from "fast-check";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
-import { LmStudioClient, LmStudioError, MODEL_PROFILES, vocabularyViolations } from "../src/lm-studio.js";
+import { lexicalItems, LmStudioClient, LmStudioError, MODEL_PROFILES, vocabularyViolations } from "../src/lm-studio.js";
 
 interface CapturedRequest {
   readonly method: string;
@@ -124,6 +125,67 @@ describe("the exact LM Studio contract", () => {
     expect(writerWire).toContain("<<RENOWN_CONCLUSION_0001>>");
   });
 
+  test("mixed vocabulary work has a two-call base budget even when retries are disabled", async () => {
+    const immutable = "alpha";
+    const fake = await fakeLm((request, response) => {
+      if (request.method === "GET") {
+        modelInventory(response);
+      } else if (request.body?.["model"] === "local-math") {
+        streamText(response, "local-math", JSON.stringify({ conclusions: [{ label: "alpha", immutable }] }));
+      } else {
+        streamText(response, "local-writer", JSON.stringify({ document: "alpha <<RENOWN_CONCLUSION_0001>>" }));
+      }
+    });
+    const client = new LmStudioClient("test-secret", { kind: "loopback", port: fake.port });
+    const result = await client.generate({
+      task: "mixed",
+      prompt: "alpha",
+      selection: null,
+      vocabulary: ["alpha"],
+      vocabularyRetries: 0,
+    });
+
+    expect(result).toEqual({ task: "mixed", text: "alpha alpha", model: "mixed", calls: 2 });
+  });
+
+  test("concurrent generations keep independent per-request call counts", async () => {
+    let posts = 0;
+    const fake = await fakeLm((request, response) => {
+      if (request.method === "GET") {
+        modelInventory(response);
+        return;
+      }
+      posts += 1;
+      const delay = posts === 1 ? 15 : 0;
+      setTimeout(() => streamText(response, "local-writer", `result${String(posts)}`), delay);
+    });
+    const client = new LmStudioClient("test-secret", { kind: "loopback", port: fake.port });
+    const [first, second] = await Promise.all([
+      client.generate({ task: "writer", prompt: "first", selection: null }),
+      client.generate({ task: "writer", prompt: "second", selection: null }),
+    ]);
+
+    expect(first.calls).toBe(1);
+    expect(second.calls).toBe(1);
+  });
+
+  test("cancellation destroys an in-flight local HTTP request without retry or fallback", async () => {
+    const fake = await fakeLm((request, response) => {
+      if (request.method === "GET") {
+        modelInventory(response);
+        return;
+      }
+      setTimeout(() => { if (!response.destroyed) streamText(response, "local-writer", "too late"); }, 100);
+    });
+    const client = new LmStudioClient("test-secret", { kind: "loopback", port: fake.port });
+    const controller = new AbortController();
+    const pending = client.generate({ task: "writer", prompt: "x", selection: null, signal: controller.signal });
+    for (let attempt = 0; attempt < 100 && fake.requests.length < 2; attempt += 1) await Bun.sleep(1);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ code: "LM_CANCELLED" });
+    expect(fake.requests.map((request) => request.url)).toEqual(["/v1/models", "/v1/chat/completions"]);
+  });
+
   test("tool calls, mismatched model identifiers, and malformed streams fail closed", async () => {
     let caseNumber = 0;
     const fake = await fakeLm((request, response) => {
@@ -175,5 +237,17 @@ describe("the exact LM Studio contract", () => {
     } catch (error) {
       expect(String(error)).not.toContain("test-secret");
     }
+  });
+
+  test("Unicode corpus vocabulary normalization is deterministic under fuzzed casing and combining marks", () => {
+    fc.assert(fc.property(
+      fc.array(fc.constantFrom("é", "e\u0301", "ALPHA", "alpha", "中", "O’Neil", "o'neil"), { minLength: 1, maxLength: 40 }),
+      (words) => {
+        const text = words.join(" ");
+        const allowlist = lexicalItems(text);
+        return vocabularyViolations(text.normalize("NFD"), allowlist).length === 0
+          && [...lexicalItems(text)].every((word) => word === word.normalize("NFC").toLowerCase());
+      },
+    ), { numRuns: 300 });
   });
 });

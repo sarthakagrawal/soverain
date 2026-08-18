@@ -1,9 +1,14 @@
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
 
 import { sha256, strictUtf8 } from "./common.js";
 
 const EXCLUDED_BASENAMES = new Set(["renown-registry.json", "lock.json", "migration.json"]);
+
+export function rootCommitment(kind: "repository" | "corpus", path: string): string {
+  return createHash("sha256").update(`renown/${kind}-root@1\0`).update(realpathSync(path)).digest("hex");
+}
 
 export type TargetInspection =
   | { readonly ok: true; readonly absolutePath: string; readonly relativePath: string; readonly bytes: Buffer; readonly sha256: string }

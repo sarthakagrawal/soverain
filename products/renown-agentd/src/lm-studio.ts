@@ -27,6 +27,7 @@ export interface GenerateRequest {
   readonly selection: string | null;
   readonly vocabulary?: readonly string[];
   readonly vocabularyRetries?: number;
+  readonly signal?: AbortSignal;
 }
 
 export interface GenerateResult {
@@ -39,6 +40,10 @@ export interface GenerateResult {
 interface ChatMessage {
   readonly role: "system" | "user";
   readonly content: string;
+}
+
+interface CallCounter {
+  calls: number;
 }
 
 const HOST = "127.0.0.1";
@@ -141,8 +146,6 @@ function composeMixed(text: string, conclusions: readonly { readonly label: stri
 }
 
 export class LmStudioClient {
-  private calls = 0;
-
   constructor(
     private readonly token: string,
     private readonly transport: LmTransport = { kind: "loopback" },
@@ -171,7 +174,8 @@ export class LmStudioClient {
     return { ...base, hostname: HOST, port: this.transport.port ?? PORT };
   }
 
-  private async json(path: string, timeoutMs: number): Promise<unknown> {
+  private async json(path: string, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
+    if (signal?.aborted === true) throw new LmStudioError("LM_CANCELLED", "LM Studio request was cancelled.");
     return await new Promise<unknown>((resolve, reject) => {
       let settled = false;
       const request = http.request(this.options("GET", path), (response) => {
@@ -203,6 +207,7 @@ export class LmStudioClient {
             resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown);
             settled = true;
             clearTimeout(timer);
+            signal?.removeEventListener("abort", onAbort);
           } catch {
             finish(new LmStudioError("LM_SCHEMA", `LM Studio ${path} returned malformed JSON.`));
           }
@@ -216,24 +221,28 @@ export class LmStudioClient {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         request.destroy();
         reject(error);
       }
+      const onAbort = (): void => finish(new LmStudioError("LM_CANCELLED", "LM Studio request was cancelled."));
+      signal?.addEventListener("abort", onAbort, { once: true });
       request.on("error", (error) => finish(new LmStudioError("LM_UNAVAILABLE", `LM Studio request failed: ${error.message}`)));
       request.end();
     });
   }
 
-  async requireModels(): Promise<void> {
-    const value = object(await this.json(MODELS_PATH, 10_000));
+  async requireModels(signal?: AbortSignal): Promise<void> {
+    const value = object(await this.json(MODELS_PATH, 10_000, signal));
     if (value === null || !Array.isArray(value["data"])) throw new LmStudioError("LM_SCHEMA", "LM Studio model inventory is invalid.");
     const ids = new Set(value["data"].map((entry) => object(entry)?.["id"]).filter((id): id is string => typeof id === "string"));
     const missing = REQUIRED_MODELS.filter((id) => !ids.has(id));
     if (missing.length > 0) throw new LmStudioError("LM_MODELS", `LM Studio is missing required model identifiers: ${missing.join(", ")}.`);
   }
 
-  private async stream(model: ModelName, messages: readonly ChatMessage[]): Promise<string> {
-    await this.requireModels();
+  private async stream(model: ModelName, messages: readonly ChatMessage[], counter: CallCounter, signal?: AbortSignal): Promise<string> {
+    await this.requireModels(signal);
+    if (signal?.aborted === true) throw new LmStudioError("LM_CANCELLED", "LM Studio request was cancelled.");
     const profile = MODEL_PROFILES[model];
     const body = Buffer.from(JSON.stringify({
       model,
@@ -243,7 +252,7 @@ export class LmStudioClient {
       max_tokens: profile.max_tokens,
       stream: true,
     }), "utf8");
-    this.calls += 1;
+    counter.calls += 1;
 
     return await new Promise<string>((resolve, reject) => {
       let settled = false;
@@ -294,6 +303,7 @@ export class LmStudioClient {
           }
           settled = true;
           clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
           resolve(output);
         });
       });
@@ -307,9 +317,13 @@ export class LmStudioClient {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
         request.destroy();
         reject(error);
       }
+
+      const onAbort = (): void => finish(new LmStudioError("LM_CANCELLED", "LM Studio request was cancelled."));
+      signal?.addEventListener("abort", onAbort, { once: true });
 
       function consumeFrames(): void {
         pending = pending.replace(/\r\n/g, "\n");
@@ -362,13 +376,16 @@ export class LmStudioClient {
     vocabulary: readonly string[] | undefined,
     retries: number,
     callBudget: number,
+    counter: CallCounter,
+    violationsOf: (output: string, vocabulary: readonly string[]) => readonly string[] = vocabularyViolations,
+    signal?: AbortSignal,
   ): Promise<string> {
     let current = messages;
     for (let attempt = 0; ; attempt += 1) {
-      if (this.calls >= callBudget) throw new LmStudioError("LM_VOCABULARY", "Corpus vocabulary validation exhausted the model-call budget.");
-      const output = await this.stream("local-writer", current);
+      if (counter.calls >= callBudget) throw new LmStudioError("LM_VOCABULARY", "Corpus vocabulary validation exhausted the model-call budget.");
+      const output = await this.stream("local-writer", current, counter, signal);
       if (vocabulary === undefined) return output;
-      const violations = vocabularyViolations(output, vocabulary);
+      const violations = violationsOf(output, vocabulary);
       if (violations.length === 0) return output;
       if (attempt >= retries) throw new LmStudioError("LM_VOCABULARY", `Generated text used disallowed lexical items: ${violations.join(", ")}.`);
       current = [
@@ -382,21 +399,22 @@ export class LmStudioClient {
   }
 
   async generate(request: GenerateRequest): Promise<GenerateResult> {
-    this.calls = 0;
+    const counter: CallCounter = { calls: 0 };
     const retries = Math.max(0, Math.min(2, request.vocabularyRetries ?? 2));
-    const callBudget = request.vocabulary === undefined ? Number.MAX_SAFE_INTEGER : 1 + retries;
+    const baseCalls = request.task === "mixed" ? 2 : 1;
+    const callBudget = request.vocabulary === undefined ? Number.MAX_SAFE_INTEGER : baseCalls + retries;
     const disclosed = userContent(request.prompt, request.selection);
 
     if (request.task === "formal") {
       const text = await this.stream("local-math", [
         { role: "system", content: "Perform the requested formal reasoning. Return only the final derivation, proof, definitions, qualifications, and conclusion; do not expose hidden scratch reasoning and do not call tools." },
         { role: "user", content: disclosed },
-      ]);
+      ], counter, request.signal);
       if (request.vocabulary !== undefined) {
         const violations = vocabularyViolations(text, request.vocabulary);
         if (violations.length > 0) throw new LmStudioError("LM_VOCABULARY", `Formal output used disallowed lexical items: ${violations.join(", ")}.`);
       }
-      return { task: request.task, text, model: "local-math", calls: this.calls };
+      return { task: request.task, text, model: "local-math", calls: counter.calls };
     }
 
     if (request.task === "writer") {
@@ -404,8 +422,8 @@ export class LmStudioClient {
       const text = await this.writerWithVocabulary([
         { role: "system", content: `Perform only the requested writing operation. Return only the finished text; do not call tools.${allowlist}` },
         { role: "user", content: disclosed },
-      ], request.vocabulary, retries, callBudget);
-      return { task: request.task, text, model: "local-writer", calls: this.calls };
+      ], request.vocabulary, retries, callBudget, counter, vocabularyViolations, request.signal);
+      return { task: request.task, text, model: "local-writer", calls: counter.calls };
     }
 
     const mathText = await this.stream("local-math", [
@@ -414,7 +432,7 @@ export class LmStudioClient {
         content: "Analyze the substance first. Return strict JSON only: {\"conclusions\":[{\"label\":\"short presentation label\",\"immutable\":\"complete conclusion preserving every formula, definition, qualification, and formal notation exactly\"}]}. Do not include scratch reasoning or call tools.",
       },
       { role: "user", content: disclosed },
-    ]);
+    ], counter, request.signal);
     const conclusions = parseMixedConclusions(mathText);
     if (request.vocabulary !== undefined) {
       const violations = vocabularyViolations(conclusions.map((item) => `${item.label} ${item.immutable}`).join("\n"), request.vocabulary);
@@ -427,15 +445,27 @@ export class LmStudioClient {
     const writerText = await this.writerWithVocabulary([
       {
         role: "system",
-        content: "Present the supplied conclusions without adding substantive analysis. Return strict JSON only: {\"document\":\"...\"}. Place every conclusion token exactly once. Tokens are immutable and must not be edited. Do not call tools.",
+        content: `Present the supplied conclusions without adding substantive analysis. Return strict JSON only: {\"document\":\"...\"}. Place every conclusion token exactly once. Tokens are immutable and must not be edited. Do not call tools.${request.vocabulary === undefined ? "" : ` The only permitted lexical items in the document outside the immutable tokens are this JSON allowlist: ${JSON.stringify(request.vocabulary)}.`}`,
       },
       { role: "user", content: JSON.stringify({ conclusions: presentationInput }) },
-    ], undefined, Math.min(retries, Math.max(0, callBudget - this.calls - 1)), callBudget);
+    ], request.vocabulary, retries, callBudget, counter, (output, vocabulary) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(output) as unknown;
+      } catch {
+        throw new LmStudioError("LM_SCHEMA", "local-writer mixed output is not strict JSON.");
+      }
+      const root = object(parsed);
+      if (root === null || typeof root["document"] !== "string") {
+        throw new LmStudioError("LM_SCHEMA", "local-writer mixed document is not text.");
+      }
+      return vocabularyViolations(root["document"].replace(/<<RENOWN_CONCLUSION_[0-9]{4}>>/g, ""), vocabulary);
+    }, request.signal);
     const text = composeMixed(writerText, conclusions);
     if (request.vocabulary !== undefined) {
       const violations = vocabularyViolations(text, request.vocabulary);
       if (violations.length > 0) throw new LmStudioError("LM_VOCABULARY", `Mixed output used disallowed lexical items: ${violations.join(", ")}.`);
     }
-    return { task: request.task, text, model: "mixed", calls: this.calls };
+    return { task: request.task, text, model: "mixed", calls: counter.calls };
   }
 }

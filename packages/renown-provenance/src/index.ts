@@ -28,4 +28,4 @@ export {
 } from "./proposal.js";
 export { ApprovalAuthority } from "./approval.js";
 export type { TargetInspection } from "./target.js";
-export { inspectInsertionTarget } from "./target.js";
+export { inspectInsertionTarget, rootCommitment } from "./target.js";

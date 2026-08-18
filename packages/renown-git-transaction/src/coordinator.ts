@@ -145,6 +145,12 @@ export function gitText(root: string, args: readonly string[]): string | null {
   return text(git(root, args));
 }
 
+/** Exact stdout bytes from a hook-disabled, prompt-disabled Git plumbing read. */
+export function gitBytes(root: string, args: readonly string[]): Buffer | null {
+  const result = git(root, args, { encoding: "buffer" });
+  return result.status === 0 && Buffer.isBuffer(result.stdout) ? result.stdout : null;
+}
+
 export function trackedPathIsClean(root: string, path: string, mustExist: boolean): boolean {
   if (!safeRelativePath(path)) return false;
   if (mustExist && git(root, ["ls-files", "--error-unmatch", "--", path]).status !== 0) return false;

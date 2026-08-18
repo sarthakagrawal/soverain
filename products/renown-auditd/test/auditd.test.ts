@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { AuditLog } from "@soverain/renown-audit";
+import { AccessReceiptStore, AuditLog } from "@soverain/renown-audit";
 import { AuditService } from "../src/server.js";
 import { remoteWitness } from "../src/remote-witness.js";
 
@@ -49,6 +49,7 @@ describe("separate audit and Mac witness services", () => {
   test("remote witness owns the signing key while auditd owns the HMAC chain key", async () => {
     const fixture = await witnessFixture();
     const witness = remoteWitness({ socketPath: fixture.socket, authKey: fixture.authKey, publicKey: fixture.publicKey });
+    expect(witness.health()).toMatchObject({ schemaVersion: "renown-witness-health@1", witnessedAudit: true });
     const audit = new AuditLog({ path: join(fixture.root, "audit.jsonl"), logId: "session-1", key: randomBytes(32), witness });
     const intent = audit.appendIntent({
       action: "fragment-release", timestamp: "2026-08-18T12:00:00.000Z", sessionId: "session-1",
@@ -76,5 +77,26 @@ describe("separate audit and Mac witness services", () => {
       writReceiptDigest: null, checkpointDigest: digest("d"), resourceDigest: digest("e"),
     })).toThrow(/witness failed/u);
     expect(readFileSync(path, "utf8").trim().split("\n")).toHaveLength(1);
+  });
+
+  test("the agent and apply sockets expose disjoint audit authority", async () => {
+    const fixture = await witnessFixture();
+    const witness = remoteWitness({ socketPath: fixture.socket, authKey: fixture.authKey, publicKey: fixture.publicKey });
+    const audit = new AuditLog({ path: join(fixture.root, "roles.jsonl"), logId: "roles-1", key: randomBytes(32), witness });
+    const base = {
+      timestamp: "2026-08-18T12:00:00.000Z", sessionId: "session-1", policyDigest: digest("a"),
+      scopeRevision: "scope-1", inputCommitment: digest("b"), writReceiptDigest: null,
+      checkpointDigest: digest("c"), resourceDigest: digest("d"),
+    } as const;
+    const agent = new AuditService(audit, () => witness.health(), "agent");
+    const apply = new AuditService(audit, () => witness.health(), "apply");
+    const proposal = agent.handle("intent.append", { ...base, action: "proposal" }) as { recordHash: string };
+    expect(() => agent.handle("intent.append", { ...base, action: "apply" })).toThrow(/not authorized/u);
+    expect(() => apply.handle("intent.append", { ...base, action: "fragment-release" })).toThrow(/not authorized/u);
+    expect(apply.handle("intent.assert", { recordHash: proposal.recordHash, action: "proposal" })).toEqual({ witnessed: true });
+    expect(() => agent.handle("intent.assert", { recordHash: proposal.recordHash, action: "proposal" })).toThrow(/not authorized/u);
+    expect(() => apply.handle("result.append", {
+      intentHash: proposal.recordHash, timestamp: "2026-08-18T12:00:01.000Z", outcome: "success", detailsDigest: digest("e"),
+    })).toThrow(/not authorized/u);
   });
 });

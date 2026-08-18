@@ -9,6 +9,7 @@ export {
   acquireRepositoryWrite,
   assertOwnedRegularFile,
   commitWithPlumbing,
+  gitBytes,
   gitText,
   repositoryPrivatePaths,
   safeRelativePath,

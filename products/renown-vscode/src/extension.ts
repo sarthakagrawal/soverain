@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { LanguageClient, TransportKind } from "vscode-languageclient/node";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 
 import { installSugar } from "./sugar.js";
 import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
@@ -18,6 +18,7 @@ import { installSaveCommits } from "./save-commits.js";
 import { installDefinitionCardSaves } from "./definition-card-save.js";
 import { installDefinitionOperations } from "./definition-operations.js";
 import { installPinMigration } from "./pin-migration.js";
+import type { AiControllerHost } from "./ai-controller.js";
 
 interface Position {
   line: number;
@@ -125,6 +126,7 @@ let documentCorpusResolver: CorpusContextResolver | undefined;
 let definitionViewer: DefinitionViewerController | undefined;
 const documentLenses = new Map<string, VersionChoice>();
 let aiController: { run(command: "renown.ai.preview" | "renown.ai.proposeInsertion" | "renown.ai.createMachineZone" | "renown.ai.showSessionAudit", mode: "local-preview" | "certified-linux"): Promise<void>; dispose(): void } | undefined;
+let aiControllerHost: AiControllerHost | undefined;
 
 function configuredAiMode(): "off" | "local-preview" | "certified-linux" {
   const value = vscode.workspace.getConfiguration("renown").get<unknown>("ai.mode", "off");
@@ -142,8 +144,9 @@ async function runAiCommand(
   }
   try {
     if (aiController === undefined) {
+      if (aiControllerHost === undefined) throw new Error("the certified editor bridge is not initialized");
       const module = await import("./ai-controller.js");
-      aiController = module.createAiController(context);
+      aiController = module.createAiController(context, aiControllerHost);
     }
     await aiController.run(command, mode);
   } catch (error) {
@@ -483,6 +486,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     metadata: settings.saveCommitsMetadata,
     validators: settings.saveCommitsValidators,
   }, (document) => corpusResolver.resolve(document.uri.fsPath));
+  aiControllerHost = {
+    certifiedContext: (document) => {
+      if (document.uri.scheme !== "file") return null;
+      const selectedCorpus = corpusResolver.resolve(document.uri.fsPath);
+      if (selectedCorpus === null) return null;
+      const targetPath = relative(selectedCorpus, document.uri.fsPath).split(sep).join("/");
+      if (targetPath === "" || isAbsolute(targetPath) || targetPath === ".." || targetPath.startsWith("../")) return null;
+      const environment: NodeJS.ProcessEnv = { LANG: "C", LC_ALL: "C" };
+      if (process.env["PATH"] !== undefined) environment["PATH"] = process.env["PATH"];
+      const found = spawnSync("git", ["-C", selectedCorpus, "rev-parse", "--show-toplevel"], {
+        encoding: "utf8", env: environment, timeout: 10_000, maxBuffer: 64 * 1024,
+      });
+      if (found.status !== 0 || found.stderr !== "") return null;
+      const repositoryRoot = found.stdout.trim();
+      const repositoryTargetPath = relative(repositoryRoot, document.uri.fsPath).split(sep).join("/");
+      if (repositoryRoot === "" || repositoryTargetPath === "" || isAbsolute(repositoryTargetPath)
+        || repositoryTargetPath === ".." || repositoryTargetPath.startsWith("../")) return null;
+      return {
+        corpusRoot: selectedCorpus, repositoryRoot, targetPath, repositoryTargetPath,
+        barrier: () => saveCommitManager.barrier(repositoryRoot, repositoryTargetPath),
+        reload: () => reloadCorpus(selectedCorpus),
+      };
+    },
+  };
   installDefinitionCardSaves(context, (document) => corpusResolver.resolve(document.uri.fsPath), reloadCorpus);
   installDefinitionOperations(context, () => {
     const document = vscode.window.activeTextEditor?.document;
@@ -531,12 +558,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
       ];
     },
   } satisfies vscode.TreeDataProvider<vscode.TreeItem>;
-  context.subscriptions.push(vscode.window.registerTreeDataProvider("renown.aiStatus", aiTree));
-  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
-    if (!event.affectsConfiguration("renown.ai") || aiController === undefined) return;
-    aiController.dispose();
-    aiController = undefined;
-  }));
+  // Older VS Code-compatible test hosts and embedders can omit the tree API.
+  // The passive AI surface must remain additive: its absence may not break
+  // activation of the v0.4 authoring workflow.
+  if (typeof vscode.window.registerTreeDataProvider === "function") {
+    context.subscriptions.push(vscode.window.registerTreeDataProvider("renown.aiStatus", aiTree));
+  }
+  if (typeof vscode.workspace.onDidChangeConfiguration === "function") {
+    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!event.affectsConfiguration("renown.ai") || aiController === undefined) return;
+      aiController.dispose();
+      aiController = undefined;
+    }));
+  }
 
   // Write-time typing sugar for .rn documents (ADR-0014 grammar v2). Leaves
   // canonical renown in the buffer; registers no command or setting of its
@@ -571,6 +605,7 @@ export async function deactivate(): Promise<void> {
     // AI teardown is isolated from the pre-existing language client.
   } finally {
     aiController = undefined;
+    aiControllerHost = undefined;
   }
   if (client !== undefined) await client.stop();
   documentCorpusResolver = undefined;
