@@ -52,7 +52,7 @@ export { parseTrackRules, planTracking, applyTracking, renderMessage, parseMessa
 // ─── §3 desk.ts — desks as kernel Books; deterministic snapshots ─────────────
 
 export type { DeskDefinition, DeskInput, DeskMember, DeskSnapshot, SnapshotOutcome } from "./desk.js";
-export { desk, deskDefinitionDigest, snapshotDesk, fileAtom } from "./desk.js";
+export { desk, deskDefinitionDigest, snapshotDesk, snapshotDeskAt, fileAtom } from "./desk.js";
 
 // ─── §4 codegen.ts — the desk store and the generated `writ/desks` module ────
 
@@ -78,3 +78,11 @@ export type {
   ApplyOutcome,
 } from "./cross-repo.js";
 export { planDeskCommit, applyDeskCommit } from "./cross-repo.js";
+
+// ─── ADR-0020 — generic content, staging, and exact-path commits ─────────────
+
+export type { BlobTextOutcome, StagedEntry, StagedOutcome } from "./read.js";
+export { readBlobText, stagedEntries, commitPaths } from "./read.js";
+
+export type { DeskHistoryChange, DeskHistoryEntry, DeskHistoryOutcome } from "./history.js";
+export { deskHistory } from "./history.js";
