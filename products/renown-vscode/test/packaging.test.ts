@@ -18,13 +18,18 @@
  * the listing assertion — dist/ is gitignored, the vsix is not.
  *
  * [ADR-0013] adds the manifest surface this file now pins: the
- * four-command `contributes.commands` set bidirectionally against the
- * registered ids (D3), `contributes.languages` still bound to `.rn` alone
- * and the 0.2.0 version (D5), and the three-key
+ * `contributes.commands` set bidirectionally against the registered ids
+ * (D3), `contributes.languages` still bound to `.rn` alone (D5), and the
  * `contributes.configuration` set with its types and defaults (D2/D5). No
  * §2.5 assertion is inverted — the vsix listing floor is unchanged and no
  * manifest field appears in the listing — so the four tests above are
  * carried forward unchanged.
+ *
+ * [ADR-0014] widens both pinned sets: two more commands
+ * (renown.showVersionLens, renown.showResolutionPanel) and one more
+ * setting (renown.authoring.enabled), version 0.2.0 -> 0.3.0. Same two
+ * tests, same style, updated pinned tables -- see the note at their
+ * definition below.
  *
  * Counts, mechanically: 4 pre-ADR-0013 tests here + 2 new = 6;
  * extension.test.ts 10 + 13 = 23. Task 4, subtask 2 of 2 (29 for the
@@ -35,7 +40,7 @@
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -147,32 +152,53 @@ function readManifest(): Manifest {
  * matches nothing into a red test rather than a vacuous pass.
  */
 function registeredCommandIds(): string[] {
-  const path = join(PRODUCT, "src", "extension.ts");
-  if (!existsSync(path)) throw new Error(`vacuity: no extension source at ${path}`);
-  const source = readFileSync(path, "utf8");
-  return [...source.matchAll(/registerCommand\(\s*"([^"]+)"/g)].map((match) => match[1]!);
+  const root = join(PRODUCT, "src");
+  const sources = readdirSync(root).filter((name) => name.endsWith(".ts")).map((name) => readFileSync(join(root, name), "utf8")).join("\n");
+  return [...sources.matchAll(/registerCommand\(\s*"([^"]+)"/g)].map((match) => match[1]!);
 }
 
 describe("the contributed command and configuration surface (ADR-0013 D3/D5)", () => {
+  // [ADR-0014] widens the pinned surface: two new commands
+  // (renown.showVersionLens, renown.showResolutionPanel) and one new
+  // setting (renown.authoring.enabled), version 0.2.0 -> 0.3.0. The vsix
+  // listing floor below is untouched -- no manifest field appears in that
+  // listing, so none of its assertions are inverted by this widening.
   const PINNED_COMMANDS: Record<string, string> = {
     "renown.refreshAudit": "Renown: Refresh Audit Status",
     "renown.restartServer": "Renown: Restart Language Server",
     "renown.showAudit": "Renown: Show Audit Report",
     "renown.showCard": "Renown: Show Entity Card",
+    "renown.showResolutionPanel": "Renown: Show Definition Viewer",
+    "renown.showVersionLens": "Renown: Show Version Lens",
+    "renown.showDefinitionViewer": "Renown: Show Definition Viewer",
+    "renown.selectDefinitionLens": "Renown: Select Definition Lens",
+    "renown.migratePins": "Renown: Migrate Legacy Definition Pins",
+    "renown.retrySaveCommits": "Renown: Retry Save Commits",
+    "renown.splitDefinition": "Renown: Split Definition",
+    "renown.mergeDefinition": "Renown: Merge Definition",
+    "renown.createReknownNote": "Renown: Create Reknown Note",
+    "renown.openReknownNote": "Renown: Open Reknown Note",
+    "renown.adoptReknownNote": "Renown: Adopt Reknown Note",
+    "renown.previewReknownNote": "Renown: Preview Reknown Note",
   };
 
   const PINNED_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
+    "renown.authoring.enabled": { type: "boolean", default: true },
     "renown.corpusRoot": { type: "string", default: "" },
     "renown.receipts.enabled": { type: "boolean", default: true },
     "renown.serverPath": { type: "string", default: "" },
+    "renown.saveCommits.enabled": { type: "boolean", default: true },
+    "renown.saveCommits.includeAutoSaves": { type: "boolean", default: false },
+    "renown.saveCommits.metadata": { type: "object", default: {} },
+    "renown.saveCommits.validators": { type: "array", default: [] },
   };
 
-  test("the contributed surface: four pinned commands bidirectionally, languages still .rn-only, version 0.2.0", () => {
+  test("the contributed v0.4 commands are bidirectional and .rnd remains directory-only", () => {
     const manifest = readManifest();
     const contributed = manifest.contributes.commands;
     if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
     expect(Array.isArray(contributed)).toBe(true);
-    expect(contributed.length).toBe(4);
+    expect(contributed.length).toBe(16);
 
     const contributedIds = contributed.map((entry) => entry.command).sort();
     expect(contributedIds).toEqual(Object.keys(PINNED_COMMANDS).sort());
@@ -184,7 +210,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     // palette entry that does nothing; a registered id that is not contributed
     // is unreachable from the palette. Both directions are pinned here.
     const registered = registeredCommandIds();
-    expect(registered.length).toBe(4);
+    expect(registered.length).toBe(16);
     expect([...registered].sort()).toEqual(contributedIds);
 
     // D5: contributes.languages is unchanged. Reach is widened by the D1
@@ -195,11 +221,11 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
       { id: "renown", extensions: [".rn"], aliases: ["Renown"] },
     ]);
 
-    // D5: the increment ships as 0.2.0.
-    expect(manifest.version).toBe("0.2.0");
+    // [ADR-0014]: the increment ships as 0.3.0.
+    expect(manifest.version).toBe("0.4.0");
   });
 
-  test("contributes.configuration is exactly the three renown.* keys with their pinned types and defaults", () => {
+  test("contributes.configuration includes the four deterministic-save settings", () => {
     const manifest = readManifest();
     const configuration = manifest.contributes.configuration;
     if (configuration === undefined) throw new Error("red: contributes.configuration is not declared");

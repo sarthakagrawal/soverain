@@ -2,7 +2,7 @@
   "name": "renown-vscode",
   "displayName": "Renown",
   "description": "Write-time definition service for renown corpora: registry completion with receipts, definition hover, diagnostics, dimension inlay hints, entity-card preview, and the informed-use audit status bar.",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "type": "commonjs",
   "publisher": "soverain",
@@ -16,7 +16,8 @@
   "activationEvents": [
     "onLanguage:markdown",
     "onLanguage:plaintext",
-    "onLanguage:renown"
+    "onLanguage:renown",
+    "onFileSystem:reknown-rnd"
   ],
   "contributes": {
     "languages": [
@@ -46,6 +47,54 @@
       {
         "command": "renown.restartServer",
         "title": "Renown: Restart Language Server"
+      },
+      {
+        "command": "renown.showVersionLens",
+        "title": "Renown: Show Version Lens"
+      },
+      {
+        "command": "renown.showResolutionPanel",
+        "title": "Renown: Show Definition Viewer"
+      },
+      {
+        "command": "renown.showDefinitionViewer",
+        "title": "Renown: Show Definition Viewer"
+      },
+      {
+        "command": "renown.selectDefinitionLens",
+        "title": "Renown: Select Definition Lens"
+      },
+      {
+        "command": "renown.migratePins",
+        "title": "Renown: Migrate Legacy Definition Pins"
+      },
+      {
+        "command": "renown.retrySaveCommits",
+        "title": "Renown: Retry Save Commits"
+      },
+      {
+        "command": "renown.splitDefinition",
+        "title": "Renown: Split Definition"
+      },
+      {
+        "command": "renown.mergeDefinition",
+        "title": "Renown: Merge Definition"
+      },
+      {
+        "command": "renown.createReknownNote",
+        "title": "Renown: Create Reknown Note"
+      },
+      {
+        "command": "renown.openReknownNote",
+        "title": "Renown: Open Reknown Note"
+      },
+      {
+        "command": "renown.adoptReknownNote",
+        "title": "Renown: Adopt Reknown Note"
+      },
+      {
+        "command": "renown.previewReknownNote",
+        "title": "Renown: Preview Reknown Note"
       }
     ],
     "configuration": {
@@ -54,25 +103,163 @@
         "renown.corpusRoot": {
           "type": "string",
           "default": "",
-          "description": "Corpus root. Empty uses the first workspace folder; a relative path resolves against it."
+          "description": "Corpus root. Empty uses the first workspace folder; a relative path resolves against it.",
+          "markdownDescription": "Points Renown at your project folder.\n\nLeave this empty to use the folder that VS Code has open. A relative path resolves against that folder. An absolute path is used exactly as you type it.\n\nIf the path does not exist, Renown uses the open folder and shows one warning.",
+          "order": 1
         },
         "renown.receipts.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Record a receipt when a renown completion is accepted."
+          "description": "Record a receipt when a renown completion is accepted.",
+          "markdownDescription": "Records which tags you accept from the completion list.\n\nThe audit status item uses that record to report the percent of your tags that are checked and current.\n\nTurn this off to stop the record. Completion, hover, and the entity card continue to work.",
+          "order": 2
         },
         "renown.serverPath": {
           "type": "string",
           "default": "",
-          "description": "Override the language-server module path (development)."
+          "description": "Override the language-server module path (development).",
+          "markdownDescription": "**For development only.** Sets a different path to the background helper that Renown runs.\n\nMost people never change this. Leave it empty.",
+          "order": 3
+        },
+        "renown.authoring.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the grammar-v2 authoring layer: whole-line wrapping, coining rags, and the resolution panel.",
+          "markdownDescription": "Turns the write-time authoring layer on or off.\n\nOn (default): finishing a line wraps it as canonical renown, a coined phrase is written to the registry immediately, and the resolution panel and version lens commands work.\n\nOff: the extension still reads and checks your corpus, and the three original typing shortcuts (`[`, `word^`, `,^`) keep working. Nothing is written to your corpus.",
+          "order": 4
+        },
+        "renown.saveCommits.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Create one deterministic Git commit for each manually saved Renown source file.",
+          "order": 5
+        },
+        "renown.saveCommits.includeAutoSaves": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include Auto Save events in deterministic Renown save commits.",
+          "order": 6
+        },
+        "renown.saveCommits.metadata": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sorted custom string metadata for save commits. Supports {path}, {title}, {batch}, and {registry} templates.",
+          "order": 7
+        },
+        "renown.saveCommits.validators": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Trusted-workspace validators as argv arrays. No shell is used; {path} names the captured snapshot.",
+          "order": 8
         }
       }
-    }
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "renown.reknownNotes",
+          "name": "Reknown Notes"
+        }
+      ]
+    },
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "renown.openReknownNote",
+          "when": "explorerResourceIsFolder && resourceFilename =~ /\\.rnd$/",
+          "group": "navigation@20"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "renown.createReknownNote",
+          "when": "view == renown.reknownNotes",
+          "group": "navigation"
+        }
+      ]
+    },
+    "walkthroughs": [
+      {
+        "id": "renown.getStarted",
+        "title": "Get Started with Renown",
+        "description": "Set up your project folder, write your first tag, and read the audit status item.",
+        "steps": [
+          {
+            "id": "renown.step.setup",
+            "title": "Create the tag list for your folder",
+            "description": "Renown needs a file named `renown-registry.json` at the top of your project folder. It must hold a `dimensions` block and a `tags` block. An empty file does not work.\n\nCopy the starting content from chapter 3 of the user guide into that file, then reload the window.\n[Reload Window](command:workbench.action.reloadWindow)",
+            "media": {
+              "image": "docs/diagrams/setup-sequence.svg",
+              "altText": "Four steps: open the folder, run the command, get renown-registry.json, reload the window."
+            },
+            "completionEvents": [
+              "onCommand:workbench.action.reloadWindow"
+            ]
+          },
+          {
+            "id": "renown.step.write",
+            "title": "Write a tag in your text",
+            "description": "Open a text file in your project folder. Type a caret and the first letters of a tag name.\n\nRenown shows a list of the tags it knows. Select one. Renown marks a tag it cannot find.",
+            "media": {
+              "image": "docs/diagrams/window-regions.svg",
+              "altText": "The editor with a tag and the completion list, the entity card beside it, and the audit status item in the bottom bar."
+            }
+          },
+          {
+            "id": "renown.step.card",
+            "title": "Open the entity card",
+            "description": "Put the cursor on a tag. Open the card to read the full meaning, the version, and any warning.\n[Show Entity Card](command:renown.showCard)",
+            "media": {
+              "image": "docs/diagrams/window-regions.svg",
+              "altText": "The entity card panel beside the editor, showing the tag name, its version, and its meaning."
+            },
+            "completionEvents": [
+              "onCommand:renown.showCard"
+            ]
+          },
+          {
+            "id": "renown.step.audit",
+            "title": "Read the audit status item",
+            "description": "Look at the bottom bar. Renown shows one of three messages there.\n\n`Renown: N% informed` is the normal message. `Renown: no receipts` means Renown has recorded nothing yet. `Renown: audit unavailable` means Renown could not do the count.\n[Show Audit Report](command:renown.showAudit)\n[Refresh Audit Status](command:renown.refreshAudit)",
+            "media": {
+              "image": "docs/diagrams/audit-status-states.svg",
+              "altText": "The three audit status messages and what makes Renown show each one."
+            },
+            "completionEvents": [
+              "onCommand:renown.showAudit"
+            ]
+          },
+          {
+            "id": "renown.step.settings",
+            "title": "Point Renown at a different folder",
+            "description": "Renown uses the folder that VS Code has open. Change `renown.corpusRoot` to use a different folder.\n[Open Renown Settings](command:workbench.action.openSettings?%5B%22renown%22%5D)",
+            "media": {
+              "image": "docs/diagrams/project-folder-layout.svg",
+              "altText": "A project folder with renown-registry.json at the top and a .renown folder beside the text files."
+            },
+            "completionEvents": [
+              "onSettingChanged:renown.corpusRoot"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build:client": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs",
     "build:server": "bun build src/server-main.ts --outfile dist/server.js --target node --format cjs --conditions bun",
     "build": "bun run build:client && bun run build:server",
+    "dev": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs --sourcemap=inline --watch --no-clear-screen",
     "package": "bun run build && bunx vsce package --no-dependencies --allow-missing-repository --skip-license -o renown-vscode.vsix",
     "test": "bun test"
   },

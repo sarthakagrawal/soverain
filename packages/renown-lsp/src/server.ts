@@ -8,9 +8,9 @@
  * pure-IO (reads files, no connection) so it is testable without stdio.
  */
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve as resolvePath, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -51,6 +51,7 @@ import {
   inlayHints,
   type FeatureDocument,
   type RecordReceiptArgs,
+  type DefinitionLens,
 } from "./features.js";
 import { appendReceipt, type ReceiptRecord } from "./receipts.js";
 
@@ -287,10 +288,10 @@ function corpusRelativePath(corpusRoot: string, uri: string): string | null {
   return rel.split(sep).join("/");
 }
 
-function resolveCardAt(state: ServerState, documents: TextDocuments<TextDocument>, uri: string, position: Position): CardSummaryResult | null {
+function resolveCardAt(state: ServerState, documents: TextDocuments<TextDocument>, uri: string, position: Position, documentPath?: string): CardSummaryResult | null {
   const document = documents.get(uri);
   if (document === undefined) return null;
-  const relativePath = corpusRelativePath(state.corpusRoot, uri);
+  const relativePath = documentPath ?? corpusRelativePath(state.corpusRoot, uri);
   if (relativePath === null) return null;
 
   const text = document.getText();
@@ -337,6 +338,68 @@ function resolveCorpusRoot(params: InitializeParams): string {
   return process.cwd();
 }
 
+export interface ProjectionSpanMap {
+  readonly projectionStartByte: number;
+  readonly projectionEndByte: number;
+  readonly memberId: string;
+  readonly memberPath: string;
+  readonly memberStartByte: number;
+  readonly memberEndByte: number;
+}
+
+export interface VirtualProjectionInitialization {
+  readonly uri: string;
+  readonly corpusRoot: string;
+  readonly logicalPath: string;
+  readonly spans: readonly ProjectionSpanMap[];
+}
+
+export interface RenownInitializationOptionsV2 {
+  readonly protocolVersion: 2;
+  readonly workspaceRoots?: readonly string[];
+  readonly configuredRoot?: string | null;
+  readonly projections?: readonly VirtualProjectionInitialization[];
+}
+
+interface DocumentContext {
+  readonly corpusRoot: string;
+  readonly path: string;
+  readonly projection: VirtualProjectionInitialization | null;
+}
+
+function filePathOfUri(uri: string): string | null {
+  try {
+    return fileURLToPath(uri);
+  } catch {
+    return null;
+  }
+}
+
+function canonicalPath(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolvePath(path);
+  }
+}
+
+/** Public for protocol tests: nearest-registry lookup with optional override. */
+export function resolveDocumentCorpus(documentPath: string, configuredRoot: string | null = null): string | null {
+  if (configuredRoot !== null) return existsSync(join(configuredRoot, "renown-registry.json")) ? canonicalPath(configuredRoot) : null;
+  let cursor: string;
+  try {
+    cursor = statSync(documentPath).isDirectory() ? canonicalPath(documentPath) : canonicalPath(dirname(documentPath));
+  } catch {
+    cursor = canonicalPath(dirname(documentPath));
+  }
+  const root = parse(cursor).root;
+  for (;;) {
+    if (existsSync(join(cursor, "renown-registry.json"))) return cursor;
+    if (cursor === root) return null;
+    cursor = dirname(cursor);
+  }
+}
+
 function auditFailure(message: string): unknown {
   return { ok: false, schema: "renown-entities-audit/1", errors: [{ code: "RL002", message }] };
 }
@@ -366,38 +429,76 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
     const connection: Connection = createConnection(reader, writer);
     const documents = new TextDocuments(TextDocument);
 
-    let state: ServerState | null = null;
     let corpusRoot = process.cwd();
+    let configuredRoot: string | null = null;
+    let initializationV2 = false;
+    const states = new Map<string, ServerState | null>();
+    const projections = new Map<string, VirtualProjectionInitialization>();
+    const lenses = new Map<string, DefinitionLens>();
     let dynamicWatchRegistration = false;
     let clientInfo: { readonly name?: string; readonly version?: string } | null = null;
 
-    const reloadState = (): void => {
+    const reloadRoot = (root: string): void => {
       try {
-        state = createServerState(corpusRoot, env);
+        states.set(root, createServerState(root, env));
       } catch {
-        state = null;
+        states.set(root, null);
       }
     };
 
-    const featureDocumentFor = (uri: string): FeatureDocument | null => {
+    const stateForRoot = (root: string): ServerState | null => {
+      if (!states.has(root)) reloadRoot(root);
+      return states.get(root) ?? null;
+    };
+
+    const documentContextFor = (uri: string): DocumentContext | null => {
+      const projection = projections.get(uri);
+      if (projection !== undefined) {
+        return { corpusRoot: projection.corpusRoot, path: projection.logicalPath, projection };
+      }
+      const filePath = filePathOfUri(uri);
+      if (filePath === null) return null;
+      const root = initializationV2 ? resolveDocumentCorpus(filePath, configuredRoot) : corpusRoot;
+      if (root === null) return null;
+      const path = corpusRelativePath(root, uri);
+      return path === null ? null : { corpusRoot: root, path, projection: null };
+    };
+
+    const featureDocumentFor = (uri: string): { readonly doc: FeatureDocument; readonly state: ServerState; readonly context: DocumentContext } | null => {
       const document = documents.get(uri);
       if (document === undefined) return null;
-      const path = corpusRelativePath(corpusRoot, uri) ?? uri;
-      return { uri, path, text: document.getText() };
+      const context = documentContextFor(uri);
+      if (context === null) return null;
+      const state = stateForRoot(context.corpusRoot);
+      if (state === null) return null;
+      return { doc: { uri, path: context.path, text: document.getText() }, state, context };
     };
 
     const publishDiagnosticsFor = (uri: string): void => {
-      if (state === null) return;
-      const doc = featureDocumentFor(uri);
-      if (doc === null) return;
-      void connection.sendDiagnostics({ uri, diagnostics: documentDiagnostics(state, doc) as never });
+      const resolved = featureDocumentFor(uri);
+      if (resolved === null) return;
+      void connection.sendDiagnostics({ uri, diagnostics: documentDiagnostics(resolved.state, resolved.doc) as never });
     };
 
     connection.onInitialize((params: InitializeParams): InitializeResult => {
       corpusRoot = resolveCorpusRoot(params);
+      const rawOptions = params.initializationOptions as Partial<RenownInitializationOptionsV2> | undefined;
+      initializationV2 = rawOptions?.protocolVersion === 2;
+      if (initializationV2) {
+        const configuredUri = rawOptions?.configuredRoot;
+        configuredRoot = typeof configuredUri === "string" ? filePathOfUri(configuredUri) : null;
+        for (const projection of rawOptions?.projections ?? []) {
+          if (
+            typeof projection.uri === "string" &&
+            typeof projection.corpusRoot === "string" &&
+            typeof projection.logicalPath === "string" &&
+            Array.isArray(projection.spans)
+          ) projections.set(projection.uri, projection);
+        }
+      }
       dynamicWatchRegistration = params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
       clientInfo = params.clientInfo ?? null;
-      reloadState();
+      reloadRoot(configuredRoot ?? corpusRoot);
       return {
         capabilities: {
           textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -418,13 +519,19 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
       });
     });
 
-    connection.onDidChangeWatchedFiles(() => reloadState());
-    documents.onDidSave(() => reloadState());
+    connection.onDidChangeWatchedFiles(() => {
+      for (const root of states.keys()) reloadRoot(root);
+    });
+    documents.onDidSave((event) => {
+      const context = documentContextFor(event.document.uri);
+      if (context !== null) reloadRoot(context.corpusRoot);
+    });
     documents.onDidChangeContent((change) => publishDiagnosticsFor(change.document.uri));
 
-    connection.onRequest("renown/audit", async (): Promise<unknown> => {
+    connection.onRequest("renown/audit", async (params: { readonly uri?: string } | undefined): Promise<unknown> => {
+      const requestedRoot = params?.uri === undefined ? corpusRoot : (documentContextFor(params.uri)?.corpusRoot ?? corpusRoot);
       try {
-        const result = await runRouter(["entities", "audit", "--root", corpusRoot, "--json"], env);
+        const result = await runRouter(["entities", "audit", "--root", requestedRoot, "--json"], env);
         try {
           return JSON.parse(result.stdout);
         } catch {
@@ -435,60 +542,85 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
       }
     });
 
+    connection.onNotification("renown/reload", (params: { readonly corpusRoot?: string }) => {
+      const root = typeof params?.corpusRoot === "string" ? params.corpusRoot : corpusRoot;
+      reloadRoot(root);
+      for (const document of documents.all()) {
+        if (documentContextFor(document.uri)?.corpusRoot === root) publishDiagnosticsFor(document.uri);
+      }
+    });
+
+    connection.onNotification("renown/setLens", (params: { readonly uri?: string; readonly lens?: DefinitionLens }) => {
+      if (typeof params?.uri !== "string" || params.lens === undefined) return;
+      lenses.set(params.uri, params.lens);
+    });
+
+    connection.onNotification("renown/registerProjection", (projection: VirtualProjectionInitialization) => {
+      if (typeof projection?.uri !== "string" || typeof projection.corpusRoot !== "string") return;
+      projections.set(projection.uri, projection);
+      reloadRoot(projection.corpusRoot);
+    });
+
     connection.onRequest("renown/card", (params: { readonly uri: string; readonly position: Position }): CardSummaryResult | null => {
-      if (state === null) return null;
-      return resolveCardAt(state, documents, params.uri, params.position);
+      const resolved = featureDocumentFor(params.uri);
+      if (resolved === null) return null;
+      return resolveCardAt(resolved.state, documents, params.uri, params.position, resolved.context.path);
     });
 
     connection.onCompletion((params) => {
-      if (state === null) return [];
-      const doc = featureDocumentFor(params.textDocument.uri);
-      if (doc === null) return [];
-      return completionsAt(state, doc, params.position) as never;
+      const resolved = featureDocumentFor(params.textDocument.uri);
+      if (resolved === null) return [];
+      return completionsAt(resolved.state, resolved.doc, params.position) as never;
     });
 
     connection.onHover((params) => {
-      if (state === null) return null;
-      const doc = featureDocumentFor(params.textDocument.uri);
-      if (doc === null) return null;
-      return hoverAt(state, doc, params.position) as never;
+      const resolved = featureDocumentFor(params.textDocument.uri);
+      if (resolved === null) return null;
+      return hoverAt(resolved.state, resolved.doc, params.position, lenses.get(params.textDocument.uri)) as never;
     });
 
     connection.onDefinition((params) => {
-      if (state === null) return null;
-      const doc = featureDocumentFor(params.textDocument.uri);
-      if (doc === null) return null;
-      return definitionAt(state, doc, params.position) as never;
+      const resolved = featureDocumentFor(params.textDocument.uri);
+      if (resolved === null) return null;
+      return definitionAt(resolved.state, resolved.doc, params.position, lenses.get(params.textDocument.uri)) as never;
     });
 
     connection.languages.inlayHint.on((params) => {
-      if (state === null) return [];
-      const doc = featureDocumentFor(params.textDocument.uri);
-      if (doc === null) return [];
-      return inlayHints(state, doc) as never;
+      const resolved = featureDocumentFor(params.textDocument.uri);
+      if (resolved === null) return [];
+      return inlayHints(resolved.state, resolved.doc) as never;
     });
 
     connection.onCodeAction((params) => {
-      if (state === null) return [];
-      const doc = featureDocumentFor(params.textDocument.uri);
-      if (doc === null) return [];
-      return codeActionsAt(state, doc, params.context.diagnostics as never) as never;
+      const resolved = featureDocumentFor(params.textDocument.uri);
+      if (resolved === null) return [];
+      return codeActionsAt(resolved.state, resolved.doc, params.context.diagnostics as never) as never;
     });
 
     connection.onExecuteCommand(async (params) => {
-      if (params.command !== "renown.recordReceipt" || state === null) return null;
+      if (params.command !== "renown.recordReceipt") return null;
       const args = params.arguments?.[0] as RecordReceiptArgs | undefined;
       if (args === undefined) return null;
 
-      const document = corpusRelativePath(corpusRoot, args.uri);
+      const receiptContext = documentContextFor(args.uri);
+      const receiptRoot = receiptContext?.corpusRoot ?? corpusRoot;
+
+      let document = receiptContext?.path ?? null;
       const span =
-        document === null
+        receiptContext === null
           ? null
-          : (() => {
-              const text = documents.get(args.uri)?.getText() ?? "";
-              const startByte = positionToByteOffset(text, args.range.start);
-              return { startByte, endByte: startByte + Buffer.byteLength(args.handle, "utf8") };
-            })();
+          :
+        (() => {
+          const text = documents.get(args.uri)?.getText() ?? "";
+          const startByte = positionToByteOffset(text, args.range.start);
+          const projection = receiptContext.projection;
+          if (projection === null) return { startByte, endByte: startByte + Buffer.byteLength(args.handle, "utf8") };
+          const mapped = projection.spans.find((entry) => startByte >= entry.projectionStartByte && startByte < entry.projectionEndByte);
+          if (mapped === undefined) return null;
+          document = mapped.memberPath;
+          const memberStart = mapped.memberStartByte + (startByte - mapped.projectionStartByte);
+          return { startByte: memberStart, endByte: memberStart + Buffer.byteLength(args.handle, "utf8") };
+        })();
 
       const record: ReceiptRecord = {
         schema: "renown-receipt/1",
@@ -501,7 +633,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
         document,
         span,
       };
-      appendReceipt(corpusRoot, record);
+      appendReceipt(receiptRoot, record);
       await connection.sendNotification("renown/receipt", { handle: args.handle, defVersion: args.defVersion, channel: "lsp" });
       return null;
     });

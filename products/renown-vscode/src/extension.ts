@@ -8,6 +8,17 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
+import { installSugar } from "./sugar.js";
+import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
+import { CorpusContextResolver } from "./corpus-context.js";
+import { installAuthoring } from "./authoring.js";
+import { DefinitionViewerController } from "./definition-viewer.js";
+import { installReknownPackages } from "./rnd-provider.js";
+import { installSaveCommits } from "./save-commits.js";
+import { installDefinitionCardSaves } from "./definition-card-save.js";
+import { installDefinitionOperations } from "./definition-operations.js";
+import { installPinMigration } from "./pin-migration.js";
+
 interface Position {
   line: number;
   character: number;
@@ -33,10 +44,11 @@ interface AuditEnvelope {
 }
 
 /** D1. Frozen by ADR-0013. Order and scheme are part of the pin. */
-export const RENOWN_DOCUMENT_SELECTOR: readonly { scheme: "file"; language: string }[] = [
+export const RENOWN_DOCUMENT_SELECTOR: readonly { scheme: "file" | "reknown-rnd"; language: string }[] = [
   { scheme: "file", language: "markdown" },
   { scheme: "file", language: "plaintext" },
   { scheme: "file", language: "renown" },
+  { scheme: "reknown-rnd", language: "renown" },
 ];
 
 /** D2. Shape returned by reading `renown.*` at activation. */
@@ -45,8 +57,14 @@ export interface RenownSettings {
   readonly corpusRoot: string;
   /** false → completion items are delivered with `command` stripped. */
   readonly receiptsEnabled: boolean;
+  /** false → grammar-v2 whole-line wrapping and coining are off; tiers 1-3 keep working. */
+  readonly authoringEnabled: boolean;
   /** "" → RENOWN_LSP_SERVER_PATH → context.asAbsolutePath("dist/server.js"). */
   readonly serverPath: string;
+  readonly saveCommitsEnabled: boolean;
+  readonly saveCommitsIncludeAutoSaves: boolean;
+  readonly saveCommitsMetadata: Readonly<Record<string, string>>;
+  readonly saveCommitsValidators: readonly (readonly string[])[];
 }
 
 /** D2. Pure and exported for test: no vscode calls, no filesystem calls. */
@@ -102,6 +120,10 @@ export function resolveCorpusRoot(
 let client: LanguageClient | undefined;
 let statusBarItem: vscode.StatusBarItem | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
+let corpusRoot: string | null = null;
+let documentCorpusResolver: CorpusContextResolver | undefined;
+let definitionViewer: DefinitionViewerController | undefined;
+const documentLenses = new Map<string, VersionChoice>();
 
 function isBunSpawnable(): boolean {
   try {
@@ -171,7 +193,8 @@ async function refreshAudit(): Promise<void> {
     return;
   }
   try {
-    const audit = (await client.sendRequest("renown/audit", {})) as AuditEnvelope;
+    const activeUri = vscode.window.activeTextEditor?.document.uri.toString();
+    const audit = (await client.sendRequest("renown/audit", activeUri === undefined ? {} : { uri: activeUri })) as AuditEnvelope;
     if (typeof audit.informedUseRate === "number") {
       statusBarItem.text = `Renown: ${Math.round(audit.informedUseRate * 100)}% informed`;
     } else if (audit.informedUseRate === null) {
@@ -197,7 +220,8 @@ async function showAudit(): Promise<void> {
     void vscode.window.showErrorMessage("Renown: the language server is not running");
     return;
   }
-  const audit = (await client.sendRequest("renown/audit", {})) as AuditEnvelope;
+  const activeUri = vscode.window.activeTextEditor?.document.uri.toString();
+  const audit = (await client.sendRequest("renown/audit", activeUri === undefined ? {} : { uri: activeUri })) as AuditEnvelope;
   outputChannel.appendLine(`schema: ${audit.schema ?? "unknown"}`);
   if (audit.ok === false) {
     outputChannel.appendLine("ok: false");
@@ -229,13 +253,119 @@ async function restartServer(): Promise<void> {
   await client.start();
 }
 
+function renderVersionLensHtml(label: string, lines: readonly string[]): string {
+  return [
+    "<!DOCTYPE html>",
+    "<html>",
+    "<body>",
+    `<h2>Renown: version lens — ${escapeHtml(label)}</h2>`,
+    "<pre>",
+    ...lines.map((line) => escapeHtml(line)),
+    "</pre>",
+    "</body>",
+    "</html>",
+  ].join("\n");
+}
+
+/**
+ * "An author wants to re-read a document as written, as it reads today, or
+ * under any single version between." Reads receipts + card versions
+ * (`version-lens.ts`) -- no buffer mutation, a read-only replay.
+ */
+function lspLens(choice: VersionChoice): unknown {
+  if (choice.kind === "as-written") return { mode: "as-composed" };
+  if (choice.kind === "current") return { mode: "latest" };
+  if (choice.kind === "custom") return { mode: "custom", versions: choice.versions };
+  return { mode: "custom", versions: {} };
+}
+
+async function selectDefinitionLens(showSummary: boolean): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  if (editor === undefined) {
+    void vscode.window.showInformationMessage("Renown: no active editor");
+    return;
+  }
+  const selectedCorpus = documentCorpusResolver?.resolve(editor.document.uri.fsPath) ?? corpusRoot;
+  if (selectedCorpus === null) {
+    void vscode.window.showErrorMessage("Renown: no corpus root is resolved");
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(["As Composed", "Latest", "Custom…"], {
+    placeHolder: "Renown: select the definition lens for this document",
+  });
+  if (picked === undefined) return;
+
+  let choice: VersionChoice;
+  if (picked === "As Composed") {
+    choice = { kind: "as-written" };
+  } else if (picked === "Latest") {
+    choice = { kind: "current" };
+  } else {
+    const lens = buildVersionLens(selectedCorpus, editor.document.uri.fsPath, editor.document.getText(), process.env);
+    if (!lens.ok) {
+      void vscode.window.showErrorMessage(lens.message);
+      return;
+    }
+    const handles = [...new Set(lens.occurrences.map((occurrence) => occurrence.handle))].sort();
+    const handle = await vscode.window.showQuickPick(handles, { placeHolder: "Choose a rag to override" });
+    if (handle === undefined) return;
+    const occurrence = lens.occurrences.find((candidate) => candidate.handle === handle);
+    if (occurrence === undefined) return;
+    const versionLabel = await vscode.window.showQuickPick(occurrence.versions.map((version) => `def-v${String(version.n)}`), { placeHolder: `Version for ^${handle}` });
+    if (versionLabel === undefined) return;
+    const n = Number(versionLabel.slice("def-v".length));
+    const prior = documentLenses.get(editor.document.uri.toString());
+    const versions = prior?.kind === "custom" ? { ...prior.versions } : {};
+    versions[handle] = n;
+    choice = { kind: "custom", versions };
+  }
+
+  const uri = editor.document.uri.toString();
+  documentLenses.set(uri, choice);
+  void client?.sendNotification("renown/setLens", { uri, lens: lspLens(choice) });
+  definitionViewer?.render();
+
+  if (!showSummary) return;
+
+  const lens = buildVersionLens(selectedCorpus, editor.document.uri.fsPath, editor.document.getText(), process.env);
+  if (!lens.ok) {
+    void vscode.window.showErrorMessage(lens.message);
+    return;
+  }
+  const lines = lens.occurrences.map((occurrence) => {
+    const selected = selectVersionText(occurrence, choice);
+    const text = selected === null ? "(no version on record)" : `def-v${String(selected.n)}: ${selected.text}`;
+    return `^${occurrence.handle} [${String(occurrence.startByte)}-${String(occurrence.endByte)}] — ${text}`;
+  });
+  const panel = vscode.window.createWebviewPanel("renownVersionLens", `Renown: Version Lens (${picked})`, vscode.ViewColumn.Beside);
+  panel.webview.html = renderVersionLensHtml(picked, lines);
+}
+
+async function showVersionLens(): Promise<void> {
+  await selectDefinitionLens(true);
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: LanguageClient } | undefined> {
   const config = vscode.workspace.getConfiguration("renown");
   const rawReceiptsEnabled = config.get<unknown>("receipts.enabled", true);
+  const rawAuthoringEnabled = config.get<unknown>("authoring.enabled", true);
+  const rawSaveCommitsEnabled = config.get<unknown>("saveCommits.enabled", true);
+  const rawSaveCommitsIncludeAuto = config.get<unknown>("saveCommits.includeAutoSaves", false);
+  const rawSaveMetadata = config.get<unknown>("saveCommits.metadata", {});
+  const rawSaveValidators = config.get<unknown>("saveCommits.validators", []);
   const settings: RenownSettings = {
     corpusRoot: config.get<string>("corpusRoot", ""),
     receiptsEnabled: typeof rawReceiptsEnabled === "boolean" ? rawReceiptsEnabled : true,
+    authoringEnabled: typeof rawAuthoringEnabled === "boolean" ? rawAuthoringEnabled : true,
     serverPath: config.get<string>("serverPath", ""),
+    saveCommitsEnabled: typeof rawSaveCommitsEnabled === "boolean" ? rawSaveCommitsEnabled : true,
+    saveCommitsIncludeAutoSaves: typeof rawSaveCommitsIncludeAuto === "boolean" ? rawSaveCommitsIncludeAuto : false,
+    saveCommitsMetadata: typeof rawSaveMetadata === "object" && rawSaveMetadata !== null && !Array.isArray(rawSaveMetadata)
+      ? Object.fromEntries(Object.entries(rawSaveMetadata).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
+      : {},
+    saveCommitsValidators: Array.isArray(rawSaveValidators)
+      ? rawSaveValidators.filter((validator): validator is string[] => Array.isArray(validator) && validator.every((argument) => typeof argument === "string"))
+      : [],
   };
 
   const workspaceFolderFsPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -246,6 +376,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   );
   if (corpusWarning !== null) void vscode.window.showWarningMessage(corpusWarning);
   if (root === null) return undefined;
+  corpusRoot = root;
 
   // D4. An empty registry is otherwise indistinguishable from a working one:
   // completion is empty, hover null, every occurrence RN006, with no indication why.
@@ -290,6 +421,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   const clientOptions = {
     documentSelector: [...RENOWN_DOCUMENT_SELECTOR],
     workspaceFolder: { uri: vscode.Uri.file(root), name: "renown", index: 0 },
+    initializationOptions: {
+      protocolVersion: 2,
+      workspaceRoots: (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.toString()),
+      configuredRoot: settings.corpusRoot === "" ? null : vscode.Uri.file(root).toString(),
+      projections: [],
+    },
     middleware: { provideCompletionItem },
   };
 
@@ -302,10 +439,61 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   outputChannel = vscode.window.createOutputChannel("Renown");
   context.subscriptions.push(outputChannel);
 
+  const corpusResolver = new CorpusContextResolver(settings.corpusRoot === "" ? null : root);
+  documentCorpusResolver = corpusResolver;
+  const reloadCorpus = (changedRoot: string): void => {
+    void client?.sendNotification("renown/reload", { corpusRoot: changedRoot });
+  };
+  definitionViewer = new DefinitionViewerController({
+    corpusFor: (document) => corpusResolver.resolve(document.uri.fsPath),
+    lensFor: (uri) => documentLenses.get(uri) ?? { kind: "as-written" },
+    reload: reloadCorpus,
+  });
+  definitionViewer.install(context);
+  const saveCommitManager = installSaveCommits(context, {
+    enabled: settings.saveCommitsEnabled,
+    includeAutoSaves: settings.saveCommitsIncludeAutoSaves,
+    metadata: settings.saveCommitsMetadata,
+    validators: settings.saveCommitsValidators,
+  }, (document) => corpusResolver.resolve(document.uri.fsPath));
+  installDefinitionCardSaves(context, (document) => corpusResolver.resolve(document.uri.fsPath), reloadCorpus);
+  installDefinitionOperations(context, () => {
+    const document = vscode.window.activeTextEditor?.document;
+    return document === undefined ? corpusRoot : corpusResolver.resolve(document.uri.fsPath);
+  }, reloadCorpus);
+  installPinMigration(context, (document) => corpusResolver.resolve(document.uri.fsPath), reloadCorpus);
+  installReknownPackages(context, {
+    registerProjection: (projection) => {
+      void client?.sendNotification("renown/registerProjection", projection);
+    },
+    onSaved: (packageRoot, result) => saveCommitManager.capturePackage(packageRoot, result),
+  });
+
   context.subscriptions.push(vscode.commands.registerCommand("renown.showCard", showCard));
   context.subscriptions.push(vscode.commands.registerCommand("renown.refreshAudit", refreshAudit));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showAudit", showAudit));
   context.subscriptions.push(vscode.commands.registerCommand("renown.restartServer", restartServer));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.showVersionLens", showVersionLens));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.selectDefinitionLens", () => selectDefinitionLens(false)));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
+
+  // Write-time typing sugar for .rn documents (ADR-0014 grammar v2). Leaves
+  // canonical renown in the buffer; registers no command or setting of its
+  // own -- the resolution panel and version lens commands below are
+  // registered here, not inside sugar.ts, so sugar.ts stays a pure decision
+  // module plus the keystroke/save wiring only.
+  installSugar(context, {
+    getCorpusRoot: () => corpusRoot,
+    isAuthoringEnabled: () => settings.authoringEnabled,
+  });
+
+  installAuthoring(context, {
+    enabled: () => settings.authoringEnabled,
+    corpusForDocument: (document) => corpusResolver.resolve(document.uri.fsPath),
+    reload: reloadCorpus,
+  });
+
 
   client.onNotification("renown/receipt", () => {
     void refreshAudit();
@@ -319,4 +507,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 export async function deactivate(): Promise<void> {
   if (client === undefined) return;
   await client.stop();
+  documentCorpusResolver = undefined;
 }

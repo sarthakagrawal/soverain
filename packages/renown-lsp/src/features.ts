@@ -8,7 +8,7 @@
  * document whose parse fails is fail-closed: completion returns `[]`, hover
  * and go-to-card return `null` (§1.2 preamble).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -17,6 +17,7 @@ import type { Position, Range } from "vscode-languageserver/node";
 
 import {
   markdownProfile,
+  metaTree,
   occurrenceLexeme,
   parseDocument,
   profileForPath,
@@ -108,6 +109,11 @@ interface ResolvedDefinition {
   readonly text: string;
 }
 
+export type DefinitionLens =
+  | { readonly mode: "as-composed" }
+  | { readonly mode: "latest" }
+  | { readonly mode: "custom"; readonly versions: Readonly<Record<string, number>> };
+
 /** §1.3.2 "lock-else-card": a fresh lock entry's named version wins, else the card's active version. */
 function freshLockActiveVersion(state: ServerState, handle: RagName, cardSha256: string): string | null {
   const lock = state.lock;
@@ -177,6 +183,7 @@ export function completionsAt(state: ServerState, doc: FeatureDocument, position
 
 interface Occurrence {
   readonly name: RagName;
+  readonly explicitPin: number | null;
 }
 
 function findOccurrenceAt(text: string, path: string, byteOffset: number): Occurrence | null {
@@ -190,9 +197,31 @@ function findOccurrenceAt(text: string, path: string, byteOffset: number): Occur
     if (span === null) continue;
     if (byteOffset < span.startByte || byteOffset >= span.endByte) continue;
     const { name } = occurrenceLexeme(parsed.graph, id as RagId);
-    return { name };
+    const pinNode = metaTree(parsed.graph, id as RagId).children.find(
+      (child) => child.name === "def-v" && child.modifier?.kind === "scalar",
+    );
+    const pin = pinNode?.modifier?.kind === "scalar" ? Number(pinNode.modifier.value) : Number.NaN;
+    return { name, explicitPin: Number.isInteger(pin) && pin > 0 ? pin : null };
   }
   return null;
+}
+
+function selectedDefinition(state: ServerState, occurrence: Occurrence, lens: DefinitionLens | undefined): ResolvedDefinition | null {
+  const outcome = state.cards.get(occurrence.name);
+  if (outcome === undefined || !outcome.ok) return null;
+  const card = outcome.card;
+  const mode = lens?.mode ?? "as-composed";
+  if (card.frozen && mode === "latest") return null;
+  const latest = card.versions.find((version) => version.active)?.n ?? null;
+  const selected =
+    lens?.mode === "custom"
+      ? (lens.versions[occurrence.name as string] ?? latest)
+      : mode === "as-composed"
+        ? (occurrence.explicitPin ?? latest)
+        : latest;
+  if (selected === null) return null;
+  const version = card.versions.find((candidate) => candidate.n === selected);
+  return version === undefined ? null : { version: version.atom, text: version.text };
 }
 
 // ─── §1.2.3 hover ──────────────────────────────────────────────────────────────
@@ -202,21 +231,29 @@ export interface Hover {
 }
 
 /** §1.2.3: active atom + definition text + `frozen` + sorted distinct drift kinds; null off-occurrence or non-handle. */
-export function hoverAt(state: ServerState, doc: FeatureDocument, position: Position): Hover | null {
+export function hoverAt(state: ServerState, doc: FeatureDocument, position: Position, lens?: DefinitionLens): Hover | null {
   const byteOffset = positionToByteOffset(doc.text, position);
   const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
   if (occurrence === null) return null;
 
   const outcome = state.cards.get(occurrence.name);
-  if (outcome === undefined || !outcome.ok) return null;
+  const declaredPath = state.environment.entities.get(occurrence.name)?.card ?? state.environment.propositions.get(occurrence.name)?.card ?? null;
+  if (outcome === undefined || !outcome.ok) {
+    if (declaredPath === null || !existsSync(join(state.corpusRoot, declaredPath))) return null;
+    const link = pathToFileURL(join(state.corpusRoot, declaredPath)).href;
+    return { contents: { kind: "markdown", value: `**undefined**\n\nNeeds definition.\n\n[Open placeholder card](${link})` } };
+  }
   const card = outcome.card;
-  const active = card.frozen ? null : (card.versions.find((v) => v.active) ?? null);
+  const selected = selectedDefinition(state, occurrence, lens);
+  const activeAtom = card.versions.find((version) => version.active)?.atom ?? null;
   const driftKinds = [...new Set(card.versions.flatMap((v) => v.drift.map((d) => d.kind)))].sort();
 
   const parts: string[] = [];
-  if (active !== null) parts.push(`**${active.atom}**`, active.text);
-  if (card.frozen) parts.push("frozen");
+  if (selected !== null) parts.push(`**${selected.version}**`, selected.text);
+  parts.push(`Pin basis: ${occurrence.explicitPin === null ? "legacy inference" : `explicit def-v${String(occurrence.explicitPin)}`}`);
+  parts.push(`Status: ${card.frozen ? "frozen" : selected === null ? "selected version unavailable" : selected.version === activeAtom ? "active" : "historical"}`);
   if (driftKinds.length > 0) parts.push(`Drift: ${driftKinds.join(", ")}`);
+  parts.push(`[Open definition card](${pathToFileURL(join(state.corpusRoot, card.path)).href})`);
 
   return { contents: { kind: "markdown", value: parts.join("\n\n") } };
 }
@@ -233,20 +270,27 @@ const ZERO_RANGE: Range = { start: { line: 0, character: 0 }, end: { line: 0, ch
 const SEQUENCE_BYTE_SPAN = /#b(\d+)-(\d+)$/;
 
 /** §1.2.7: the active version's `sequenceId` byte span, converted through the card bytes; frozen/no-active → the zero range. */
-export function definitionAt(state: ServerState, doc: FeatureDocument, position: Position): Location | null {
+export function definitionAt(state: ServerState, doc: FeatureDocument, position: Position, lens?: DefinitionLens): Location | null {
   const byteOffset = positionToByteOffset(doc.text, position);
   const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
   if (occurrence === null) return null;
 
   const outcome = state.cards.get(occurrence.name);
-  if (outcome === undefined || !outcome.ok) return null;
+  if (outcome === undefined || !outcome.ok) {
+    const placeholder = state.environment.entities.get(occurrence.name)?.card ?? state.environment.propositions.get(occurrence.name)?.card ?? null;
+    return placeholder === null || !existsSync(join(state.corpusRoot, placeholder))
+      ? null
+      : { uri: pathToFileURL(join(state.corpusRoot, placeholder)).href, range: ZERO_RANGE };
+  }
   const card = outcome.card;
   const cardUri = pathToFileURL(join(state.corpusRoot, card.path)).href;
 
-  const active = card.frozen ? null : (card.versions.find((v) => v.active) ?? null);
-  if (active === null) return { uri: cardUri, range: ZERO_RANGE };
+  const selected = selectedDefinition(state, occurrence, lens);
+  if (selected === null) return { uri: cardUri, range: ZERO_RANGE };
+  const version = card.versions.find((candidate) => candidate.atom === selected.version);
+  if (version === undefined) return { uri: cardUri, range: ZERO_RANGE };
 
-  const match = SEQUENCE_BYTE_SPAN.exec(active.sequenceId);
+  const match = SEQUENCE_BYTE_SPAN.exec(version.sequenceId);
   if (match === null) return { uri: cardUri, range: ZERO_RANGE };
   const [, startByteText, endByteText] = match;
 
@@ -297,6 +341,8 @@ function graphViolationDiagnostic(violation: GraphViolation): Diagnostic {
 
 interface NamedOccurrence {
   readonly name: RagName;
+  readonly ragId: RagId;
+  readonly explicitPin: number | null;
   readonly startByte: number;
   readonly endByte: number;
 }
@@ -306,10 +352,14 @@ function namedOccurrences(graph: RenownGraph): readonly NamedOccurrence[] {
   const occurrences: NamedOccurrence[] = [];
   for (const [id, record] of graph.sequences) {
     if (!graph.ragIds.has(id as RagId)) continue;
+    const target = record.sequence[0];
+    if (target !== null && graph.ragIds.has(target as RagId)) continue;
     const span = record.span;
     if (span === null) continue;
     const { name } = occurrenceLexeme(graph, id as RagId);
-    occurrences.push({ name, startByte: span.startByte, endByte: span.startByte + Buffer.byteLength(name, "utf8") });
+    const pinNode = metaTree(graph, id as RagId).children.find((child) => child.name === "def-v" && child.modifier?.kind === "scalar");
+    const pin = pinNode?.modifier?.kind === "scalar" ? Number(pinNode.modifier.value) : Number.NaN;
+    occurrences.push({ name, ragId: id as RagId, explicitPin: Number.isInteger(pin) && pin > 0 ? pin : null, startByte: span.startByte, endByte: span.startByte + Buffer.byteLength(name, "utf8") });
   }
   return occurrences;
 }
@@ -351,7 +401,21 @@ export function documentDiagnostics(state: ServerState, doc: FeatureDocument): r
   const declarationDiagnostics = checkDeclarations(parsed.graph, state.environment).map((diagnostic) =>
     toDiagnostic(doc.text, diagnostic),
   );
-  return [...declarationDiagnostics, ...nearAtomDiagnostics(state, doc, parsed.graph)];
+  const frozenDiagnostics = namedOccurrences(parsed.graph).flatMap((occurrence): Diagnostic[] => {
+    const card = state.cards.get(occurrence.name);
+    if (card === undefined || !card.ok || !card.card.frozen || occurrence.explicitPin !== null) return [];
+    return [{
+      range: {
+        start: byteOffsetToPosition(doc.text, occurrence.startByte),
+        end: byteOffsetToPosition(doc.text, occurrence.endByte),
+      },
+      severity: DIAGNOSTIC_SEVERITY_ERROR,
+      code: "frozen-handle",
+      source: "renown",
+      message: `^${occurrence.name} is frozen and cannot be used in new composition`,
+    }];
+  });
+  return [...declarationDiagnostics, ...frozenDiagnostics, ...nearAtomDiagnostics(state, doc, parsed.graph)];
 }
 
 // ─── §1.2.5 inlay hints ──────────────────────────────────────────────────────

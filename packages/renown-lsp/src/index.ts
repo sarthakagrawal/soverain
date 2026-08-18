@@ -17,6 +17,7 @@ import {
   renownDiagnosticToRange,
   routerEntry,
   runRouter,
+  resolveDocumentCorpus,
   startLspServer,
   type CardSummaryResult,
   type NearAtomPair,
@@ -24,6 +25,9 @@ import {
   type RlCode,
   type RouterResult,
   type ServerState,
+  type ProjectionSpanMap,
+  type RenownInitializationOptionsV2,
+  type VirtualProjectionInitialization,
 } from "./server.js";
 import {
   codeActionsAt,
@@ -44,6 +48,7 @@ import {
   type RecordReceiptArgs,
   type TextEdit,
   type WorkspaceEdit,
+  type DefinitionLens,
 } from "./features.js";
 import {
   appendReceipt,
@@ -72,12 +77,14 @@ export {
   resolveActiveDefinition,
   routerEntry,
   runRouter,
+  resolveDocumentCorpus,
   startLspServer,
   type CardSummaryResult,
   type CodeAction,
   type Command,
   type CompletionItem,
   type Diagnostic,
+  type DefinitionLens,
   type FeatureDocument,
   type Hover,
   type InlayHint,
@@ -93,6 +100,9 @@ export {
   type RlCode,
   type RouterResult,
   type ServerState,
+  type ProjectionSpanMap,
+  type RenownInitializationOptionsV2,
+  type VirtualProjectionInitialization,
   type TextEdit,
   type WorkspaceEdit,
 };

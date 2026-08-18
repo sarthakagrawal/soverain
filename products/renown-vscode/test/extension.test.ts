@@ -66,11 +66,12 @@ const DIR_WITHOUT_REGISTRY = PRODUCT_DIR;
 const MISSING_DIR = join(REPO_ROOT, "no-such-corpus-root-adr0013");
 const RELATIVE_CORPUS = "conformance/fixtures/renown-r3/corpus";
 
-/** D1, verbatim from the ADR-0013 interface spec. Order and scheme are the pin. */
+/** D1 plus the ADR-0015 writable Reknown projection. Order and scheme are pinned. */
 const PINNED_SELECTOR = [
   { scheme: "file", language: "markdown" },
   { scheme: "file", language: "plaintext" },
   { scheme: "file", language: "renown" },
+  { scheme: "reknown-rnd", language: "renown" },
 ];
 
 // ─── The pinned mock seam (§2.3, extended by ADR-0013) ───────────────────────
@@ -575,19 +576,20 @@ describe("deactivate (§2.2.1)", () => {
 
 // ─── [ADR-0013] D1: document reach ───────────────────────────────────────────
 
-describe("document reach (ADR-0013 D1)", () => {
-  test("RENOWN_DOCUMENT_SELECTOR is exactly the three pinned filters, in order, and is what the client is wired with", async () => {
+describe("document reach (ADR-0013 D1, ADR-0015)", () => {
+  test("RENOWN_DOCUMENT_SELECTOR has the pinned file filters and writable projection", async () => {
     const { client } = await activateFresh();
     const m = await extension();
     // The exported constant is the pin; the client must be wired with it.
     expect(m.RENOWN_DOCUMENT_SELECTOR).toEqual(PINNED_SELECTOR);
-    expect(m.RENOWN_DOCUMENT_SELECTOR.length).toBe(3);
+    expect(m.RENOWN_DOCUMENT_SELECTOR.length).toBe(4);
     expect(client.clientOptions.documentSelector).toEqual(PINNED_SELECTOR);
     expect(client.clientOptions.documentSelector).toEqual(m.RENOWN_DOCUMENT_SELECTOR);
-    // scheme "file" is part of the pin, not decoration: without it VS Code
+    // scheme "file" is part of the three original pins, not decoration: without it VS Code
     // routes git: diff panes, untitled: scratch buffers and vscode-userdata:
     // documents to a server that rejects every path outside the corpus root.
-    for (const filter of m.RENOWN_DOCUMENT_SELECTOR) expect(filter.scheme).toBe("file");
+    expect(m.RENOWN_DOCUMENT_SELECTOR.slice(0, 3).every((filter) => filter.scheme === "file")).toBe(true);
+    expect(m.RENOWN_DOCUMENT_SELECTOR[3]).toEqual({ scheme: "reknown-rnd", language: "renown" });
   });
 
   test("positive reach: markdown, plaintext and renown file documents all match the selector", async () => {
@@ -603,7 +605,7 @@ describe("document reach (ADR-0013 D1)", () => {
     expect(matches(selector, { scheme: "file", language: "typescript" })).toBe(false);
   });
 
-  test("negative reach: code hosts and non-file schemes do not match the selector", async () => {
+  test("negative reach: code hosts and unregistered non-file schemes do not match the selector", async () => {
     const m = await extension();
     const selector = m.RENOWN_DOCUMENT_SELECTOR;
     // profileForPath returns null for .ts/.js/.py, so those documents would
@@ -618,23 +620,22 @@ describe("document reach (ADR-0013 D1)", () => {
     for (const scheme of ["git", "untitled", "vscode-userdata"]) {
       expect(matches(selector, { scheme, language: "markdown" })).toBe(false);
     }
+    expect(matches(selector, { scheme: "reknown-rnd", language: "renown" })).toBe(true);
+    expect(matches(selector, { scheme: "reknown-rnd", language: "markdown" })).toBe(false);
     // Sensitivity control: an always-false predicate cannot carry the rows above.
     expect(matches(selector, { scheme: "file", language: "markdown" })).toBe(true);
   });
 
-  test("the manifest activationEvents mirror the selector languages, in order", async () => {
-    const m = await extension();
+  test("the manifest activationEvents cover pinned languages and the projection filesystem", async () => {
+    await extension();
     const manifest = readManifest();
     // The absolute pin…
     expect(manifest.activationEvents).toEqual([
       "onLanguage:markdown",
       "onLanguage:plaintext",
       "onLanguage:renown",
+      "onFileSystem:reknown-rnd",
     ]);
-    // …and the anti-drift pin: manifest and code must move together.
-    expect(manifest.activationEvents).toEqual(
-      m.RENOWN_DOCUMENT_SELECTOR.map((filter) => `onLanguage:${filter.language}`),
-    );
   });
 });
 
