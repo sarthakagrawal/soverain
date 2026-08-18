@@ -157,6 +157,36 @@ export function mergeWorktree(
   return ok({ merged: true, conflicts: false, output: merge.stdout });
 }
 
+/**
+ * Merge a delegated child's branch into the already-existing parent
+ * worktree. Unlike mergeWorktree, this never checks out or mutates the main
+ * repository worktree.
+ */
+export function mergeWorktreeInto(
+  worktreeInfo: WorktreeInfo,
+  targetWorktreePath: string,
+): Result<MergeResult, string> {
+  const dirty = run(["git", "status", "--porcelain"], targetWorktreePath);
+  if (dirty.exitCode !== 0) return err(`Failed to inspect parent worktree: ${dirty.stderr}`);
+  if (dirty.stdout !== "") return err("Parent worktree is dirty; delegated work is preserved for triage");
+
+  const targetBranch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], targetWorktreePath);
+  if (targetBranch.exitCode !== 0) return err(`Failed to identify parent branch: ${targetBranch.stderr}`);
+  if (targetBranch.stdout === "HEAD") return err("Parent worktree is detached; delegated work is preserved for triage");
+
+  const merge = run(
+    ["git", "merge", "--no-ff", worktreeInfo.branch, "-m", `Merge delegated ${worktreeInfo.branch} into ${targetBranch.stdout}`],
+    targetWorktreePath,
+  );
+  if (merge.exitCode === 0) return ok({ merged: true, conflicts: false, output: merge.stdout });
+
+  const status = run(["git", "status", "--porcelain"], targetWorktreePath);
+  const conflicts = /^(UU|AA|DD|AU|UA|DU|UD) /m.test(status.stdout);
+  run(["git", "merge", "--abort"], targetWorktreePath);
+  if (conflicts) return ok({ merged: false, conflicts: true, output: `${merge.stdout}\n${merge.stderr}` });
+  return err(`Delegated merge failed: ${merge.stderr}`);
+}
+
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
 
 export function cleanupWorktree(
