@@ -5,6 +5,7 @@ import { ensureParent, git, repoRoot, sha256 } from "./lib.ts";
 
 const root = repoRoot();
 const runId = "reference-2026-08-18";
+const refresh = process.argv.includes("--refresh");
 const entries = [
   ["e676cf416ec68fc51e38f2c6ae70002cbc75d6c6", "rewrite-loop/iterations/01/venture-analysis.md"],
   ["48f0aa277b372affc27e629270408d18b5a0937d", "rewrite-loop/iterations/01/missionary-analysis.md"],
@@ -26,7 +27,7 @@ const entries = [
 const records = entries.map(([commit, source]) => {
   const target = source.replace("rewrite-loop/iterations", `rewrite-loop/runs/${runId}/iterations`);
   const absolute = resolve(root, target);
-  if (existsSync(absolute)) throw new Error(`refusing to overwrite frozen reference output: ${target}`);
+  if (existsSync(absolute) && !refresh) throw new Error(`refusing to overwrite frozen reference output: ${target}`);
   const content = git(root, "show", `${commit}:${source}`);
   ensureParent(absolute);
   writeFileSync(absolute, `${content}\n`);
