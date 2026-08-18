@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { randomBytes } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ import {
 
 const roots: string[] = [];
 const digest = (character: string): string => character.repeat(64);
-const writtenKey = randomBytes(32);
+const writtenKeys = generateKeyPairSync("ed25519");
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -35,7 +35,7 @@ function fixture(
   insertionPolicy: InsertionPolicy = "top-level",
 ): CreateProposalInput {
   const before = Buffer.from(beforeText);
-  const writtenManifest: WrittenManifest = issueWrittenManifest(writtenKey, {
+  const writtenManifest: WrittenManifest = issueWrittenManifest(writtenKeys.privateKey, {
     schemaVersion: "renown/written-manifest@1",
     manifestId: "written-1",
     sessionId: "session-1",
@@ -141,18 +141,18 @@ describe("insertion-only proposal gate", () => {
 describe("Written and approvals", () => {
   test("Written is signed, time-bounded, operation-specific, and target-specific", () => {
     const input = fixture();
-    expect(verifyWrittenManifest(writtenKey, input.writtenManifest, {
+    expect(verifyWrittenManifest(writtenKeys.publicKey, input.writtenManifest, {
       operation: "apply",
       path: input.targetPath,
       baseSha256: input.writtenManifest.baseSha256,
       bytePosition: input.bytePosition,
       insertionPolicy: input.insertionPolicy,
     }, new Date("2026-08-18T12:00:00.000Z"))).toMatchObject({ manifestId: "written-1" });
-    expect(() => verifyWrittenManifest(writtenKey, input.writtenManifest, {
+    expect(() => verifyWrittenManifest(writtenKeys.publicKey, input.writtenManifest, {
       operation: "apply", path: "other.rn", baseSha256: input.writtenManifest.baseSha256,
       bytePosition: input.bytePosition, insertionPolicy: input.insertionPolicy,
     }, new Date("2026-08-18T12:00:00.000Z"))).toThrow(/WRITTEN_BINDING/u);
-    expect(() => verifyWrittenManifest(writtenKey, input.writtenManifest, {
+    expect(() => verifyWrittenManifest(writtenKeys.publicKey, input.writtenManifest, {
       operation: "apply", path: input.targetPath, baseSha256: input.writtenManifest.baseSha256,
       bytePosition: input.bytePosition, insertionPolicy: input.insertionPolicy,
     }, new Date("2026-08-20T12:00:00.000Z"))).toThrow(/WRITTEN_EXPIRED/u);

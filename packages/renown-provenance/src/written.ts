@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { sign, verify, type KeyLike } from "node:crypto";
 
 import { canonicalJson, exactKeys, HEX_64, object, SAFE_ID, sha256 } from "./common.js";
 
@@ -72,16 +72,19 @@ function bodyOf(manifest: WrittenManifest): WrittenManifestBody {
   return Object.fromEntries(BODY_KEYS.map((key) => [key, manifest[key]])) as unknown as WrittenManifestBody;
 }
 
-export function issueWrittenManifest(key: Buffer, body: WrittenManifestBody): WrittenManifest {
-  if (key.length < 32) throw new Error("WRITTEN_KEY: manifest signing key must contain at least 32 bytes");
+function signatureInput(digest: string): Buffer {
+  return Buffer.from(`renown/written-manifest@1\0${digest}`, "utf8");
+}
+
+export function issueWrittenManifest(privateKey: KeyLike, body: WrittenManifestBody): WrittenManifest {
   if (!validBody(body)) throw new Error("WRITTEN_SCHEMA: invalid Written manifest body");
   const digest = sha256(canonicalJson(body));
-  const signature = createHmac("sha256", key).update("renown/written-manifest@1\0").update(digest).digest("hex");
+  const signature = sign(null, signatureInput(digest), privateKey).toString("base64");
   return Object.freeze({ ...body, operations: Object.freeze([...body.operations]), digest, signature });
 }
 
 export function verifyWrittenManifest(
-  key: Buffer,
+  publicKey: KeyLike,
   value: unknown,
   expected: {
     readonly operation: WrittenOperation;
@@ -92,7 +95,6 @@ export function verifyWrittenManifest(
   },
   now = new Date(),
 ): WrittenManifest {
-  if (key.length < 32) throw new Error("WRITTEN_KEY: manifest verification key must contain at least 32 bytes");
   const manifest = object(value);
   if (manifest === null || !exactKeys(manifest, [...BODY_KEYS, "digest", "signature"])) {
     throw new Error("WRITTEN_SCHEMA: invalid Written manifest envelope");
@@ -100,12 +102,11 @@ export function verifyWrittenManifest(
   const candidate = value as WrittenManifest;
   const body = bodyOf(candidate);
   if (!validBody(body) || typeof candidate.digest !== "string" || !HEX_64.test(candidate.digest)
-    || typeof candidate.signature !== "string" || !HEX_64.test(candidate.signature)) {
+    || typeof candidate.signature !== "string" || !/^[A-Za-z0-9+/]{86}==$/u.test(candidate.signature)) {
     throw new Error("WRITTEN_SCHEMA: invalid Written manifest fields");
   }
   const digest = sha256(canonicalJson(body));
-  const expectedSignature = createHmac("sha256", key).update("renown/written-manifest@1\0").update(digest).digest("hex");
-  if (candidate.digest !== digest || !timingSafeEqual(Buffer.from(candidate.signature, "hex"), Buffer.from(expectedSignature, "hex"))) {
+  if (candidate.digest !== digest || !verify(null, signatureInput(digest), publicKey, Buffer.from(candidate.signature, "base64"))) {
     throw new Error("WRITTEN_SIGNATURE: manifest signature does not verify");
   }
   const time = now.getTime();

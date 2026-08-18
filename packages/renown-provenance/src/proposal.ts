@@ -8,7 +8,7 @@ import {
   type SequenceRecord,
 } from "@soverain/renown-core";
 
-import { canonicalJson, HEX_64, isUtf8Boundary, SAFE_ID, sha256, strictUtf8 } from "./common.js";
+import { canonicalJson, exactKeys, HEX_64, isUtf8Boundary, object, SAFE_ID, sha256, strictUtf8 } from "./common.js";
 import type { InsertionPolicy, WrittenManifest } from "./written.js";
 
 export const MACHINE_PROVENANCE_ATOM = "machine-provenance";
@@ -306,6 +306,18 @@ export function validateFinalProvenance(final: Buffer, proposal: InsertionPropos
   const parsed = parseDocument(source, { documentId: proposal.targetPath as never, profile });
   if (!parsed.ok) throw new Error("RP_FINAL: final source does not parse");
   const insertion = Buffer.from(proposal.insertionBase64, "base64");
+  const insertionSource = strictUtf8(insertion);
+  if (insertionSource === null) throw new Error("RP_FINAL: insertion is not strict UTF-8");
+  const insertionParsed = parseDocument(insertionSource, { documentId: "approved-insertion.rn" as never, profile });
+  if (!insertionParsed.ok || !whitespaceOutsideTopLevel(insertion, insertionParsed.graph)) {
+    throw new Error("RP_FINAL: insertion contains bytes outside complete sequences");
+  }
+  const insertionSequences = sequences(insertionParsed.graph);
+  if (reservedAtoms(insertionParsed.graph).some((name) => name === MACHINE_ZONE_ATOM)
+    || insertionSequences.length !== proposal.sequenceCount
+    || insertionSequences.some((record) => !directRag(insertionParsed.graph, record, MACHINE_PROVENANCE_ATOM))) {
+    throw new Error("RP_FINAL: insertion provenance payload is invalid");
+  }
   const start = proposal.bytePosition;
   const end = start + insertion.length;
   const covered = sequences(parsed.graph).filter((record) => record.span!.startByte >= start && record.span!.endByte <= end);
@@ -314,7 +326,71 @@ export function validateFinalProvenance(final: Buffer, proposal: InsertionPropos
   }
 }
 
+const BINDING_KEYS = [
+  "repositoryDigest", "corpusDigest", "baseCommit", "registryDigest", "identityLockDigest",
+  "writtenManifestDigest", "scopeRevision", "policyRevision", "checkpointDigest", "writReceiptDigest",
+  "auditIntentHash", "sessionId", "model", "endpoint",
+] as const;
+const PROPOSAL_KEYS = [
+  "schemaVersion", "targetPath", "baseSha256", "bytePosition", "insertionPolicy", "insertionBase64",
+  "insertionSha256", "finalSha256", "sequenceCount", "provenanceReceiptDigest", "bindings", "proposalDigest",
+] as const;
+const PROVENANCE_KEYS = [
+  "schemaVersion", "provenancePointer", "targetPath", "baseSha256", "bytePosition", "insertionPolicy",
+  "insertionSha256", "finalSha256", "sequenceCount", "createdAt", ...BINDING_KEYS, "digest",
+] as const;
+
+/** Strict hostile-input validation used again by the publication authority. */
+export function validateProposalPair(before: Buffer, proposalValue: unknown, provenanceValue: unknown): {
+  readonly proposal: InsertionProposal;
+  readonly provenance: ProvenanceRecord;
+  readonly final: Buffer;
+} {
+  const proposalObject = object(proposalValue);
+  const provenanceObject = object(provenanceValue);
+  if (proposalObject === null || !exactKeys(proposalObject, PROPOSAL_KEYS)
+    || provenanceObject === null || !exactKeys(provenanceObject, PROVENANCE_KEYS)) {
+    throw new Error("RP_SCHEMA: proposal or provenance envelope has unexpected fields");
+  }
+  const proposal = proposalValue as InsertionProposal;
+  const provenance = provenanceValue as ProvenanceRecord;
+  const bindingsObject = object(proposal.bindings);
+  if (proposal.schemaVersion !== "renown/insertion-proposal@1" || bindingsObject === null
+    || !exactKeys(bindingsObject, BINDING_KEYS) || !validBinding(proposal.bindings)
+    || typeof proposal.targetPath !== "string" || !proposal.targetPath.endsWith(".rn") || profileForPath(proposal.targetPath) === null
+    || !HEX_64.test(proposal.baseSha256) || !Number.isSafeInteger(proposal.bytePosition) || proposal.bytePosition < 0
+    || (proposal.insertionPolicy !== "machine-zones" && proposal.insertionPolicy !== "top-level" && proposal.insertionPolicy !== "any-valid-point")
+    || typeof proposal.insertionBase64 !== "string" || !HEX_64.test(proposal.insertionSha256)
+    || !HEX_64.test(proposal.finalSha256) || !Number.isSafeInteger(proposal.sequenceCount) || proposal.sequenceCount < 1
+    || proposal.sequenceCount > 100_000 || !HEX_64.test(proposal.provenanceReceiptDigest) || !HEX_64.test(proposal.proposalDigest)) {
+    throw new Error("RP_SCHEMA: invalid proposal fields");
+  }
+  const insertion = Buffer.from(proposal.insertionBase64, "base64");
+  if (insertion.length > 16 * 1024 * 1024 || insertion.toString("base64") !== proposal.insertionBase64
+    || sha256(insertion) !== proposal.insertionSha256) throw new Error("RP_BINDING: insertion bytes do not match proposal");
+  const { proposalDigest, ...proposalWithoutDigest } = proposal;
+  if (sha256(canonicalJson(proposalWithoutDigest)) !== proposalDigest) throw new Error("RP_BINDING: proposal digest does not verify");
+
+  const { digest, ...provenanceBody } = provenance;
+  if (provenance.schemaVersion !== "renown/machine-provenance-record@1" || provenance.provenancePointer !== 1
+    || !HEX_64.test(digest) || sha256(canonicalJson(provenanceBody)) !== digest || digest !== proposal.provenanceReceiptDigest
+    || !Number.isFinite(Date.parse(provenance.createdAt)) || provenance.targetPath !== proposal.targetPath
+    || provenance.baseSha256 !== proposal.baseSha256 || provenance.bytePosition !== proposal.bytePosition
+    || provenance.insertionPolicy !== proposal.insertionPolicy || provenance.insertionSha256 !== proposal.insertionSha256
+    || provenance.finalSha256 !== proposal.finalSha256 || provenance.sequenceCount !== proposal.sequenceCount
+    || canonicalJson(Object.fromEntries(BINDING_KEYS.map((key) => [key, provenance[key]]))) !== canonicalJson(proposal.bindings)) {
+    throw new Error("RP_BINDING: provenance receipt does not bind the proposal");
+  }
+  const final = applyInsertionBytes(before, proposal);
+  validateFinalProvenance(final, proposal);
+  return { proposal, provenance, final };
+}
+
 export function appendProvenanceSidecar(existing: Buffer | null, record: ProvenanceRecord): Buffer {
+  const recordObject = object(record);
+  if (recordObject === null || !exactKeys(recordObject, PROVENANCE_KEYS)) throw new Error("RP_SIDECAR: new provenance record is invalid");
+  const { digest: recordDigest, ...recordBody } = record;
+  if (!HEX_64.test(recordDigest) || sha256(canonicalJson(recordBody)) !== recordDigest) throw new Error("RP_SIDECAR: new provenance record does not verify");
   let records: ProvenanceRecord[] = [];
   if (existing !== null) {
     const source = strictUtf8(existing);
@@ -327,6 +403,8 @@ export function appendProvenanceSidecar(existing: Buffer | null, record: Provena
     }
     records = root.records as ProvenanceRecord[];
     for (const prior of records) {
+      const priorObject = object(prior);
+      if (priorObject === null || !exactKeys(priorObject, PROVENANCE_KEYS)) throw new Error("RP_SIDECAR: prior provenance record is invalid");
       const { digest, ...body } = prior;
       if (!HEX_64.test(digest) || sha256(canonicalJson(body)) !== digest) throw new Error("RP_SIDECAR: prior provenance record is invalid");
     }

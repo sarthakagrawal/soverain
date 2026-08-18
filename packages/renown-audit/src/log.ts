@@ -83,6 +83,8 @@ export interface Witness {
   verify(ack: WitnessAck): boolean;
 }
 
+export type WitnessAcknowledger = (record: AuditRecord) => WitnessAck;
+
 interface RecordEvent { readonly type: "record"; readonly record: AuditRecord }
 interface WitnessEvent { readonly type: "witness"; readonly ack: WitnessAck }
 type LogEvent = RecordEvent | WitnessEvent;
@@ -392,6 +394,16 @@ export class AuditLog {
     });
   }
 
+  /** Proves that an exact intent is present in the verified, witnessed chain. */
+  assertWitnessedIntent(recordHash: string, action: AuditAction): void {
+    if (!HEX_64.test(recordHash)) throw new AuditLogError("RA001", "intent hash is invalid");
+    const record = this.#state.records.find((candidate) => candidate.recordHash === recordHash);
+    if (record === undefined || record.phase !== "intent" || record.action !== action
+      || record.sequence > this.#state.latestWitnessedSequence) {
+      throw new AuditLogError("RA004", "no matching witnessed intent exists");
+    }
+  }
+
   appendIntent(input: AuditIntentInput): AuditRecord {
     const candidate = input as unknown as Readonly<Record<string, unknown>>;
     if (input === null || typeof input !== "object" || Array.isArray(input)
@@ -466,6 +478,30 @@ export class AuditLog {
     secureAppend(this.#path, canonicalJson({ type: "witness", ack } satisfies WitnessEvent));
     this.#state = verifyEvents(readEvents(this.#path), this.#logId, this.#key, this.#witness);
     return record;
+  }
+}
+
+/**
+ * Verifies a separately owned Ed25519 witness while delegating only the
+ * acknowledgement operation to a transport supplied by the audit service.
+ */
+export class PublicKeyWitness implements Witness {
+  constructor(
+    private readonly publicKey: KeyLike,
+    private readonly acknowledger: WitnessAcknowledger,
+  ) {}
+
+  acknowledge(record: AuditRecord): WitnessAck {
+    const ack = this.acknowledger(record);
+    if (!this.verify(ack)) throw new AuditLogError("RA003", "remote witness returned an invalid signature");
+    return ack;
+  }
+
+  verify(ack: WitnessAck): boolean {
+    if (!validAckShape(ack)) return false;
+    const body = ackBodyOf(ack);
+    return ack.ackHash === sha256(canonicalJson(body))
+      && verify(null, Buffer.from(canonicalJson({ body, ackHash: ack.ackHash })), this.publicKey, Buffer.from(ack.signature, "base64"));
   }
 }
 

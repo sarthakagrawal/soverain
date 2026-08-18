@@ -1,17 +1,17 @@
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
-  closeSync,
   existsSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
   readFileSync,
-  renameSync,
   unlinkSync,
-  writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
+
+import {
+  acquireRepositoryWrite,
+  repositoryPrivatePaths,
+  writeAtomic,
+} from "@soverain/renown-git-transaction";
 
 import { markdownProfile, parseDocument } from "../../../packages/renown-core/src/index.ts";
 import {
@@ -110,41 +110,13 @@ function repositoryRoot(corpusRoot: string): string | null {
 }
 
 function privatePaths(corpusRoot: string): PrivatePaths | null {
-  const gitPath = gitText(corpusRoot, ["rev-parse", "--path-format=absolute", "--git-path", "renown"]);
-  if (gitPath === null || gitPath.length === 0) return null;
-  return { directory: gitPath, lock: join(gitPath, "semantic.lock"), journal: join(gitPath, "semantic-journal.json") };
+  const paths = repositoryPrivatePaths(corpusRoot);
+  return paths === null ? null : { directory: paths.directory, lock: paths.lock, journal: paths.semanticJournal };
 }
 
 function safeRelativePath(path: string): boolean {
   if (path.length === 0 || isAbsolute(path) || path.includes("\\")) return false;
   return path.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
-}
-
-function fsyncDirectory(path: string): void {
-  let fd: number | null = null;
-  try {
-    fd = openSync(path, "r");
-    fsyncSync(fd);
-  } catch {
-    // Some platforms/filesystems do not admit directory fsync. The file data
-    // itself has already been flushed, so this remains an atomic rename.
-  } finally {
-    if (fd !== null) closeSync(fd);
-  }
-}
-
-function writeAtomic(path: string, contents: string | Buffer): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const temporary = join(dirname(path), `.${randomBytes(12).toString("hex")}.tmp`);
-  const fd = openSync(temporary, "wx", 0o600);
-  try {
-    writeFileSync(fd, contents);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-  renameSync(temporary, path);
-  fsyncDirectory(dirname(path));
 }
 
 function captureOriginal(corpusRoot: string, path: string): OriginalFile {
@@ -163,48 +135,6 @@ function restoreOriginals(corpusRoot: string, originals: readonly OriginalFile[]
     }
     writeAtomic(absolute, Buffer.from(original.bytesBase64, "base64"));
   }
-}
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function acquire(paths: PrivatePaths): { readonly ok: true; release(): void } | { readonly ok: false; readonly message: string } {
-  mkdirSync(paths.directory, { recursive: true });
-  if (existsSync(paths.lock)) {
-    try {
-      const owner = JSON.parse(readFileSync(paths.lock, "utf8")) as { pid?: number };
-      if (typeof owner.pid === "number" && processAlive(owner.pid)) {
-        return { ok: false, message: `Renown: another semantic write (process ${String(owner.pid)}) is active.` };
-      }
-      unlinkSync(paths.lock);
-    } catch {
-      return { ok: false, message: "Renown: the semantic-write lock is unreadable; inspect the repository's Git metadata." };
-    }
-  }
-  try {
-    const fd = openSync(paths.lock, "wx", 0o600);
-    writeFileSync(fd, `${JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() })}\n`);
-    fsyncSync(fd);
-    closeSync(fd);
-  } catch (error) {
-    return { ok: false, message: `Renown: could not acquire the semantic-write lock (${String(error)}).` };
-  }
-  return {
-    ok: true,
-    release(): void {
-      try {
-        unlinkSync(paths.lock);
-      } catch {
-        // A missing lock already means released.
-      }
-    },
-  };
 }
 
 type RecoveryAction = "none" | "finished" | "rolled-back" | "blocked";
@@ -379,7 +309,7 @@ export function runSemanticWrite(corpusRoot: string, request: SemanticWriteReque
   if (repoRoot === null || paths === null) return { ok: false, reason: "not-repository", message: `Renown: "${corpusRoot}" is not inside a Git repository.` };
   const recovery = recoverSemanticTransaction(corpusRoot);
   if (recovery.action === "blocked") return { ok: false, reason: "busy", message: "Renown: semantic recovery is blocked by an invalid journal or conflicting target changes; inspect the repository's Git metadata." };
-  const acquired = acquire(paths);
+  const acquired = acquireRepositoryWrite(corpusRoot);
   if (!acquired.ok) return { ok: false, reason: "busy", message: acquired.message };
   try {
     if (request.writes.length === 0) return { ok: false, reason: "write-failed", message: "Renown: the semantic transaction contains no writes." };
@@ -452,7 +382,7 @@ export function runSemanticWrite(corpusRoot: string, request: SemanticWriteReque
       }
     }
   } finally {
-    acquired.release();
+    acquired.lease.release();
   }
 }
 

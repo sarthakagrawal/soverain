@@ -23,6 +23,7 @@ export {
   appendProvenanceSidecar,
   applyInsertionBytes,
   createInsertionProposal,
+  validateProposalPair,
   validateFinalProvenance,
 } from "./proposal.js";
 export { ApprovalAuthority } from "./approval.js";

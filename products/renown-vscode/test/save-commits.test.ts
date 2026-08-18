@@ -123,4 +123,30 @@ describe("deterministic save history", () => {
     expect(generationFiles.some((path) => path.endsWith("generation.json"))).toBe(true);
     expect(generationFiles.filter((path) => path.endsWith(".rn"))).toHaveLength(2);
   });
+
+  test("the certified barrier fails closed on target queue work and attests an empty target", () => {
+    const root = mkdtempSync(join(tmpdir(), "renown-save-barrier-v5-"));
+    git(root, "init", "-q");
+    git(root, "config", "user.name", "Human Author");
+    git(root, "config", "user.email", "human@example.test");
+    writeFileSync(join(root, "renown-registry.json"), '{"schemaVersion":"renown/registry@2","dimensions":{},"tags":{}}\n');
+    writeFileSync(join(root, "notes.rn"), "{<Base.>}\n");
+    git(root, "add", ".");
+    git(root, "commit", "-qm", "baseline");
+    const manager = new SaveCommitManager({ enabled: true, includeAutoSaves: true, metadata: {}, validators: [] }, () => root);
+    const clear = manager.barrier(root, "notes.rn");
+    expect(clear).toMatchObject({ ok: true, repositoryRoot: root, targetPath: "notes.rn" });
+    if (clear.ok) expect(clear.digest).toMatch(/^[0-9a-f]{64}$/u);
+
+    const queue = join(root, ".git", "renown", "save-queue", "blocked");
+    mkdirSync(queue, { recursive: true });
+    writeFileSync(join(queue, "0001.json"), `${JSON.stringify({
+      schema: "renown-save-queue/1", corpusRoot: root, repositoryRoot: root,
+      repositoryBaseline: "0".repeat(40), path: "notes.rn", beforeSha256: "0".repeat(64),
+      savedSha256: "1".repeat(64), snapshotBase64: Buffer.from("{<Queued.>}\n").toString("base64"),
+      batchId: "blocked", batchIndex: 1, batchSize: 1, saveReason: "manual", registryDigest: "test",
+      metadata: {}, validators: [], queuedAt: new Date(0).toISOString(),
+    })}\n`);
+    expect(manager.barrier(root, "notes.rn")).toMatchObject({ ok: false, message: "target still has pending or persisted save work" });
+  });
 });

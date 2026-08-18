@@ -7,12 +7,14 @@ export type {
   AuditResultInput,
   AuditStatus,
   Witness,
+  WitnessAcknowledger,
   WitnessAck,
 } from "./log.js";
 export {
   AuditLog,
   AuditLogError,
   FileWitness,
+  PublicKeyWitness,
   commitInput,
   verifyAuditFile,
 } from "./log.js";

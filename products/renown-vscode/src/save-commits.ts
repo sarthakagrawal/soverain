@@ -66,6 +66,10 @@ export type SaveCommitResult =
   | { readonly ok: true; readonly commit: string; readonly item: SaveQueueItem }
   | { readonly ok: false; readonly message: string; readonly item: SaveQueueItem };
 
+export type SaveQueueBarrier =
+  | { readonly ok: true; readonly repositoryRoot: string; readonly targetPath: string; readonly head: string; readonly digest: string }
+  | { readonly ok: false; readonly repositoryRoot: string; readonly targetPath: string; readonly message: string };
+
 interface PendingSave {
   readonly corpusRoot: string;
   readonly repositoryRoot: string;
@@ -143,6 +147,26 @@ function persist(item: SaveQueueItem): void {
   mkdirSync(dirname(path), { recursive: true });
   const fd = openSync(path, "w", 0o600);
   try { writeFileSync(fd, `${canonicalJson(item)}\n`); fsyncSync(fd); } finally { closeSync(fd); }
+}
+
+function persistedQueueItems(repositoryRoot: string): SaveQueueItem[] | null {
+  const privateRoot = gitPrivate(repositoryRoot);
+  if (privateRoot === null || !existsSync(privateRoot)) return [];
+  const items: SaveQueueItem[] = [];
+  try {
+    for (const batch of readdirSync(privateRoot).sort()) {
+      const batchRoot = join(privateRoot, batch);
+      for (const file of readdirSync(batchRoot).filter((name) => name.endsWith(".json")).sort()) {
+        const value = JSON.parse(readFileSync(join(batchRoot, file), "utf8")) as SaveQueueItem;
+        if (value.schema !== "renown-save-queue/1" || value.repositoryRoot !== repositoryRoot || typeof value.path !== "string"
+          || !Array.isArray(value.attachments ?? [])) return null;
+        items.push(value);
+      }
+    }
+  } catch {
+    return null;
+  }
+  return items;
 }
 
 function validateMetadata(metadata: Readonly<Record<string, string>>): string | null {
@@ -412,6 +436,39 @@ export class SaveCommitManager implements vscode.Disposable {
 
   /** Observable queue depth for status UI and hermetic batching tests. */
   get pendingCount(): number { return this.#pending.size; }
+
+  /**
+   * Flushes the in-memory queue and proves the exact target has no durable
+   * save work. The resulting digest is an attestation input for certified
+   * proposal/apply requests; the publication daemon independently rechecks
+   * the on-disk queue while holding the shared repository mutex.
+   */
+  barrier(repositoryRoot: string, targetPath: string): SaveQueueBarrier {
+    if (this.#timer !== null) {
+      clearTimeout(this.#timer);
+      this.#timer = null;
+    }
+    this.flush();
+    this.retry(repositoryRoot);
+    const pending = [...this.#pending.values()].some((item) => item.repositoryRoot === repositoryRoot
+      && (item.path === targetPath || item.attachments?.some((attachment) => attachment.path === targetPath) === true));
+    const persisted = persistedQueueItems(repositoryRoot);
+    if (persisted === null) return { ok: false, repositoryRoot, targetPath, message: "persisted save queue is unreadable" };
+    const blocking = persisted.filter((item) => item.path === targetPath
+      || item.attachments?.some((attachment) => attachment.path === targetPath) === true);
+    if (pending || blocking.length > 0) {
+      return { ok: false, repositoryRoot, targetPath, message: "target still has pending or persisted save work" };
+    }
+    const head = gitValue(repositoryRoot, ["rev-parse", "HEAD"]);
+    if (head === null) return { ok: false, repositoryRoot, targetPath, message: "repository HEAD is unavailable" };
+    return {
+      ok: true,
+      repositoryRoot,
+      targetPath,
+      head,
+      digest: hash(canonicalJson({ schema: "renown/save-queue-barrier@1", repositoryRoot, targetPath, head, pending: 0, persisted: 0 })),
+    };
+  }
 
   install(context: vscode.ExtensionContext): void {
     const api = vscodeApi();
