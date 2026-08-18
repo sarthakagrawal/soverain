@@ -22,11 +22,13 @@ Every pass must also answer `rewrite-loop/question-brief.md`: the boundary betwe
 
 Each role has its own Git branch and worktree. Its `SOUL.rn` and `SOUL.md` exist only on that branch. Role prompts forbid reading sibling worktrees or branches. Published outputs are cherry-picked into the orchestration branch without the SOUL commits.
 
+Before dispatch, the orchestrator copies every assigned public input into a digest-bound, committed bundle inside the receiving role worktree. The generated prompt names only those role-local copies. This keeps a later critic or synthesist from having to violate the separation contract to read a predecessor's public output.
+
 This prevents accidental prompt mixing and makes provenance inspectable. It does not prevent a process running as the same Unix user from deliberately reading another worktree. Harkness is advisory in the current repository and is not represented as an OS sandbox.
 
 ## Re-running
 
-`bun run rewrite:loop` performs preflight validation, verifies prompt/SOUL first lines and branch isolation, records environment and Git metadata, runs the configured role commands, and rebuilds the viewer. By default it refuses dirty role worktrees and refuses to overwrite an existing run identifier.
+`bun run rewrite:loop` performs preflight validation, verifies prompt/SOUL first lines and branch isolation, stages and commits role-local input bundles, records environment and Git metadata, runs the configured role commands, and rebuilds the viewer. By default it refuses dirty role worktrees and refuses to overwrite an existing run identifier.
 
 The checked-in run is a reference execution. A new run receives a unique UTC identifier and its own directory beneath `rewrite-loop/runs/`.
 
