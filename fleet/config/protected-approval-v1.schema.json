@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://soverain.dev/fleet/protected-approval-v1.schema.json",
+  "title": "Soverain Fleet protected approval v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "repositoryIdentity",
+    "baseCommit",
+    "baseTree",
+    "candidateTree",
+    "changedPaths",
+    "protectedPaths",
+    "userFacingPaths",
+    "blobs",
+    "patchDigest",
+    "protectedDiffDigest",
+    "userFacingDiffDigest",
+    "overviewDigest",
+    "evidenceDigest",
+    "approvedAt",
+    "expiresAt",
+    "taskReference",
+    "affirmativeResponse",
+    "consent",
+    "authorization",
+    "nonce"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "protected-approval-v1" },
+    "repositoryIdentity": { "type": "string", "minLength": 1 },
+    "baseCommit": { "$ref": "#/$defs/gitObject" },
+    "baseTree": { "$ref": "#/$defs/gitObject" },
+    "candidateTree": { "$ref": "#/$defs/gitObject" },
+    "changedPaths": { "$ref": "#/$defs/pathList" },
+    "protectedPaths": { "$ref": "#/$defs/pathList" },
+    "userFacingPaths": { "$ref": "#/$defs/pathList" },
+    "blobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "oldBlob", "newBlob"],
+        "properties": {
+          "path": { "$ref": "#/$defs/repositoryPath" },
+          "oldBlob": { "oneOf": [{ "$ref": "#/$defs/gitObject" }, { "type": "null" }] },
+          "newBlob": { "oneOf": [{ "$ref": "#/$defs/gitObject" }, { "type": "null" }] }
+        }
+      }
+    },
+    "patchDigest": { "$ref": "#/$defs/digest" },
+    "protectedDiffDigest": { "$ref": "#/$defs/digest" },
+    "userFacingDiffDigest": { "$ref": "#/$defs/digest" },
+    "overviewDigest": { "$ref": "#/$defs/digest" },
+    "evidenceDigest": { "$ref": "#/$defs/digest" },
+    "approvedAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "taskReference": { "type": ["string", "null"] },
+    "affirmativeResponse": { "type": "string", "minLength": 1 },
+    "consent": { "const": true },
+    "authorization": { "const": "merge-only" },
+    "nonce": { "type": "string", "minLength": 16, "maxLength": 256 }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "gitObject": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+    "repositoryPath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\).+$"
+    },
+    "pathList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/repositoryPath" },
+      "uniqueItems": true
+    }
+  }
+}
