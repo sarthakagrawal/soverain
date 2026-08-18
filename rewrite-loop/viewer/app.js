@@ -67,15 +67,16 @@
   document.getElementById("final-document").innerHTML = markdown(final);
   document.getElementById("oracle-document").innerHTML = markdown(data.oracle);
   document.getElementById("sober-document").innerHTML = markdown(data.sober);
+  document.getElementById("root-analysis-document").innerHTML = markdown(data.rootAnalysis);
   document.getElementById("process-document").innerHTML = markdown(data.process);
   document.getElementById("rationale-document").innerHTML = markdown(data.rationale);
   document.getElementById("build-id").textContent = `${data.runId || "unlabeled"} · ${(data.repository && data.repository.head || "no-head").slice(0, 12)}`;
 
   const verdicts = [
-    ["Soverain2", "Invariants only"],
-    ["Vibe Shell", "Distinct product"],
-    ["bshown", "Adapter after pull"],
-    ["Evidence", `${(data.iterations || []).length} recorded passes`],
+    ["Buyer", "Christian media org"],
+    ["Proof", "$2,500 paid audit"],
+    ["Portfolio", "$25k + $5k reserve"],
+    ["Verdict", "Profitable, not fundable yet"],
   ];
   document.getElementById("verdict-grid").innerHTML = verdicts.map(([label, value]) => `<div class="verdict"><span class="eyebrow">${escape(label)}</span><strong>${escape(value)}</strong></div>`).join("");
 
