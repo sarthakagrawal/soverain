@@ -23,6 +23,7 @@ if (currentBranch !== roles.orchestratorBranch) throw new Error(`run from ${role
 for (const prompt of ["venture-task", "missionary-task", "synthesis-task", "sober-task", "oracle-task"]) {
   assertFirstLine(resolve(root, `rewrite-loop/prompts/${prompt}.md`));
 }
+assertFirstLine(resolve(root, "rewrite-loop/question-brief.md"));
 requireClean(root, "orchestrator");
 
 function rolePath(role: Role): string {
@@ -109,10 +110,11 @@ for (let iteration = 1; iteration <= iterations; iteration += 1) {
   // Role generation may be parallelized by a future broker, but publication is
   // intentionally serialized: two simultaneous cherry-picks would race on the
   // orchestration worktree's index and make the evidence trail nondeterministic.
-  const venturePath = await invoke("venture", venture, `Critique ${currentDraft} as the commercially severe venture witness. Use BLUF, quantify assumptions where possible, name a smallest investable offer, and define falsifiable kill criteria.`, `docs(rewrite): add ${runId} venture pass ${n}`);
-  const missionaryPath = await invoke("missionary", missionary, `Critique ${currentDraft} in first person as the enthusiastic nontechnical missionary podcaster. Demand a no-CLI five-minute first success and describe the smallest offer you would buy.`, `docs(rewrite): add ${runId} missionary pass ${n}`);
+  const questionBrief = resolve(root, "rewrite-loop/question-brief.md");
+  const venturePath = await invoke("venture", venture, `Critique ${currentDraft} and answer ${questionBrief} as the commercially severe venture witness. Use BLUF, quantify assumptions where possible, name a smallest investable offer, and define falsifiable kill criteria. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} venture pass ${n}`);
+  const missionaryPath = await invoke("missionary", missionary, `Critique ${currentDraft} and answer ${questionBrief} in first person as the enthusiastic nontechnical missionary podcaster. Demand a no-CLI five-minute first success and describe the smallest offer you would buy. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} missionary pass ${n}`);
   const synthesis = `rewrite-loop/runs/${runId}/iterations/${n}/synthesis.md`;
-  currentDraft = await invoke("synthesis", synthesis, `Rewrite the product decision using current draft ${currentDraft}, venture analysis ${venturePath}, and missionary analysis ${missionaryPath}. Make hard decisions rather than averaging. Preserve Soverain's spiritual purpose and Renown's rigor while producing a legible, profitable, nontechnical offer.`, `docs(rewrite): add ${runId} synthesis pass ${n}`);
+  currentDraft = await invoke("synthesis", synthesis, `Rewrite the product decision using current draft ${currentDraft}, product-boundary brief ${questionBrief}, venture analysis ${venturePath}, and missionary analysis ${missionaryPath}. Make hard decisions rather than averaging. Preserve Soverain's spiritual purpose and Renown's rigor while producing a legible, profitable, nontechnical offer. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} synthesis pass ${n}`);
   event("iteration-complete", { iteration, synthesis: currentDraft });
 }
 

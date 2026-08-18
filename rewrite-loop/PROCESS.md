@@ -16,6 +16,8 @@ This process stress-tests and rewrites a product design through separated roles.
 
 Iteration 1 begins with `soverain-rewrite-draft-1.md`. Each later iteration begins with the preceding synthesis. The venture critic and missionary work independently. The synthesist then receives only their published analyses, the current draft, and repository source material. Iteration 5 becomes `soverain-rewrite-draft-2.md`.
 
+Every pass must also answer `rewrite-loop/question-brief.md`: the boundary between the canonical Soverain2 stack and a distinct product, plus the relationship among the existing Vibe Shell capability, bshown, and the “bash own” / “own bash” ambition. The first two preserved passes predate this amendment and are explicitly incomplete on that question; passes 3–5 must correct the omission rather than retroactively disguising it.
+
 ## Separation contract
 
 Each role has its own Git branch and worktree. Its `SOUL.rn` and `SOUL.md` exist only on that branch. Role prompts forbid reading sibling worktrees or branches. Published outputs are cherry-picked into the orchestration branch without the SOUL commits.
@@ -31,3 +33,5 @@ The checked-in run is a reference execution. A new run receives a unique UTC ide
 ## Evidence policy
 
 The process records prompts, public outputs, timestamps, exit states, tool versions, commit identifiers, content hashes, and explicit decision rationale. It does not request, preserve, or imply access to hidden model chain-of-thought. The oracle receives `design-rationale.md`, which is a concise, human-inspectable account of choices and tradeoffs.
+
+Every public role output must include an `Influence and acknowledgments` section satisfying `rewrite-loop/AGENTS.md`. This makes design influence visible without turning unverifiable private reasoning into evidence.

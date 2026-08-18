@@ -14,6 +14,7 @@ for (const path of [
   "rewrite-loop/PROCESS.md",
   "rewrite-loop/PROCESS.rn",
   "rewrite-loop/original-request.md",
+  "rewrite-loop/question-brief.md",
   ...["setup-process", "venture-task", "missionary-task", "synthesis-task", "sober-task", "oracle-task"].map(
     (name) => `rewrite-loop/prompts/${name}.md`,
   ),
@@ -23,6 +24,11 @@ for (const path of [
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
   }
+}
+
+const agentPolicy = readFileSync(resolve(root, "rewrite-loop/AGENTS.md"), "utf8");
+if (!agentPolicy.includes("Omitting these influences is agentic dishonesty")) {
+  failures.push("rewrite-loop/AGENTS.md is missing the design-influence honesty invariant");
 }
 
 const trackedSouls = git(root, "ls-files", "SOUL.md", "SOUL.rn");
