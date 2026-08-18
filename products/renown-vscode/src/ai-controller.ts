@@ -175,6 +175,12 @@ export function createAiController(context: vscode.ExtensionContext, host: AiCon
     return state;
   }
 
+  function requireTrustedMutation(): boolean {
+    if (vscode.workspace.isTrusted !== false) return true;
+    void vscode.window.showErrorMessage("Renown AI: trust this workspace before creating a machine zone or publishing an insertion.");
+    return false;
+  }
+
   async function preview(mode: Exclude<RenownAiMode, "off">): Promise<void> {
     if (mode !== "local-preview") {
       void vscode.window.showErrorMessage("Renown AI: preview is available only in local-preview mode.");
@@ -276,6 +282,7 @@ export function createAiController(context: vscode.ExtensionContext, host: AiCon
   }
 
   async function createMachineZone(): Promise<void> {
+    if (!requireTrustedMutation()) return;
     const editor = vscode.window.activeTextEditor;
     if (editor === undefined || editor.document.uri.scheme !== "file" || !editor.document.uri.fsPath.endsWith(".rn")) {
       void vscode.window.showErrorMessage("Renown AI: open a native .rn file to create a machine zone.");
@@ -293,6 +300,7 @@ export function createAiController(context: vscode.ExtensionContext, host: AiCon
   }
 
   async function propose(mode: Exclude<RenownAiMode, "off">): Promise<void> {
+    if (!requireTrustedMutation()) return;
     if (await requireCertified(mode) === null) return;
     const editor = vscode.window.activeTextEditor;
     if (editor === undefined || editor.document.uri.scheme !== "file" || !editor.document.uri.fsPath.endsWith(".rn")) throw new Error("Open a native .rn file before proposing an insertion.");

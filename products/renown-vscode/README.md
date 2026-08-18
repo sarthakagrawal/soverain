@@ -108,8 +108,10 @@ remains unavailable unless all seven prerequisites report true. The conditional
 guarantee covers broker-mediated disclosure of exact, committed `.rn` ranges
 and publication as a new insertion whose original prefix and suffix are
 byte-identical. Trusted code adds `^machine-provenance1` to every inserted
-sequence. The native Linux worker is a byte-release relay, not the model; LM
-Studio still runs on the Mac. See `deploy/renown-local-ai/README.md` and
+sequence. Workspace Trust is also required before the extension can create a
+machine zone or begin a certified publication. The native Linux worker is a
+byte-release relay, not the model; LM Studio still runs on the Mac. See
+`deploy/renown-local-ai/README.md` and
 `specs/contracts/renown-agent-1.md` before enabling this mode.
 
 Each certified disclosure has a durable content-addressed receipt containing

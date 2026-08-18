@@ -360,8 +360,10 @@ retried by code rather than trusted to the model (claim VSC-AI-2).
 **Treat certified Linux as a conditional guarantee.** `certified-linux` never
 downgrades to preview. It stays unavailable unless native Harkness, session
 revocation, Writ selection, Written authority, audit v2, identity checkpoints,
-and witnessed audit are all current. A session binds exact, clean, committed
-`.rn` paths and an optional bounded rag query. Writ selects ranges from the
+and witnessed audit are all current. Workspace Trust is required before a
+machine zone can be added or a certified publication can begin. A session
+binds exact, clean, committed `.rn` paths and an optional bounded rag query.
+Writ selects ranges from the
 committed Git objects; the broker independently verifies every object, range,
 content digest, and receipt before Harkness can authorize release. The durable
 access receipt records paths, byte ranges, and digests, never plaintext.
