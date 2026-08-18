@@ -71,7 +71,7 @@ const manifest = {
     "Public design rationale is recorded; private model chain-of-thought is neither captured nor disclosed.",
     "Codex service-side implementation details and unavailable telemetry cannot be reconstructed from local files.",
     "Generated viewer data embeds this manifest and is therefore excluded from the manifest hash set; viewer source, checks, and final rendered behavior are verified separately.",
-    "The first two preserved passes predate the current product-boundary amendment and design-influence ledger requirement.",
+    "Primary reference outputs remain byte-identical to their role commits; a concurrent mid-run influence-heading amendment and its later rewrites are recorded separately rather than retroactively altering those outputs.",
   ],
 };
 writeFileSync(resolve(outputRoot, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);

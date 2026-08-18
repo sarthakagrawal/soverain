@@ -10,7 +10,7 @@ const js = readFileSync(resolve(root, "rewrite-loop/viewer/app.js"), "utf8");
 const dataSource = readFileSync(resolve(root, "rewrite-loop/viewer/data.js"), "utf8");
 const failures: string[] = [];
 
-for (const id of ["main", "bluf-heading", "manifest-panel", "final-document", "iterations", "oracle-document", "sober-document"]) {
+for (const id of ["main", "bluf-heading", "manifest-panel", "final-document", "iterations", "oracle-document", "sober-document", "root-analysis-document"]) {
   if (!html.includes(`id="${id}"`)) failures.push(`missing required element #${id}`);
 }
 for (const local of ["styles.css", "data.js", "app.js"]) {

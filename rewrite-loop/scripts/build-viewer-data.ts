@@ -34,6 +34,7 @@ const payload = {
   rationale: read("rewrite-loop/design-rationale.md"),
   oracle: read(`rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`) ?? read("rewrite-loop/reviews/oracle-meta-review.md"),
   sober: read(`rewrite-loop/runs/${runId}/reviews/sober-review.md`) ?? read("rewrite-loop/reviews/sober-review.md"),
+  rootAnalysis: read(`rewrite-loop/runs/${runId}/reviews/root-recursion-analysis.md`) ?? read("rewrite-loop/reviews/root-recursion-analysis.md"),
   manifest: read(`rewrite-loop/runs/${runId}/metadata/manifest.json`),
 };
 
