@@ -52,6 +52,7 @@ try {
   });
   const payload = {
     schema: "soverain/rewrite-harkness-evidence@1",
+    runId,
     collectedAt: new Date().toISOString(),
     enforcement: "advisory — cooperative check, not containment",
     securityBoundary: false,
