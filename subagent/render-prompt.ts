@@ -11,12 +11,17 @@
 import { Database } from "bun:sqlite";
 import type { TaskId } from "./schema";
 import { getTask, getSubtasks, getCurrentSubtask, type TaskRow, type SubtaskRow } from "./repository";
+import { resolveDelegationSettings } from "./config";
+import type { DelegationSettings, ExecutionEnvelope } from "./delegation";
 
 export interface PromptContext {
   task: TaskRow;
   subtasks: SubtaskRow[];
   currentSubtask: SubtaskRow;
   worktreePath: string;
+  delegationSettings: DelegationSettings;
+  executionEnvelope: ExecutionEnvelope | null;
+  delegationManifest: unknown | null;
 }
 
 /**
@@ -39,6 +44,13 @@ export function loadPromptContext(
     subtasks,
     currentSubtask: currentResult.value,
     worktreePath,
+    delegationSettings: resolveDelegationSettings(worktreePath),
+    executionEnvelope: taskResult.value.execution_envelope
+      ? JSON.parse(taskResult.value.execution_envelope) as ExecutionEnvelope
+      : null,
+    delegationManifest: taskResult.value.delegation_manifest
+      ? JSON.parse(taskResult.value.delegation_manifest) as unknown
+      : null,
   };
 }
 
@@ -56,6 +68,10 @@ export function renderPrompt(ctx: PromptContext): string {
       : "[PENDING]";
     return `  ${i + 1}. ${status} ${st.name} (${st.number_of_tests} tests)`;
   }).join("\n");
+
+  const delegationSection = ctx.delegationSettings.mode === "narrowing-only" && ctx.executionEnvelope
+    ? `## Recursive Delegation\n\nRecursive delegation is available only through a validated narrowing manifest. A child may not gain scope, responsibilities, compute ability, reasoning level, context, parallelism, spend, child count, or delegation depth. Your current execution envelope is:\n\n\`\`\`json\n${JSON.stringify(ctx.executionEnvelope, null, 2)}\n\`\`\`\n${ctx.delegationManifest ? `\nYour own parent-issued delegation manifest is:\n\n\`\`\`json\n${JSON.stringify(ctx.delegationManifest, null, 2)}\n\`\`\`\n` : ""}\nTo delegate, write a narrower TaskRequest and run \`bun subagent/developer-commands/delegate-task.ts --input <request.json>\`. Never launch an unmanifested child.`
+    : `## Recursive Delegation\n\nRecursive delegation is unavailable for this task. Do not create or launch subagents.`;
 
   return `# Task Assignment
 
@@ -76,6 +92,8 @@ Write your implementation to: \`${task.file}\`
 ## Context
 
 ${context.map((c) => `- ${c}`).join("\n")}
+
+${delegationSection}
 
 ## Subtask Roadmap
 

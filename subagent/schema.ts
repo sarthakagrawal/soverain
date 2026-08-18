@@ -1,4 +1,5 @@
 import { type } from "arktype";
+import { ExecutionEnvelope } from "./delegation";
 
 // ─── Branded ID types ─────────────────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ export const TaskRequest = type({
   subagent_instructions: "string > 0",
   subagent_definition: "string > 0",
   subagent_context: "string[]",
+  "execution_envelope?": ExecutionEnvelope,
   subtasks: SubtaskDefinition.array().atLeastLength(1),
   "probes_dir?": "string",
 });

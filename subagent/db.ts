@@ -15,6 +15,9 @@ export function createDb(path?: string): Database {
       subagent_instructions TEXT NOT NULL,
       subagent_definition TEXT NOT NULL,
       subagent_context TEXT NOT NULL,
+      execution_envelope TEXT,
+      parent_task_id TEXT,
+      delegation_manifest TEXT,
       current_subtask_order INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'in_progress',
       probes_dir TEXT,
@@ -22,6 +25,17 @@ export function createDb(path?: string): Database {
       updated_at TEXT NOT NULL
     )
   `);
+
+  const taskColumns = db.query("PRAGMA table_info(tasks)").all() as Array<{ name: string }>;
+  if (!taskColumns.some((column) => column.name === "execution_envelope")) {
+    db.run("ALTER TABLE tasks ADD COLUMN execution_envelope TEXT");
+  }
+  if (!taskColumns.some((column) => column.name === "parent_task_id")) {
+    db.run("ALTER TABLE tasks ADD COLUMN parent_task_id TEXT");
+  }
+  if (!taskColumns.some((column) => column.name === "delegation_manifest")) {
+    db.run("ALTER TABLE tasks ADD COLUMN delegation_manifest TEXT");
+  }
 
   db.run(`
     CREATE TABLE IF NOT EXISTS subtasks (

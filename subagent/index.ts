@@ -15,8 +15,26 @@ export { createDb } from "./db";
 export {
   type SubagentConfig,
   resolveDbPath,
+  resolveDelegationSettings,
   writeConfig,
 } from "./config";
+
+export {
+  DelegationSettingsInput,
+  ExecutionEnvelope,
+  DEFAULT_DELEGATION_SETTINGS,
+  normalizeDelegationSettings,
+  authorizeDelegation,
+  delegationDigest,
+  executionEnvelopeDigest,
+  envelopeContainsPath,
+  type DelegationSettings,
+  type SpendUsage,
+  type DelegationIssue,
+  type DelegationManifest,
+  type DelegationOutcome,
+  type AuthorizeDelegationInput,
+} from "./delegation";
 
 export {
   type TaskRow,
@@ -26,6 +44,7 @@ export {
   getTask,
   getSubtasks,
   getCurrentSubtask,
+  getDelegatedTaskEnvelopes,
   getAttemptsForSubtask,
   getAttemptsForTask,
   countAttemptsForSubtask,
@@ -48,6 +67,7 @@ export {
   type MergeResult,
   provisionWorktree,
   mergeWorktree,
+  mergeWorktreeInto,
   cleanupWorktree,
   listWorktrees,
 } from "./worktree";

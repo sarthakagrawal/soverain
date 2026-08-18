@@ -157,6 +157,44 @@ export function mergeWorktree(
   return ok({ merged: true, conflicts: false, output: merge.stdout });
 }
 
+/**
+ * Merge a completed child task into its parent's existing worktree without
+ * switching the repository's main checkout. Recursive delegation uses this
+ * path so successful child work returns to the delegating agent, not directly
+ * to the user's target branch.
+ */
+export function mergeWorktreeInto(
+  worktreeInfo: WorktreeInfo,
+  targetWorktreePath: string,
+): Result<MergeResult, string> {
+  const status = run(["git", "status", "--porcelain"], targetWorktreePath);
+  if (status.exitCode !== 0) return err(`Failed to inspect parent worktree: ${status.stderr}`);
+  if (status.stdout !== "") return err("Parent worktree must be clean before child merge");
+
+  const branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], targetWorktreePath);
+  if (branch.exitCode !== 0 || branch.stdout === "HEAD") {
+    return err("Parent worktree must be on a branch before child merge");
+  }
+
+  const merge = run(
+    ["git", "merge", "--no-ff", worktreeInfo.branch, "-m", `Merge delegated ${worktreeInfo.branch}`],
+    targetWorktreePath,
+  );
+  if (merge.exitCode === 0) {
+    return ok({ merged: true, conflicts: false, output: merge.stdout });
+  }
+
+  const conflictStatus = run(["git", "status", "--porcelain"], targetWorktreePath);
+  const hasConflicts = conflictStatus.stdout.split("\n").some((line) =>
+    /^(?:UU|AA|DD|AU|UA|DU|UD) /.test(line),
+  );
+  run(["git", "merge", "--abort"], targetWorktreePath);
+  if (hasConflicts) {
+    return ok({ merged: false, conflicts: true, output: `${merge.stdout}\n${merge.stderr}`.trim() });
+  }
+  return err(`Child merge failed: ${merge.stderr}`);
+}
+
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
 
 export function cleanupWorktree(
