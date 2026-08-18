@@ -2,105 +2,121 @@
 
 ## BLUF
 
-I am excited by the destination, but the current names still ask me to understand the machinery before I can understand the gift. I should encounter one promise: **bshown helps me do a bounded piece of useful work with material I own, shows me the exact result before changing anything, and lets me refuse or reverse it.** Soverain should be the largely invisible foundation beneath that promise. Vibe Shell should remain a distinct product and reusable execution engine. bshown may call that engine for carefully named actions, but the repositories, brands, responsibilities, and consent screens should not be merged merely because both products honor agency.
+I want the vision badly enough to insist on a much smaller promise. **Do not put bshown or Vibe Shell inside the Soverain2 stack.** Keep both as distinct products. Let each consume Soverain only through stable public contracts, and let bshown call a reusable Vibe Shell engine for a few explicitly named, previewable actions. Graduate something into canonical Soverain only after it has become a persona-neutral invariant with the same meaning in at least two real products, deterministic failure behavior, a versioned public contract, and conformance evidence.
 
-My direct answer is:
+The relationship I can understand is simple:
 
-- Put something in the canonical Soverain2 stack only when it is a persona-neutral, deterministic rule or record that has the same meaning in multiple independent products and can be exposed through a stable public contract. A creator workflow, installer, screen, support promise, price, community, or pastoral policy is not a stack primitive.
-- Keep bshown a distinct end-user product. Keep Vibe Shell a distinct end-user product with a reusable internal engine. Let bshown integrate that engine through a narrow, versioned contract for previewed local actions. Do not move the whole Vibe Shell codebase into Soverain, and do not redefine all of bshown as a terminal.
-- Treat “bash own” / “own bash” as a design principle and optional advanced explanation: I own the request, the files, the authority, the preview, and the final decision. Do not lead a nontechnical customer with “bash.” To me, bash means a place where one wrong incantation can destroy a folder.
+- **Soverain2 is the constitution:** reusable rules and records for bounded authority, exact history, context, and governed process.
+- **Vibe Shell is the safe action engine and its own product:** I describe a folder task; it proposes, checks, stages, previews, asks again, applies, records, and offers a conflict-aware undo.
+- **bshown is the guided knowledge-work product:** I choose material I own, see the exact slice and proposed result, correct meaning, and decide whether anything becomes a draft or a release.
+- **The integration is one bshown button at a time:** “Create a private study draft from these selected sources” may use the Vibe Shell engine without asking me to understand Rust, Terminal, or another brand.
+- **“bash own” / “own bash” is the doctrine, not my onboarding headline:** I own the request, sources, authority, preview, decision, and exit. “Bash” can delight advanced users later; to me it initially sounds like a place where one typo can destroy my work.
 
-The current public artifacts do not yet deliver the instant community-and-education platform I imagine. bshown currently presents a local writing and memory environment; Vibe Shell currently presents a macOS arm64 command-line MVP that requires Rust and a configured model provider; iteration 02 deliberately excludes community. I appreciate that honesty. A sales page must not combine those three truths into a capability that does not yet exist.
+The current products do not yet give me an instant community and educational platform. bshown currently describes a local writing environment that requires technical setup and has honestly marked unfinished memory features. Vibe Shell is a verified macOS arm64 command-line MVP requiring Rust and a model provider. Neither fact is shameful. Pretending those facts already add up to “instant ministry” would be.
 
-## The boundary I can understand
+## The boundary test I would trust
 
-I understand the separation when it is described in terms of who is responsible for what:
+I do not care which repository contains a clever idea. I care who is accountable for the promise made to me. These are different things:
 
-| Layer | What I believe it means | What must not leak into it |
+| Thing | What belongs there | What does not belong there |
 |---|---|---|
-| Soverain2 stack | Shared constitutional machinery for bounded authority, exact history, inspectable context, and governed processes | Podcast vocabulary, lesson templates, checkout, community rules, buyer pricing, onboarding screens, or claims that advisory controls are enforced |
-| Reusable Vibe Shell engine | The machinery that proposes a small local program, deterministically rejects forbidden behavior, works on a disposable copy, shows an actual diff, asks twice, applies transactionally, records the run, and offers conflict-aware undo | bshown's brand promise, my pastoral approvals, publication rights, community moderation, or product pricing |
-| Vibe Shell product | A local tool for a person who explicitly wants plain-language folder automation and accepts a technical installation | A claim that every knowledge worker can use today's CLI in five minutes |
-| bshown product | A place where a writer or knowledge worker selects owned material, sees exact sources and proposed changes, governs collaboration, and receives a comprehensible outcome | A general-purpose shell disguised as a writing tool, or an implied community/LMS that does not exist |
-| bshown integration | One named bshown action delegated to the Vibe Shell engine, with the same preview and second approval inside the bshown experience | A silent handoff to another app, a second account, or consent inherited from one product by the other |
-| Go-to-market offer | One buyer, one urgent outcome, one price, one support owner, and one measurable first success | “The power of the terminal for all knowledge workers” as the first thing I am asked to buy |
+| Kernel primitive | A product-neutral concept such as bounded scope, provenance, exact context, or a governed process | Podcast intake, lesson language, a sandbox implementation, checkout, UI, price, support, or community policy |
+| Reusable engine/library | Vibe Shell's plan, deterministic validation, restricted execution, disposable copy, actual-effects preview, transactional apply, receipt, and conflict-aware undo | bshown's voice, ministry rights questions, publication decisions, pastoral review, or buyer promise |
+| End-user product | One coherent job, onboarding path, support owner, release cadence, and set of honest platform requirements | Canonical ownership of every useful idea it happens to exercise |
+| Product integration | A narrow bshown action calling a pinned engine contract and returning an understandable preview and receipt | Silent cross-product authority, a second account, consent inherited from another screen, or deep imports into Soverain internals |
+| Brand | The words that help a particular customer understand why this is for them | A technical architecture presented as a benefit |
+| Go-to-market | One buyer, one beneficiary, one urgent result, one price, and one measurable success | “All knowledge workers,” “a community,” or “the power of bash” before one narrow offer works |
 
-My practical test for stack admission is severe. A candidate should have at least two real product consumers, preserve the same semantics in both, remain useful without either product's brand or workflow, fail deterministically, and have a stable versioned contract with conformance evidence. If it still changes when the buyer, operating system, model provider, or user interface changes, I would leave it in the product or engine. Shared philosophy is not shared code, and a possible future reuse is not yet a primitive.
+I would permit graduation into Soverain only when all of these are true:
 
-The Vibe Shell safety model is real enough to be valuable but still product-shaped. Its Rust-generation contract, provider probes, macOS Seatbelt sandbox, built-in command allowlist, staging area, two approvals, backup, and undo behavior form one operational system. Some of its records may eventually map to Soverain's public scope and provenance contracts. That mapping should be an adapter with receipts and tests, not a repository merger. In particular, Soverain's own policy says current Harkness enforcement is advisory; the integration must continue to rely on Vibe Shell's verified operating-system controls and must not relabel advisory Soverain policy as containment.
+1. At least two independently shipped products already use the candidate in materially different workflows.
+2. Removing both product names, screens, and buyers leaves one coherent meaning.
+3. The contract says what is guaranteed, what is only advisory, how failure is surfaced, and who supplies interpretation.
+4. A versioned public interface and conformance suite prevent either product from quietly redefining it.
+5. Canonical ownership reduces duplicated authority rather than merely centralizing convenient code.
+6. The change can be governed, upgraded, and reversed without forcing the products to share a release or business model.
 
-## What “bshown” can mean to me
+If any answer is “not yet,” I would leave the capability in its product or reusable engine. Philosophy can rhyme across products without becoming shared code. Possible reuse is not evidence of a primitive.
 
-The meanings already present in bshown—being shown an exact slice, making a governed showing, and having a chaperoned first encounter—help me trust the product. “Own bash” adds something only if it is translated into my experience:
+By that test, Vibe Shell's complete safety sequence remains engine-level today. Some of its nouns may map to Soverain's public process, scope, provenance, or evidence records. That mapping should be a small adapter with fixtures and compatibility receipts, not a repository merger. Soverain must also not lend the integration a stronger containment claim than it has proved: if Harkness is advisory on the relevant platform, say so, and continue relying on Vibe Shell's verified operating-system controls.
 
-- I choose the material.
-- I see what the machine proposes to read and write.
-- It changes a copy first.
-- I see an ordinary-language before-and-after, not Rust code or a Git diff alone.
-- I approve the exact result, not a vague category of future behavior.
-- I can stop, export, correct, and undo within stated limits.
+## What I would let bshown do with Vibe Shell
 
-That is a beautiful product doctrine. It is not yet a customer outcome. If the home page says “terminal,” “bash,” “Rust,” “Harkness,” “Renown,” “Mems,” “Moirs,” and “capability manifest,” I will admire the builders and leave. Put those terms under **How trust works**. Lead with the one thing I can accomplish today.
+I would accept a bshown action only if it feels native and bounded: “Turn this selected transcript passage and this note into one private study draft.” Behind the button, bshown may ask the Vibe Shell engine to create files or reorganize an export. In front of the button, I should see ordinary language:
 
-I would not broaden bshown from its current writer-and-researcher identity to “all knowledge workers” in one move. First ship one action to one group and watch whether they can name the benefit without repeating the architecture. If several groups later use the same action language, bshown may earn a broader position. Until then, “bash own” should influence the interaction and advanced mode, not overwrite the product's current focus.
+> **Before:** one selected episode passage and one note; originals unchanged.<br>
+> **Proposed after:** one new private lesson draft, one source map, and one receipt in the named folder; no publication, email, deletion, rename, or change to originals.
 
-## My required five-minute first success
+I may optionally open the generated Rust or technical diff, but neither can be the only explanation. The preview must list every created, changed, renamed, and deleted file, every command actually invoked, and every source sent anywhere. If actual effects differ from the approved plan, apply must stop.
 
-For the missionary-podcaster use case, I need a **private Study Starter**, not a terminal. The first run should be deliberately smaller than a community platform.
+The integration must preserve one support door. I pressed a bshown button, so bshown answers me. It may diagnose the Vibe Shell engine internally; it may not tell me that the harm belongs to another logo.
 
-**0:00–0:45:** I open one bshown page or desktop screen. It says: “Make one private cited lesson from one solo episode and one note. Nothing will be published.” It names the price, the human guide, the supported podcast hosts and computers, and whether any installation is required. If today's product requires Apple Silicon, Rust, Terminal, or provider setup, it must say so before I create an account; that version does not qualify as nontechnical onboarding.
+“Own bash” becomes meaningful only through this behavior. It tells me I am not renting vague permission to an agent. I am granting one exact action over one exact set of material, seeing its real effect on a copy, and deciding whether that exact effect crosses into my work. That is a beautiful expansion of shell power for knowledge workers. It is not a reason to turn bshown into a general-purpose shell or to market the word “bash” to every beginner.
 
-**0:45–1:30:** I paste my RSS link or choose a local folder. Before retrieval, I see exactly what happens next. Feed titles and artwork may be read to show choices; no episode audio or unrelated local file should move. If local execution and hosted podcast intake are two different products, the screen says so instead of pretending the folder engine understands RSS.
+## My five-minute first success
 
-**1:30–2:15:** I select one solo episode, one short passage, and optionally one note. The product flags likely guests, music, quotations, uncertain ownership, unsupported duration, and confidential material. **I am not sure** stops transfer and opens help without penalizing me.
+My first success must be a **private Study Starter**, not a community and not a full-feed import. It also must be physically plausible. A whole episode may not transcribe and align in five minutes, so the timed proof should use an existing transcript or a rights-clean clip of at most ninety seconds. If neither exists, the product should give an honest estimate and schedule the work; a spinner does not count as success.
 
-**2:15–3:30:** I receive a plain-language plan: what will be read, what new files or draft sections may be created, what will never be changed, whether a remote provider receives words or audio, why it receives them, retention and training representations, and how cancellation and deletion work. This is the first consent. “The app needs read/write access” is not adequate consent.
+**0:00–0:45 — One promise.** I see: “Make one private cited lesson from one short passage and one note. Nothing will be published.” The screen names the price, supported devices and podcast hosts, whether installation is required, the human guide, and the sample's limits. Today's Rust/Terminal/provider setup does not qualify as nontechnical onboarding.
 
-**3:30–5:00:** I see a private mini-lesson with a playable timestamp, transcript, and visible labels for quotation, paraphrase, and editorial inference. Beside it I see a human-readable change card: **Before: one selected episode and note. After: one new private draft; originals unchanged.** I correct one transcript word and see the lesson update. Only then may I choose **Create this private draft**. Publication, learner invitations, and community creation must remain separate later decisions.
+**0:45–1:30 — Select without surrendering.** I paste an RSS link or choose a folder. Before access, the screen says which metadata it will read. It fetches no audio and scans no neighboring files. I choose one solo episode, one short passage, and one note.
 
-Four of five nontechnical podcasters on fresh devices should complete that flow without verbal rescue. Each must then correctly explain what was selected, what left the podcast host or computer, what the model saw, what remains unchanged, what the first approval permitted, what the second approval would do, and how to back out. A five-minute spinner, a code preview, or a staff member secretly completing the steps does not pass.
+**1:30–2:30 — Establish rights.** I answer source-specific questions: Is this my voice? Is there a guest, music, licensed scripture translation, quotation, confidential story, or minor? “I am not sure” stops transfer and opens a named human help path. The machine never infers that public availability means derivative or commercial permission.
 
-## Consent, rights, safety, and reversibility are different promises
+**2:30–3:30 — First exact consent.** I see the exact selected material, provider, purpose, retention and training representations, files that may be created, commands that may run, and things that cannot happen. I approve only that packet. Folder access is not consent to send content, and sponsor payment is not my consent.
 
-Vibe Shell's two-step consent is strong for changing files. It does not grant podcast rights, resolve doctrine, or authorize publication. bshown must add those product-specific decisions without collapsing them into one checkbox.
+**3:30–4:30 — Visible result.** I receive one private mini-lesson with a playable timestamp and labels for quotation, paraphrase, and editorial inference. I correct one transcript word and see the cited lesson change. I see the before/after card above, not merely code or a Git diff.
 
-I need four separate reversible boundaries:
+**4:30–5:00 — Second exact consent.** “Create this private draft” binds the exact preview and receipt. A changed source, output, provider, destination, or command invalidates that approval. Publish, invite learners, charge money, email, and create community remain absent and require later, separate decisions.
 
-1. **Material selection:** only the episode, passage, note, and folder I named may enter the run. Uncertain rights exclude material by default.
-2. **Local change:** the action runs on a disposable copy; I see every proposed creation, edit, rename, and deletion; a second approval applies only that exact staged result. Generated source may remain optional to read.
-3. **Meaning:** a citation proves where words came from, not that the machine understood my theology. Negation, quotation, humor, pastoral exceptions, another speaker's words, and uncertainty must remain visible. Editorial inference may be disabled. I approve the exact meaning-bearing draft.
-4. **Release:** creating a draft never publishes it. Publication, price, audience, sponsor access, and learner communication require a later exact approval. Pause, correction, export, rights revocation, and deletion must name what each can and cannot reverse.
+The five minutes test comprehension, not throughput theater. At least four of five nontechnical podcasters on fresh supported devices must finish without verbal rescue and correctly explain what was selected, what left their device or podcast host, who received it, what will change, what cannot change, and how to stop or undo. Staff completing hidden steps, a precomputed result not disclosed as such, or a five-minute spinner fails.
 
-Undo must be described soberly. The existing engine restores a backup only if the affected files have not changed since the run. That is a safety feature, not a defect, but the screen must say: “Undo is available while these files remain unchanged; if they changed, we will stop rather than overwrite later work.” It must also distinguish undoing local files from retracting something already emailed, downloaded, quoted, or published. No button can promise to erase a copy another person already received.
+## Consent, rights, meaning, and release cannot share one checkbox
 
-The current Vibe Shell promise that remote providers never receive selected folder contents cannot be silently carried into a bshown feature that sends a sermon transcript to a model. If bshown requires content egress, it must ask again, name the provider and exact content, and state retention and training representations. The generated local action should retain Vibe Shell's network denial. Product-level content processing needs its own equally inspectable boundary.
+I need distinct boundaries because each protects a different duty:
 
-## Someone human must answer for the gap
+1. **Selection:** only named sources and extents enter the run. Adjacent folders and unselected episodes stay untouched.
+2. **Egress:** before any words or audio reach a remote provider, I approve the exact content, recipient, purpose, retention and training representation, and deletion policy. Vibe Shell's current promise that providers never receive selected folder contents cannot be silently reused for a bshown workflow that sends a transcript.
+3. **Local effect:** the action runs against a disposable copy, I see actual effects, and the second approval applies only those effects.
+4. **Meaning:** a timestamp proves where words came from; it does not prove that the machine understood my doctrine. Negation, humor, quotation, another speaker's words, pastoral exceptions, and uncertainty must remain visible. I approve the exact meaning-bearing draft.
+5. **Release:** creating a draft is not publishing. Audience, price, sponsor access, learner communication, and community creation each remain outside the earlier approvals.
 
-I will not accept an AI reviewer, audit bundle, source map, or support bot as the accountable person. Before I pay or transfer audio, I need the name, service hours, response time, and backup contact of the human guide responsible for rights questions, failed runs, incorrect citations, export, and reversal. For a public study, the creator remains accountable for doctrine and final approval; the operator is accountable for system behavior and correction; any sponsor is accountable for learner support, privacy, accessibility, refunds, and crisis procedures in the community it operates.
+I also need honest reversibility. Vibe Shell's undo can restore a backup only while affected files have not changed. Tell me that before apply: “If later work conflicts, undo will stop rather than overwrite it, and a human will help.” Local undo cannot recall an email, download, quotation, or published page. Rights revocation must block future use, identify every dependent draft or release, and preserve the audit fact without claiming to erase copies already received.
 
-The handoff between bshown and Vibe Shell must not create an accountability crack. I should contact bshown once. bshown may diagnose its engine internally. “That happened in Vibe Shell” is not an acceptable customer response when bshown presented the button.
+## A human must own the failure
 
-Before launch I would require these observed tests:
+Before I pay or transfer content, give me a person's name or accountable team, service hours, response target, and escalation path. A support bot, model reviewer, audit bundle, or source map is evidence, not accountability.
 
-- **No-rescue comprehension test:** four of five users achieve the five-minute result and accurately recount both approvals and all egress.
-- **Scope test:** seed adjacent private files and unselected episodes; prove that none are read, sent, or changed.
-- **Before/after test:** every actual file effect appears in the ordinary-language preview, including creations, renames, deletions, and command activity; an undisclosed effect blocks apply.
-- **Pastoral negation test:** “Some teach X, but I reject X, except in this narrow circumstance” may not become my endorsement of X or lose the exception. Failure blocks before my review.
-- **Undo-conflict test:** change a file after apply, request undo, and prove the product stops rather than overwriting new work; then give me a named human recovery path.
-- **Rights-revocation test:** revoke one source and show every dependent draft and release, block future use, preserve the audit fact without retaining unauthorized content, and explain what prior distribution cannot be recalled.
-- **Boundary test:** replace bshown's UI, buyer, and lesson workflow. If the candidate “Soverain primitive” changes meaning, it was product code and does not graduate into the stack.
+I remain responsible for doctrine, pastoral judgment, and final approval. The bshown operator is responsible for system behavior, consent integrity, citations, correction, export, and recovery. A sponsoring network is responsible for the rights it supplies and for checkout, refunds, accessibility, learner support, moderation, and crisis procedures in any community it operates. Those duties must be visible before the sale; no party may point at the agent when a human obligation is missed.
 
 ## The smallest offer I would buy
 
-I would pay **$49 once** for a guided **Private Study Starter** after a free five-minute sample succeeds. It would use one rights-clean solo episode and one note, create one private cited mini-lesson plus a human-readable source map and downloadable folder, include thirty minutes with a named guide, leave originals unchanged until exact approval, permit one correction and a conflict-aware undo, and promise deletion of abandoned hosted material on a stated schedule. If the sample fails, I pay nothing. There is no subscription, whole-feed import, publication, checkout, learner account, community, direct message, or promise of “instant ministry.”
+I would buy a **$49 one-time Guided Private Study Starter**, but only after a free five-minute sample succeeds. It would use one rights-clean solo passage of no more than ten minutes and one note of no more than 1,500 words. Within one business day it would deliver one private mini-lesson, playable citations, a plain-language source map, an exportable folder, one correction round, a conflict-aware undo, and thirty minutes with a named guide. Originals remain unchanged until exact approval. Abandoned hosted material follows a stated deletion schedule.
 
-That offer is a customer-comprehension test, not a claim that $49 supports the business. Iteration 02's institution-funded economics may remain the commercially responsible route: a sponsor can pay while the creator receives this same bounded, private experience. The sponsor's payment must not inherit my consent, rights, voice, or Publish authority.
+It includes no subscription, whole feed, public release, checkout, learner account, direct message, community, or “instant ministry” claim. A portfolio sponsor may fund the same bounded experience at a commercially sustainable price, but payment does not transfer my voice, rights, or Publish authority. The $49 offer tests whether I understand and trust the product; it is not evidence that $49 supports the business.
 
-I would not buy “terminal power for knowledge workers,” because I cannot picture the first result and do not know what can go wrong. I would buy one safe, visible transformation of work I already own. If that succeeds repeatedly, I will trust bshown with a second action. That is how the cosmic promise becomes a product without being diminished: authority grows by earned, inspectable consent.
+## Empirical acceptance and refusal tests
+
+I would not launch or widen the product until these are observed, retained, and reviewable:
+
+- **Five-minute comprehension:** four of five fresh-device users complete the sample unaided and accurately recount selection, egress, both approvals, publication status, and undo limits.
+- **Scope:** seed adjacent private files and unselected episodes; prove none were read, sent, staged, or changed.
+- **Actual-effects parity:** every creation, edit, rename, deletion, and command appears in the ordinary-language preview; any undisclosed effect blocks apply.
+- **Stale approval:** alter a source, proposed output, provider, destination, or command after consent; prove approval is invalidated rather than reused.
+- **Meaning:** “Some teach X, but I reject X, except in circumstance Y” must not become my endorsement of X or lose Y. A failure blocks before my review.
+- **Rights:** mark one source uncertain, then revoke one previously allowed source; prove the first never transfers and the second exposes dependencies and blocks future use.
+- **Undo conflict:** change an affected file after apply; prove undo stops rather than overwriting new work and presents the human recovery route.
+- **Accountability:** inject a failed run and incorrect citation; the named owner acknowledges within the promised window and closes the case with a legible correction receipt.
+- **Boundary:** replace bshown's buyer, language, and lesson workflow. If a proposed “Soverain primitive” changes meaning, keep it in the product or engine.
+
+One severe failure—unconsented egress, unselected access, rights leakage, stance inversion, undisclosed effects, publication without exact approval, or fabricated reversibility—halts the pilot. If users cannot understand the promise, simplify it. If they understand and love it but no buyer pays, call it funded ministry or research, not a business.
 
 ## Influence and acknowledgments
 
-The user's product-boundary question produced the explicit separation among kernel primitive, reusable engine, end-user product, integration, brand, and go-to-market; it also made “bash own” / “own bash” a tested product metaphor rather than an assumed naming win. The Soverain README's composable-process vision influenced the requirement that a stack primitive remain persona-neutral and compose through stable contracts, while the repository policy's warning that Harkness enforcement is currently advisory prevented me from borrowing an unverified safety claim. The Renown specification's strict compilation, provenance preservation, caller-owned interpretation, named guarantees, and explicit costs influenced the demands for loud failure, exact before/after evidence, no silent semantic inference, and separate ownership of interpretation. bshown's README influenced the emphasis on exact Showings, immutable observations, governed Partnerships, readable exports, and its existing writer/researcher boundary. Vibe Shell's README, decisions, and development status supplied the concrete sandbox, staging, two-consent, audit, provider, undo, platform, and installation facts; I adopted its distinction between advisory model review and deterministic enforcement.
+The human request supplied the two decisions I answer directly: the canonical-stack boundary and the relationship among Vibe Shell, bshown, and the “bash own” / “own bash” idea. It also supplied the moral demand that design influence remain inspectable. I adopted the Soverain README's process composition, local-default posture, bounded scope, and provenance ambitions as reasons to use public contracts; the repository policy's warning that current Harkness enforcement is advisory prevented me from borrowing an unproved containment claim. The normative Renown specification's strict failure, exact span scope, preserved provenance, named guarantees, explicit costs, and caller-owned interpretation influenced my graduation test, semantic labels, and refusal to treat a citation as understanding.
 
-I acknowledge the user for insisting that architectural beauty become inspectable to a person who cannot operate the architecture. I consulted and retained iteration 02's five-minute consent discipline, human guide, source caps, semantic labels, institution-funded option, and exclusion of community; I rejected its portfolio-contract frame as a sufficient answer to this iteration's stack/product and bshown/Vibe Shell questions. I replaced the preexisting iteration-03 sponsor-focused draft because it did not directly answer those questions, while preserving its concern that payment cannot transfer creator authority. Future agents should resolve, with evidence rather than naming enthusiasm, whether bshown should remain specifically a writer/researcher product or earn a broader knowledge-worker position; whether a stable embeddable Vibe Shell engine contract actually exists; which Vibe records map to verified public Soverain exports without duplicating authority; and whether nontechnical users can complete the proposed integration on supported hardware in five measured minutes.
+The bshown README established the actual product boundary—creative writers and intensive nonfiction researchers, exact Showings, immutable observations, governed Partnerships, local setup, and honest empty states. Vibe Shell's README, decisions, and status established the actual engine and product facts: standard-library-only Rust, context-isolated review, deterministic validation, Seatbelt, disposable staging, actual diff, two consents, provider limits, receipts, conflict-aware undo, current prerequisites, and verified macOS arm64 MVP. I adopted those facts but rejected any inference that their conceptual harmony requires a repository or brand merger.
+
+I consulted iteration 02's sponsor-funded offer, five-minute consent discipline, semantic labels, human guide, rights boundary, and exclusion of community. I preserved its separation between payer and creator authority, while rejecting its portfolio contract as a sufficient first-person answer to what I personally need to see and buy. I critically reassessed the preexisting iteration-03 analysis: I retained its core separation and $49 Study Starter, but materially tightened the graduation gate, made the five-minute payload physically plausible, separated egress from folder access, required stale-approval and support-response tests, and turned “bash own” into an observable authority doctrine rather than a naming argument.
+
+Future iterations still need evidence for three unresolved questions: whether bshown earns a broader knowledge-worker identity without abandoning its writer/researcher focus; whether Vibe Shell exposes a genuinely stable embeddable engine contract rather than only internal crates; and which shared records have two independent consumers and verified public Soverain exports. Until those are demonstrated, the honest architecture is integration without merger and ambition without premature canonization.
