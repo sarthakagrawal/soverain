@@ -124,11 +124,15 @@ describe("single-clone Linux bootstrap", () => {
     expect(launcher).not.toContain("CREDENTIALS_DIRECTORY");
   });
 
-  test("post-agent gate rejects protected changes, symlinks, and remotes", () => {
+  test("post-agent gate admits only broker-digested protected manifests and rejects governance, symlinks, and remotes", () => {
     const checker = text("bootstrap/linux/bin/check-agent-diff.ts");
     expect(checker).toContain('git(["show", `${baseline}:fleet/config/protected-surface.manifest.json`])');
     expect(checker).toContain('"bootstrap/**"');
-    expect(checker).toContain("protectedFiles.length === 0");
+    expect(checker).toContain("protectedChange?.manifestDigest");
+    expect(checker).toContain("actualDigest !== expectedDigest");
+    expect(checker).toContain("agent candidate path set does not exactly equal");
+    expect(checker).toContain("receipt route cannot change governance paths");
+    expect(checker).toContain("protectedFiles.length === 0 || protectedChange !== null");
     expect(checker).toContain("symlinkFiles.length === 0");
     expect(checker).toContain("remoteNames.length === 0");
     expect(checker).toContain("expected.stdout");

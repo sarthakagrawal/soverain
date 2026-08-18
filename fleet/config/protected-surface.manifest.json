@@ -1,11 +1,13 @@
 {
-  "schemaVersion": 1,
-  "humanRatified": false,
+  "schemaVersion": 2,
+  "humanRatified": true,
   "authorityRoot": "/srv/soverain2",
   "allowedSignersFile": "/etc/soverain-fleet/allowed_signers",
   "requiredKeyType": "sk-ssh-ed25519@openssh.com",
   "protectedGlobs": [
     "AGENTS.md",
+    "bootstrap-linux.sh",
+    "bootstrap/**",
     "README.md",
     "specs/normative/**",
     "specs/contracts/**",
@@ -37,12 +39,15 @@
     "fleet/config/authority.json",
     "fleet/config/protected-surface.manifest.json",
     "fleet/config/signer-policy.json",
+    "fleet/schemas/**",
+    "fleet/protected-changes/**",
     "fleet/src/model.ts",
     "fleet/src/gate.ts",
     "fleet/src/artifacts.ts",
     "fleet/src/linux-runtime-entry.ts",
     "fleet/src/linux-promotion-entry.ts",
     "fleet/src/protected.ts",
+    "fleet/src/protected-change.ts",
     "fleet/src/promotion.ts",
     "fleet/src/receipts.ts",
     "fleet/src/verify.ts",
@@ -53,5 +58,44 @@
     "dependency-registry.json"
   ],
   "proposalRoot": "fleet/type-change-proposals",
-  "explanation": "Initial conservative candidate. It is fail-closed until the human owner personally reviews, edits if necessary, and ratifies it in a human-only session. Where canonical types share files with implementation, the whole file is protected."
+  "renownAuthorityRecord": "specs/normative/renown-authority.json",
+  "defaultReceiptGatedPaths": [
+    "README.md",
+    "specs/normative/renown-authority.json"
+  ],
+  "governancePaths": [
+    "AGENTS.md",
+    "fleet/config/protected-surface.manifest.json",
+    "fleet/config/signer-policy.json",
+    "fleet/src/protected.ts",
+    "fleet/src/protected-change.ts",
+    "fleet/schemas/protected-change-manifest.schema.json",
+    "fleet/schemas/protected-change-audit.schema.json",
+    "fleet/schemas/protected-change-evidence.schema.json",
+    "fleet/schemas/protected-change-approval.schema.json"
+  ],
+  "governanceGlobs": [
+    "bootstrap-linux.sh",
+    "bootstrap/**",
+    "fleet/config/**",
+    "fleet/schemas/**",
+    "fleet/src/gate.ts",
+    "fleet/src/linux-promotion-entry.ts",
+    "fleet/src/promotion.ts",
+    "fleet/src/protected-change.ts",
+    "fleet/src/protected.ts",
+    "fleet/test/protected-change.test.ts"
+  ],
+  "allowedGateIds": [
+    "writ-contract",
+    "shore-linux",
+    "renown-targeted",
+    "full-bun",
+    "typescript-build",
+    "build-health",
+    "fleet-protected",
+    "fleet-stack",
+    "impacted-consumers-linux"
+  ],
+  "explanation": "Human-ratified v2 protected surface. Protected agent authorship is permitted only through an exact-byte, receipt-gated change; governance paths remain direct-human-only."
 }

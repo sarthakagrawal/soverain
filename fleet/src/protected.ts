@@ -19,6 +19,7 @@ const INTRINSIC_PROTECTED = [
   "fleet/config/signer-policy.json",
   "fleet/src/gate.ts",
   "fleet/src/protected.ts",
+  "fleet/src/protected-change.ts",
   "fleet/src/promotion.ts",
   "fleet/src/linux-promotion-entry.ts",
 ] as const;
@@ -31,13 +32,22 @@ export function loadProtectedManifest(root = REPO_ROOT): ProtectedSurfaceManifes
   const path = join(root, "fleet/config/protected-surface.manifest.json");
   const value = JSON.parse(readFileSync(path, "utf8")) as Partial<ProtectedSurfaceManifest>;
   if (
-    value.schemaVersion !== 1 ||
+    value.schemaVersion !== 2 ||
     typeof value.humanRatified !== "boolean" ||
     typeof value.authorityRoot !== "string" ||
     typeof value.allowedSignersFile !== "string" ||
     value.requiredKeyType !== "sk-ssh-ed25519@openssh.com" ||
     !Array.isArray(value.protectedGlobs) ||
     typeof value.proposalRoot !== "string" ||
+    typeof value.renownAuthorityRecord !== "string" ||
+    !Array.isArray(value.defaultReceiptGatedPaths) ||
+    !Array.isArray(value.governancePaths) ||
+    !Array.isArray(value.governanceGlobs) ||
+    !Array.isArray(value.allowedGateIds) ||
+    !value.defaultReceiptGatedPaths.every((path) => typeof path === "string") ||
+    !value.governancePaths.every((path) => typeof path === "string") ||
+    !value.governanceGlobs.every((path) => typeof path === "string") ||
+    !value.allowedGateIds.every((id) => typeof id === "string") ||
     typeof value.explanation !== "string"
   ) {
     throw new Error("Protected-surface manifest is invalid or incomplete.");
@@ -71,6 +81,11 @@ export function isProtectedPath(path: string, manifest: ProtectedSurfaceManifest
   const normalized = normalizePath(path).replace(/^\.\//, "");
   return INTRINSIC_PROTECTED.includes(normalized as typeof INTRINSIC_PROTECTED[number]) ||
     manifest.protectedGlobs.some((glob) => globRegex(glob).test(normalized));
+}
+
+export function isGovernancePath(path: string, manifest: ProtectedSurfaceManifest): boolean {
+  const normalized = normalizePath(path).replace(/^\.\//, "");
+  return manifest.governancePaths.includes(normalized) || manifest.governanceGlobs.some((glob) => globRegex(glob).test(normalized));
 }
 
 export function changedFiles(root: string, base: string, candidate = "HEAD"): readonly string[] {
@@ -117,6 +132,7 @@ export function checkProtectedSurface(options: {
   readonly candidate?: string;
   readonly submitter: "agent" | "human";
   readonly requireRatification?: boolean;
+  readonly receiptValidated?: boolean;
 }): ProtectedCheck {
   const root = options.root ?? REPO_ROOT;
   const candidate = options.candidate ?? "HEAD";
@@ -128,7 +144,12 @@ export function checkProtectedSurface(options: {
     errors.push("Protected-surface manifest has not been personally ratified by the human owner.");
   }
   if (protectedFiles.length > 0 && options.submitter === "agent") {
-    errors.push(`Agent submission touches protected paths: ${protectedFiles.join(", ")}`);
+    const governanceFiles = protectedFiles.filter((path) => isGovernancePath(path, manifest));
+    if (governanceFiles.length > 0) {
+      errors.push(`Agent submission touches direct-human governance paths: ${governanceFiles.join(", ")}`);
+    } else if (!options.receiptValidated) {
+      errors.push(`Agent submission touches protected paths without a validated protected-change receipt: ${protectedFiles.join(", ")}`);
+    }
   }
   if (protectedFiles.length > 0 && options.submitter === "human") {
     for (const commit of commitsTouching(root, options.base, candidate, protectedFiles)) {

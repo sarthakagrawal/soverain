@@ -13,6 +13,8 @@ bun run fleet:scan
 bun run fleet:report
 bun run fleet:verify -- --project mita
 bun run fleet:gate -- --candidate . --base HEAD^
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
 bun run fleet:artifact-digest -- --artifact /srv/soverain-fleet/staging/<commit>/<consumer>
 bun run fleet:promote -- --candidate /srv/soverain-candidates/<id> \
   --candidate-ref <full-commit> --base <full-commit> --receipt <path>
@@ -28,6 +30,13 @@ bun run fleet:promote -- --candidate /srv/soverain-candidates/<id> \
 - `gate` rejects dirty authority trees, protected-surface violations,
   untracked type-bearing paths, deep imports, active-consumer singleton
   violations, and—when `--full` is supplied—the stack suite and build parity.
+- `protected-change verify` validates a closed exact-path manifest and its
+  candidate, audit, evidence, detached hardware signature, approval, expiry,
+  and replay boundary. `freeze` writes an ignored binary patch and fixed-ID
+  executable under `fleet/.local/protected-changes/<change-id>/`. The generated
+  script invokes `finalize`, reruns fixed allowlisted gates, stages only the
+  approved paths, creates a hardware-signed commit with authorship/approval
+  trailers, records the nonce, and stops before push or activation.
 - `promote` is Linux/root-only and is intended to be entered through the
   locked systemd broker. It accepts only candidate worktrees, exact commit
   IDs, same-tree/same-consumer passing receipts, a ratified protected
@@ -59,8 +68,8 @@ change` are valid outcomes.
 2. Compose it only from verified public interfaces in this authority.
 3. If blocked, record one primitive-level gap plus a consumer acceptance case;
    never add a consumer-local shim, fork, pin, vendor copy, or deep import.
-4. If the gap touches the protected manifest, stop at a prose proposal under
-   `fleet/type-change-proposals/` for the human owner.
+4. If the gap touches a protected path, select a prose proposal and use the
+   receipt-gated workflow. Governance-control changes remain human-only.
 5. Otherwise add generic conformance coverage and implement the reusable
    improvement only in `soverain2`.
 6. Gate the candidate with the stack suite, typecheck/build, source–`dist`
@@ -75,21 +84,23 @@ The initial pressure order is Mita, AI Skill Creation, Proctor, Athena,
 Analog Futures, then Capture One. Legacy repositories remain readable
 migration evidence but can never resolve as dependency providers.
 
-## Human-only protected boundary
+## Receipt-gated protected boundary
 
-`fleet/config/protected-surface.manifest.json` is intentionally fail-closed
-until the human owner personally reviews and ratifies it. After ratification,
-agent submissions touching a protected path are rejected before signature
-verification. A protected human change must be authored through the separate
-human account and every touching commit must carry a valid SSH signature from
-the sole allowlisted hardware-backed FIDO key. Agents may write only prose
-proposals in `fleet/type-change-proposals/`; they may not implement canonical
-type changes.
+The v2 manifest keeps the protected surface fail-closed while permitting one
+narrow agent-authorship route. A tracked manifest names every payload byte and
+mode, a different fresh-context agent audits the frozen candidate,
+deterministic gate evidence is bound to that candidate, and the human signs
+the exact approval receipt with the allowlisted hardware-backed key. The
+controller rejects stale, forged, expired, replayed, path-broadened, or
+post-audit changes.
+
+Root `README.md` and every governing document named by
+`specs/normative/renown-authority.json` use this workflow by default when an
+agent authors a byte. Governance controls themselves remain direct-human-only.
 
 ## Activation state
 
 This checkout is not an active fleet authority. Do not provision a server or
-enable the broker until the intended baseline is reconciled, the protected
-manifest is human-ratified, the FIDO signing key and Linux identities are
-provisioned, and all currently affected consumers have fresh passing receipts.
+enable the broker until the FIDO signing key and Linux identities are
+provisioned and all currently affected consumers have fresh passing receipts.
 See `fleet/linux/README.md` for the later operator task.

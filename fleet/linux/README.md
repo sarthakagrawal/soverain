@@ -29,7 +29,7 @@ For a clean, one-command build-host installation from the canonical clone, use `
 
 ## Promotion and recovery
 
-Promotion accepts only a clean candidate worktree under `/srv/soverain-candidates`, matching full commit ID, human-ratified protected manifest, valid affected-consumer receipts for the same tree digest, clean active authority, and a fast-forward update. An agent candidate touching a protected path is rejected before signature checks. A human protected change must be authored through the human path and signed by the sole allowlisted FIDO key.
+Promotion accepts only a clean candidate worktree under `/srv/soverain-candidates`, matching full commit ID, human-ratified protected manifest, valid affected-consumer receipts for the same tree digest, clean active authority, and a fast-forward update. An agent candidate touching a protected path must carry the exact receipt chain verified by the protected-change controller; governance paths remain direct-human-only. The final protected commit and approval receipt must be signed by the sole allowlisted FIDO key.
 
 The promotion lock quiesces new launches. Compiled consumer artifacts are staged before the epoch advances; projects may not choose a stack revision. A failed pre-promotion gate changes nothing. A post-activation defect is recovered through a new globally gated revert commit and coordinated fleet epoch—never by pinning one application to an older stack.
 

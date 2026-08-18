@@ -20,6 +20,39 @@ This file supersedes conflicting instructions inherited from `/Users/atlantic-01
 
 ## Protected type surface
 
+- Protected paths remain protected. An agent may author bytes in a protected
+  path only through the receipt-gated controller defined by
+  `fleet/src/protected-change.ts` and the closed schemas under
+  `fleet/schemas/`.
+- This is the default workflow for any agent-authored modification to root
+  `README.md`, `specs/normative/renown-authority.json`, or a governing Renown
+  document named by that authority record. A semantic Renown change must list
+  every affected implementation, export, schema, contract, conformance, and
+  consumer path explicitly; document approval never implies transitive scope.
+- Each protected change requires a tracked manifest with exact paths, modes,
+  operations, byte digests, a pinned proposal and base commit, allowlisted gate
+  identifiers, an expiry, and a nonce. Globs and free-form commands are not
+  permitted.
+- The implementing agent and fresh-context auditing agent must have distinct
+  identities. Freeze the candidate before audit. Any changed byte invalidates
+  the audit, evidence, and approval.
+- Human approval must be an allowlisted hardware-backed signature over an
+  approval receipt bound to the exact candidate, manifest, audit, evidence,
+  proposal, base, and path set. Approval of a prompt, plan, branch, or mutable
+  file is not exact-byte approval.
+- The controller alone stages the explicit approved paths and creates the
+  signed commit. The commit records `AI-Authored: true`,
+  `Human-Approved: true`, proposal/candidate/audit digests, and the approval
+  receipt identifier. It stops before push, activation, promotion, or deploy.
+- `AGENTS.md`, `fleet/config/protected-surface.manifest.json`,
+  `fleet/config/signer-policy.json`, `fleet/src/protected.ts`,
+  `fleet/src/protected-change.ts`, `fleet/schemas/**`, and the replay-ledger
+  policy are governance controls outside the agent route. The same boundary
+  covers `bootstrap-linux.sh`, `bootstrap/**`, and the Fleet gate/promotion
+  controllers enumerated by the manifest. Future changes to them require
+  direct human approval and may not be authorized by a protected change
+  receipt.
+
 ## Safety and preservation
 
 - Preserve all pre-existing staged, unstaged, and untracked work. Do not rewrite or clean files outside the task's owned paths.

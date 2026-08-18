@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { validateReceipt } from "../src/receipts.ts";
 import { stableJson } from "../src/util.ts";
 
 const roots: string[] = [];
+setDefaultTimeout(30_000);
 
 function run(root: string, command: string, args: string[]) {
   const result = spawnSync(command, args, { cwd: root, encoding: "utf8" });
@@ -23,13 +24,18 @@ function repository() {
   const allowed = join(root, "allowed_signers");
   writeFileSync(allowed, "soverain-human sk-ssh-ed25519@openssh.com AAAATEST\n", "utf8");
   const manifest: ProtectedSurfaceManifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     humanRatified: true,
     authorityRoot: root,
     allowedSignersFile: allowed,
     requiredKeyType: "sk-ssh-ed25519@openssh.com",
     protectedGlobs: ["README.md", "packages/*/src/types.ts", "fleet/config/protected-surface.manifest.json"],
     proposalRoot: "fleet/type-change-proposals",
+    renownAuthorityRecord: "specs/normative/renown-authority.json",
+    defaultReceiptGatedPaths: ["README.md", "specs/normative/renown-authority.json"],
+    governancePaths: ["fleet/config/protected-surface.manifest.json", "fleet/src/protected.ts"],
+    governanceGlobs: ["fleet/config/**"],
+    allowedGateIds: ["full-bun"],
     explanation: "test",
   };
   writeFileSync(join(root, "fleet/config/protected-surface.manifest.json"), stableJson(manifest), "utf8");
@@ -52,13 +58,18 @@ afterEach(() => {
 describe("protected surface", () => {
   test("matches declarations, export surfaces, and the gate manifest", () => {
     const manifest: ProtectedSurfaceManifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       humanRatified: false,
       authorityRoot: "/srv/soverain2",
       allowedSignersFile: "/etc/allowed",
       requiredKeyType: "sk-ssh-ed25519@openssh.com",
       protectedGlobs: ["README.md", "packages/*/src/types.ts", "specs/normative/**"],
       proposalRoot: "fleet/type-change-proposals",
+      renownAuthorityRecord: "specs/normative/renown-authority.json",
+      defaultReceiptGatedPaths: ["README.md", "specs/normative/renown-authority.json"],
+      governancePaths: ["fleet/config/protected-surface.manifest.json", "fleet/src/protected.ts"],
+      governanceGlobs: ["fleet/config/**"],
+      allowedGateIds: ["full-bun"],
       explanation: "test",
     };
     expect(isProtectedPath("README.md", manifest)).toBe(true);
@@ -77,7 +88,22 @@ describe("protected surface", () => {
     const result = checkProtectedSurface({ root, base, submitter: "agent" });
     expect(result.ok).toBe(false);
     expect(result.protectedFiles).toEqual(["README.md"]);
-    expect(result.errors.join(" ")).toContain("Agent submission touches protected paths");
+    expect(result.errors.join(" ")).toContain("without a validated protected-change receipt");
+  });
+
+  test("allows a receipt-validated agent path but never a governance path", () => {
+    const { root, base, manifest } = repository();
+    writeFileSync(join(root, "README.md"), "receipt-bound canonical text\n", "utf8");
+    run(root, "git", ["add", "README.md"]);
+    run(root, "git", ["commit", "-m", "protected change"]);
+    expect(checkProtectedSurface({ root, base, submitter: "agent", receiptValidated: true }).ok).toBe(true);
+
+    writeFileSync(join(root, "fleet/config/protected-surface.manifest.json"), stableJson({ ...manifest, explanation: "changed governance" }), "utf8");
+    run(root, "git", ["add", "fleet/config/protected-surface.manifest.json"]);
+    run(root, "git", ["commit", "-m", "governance change"]);
+    const result = checkProtectedSurface({ root, base, submitter: "agent", receiptValidated: true });
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(" ")).toContain("direct-human governance paths");
   });
 
   test("rejects a human-path protected change without a valid allowlisted signature", () => {

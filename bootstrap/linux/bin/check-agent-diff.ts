@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -16,6 +17,7 @@ const candidate = `${candidatePrefix}${jobId}`;
 const jobRoot = `${jobPrefix}${jobId}`;
 const request = JSON.parse(readFileSync(join(jobRoot, "request.json"), "utf8")) as {
   candidateBaselineCommit?: string;
+  protectedChange?: { changeId?: string; manifestDigest?: string };
 };
 if (!/^[0-9a-f]{40,64}$/.test(request.candidateBaselineCommit ?? "")) {
   throw new Error("request has no valid candidate baseline commit");
@@ -49,9 +51,15 @@ function globRegex(glob: string): RegExp {
 }
 
 const manifestText = git(["show", `${baseline}:fleet/config/protected-surface.manifest.json`]);
-const manifest = JSON.parse(manifestText) as { protectedGlobs?: unknown };
+const manifest = JSON.parse(manifestText) as { protectedGlobs?: unknown; governancePaths?: unknown; governanceGlobs?: unknown };
 if (!Array.isArray(manifest.protectedGlobs) || !manifest.protectedGlobs.every((value) => typeof value === "string")) {
   throw new Error("baseline protected-surface manifest is invalid");
+}
+if (!Array.isArray(manifest.governancePaths) || !manifest.governancePaths.every((value) => typeof value === "string")) {
+  throw new Error("baseline protected-surface governance paths are invalid");
+}
+if (!Array.isArray(manifest.governanceGlobs) || !manifest.governanceGlobs.every((value) => typeof value === "string")) {
+  throw new Error("baseline protected-surface governance globs are invalid");
 }
 
 const intrinsicProtected = [
@@ -122,6 +130,45 @@ const symlinkFiles = changedFiles.filter((path) => {
   }
 });
 
+let protectedChange: { changeId: string; manifestDigest: string; allowedPaths: string[] } | null = null;
+if (protectedFiles.length > 0) {
+  const changeId = request.protectedChange?.changeId ?? "";
+  const expectedDigest = request.protectedChange?.manifestDigest ?? "";
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(changeId) || !/^[0-9a-f]{64}$/.test(expectedDigest)) {
+    throw new Error("protected candidate requires a fixed change id and manifest digest in the broker request");
+  }
+  const manifestPath = `fleet/protected-changes/${changeId}/manifest.json`;
+  const bytes = readFileSync(join(candidate, manifestPath));
+  const actualDigest = createHash("sha256").update(bytes).digest("hex");
+  if (actualDigest !== expectedDigest) throw new Error("protected change manifest differs from the broker-request digest");
+  const change = JSON.parse(bytes.toString("utf8")) as {
+    schema?: unknown;
+    changeId?: unknown;
+    repository?: { baseCommit?: unknown };
+    payloadPaths?: { path?: unknown }[];
+    controllerArtifacts?: { manifest?: unknown };
+  };
+  if (
+    change.schema !== "protected-change-manifest@1" ||
+    change.changeId !== changeId ||
+    change.repository?.baseCommit !== baseline ||
+    change.controllerArtifacts?.manifest !== manifestPath ||
+    !Array.isArray(change.payloadPaths) ||
+    !change.payloadPaths.every((entry) => typeof entry.path === "string")
+  ) {
+    throw new Error("protected change manifest is invalid or bound to a different base");
+  }
+  const allowedPaths = [...change.payloadPaths.map((entry) => entry.path as string), manifestPath].sort();
+  if (new Set(allowedPaths).size !== allowedPaths.length || changedFiles.length !== allowedPaths.length || changedFiles.some((path, index) => path !== allowedPaths[index])) {
+    throw new Error("agent candidate path set does not exactly equal the broker-approved protected manifest");
+  }
+  const governanceRegexes = (manifest.governanceGlobs as string[]).map(globRegex);
+  const governance = protectedFiles.filter((path) => (manifest.governancePaths as string[]).includes(path) || governanceRegexes.some((regex) => regex.test(path)));
+  if (governance.length > 0) throw new Error(`protected receipt route cannot change governance paths: ${governance.join(", ")}`);
+  if (protectedFiles.some((path) => !allowedPaths.includes(path))) throw new Error("protected path falls outside the broker-approved manifest");
+  protectedChange = { changeId, manifestDigest: actualDigest, allowedPaths };
+}
+
 const remoteNames = git(["remote"]).split(/\r?\n/).filter(Boolean);
 const unsafeIndexFlags = git(["ls-files", "-v"])
   .split(/\r?\n/)
@@ -135,11 +182,12 @@ const report = {
   symlinkFiles,
   remoteNames,
   unsafeIndexFlags,
-  ok: protectedFiles.length === 0 && symlinkFiles.length === 0 && remoteNames.length === 0 && unsafeIndexFlags.length === 0,
+  protectedChange,
+  ok: (protectedFiles.length === 0 || protectedChange !== null) && symlinkFiles.length === 0 && remoteNames.length === 0 && unsafeIndexFlags.length === 0,
 };
 writeFileSync(join(jobRoot, "output", "agent-diff.json"), `${JSON.stringify(report, null, 2)}\n`, "utf8");
 
-if (protectedFiles.length > 0) {
+if (protectedFiles.length > 0 && protectedChange === null) {
   console.error(`agent candidate touched protected control/type paths:\n${protectedFiles.join("\n")}`);
 }
 if (symlinkFiles.length > 0) {
@@ -153,4 +201,4 @@ if (unsafeIndexFlags.length > 0) {
 }
 if (!report.ok) process.exit(1);
 
-console.log(`PASS agent diff: ${changedFiles.length} changed paths, no protected paths, symlinks, or remotes`);
+console.log(`PASS agent diff: ${changedFiles.length} exact manifest paths, no governance paths, symlinks, or remotes`);

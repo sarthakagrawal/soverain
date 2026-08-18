@@ -187,12 +187,17 @@ export interface ActiveFleetEpoch {
 }
 
 export interface ProtectedSurfaceManifest {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   readonly humanRatified: boolean;
   readonly authorityRoot: string;
   readonly allowedSignersFile: string;
   readonly requiredKeyType: "sk-ssh-ed25519@openssh.com";
   readonly protectedGlobs: readonly string[];
   readonly proposalRoot: string;
+  readonly renownAuthorityRecord: string;
+  readonly defaultReceiptGatedPaths: readonly string[];
+  readonly governancePaths: readonly string[];
+  readonly governanceGlobs: readonly string[];
+  readonly allowedGateIds: readonly string[];
   readonly explanation: string;
 }

@@ -2,15 +2,11 @@
 
 ## Status
 
-Human action required. This document is a prose-only policy-change proposal.
-Under the current repository policy, an agent may not implement this proposal,
-edit `AGENTS.md`, edit the protected-surface manifest, edit signer policy, or
-create a script that performs those edits indirectly.
-
-The human owner must personally review and author any replacement policy in a
-human-only session, ratify the exact policy tree, and sign the policy commit
-with the allowlisted hardware-backed key. Only a later agent session governed
-by that committed replacement policy may use the workflow described here.
+Accepted and implemented by the human-approved v2 protected-change governance
+tranche. `AGENTS.md`, the ratified protected manifest and signer policy, the
+closed receipt schemas, and `fleet/src/protected-change.ts` are authoritative.
+This proposal remains as design provenance; conflicts are resolved in favor of
+those governing files.
 
 ## Project need
 

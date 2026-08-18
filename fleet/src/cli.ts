@@ -8,6 +8,7 @@ import { deriveCapabilityLedger } from "./capabilities.ts";
 import { gateCandidate, formatGateResult } from "./gate.ts";
 import type { FleetSnapshot } from "./model.ts";
 import { promote } from "./promotion.ts";
+import { finalizeProtectedChange, freezeProtectedChange, verifyProtectedChange } from "./protected-change.ts";
 import {
   adoptionReport,
   capabilityReport,
@@ -44,6 +45,7 @@ const parsed = parseArgs({
     now: { type: "string" },
     write: { type: "boolean", default: true },
     execute: { type: "boolean", default: false },
+    change: { type: "string" },
   },
 });
 
@@ -178,8 +180,28 @@ switch (command) {
     process.stdout.write(`${deploymentArtifactDigest(resolve(parsed.values.artifact))}\n`);
     break;
   }
+  case "protected-change": {
+    const operation = parsed.positionals[1] ?? "verify";
+    const changeId = parsed.values.change;
+    if (!changeId) throw new Error("fleet protected-change requires --change <id>.");
+    if (operation === "verify") {
+      const result = verifyProtectedChange({ root, changeId, requireArtifacts: true });
+      process.stdout.write(stableJson(result));
+      if (!result.ok) process.exitCode = 1;
+      break;
+    }
+    if (operation === "freeze") {
+      process.stdout.write(stableJson(freezeProtectedChange({ root, changeId })));
+      break;
+    }
+    if (operation === "finalize") {
+      process.stdout.write(stableJson(finalizeProtectedChange({ root, changeId })));
+      break;
+    }
+    throw new Error(`Unknown protected-change operation: ${operation}`);
+  }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>\n");
     break;
   }
   default:
