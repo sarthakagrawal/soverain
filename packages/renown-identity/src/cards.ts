@@ -526,7 +526,7 @@ export function readCard(
 /** Template: title + one `def-v1(active)` placeholder definition. */
 export function scaffoldCardSource(handle: RagName, kind: string | null): string {
   const noun = kind === null ? "entity" : kind;
-  return `# ${handle}\n\nCurrent definition:\n\n{<TODO: define this ${noun}. ^def-v1(active)>}\n`;
+  return `#!renown/1.1\n# ${handle}\n\nCurrent definition:\n\n{<TODO: define this ${noun}. ^def-v1(active)>}\n`;
 }
 
 // ─── `.renown/lock.json` (§2.1 subtask 2) ────────────────────────────────────

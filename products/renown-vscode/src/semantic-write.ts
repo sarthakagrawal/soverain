@@ -270,7 +270,7 @@ function registryEnvironment(text: string): { readonly ok: true; readonly enviro
 }
 
 function placeholderCard(source: string): boolean {
-  return /^# [^\n]+\n\nCurrent definition:\n\nundefined\n$/.test(source);
+  return /^(?:#!renown\/1\.1\n)?# [^\n]+\n\nCurrent definition:\n\nundefined\n$/.test(source);
 }
 
 export function validateAndAddLock(

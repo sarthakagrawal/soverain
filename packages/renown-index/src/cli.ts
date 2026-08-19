@@ -43,6 +43,8 @@ import { readFileSync, realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import {
+  BASE_FAMILY_ALGORITHM,
+  RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
   markdownProfile,
   parseDocument,
   parseRagLexeme,
@@ -64,9 +66,11 @@ import {
   inspectOccurrence,
   inspectReverse,
   parseSelector,
+  queryFamily,
   queryScope,
   queryWritten,
   type Coverage,
+  type FamilyQueryEnvelope,
   type QueryOptions,
   type RagTreeOut,
   type ScopeContribution,
@@ -102,6 +106,7 @@ type VerbEntry =
 
 /** §2.1's table, complete at birth: renown-spec §13.1 verbs + m1/m2 legacy. */
 const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
+  capabilities: { dispatch: "native" },
   check: { dispatch: "native" },
   strip: { dispatch: "native" },
   index: { dispatch: "native" },
@@ -123,10 +128,12 @@ const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
 
 const NATIVE_USAGE = [
   "usage:",
+  "  renown capabilities [--json]",
   "  renown check <file> [--profile <markdown|text|ts-js|python>] [--json]",
   "  renown strip <file> [--profile <markdown|text|ts-js|python>] [--json]",
   "  renown index <root> [--db <path>] [--profiles code] [--json]",
   "  renown query (--written <sel> | --scope <sel-or-path/> | --inspect <ref>) [--reverse]",
+  "  renown query --family <name> [--under <prefix>]",
   "               [--under <prefix>] [--exact | --overlap] [--dimension <name>]",
   "               [--expand-same-as <path>] [--identity-class <name>]",
   "               [--root <path>] [--db <path>] [--json]",
@@ -537,6 +544,19 @@ async function runIndex(
     if (!outcome.ok) return reportIssues(outcome.errors, json);
 
     const report = outcome.report;
+    const identity = await loadModule(PKG_IDENTITY);
+    const materialize = identity?.["materializeIndexedFamilies"] as
+      | ((index: IndexHandle, corpusRoot: string) => {
+          readonly failures: readonly { readonly family: string; readonly message: string; readonly retryRecord: string | null }[];
+        })
+      | undefined;
+    if (materialize !== undefined) {
+      const families = materialize(handle, report.corpusRoot);
+      for (const failure of families.failures) {
+        const retry = failure.retryRecord === null ? "" : `; retry ${failure.retryRecord}`;
+        process.stderr.write(`renown index: family '${failure.family}' was not materialized: ${failure.message}${retry}\n`);
+      }
+    }
     const failures = failedDocuments(handle, report.corpusRoot);
     const ok = failures.length === 0;
 
@@ -708,6 +728,13 @@ function treeLines(matches: readonly RagTreeOut[], depth = 0): readonly string[]
   return lines;
 }
 
+function familyLines(family: FamilyQueryEnvelope): readonly string[] {
+  return family.occurrences.map(
+    (occurrence) =>
+      `${where(occurrence.span)}  ^${occurrence.exactLexeme}  ${occurrence.ragId}  on ${occurrence.targetId}`,
+  );
+}
+
 // ─── renown query (§2.5) ─────────────────────────────────────────────────────
 
 /**
@@ -761,13 +788,14 @@ function resolveRoot(handle: IndexHandle, requested: string | undefined): RootOu
   };
 }
 
-type QueryKind = "written" | "scope" | "inspect";
+type QueryKind = "written" | "scope" | "inspect" | "family";
 
 interface Answer {
   readonly kind: QueryKind;
   readonly matches: readonly unknown[];
   readonly coverage: Coverage | null;
   readonly lines: readonly string[];
+  readonly family?: FamilyQueryEnvelope;
 }
 
 type AnswerOutcome =
@@ -786,6 +814,21 @@ interface QueryRequest {
 function answerQuery(handle: IndexHandle, root: string, request: QueryRequest): AnswerOutcome {
   const options: QueryOptions | undefined =
     request.under === null ? undefined : { under: request.under };
+
+  if (request.kind === "family") {
+    const outcome = queryFamily(handle, root, request.value, options);
+    if (!outcome.ok) return { ok: false, errors: outcome.errors };
+    return {
+      ok: true,
+      answer: {
+        kind: "family",
+        matches: outcome.family.occurrences,
+        coverage: null,
+        lines: familyLines(outcome.family),
+        family: outcome.family,
+      },
+    };
+  }
 
   // Forward inspection is the one kind whose operand is a node id rather than a
   // selector (§2.5), so it never reaches `buildSelector`.
@@ -842,6 +885,7 @@ function answerQuery(handle: IndexHandle, root: string, request: QueryRequest): 
 }
 
 interface QueryFlags {
+  readonly family: string | undefined;
   readonly written: string | undefined;
   readonly scope: string | undefined;
   readonly inspect: string | undefined;
@@ -870,6 +914,9 @@ function runQuery(operands: readonly string[], flags: QueryFlags): number {
   if (dimension !== null && flags.exact) {
     return fail("--dimension selects by declared dimension; --exact does not apply");
   }
+  if (flags.family !== undefined && (dimension !== null || flags.exact || overlap || flags.reverse)) {
+    return fail("--family is separate from --dimension, --exact, --overlap, and --reverse");
+  }
 
   // §2.5: a `--scope` value that neither starts with `^` nor lacks a trailing
   // `/` is a path filter, and a path filter is not a query.
@@ -887,10 +934,11 @@ function runQuery(operands: readonly string[], flags: QueryFlags): number {
   if (flags.written !== undefined) kinds.push({ kind: "written", value: flags.written });
   if (!sugar && flags.scope !== undefined) kinds.push({ kind: "scope", value: flags.scope });
   if (flags.inspect !== undefined) kinds.push({ kind: "inspect", value: flags.inspect });
+  if (flags.family !== undefined) kinds.push({ kind: "family", value: flags.family });
 
   const requested = kinds[0];
-  if (requested === undefined) return fail("query needs one of --written, --scope, or --inspect");
-  if (kinds.length > 1) return fail("query takes exactly one of --written, --scope, or --inspect");
+  if (requested === undefined) return fail("query needs one of --written, --scope, --inspect, or --family");
+  if (kinds.length > 1) return fail("query takes exactly one of --written, --scope, --inspect, or --family");
   if (flags.reverse && requested.kind !== "inspect") return fail("--reverse applies to --inspect");
 
   let handle: IndexHandle;
@@ -916,7 +964,9 @@ function runQuery(operands: readonly string[], flags: QueryFlags): number {
     const answer = answered.answer;
     const corpus = corpusCounts(handle, root.root);
 
-    if (json) {
+    if (json && answer.kind === "family" && answer.family !== undefined) {
+      emitJsonLine({ ok: true, ...answer.family, corpus });
+    } else if (json) {
       emitJsonLine({
         ok: true,
         kind: answer.kind,
@@ -962,6 +1012,7 @@ interface Values {
   readonly written?: string | undefined;
   readonly scope?: string | undefined;
   readonly inspect?: string | undefined;
+  readonly family?: string | undefined;
   readonly reverse?: boolean | undefined;
   readonly under?: string | undefined;
   readonly exact?: boolean | undefined;
@@ -974,7 +1025,10 @@ interface Values {
 }
 
 /** `check|strip|index|query`: parsed and dispatched here, byte-pinned (§2.1.1). */
-async function runNative(verb: "check" | "strip" | "index" | "query", rest: readonly string[]): Promise<number> {
+async function runNative(
+  verb: "capabilities" | "check" | "strip" | "index" | "query",
+  rest: readonly string[],
+): Promise<number> {
   let values: Values;
   let positionals: readonly string[];
   try {
@@ -988,6 +1042,7 @@ async function runNative(verb: "check" | "strip" | "index" | "query", rest: read
         written: { type: "string" },
         scope: { type: "string" },
         inspect: { type: "string" },
+        family: { type: "string" },
         reverse: { type: "boolean" },
         under: { type: "string" },
         exact: { type: "boolean" },
@@ -1013,6 +1068,19 @@ async function runNative(verb: "check" | "strip" | "index" | "query", rest: read
   const json = values.json === true;
 
   switch (verb) {
+    case "capabilities": {
+      if (positionals.length > 0) return fail(`unexpected operand '${positionals[0]}'`);
+      const capabilities = {
+        schema: "renown-capabilities/1",
+        grammarVersions: RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+        familyAlgorithm: BASE_FAMILY_ALGORITHM,
+        familyQuery: true,
+      };
+      if (json) emitJsonLine({ ok: true, ...capabilities });
+      else process.stdout.write(`${JSON.stringify(capabilities, null, 2)}\n`);
+      return EXIT_OK;
+    }
+
     case "check":
     case "strip":
       return runDocumentVerb(verb, positionals, values.profile, json);
@@ -1027,6 +1095,7 @@ async function runNative(verb: "check" | "strip" | "index" | "query", rest: read
         return delegateQueryIdentity(rest);
       }
       return runQuery(positionals, {
+        family: values.family,
         written: values.written,
         scope: values.scope,
         inspect: values.inspect,
@@ -1054,7 +1123,7 @@ async function main(argv: readonly string[]): Promise<number> {
 
   switch (entry.dispatch) {
     case "native":
-      return runNative(verb as "check" | "strip" | "index" | "query", rest);
+      return runNative(verb as "capabilities" | "check" | "strip" | "index" | "query", rest);
     case "in-package":
       return dispatchInPackage(verb, entry.specifier, rest);
     case "future":

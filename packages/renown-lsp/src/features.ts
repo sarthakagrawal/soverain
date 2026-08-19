@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 import type { Position, Range } from "vscode-languageserver/node";
 
 import {
+  baseAsciiV1,
   markdownProfile,
   metaTree,
   occurrenceLexeme,
@@ -26,6 +27,8 @@ import {
   type GraphViolation,
   type RagId,
   type RagName,
+  inspectRenownGrammarVersion,
+  isRagNameRunCode,
   type RenownDiagnostic,
   type RenownGraph,
 } from "@soverain/renown-core";
@@ -74,9 +77,6 @@ export interface CompletionItem {
   readonly command?: Command;
 }
 
-/** m1's `ragNamePattern` grammar, reduced to its character class. */
-const RAG_NAME_CHAR = /[a-z0-9_-]/;
-
 function positionToCharIndex(text: string, position: Position): number {
   const lines = text.split("\n");
   let index = 0;
@@ -93,10 +93,11 @@ function charIndexToPosition(text: string, index: number): Position {
 /** §1.2.1: the maximal rag-name-class run containing the position; an empty run is the insertion point. */
 function ragNameRunRange(text: string, position: Position): Range {
   const index = positionToCharIndex(text, position);
+  const grammarVersion = inspectRenownGrammarVersion(text).grammarVersion;
   let start = index;
-  while (start > 0 && RAG_NAME_CHAR.test(text[start - 1] ?? "")) start--;
+  while (start > 0 && isRagNameRunCode(text.charCodeAt(start - 1), grammarVersion)) start--;
   let end = index;
-  while (end < text.length && RAG_NAME_CHAR.test(text[end] ?? "")) end++;
+  while (end < text.length && isRagNameRunCode(text.charCodeAt(end), grammarVersion)) end++;
   return { start: charIndexToPosition(text, start), end: charIndexToPosition(text, end) };
 }
 
@@ -231,10 +232,14 @@ export interface Hover {
 }
 
 function unresolvedHover(name: RagName): Hover {
+  const family = baseAsciiV1(name);
   return {
     contents: {
       kind: "markdown",
-      value: `**^${name}**\n\nNeeds definition. Open the Renown definition viewer to add one.`,
+      value:
+        family === (name as string)
+          ? `**^${name}**\n\nNeeds definition. Open the Renown definition viewer to add one.`
+          : `**^${name}** · family **${family}**\n\nNeeds definition. Open the Renown definition viewer to add one.`,
     },
   };
 }
@@ -248,7 +253,9 @@ function declaredTagHover(state: ServerState, name: RagName): Hover | null {
     contents: {
       kind: "markdown",
       value: [
-        `**^${name}**`,
+        baseAsciiV1(name) === (name as string)
+          ? `**^${name}**`
+          : `**^${name}** · family **${baseAsciiV1(name)}**`,
         "Declared tag",
         `Dimension: **${tag.dimension}**`,
         `Modifier: ${requirement}; ${kinds}`,
@@ -278,11 +285,16 @@ export function hoverAt(state: ServerState, doc: FeatureDocument, position: Posi
   const driftKinds = [...new Set(card.versions.flatMap((v) => v.drift.map((d) => d.kind)))].sort();
 
   const parts: string[] = [];
+  const familyPath = join(state.corpusRoot, "lexemes", `${baseAsciiV1(occurrence.name)}.rn`);
+  if (baseAsciiV1(occurrence.name) !== (occurrence.name as string) || existsSync(familyPath)) {
+    parts.push(`**^${occurrence.name}** · family **${baseAsciiV1(occurrence.name)}**`);
+  }
   if (selected !== null) parts.push(`**${selected.version}**`, selected.text);
   parts.push(`Pin basis: ${occurrence.explicitPin === null ? "legacy inference" : `explicit def-v${String(occurrence.explicitPin)}`}`);
   parts.push(`Status: ${card.frozen ? "frozen" : selected === null ? "selected version unavailable" : selected.version === activeAtom ? "active" : "historical"}`);
   if (driftKinds.length > 0) parts.push(`Drift: ${driftKinds.join(", ")}`);
   parts.push(`[Open definition card](${pathToFileURL(join(state.corpusRoot, card.path)).href})`);
+  if (existsSync(familyPath)) parts.push(`[Open lexeme family](${pathToFileURL(familyPath).href})`);
 
   return { contents: { kind: "markdown", value: parts.join("\n\n") } };
 }
@@ -303,6 +315,11 @@ export function definitionAt(state: ServerState, doc: FeatureDocument, position:
   const byteOffset = positionToByteOffset(doc.text, position);
   const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
   if (occurrence === null) return null;
+
+  const familyPath = join(state.corpusRoot, "lexemes", `${baseAsciiV1(occurrence.name)}.rn`);
+  if (existsSync(familyPath)) {
+    return { uri: pathToFileURL(familyPath).href, range: ZERO_RANGE };
+  }
 
   const outcome = state.cards.get(occurrence.name);
   if (outcome === undefined || !outcome.ok) {

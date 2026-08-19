@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type * as vscode from "vscode";
 
-import { canonicalDecimal, ragNamePattern } from "../../../packages/renown-core/src/index.ts";
+import { canonicalDecimal, isRagNameForVersion } from "../../../packages/renown-core/src/index.ts";
 import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
 import { readCard, type DefinitionVersion } from "../../../packages/renown-identity/src/cards.ts";
 import {
@@ -11,6 +11,8 @@ import {
   type DefinitionDriftJudgment,
 } from "./registry-write.js";
 import { repositoryJudgmentAuthor, setRepositoryJudgmentAuthor } from "./semantic-write.js";
+
+const validName = (value: string): boolean => isRagNameForVersion(value, "renown/1.1");
 
 interface RegisteredCard {
   readonly handle: string;
@@ -95,9 +97,9 @@ export function provablyFormOnly(before: string, after: string): boolean {
 async function judgmentAuthor(corpusRoot: string): Promise<string | null> {
   const api = vscodeApi();
   const existing = repositoryJudgmentAuthor(corpusRoot);
-  if (existing !== null && ragNamePattern.test(existing)) return existing;
-  const entered = await api.window.showInputBox({ prompt: "Repository author atom for judge(...)", placeHolder: "alex-smith", validateInput: (value) => ragNamePattern.test(value) ? null : "Use a valid lowercase Renown atom." });
-  if (entered === undefined || !ragNamePattern.test(entered)) return null;
+  if (existing !== null && validName(existing)) return existing;
+  const entered = await api.window.showInputBox({ prompt: "Repository author atom for judge(...)", placeHolder: "alex-smith", validateInput: (value) => validName(value) ? null : "Use a valid Renown 1.1 atom." });
+  if (entered === undefined || !validName(entered)) return null;
   return setRepositoryJudgmentAuthor(corpusRoot, entered) ? entered : null;
 }
 
@@ -130,7 +132,7 @@ async function chooseEditKind(corpusRoot: string, before: string, after: string)
   const author = await judgmentAuthor(corpusRoot);
   if (author === null) return null;
   const basis = await api.window.showInputBox({ prompt: "Optional basis atom", placeHolder: "review-2026" });
-  if (basis !== undefined && basis.length > 0 && !ragNamePattern.test(basis)) {
+  if (basis !== undefined && basis.length > 0 && !validName(basis)) {
     void api.window.showErrorMessage("Renown: basis must be a valid lowercase atom.");
     return null;
   }

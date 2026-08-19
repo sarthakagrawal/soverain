@@ -19,13 +19,15 @@
  * uniform `{ ok: false, schema, errors }` shape on tool-level failure — tool
  * errors are results, protocol errors are JSON-RPC errors (§3.1.6).
  *
- * The four deterministic tools (§3.1.7) are in-process library calls only —
+ * The deterministic tools (§3.1.7 plus the Renown 1.1 additions) are
+ * in-process library calls only —
  * no subprocess: `check`/`compile` run the M1/M2 parse-validate pipeline
  * against `loadRegistryEnvironment`; `ast` is `astDocument` verbatim, its
  * document id derived exactly as the router's `ast` CLI derives it (r1
  * §2.2's `relative(realpathSync(root), resolve(root, path))`) so the
  * conformance suite's byte cross-check against the frozen router holds; the
- * `query` result is the m2 §2.5 `--json` object verbatim.
+ * Exact and scope `query` results are the frozen m2 §2.5 `--json`
+ * object verbatim; family queries use their additive Renown 1.1 envelope.
  *
  * The §3.1.9 composition seam: `createMcpServer` accepts an optional
  * `ServeGate` (applied before `check`/`compile` execute) and `extraTools`;
@@ -34,7 +36,7 @@
  * (`import.meta.main`) lazily imports `./identity-tools.js` through a
  * computed specifier (never a literal in the `import()` call — mirrors the
  * router's §2.1.2 seam so `tsc -b` never has to resolve a not-yet-installed
- * module) to compose the full seven-tool, gated server once task 6 lands;
+ * module) to compose the full gated server once task 6 lands;
  * absent that module, it falls back to the four-tool, gate-less server here.
  */
 import { realpathSync } from "node:fs";
@@ -43,6 +45,8 @@ import { createInterface } from "node:readline";
 import { type, type Type } from "arktype";
 
 import {
+  BASE_FAMILY_ALGORITHM,
+  RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
   markdownProfile,
   parseDocument,
   profileForPath,
@@ -61,6 +65,7 @@ import {
   loadRegistryEnvironment,
   openIndex,
   parseSelector,
+  queryFamily,
   queryScope,
   queryWritten,
   type DocumentParser,
@@ -219,7 +224,7 @@ function nativeParser(profile: HostProfile): DocumentParser {
   };
 }
 
-// ─── the four deterministic tools (§3.1.7) ───────────────────────────────────
+// ─── deterministic and additive capability tools (§3.1.7) ───────────────────
 
 const TEXT_PATH_PROFILE_PROPERTIES: Readonly<Record<string, ToolJsonSchemaProperty>> = {
   root: { type: "string" },
@@ -232,6 +237,7 @@ const CHECK_SCHEMA = "renown-mcp-check/1";
 const COMPILE_SCHEMA = "renown-mcp-compile/1";
 const AST_SCHEMA = "renown-ast/1";
 const QUERY_SCHEMA = "renown-query/1";
+const CAPABILITIES_SCHEMA = "renown-capabilities/1";
 
 const CHECK_INPUT = type({
   "+": "reject",
@@ -262,9 +268,11 @@ const QUERY_INPUT = type({
   "+": "reject",
   root: "string",
   "db?": "string",
-  mode: "'written'|'scope'",
+  mode: "'written'|'scope'|'family'",
   selector: "string",
 });
+
+const CAPABILITIES_INPUT = type({ "+": "reject" });
 
 interface CheckLikeInput {
   readonly root: string;
@@ -280,7 +288,7 @@ interface CompileInput extends CheckLikeInput {
 interface QueryInput {
   readonly root: string;
   readonly db?: string;
-  readonly mode: "written" | "scope";
+  readonly mode: "written" | "scope" | "family";
   readonly selector: string;
 }
 
@@ -402,6 +410,12 @@ async function executeQuery(rawInput: Record<string, unknown>, ctx: ToolContext)
       return rm005(QUERY_SCHEMA, [{ code: "RX003", path: input.root, message: messageOf(error) }]);
     }
 
+    if (input.mode === "family") {
+      const outcome = queryFamily(handle, rootReal, input.selector);
+      if (!outcome.ok) return rm005(QUERY_SCHEMA, outcome.errors);
+      return textResult({ ok: true, ...outcome.family, corpus: corpusCounts(handle, rootReal) });
+    }
+
     const selectorOutcome = parseSelector(input.selector, { mode: "exact" });
     if (!selectorOutcome.ok) return rm005(QUERY_SCHEMA, selectorOutcome.errors);
 
@@ -416,6 +430,16 @@ async function executeQuery(rawInput: Record<string, unknown>, ctx: ToolContext)
   } finally {
     handle.close();
   }
+}
+
+async function executeCapabilities(): Promise<ToolCallResult> {
+  return textResult({
+    ok: true,
+    schema: CAPABILITIES_SCHEMA,
+    grammarVersions: RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+    familyAlgorithm: BASE_FAMILY_ALGORITHM,
+    familyQuery: true,
+  });
 }
 
 const AST_TOOL: ToolDef = {
@@ -463,13 +487,13 @@ const COMPILE_TOOL: ToolDef = {
 
 const QUERY_TOOL: ToolDef = {
   name: "query",
-  description: "Query the corpus index (written or scope mode) and return the frozen renown query --json object verbatim.",
+  description: "Query the corpus index in written, scope, or additive family mode.",
   inputSchema: {
     type: "object",
     properties: {
       root: { type: "string" },
       db: { type: "string" },
-      mode: { type: "string", enum: ["written", "scope"] },
+      mode: { type: "string", enum: ["written", "scope", "family"] },
       selector: { type: "string" },
     },
     required: ["root", "mode", "selector"],
@@ -479,7 +503,20 @@ const QUERY_TOOL: ToolDef = {
   execute: executeQuery,
 };
 
-const BASE_TOOLS: readonly ToolDef[] = [AST_TOOL, CHECK_TOOL, COMPILE_TOOL, QUERY_TOOL];
+const CAPABILITIES_TOOL: ToolDef = {
+  name: "capabilities",
+  description: "Report supported Renown document grammars and family-projection capabilities.",
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  schema: CAPABILITIES_INPUT as unknown as Type<Record<string, unknown>>,
+  execute: executeCapabilities,
+};
+
+const BASE_TOOLS: readonly ToolDef[] = [AST_TOOL, CAPABILITIES_TOOL, CHECK_TOOL, COMPILE_TOOL, QUERY_TOOL];
 
 // ─── §3.1.9: the composition seam ─────────────────────────────────────────────
 

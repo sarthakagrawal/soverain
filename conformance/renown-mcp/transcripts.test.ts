@@ -211,7 +211,7 @@ async function replay(name: string): Promise<{ root: string; session: McpSession
 }
 
 describe("transcript replay (§5.2.2(a))", () => {
-  test("handshake.json: initialize, initialized, ping, the seven-tool listing", async () => {
+  test("handshake.json: initialize, initialized, ping, the eight-tool listing", async () => {
     await replay("handshake.json");
   }, 60_000);
 

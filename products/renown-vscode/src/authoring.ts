@@ -3,12 +3,15 @@ import type * as vscode from "vscode";
 
 import {
   markdownProfile,
+  isRagNameRunCode,
+  inspectRenownGrammarVersion,
   metaTree,
   occurrenceLexeme,
   parseDocument,
   profileForPath,
   type RagId,
   type RagTree,
+  type RenownGrammarVersion,
 } from "../../../packages/renown-core/src/index.ts";
 import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
 import {
@@ -213,9 +216,11 @@ export interface CompletedChange {
   readonly startLine: number;
 }
 
-function closesToken(insertedText: string): boolean {
-  if (insertedText.length === 1 && /[a-z0-9_-]/.test(insertedText)) return false;
-  return insertedText.length > 1 || /[\s\p{P}]/u.test(insertedText);
+function closesToken(insertedText: string, grammarVersion: RenownGrammarVersion): boolean {
+  if (insertedText.length === 1) {
+    return !isRagNameRunCode(insertedText.charCodeAt(0), grammarVersion);
+  }
+  return insertedText.length > 1;
 }
 
 /** Selects only occurrences completed by this change, leaving legacy uses to migration. */
@@ -225,7 +230,8 @@ export function completedOccurrences(
   change: CompletedChange,
 ): readonly AuthoringOccurrence[] {
   const occurrenceRoot = (occurrence: AuthoringOccurrence): string => occurrence.rootOccurrenceId ?? occurrence.id;
-  if (!closesToken(change.insertedText)) return [];
+  const grammarVersion = inspectRenownGrammarVersion(text).grammarVersion;
+  if (!closesToken(change.insertedText, grammarVersion)) return [];
   const endOffset = change.startOffset + change.insertedText.length;
   const startByte = Buffer.byteLength(text.slice(0, change.startOffset), "utf8");
   const endByte = Buffer.byteLength(text.slice(0, endOffset), "utf8");
@@ -272,7 +278,8 @@ export function installAuthoring(context: vscode.ExtensionContext, options: Auth
       insertedText: entry.text,
       startLine: entry.range.start.line,
     }));
-    if (!changes.some((change) => closesToken(change.insertedText))) return;
+    const grammarVersion = inspectRenownGrammarVersion(event.document.getText()).grammarVersion;
+    if (!changes.some((change) => closesToken(change.insertedText, grammarVersion))) return;
     const editor = api.window.activeTextEditor;
     if (editor === undefined || editor.document.uri.toString() !== event.document.uri.toString()) return;
     const corpusRoot = options.corpusForDocument(event.document);

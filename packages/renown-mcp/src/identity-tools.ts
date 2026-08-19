@@ -27,7 +27,7 @@ import {
   occurrenceLexeme,
   parseDocument,
   profileForPath,
-  ragName,
+  isRagNameForVersion,
   textProfile,
   type DocumentId,
   type HostProfile,
@@ -127,6 +127,11 @@ const isoUtcSchema = type("string").narrow(
 const sha256HexSchema = type("string").narrow(
   (value, ctx) => SHA256_HEX_PATTERN.test(value) || ctx.reject({ expected: "a lowercase-hex-64 sha256", actual: value }),
 );
+const receiptHandleSchema = type("string").narrow(
+  (value, ctx) =>
+    isRagNameForVersion(value, "renown/1.1") ||
+    ctx.reject({ expected: "a Renown 1.1 rag name", actual: value }),
+);
 const receiptSpanSchema = type({ "+": "reject", startByte: "number", endByte: "number" });
 
 const RECEIPT_SCHEMA = type({
@@ -135,7 +140,7 @@ const RECEIPT_SCHEMA = type({
   servedAt: isoUtcSchema,
   channel: "'mcp'",
   writer: "string",
-  handle: ragName,
+  handle: receiptHandleSchema,
   defVersion: "string",
   contextSha256: sha256HexSchema,
   document: "string | null",

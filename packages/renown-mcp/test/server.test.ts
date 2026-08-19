@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-mcp/src/server.ts — task 5 of the
  * R3 mcp stream: NDJSON framing, lifecycle, the pinned dispatch table,
- * and the four deterministic tools.
+ * and the deterministic plus additive Renown 1.1 tools.
  * Contract: specs/contracts/r3-interfaces.md §3.1 (newline-delimited
  * JSON-RPC 2.0 over stdio; MCP_PROTOCOL_VERSION "2025-06-18" always
  * counter-offered; -32002 before initialize with ping allowed any time;
@@ -13,10 +13,10 @@
  * + handleMessage(server, line)), §3.2 (session state in-process only),
  * §0.2 (stdout + EOF-exit laws). The in-process tests construct the
  * server with `createMcpServer({ state: { env } })` — no gate, no extra
- * tools: the four deterministic tools stand alone there. The SPAWNED
+ * tools: the deterministic/capability tools stand alone there. The SPAWNED
  * tests drive src/server.ts's self-start, which lazily composes §3.3's
  * identity-tools: with task 6 merged the spawned surface is the frozen
- * seven-tool list (post-#6 amendment — the recorded inversion class).
+ * identity-tool list plus the additive capability tool.
  * Fixtures: conformance/fixtures/renown-r3/corpus [ADR-0010]. Dynamic
  * imports keep the red per-test.
  *
@@ -24,7 +24,7 @@
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -159,24 +159,38 @@ describe("lifecycle and dispatch (§3.1.1–.4)", () => {
     expect(extra?.error?.code).toBe(-32602);
   });
 
-  test("tools/list without extra tools: the four deterministic tools, sorted, draft-07-style schemas", async () => {
+  test("tools/list without extra tools: the additive capability tool and four deterministic tools", async () => {
     const driver = await booted(process.env);
     const reply = await driver.handle({ jsonrpc: "2.0", id: 8, method: "tools/list" });
     const tools = (reply?.result as { tools: { name: string; description: string; inputSchema: { type: string; required: string[]; additionalProperties: boolean } }[] }).tools;
-    expect(tools.map((t) => t.name)).toEqual(["ast", "check", "compile", "query"]);
+    expect(tools.map((t) => t.name)).toEqual(["ast", "capabilities", "check", "compile", "query"]);
     for (const tool of tools) {
       expect(tool.description.length).toBeGreaterThan(0);
       expect(tool.inputSchema.type).toBe("object");
       expect(tool.inputSchema.additionalProperties).toBe(false);
     }
     expect(tools.find((t) => t.name === "ast")?.inputSchema.required).toEqual(["root", "text"]);
+    expect(tools.find((t) => t.name === "capabilities")?.inputSchema.required).toEqual([]);
     expect(tools.find((t) => t.name === "check")?.inputSchema.required).toEqual(["root", "text"]);
     expect(tools.find((t) => t.name === "compile")?.inputSchema.required).toEqual(["root", "text"]);
     expect(tools.find((t) => t.name === "query")?.inputSchema.required).toEqual(["root", "mode", "selector"]);
   });
 });
 
-describe("the four deterministic tools (§3.1.7)", () => {
+describe("the deterministic tools (§3.1.7 plus the Renown 1.1 additions)", () => {
+  test("capabilities advertises both grammars and the fixed family algorithm", async () => {
+    const driver = await booted(process.env);
+    const result = await call(driver, 9, "capabilities", {});
+    expect(result.isError).toBe(false);
+    expect(result.envelope).toEqual({
+      ok: true,
+      schema: "renown-capabilities/1",
+      grammarVersions: ["renown/1.0", "renown/1.1"],
+      familyAlgorithm: "base_ascii_v1",
+      familyQuery: true,
+    });
+  });
+
   test("check: clean and dirty text are both results (renown-mcp-check/1), ok ⇔ diagnostics empty", async () => {
     const { root, env } = corpusCopy();
     const driver = await booted(env);
@@ -258,6 +272,24 @@ describe("the four deterministic tools (§3.1.7)", () => {
     expect(failed.isError).toBe(true);
     expect(failed.envelope["ok"]).toBe(false);
     expect((failed.envelope["errors"] as { code: string }[])[0]!.code).toBe("RM005");
+  });
+
+  test("query: family mode groups exact case forms without changing their identities", async () => {
+    const { root, home, env } = corpusCopy();
+    writeFileSync(join(root, "docs", "family.md"), "#!renown/1.1\n{<^Signal ^signal ^SIGNAL ^sIGNAL>}\n");
+    const db = join(home, "family.db");
+    const indexed = spawnSync(process.execPath, [ROUTER, "index", root, "--db", db], { encoding: "utf8", env });
+    expect(indexed.status).toBe(0);
+    const driver = await booted(env);
+    const result = await call(driver, 19, "query", { root, db, mode: "family", selector: "SIGNAL" });
+    expect(result.isError).toBe(false);
+    expect(result.envelope["schema"]).toBe("renown-family-query/1");
+    expect(result.envelope["baseFamily"]).toBe("signal");
+    expect(result.envelope["familyAlgorithm"]).toBe("base_ascii_v1");
+    const occurrences = result.envelope["occurrences"] as { exactName: string; exactLexeme: string; grammarVersion: string }[];
+    expect(occurrences.map((occurrence) => occurrence.exactName)).toEqual(["Signal", "signal", "SIGNAL", "sIGNAL"]);
+    expect(occurrences.map((occurrence) => occurrence.exactLexeme)).toEqual(["Signal", "signal", "SIGNAL", "sIGNAL"]);
+    expect(occurrences.every((occurrence) => occurrence.grammarVersion === "renown/1.1")).toBe(true);
   });
 });
 
@@ -344,10 +376,11 @@ describe("the spawned server (§0.2, §3.1.8)", () => {
     session.send({ jsonrpc: "2.0", id: 4, method: "tools/list" });
     const listed = await session.response((m) => m.id === 4, "the surviving tools/list");
     // The spawned self-start composes identity-tools (§3.3 merged): the
-    // surviving surface is the frozen seven, sorted — unlike the in-process
-    // no-extraTools seam above, which stays the four deterministic tools.
+    // surviving surface is the seven identity-era tools plus the additive
+    // Renown 1.1 capabilities tool, sorted.
     expect((listed.result as { tools: { name: string }[] }).tools.map((t) => t.name)).toEqual([
       "ast",
+      "capabilities",
       "check",
       "compile",
       "definition",

@@ -33,6 +33,8 @@ import { validateGraph } from "./graph.js";
 import { parseDocument } from "./parse.js";
 import { stripDocument } from "./strip.js";
 import { markdownProfile, textProfile, profileForPath, type HostProfile } from "./tokens.js";
+import { BASE_FAMILY_ALGORITHM } from "./family.js";
+import { RENOWN_SUPPORTED_GRAMMAR_VERSIONS } from "./version.js";
 import type { DocumentId, RenownDiagnostic } from "./types.js";
 
 // ─── Exit codes (§1.7) ───────────────────────────────────────────────────────
@@ -43,6 +45,7 @@ const EXIT_USAGE = 2;
 
 const USAGE = [
   "usage:",
+  "  renown capabilities [--json]",
   "  renown check <file> [--profile <markdown|text>] [--json]",
   "  renown strip <file> [--profile <markdown|text>] [--json]",
 ].join("\n");
@@ -186,6 +189,18 @@ function main(argv: readonly string[]): number {
 
   const [verb, file, ...extra] = positionals;
   if (verb === undefined) return fail("missing verb");
+  if (verb === "capabilities") {
+    if (file !== undefined) return fail(`unexpected operand '${file}'`);
+    const capabilities = {
+      schema: "renown-capabilities/1",
+      grammarVersions: RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+      familyAlgorithm: BASE_FAMILY_ALGORITHM,
+      familyQuery: false,
+    };
+    if (values.json === true) emitJsonLine({ ok: true, ...capabilities });
+    else process.stdout.write(`${JSON.stringify(capabilities, null, 2)}\n`);
+    return EXIT_OK;
+  }
   if (verb !== "check" && verb !== "strip") return fail(`unknown verb '${verb}'`);
   if (file === undefined) return fail(`${verb} needs a <file> operand`);
   if (extra.length > 0) return fail(`unexpected operand '${extra[0]}'`);

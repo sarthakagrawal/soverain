@@ -65,6 +65,7 @@ describe("Git-pinned .rnd v2 documents", () => {
     expect(manifest.ok && manifest.value.schema).toBe("reknown/document@2");
     expect(existsSync(join(root, RND_SEQUENCE_INDEX_FILE))).toBe(true);
     expect(created.value.members.every((member) => member.absolutePath !== null && existsSync(member.absolutePath))).toBe(true);
+    expect(created.value.members.every((member) => readFileSync(member.absolutePath!, "utf8").startsWith("#!renown/1.1\n"))).toBe(true);
     expect(readdirSync(join(root, "essay.rnd.parts")).filter((name) => name.endsWith(".rn"))).toHaveLength(2);
     expect(git(root, "cat-file", "-t", RND_REVISION_REF)).toBe("commit");
     for (const member of created.value.members) expect(git(root, "cat-file", "-t", member.pinnedBlob)).toBe("blob");

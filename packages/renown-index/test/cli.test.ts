@@ -11,7 +11,7 @@
  */
 import { describe, test, expect } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +95,18 @@ describe("check|strip — byte-identical to the renown-core bin (§2.5, m1 §1.7
 });
 
 describe("renown index (§2.5)", () => {
+  test("the unified CLI advertises both grammars and family querying", () => {
+    const out = run(["capabilities", "--json"]);
+    expect(out.code).toBe(0);
+    expect(JSON.parse(out.stdout.trim())).toEqual({
+      ok: true,
+      schema: "renown-capabilities/1",
+      grammarVersions: ["renown/1.0", "renown/1.1"],
+      familyAlgorithm: "base_ascii_v1",
+      familyQuery: true,
+    });
+  });
+
   test("indexes a corpus and reports json {ok, report, failedDocuments}", () => {
     const c = buildCorpus(false);
     const out = run(["index", c.root, "--db", c.db, "--json"], { home: c.home });
@@ -107,6 +119,41 @@ describe("renown index (§2.5)", () => {
     expect(parsed.ok).toBe(true);
     expect(parsed.report.parsed).toBe(2);
     expect(parsed.failedDocuments).toEqual([] as never);
+    expect(existsSync(join(c.root, "lexemes"))).toBe(false);
+  });
+
+  test("a second 1.1 exact form automatically materializes one lowercase family card", () => {
+    const root = mkdtempSync(join(tmpdir(), "rx-cli-family-"));
+    const home = mkdtempSync(join(tmpdir(), "rx-cli-family-home-"));
+    const db = join(home, "family.db");
+    writeFileSync(join(root, "renown-registry.json"), fixtureText("QUERY_CORPUS_REGISTRY"));
+    writeFileSync(join(root, "forms.rn"), "#!renown/1.1\n{<forms ^Sarthak ^sarthak>}\n");
+    const out = run(["index", root, "--db", db, "--json"], { home });
+    expect(out.code).toBe(0);
+    const path = join(root, "lexemes", "sarthak.rn");
+    expect(existsSync(path)).toBe(true);
+    const source = readFileSync(path, "utf8");
+    expect(source.startsWith("#!renown/1.1\n")).toBe(true);
+    const card = JSON.parse(source.slice("#!renown/1.1\n".length)) as {
+      baseFamily: string;
+      forms: readonly { id: string; exactName: string }[];
+    };
+    expect(card.baseFamily).toBe("sarthak");
+    expect(card.forms).toEqual([
+      { id: "form1", exactName: "Sarthak", language: null, script: null },
+      { id: "form2", exactName: "sarthak", language: null, script: null },
+    ]);
+    const family = run(["query", "--family", "SARTHAK", "--root", root, "--db", db, "--json"], { home });
+    expect(family.code).toBe(0);
+    const envelope = JSON.parse(family.stdout.trim()) as {
+      schema: string;
+      baseFamily: string;
+      occurrences: readonly { exactName: string; exactLexeme: string }[];
+    };
+    expect(envelope.schema).toBe("renown-family-query/1");
+    expect(envelope.baseFamily).toBe("sarthak");
+    expect(envelope.occurrences.map((occurrence) => occurrence.exactName)).toEqual(["Sarthak", "sarthak"]);
+    expect(envelope.occurrences.map((occurrence) => occurrence.exactLexeme)).toEqual(["Sarthak", "sarthak"]);
   });
 
   test("exits 1 when documents fail, listing each failed path with its diagnostics", () => {

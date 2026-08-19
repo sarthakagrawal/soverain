@@ -104,13 +104,13 @@ describe("strictly opt-in (§3.4.1)", () => {
     four.handle.close();
   });
 
-  test("parser_version stays renown-index/m2 with and without a resolver (§3.4.3)", () => {
+  test("parser_version records the family-aware parser with and without a resolver (§3.4.3)", () => {
     const s = session();
     writeMixedCorpus(s);
     s.index({ resolver: wideResolver });
     const corpora = s.rows("SELECT parser_version FROM corpora");
     expect(corpora.length).toBe(1);
-    expect(corpora[0]!.parser_version).toBe("renown-index/m2");
+    expect(corpora[0]!.parser_version).toBe("renown-index/m3-family-v1");
     s.handle.close();
   });
 });

@@ -33,6 +33,7 @@ import { parseArgs } from "node:util";
 import { type } from "arktype";
 import {
   markdownProfile,
+  isRagNameForVersion,
   metaTree,
   parseDocument,
   validateGraph,
@@ -686,13 +687,18 @@ async function runEntitiesReport(rest: readonly string[], env: Readonly<Record<s
 // ─── `renown entities audit` (§2.5, §2.7, FROZEN envelope) ───────────────────
 
 const RECEIPT_SPAN_SCHEMA = type({ "+": "reject", startByte: "number", endByte: "number" });
+const RECEIPT_HANDLE_SCHEMA = type("string").narrow(
+  (value, ctx) =>
+    isRagNameForVersion(value, "renown/1.1") ||
+    ctx.reject({ expected: "a Renown 1.1 rag name", actual: value }),
+);
 const RECEIPT_SCHEMA = type({
   "+": "reject",
   schema: "'renown-receipt/1'",
   servedAt: "string",
   channel: "'lsp'|'mcp'",
   writer: "string",
-  handle: "string",
+  handle: RECEIPT_HANDLE_SCHEMA,
   defVersion: "string",
   contextSha256: "string",
   document: "string | null",

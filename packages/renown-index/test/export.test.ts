@@ -162,6 +162,26 @@ describe("exportDataset — the dataset (§2.5)", () => {
     s.handle.close();
   });
 
+  test("occurrences preserve every exact 1.1 spelling as a distinct exported identity", () => {
+    const home = mkdtempSync(join(tmpdir(), "r11-exp-home-"));
+    const corpus = mkdtempSync(join(tmpdir(), "r11-exp-corpus-"));
+    const env = { SOVERAIN_HOME: home };
+    writeFileSync(
+      join(corpus, "case-aware.rn"),
+      "#!renown/1.1\n{<future ^Sarthak ^sarthak ^SARTHAK ^SarThak>}\n",
+    );
+    const handle = openIndex({ env });
+    const indexed = indexCorpus(handle, corpus, env);
+    if (!indexed.ok) throw new Error(`corpus does not index: ${JSON.stringify(indexed.errors)}`);
+    const out = mkdtempSync(join(tmpdir(), "r11-exp-out-"));
+    expectOk(M.exportDataset(handle, corpus, { out, formats: ["jsonl"] }));
+    const occurrences = jsonl(out, "occurrences.jsonl");
+    expect(occurrences.map((row) => row.name)).toEqual(["Sarthak", "sarthak", "SARTHAK", "SarThak"]);
+    expect(new Set(occurrences.map((row) => row.occ_id)).size).toBe(4);
+    expect(new Set(occurrences.map((row) => `${row.source_lo}:${row.source_hi}`)).size).toBe(4);
+    handle.close();
+  });
+
   test("modifier and declaration columns: scalar lo=hi closed, ascending set_json, bare all-NULL, declared dimension/scale", () => {
     const s = session("full");
     const { out, outcome } = s.exportTo();

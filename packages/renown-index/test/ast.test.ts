@@ -102,6 +102,24 @@ describe("astDocument — the graph rows (§2.2)", () => {
     }
   });
 
+  test("a 1.1 AST advertises its grammar and preserves every exact case form", () => {
+    const envelope = okEnvelope(
+      "#!renown/1.1\n{<forms ^Sarthak ^sarthak ^SARTHAK ^SarThak>}\n",
+      "forms.rn",
+    );
+    expect(envelope.document).toEqual({
+      path: "forms.rn",
+      profile: "markdown",
+      grammarVersion: "renown/1.1",
+    });
+    expect(rows(envelope.occurrences).map((occurrence) => occurrence.name)).toEqual([
+      "Sarthak",
+      "sarthak",
+      "SARTHAK",
+      "SarThak",
+    ]);
+  });
+
   test("modifiers serialize canonicalized: scalar sugar, interval openness, sorted sets, bare null", () => {
     const envelope = okEnvelope(fixtureText("QUERY_MODIFIERS"), "modifiers.rn");
     const byLexeme = new Map(rows(envelope.occurrences).map((o) => [o.lexeme, o.modifier]));

@@ -60,7 +60,7 @@ export {
   type ToolJsonSchemaProperty,
 };
 
-/** The seven-tool table (§3.1.5): the four deterministic tools plus the three identity tools, gated. */
+/** The gated tool table: deterministic/capability tools plus the three identity tools. */
 export function createFullServer(env: Readonly<Record<string, string | undefined>>): McpServer {
   const state: McpServerState = { env };
   const extension = createIdentityExtension(state);

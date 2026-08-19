@@ -201,7 +201,9 @@ export function mintDefinitionVersion(
   const cardAbsPath = join(corpusRoot, cardRelPath);
   let source: string;
   try {
-    source = existsSync(cardAbsPath) ? readFileSync(cardAbsPath, "utf8") : `# ${handle}\n\nCurrent definition:\n\nundefined\n`;
+    source = existsSync(cardAbsPath)
+      ? readFileSync(cardAbsPath, "utf8")
+      : `#!renown/1.1\n# ${handle}\n\nCurrent definition:\n\nundefined\n`;
   } catch (error) {
     return {
       ok: false,

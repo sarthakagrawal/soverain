@@ -1,13 +1,14 @@
-/** Renown document-version negotiation and the Renown 1.1 compatibility bridge. [ADR-0021] */
+/** Renown document-version negotiation for the staged Renown 1.1 rollout. [ADR-0021] */
 import type { DocumentId, RenownDiagnostic, SourceSpan } from "./types.js";
 
 export type RenownGrammarVersion = "renown/1.0" | "renown/1.1";
 
 export const RENOWN_1_1_DIRECTIVE = "#!renown/1.1" as const;
 
-/** The bridge recognizes 1.1 but intentionally advertises only 1.0 support. */
+/** The full implementation advertises both the frozen 1.0 and additive 1.1 grammars. */
 export const RENOWN_SUPPORTED_GRAMMAR_VERSIONS: readonly RenownGrammarVersion[] = Object.freeze([
   "renown/1.0",
+  "renown/1.1",
 ]);
 
 export interface RenownVersionInspection {
@@ -30,6 +31,12 @@ export function inspectRenownGrammarVersion(source: string): RenownVersionInspec
     return { grammarVersion: "renown/1.1", declared: true, directiveEnd: RENOWN_1_1_DIRECTIVE.length };
   }
   return { grammarVersion: "renown/1.0", declared: false, directiveEnd: 0 };
+}
+
+/** Removes directive characters while retaining its original LF/CRLF/EOF boundary. */
+export function eraseRenownGrammarDirective(source: string): string {
+  const inspected = inspectRenownGrammarVersion(source);
+  return inspected.declared ? source.slice(inspected.directiveEnd) : source;
 }
 
 function directiveSpan(documentId: DocumentId): SourceSpan {
