@@ -121,7 +121,7 @@ export async function propose(options: ProposeOptions): Promise<Record<string, u
       ]),
     });
   } else state = store.read();
-  if (state.status === "awaiting-review") return { ok: true, runId: options.runId, status: state.status, viewer: resolve(store.runRoot, "viewer/index.html") };
+  if (state.status === "awaiting-review") return { ok: true, runId: options.runId, status: state.status, viewerTemplate: resolve(options.root, "products/shell-vibes/viewer/index.html"), runViewerData: resolve(store.runRoot, "viewer/data.json") };
   if (state.status === "initializing") state = store.transition("proposing", { privacy: options.privacy, model: options.model });
   if (state.status !== "proposing") throw new Error(`cannot propose while run is ${state.status}`);
 
@@ -226,7 +226,7 @@ export async function propose(options: ProposeOptions): Promise<Record<string, u
     { id: "assumption-set", path: "assumption-set.json", digest: assumptionSetDigest, actor: "synthesis-agent", status: "candidate" },
     { id: "proposal-set", path: "proposal-set.json", digest: proposalSetDigest, actor: "synthesis-agent", status: "candidate" },
   ]);
-  state = store.transition("awaiting-review", { proposalSetDigest, viewer: `rewrite-loop/runs/${options.runId}/viewer/index.html` });
+  state = store.transition("awaiting-review", { proposalSetDigest, viewerTemplate: "products/shell-vibes/viewer/index.html", runViewerData: `rewrite-loop/runs/${options.runId}/viewer/data.json` });
   verifyStateEvents(store.runRoot);
   write(resolve(store.runRoot, "metadata/evidence-manifest.json"), explicitManifest(store.runRoot, options.root));
   const commitId = writCommit(options.root, [`rewrite-loop/runs/${options.runId}`], `publish ${options.runId} proposal dossier`, "shell-vibes/propose@1");
