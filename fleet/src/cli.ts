@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { deploymentArtifactDigest } from "./artifacts.ts";
 import { runDarksightCommand } from "../darksight/cli.ts";
+import { runGoodwillCommand } from "./goodwill/cli.ts";
 import { deriveCapabilityLedger } from "./capabilities.ts";
 import { gateCandidate, formatGateResult } from "./gate.ts";
 import type { FleetSnapshot } from "./model.ts";
@@ -46,6 +47,14 @@ const parsed = parseArgs({
     write: { type: "boolean", default: true },
     execute: { type: "boolean", default: false },
     change: { type: "string" },
+    db: { type: "string" },
+    input: { type: "string" },
+    principal: { type: "string" },
+    host: { type: "string" },
+    port: { type: "string" },
+    "signing-key": { type: "string" },
+    "signature-namespace": { type: "string" },
+    "no-notify": { type: "boolean", default: false },
   },
 });
 
@@ -98,6 +107,25 @@ function readSnapshot(path: string): FleetSnapshot {
 }
 
 switch (command) {
+  case "goodwill": {
+    const portText = parsed.values.port;
+    const port = portText === undefined ? undefined : Number(portText);
+    if (port !== undefined && (!Number.isInteger(port) || port <= 0 || port > 65535)) throw new Error("--port must be an integer from 1 to 65535");
+    const exitCode = await runGoodwillCommand({
+      action: parsed.positionals[1] ?? "help",
+      root,
+      ...(parsed.values.db ? { db: parsed.values.db } : {}),
+      ...(parsed.values.input ? { input: parsed.values.input } : {}),
+      ...(parsed.values.principal ? { principal: parsed.values.principal } : {}),
+      ...(parsed.values.host ? { host: parsed.values.host } : {}),
+      ...(port !== undefined ? { port } : {}),
+      ...(parsed.values["signing-key"] ? { signingKey: parsed.values["signing-key"] } : {}),
+      ...(parsed.values["signature-namespace"] ? { signatureNamespace: parsed.values["signature-namespace"] } : {}),
+      notify: !parsed.values["no-notify"],
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    break;
+  }
   case "darksight": {
     const exitCode = runDarksightCommand({
       action: parsed.positionals[1] ?? "help",
@@ -201,7 +229,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
     break;
   }
   default:
