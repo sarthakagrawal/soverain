@@ -24,7 +24,12 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { markdownProfile, parseDocument } from "../../renown-core/src/index.ts";
+import {
+  RENOWN_1_1_DIRECTIVE,
+  eraseRenownGrammarDirective,
+  markdownProfile,
+  parseDocument,
+} from "../../renown-core/src/index.ts";
 
 export const RND_DOCUMENT_SCHEMA = "reknown/document@2" as const;
 export const RND_SEQUENCE_INDEX_SCHEMA = "reknown/sequences@1" as const;
@@ -446,7 +451,23 @@ function oneCanonicalSequence(source: string, id: string): boolean {
   const bytes = Buffer.from(source, "utf8");
   const before = bytes.subarray(0, sequence.startByte).toString("utf8");
   const after = bytes.subarray(sequence.endByte).toString("utf8");
-  return before.trim().length === 0 && after.trim().length === 0;
+  return eraseRenownGrammarDirective(before).trim().length === 0 && after.trim().length === 0;
+}
+
+/** New visible `.rn` heads default to 1.1; an existing declaration is retained. */
+function declaredMemberSource(source: string): string {
+  const normalized = source.endsWith("\n") ? source : `${source}\n`;
+  return normalized.startsWith(`${RENOWN_1_1_DIRECTIVE}\n`) || normalized.startsWith(`${RENOWN_1_1_DIRECTIVE}\r\n`)
+    ? normalized
+    : `${RENOWN_1_1_DIRECTIVE}\n${normalized}`;
+}
+
+/** The one sequence shown in the composite projection, without document control syntax. */
+function visibleMemberSource(source: string, id: string): string | null {
+  const parsed = topLevelSequences(source, id);
+  if (!parsed.ok || parsed.value.length !== 1) return null;
+  const sequence = parsed.value[0]!.source;
+  return sequence.endsWith("\n") ? sequence : `${sequence}\n`;
 }
 
 export function parseProjection(text: string): Outcome<ParsedProjection> {
@@ -625,7 +646,11 @@ export function project(snapshot: OpenRndSnapshot): Projection {
   const spans: ProjectionMemberSpan[] = [];
   for (let index = 0; index < members.length; index++) {
     const member = members[index]!;
-    const body = member.source.trimEnd();
+    const parsed = topLevelSequences(member.source, member.sequenceId);
+    const sequence = parsed.ok && parsed.value.length === 1
+      ? parsed.value[0]!
+      : { source: member.source, startByte: 0, endByte: Buffer.byteLength(member.source, "utf8") };
+    const body = sequence.source.trimEnd();
     const start = Buffer.byteLength(text, "utf8");
     text += body;
     const end = Buffer.byteLength(text, "utf8");
@@ -637,8 +662,8 @@ export function project(snapshot: OpenRndSnapshot): Projection {
       pinnedBlob: member.pinnedBlob,
       currentPath: member.currentPath,
       memberPath: member.currentPath ?? "",
-      memberStartByte: 0,
-      memberEndByte: Buffer.byteLength(body, "utf8"),
+      memberStartByte: sequence.startByte,
+      memberEndByte: sequence.startByte + Buffer.byteLength(body, "utf8"),
     });
     text += index === members.length - 1 ? "\n" : "\n\n";
   }
@@ -649,7 +674,11 @@ function exactAssignments(oldMembers: readonly RndMemberSnapshot[], nextSources:
   const assigned = new Array<string | null>(nextSources.length).fill(null);
   const used = new Set<string>();
   for (let next = 0; next < nextSources.length; next++) {
-    const match = oldMembers.find((member) => !used.has(member.sequenceId) && member.pinnedSource === nextSources[next]);
+    const match = oldMembers.find(
+      (member) =>
+        !used.has(member.sequenceId) &&
+        visibleMemberSource(member.pinnedSource, member.sequenceId) === nextSources[next],
+    );
     if (match !== undefined) { assigned[next] = match.sequenceId; used.add(match.sequenceId); }
   }
   return { assigned, used };
@@ -721,7 +750,12 @@ function planFromSnapshot(snapshot: RndSnapshot, text: string, options: PlanPubl
   const oldById = new Map(snapshot.members.map((member) => [member.sequenceId, member]));
   for (let index = 0; index < identity.ids.length; index++) {
     const member = oldById.get(identity.ids[index]!);
-    if (member === undefined || parsed.value.sequences[index] === member.pinnedSource || member.looseBlob === null || member.looseBlob === member.pinnedBlob) continue;
+    if (
+      member === undefined ||
+      visibleMemberSource(member.pinnedSource, member.sequenceId) === parsed.value.sequences[index] ||
+      member.looseBlob === null ||
+      member.looseBlob === member.pinnedBlob
+    ) continue;
     if (options.divergences?.[member.sequenceId] === undefined) divergences.push({
       sequenceId: member.sequenceId,
       pinnedBlob: member.pinnedBlob,
@@ -743,7 +777,12 @@ function planFromSnapshot(snapshot: RndSnapshot, text: string, options: PlanPubl
   const members = identity.ids.map((sequenceId, index): PlannedMember => {
     const old = oldById.get(sequenceId);
     const preference = options.divergences?.[sequenceId];
-    const source = preference === "loose" && old?.looseSource !== null && old?.looseSource !== undefined ? old.looseSource : parsed.value.sequences[index]!;
+    const projected = parsed.value.sequences[index]!;
+    const source = preference === "loose" && old?.looseSource !== null && old?.looseSource !== undefined
+      ? old.looseSource
+      : old !== undefined && visibleMemberSource(old.pinnedSource, old.sequenceId) === projected
+        ? old.pinnedSource
+        : declaredMemberSource(projected);
     return { sequenceId, source, priorPinnedBlob: old?.pinnedBlob ?? null, priorCurrentPath: old?.currentPath ?? null };
   });
   return { ok: true, value: { kind: "publish", snapshotToken: snapshot.token, manifestPath: snapshot.manifestPath, title: parsed.value.title, documentId: snapshot.manifest.documentId, members, lineage: identity.lineage, supplementalWrites: options.supplementalWrites ?? [] } };
@@ -1078,9 +1117,10 @@ export function openRnProjection(path: string): Outcome<RnProjectionSnapshot> {
 }
 
 function createInitial(path: string, title: string, sources: readonly string[], requestedIds?: readonly string[], uuid: () => string = randomUUID): Outcome<RndSnapshot> {
+  const memberSources = sources.map(declaredMemberSource);
   if (!path.endsWith(".rnd")) return { ok: false, message: "Reknown document path must end in .rnd" };
   if (existsSync(path)) return { ok: false, message: `"${path}" already exists` };
-  if (title.trim().length === 0 || /[\r\n]/.test(title) || sources.length === 0 || sources.some((source, index) => !oneCanonicalSequence(source, `new-${String(index)}`))) return { ok: false, message: "a Reknown document needs a one-line title and one or more valid top-level sequences" };
+  if (title.trim().length === 0 || /[\r\n]/.test(title) || memberSources.length === 0 || memberSources.some((source, index) => !oneCanonicalSequence(source, `new-${String(index)}`))) return { ok: false, message: "a Reknown document needs a one-line title and one or more valid top-level sequences" };
   const repo = repositoryRoot(path);
   if (!repo.ok) return repo;
   const corpusRoot = corpusRootFor(path, repo.value);
@@ -1094,14 +1134,14 @@ function createInitial(path: string, title: string, sources: readonly string[], 
   }
   if (!UUID.test(index.corpusId)) return { ok: false, message: "UUID source returned an invalid corpus id" };
   const documentId = uuid();
-  const ids = sources.map((_, at) => requestedIds?.[at] ?? uuid());
+  const ids = memberSources.map((_, at) => requestedIds?.[at] ?? uuid());
   if (!UUID.test(documentId) || ids.some((id) => !UUID.test(id)) || new Set(ids).size !== ids.length || ids.some((id) => index.sequences[id] !== undefined)) return { ok: false, message: "UUID source returned an invalid or duplicate document/sequence id" };
   const entries: Record<string, SequenceIndexEntry> = { ...index.sequences };
   const members: RndManifestMemberV2[] = [];
   const writes: TransactionWrite[] = [];
   const blobs: { sequenceId: string; blob: string }[] = [];
-  for (let at = 0; at < sources.length; at++) {
-    const source = sources[at]!.endsWith("\n") ? sources[at]! : `${sources[at]}\n`;
+  for (let at = 0; at < memberSources.length; at++) {
+    const source = memberSources[at]!;
     const sequenceId = ids[at]!;
     const blob = hashObject(repo.value, source, true);
     if (!blob.ok) return blob;

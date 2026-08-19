@@ -2,11 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type * as vscode from "vscode";
 
-import { canonicalDecimal, ragNamePattern } from "../../../packages/renown-core/src/index.ts";
+import { canonicalDecimal, isRagNameForVersion } from "../../../packages/renown-core/src/index.ts";
 import { loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
 import { readCard } from "../../../packages/renown-identity/src/cards.ts";
 import { ensureCanonicalDefinitionCards } from "./definition-repair.js";
 import { repositoryJudgmentAuthor, setRepositoryJudgmentAuthor } from "./semantic-write.js";
+
+const validName = (value: string): boolean => isRagNameForVersion(value, "renown/1.1");
 
 function vscodeApi(): typeof import("vscode") {
   return require("vscode") as typeof import("vscode");
@@ -15,9 +17,9 @@ function vscodeApi(): typeof import("vscode") {
 async function authorFor(corpusRoot: string): Promise<string | null> {
   const api = vscodeApi();
   const stored = repositoryJudgmentAuthor(corpusRoot);
-  if (stored !== null && ragNamePattern.test(stored)) return stored;
-  const author = await api.window.showInputBox({ prompt: "Repository author atom for judge(...)", validateInput: (value) => ragNamePattern.test(value) ? null : "Use a lowercase Renown atom." });
-  if (author === undefined || !ragNamePattern.test(author)) return null;
+  if (stored !== null && validName(stored)) return stored;
+  const author = await api.window.showInputBox({ prompt: "Repository author atom for judge(...)", validateInput: (value) => validName(value) ? null : "Use a valid Renown 1.1 atom." });
+  if (author === undefined || !validName(author)) return null;
   return setRepositoryJudgmentAuthor(corpusRoot, author) ? author : null;
 }
 
@@ -30,7 +32,7 @@ async function drift(corpusRoot: string, kind: "referent-split" | "referent-merg
   const author = await authorFor(corpusRoot);
   if (author === null) return null;
   const basis = await api.window.showInputBox({ prompt: "Optional basis atom" });
-  if (basis !== undefined && basis.length > 0 && !ragNamePattern.test(basis)) return null;
+  if (basis !== undefined && basis.length > 0 && !validName(basis)) return null;
   return { likelihood, author, basis: basis === undefined || basis.length === 0 ? null : basis };
 }
 
@@ -89,7 +91,7 @@ async function perform(
   const entered = await api.window.showInputBox({ prompt });
   if (entered === undefined) return;
   const targets = entered.split(",").map((value) => value.trim()).filter(Boolean);
-  if ((operation === "split" && targets.length < 2) || (operation === "merge" && targets.length !== 1) || targets.some((target) => !ragNamePattern.test(target) || target === handle)) {
+  if ((operation === "split" && targets.length < 2) || (operation === "merge" && targets.length !== 1) || targets.some((target) => !validName(target) || target === handle)) {
     void api.window.showErrorMessage("Renown: invalid split/merge counterpart handles.");
     return;
   }

@@ -21,7 +21,13 @@
  * degrades to a no-op instead of throwing during activation.
  */
 import * as vscode from "vscode";
-import { markdownProfile } from "../../../packages/renown-core/src/tokens.ts";
+import {
+  RENOWN_1_1_DIRECTIVE,
+  inspectRenownGrammarVersion,
+  isRagNameForVersion,
+  markdownProfile,
+  type RenownGrammarVersion,
+} from "../../../packages/renown-core/src/index.ts";
 
 export const SEQ_OPEN = "{<";
 export const SEQ_CLOSE = ">}";
@@ -138,7 +144,8 @@ export function sugarEditFor(text: string, typedOffset: number, typed: string): 
 // with a tag tree, `^a ^b` parses as two rags on the sequence.
 
 const LIST_LINE = /^(?<indent>\s*)(?<prose>.*[.?!,;])\s*;\s*(?<list>[^;]+?)\s*$/;
-const RAG_NAME = /^[a-z0-9][a-z0-9_-]*$/;
+const isRagName = (value: string, grammarVersion: RenownGrammarVersion): boolean =>
+  isRagNameForVersion(value, grammarVersion);
 
 export interface ListLineDesugar {
   readonly text: string;
@@ -151,7 +158,10 @@ function coinRagName(phrase: string): string {
 }
 
 /** Desugars one finished line, or `null` when the line carries no rag list. */
-export function desugarListLine(line: string): ListLineDesugar | null {
+export function desugarListLine(
+  line: string,
+  grammarVersion: RenownGrammarVersion = "renown/1.0",
+): ListLineDesugar | null {
   const match = LIST_LINE.exec(line);
   if (match?.groups === undefined) return null;
   const indent = match.groups["indent"] ?? "";
@@ -164,7 +174,7 @@ export function desugarListLine(line: string): ListLineDesugar | null {
   for (const raw of list.split(",")) {
     const item = raw.trim();
     if (item.length === 0) continue;
-    if (RAG_NAME.test(item)) {
+    if (isRagName(item, grammarVersion)) {
       names.push(item);
       continue;
     }
@@ -244,7 +254,6 @@ export function generatedPinRanges(text: string): readonly { readonly start: num
 // `desugarListLine` in the wiring without changing what `desugarListLine`
 // itself returns.
 
-const RAG_NAME_V2 = RAG_NAME;
 const LIST_OPENER = /[.?!,;];/g;
 const SENTENCE = /[^.?!]*[.?!]|[^.?!]+$/g;
 
@@ -283,7 +292,10 @@ function coinRagNameV2(phrase: string): string {
   return normalized.join("-");
 }
 
-function parseRagListV2(list: string): { readonly names: readonly string[]; readonly coined: readonly string[] } {
+function parseRagListV2(
+  list: string,
+  grammarVersion: RenownGrammarVersion,
+): { readonly names: readonly string[]; readonly coined: readonly string[] } {
   const names: string[] = [];
   const coined: string[] = [];
   for (const raw of list.split(",")) {
@@ -292,7 +304,7 @@ function parseRagListV2(list: string): { readonly names: readonly string[]; read
     // "A leading `^` is tolerated and stripped" -- decided grammar.
     if (item.startsWith("^")) item = item.slice(1).trim();
     if (item.length === 0) continue;
-    if (RAG_NAME_V2.test(item)) {
+    if (isRagName(item, grammarVersion)) {
       names.push(item);
       continue;
     }
@@ -318,8 +330,12 @@ export interface LineWrapResult {
  * `{<…>}` sequences, joined by a single space when more than one shares
  * the line.
  */
-export function desugarLine(line: string): LineWrapResult | null {
+export function desugarLine(
+  line: string,
+  grammarVersion: RenownGrammarVersion = "renown/1.0",
+): LineWrapResult | null {
   if (line.trim().length === 0) return null;
+  if (line === RENOWN_1_1_DIRECTIVE) return null;
   if (line.includes(SEQ_OPEN) || line.includes(SEQ_CLOSE)) return null;
 
   const indentMatch = /^\s*/.exec(line);
@@ -346,7 +362,9 @@ export function desugarLine(line: string): LineWrapResult | null {
     const periodIndex = rest.indexOf(".");
     const listRaw = periodIndex === -1 ? rest : rest.slice(0, periodIndex);
     const list = listRaw.trim();
-    const { names, coined: coinedNames } = list.length === 0 ? { names: [], coined: [] } : parseRagListV2(list);
+    const { names, coined: coinedNames } = list.length === 0
+      ? { names: [], coined: [] }
+      : parseRagListV2(list, grammarVersion);
     if (names.length === 0) {
       // Not a real list after all -- leave the punctuation as ordinary
       // prose and keep scanning; it will be swept up by a later sentence.
@@ -392,10 +410,19 @@ const CARD_DEFINITION_HEADER = /^Current definition:\s*$/m;
  * keystroke should reshape.
  */
 export function isEntityCardSource(fullText: string): boolean {
-  const firstNewline = fullText.indexOf("\n");
-  const firstLine = firstNewline === -1 ? fullText : fullText.slice(0, firstNewline);
+  const inspected = inspectRenownGrammarVersion(fullText);
+  const directiveBoundary = inspected.declared
+    ? fullText.startsWith(`${RENOWN_1_1_DIRECTIVE}\r\n`)
+      ? RENOWN_1_1_DIRECTIVE.length + 2
+      : fullText.startsWith(`${RENOWN_1_1_DIRECTIVE}\n`)
+        ? RENOWN_1_1_DIRECTIVE.length + 1
+        : RENOWN_1_1_DIRECTIVE.length
+    : 0;
+  const content = fullText.slice(directiveBoundary);
+  const firstNewline = content.indexOf("\n");
+  const firstLine = firstNewline === -1 ? content : content.slice(0, firstNewline);
   if (!CARD_TITLE.test(firstLine)) return false;
-  return CARD_DEFINITION_HEADER.test(fullText);
+  return CARD_DEFINITION_HEADER.test(content);
 }
 
 /**
@@ -522,15 +549,17 @@ export interface DocumentWrapResult {
  */
 export function wrapDocument(text: string, documentId: string): DocumentWrapResult {
   if (isEntityCardSource(text)) return { text, changed: false, coined: [] };
+  const inspected = inspectRenownGrammarVersion(text);
   const exempt = exemptLineNumbers(text, documentId);
   const codeLike = codeLikeLineNumbers(text);
   const lines = text.split("\n");
   const coined: string[] = [];
   let changed = false;
   const out = lines.map((line, index) => {
+    if (index === 0 && inspected.declared) return line;
     if (exempt.has(index) || codeLike.has(index)) return line;
     if (isStructuralLine(line)) return line;
-    const wrapped = desugarLine(line);
+    const wrapped = desugarLine(line, inspected.grammarVersion);
     if (wrapped === null) return line;
     changed = true;
     coined.push(...wrapped.coined);
@@ -555,6 +584,7 @@ export interface SugarOptions {
 /** The exclusion set, decided by the host profile and the card format -- never a hand-written line list. */
 function eligibleForWrap(fullText: string, documentId: string, lineNumber: number, lineText: string): boolean {
   if (isEntityCardSource(fullText)) return false;
+  if (lineNumber === 0 && inspectRenownGrammarVersion(fullText).declared) return false;
   if (isStructuralLine(lineText)) return false;
   if (exemptLineNumbers(fullText, documentId).has(lineNumber)) return false;
   if (codeLikeLineNumbers(fullText).has(lineNumber)) return false;
@@ -599,6 +629,7 @@ export function installSugar(context: vscode.ExtensionContext, options: SugarOpt
         const document = event.document;
         const documentId = document.uri.toString();
         const fullText = document.getText();
+        const grammarVersion = inspectRenownGrammarVersion(fullText).grammarVersion;
         const startLine = change.range.start.line;
         const completeLineCount = change.text.split(/\r\n|\n/).length - 1;
         if (completeLineCount <= 0) return;
@@ -613,7 +644,7 @@ export function installSugar(context: vscode.ExtensionContext, options: SugarOpt
             rewritten.push(line.text);
             continue;
           }
-          const wrapped = desugarLine(line.text);
+          const wrapped = desugarLine(line.text, grammarVersion);
           if (wrapped === null) {
             rewritten.push(line.text);
             continue;

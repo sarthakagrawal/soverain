@@ -19,14 +19,16 @@
 import {
   parseDocument,
   profileForPath,
+  stripDocument,
   type DocumentId,
   type HostProfile,
   type ParseOutcome,
+  type StripOutcome,
 } from "@soverain/renown-core";
 import { pythonProfile } from "./python.js";
 import { tsJsProfile } from "./ts-js.js";
 import type { CodeProfile, CodeProfileName } from "./ts-js.js";
-import { parseHostDocument } from "./host.js";
+import { parseHostDocument, stripHostDocument } from "./host.js";
 
 // ─── Re-exports (§3.3 surface, owned by their source modules) ───────────────
 
@@ -113,6 +115,7 @@ export function profileForPathExtended(path: string): CodeProfile | HostProfile 
 export interface DocumentParser {
   readonly profileName: string;
   parse(source: string, documentId: DocumentId): ParseOutcome;
+  strip(source: string, documentId: DocumentId): StripOutcome;
 }
 
 function isCodeProfile(profile: CodeProfile | HostProfile): profile is CodeProfile {
@@ -133,6 +136,8 @@ export function hostParserFor(path: string): DocumentParser | null {
       profileName: profile.name,
       parse: (source: string, documentId: DocumentId): ParseOutcome =>
         parseHostDocument(source, documentId, profile),
+      strip: (source: string, documentId: DocumentId): StripOutcome =>
+        stripHostDocument(source, documentId, profile),
     };
   }
 
@@ -140,5 +145,7 @@ export function hostParserFor(path: string): DocumentParser | null {
     profileName: profile.name,
     parse: (source: string, documentId: DocumentId): ParseOutcome =>
       parseDocument(source, { documentId, profile }),
+    strip: (source: string, documentId: DocumentId): StripOutcome =>
+      stripDocument(source, { documentId, profile }),
   };
 }

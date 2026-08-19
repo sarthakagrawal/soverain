@@ -114,15 +114,27 @@ describe("hostParserFor — the §3.4.4 structural seam", () => {
     expect(graph.sequences.get(metaIds[0]!)!.sequence[1]).toBe("confidence[0.7]");
   });
 
-  test("code hosts reject a byte-zero 1.1 declaration with RN103 before scanning or output", () => {
-    const source = "#!renown/1.1\n// {<future ^Uppercase>}\n";
-    const parser = R.hostParserFor("future.ts.rn")!;
-    const parsed = parser.parse(source, "future.ts.rn" as never);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.diagnostics.map((item) => item.code)).toEqual(["RN103"]);
-    const stripped = R.stripHostDocument(source, "future.ts.rn" as never, R.tsJsProfile);
-    expect(stripped.ok).toBe(false);
-    expect("output" in stripped).toBe(false);
+  test("every code host accepts all four 1.1 forms and erases only directive/tag syntax", () => {
+    for (const [path, comment, profile] of [
+      ["future.ts.rn", "//", R.tsJsProfile],
+      ["future.py.rn", "#", R.pythonProfile],
+    ] as const) {
+      const source = `#!renown/1.1\n${comment} {<future ^Sarthak ^sarthak ^SARTHAK ^SarThak>}\n`;
+      const parser = R.hostParserFor(path)!;
+      const parsed = parser.parse(source, path as never);
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) {
+        expect(parsed.grammarVersion).toBe("renown/1.1");
+        expect([...parsed.graph.ragIds].map((id) => parsed.graph.sequences.get(id)!.sequence[1])).toEqual([
+          "Sarthak",
+          "sarthak",
+          "SARTHAK",
+          "SarThak",
+        ]);
+      }
+      const stripped = R.stripHostDocument(source, path as never, profile);
+      expect(stripped).toMatchObject({ ok: true, output: `\n${comment} future\n` });
+    }
   });
 });
 

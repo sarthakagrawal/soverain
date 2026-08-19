@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
-import { ragNamePattern } from "../../../packages/renown-core/src/types.ts";
+import { isRagNameForVersion } from "../../../packages/renown-core/src/index.ts";
 import { loadRegistryEnvironment, type RegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
 import { readCard } from "../../../packages/renown-identity/src/cards.ts";
 import {
@@ -111,11 +111,15 @@ export interface EnsureCanonicalDefinitionOptions {
 }
 
 function placeholder(handle: string): string {
-  return `# ${handle}\n\nCurrent definition:\n\nundefined\n`;
+  return `#!renown/1.1\n# ${handle}\n\nCurrent definition:\n\nundefined\n`;
 }
 
 function firstDefinition(handle: string, definitionText: string): string {
-  return `# ${handle}\n\nCurrent definition:\n\n{<${definitionText} ^def-v1(active)>}\n`;
+  return `#!renown/1.1\n# ${handle}\n\nCurrent definition:\n\n{<${definitionText} ^def-v1(active)>}\n`;
+}
+
+function isPlaceholder(source: string, handle: string): boolean {
+  return source === placeholder(handle) || source === `# ${handle}\n\nCurrent definition:\n\nundefined\n`;
 }
 
 function isSafeCardPath(path: string): boolean {
@@ -165,7 +169,7 @@ export function definitionStateFor(
       reason: `an undeclared file already exists at "${cardPath}"`,
     };
   }
-  if (source === placeholder(handle)) {
+  if (isPlaceholder(source, handle)) {
     return { kind: "undefined", cardPath, activeVersion: null, definition: null, frozen: false, reason: null };
   }
   const outcome = readCard(source, cardPath, handle as never, environment);
@@ -336,7 +340,9 @@ function buildPlan(
 ): DefinitionRepairPlan | BatchDefinitionRepairFailure {
   const unique = new Map<string, CanonicalDefinitionRequest>();
   for (const request of requests) unique.set(request.handle, request);
-  const invalid = [...unique.keys()].filter((handle) => !ragNamePattern.test(handle)).sort();
+  const invalid = [...unique.keys()]
+    .filter((handle) => !isRagNameForVersion(handle, "renown/1.1"))
+    .sort();
   if (invalid.length > 0) return failure("invalid-name", invalid, `Renown: invalid rag name(s): ${invalid.join(", ")}.`);
 
   const read = readRegistry(corpusRoot);
@@ -408,7 +414,7 @@ function buildPlan(
         return failure("conflict", [handle], `Renown: ^${handle} was not registered because "${cardPath}" already exists and cannot be silently adopted.`);
       }
       const source = readFileSync(absolute, "utf8");
-      if (source !== placeholder(handle)) {
+      if (!isPlaceholder(source, handle)) {
         const environment = currentEnvironment !== null && currentEnvironment.ok ? currentEnvironment.environment : null;
         const card = environment === null ? null : readCard(source, cardPath, handle as never, environment);
         if (card === null || !card.ok) {

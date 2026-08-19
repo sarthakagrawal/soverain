@@ -32,13 +32,17 @@
  */
 import { realpathSync } from "node:fs";
 import {
+  BASE_FAMILY_ALGORITHM,
+  baseAsciiV1,
   canonicalizeModifier,
   compareDecimal,
   exactKey,
   parseRagLexeme,
+  type BaseFamilyKey,
   type CanonicalDecimal,
   type Modifier,
   type RagName,
+  type RenownGrammarVersion,
 } from "@soverain/renown-core";
 import type { SqliteDatabase, SqliteRow, SqliteValue } from "@soverain/soverain-sqlite";
 
@@ -121,6 +125,37 @@ export type QueryOutcome<T> =
   | { readonly ok: true; readonly matches: readonly T[]; readonly coverage: Coverage | null }
   | { readonly ok: false; readonly errors: readonly RxIssue[] };
 
+/** Additive Renown 1.1 family-query surface; legacy query envelopes are unchanged. */
+export interface FamilyOccurrenceHit {
+  readonly ragId: string;
+  readonly exactName: RagName;
+  readonly exactLexeme: string;
+  readonly modifier: Modifier | null;
+  readonly baseFamily: BaseFamilyKey;
+  readonly familyAlgorithm: typeof BASE_FAMILY_ALGORITHM;
+  readonly targetId: string;
+  readonly targetKind: "sequence" | "rag";
+  readonly order: number;
+  readonly span: SpanOut;
+  readonly grammarVersion: RenownGrammarVersion;
+  readonly provenance: {
+    readonly corpusRoot: string;
+    readonly documentPath: string;
+    readonly occurrenceId: string;
+  };
+}
+
+export interface FamilyQueryEnvelope {
+  readonly schema: "renown-family-query/1";
+  readonly baseFamily: BaseFamilyKey;
+  readonly familyAlgorithm: typeof BASE_FAMILY_ALGORITHM;
+  readonly occurrences: readonly FamilyOccurrenceHit[];
+}
+
+export type FamilyQueryOutcome =
+  | { readonly ok: true; readonly family: FamilyQueryEnvelope }
+  | { readonly ok: false; readonly errors: readonly RxIssue[] };
+
 function issue(code: RxIssue["code"], path: string, message: string): RxIssue {
   return { code, path, message };
 }
@@ -144,7 +179,7 @@ export function parseSelector(
   options?: { readonly mode?: SelectorMode },
 ): SelectorOutcome {
   const body = lexeme.startsWith("^") ? lexeme.slice(1) : lexeme;
-  const parsed = parseRagLexeme(body);
+  const parsed = parseRagLexeme(body, "renown/1.1");
   if (parsed === null) {
     return {
       ok: false,
@@ -414,6 +449,7 @@ interface DimensionRecord {
 interface Context {
   readonly db: SqliteDatabase;
   readonly corpusId: number;
+  readonly corpusRoot: string;
   readonly under: string | null;
   /** Tag name → dimension, as the corpus was indexed (§2.3's stored environment). */
   readonly declarations: ReadonlyMap<string, string>;
@@ -449,9 +485,23 @@ function openContext(
   }
 
   const db = handle.db;
-  const found = db.prepare("SELECT corpus_id FROM corpora WHERE root = ?").get(root);
+  const found = db
+    .prepare("SELECT corpus_id, family_algorithm FROM corpora WHERE root = ?")
+    .get(root);
   if (found === undefined) {
     return { ok: false, errors: [issue("RX003", root, "corpus root is not indexed")] };
+  }
+  if (found["family_algorithm"] !== BASE_FAMILY_ALGORITHM) {
+    return {
+      ok: false,
+      errors: [
+        issue(
+          "RX002",
+          root,
+          `index family algorithm ${String(found["family_algorithm"])} is unsupported (expected ${BASE_FAMILY_ALGORITHM})`,
+        ),
+      ],
+    };
   }
   const corpusId = Number(found["corpus_id"]);
 
@@ -478,6 +528,7 @@ function openContext(
     context: {
       db,
       corpusId,
+      corpusRoot: root,
       under: under === undefined || under === "" ? null : under,
       declarations,
       dimensions,
@@ -694,7 +745,7 @@ function satisfies(plan: Plan, row: OccurrenceRow): boolean {
   if (row.bare) return false;
   if (plan.candidates !== null && !plan.candidates.has(row.ragId)) return false;
 
-  const parsed = parseRagLexeme(row.lexeme);
+  const parsed = parseRagLexeme(row.lexeme, "renown/1.1");
   if (parsed === null || parsed.modifier === null) return false;
   const written = restrict(piecesOf(canonicalizeModifier(parsed.modifier)), plan.integersOnly);
   return overlaps(plan.denotation, written);
@@ -828,6 +879,81 @@ function spansFor(context: Context): Spans {
 
 function hitFor(spans: Spans, row: OccurrenceRow): OccurrenceHit {
   return { ragId: row.ragId, name: row.name, lexeme: row.lexeme, span: spans.occurrence(row) };
+}
+
+// ─── Renown 1.1 family search ────────────────────────────────────────────────
+
+/**
+ * Retrieves the independently indexed base-family posting list. Exact names,
+ * lexemes, identities, multiplicity, order, target, grammar, and provenance
+ * are returned without conversion; only the lookup key is projected.
+ */
+export function queryFamily(
+  handle: IndexHandle,
+  corpusRoot: string,
+  name: string,
+  options?: QueryOptions,
+): FamilyQueryOutcome {
+  const parsed = parseRagLexeme(name.startsWith("^") ? name.slice(1) : name, "renown/1.1");
+  if (parsed === null || parsed.modifier !== null) {
+    return {
+      ok: false,
+      errors: [issue("RX004", name, "a family selector must be one Renown name without a modifier")],
+    };
+  }
+
+  const opened = openContext(handle, corpusRoot, options);
+  if (!opened.ok) return { ok: false, errors: opened.errors };
+  const context = opened.context;
+  const family = baseAsciiV1(parsed.name);
+  const filter = underClause(context);
+  const rows = context.db
+    .prepare(
+      `SELECT ${OCCURRENCE_COLUMNS}, o.base_family, o.family_algorithm, o.start_line AS family_start_line, o.end_line AS family_end_line, d.grammar_version ${OCCURRENCE_FROM} WHERE o.corpus_id = ? AND o.base_family = ? AND o.family_algorithm = ?${filter.sql} ORDER BY o.document_path, o.seq`,
+    )
+    .all(context.corpusId, family, BASE_FAMILY_ALGORITHM, ...filter.params);
+  const spans = spansFor(context);
+  const occurrences: FamilyOccurrenceHit[] = rows.map((stored) => {
+    const row = occurrenceRow(stored);
+    const grammarVersion = text(stored, "grammar_version") as RenownGrammarVersion;
+    const lexeme = parseRagLexeme(row.lexeme, grammarVersion);
+    const fallbackSpan = spans.occurrence(row);
+    const startLine = stored["family_start_line"];
+    const endLine = stored["family_end_line"];
+    return {
+      ragId: row.ragId,
+      exactName: row.name as RagName,
+      exactLexeme: row.lexeme,
+      modifier: lexeme?.modifier === undefined || lexeme.modifier === null
+        ? null
+        : canonicalizeModifier(lexeme.modifier),
+      baseFamily: text(stored, "base_family") as BaseFamilyKey,
+      familyAlgorithm: BASE_FAMILY_ALGORITHM,
+      targetId: row.targetId,
+      targetKind: row.targetKind,
+      order: row.seq,
+      span:
+        typeof startLine === "number" && typeof endLine === "number"
+          ? { ...fallbackSpan, startLine, endLine }
+          : fallbackSpan,
+      grammarVersion,
+      provenance: {
+        corpusRoot: context.corpusRoot,
+        documentPath: row.path,
+        occurrenceId: row.ragId,
+      },
+    };
+  });
+
+  return {
+    ok: true,
+    family: {
+      schema: "renown-family-query/1",
+      baseFamily: family,
+      familyAlgorithm: BASE_FAMILY_ALGORITHM,
+      occurrences,
+    },
+  };
 }
 
 // ─── §2.4.1 written search (§6.1) ────────────────────────────────────────────

@@ -28,10 +28,13 @@ interface Position {
 interface CardResult {
   handle: string;
   path: string;
-  activeVersion: string;
-  definitionText: string;
+  activeVersion: string | null;
+  definitionText: string | null;
   frozen: boolean;
   driftKinds: string[];
+  exactForm?: string;
+  baseFamily?: string;
+  familyPath?: string | null;
 }
 
 interface AuditEnvelope {
@@ -151,8 +154,11 @@ function renderCardHtml(card: CardResult): string {
     "<html>",
     "<body>",
     `<h2>${escapeHtml(card.handle)}</h2>`,
-    `<p>Version: ${escapeHtml(card.activeVersion)} | Frozen: ${card.frozen ? "yes" : "no"} | Drift: ${escapeHtml(drift)}</p>`,
-    `<pre>${escapeHtml(card.definitionText)}</pre>`,
+    card.baseFamily === undefined
+      ? ""
+      : `<p>Selected exact form: <strong>^${escapeHtml(card.exactForm ?? card.handle)}</strong> | Base family: <strong>${escapeHtml(card.baseFamily)}</strong></p>`,
+    `<p>Version: ${escapeHtml(card.activeVersion ?? "unresolved")} | Frozen: ${card.frozen ? "yes" : "no"} | Drift: ${escapeHtml(drift)}</p>`,
+    `<pre>${escapeHtml(card.definitionText ?? "No resolved sense definition.")}</pre>`,
     "</body>",
     "</html>",
   ].join("\n");
@@ -183,6 +189,10 @@ async function showCard(): Promise<void> {
   if (card === null) {
     void vscode.window.showInformationMessage("No entity card at cursor");
     return;
+  }
+  if (card.familyPath !== undefined && card.familyPath !== null && corpusRoot !== null) {
+    const family = await vscode.workspace.openTextDocument(vscode.Uri.file(join(corpusRoot, card.familyPath)));
+    await vscode.window.showTextDocument(family, { preview: true, viewColumn: vscode.ViewColumn.Beside });
   }
   const panel = vscode.window.createWebviewPanel("renownCard", `Renown: ${card.handle}`, vscode.ViewColumn.Beside);
   panel.webview.html = renderCardHtml(card);

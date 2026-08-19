@@ -2,7 +2,7 @@
  * `@soverain/renown-index` — the index database's schema and its opener.
  *
  * Contract: specs/contracts/m2-interfaces.md §2.1 — `INDEX_SCHEMA_VERSION`,
- * `INDEX_MIGRATIONS` (exactly one migration, version 1), `IndexHandle`,
+ * `INDEX_MIGRATIONS` (append-only migrations), `IndexHandle`,
  * `OpenIndexOptions`, `openIndex`; the migration-1 DDL below is reproduced from
  * that section, where **table and column names are contract** (executors may
  * add non-`UNIQUE` indexes beyond the three named ones, and nothing else).
@@ -44,7 +44,7 @@ import { RenownIndexError } from "./errors.js";
 // ─── §2.1 surface ────────────────────────────────────────────────────────────
 
 /** The schema version this build writes and is willing to read. */
-export const INDEX_SCHEMA_VERSION = 1 as const;
+export const INDEX_SCHEMA_VERSION = 2 as const;
 
 export interface IndexHandle {
   readonly db: SqliteDatabase;
@@ -70,7 +70,7 @@ const MIGRATION_1: readonly string[] = [
   corpus_id INTEGER PRIMARY KEY,
   root TEXT NOT NULL UNIQUE,              -- canonical absolute path (realpath)
   registry_digest TEXT NOT NULL,          -- §2.3 environment digest
-  parser_version TEXT NOT NULL,           -- "renown-index/m2"
+  parser_version TEXT NOT NULL,           -- implementation parser contract
   indexed_at TEXT NOT NULL                -- ISO-8601 UTC seconds ("…Z")
 )`,
   `CREATE TABLE documents (
@@ -143,11 +143,29 @@ const MIGRATION_1: readonly string[] = [
 ];
 
 /**
- * §2.1: exactly one migration, at version 1. There are no down-migrations
- * (§1.3), so this list only ever grows — v1 is frozen the moment it ships.
+ * Renown 1.1's projection layer. Existing schema-1 rows are necessarily
+ * lowercase Renown 1.0, so their exact name is already their base-family key.
+ * The UPDATE preserves every pre-existing exact-identity field and ordering
+ * field byte-for-byte while adding the independently queryable projection.
+ */
+const MIGRATION_2: readonly string[] = [
+  `ALTER TABLE corpora ADD COLUMN family_algorithm TEXT NOT NULL DEFAULT 'base_ascii_v1'`,
+  `ALTER TABLE documents ADD COLUMN grammar_version TEXT NOT NULL DEFAULT 'renown/1.0'`,
+  `ALTER TABLE occurrences ADD COLUMN base_family TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE occurrences ADD COLUMN family_algorithm TEXT NOT NULL DEFAULT 'base_ascii_v1'`,
+  `ALTER TABLE occurrences ADD COLUMN start_line INTEGER`,
+  `ALTER TABLE occurrences ADD COLUMN end_line INTEGER`,
+  `UPDATE occurrences SET base_family = name WHERE base_family = ''`,
+  `CREATE INDEX idx_occ_family ON occurrences (corpus_id, base_family, family_algorithm, target_kind)`,
+];
+
+/**
+ * There are no down-migrations (§1.3). Migration 1 remains frozen; migration 2
+ * only adds projection metadata and its posting index.
  */
 export const INDEX_MIGRATIONS: readonly Migration[] = [
-  { version: INDEX_SCHEMA_VERSION, statements: MIGRATION_1 },
+  { version: 1, statements: MIGRATION_1 },
+  { version: INDEX_SCHEMA_VERSION, statements: MIGRATION_2 },
 ];
 
 // ─── §2.1 openIndex ──────────────────────────────────────────────────────────

@@ -151,8 +151,8 @@ describe("renown/registry@2 (§1.1–§1.2)", () => {
     rx008(v2({ entities: { e_x: { card: "./e_x.rn" } } }));
     rx008(v2({ entities: { e_x: { card: "" } } }));
     rx008(v2({ adapters: { good: { manifest: "x/./m.json" } } }));
-    // Handles ride the rag-name grammar; adapter/pool names ride /^[a-z][a-z0-9-]*$/.
-    rx008(v2({ entities: { Bad_Handle: { card: "entities/x.rn" } } }));
+    // Handles ride the Renown 1.1 grammar; adapter/pool names remain lowercase infrastructure keys.
+    expect(M.parseRegistryFile(v2({ entities: { Bad_Handle: { card: "entities/x.rn" } } })).ok).toBe(true);
     rx008(v2({ propositions: { "prop_mixed-q3": { card: "entities/x.rn" } } }));
     rx008(v2({ adapters: { "Char-Ngram": { manifest: "m.json" } } }));
     rx008(

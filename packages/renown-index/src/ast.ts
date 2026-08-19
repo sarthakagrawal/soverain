@@ -32,6 +32,7 @@ import {
   type RagId,
   type RagName,
   type RenownDiagnostic,
+  type RenownGrammarVersion,
   type SequenceId,
   type SourceSpan,
 } from "@soverain/renown-core";
@@ -76,7 +77,11 @@ export interface AstDeclarationsUsed {
 export interface AstEnvelope {
   readonly ok: true;
   readonly schema: "renown-ast/1";
-  readonly document: { readonly path: string; readonly profile: string };
+  readonly document: {
+    readonly path: string;
+    readonly profile: string;
+    readonly grammarVersion?: RenownGrammarVersion;
+  };
   readonly sequences: readonly AstSequenceRow[];
   readonly occurrences: readonly AstOccurrenceRow[];
   readonly declarationsUsed: AstDeclarationsUsed;
@@ -188,7 +193,10 @@ export function astDocument(
     envelope: {
       ok: true,
       schema: "renown-ast/1",
-      document: { path, profile: parser.profileName },
+      document:
+        outcome.grammarVersion === "renown/1.1"
+          ? { path, profile: parser.profileName, grammarVersion: outcome.grammarVersion }
+          : { path, profile: parser.profileName },
       sequences,
       occurrences,
       declarationsUsed: { tags, undeclaredNames },

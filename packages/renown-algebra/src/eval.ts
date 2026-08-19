@@ -546,7 +546,7 @@ function occurrenceMatchesLeaf(plan: LeafPlan, occ: OccRow): boolean {
 
 /** The exact recheck (m2 §2.6.3): a candidate only proved its float mirror could match. */
 function exactRecheck(queryPieces: readonly Piece[], integersOnly: boolean, occ: OccRow): boolean {
-  const parsed = parseRagLexeme(occ.lexeme);
+  const parsed = parseRagLexeme(occ.lexeme, "renown/1.1");
   if (parsed === null || parsed.modifier === null) return false;
   const written = restrict(piecesOf(canonicalizeModifier(parsed.modifier)), integersOnly);
   return overlaps(queryPieces, written);

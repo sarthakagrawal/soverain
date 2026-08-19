@@ -55,15 +55,22 @@ describe("parser-recognized authoring completion", () => {
     expect(analyzeAuthoringDocument(root, join(root, "broken.rn"), "{<broken ^topic", process.env).ok).toBe(false);
   });
 
-  test("letters never complete a prefix; whitespace closes exactly the recognized occurrence", () => {
+  test("name letters follow the document grammar while whitespace closes the recognized occurrence", () => {
     const root = corpus();
     const source = "{<A note. ^christian >}\n";
     const analysis = analyzeAuthoringDocument(root, join(root, "notes.rn"), source, process.env);
     if (!analysis.ok) throw new Error(analysis.message);
     const at = source.indexOf("christian") + "christian".length;
     expect(completedOccurrences(source, analysis.occurrences, { startOffset: at, insertedText: "n", startLine: 0 })).toEqual([]);
+    expect(completedOccurrences(source, analysis.occurrences, { startOffset: at, insertedText: "N", startLine: 0 }).map((item) => item.handle)).toEqual(["christian"]);
     expect(completedOccurrences(source, analysis.occurrences, { startOffset: at, insertedText: "-", startLine: 0 })).toEqual([]);
     expect(completedOccurrences(source, analysis.occurrences, { startOffset: at, insertedText: " ", startLine: 0 }).map((item) => item.handle)).toEqual(["christian"]);
+
+    const declared = "#!renown/1.1\n{<A note. ^Sarthak >}\n";
+    const declaredAnalysis = analyzeAuthoringDocument(root, join(root, "declared.rn"), declared, process.env);
+    if (!declaredAnalysis.ok) throw new Error(declaredAnalysis.message);
+    const declaredAt = declared.indexOf("Sarthak") + "Sarthak".length;
+    expect(completedOccurrences(declared, declaredAnalysis.occurrences, { startOffset: declaredAt, insertedText: "N", startLine: 1 })).toEqual([]);
   });
 
   test("pin insertion preserves existing direct meta children and is byte-safe after multibyte prose", () => {

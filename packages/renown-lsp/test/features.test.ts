@@ -132,6 +132,21 @@ describe("completion (§1.2.1)", () => {
     }
   });
 
+  test("Renown 1.1 completion treats uppercase ASCII as part of the same name run", async () => {
+    const m = await features();
+    const root = corpusCopy();
+    const state = await stateOver(root);
+    const text = "#!renown/1.1\n{<Draft memo. ^E_AcmE>}\n";
+    const doc = docFor(root, "docs/draft.md", text);
+    const completions = m["completionsAt"] as (s: unknown, d: Doc, p: Position) => readonly Item[];
+    const start = text.indexOf("E_AcmE");
+    const items = completions(state, doc, posOf(text, start + 3));
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item.textEdit?.range).toEqual({ start: posOf(text, start), end: posOf(text, start + 6) });
+    }
+  });
+
   test("a resolvable handle's item serves the definition and carries the receipt command; e_orphan and tags complete bare", async () => {
     const m = await features();
     const root = corpusCopy();
@@ -274,5 +289,25 @@ describe("hover and go-to-card (§1.2.2–.3, §1.2.7)", () => {
     const frozenLocation = definitionAt(frozenState, pipesDoc, at);
     expect(frozenLocation?.uri.endsWith("entities/e_pipe.rn")).toBe(true);
     expect(frozenLocation?.range).toEqual({ start: { line: 0, character: 0 }, end: { line: 0, character: 0 } });
+  });
+
+  test("Renown 1.1 hover preserves the exact form while go-to-definition opens its base-family card", async () => {
+    const m = await features();
+    const root = inlineCorpus(
+      {},
+      {
+        "lexemes/signal.rn": "#!renown/1.1\n{<Lexeme family for Signal and signal. ^signal>}\n",
+        "docs/use.md": "#!renown/1.1\n{<An exact form. ^Signal>}\n",
+      },
+    );
+    const state = await stateOver(root);
+    const doc = docFor(root, "docs/use.md");
+    const at = posOf(doc.text, doc.text.indexOf("Signal") + 2);
+    const hover = (m["hoverAt"] as (s: unknown, d: Doc, p: Position) => { contents: { value: string } } | null)(state, doc, at);
+    expect(hover?.contents.value).toContain("^Signal");
+    expect(hover?.contents.value).toContain("family **signal**");
+    const location = (m["definitionAt"] as (s: unknown, d: Doc, p: Position) => { uri: string; range: Range } | null)(state, doc, at);
+    expect(location?.uri.endsWith("lexemes/signal.rn")).toBe(true);
+    expect(location?.range).toEqual({ start: { line: 0, character: 0 }, end: { line: 0, character: 0 } });
   });
 });

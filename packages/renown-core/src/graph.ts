@@ -103,7 +103,7 @@ function ragRecord(graph: RenownGraph, id: RagId): SequenceRecord {
  * (§1.9.4); parsing it here is where canonicalization happens.
  */
 function lexemeOf(graph: RenownGraph, id: RagId): ParsedRagLexeme {
-  const parsed = parseRagLexeme(ragRecord(graph, id).sequence[1]);
+  const parsed = parseRagLexeme(ragRecord(graph, id).sequence[1], graph.grammarVersion ?? "renown/1.0");
   if (parsed === null) {
     throw new RangeError(`\`${id}\` carries an unparseable rag lexeme`);
   }
@@ -346,7 +346,14 @@ export function validateGraph(graph: RenownGraph): readonly GraphViolation[] {
       add("GI4", "the rag id identifies no tuple", [id]);
       continue;
     }
-    if (!ragTuple.allows(record.sequence)) {
+    const validTuple =
+      graph.grammarVersion === "renown/1.1"
+        ? typeof record.sequence[0] === "string" &&
+          parseRagLexeme(record.sequence[1], "renown/1.1") !== null &&
+          Array.isArray(record.sequence[2]) &&
+          record.sequence[2].every((reference) => typeof reference === "string")
+        : ragTuple.allows(record.sequence);
+    if (!validTuple) {
       add("GI4", "the rag tuple does not pass the `rag` validator", [id]);
     }
   }

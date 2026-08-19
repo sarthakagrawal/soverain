@@ -40,6 +40,20 @@ const TAGGED = tmpFile("tagged.rn", "{<hi ^wink5>}\n");
 const BROKEN = tmpFile("broken.rn", "x {<never closed\n");
 const NOPROFILE = tmpFile("mystery.xyz", "plain content\n");
 
+describe("renown capabilities (Renown 1.1)", () => {
+  test("the core CLI advertises both grammars and its lack of a family-query service", () => {
+    const { code, stdout } = renown("capabilities", "--json");
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout.trim())).toEqual({
+      ok: true,
+      schema: "renown-capabilities/1",
+      grammarVersions: ["renown/1.0", "renown/1.1"],
+      familyAlgorithm: "base_ascii_v1",
+      familyQuery: false,
+    });
+  });
+});
+
 describe("renown check (§1.7)", () => {
   test("a clean file exits 0", () => {
     expect(renown("check", CLEAN).code).toBe(0);

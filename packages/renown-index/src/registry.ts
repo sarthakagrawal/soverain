@@ -35,7 +35,7 @@ import {
   canonicalizeModifier,
   compareDecimal,
   occurrenceLexeme,
-  ragNamePattern,
+  isRagNameForVersion,
   type CanonicalDecimal,
   type Modifier,
   type RagId,
@@ -348,7 +348,7 @@ export function parseRegistryFile(text: string): RegistryOutcome {
 
   const tags: TagDeclaration[] = [];
   for (const [name, declared] of Object.entries(validated.tags)) {
-    if (!ragNamePattern.test(name)) {
+    if (!isRagNameForVersion(name, "renown/1.1")) {
       errors.push(issue("RX008", `tags.${name}`, `\`${name}\` is not a Renown rag name`));
       continue;
     }
@@ -365,7 +365,7 @@ export function parseRegistryFile(text: string): RegistryOutcome {
   const rawEntities = "entities" in validated ? validated.entities : undefined;
   for (const [handle, declared] of Object.entries(rawEntities ?? {})) {
     const path = `entities.${handle}`;
-    if (!ragNamePattern.test(handle)) {
+    if (!isRagNameForVersion(handle, "renown/1.1")) {
       errors.push(issue("RX008", path, `\`${handle}\` is not a Renown rag name`));
       continue;
     }
@@ -380,7 +380,7 @@ export function parseRegistryFile(text: string): RegistryOutcome {
   const rawPropositions = "propositions" in validated ? validated.propositions : undefined;
   for (const [handle, declared] of Object.entries(rawPropositions ?? {})) {
     const path = `propositions.${handle}`;
-    if (!ragNamePattern.test(handle)) {
+    if (!isRagNameForVersion(handle, "renown/1.1")) {
       errors.push(issue("RX008", path, `\`${handle}\` is not a Renown rag name`));
       continue;
     }

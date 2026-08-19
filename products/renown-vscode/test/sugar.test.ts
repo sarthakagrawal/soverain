@@ -15,7 +15,14 @@ mock.module("vscode", () => ({
   Selection: class {},
 }));
 
-const { sugarEditFor, insideSequence, delimiterRanges, desugarListLine } = await import("../src/sugar.js");
+const {
+  sugarEditFor,
+  insideSequence,
+  delimiterRanges,
+  desugarListLine,
+  isEntityCardSource,
+  wrapDocument,
+} = await import("../src/sugar.js");
 
 /** `before` carries a `|` cursor; returns the buffer after the keystroke, cursor re-marked. */
 function type(before: string, typed: string): string {
@@ -110,5 +117,30 @@ describe("the end-of-line rag list", () => {
     expect(desugarListLine("No list here.")).toBeNull();
     expect(desugarListLine("Plain prose with a ; semicolon but no punctuation before it")).toBeNull();
     expect(desugarListLine("{<Already canonical. ^e_acme-corp>}")).toBeNull();
+  });
+
+  test("explicit list names follow the document grammar version", () => {
+    expect(desugarListLine("A note.; Sarthak")?.text).toBe("{<A note. ^sarthak>}");
+    expect(desugarListLine("A note.; Sarthak", "renown/1.1")?.text).toBe("{<A note. ^Sarthak>}");
+  });
+
+  test("whole-document wrapping preserves the 1.1 directive and exact uppercase form", () => {
+    const declared = "#!renown/1.1\nA note.; Sarthak\n";
+    expect(wrapDocument(declared, "notes.rn")).toEqual({
+      text: "#!renown/1.1\n{<A note. ^Sarthak>}\n",
+      changed: true,
+      coined: [],
+    });
+    expect(wrapDocument("A note.; Sarthak\n", "notes.rn").text).toBe("{<A note. ^sarthak>}\n");
+  });
+
+  test("a declared 1.1 entity card is recognized and never wrapped", () => {
+    const card = "#!renown/1.1\n# e_acme-corp\n\nCurrent definition:\n\n{<Acme. ^def-v1(active)>}\n";
+    expect(isEntityCardSource(card)).toBe(true);
+    expect(wrapDocument(card, "entities/e_acme-corp.rn")).toEqual({
+      text: card,
+      changed: false,
+      coined: [],
+    });
   });
 });

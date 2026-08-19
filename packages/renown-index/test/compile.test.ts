@@ -113,6 +113,22 @@ describe("compileWithMap — the library (§2.4)", () => {
       [2, 2],
     ] as never);
   });
+
+  test("Renown 1.1 erases directive characters while retaining its source line in the map", () => {
+    const compiled = okCompile("#!renown/1.1\n{<future ^Sarthak ^sarthak>}\n", "future.rn");
+    expect(compiled.output).toBe("\nfuture\n");
+    expect(pairsOf(compiled.map)).toEqual([
+      [1, 1],
+      [2, 2],
+    ] as never);
+  });
+
+  test("a directive-only EOF emits zero bytes and zero line-map pairs", () => {
+    const compiled = okCompile("#!renown/1.1", "directive-only.rn");
+    expect(compiled.output).toBe("");
+    expect(pairsOf(compiled.map)).toEqual([]);
+    expectMapInvariants(compiled.output, compiled.map);
+  });
 });
 
 describe("renown compile — the CLI (§2.4)", () => {
@@ -121,6 +137,12 @@ describe("renown compile — the CLI (§2.4)", () => {
   writeFileSync(annotated, "alpha\n{<^wink5>}\nomega\n");
   const broken = join(dir, "broken.rn");
   writeFileSync(broken, "x {<never closed\n");
+  const headerlessCode = join(dir, "headerless.ts");
+  writeFileSync(headerlessCode, "const future = \"^sarthak\";\n");
+  const declaredCode = join(dir, "declared.ts");
+  writeFileSync(declaredCode, "#!renown/1.1\nconst future = \"^Sarthak\";\n");
+  const directiveOnlyCode = join(dir, "directive-only.ts");
+  writeFileSync(directiveOnlyCode, "#!renown/1.1");
 
   test("without --json stdout is the strip bytes; --map writes the renown-linemap/1 file", () => {
     const stripped = run(["strip", annotated]);
@@ -153,6 +175,22 @@ describe("renown compile — the CLI (§2.4)", () => {
       [2, 3],
     ] as never);
     expect(existsSync(mapPath)).toBe(true);
+  });
+
+  test("code-host compilation preserves frozen 1.0 bytes and strips declared 1.1", () => {
+    const frozen = run(["compile", headerlessCode, "--profile", "ts-js"]);
+    expect(frozen.code).toBe(0);
+    expect(frozen.stdout).toBe("const future = \"^sarthak\";\n");
+
+    const declared = run(["compile", declaredCode, "--profile", "ts-js"]);
+    expect(declared.code).toBe(0);
+    expect(declared.stdout).toBe("\nconst future = \"^Sarthak\";\n");
+
+    const directiveOnly = run(["compile", directiveOnlyCode, "--profile", "ts-js", "--json", "--map", join(dir, "directive-only.map.json")]);
+    expect(directiveOnly.code).toBe(0);
+    const envelope = JSON.parse(directiveOnly.stdout) as { output: string; map: { pairs: readonly (readonly [number, number])[] } };
+    expect(envelope.output).toBe("");
+    expect(envelope.map.pairs).toEqual([]);
   });
 
   test("failure and usage ride the strip exit codes: diagnostics envelope at 1, missing file at 2", () => {
