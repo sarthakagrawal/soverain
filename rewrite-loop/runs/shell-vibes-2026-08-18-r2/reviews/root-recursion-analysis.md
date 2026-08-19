@@ -82,7 +82,7 @@ This is the right abstraction because it can both increase productivity and teac
 
 ## What the process proved—and did not
 
-The clean run produced 17 zero-exit agent invocations: 15 role passes, one Oracle, and one sober audit. It recorded 63 events and approximately 42.33 minutes of serial agent runtime. A preliminary venture attempt added about 2.53 minutes before exposing and preserving a verifier defect. The final verifier checked 150 listed hashes, all 15 iteration outputs, all influence ledgers, the absence of SOUL files on the orchestration branch, and byte identity between synthesis 5 and the canonical draft.
+The clean run produced 17 zero-exit agent invocations: 15 role passes, one Oracle, and one sober audit. It recorded 63 events and approximately 42.33 minutes of serial agent runtime. A preliminary venture attempt added about 2.53 minutes before exposing and preserving a verifier defect. After the root analysis and browser evidence were added, the final verifier checked 154 listed hashes, all 15 iteration outputs, all influence ledgers, the absence of SOUL files on the orchestration branch, and byte identity between synthesis 5 and the canonical draft.
 
 The same event stream contains 383 `WARN` and 20 `ERROR` strings in successful subprocess stderr, primarily state-database discrepancy and model-cache messages. Exit zero plus complete outputs supports “the calls recovered.” It does not support “the environment was clean.” The lack of token and model-cost telemetry means monetary cost is unrecoverable.
 
