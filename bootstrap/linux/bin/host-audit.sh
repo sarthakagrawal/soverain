@@ -61,6 +61,35 @@ redact_remote() {
 
 created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+# A contaminated temporary directory can silently break package signature
+# verification and dropped-user commands. Inventory it explicitly and repair
+# only its standard root ownership and sticky-world-writable mode.
+tmp_directory=false
+tmp_symlink=false
+tmp_owner=""
+tmp_group=""
+tmp_mode=""
+if [[ -L /tmp ]]; then
+  tmp_symlink=true
+  add_blocker "runtime temporary directory /tmp is a symlink"
+elif [[ ! -d /tmp ]]; then
+  add_blocker "runtime temporary directory /tmp is not a directory"
+else
+  tmp_directory=true
+  read -r tmp_owner tmp_group tmp_mode < <(stat -Lc '%U %G %a' /tmp)
+  if [[ "$tmp_owner" != root || "$tmp_group" != root || "$tmp_mode" != 1777 ]]; then
+    if $remediate; then
+      chown root:root /tmp
+      chmod 1777 /tmp
+      read -r tmp_owner tmp_group tmp_mode < <(stat -Lc '%U %G %a' /tmp)
+      add_remediation "restored /tmp ownership and mode to root:root 1777"
+    else
+      add_blocker "runtime temporary directory /tmp is not root-owned mode 1777"
+    fi
+  fi
+fi
+cd /
+
 # Authentication inspection is metadata-only except for Codex's own status
 # command. The cache is never printed, parsed, copied into the report, or put
 # into an environment variable.
@@ -354,6 +383,8 @@ jq -n \
   --argjson listeners "$listeners_json" --argjson failedUnits "$failed_units" --argjson legacyIdentities "$legacy_identities" \
   --argjson legacyStorage "$legacy_storage" --argjson tmuxSessions "$tmux_sessions" --argjson tmuxAttached "$tmux_attached" \
   --argjson moshProcesses "$mosh_processes" --arg cronDigest "$cron_digest" --arg cronSpoolDigest "$cron_spool_digest" \
+  --argjson temporaryDirectory "$tmp_directory" --argjson temporarySymlink "$tmp_symlink" \
+  --arg temporaryOwner "$tmp_owner" --arg temporaryGroup "$tmp_group" --arg temporaryMode "$tmp_mode" \
   '{schemaVersion: 1, createdAt: $createdAt, phase: $phase, passed: ($blockers | length == 0), blockers: $blockers,
     warnings: $warnings, remediations: $remediations,
     authority: {path: $authorityPath, exists: $authorityExists, clean: $authorityClean, head: $authorityHead, tree: $authorityTree, branch: $authorityBranch,
@@ -361,7 +392,9 @@ jq -n \
     authentication: {authMode: $authStatus, cachePath: $authPath, exists: $authExists, regularFile: $authRegular, owner: $authOwner,
       group: $authGroup, mode: $authMode, fileSha256: $authDigest, statusCli: $authCli},
     codex: {binaries: $codexBinaries, rootConfiguration: {state: $rootConfigState, originalSha256: $rootConfigDigest}},
-    runtime: {legacyProcesses: $legacyProcesses, legacyUnits: $legacyUnits, activeLegacyUnits: $activeLegacyUnits,
+    runtime: {temporaryDirectory: {path: "/tmp", directory: $temporaryDirectory, symlink: $temporarySymlink,
+        owner: $temporaryOwner, group: $temporaryGroup, mode: $temporaryMode},
+      legacyProcesses: $legacyProcesses, legacyUnits: $legacyUnits, activeLegacyUnits: $activeLegacyUnits,
       conflictingActiveUnits: $conflictingActiveUnits,
       listeners: $listeners, tmux: {sessions: $tmuxSessions, attachedSessions: $tmuxAttached}, moshProcessCount: $moshProcesses,
       failedUnits: $failedUnits, cron: {systemMetadataSha256: $cronDigest, spoolMetadataSha256: $cronSpoolDigest}},

@@ -5,6 +5,7 @@ if [[ "$(uname -s)" != "Linux" || "$(id -u)" -ne 0 ]]; then
   echo "run as root on Linux" >&2
   exit 64
 fi
+cd /
 
 failed=0
 pass() { echo "PASS $1"; }
@@ -73,7 +74,7 @@ grep -Fq '"--model", CODEX_MODEL' /srv/soverain2/bootstrap/linux/src/codex-launc
   && pass "compiled launcher pins gpt-5.6-sol" || fail "launcher model pin is absent"
 grep -Fq 'multi_agent = false' /etc/codex/requirements.toml \
   && grep -Fq 'allowed_web_search_modes = []' /etc/codex/requirements.toml \
-  && grep -Fq 'allowed_sandbox_modes = ["danger-full-access"]' /etc/codex/requirements.toml \
+  && grep -Fq 'allowed_sandbox_modes = ["read-only", "danger-full-access"]' /etc/codex/requirements.toml \
   && grep -Fq '[mcp_servers]' /etc/codex/requirements.toml \
   && pass "non-Codex agent surfaces are disabled" || fail "Codex requirements are incomplete"
 grep -Fq '"--dangerously-bypass-approvals-and-sandbox"' /srv/soverain2/bootstrap/linux/src/codex-launcher.c \
@@ -121,8 +122,9 @@ done < <(systemctl list-unit-files --type=service,timer --no-legend --no-pager 2
 
 builder_uid="$(id -u soverain-builder)"
 install -d -o soverain-builder -g soverain-builder -m 0700 "/run/user/$builder_uid"
-runuser -u soverain-builder -- env \
+runuser -u soverain-builder -- env -i \
   HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus" PATH=/usr/local/bin:/usr/bin:/bin \
   podman info >/dev/null 2>&1 \
   && pass "builder rootless Podman works" || fail "builder rootless Podman is unavailable"
 

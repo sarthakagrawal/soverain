@@ -97,8 +97,32 @@ describe("single-clone Linux bootstrap", () => {
     }
     expect(requirements).toContain("allowed_web_search_modes = []");
     expect(config).toContain('sandbox_mode = "danger-full-access"');
-    expect(requirements).toContain('allowed_sandbox_modes = ["danger-full-access"]');
+    expect(requirements).toContain('allowed_sandbox_modes = ["read-only", "danger-full-access"]');
     expect(config).toContain('inherit = "none"');
+  });
+
+  test("repairs the host runtime preflight and sanitizes every dropped-user environment", () => {
+    const bootstrap = text("bootstrap/linux/bootstrap.sh");
+    const audit = text("bootstrap/linux/bin/host-audit.sh");
+    const submit = text("bootstrap/linux/bin/submit-build.sh");
+    const bootstrapDoctor = text("bootstrap/linux/bin/doctor.sh");
+    const fleetDoctor = text("fleet/linux/bin/doctor.sh");
+    expect(bootstrap).toContain("chmod 1777 /tmp");
+    expect(bootstrap).toContain("apt-get update --error-on=any");
+    expect(bootstrap).toContain('PATH="$node_root/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"');
+    expect(bootstrap.indexOf('policy/requirements.toml" /etc/codex/requirements.toml')).toBeLessThan(
+      bootstrap.indexOf("login status"),
+    );
+    expect(bootstrap).toContain("builder_env=(env -i");
+    expect(bootstrap).toContain('DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus"');
+    expect(audit).toContain("runtime temporary directory /tmp is not root-owned mode 1777");
+    expect(audit).toContain("restored /tmp ownership and mode to root:root 1777");
+    expect(audit).toContain('temporaryDirectory: {path: "/tmp"');
+    expect(submit).toContain("agent_env=(env -i");
+    for (const doctor of [bootstrapDoctor, fleetDoctor]) {
+      expect(doctor).toContain("runuser -u soverain-builder -- env -i");
+      expect(doctor).toContain('DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus"');
+    }
   });
 
   test("systemd bounds account-authenticated Codex and separates credential-free verification", () => {
@@ -167,6 +191,7 @@ describe("single-clone Linux bootstrap", () => {
     expect(audit).toContain("quarantined and masked");
     expect(audit).toContain("reset-failed");
     expect(audit).toContain("conflicting Soverain unit is active");
+    expect(audit).toContain("runtime temporary directory /tmp is a symlink");
     expect(audit).toContain("preserved auth.json");
     expect(audit).not.toContain("cat \"$auth_source\"");
     expect(audit).not.toContain("ps -eo pid=,user=,comm=,args=");

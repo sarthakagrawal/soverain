@@ -17,6 +17,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "usage: soverain-build-submit [--wait] [--prompt FILE] [--job ID]" >&2; exit 64 ;;
   esac
 done
+cd /
 
 # shellcheck disable=SC1091
 source /etc/soverain-build/versions.env
@@ -67,18 +68,16 @@ install -d -o soverain-agent -g soverain-agent -m 0700 "$candidate_tmp"
 git -C "$authority" archive --format=tar HEAD | tar -C "$candidate_tmp" -xf -
 chown -R soverain-agent:soverain-agent "$candidate_tmp"
 
-runuser -u soverain-agent -- env \
-  HOME=/var/lib/soverain-build/agent-home \
-  PATH=/usr/local/bin:/usr/bin:/bin \
-  git -C "$candidate_tmp" init --quiet
-runuser -u soverain-agent -- git -C "$candidate_tmp" config user.name "Soverain candidate snapshot"
-runuser -u soverain-agent -- git -C "$candidate_tmp" config user.email "candidate@localhost.invalid"
-runuser -u soverain-agent -- git -C "$candidate_tmp" add -A
-runuser -u soverain-agent -- env \
+agent_env=(env -i HOME=/var/lib/soverain-build/agent-home PATH=/usr/local/bin:/usr/bin:/bin)
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" init --quiet
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" config user.name "Soverain candidate snapshot"
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" config user.email "candidate@localhost.invalid"
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" add -A
+runuser -u soverain-agent -- "${agent_env[@]}" \
   GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_DATE=2000-01-01T00:00:00Z \
   git -C "$candidate_tmp" commit --quiet -m "ephemeral authority snapshot $authority_commit"
-candidate_baseline="$(runuser -u soverain-agent -- git -C "$candidate_tmp" rev-parse HEAD)"
-if [[ -n "$(runuser -u soverain-agent -- git -C "$candidate_tmp" remote)" ]]; then
+candidate_baseline="$(runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" rev-parse HEAD)"
+if [[ -n "$(runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" remote)" ]]; then
   echo "candidate unexpectedly contains a Git remote" >&2
   exit 65
 fi
@@ -88,9 +87,7 @@ fi
 # because the repository's conformance router discovers all canonical workspace
 # packages from the root installation; Bun 1.3 otherwise isolates undeclared
 # optional verb providers inside their direct consumers.
-runuser -u soverain-agent -- env \
-  HOME=/var/lib/soverain-build/agent-home \
-  PATH=/usr/local/bin:/usr/bin:/bin \
+runuser -u soverain-agent -- "${agent_env[@]}" \
   bun install --cwd "$candidate_tmp" --frozen-lockfile --ignore-scripts --linker hoisted
 
 install -d -o root -g soverain-agent -m 0750 "$job_tmp"

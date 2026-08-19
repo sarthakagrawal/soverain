@@ -44,10 +44,24 @@ remote_main="$(git -C "$repo_root" ls-remote --exit-code origin refs/heads/main 
   exit 65
 }
 
+[[ -d /tmp && ! -L /tmp ]] || { echo "/tmp must be a real directory" >&2; exit 65; }
+read -r tmp_uid tmp_gid tmp_mode < <(stat -Lc '%u %g %a' /tmp)
+if [[ "$tmp_uid" != 0 || "$tmp_gid" != 0 || "$tmp_mode" != 1777 ]]; then
+  chown root:root /tmp
+  chmod 1777 /tmp
+fi
+cd /
+
 # shellcheck disable=SC1091
 source "$script_root/versions.env"
 [[ "$SOVERAIN_BOOTSTRAP_SCHEMA" == 1 ]] || { echo "unsupported bootstrap schema" >&2; exit 65; }
 [[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "only the explicit gpt-5.6-sol model is allowed" >&2; exit 65; }
+
+# Install the signed requirements before asking Codex to inspect an existing
+# account cache. This makes reruns self-repairing if an older requirements file
+# prevents the CLI from starting at all.
+install -d -o root -g root -m 0755 /etc/codex
+install -o root -g root -m 0644 "$script_root/policy/requirements.toml" /etc/codex/requirements.toml
 
 canonical_auth=/var/lib/soverain-build/codex-home/auth.json
 if [[ -z "$account_auth_source" ]]; then
@@ -106,7 +120,7 @@ case "${ID:-}" in
 esac
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
+apt-get update --error-on=any
 apt-get install -y --no-install-recommends \
   build-essential ca-certificates curl git iproute2 jq openssh-client podman procps \
   slirp4netns fuse-overlayfs uidmap util-linux xz-utils systemd
@@ -159,7 +173,7 @@ if [[ ! -x "$node_root/bin/node" ]]; then
 fi
 [[ "$($node_root/bin/node --version)" == "v$NODE_VERSION" ]] || { echo "installed Node version mismatch" >&2; exit 70; }
 
-export PATH="$node_root/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH="$node_root/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 npm_cli="$node_root/lib/node_modules/npm/bin/npm-cli.js"
 registry_integrity() {
   "$node_root/bin/node" "$npm_cli" view "$1" dist.integrity --json | jq -er .
@@ -213,13 +227,15 @@ fi
 loginctl enable-linger soverain-builder
 builder_uid="$(id -u soverain-builder)"
 install -d -o soverain-builder -g soverain-builder -m 0700 "/run/user/$builder_uid"
-runuser -u soverain-builder -- env \
+builder_env=(env -i \
   HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
-  podman system migrate >/dev/null
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus" \
+  PATH=/usr/local/bin:/usr/bin:/bin)
+runuser -u soverain-builder -- "${builder_env[@]}" podman system migrate >/dev/null
 
 install -d -o root -g root -m 0755 /usr/local/libexec/soverain-build
 install -d -o root -g root -m 0755 /usr/local/share/soverain-build/prompts
-install -d -o root -g root -m 0755 /etc/soverain-build /etc/codex
+install -d -o root -g root -m 0755 /etc/soverain-build
 install -d -o root -g root -m 0755 /var/lib/soverain-build
 install -d -o root -g root -m 0755 /var/lib/soverain-build/jobs
 install -d -o root -g soverain-agent -m 0710 /var/lib/soverain-build/candidates
@@ -251,7 +267,6 @@ if ! runuser -u soverain-agent -- env -i \
   echo "pinned Codex did not accept the copied ChatGPT account cache" >&2
   exit 70
 fi
-install -o root -g root -m 0644 "$script_root/policy/requirements.toml" /etc/codex/requirements.toml
 install -o root -g root -m 0644 "$script_root/versions.env" /etc/soverain-build/versions.env
 install -o root -g root -m 0644 "$script_root/prompts/build.md" /usr/local/share/soverain-build/prompts/build.md
 
@@ -288,11 +303,10 @@ chown -R soverain-human:soverain-read "$repo_root"
 chmod 2750 "$repo_root"
 
 image_tag="localhost/soverain-verifier:${BUN_VERSION}"
-runuser -u soverain-builder -- env \
-  HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
+runuser -u soverain-builder -- "${builder_env[@]}" \
   podman build --pull=missing --tag "$image_tag" \
   --file "$repo_root/fleet/linux/podman/Containerfile" "$repo_root/fleet/linux/podman"
-verify_image="$(runuser -u soverain-builder -- env HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" podman image inspect --format '{{.Id}}' "$image_tag")"
+verify_image="$(runuser -u soverain-builder -- "${builder_env[@]}" podman image inspect --format '{{.Id}}' "$image_tag")"
 [[ "$verify_image" == sha256:* ]] || { echo "verifier image did not produce an immutable image ID" >&2; exit 70; }
 printf 'SOVERAIN_VERIFY_IMAGE=%s\n' "$verify_image" \
   | install -o root -g soverain-promote -m 0640 /dev/stdin /etc/soverain-fleet/environment
