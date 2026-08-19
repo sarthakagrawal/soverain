@@ -40,6 +40,18 @@ describe("tiered all-dev discovery", () => {
     expect(files.find((file) => file.path === "blob.bin")?.tier).toBe("excluded");
     expect(files.find((file) => file.path === "node_modules/generated.js")?.reason).toBe("generated-or-vendored");
   });
+
+  test("continues past a parent Git boundary and records nested repositories", () => {
+    const root = mkdtempSync(resolve(tmpdir(), "shell-vibes-nested-corpus-")); temporary.push(root);
+    git(root, "init"); git(root, "config", "user.email", "test@example.invalid"); git(root, "config", "user.name", "Test");
+    writeFileSync(resolve(root, "README.md"), "parent\n"); git(root, "add", "README.md"); git(root, "commit", "-m", "fixture");
+    const child = resolve(root, "child"); mkdirSync(child);
+    git(child, "init"); git(child, "config", "user.email", "test@example.invalid"); git(child, "config", "user.name", "Test");
+    writeFileSync(resolve(child, "README.md"), "child\n"); git(child, "add", "README.md"); git(child, "commit", "-m", "fixture");
+    const manifest = discoverCorpus(root, { now: "2026-08-19T00:00:00.000Z" });
+    expect(manifest.repositories.map((repo) => repo.relativeRoot)).toEqual([".", "child"]);
+    expect(manifest.repositories.every((repo) => repo.vcs === "git" && repo.gitBoundary === "directory" && repo.head !== null && repo.dirty === false)).toBeTrue();
+  });
 });
 
 describe("private evidence", () => {

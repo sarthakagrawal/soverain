@@ -50,6 +50,17 @@ describe("consequential proposal diversity", () => {
     expect(rankedQuestions(set)[0]?.score).toBeGreaterThan(rankedQuestions(set).at(-1)?.score ?? Number.NEGATIVE_INFINITY);
   });
 
+  test("asks about the reachable recommendation before a more distant future branch", () => {
+    const set = fixtureProposalSet();
+    const recommendation = set.proposals.find((proposal) => proposal.id === set.recommendationId)!;
+    const alternatives = set.proposals.filter((proposal) => proposal.id !== recommendation.id);
+    expect(alternatives.length).toBeGreaterThanOrEqual(2);
+    const reachable = { id: "reachable", prompt: "Keep or reverse now?", assumptionId: set.assumptions[0]!.id, plausibleAnswers: [{ answer: "keep", probability: 0.5, proposalId: recommendation.id }, { answer: "reverse", probability: 0.5, proposalId: alternatives[0]!.id }], burden: 0.05, risk: 0.02 };
+    const future = { id: "future", prompt: "Which future branch?", assumptionId: set.assumptions[1]!.id, plausibleAnswers: [{ answer: "one", probability: 0.5, proposalId: alternatives[0]!.id }, { answer: "two", probability: 0.5, proposalId: alternatives[1]!.id }], burden: 0.01, risk: 0.01 };
+    const ranked = rankedQuestions({ ...set, questions: [future, reachable] });
+    expect(ranked[0]?.question.id).toBe("reachable");
+  });
+
   test("rejects model prose without the sealed machine-readable proposal record", () => {
     expect(() => extractProposalSet("## Influence and acknowledgments\nNone.")).toThrow("proposal-set-v1");
   });

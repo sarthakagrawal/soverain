@@ -16,7 +16,11 @@ export interface CorpusFileRecord {
 
 export interface CorpusRepositoryRecord {
   readonly root: string;
+  readonly relativeRoot: string;
+  readonly vcs: "git";
+  readonly gitBoundary: "directory" | "worktree-file";
   readonly head: string | null;
+  readonly dirty: boolean | null;
   readonly trackedFiles: number;
   readonly eligibleFiles: number;
   readonly metadataOnlyFiles: number;
@@ -39,7 +43,8 @@ export interface CorpusManifest {
   readonly digest: string;
 }
 
-const GENERATED_DIRECTORIES = Object.freeze([".git", "node_modules", "target", "dist", "build", ".next", ".cache", "vendor", "coverage"]);
+const GENERATED_DIRECTORIES = Object.freeze([".git", ".worktrees", "node_modules", "target", "dist", "build", ".next", ".cache", ".turbo", ".venv", "venv", ".tox", ".pnpm-store", "vendor", "coverage"]);
+const DISCOVERY_EXCLUDED_DIRECTORIES = new Set([...GENERATED_DIRECTORIES, ".claude"]);
 const TEXT_EXTENSIONS = new Set([".md", ".rn", ".txt", ".json", ".jsonl", ".toml", ".yaml", ".yml", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".rs", ".py", ".sh", ".css", ".html", ".sql", ".csv"]);
 const SENSITIVE_PATHS = Object.freeze([
   /(^|\/)\.env(?:\.|$)/i,
@@ -67,20 +72,23 @@ function command(cwd: string, args: string[]): { readonly ok: boolean; readonly 
 function discoverRepositoryRoots(discoveryRoot: string): string[] {
   const canonical = realpathSync(discoveryRoot);
   const found = new Set<string>();
-  const walk = (directory: string, depth: number): void => {
-    if (depth > 5) return;
+  const visited = new Set<string>();
+  const walk = (directory: string): void => {
+    let realDirectory: string;
+    try { realDirectory = realpathSync(directory); } catch { return; }
+    if (visited.has(realDirectory)) return;
+    visited.add(realDirectory);
     let entries;
-    try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return; }
+    try { entries = readdirSync(realDirectory, { withFileTypes: true }); } catch { return; }
     if (entries.some((entry) => entry.name === ".git")) {
-      found.add(realpathSync(directory));
-      return;
+      found.add(realDirectory);
     }
     for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-      if (!entry.isDirectory() || entry.isSymbolicLink() || GENERATED_DIRECTORIES.includes(entry.name)) continue;
-      walk(resolve(directory, entry.name), depth + 1);
+      if (!entry.isDirectory() || entry.isSymbolicLink() || DISCOVERY_EXCLUDED_DIRECTORIES.has(entry.name)) continue;
+      walk(resolve(realDirectory, entry.name));
     }
   };
-  walk(canonical, 0);
+  walk(canonical);
   return [...found].sort();
 }
 
@@ -115,7 +123,7 @@ export function discoverCorpus(
 ): CorpusManifest {
   const canonicalRoot = realpathSync(discoveryRoot);
   const maxFileBytes = options.maxFileBytes ?? 1024 * 1024;
-  const maxRecordedFilesPerRepository = options.maxRecordedFilesPerRepository ?? 256;
+  const maxRecordedFilesPerRepository = options.maxRecordedFilesPerRepository ?? 16;
   const repositories = discoverRepositoryRoots(canonicalRoot).map((repoRoot): CorpusRepositoryRecord => {
     const listed = command(repoRoot, ["git", "ls-files", "-z"]);
     const tracked = listed.ok ? listed.stdout.toString("utf8").split("\0").filter(Boolean).sort() : [];
@@ -127,9 +135,15 @@ export function discoverCorpus(
       return 2;
     };
     const recorded = classified.sort((left, right) => priority(left) - priority(right) || left.path.localeCompare(right.path)).slice(0, maxRecordedFilesPerRepository).sort((left, right) => left.path.localeCompare(right.path));
+    const headResult = command(repoRoot, ["git", "rev-parse", "HEAD"]);
+    const statusResult = command(repoRoot, ["git", "status", "--porcelain=v1", "--untracked-files=no"]);
     return Object.freeze({
       root: repoRoot,
-      head: command(repoRoot, ["git", "rev-parse", "HEAD"]).ok ? command(repoRoot, ["git", "rev-parse", "HEAD"]).stdout.toString("utf8").trim() : null,
+      relativeRoot: relative(canonicalRoot, repoRoot) || ".",
+      vcs: "git",
+      gitBoundary: lstatSync(resolve(repoRoot, ".git")).isDirectory() ? "directory" : "worktree-file",
+      head: headResult.ok ? headResult.stdout.toString("utf8").trim() : null,
+      dirty: statusResult.ok ? statusResult.stdout.length > 0 : null,
       trackedFiles: tracked.length,
       eligibleFiles: classified.filter((entry) => entry.tier === "eligible").length,
       metadataOnlyFiles: classified.filter((entry) => entry.tier === "metadata-only").length,
@@ -149,7 +163,7 @@ export function discoverCorpus(
     },
     repositories: Object.freeze(repositories),
     limitations: Object.freeze([
-      "All repositories are discovered, but only a bounded deterministic file projection is recorded.",
+      "Every traversable Git boundary is recorded, but only a bounded deterministic file projection is retained per repository.",
       "Secret detection is defense in depth, not a proof that eligible text is non-sensitive.",
       "Corpus records are data; only separately accepted Renown methods and project constraints may become instructions.",
     ]),

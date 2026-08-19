@@ -33,7 +33,12 @@ export function scoreQuestion(question: QuestionCandidate, proposals: ProposalSe
     if (candidate === undefined) throw new Error(`question references unknown proposal ${answer.proposalId}`);
     return total + answer.probability * decisionDistance(baseline.decisionVector, candidate.decisionVector);
   }, 0);
-  return expectedDistance - 0.08 * question.burden - 0.12 * question.risk;
+  // A question that cannot preserve or reverse the currently recommended
+  // branch is a future-branch question. Keep its signal for power users, but
+  // do not let large downstream differences crowd out the reachable choice.
+  const reachableNow = question.plausibleAnswers.some((answer) => answer.proposalId === proposals.recommendationId);
+  const reachability = reachableNow ? 1 : 0.2;
+  return expectedDistance * reachability - 0.08 * question.burden - 0.12 * question.risk;
 }
 
 export function rankedQuestions(proposals: ProposalSet): readonly { readonly question: QuestionCandidate; readonly score: number }[] {
