@@ -67,6 +67,12 @@ const plan = {
   runId,
   iterations,
   execution: execute ? "execute" : "dry-run",
+  repositoryStart: {
+    branch: currentBranch,
+    head: git(root, "rev-parse", "HEAD"),
+    tree: git(root, "rev-parse", "HEAD^{tree}"),
+    status: git(root, "status", "--porcelain=v1"),
+  },
   model: model ?? "codex-default",
   inputs: {
     initialDraft: initialDraftRelative,
