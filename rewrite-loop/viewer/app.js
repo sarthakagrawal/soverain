@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const data = window.SOVERAIN_REWRITE_DATA || {};
+  const presentation = data.presentation || {};
   const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
   const inline = (value) => escape(value).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
 
@@ -86,6 +87,12 @@
   }
 
   const final = data.final || data.draft1 || "";
+  document.title = presentation.title || document.title;
+  document.getElementById("hero-eyebrow").textContent = presentation.eyebrow || "SOVERAIN / FIVE-PASS DECISION / RECEIPT-BEARING";
+  document.getElementById("bluf-heading").textContent = presentation.hero || "Keep them separate. Make evidence pay rent.";
+  document.getElementById("hero-boundary").innerHTML = `<strong>${escape(presentation.boundaryLabel || "Architecture rule:")}</strong> ${escape(presentation.boundary || "Keep the products separate. Let evidence earn the bridge.")}`;
+  document.getElementById("carlin-heading").textContent = presentation.carlinHeading || "If four roadmaps share a metaphor but no buyer, that is not a platform. It is a group costume.";
+  document.getElementById("carlin-copy").textContent = presentation.carlinCopy || "Carlin is the requested anti-sanctimony conscience, not an impersonation: strip the sacred adjectives away and ask who pays, what works now, what can fail, and who answers the phone.";
   document.getElementById("bluf-copy").textContent = firstUsefulParagraph(final);
   document.getElementById("final-document").innerHTML = markdown(final);
   document.getElementById("oracle-document").innerHTML = markdown(data.oracle);
@@ -95,7 +102,7 @@
   document.getElementById("rationale-document").innerHTML = markdown(data.rationale);
   document.getElementById("build-id").textContent = `${data.runId || "unlabeled"} · ${(data.repository && data.repository.head || "no-head").slice(0, 12)}`;
 
-  const verdicts = [
+  const verdicts = presentation.verdicts || [
     ["Soverain2", "Admit nothing yet"],
     ["Vibe Shell", "Sell one closeout pilot"],
     ["bshown", "Keep current; gate expansion"],

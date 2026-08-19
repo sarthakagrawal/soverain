@@ -6,6 +6,10 @@ import { ensureParent, git, repoRoot } from "./lib.ts";
 
 const root = repoRoot();
 const runId = process.argv.find((value) => value.startsWith("--run-id="))?.slice("--run-id=".length) ?? "reference-2026-08-18";
+const finalRelative = process.argv.find((value) => value.startsWith("--final="))?.slice("--final=".length) ?? "soverain-rewrite-draft-2.md";
+const iterationsArgument = process.argv.find((value) => value.startsWith("--iterations="))?.slice("--iterations=".length);
+const iterationCount = iterationsArgument === undefined ? 5 : Number.parseInt(iterationsArgument, 10);
+if (!Number.isInteger(iterationCount) || iterationCount < 1 || iterationCount > 12) throw new Error("--iterations must be an integer from 1 to 12");
 const metadataRoot = resolve(root, "rewrite-loop/runs", runId, "metadata");
 const failures: string[] = [];
 const checks: Record<string, unknown> = {};
@@ -45,7 +49,7 @@ const useRunOutputs = existsSync(resolve(root, runIterations, "01", "synthesis.m
 // The reference run preserves passes 1–2 as the pre-amendment gap. Corrected,
 // invocation-compliant passes 3–5 must satisfy the influence-honesty policy.
 const influenceLedgerRequiredFrom = runId === "reference-2026-08-18" ? 3 : 1;
-for (let iteration = 1; iteration <= 5; iteration += 1) {
+for (let iteration = 1; iteration <= iterationCount; iteration += 1) {
   const n = String(iteration).padStart(2, "0");
   for (const name of ["venture-analysis.md", "missionary-analysis.md", "synthesis.md"]) {
     const relative = `${useRunOutputs ? runIterations : "rewrite-loop/iterations"}/${n}/${name}`;
@@ -63,10 +67,11 @@ checks.iterations = {
   preservedGap: influenceLedgerRequiredFrom === 3 ? [1, 2] : [],
 };
 
-const finalDraft = read("soverain-rewrite-draft-2.md");
-const iterationFive = read(`${useRunOutputs ? runIterations : "rewrite-loop/iterations"}/05/synthesis.md`);
-if (finalDraft !== iterationFive) failures.push("canonical draft is not byte-identical to iteration 05 synthesis");
-checks.canonicalDraft = { byteIdenticalToIterationFive: finalDraft === iterationFive };
+const finalDraft = read(finalRelative);
+const finalIteration = String(iterationCount).padStart(2, "0");
+const finalSynthesis = read(`${useRunOutputs ? runIterations : "rewrite-loop/iterations"}/${finalIteration}/synthesis.md`);
+if (finalDraft !== finalSynthesis) failures.push(`canonical draft is not byte-identical to iteration ${finalIteration} synthesis`);
+checks.canonicalDraft = { path: finalRelative, finalIteration, byteIdenticalToFinalSynthesis: finalDraft === finalSynthesis };
 
 const trackedSouls = git(root, "ls-files", "SOUL.md", "SOUL.rn");
 if (trackedSouls !== "") failures.push(`orchestration branch tracks role souls: ${trackedSouls}`);

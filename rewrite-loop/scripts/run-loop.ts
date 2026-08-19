@@ -17,6 +17,24 @@ if (!Number.isInteger(iterations) || iterations < 1 || iterations > 12) throw ne
 const runId = runIdArg ?? utcRunId();
 if (!/^[A-Za-z0-9._-]+$/.test(runId)) throw new Error("--run-id may contain only letters, digits, dots, underscores, and hyphens");
 
+function relativeArg(name: string, fallback: string): string {
+  const value = process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+  if (value.startsWith("/") || value.split("/").includes("..")) throw new Error(`--${name} must be a repository-relative path without ..`);
+  relativeTo(root, resolve(root, value));
+  return value;
+}
+
+const initialDraftRelative = relativeArg("initial-draft", "soverain-rewrite-draft-1.md");
+const questionBriefRelative = relativeArg("question-brief", "rewrite-loop/question-brief.md");
+const finalDraftRelative = relativeArg("final-draft", "soverain-rewrite-draft-2.md");
+const originalRequestRelative = relativeArg("original-request", "rewrite-loop/original-request.md");
+const designRationaleRelative = relativeArg("design-rationale", "rewrite-loop/design-rationale.md");
+const sourceRegisterRelative = relativeArg("source-register", "rewrite-loop/source-register.md");
+const viewerDirectoryRelative = relativeArg("viewer-dir", "rewrite-loop/viewer");
+const viewerPresentationRelative = relativeArg("viewer-presentation", "rewrite-loop/viewer/presentation.json");
+const model = process.argv.find((value) => value.startsWith("--model="))?.slice("--model=".length);
+if (model !== undefined && !/^[A-Za-z0-9._-]+$/.test(model)) throw new Error("--model contains unsafe characters");
+
 const roles = JSON.parse(readFileSync(resolve(root, "rewrite-loop/roles.json"), "utf8")) as Roles;
 const currentBranch = git(root, "branch", "--show-current");
 if (currentBranch !== roles.orchestratorBranch) throw new Error(`run from ${roles.orchestratorBranch}, not ${currentBranch}`);
@@ -24,7 +42,10 @@ if (currentBranch !== roles.orchestratorBranch) throw new Error(`run from ${role
 for (const prompt of ["venture-task", "missionary-task", "synthesis-task", "sober-task", "oracle-task"]) {
   assertFirstLine(resolve(root, `rewrite-loop/prompts/${prompt}.md`));
 }
-assertFirstLine(resolve(root, "rewrite-loop/question-brief.md"));
+for (const relative of [initialDraftRelative, questionBriefRelative, originalRequestRelative, designRationaleRelative, sourceRegisterRelative]) {
+  assertFirstLine(resolve(root, relative));
+}
+if (!existsSync(resolve(root, viewerPresentationRelative))) throw new Error(`viewer presentation is missing: ${viewerPresentationRelative}`);
 requireClean(root, "orchestrator");
 
 function rolePath(role: Role): string {
@@ -46,7 +67,19 @@ const plan = {
   runId,
   iterations,
   execution: execute ? "execute" : "dry-run",
-  initialDraft: "soverain-rewrite-draft-1.md",
+  model: model ?? "codex-default",
+  inputs: {
+    initialDraft: initialDraftRelative,
+    questionBrief: questionBriefRelative,
+    originalRequest: originalRequestRelative,
+    designRationale: designRationaleRelative,
+    sourceRegister: sourceRegisterRelative,
+  },
+  outputs: {
+    finalDraft: finalDraftRelative,
+    viewerDirectory: viewerDirectoryRelative,
+  },
+  viewerPresentation: viewerPresentationRelative,
   roles: Object.fromEntries(Object.entries(roles.roles).map(([name, role]) => [name, { ...role, worktree: rolePath(role) }])),
 };
 process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
@@ -127,7 +160,10 @@ async function invoke(
   ensureParent(logPath);
 
   const started = performance.now();
-  const proc = Bun.spawn(["codex", "exec", "--ephemeral", "--ignore-user-config", "--json", "-s", "workspace-write", "-C", worktree, "-"], {
+  const command = ["codex", "exec", "--ephemeral", "--ignore-user-config", "--json", "-s", "workspace-write"];
+  if (model !== undefined) command.push("-m", model);
+  command.push("-C", worktree, "-");
+  const proc = Bun.spawn(command, {
     cwd: worktree,
     stdin: "pipe",
     stdout: "pipe",
@@ -152,7 +188,12 @@ async function invoke(
   return resolve(root, outputRelative);
 }
 
-let currentDraft = resolve(root, "soverain-rewrite-draft-1.md");
+const questionBrief = resolve(root, questionBriefRelative);
+const designContext: InputSource[] = [
+  { name: "design-rationale.md", source: resolve(root, designRationaleRelative) },
+  { name: "source-register.md", source: resolve(root, sourceRegisterRelative) },
+];
+let currentDraft = resolve(root, initialDraftRelative);
 for (let iteration = 1; iteration <= iterations; iteration += 1) {
   const n = String(iteration).padStart(2, "0");
   const venture = `rewrite-loop/runs/${runId}/iterations/${n}/venture-analysis.md`;
@@ -161,10 +202,10 @@ for (let iteration = 1; iteration <= iterations; iteration += 1) {
   // Role generation may be parallelized by a future broker, but publication is
   // intentionally serialized: two simultaneous cherry-picks would race on the
   // orchestration worktree's index and make the evidence trail nondeterministic.
-  const questionBrief = resolve(root, "rewrite-loop/question-brief.md");
   const criticInputs = [
     { name: "current-draft.md", source: currentDraft },
     { name: "question-brief.md", source: questionBrief },
+    ...designContext,
   ];
   const venturePath = await invoke("venture", venture, `venture-${n}`, criticInputs, (local) => `Critique ${local["current-draft.md"]} and answer ${local["question-brief.md"]} as the commercially severe venture witness. Use BLUF, quantify assumptions where possible, name a smallest investable offer, and define falsifiable kill criteria. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} venture pass ${n}`);
   const missionaryPath = await invoke("missionary", missionary, `missionary-${n}`, criticInputs, (local) => `Critique ${local["current-draft.md"]} and answer ${local["question-brief.md"]} in first person as the enthusiastic nontechnical missionary podcaster. Demand a no-CLI five-minute first success and describe the smallest offer you would buy. End with an Influence and acknowledgments section.`, `docs(rewrite): add ${runId} missionary pass ${n}`);
@@ -177,28 +218,33 @@ for (let iteration = 1; iteration <= iterations; iteration += 1) {
   event("iteration-complete", { iteration, synthesis: currentDraft });
 }
 
-copyFileSync(currentDraft, resolve(root, "soverain-rewrite-draft-2.md"));
-git(root, "add", "--", "soverain-rewrite-draft-2.md");
+ensureParent(resolve(root, finalDraftRelative));
+copyFileSync(currentDraft, resolve(root, finalDraftRelative));
+git(root, "add", "--", finalDraftRelative);
 git(root, "commit", "-m", `docs(rewrite): publish ${runId} second draft`);
-event("draft-published", { source: currentDraft, destination: "soverain-rewrite-draft-2.md", commit: git(root, "rev-parse", "HEAD") });
+event("draft-published", { source: currentDraft, destination: finalDraftRelative, commit: git(root, "rev-parse", "HEAD") });
 
 await invoke("oracle", `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`, "oracle", [
-  { name: "original-request.md", source: resolve(root, "rewrite-loop/original-request.md") },
-  { name: "design-rationale.md", source: resolve(root, "rewrite-loop/design-rationale.md") },
-], (local) => `Analyze ${local["original-request.md"]} and ${local["design-rationale.md"]}. Do not invent hidden chain-of-thought. Turn every prophecy into an actionable consequence.`, `docs(rewrite): add ${runId} oracle review`);
+  { name: "original-request.md", source: resolve(root, originalRequestRelative) },
+  { name: "question-brief.md", source: questionBrief },
+  { name: "initial-draft.md", source: resolve(root, initialDraftRelative) },
+  ...designContext,
+], (local) => `Analyze ${local["original-request.md"]}, ${local["question-brief.md"]}, ${local["initial-draft.md"]}, and ${local["design-rationale.md"]}. Treat the design rationale as the public, inspectable substitute for inaccessible private chain-of-thought: do not invent hidden reasoning. Turn every prophecy into an actionable consequence.`, `docs(rewrite): add ${runId} oracle review`);
 run(["bun", "run", "rewrite:harkness", "--", `--run-id=${runId}`], root);
-run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
+const viewerArgs = ["--", `--run-id=${runId}`, `--initial=${initialDraftRelative}`, `--final=${finalDraftRelative}`, `--output-dir=${viewerDirectoryRelative}`, `--presentation=${viewerPresentationRelative}`, `--rationale=${designRationaleRelative}`];
+run(["bun", "run", "rewrite:viewer", ...viewerArgs], root);
 run(["bun", "run", "rewrite:metadata", "--", `--run-id=${runId}`], root);
 const historyPath = resolve(runRoot, "metadata/pre-sober-git-history.txt");
 writeFileSync(historyPath, `${git(root, "log", "--format=%H%x09%aI%x09%s", "--max-count=100")}\n`);
 const soberCandidates: InputSource[] = [
-  "rewrite-loop/original-request.md",
-  "rewrite-loop/question-brief.md",
+  originalRequestRelative,
+  questionBriefRelative,
   "rewrite-loop/PROCESS.md",
   "rewrite-loop/PROCESS.rn",
-  "rewrite-loop/design-rationale.md",
-  "rewrite-loop/source-register.md",
-  "soverain-rewrite-draft-2.md",
+  designRationaleRelative,
+  sourceRegisterRelative,
+  initialDraftRelative,
+  finalDraftRelative,
   `rewrite-loop/runs/${runId}/reviews/oracle-meta-review.md`,
   `rewrite-loop/runs/${runId}/metadata/plan.json`,
   `rewrite-loop/runs/${runId}/metadata/events.jsonl`,
@@ -223,11 +269,11 @@ event("audits-complete", { oracle: `rewrite-loop/runs/${runId}/reviews/oracle-me
 // Rebuild after the sober commit so the manifest and viewer name the final
 // analytical head. Generated viewer data is excluded from the manifest hash
 // set because it embeds the manifest itself.
-run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
+run(["bun", "run", "rewrite:viewer", ...viewerArgs], root);
 run(["bun", "run", "rewrite:metadata", "--", `--run-id=${runId}`], root);
-run(["bun", "run", "rewrite:viewer", "--", `--run-id=${runId}`], root);
-run(["bun", "run", "rewrite:verify-evidence", "--", `--run-id=${runId}`], root);
-run(["bun", "run", "rewrite:check-viewer"], root);
-git(root, "add", "--", `rewrite-loop/runs/${runId}`, "rewrite-loop/viewer/data.json", "rewrite-loop/viewer/data.js");
+run(["bun", "run", "rewrite:viewer", ...viewerArgs], root);
+run(["bun", "run", "rewrite:verify-evidence", "--", `--run-id=${runId}`, `--final=${finalDraftRelative}`, `--iterations=${iterations}`], root);
+run(["bun", "run", "rewrite:check-viewer", "--", `--viewer-dir=${viewerDirectoryRelative}`], root);
+git(root, "add", "--", `rewrite-loop/runs/${runId}`, viewerDirectoryRelative);
 git(root, "commit", "-m", `chore(rewrite): preserve ${runId} evidence`);
-process.stdout.write(`${JSON.stringify({ ok: true, runId, finalDraft: "soverain-rewrite-draft-2.md", evidenceCommit: git(root, "rev-parse", "HEAD") }, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ ok: true, runId, finalDraft: finalDraftRelative, viewerDirectory: viewerDirectoryRelative, evidenceCommit: git(root, "rev-parse", "HEAD") }, null, 2)}\n`);

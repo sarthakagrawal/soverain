@@ -14,9 +14,9 @@ This process stress-tests and rewrites a product design through separated roles.
 
 ## Five-pass loop
 
-Iteration 1 begins with `soverain-rewrite-draft-1.md`. Each later iteration begins with the preceding synthesis. The venture critic and missionary work independently. The synthesist then receives only their published analyses, the current draft, and repository source material. Iteration 5 becomes `soverain-rewrite-draft-2.md`.
+Iteration 1 begins with the configured initial draft. Each later iteration begins with the preceding synthesis. The venture critic and missionary work independently. The synthesist then receives only their published analyses, the current draft, and configured public source material. The last configured iteration becomes the configured final draft. The original defaults remain `soverain-rewrite-draft-1.md` and `soverain-rewrite-draft-2.md`.
 
-Every pass must also answer `rewrite-loop/question-brief.md`: the boundary between the canonical Soverain2 stack and a distinct product, plus the relationship among the existing Vibe Shell capability, bshown, and the “bash own” / “own bash” ambition. The first two preserved passes predate this amendment and are explicitly incomplete on that question; passes 3–5 must correct the omission rather than retroactively disguising it.
+Every pass must answer the configured question brief. In the reference run that is `rewrite-loop/question-brief.md`: the boundary between the canonical Soverain2 stack and a distinct product, plus the relationship among the existing Vibe Shell capability, bshown, and the “bash own” / “own bash” ambition. The first two preserved reference passes predate that amendment and are explicitly incomplete; reference passes 3–5 correct the omission rather than retroactively disguising it.
 
 ## Separation contract
 
@@ -30,7 +30,7 @@ This prevents accidental prompt mixing and makes provenance inspectable. It does
 
 `bun run rewrite:loop` performs preflight validation, verifies prompt/SOUL first lines and branch isolation, stages and commits role-local input bundles, records environment and Git metadata, runs the configured role commands, and rebuilds the viewer. By default it refuses dirty role worktrees and refuses to overwrite an existing run identifier.
 
-The checked-in run is a reference execution. A new run receives a unique UTC identifier and its own directory beneath `rewrite-loop/runs/`.
+The checked-in run is a reference execution. A new run receives a unique UTC identifier and its own directory beneath `rewrite-loop/runs/`. The runner accepts repository-relative paths for the initial draft, question brief, preserved request, source register, design rationale, final draft, viewer presentation, and run-specific viewer directory, plus an explicit model identifier. This allows a new design question to reuse the process without mutating a prior run's canonical result.
 
 ## Evidence policy
 
