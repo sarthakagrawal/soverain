@@ -9,11 +9,12 @@ genAI-tradeoffs/
 ├── README.md
 ├── kinds_of_tradeoffs.json
 ├── tradeoffs.csv
+├── questions.rn
 ├── analyses/
 └── proposed_plans/
 ```
 
-`kinds_of_tradeoffs.json` defines the allowed vocabulary. `tradeoffs.csv` contains one row per tradeoff and links to a self-contained analysis. Feedback booleans are empty only while pending and then exactly `True` or `False`.
+`kinds_of_tradeoffs.json` defines the allowed vocabulary. `tradeoffs.csv` contains one row per tradeoff and links to a self-contained analysis. `questions.rn` is the canonical human-feedback handoff for the Wholenest workbench. Feedback booleans are empty only while pending and then exactly `True` or `False`.
 
 ## Tradeoff kinds
 
