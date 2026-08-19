@@ -30,7 +30,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ragNamePattern } from "@soverain/renown-core";
+import { isRagNameForVersion } from "@soverain/renown-core";
 
 const RECEIPTS_URL = new URL("../src/receipts.ts", import.meta.url);
 const INDEX_URL = new URL("../src/index.ts", import.meta.url);
@@ -149,14 +149,17 @@ describe("appendReceipt + parseReceiptLine (§1.3.1, §1.3.4–.6)", () => {
     const append = m["appendReceipt"] as (r: string, record: unknown) => void;
     const first = validRecord();
     const second = validRecord({ handle: "e_widget", defVersion: "def-v1", contextSha256: sha256(WIDGET_V1), document: null, span: null });
+    const upper = validRecord({ handle: "Sarthak", document: null, span: null });
     append(root, first);
     append(root, second);
+    append(root, upper);
     const file = readFileSync(join(root, ".renown", "receipts", "lsp.jsonl"), "utf8");
     expect(file.endsWith("\n")).toBe(true);
     const lines = file.slice(0, -1).split("\n");
-    expect(lines.length).toBe(2);
+    expect(lines.length).toBe(3);
     expect(lines[0]).toBe(canonical(first));
     expect(lines[1]).toBe(canonical(second));
+    expect(lines[2]).toBe(canonical(upper));
   });
 
   test("pre-write validation: an invalid record is RL004 and no byte lands", async () => {
@@ -316,7 +319,8 @@ describe("the stdio protocol suite (§1.5, §5.2.1)", () => {
       clientInfo: { name: "conformance", version: "0" },
       workspaceFolders: [{ uri: rootUri, name: "corpus" }],
     });
-    const caps = (reply.result as { capabilities: Record<string, unknown> }).capabilities;
+    const initialized = reply.result as { capabilities: Record<string, unknown>; serverInfo?: { name: string; version: string } };
+    const caps = initialized.capabilities;
     const sync = caps["textDocumentSync"] as number | { change?: number };
     expect(typeof sync === "number" ? sync : sync.change).toBe(2);
     expect(caps["completionProvider"]).toBeDefined();
@@ -325,6 +329,15 @@ describe("the stdio protocol suite (§1.5, §5.2.1)", () => {
     expect(caps["inlayHintProvider"]).toBeTruthy();
     expect(caps["codeActionProvider"]).toBeTruthy();
     expect((caps["executeCommandProvider"] as { commands: string[] }).commands).toEqual(["renown.recordReceipt"]);
+    expect(caps["experimental"]).toEqual({
+      renown: {
+        schema: "renown-capabilities/1",
+        grammarVersions: ["renown/1.0", "renown/1.1"],
+        familyAlgorithm: "base_ascii_v1",
+        familyQuery: true,
+      },
+    });
+    expect(initialized.serverInfo).toEqual({ name: "renown-lsp", version: "1.1.0" });
     session.notify("initialized", {});
 
     const notesText = readFileSync(join(root, "docs", "notes.md"), "utf8");
@@ -373,7 +386,7 @@ describe("the stdio protocol suite (§1.5, §5.2.1)", () => {
     expect(record["document"]).toBe("docs/notes.md");
     expect(record["span"]).toEqual({ startByte: idx, endByte: idx + "e_acme-corp".length });
     // Writer strictness (§5.2): grammar-valid handle, ISO-8601 UTC, hex64.
-    expect(ragNamePattern.test(record["handle"] as string)).toBe(true);
+    expect(isRagNameForVersion(record["handle"] as string, "renown/1.1")).toBe(true);
     expect(record["servedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/);
     expect(Number.isFinite(Date.parse(record["servedAt"] as string))).toBe(true);
     expect(record["contextSha256"]).toMatch(/^[0-9a-f]{64}$/);

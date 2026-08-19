@@ -20,7 +20,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type } from "arktype";
 
-import { ragName, type RagName } from "@soverain/renown-core";
+import { isRagNameForVersion, type RagName } from "@soverain/renown-core";
 
 import { RenownLspError, type ServerState } from "./server.js";
 
@@ -60,6 +60,11 @@ const isoUtcSchema = type("string").narrow(
 const sha256HexSchema = type("string").narrow(
   (value, ctx) => SHA256_HEX_PATTERN.test(value) || ctx.reject({ expected: "a lowercase-hex-64 sha256", actual: value }),
 );
+const receiptHandleSchema = type("string").narrow(
+  (value, ctx) =>
+    isRagNameForVersion(value, "renown/1.1") ||
+    ctx.reject({ expected: "a Renown 1.1 rag name", actual: value }),
+);
 const receiptSpanSchema = type({ "+": "reject", startByte: "number", endByte: "number" });
 
 export interface ReceiptSpan {
@@ -85,7 +90,7 @@ const RECEIPT_SCHEMA = type({
   servedAt: isoUtcSchema,
   channel: "'lsp'|'mcp'",
   writer: "string",
-  handle: ragName,
+  handle: receiptHandleSchema,
   defVersion: "string",
   contextSha256: sha256HexSchema,
   document: "string | null",

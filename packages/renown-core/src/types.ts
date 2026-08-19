@@ -9,6 +9,8 @@
  * Pure module: no IO of any kind.
  */
 import { type, type Type } from "arktype";
+import { isRagNameForVersion, ragNamePrefixEnd } from "./name.js";
+import type { RenownGrammarVersion } from "./version.js";
 
 // ─── Brands (renown-types-1.0 §2; package-local, never shared) ───────────────
 
@@ -89,6 +91,8 @@ export interface SequenceRecord {
 }
 
 export interface RenownGraph {
+  /** Present on parser-produced graphs; absent legacy fixtures mean 1.0. */
+  readonly grammarVersion?: RenownGrammarVersion;
   readonly corpusRootId: SequenceId;
   readonly sequences: ReadonlyMap<SequenceId, SequenceRecord>;
   readonly ragIds: ReadonlySet<RagId>;
@@ -107,6 +111,7 @@ export type RnCode =
   | "RN008"
   | "RN101"
   | "RN102"
+  | "RN103"
   | "RNL01";
 
 export interface RenownDiagnostic {
@@ -215,8 +220,6 @@ export function compareDecimal(a: CanonicalDecimal, b: CanonicalDecimal): -1 | 0
  * Maximal munch of the name, leaving whatever the name grammar cannot absorb as
  * the modifier text. `vintage-1996` is consumed whole; `wink5` leaves `5`.
  */
-const lexemeSplitPattern = /^([a-z]+(?:[-_](?:[a-z]+|[0-9]+))*)(.*)$/;
-
 /** `integer ::= "0" | nonzero digit*` — the bare, unsigned modifier form. */
 const bareIntegerPattern = /^(?:0|[1-9][0-9]*)$/;
 
@@ -308,12 +311,12 @@ function parseModifier(text: string): Modifier | null {
  * but the written kind is preserved, with the two documented sugars: a bare
  * integer and a closed singleton interval parse straight to a `ScalarModifier`.
  */
-export function parseRagLexeme(value: string): ParsedRagLexeme | null {
-  const split = lexemeSplitPattern.exec(value);
-  if (split === null) return null;
+export function parseRagLexeme(value: string, version: RenownGrammarVersion = "renown/1.0"): ParsedRagLexeme | null {
+  const nameEnd = ragNamePrefixEnd(value, version);
+  if (nameEnd === null) return null;
 
-  const name = split[1] as string;
-  const modifierText = split[2] as string;
+  const name = value.slice(0, nameEnd);
+  const modifierText = value.slice(nameEnd);
   if (modifierText.length === 0) {
     return { name: name as RagName, modifier: null };
   }
@@ -336,6 +339,11 @@ export const ragName: Type<RagName> = type("string")
       ctx.reject({ expected: "a lowercase Renown rag name", actual: value }),
   )
   .as<RagName>();
+
+/** Version-aware boundary used by 1.1 registries and authoring tools. */
+export function ragNameForVersion(value: string, version: RenownGrammarVersion): RagName | null {
+  return isRagNameForVersion(value, version) ? value as RagName : null;
+}
 
 /**
  * The enforcement boundary that keeps an unvalidated string from acquiring the

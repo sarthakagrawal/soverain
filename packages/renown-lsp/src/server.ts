@@ -29,6 +29,9 @@ import {
 import { TextDocument } from "vscode-languageserver-textdocument";
 
 import {
+  BASE_FAMILY_ALGORITHM,
+  RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+  baseAsciiV1,
   markdownProfile,
   occurrenceLexeme,
   parseDocument,
@@ -257,6 +260,9 @@ export interface CardSummaryResult {
   readonly definitionText: string | null;
   readonly frozen: boolean;
   readonly driftKinds: readonly string[];
+  readonly exactForm?: RagName;
+  readonly baseFamily?: string;
+  readonly familyPath?: string | null;
 }
 
 function findOccurrenceAt(source: string, path: string, byteOffset: number): { readonly name: RagName; readonly span: SourceSpan } | null {
@@ -299,13 +305,30 @@ function resolveCardAt(state: ServerState, documents: TextDocuments<TextDocument
   const occurrence = findOccurrenceAt(text, relativePath, byteOffset);
   if (occurrence === null) return null;
 
+  const baseFamily = baseAsciiV1(occurrence.name);
+  const familyPath = `lexemes/${baseFamily}.rn`;
+  const hasPhysicalFamily = existsSync(join(state.corpusRoot, familyPath));
+
   const cardOutcome = state.cards.get(occurrence.name);
-  if (cardOutcome === undefined || !cardOutcome.ok) return null;
+  if (cardOutcome === undefined || !cardOutcome.ok) {
+    if (!hasPhysicalFamily && baseFamily === (occurrence.name as string)) return null;
+    return {
+      handle: occurrence.name,
+      path: hasPhysicalFamily ? familyPath : "",
+      activeVersion: null,
+      definitionText: null,
+      frozen: false,
+      driftKinds: [],
+      exactForm: occurrence.name,
+      baseFamily,
+      familyPath: hasPhysicalFamily ? familyPath : null,
+    };
+  }
   const card = cardOutcome.card;
   const active = card.frozen ? null : (card.versions.find((version) => version.active) ?? null);
   const driftKinds = [...new Set(card.versions.flatMap((version) => version.drift.map((d) => d.kind)))].sort();
 
-  return {
+  const summary: CardSummaryResult = {
     handle: occurrence.name,
     path: card.path,
     activeVersion: active?.atom ?? null,
@@ -313,6 +336,14 @@ function resolveCardAt(state: ServerState, documents: TextDocuments<TextDocument
     frozen: card.frozen,
     driftKinds,
   };
+  return hasPhysicalFamily || baseFamily !== (occurrence.name as string)
+    ? {
+        ...summary,
+        exactForm: occurrence.name,
+        baseFamily,
+        familyPath: hasPhysicalFamily ? familyPath : null,
+      }
+    : summary;
 }
 
 // ─── §1.1.1–1.1.3 lifecycle ────────────────────────────────────────────────────
@@ -342,6 +373,12 @@ export interface ProjectionSpanMap {
   readonly projectionStartByte: number;
   readonly projectionEndByte: number;
   readonly memberId: string;
+  /** Stable v2 identity; `memberId` is the protocol-v2 compatibility alias. */
+  readonly sequenceId?: string;
+  /** Immutable Git blob rendered in the projection. */
+  readonly pinnedBlob?: string;
+  /** Corpus-relative visible loose-head path, or null for a detached sequence. */
+  readonly currentPath?: string | null;
   readonly memberPath: string;
   readonly memberStartByte: number;
   readonly memberEndByte: number;
@@ -351,6 +388,8 @@ export interface VirtualProjectionInitialization {
   readonly uri: string;
   readonly corpusRoot: string;
   readonly logicalPath: string;
+  /** Exact virtual document bytes at registration time. */
+  readonly text?: string;
   readonly spans: readonly ProjectionSpanMap[];
 }
 
@@ -508,7 +547,16 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
           inlayHintProvider: true,
           codeActionProvider: true,
           executeCommandProvider: { commands: ["renown.recordReceipt"] },
+          experimental: {
+            renown: {
+              schema: "renown-capabilities/1",
+              grammarVersions: RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+              familyAlgorithm: BASE_FAMILY_ALGORITHM,
+              familyQuery: true,
+            },
+          },
         },
+        serverInfo: { name: "renown-lsp", version: "1.1.0" },
       };
     });
 

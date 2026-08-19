@@ -32,18 +32,23 @@ import {
   type SourceSpan,
 } from "./types.js";
 import type { HostProfile } from "./tokens.js";
+import { isRagNameLetterCode, scanRagName } from "./name.js";
+import { inspectRenownGrammarVersion, unsupportedRenownGrammarDiagnostic, type RenownGrammarVersion } from "./version.js";
 
 // ─── Public surface (m1-interfaces §1.3) ─────────────────────────────────────
 
 export interface ParseOptions {
   readonly documentId: DocumentId;
   readonly profile: HostProfile;
+  /** Host wrappers use this after removing decoration from a declared source. */
+  readonly grammarVersion?: RenownGrammarVersion;
 }
 
 export type ParseOutcome =
   | {
       readonly ok: true;
       readonly graph: RenownGraph;
+      readonly grammarVersion: RenownGrammarVersion;
       readonly documentRootId: SequenceId;
       /** RNL01 only (§4.1). */
       readonly lints: readonly RenownDiagnostic[];
@@ -61,7 +66,6 @@ const CH_HYPHEN = 0x2d;
 const CH_LT = 0x3c;
 const CH_GT = 0x3e;
 const CH_CARET = 0x5e;
-const CH_UNDERSCORE = 0x5f;
 const CH_BACKSLASH = 0x5c;
 const CH_LBRACKET = 0x5b;
 const CH_RBRACKET = 0x5d;
@@ -71,10 +75,6 @@ const CH_LBRACE = 0x7b;
 const CH_RBRACE = 0x7d;
 
 const NONE = -1;
-
-function isLower(code: number): boolean {
-  return code >= 0x61 && code <= 0x7a;
-}
 
 function isDigit(code: number): boolean {
   return code >= 0x30 && code <= 0x39;
@@ -298,6 +298,10 @@ type ModifierScan =
 
 export function parseDocument(source: string, options: ParseOptions): ParseOutcome {
   const { documentId, profile } = options;
+  const grammarVersion = options.grammarVersion ?? inspectRenownGrammarVersion(source).grammarVersion;
+
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
 
   // 1. Host partition first (§9.1).
   const partition = profile.partition(source, documentId);
@@ -370,24 +374,8 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
    * lookahead-commitment principle applied to name parts).
    */
   const scanName = (start: number): number | TagFailure => {
-    if (!isLower(at(start))) return { code: "RN003", end: start + 1 };
-    let i = start;
-    while (isLower(at(i))) i++;
-    for (;;) {
-      const separator = at(i);
-      if (separator !== CH_HYPHEN && separator !== CH_UNDERSCORE) break;
-      const next = at(i + 1);
-      if (isLower(next)) {
-        i += 2;
-        while (isLower(at(i))) i++;
-      } else if (isDigit(next)) {
-        i += 2;
-        while (isDigit(at(i))) i++;
-      } else {
-        return { code: "RN003", end: i + 1 };
-      }
-    }
-    return i;
+    const scanned = scanRagName(at, start, grammarVersion);
+    return scanned.ok ? scanned.end : { code: "RN003", end: scanned.end };
   };
 
   /**
@@ -488,7 +476,7 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
       i = node.end;
       // At tree level a comma continues only when a valid name start follows
       // (§3.3 rules 4–5); otherwise it is prose the token stops before.
-      if (at(i) === CH_COMMA && isLower(at(i + 1))) {
+      if (at(i) === CH_COMMA && isRagNameLetterCode(at(i + 1), grammarVersion)) {
         i += 1;
         continue;
       }
@@ -512,7 +500,7 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
 
     let i = lexemeEnd;
     if (at(i) === CH_LPAREN) {
-      if (!isLower(at(i + 1))) return { code: "RN007", end: i + 1 };
+      if (!isRagNameLetterCode(at(i + 1), grammarVersion)) return { code: "RN007", end: i + 1 };
       const inner = scanTagList(i + 1);
       if (isFailure(inner)) return inner;
       if (at(inner.end) !== CH_RPAREN) return { code: "RN007", end: inner.end };
@@ -802,6 +790,6 @@ export function parseDocument(source: string, options: ParseOptions): ParseOutco
     }
   }
 
-  const graph: RenownGraph = { corpusRootId, sequences: records, ragIds };
-  return { ok: true, graph, documentRootId, lints };
+  const graph: RenownGraph = { grammarVersion, corpusRootId, sequences: records, ragIds };
+  return { ok: true, graph, grammarVersion, documentRootId, lints };
 }

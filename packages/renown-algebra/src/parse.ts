@@ -18,19 +18,17 @@
  * caught once at the `parseInfix` boundary and turned into the RA002
  * `AstOutcome` — never thrown across the public boundary. Pure module: no IO.
  */
-import { parseRagLexeme, type Modifier } from "@soverain/renown-core";
+import { parseRagLexeme, ragNamePrefixEnd, type Modifier } from "@soverain/renown-core";
 import { parseSelector } from "@soverain/renown-index";
 
 import type { AlgebraAst, AlgebraPred, AlgebraSetExpr, AstOutcome, RaIssue } from "./ast.js";
 
 // ─── lexeme-boundary scanning (shared by selectorLexeme and modifierLexeme) ──
 
-/** `[a-z]+` name-segment grammar, matched as a *prefix* (unanchored at the end). */
-const IDENT_PREFIX = /^[a-z]+(?:[-_](?:[a-z]+|[0-9]+))*/;
-
 function identifierAt(text: string, pos: number): string | null {
-  const match = IDENT_PREFIX.exec(text.slice(pos));
-  return match === null ? null : match[0];
+  const source = text.slice(pos);
+  const end = ragNamePrefixEnd(source, "renown/1.1");
+  return end === null ? null : source.slice(0, end);
 }
 
 /**
@@ -139,7 +137,7 @@ class Parser {
     }
     const modifierText = this.text.slice(start, end);
     this.pos = end;
-    const parsed = parseRagLexeme(`x${modifierText}`);
+    const parsed = parseRagLexeme(`x${modifierText}`, "renown/1.1");
     if (parsed === null || parsed.modifier === null) {
       throw new ParseFailure(start, `\`${modifierText}\` is not a valid modifier`);
     }

@@ -270,10 +270,10 @@ function registryEnvironment(text: string): { readonly ok: true; readonly enviro
 }
 
 function placeholderCard(source: string): boolean {
-  return /^# [^\n]+\n\nCurrent definition:\n\nundefined\n$/.test(source);
+  return /^(?:#!renown\/1\.1\n)?# [^\n]+\n\nCurrent definition:\n\nundefined\n$/.test(source);
 }
 
-function validateAndAddLock(
+export function validateAndAddLock(
   corpusRoot: string,
   requested: readonly SemanticFileWrite[],
 ): { readonly ok: true; readonly writes: readonly SemanticFileWrite[]; readonly registryDigest: string } | { readonly ok: false; readonly reason: SemanticWriteFailureReason; readonly message: string } {
@@ -282,11 +282,16 @@ function validateAndAddLock(
   const environmentOutcome = registryEnvironment(registryText);
   if (!environmentOutcome.ok) return { ok: false, reason: "invalid-registry", message: `Renown: prospective registry is invalid (${environmentOutcome.message}).` };
   const environment = environmentOutcome.environment;
+  const declarations = [
+    ...[...environment.entities.values()].map((value) => ({ handle: value.handle, card: value.card })),
+    ...[...environment.propositions.values()].flatMap((value) => (value.card === null ? [] : [{ handle: value.handle, card: value.card }])),
+  ];
+  const handleByCard = new Map(declarations.map((declaration) => [declaration.card, declaration.handle]));
 
   for (const write of requested.filter((candidate) => candidate.role === "card")) {
     const parsed = parseDocument(write.contents, { documentId: write.path as never, profile: markdownProfile });
     if (!parsed.ok) return { ok: false, reason: "invalid-card", message: `Renown: prospective card "${write.path}" does not parse.` };
-    const handle = write.path.split("/").at(-1)?.replace(/\.rn$/, "") ?? "";
+    const handle = handleByCard.get(write.path) ?? write.path.split("/").at(-1)?.replace(/\.rn$/, "") ?? "";
     const card = readCard(write.contents, write.path, handle as never, environment);
     if (!card.ok && !placeholderCard(write.contents)) {
       return { ok: false, reason: "invalid-card", message: `Renown: prospective card "${write.path}" fails identity validation.` };
@@ -294,10 +299,6 @@ function validateAndAddLock(
   }
 
   const cardOutcomes: CardOutcome[] = [];
-  const declarations = [
-    ...[...environment.entities.values()].map((value) => ({ handle: value.handle, card: value.card })),
-    ...[...environment.propositions.values()].flatMap((value) => (value.card === null ? [] : [{ handle: value.handle, card: value.card }])),
-  ];
   for (const declaration of declarations) {
     const source = byPath.get(declaration.card)?.contents ?? (existsSync(join(corpusRoot, declaration.card)) ? readFileSync(join(corpusRoot, declaration.card), "utf8") : null);
     if (source === null) continue;
@@ -418,7 +419,7 @@ export function runSemanticWrite(corpusRoot: string, request: SemanticWriteReque
       }
       const meta = {
         schema: SEMANTIC_META_SCHEMA,
-        generator: "renown-vscode/0.4.0",
+        generator: "renown-vscode/0.5.0",
         operation: request.operation,
         registryDigest: validated.registryDigest,
         paths: relativePaths,

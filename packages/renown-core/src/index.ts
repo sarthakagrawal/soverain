@@ -47,7 +47,35 @@ export {
   ragLexeme,
   sequence,
   rag,
+  ragNameForVersion,
 } from "./types.js";
+
+export type { NameCodeReader, RagNameScan } from "./name.js";
+export {
+  isAsciiDigitCode,
+  isAsciiLowerCode,
+  isAsciiUpperCode,
+  isRagNameLetterCode,
+  isRagNameRunCode,
+  scanRagName,
+  scanRagNameText,
+  isRagNameForVersion,
+  ragNamePrefixEnd,
+} from "./name.js";
+
+export type { BaseFamilyKey } from "./family.js";
+export { BASE_FAMILY_ALGORITHM, baseAsciiV1 } from "./family.js";
+
+// ─── ADR-0021 bridge — document grammar negotiation ─────────────────────────
+
+export type { RenownGrammarVersion, RenownVersionInspection } from "./version.js";
+export {
+  RENOWN_1_1_DIRECTIVE,
+  RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
+  inspectRenownGrammarVersion,
+  eraseRenownGrammarDirective,
+  unsupportedRenownGrammarDiagnostic,
+} from "./version.js";
 
 // ─── §1.2 tokens.ts — host profiles and partition ────────────────────────────
 

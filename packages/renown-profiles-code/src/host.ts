@@ -39,6 +39,9 @@ import {
   stripDocument,
   textProfile,
   validateGraph,
+  unsupportedRenownGrammarDiagnostic,
+  eraseRenownGrammarDirective,
+  inspectRenownGrammarVersion,
   type DocumentId,
   type ParseOutcome,
   type RagId,
@@ -291,6 +294,7 @@ export function remapGraph(
 
   const newRagIds = new Set<RagId>([...parsed.graph.ragIds].map((id) => remapId(id) as RagId));
   const newGraph: RenownGraph = {
+    grammarVersion: parsed.grammarVersion,
     corpusRootId: parsed.graph.corpusRootId,
     sequences: records,
     ragIds: newRagIds,
@@ -303,6 +307,7 @@ export function remapGraph(
   return {
     ok: true,
     graph: newGraph,
+    grammarVersion: parsed.grammarVersion,
     documentRootId: remapId(parsed.documentRootId),
     lints: parsed.lints.map((lint) => ({
       ...lint,
@@ -314,11 +319,14 @@ export function remapGraph(
 // ─── §3.0 steps 2–4 — parseHostDocument ──────────────────────────────────────
 
 export function parseHostDocument(source: string, documentId: DocumentId, profile: CodeProfile): ParseOutcome {
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
   const scan = profile.scan(source, documentId);
   if (!scan.ok) return { ok: false, diagnostics: scan.diagnostics };
 
   const stream = contentStream(scan.blocks);
-  const parsed = parseDocument(stream.content, { documentId, profile: textProfile });
+  const grammarVersion = inspectRenownGrammarVersion(source).grammarVersion;
+  const parsed = parseDocument(stream.content, { documentId, profile: textProfile, grammarVersion });
   if (!parsed.ok) {
     const lineAt = hostLineIndex(source);
     return {
@@ -336,11 +344,14 @@ export function parseHostDocument(source: string, documentId: DocumentId, profil
 // ─── §3.0 step 5 — host-shaped strip ─────────────────────────────────────────
 
 export function stripHostDocument(source: string, documentId: DocumentId, profile: CodeProfile): StripOutcome {
+  const unsupported = unsupportedRenownGrammarDiagnostic(source, documentId);
+  if (unsupported !== null) return { ok: false, diagnostics: [unsupported] };
   const scan = profile.scan(source, documentId);
   if (!scan.ok) return { ok: false, diagnostics: scan.diagnostics };
 
   const stream = contentStream(scan.blocks);
-  const stripped = stripDocument(stream.content, { documentId, profile: textProfile });
+  const grammarVersion = inspectRenownGrammarVersion(source).grammarVersion;
+  const stripped = stripDocument(stream.content, { documentId, profile: textProfile, grammarVersion });
   if (!stripped.ok) {
     const lineAt = hostLineIndex(source);
     return {
@@ -350,6 +361,13 @@ export function stripHostDocument(source: string, documentId: DocumentId, profil
         span: diagnostic.span === null ? null : hostSpan(stream.segments, lineAt, documentId, diagnostic.span),
       })),
     };
+  }
+
+  // A valid code document may contain no prose regions at all. There is then
+  // nothing to redistribute; 1.1 still requires its directive characters to
+  // be erased while every opaque program byte remains untouched.
+  if (stream.lineSlots.length === 0) {
+    return { ok: true, output: eraseRenownGrammarDirective(source), lints: [] };
   }
 
   const strippedLines = stripped.output.split("\n");
@@ -382,7 +400,7 @@ export function stripHostDocument(source: string, documentId: DocumentId, profil
   const lineAt = hostLineIndex(source);
   return {
     ok: true,
-    output: out,
+    output: eraseRenownGrammarDirective(out),
     lints: stripped.lints.map((lint) => ({
       ...lint,
       span: lint.span === null ? null : hostSpan(stream.segments, lineAt, documentId, lint.span),

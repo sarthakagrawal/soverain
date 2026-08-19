@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import * as FIX from "../../../conformance/fixtures-m2.ts";
 import { openIndex } from "../src/schema.ts";
 import * as M from "../src/indexer.ts";
+import { parseSelector, queryFamily, queryWritten } from "../src/query.ts";
 
 const fixtureText = (name: string): string =>
   readFileSync(fileURLToPath((FIX as Record<string, unknown>)[name] as URL), "utf8");
@@ -112,7 +113,7 @@ describe("corpus walk (§2.3.1–§2.3.2)", () => {
     const report = s.index();
     const corpora = s.rows("SELECT parser_version, registry_digest FROM corpora");
     expect(corpora.length).toBe(1);
-    expect(corpora[0]!.parser_version).toBe("renown-index/m2");
+    expect(corpora[0]!.parser_version).toBe("renown-index/m3-family-v1");
     expect(corpora[0]!.registry_digest).toBe(report.registryDigest);
     expect(String(report.registryDigest)).toMatch(/^[0-9a-f]{64}$/);
     s.handle.close();
@@ -265,6 +266,93 @@ describe("failed documents and invalid environments (§2.3.5, §0 fail-closed)",
     const outcome = M.indexCorpus(s.handle, s.corpus, s.env);
     expect(outcome.ok).toBe(false);
     if (!outcome.ok) expect(outcome.errors.some((e) => e.code === "RX006")).toBe(true);
+    s.handle.close();
+  });
+
+  test("schema 2 indexes case-distinct exact forms under one additive family", () => {
+    const s = session();
+    writeFileSync(
+      join(s.corpus, "future.rn"),
+      "#!renown/1.1\n{<future\n^Sarthak ^sarthak5 ^SARTHAK[0,1] ^SarThak{2,1}>}\n",
+    );
+    const outcome = M.indexCorpus(s.handle, s.corpus, s.env);
+    expect(outcome.ok).toBe(true);
+    expect(s.rows("SELECT grammar_version FROM documents")[0]!.grammar_version).toBe("renown/1.1");
+    expect(
+      s.rows("SELECT name, base_family, family_algorithm FROM occurrences ORDER BY seq"),
+    ).toEqual([
+      { name: "Sarthak", base_family: "sarthak", family_algorithm: "base_ascii_v1" },
+      { name: "sarthak", base_family: "sarthak", family_algorithm: "base_ascii_v1" },
+      { name: "SARTHAK", base_family: "sarthak", family_algorithm: "base_ascii_v1" },
+      { name: "SarThak", base_family: "sarthak", family_algorithm: "base_ascii_v1" },
+    ]);
+
+    const exact = parseSelector("Sarthak");
+    if (!exact.ok) throw new Error("selector failed");
+    const exactResult = queryWritten(s.handle, s.corpus, exact.selector);
+    expect(exactResult.ok).toBe(true);
+    if (exactResult.ok) {
+      expect(exactResult.matches.flatMap((match) => match.occurrences.map((hit) => hit.name))).toEqual([
+        "Sarthak",
+      ]);
+    }
+    const family = queryFamily(s.handle, s.corpus, "sarthak");
+    expect(family.ok).toBe(true);
+    if (family.ok) {
+      expect(family.family.occurrences.map((hit) => hit.exactName)).toEqual([
+        "Sarthak",
+        "sarthak",
+        "SARTHAK",
+        "SarThak",
+      ]);
+      expect(family.family.occurrences.map((hit) => hit.exactLexeme)).toEqual([
+        "Sarthak",
+        "sarthak5",
+        "SARTHAK[0,1]",
+        "SarThak{2,1}",
+      ]);
+      expect(family.family.occurrences.map((hit) => hit.modifier?.kind ?? null)).toEqual([
+        null,
+        "scalar",
+        "interval",
+        "set",
+      ]);
+      expect(family.family.occurrences.map((hit) => hit.order)).toEqual([0, 1, 2, 3]);
+      expect(new Set(family.family.occurrences.map((hit) => hit.ragId)).size).toBe(4);
+      expect(family.family.occurrences.map((hit) => [hit.span.startLine, hit.span.endLine])).toEqual([
+        [3, 3],
+        [3, 3],
+        [3, 3],
+        [3, 3],
+      ]);
+      expect(
+        family.family.occurrences.every(
+          (hit) =>
+            hit.provenance.documentPath === "future.rn" &&
+            hit.span.path === "future.rn" &&
+            hit.targetKind === "sequence" &&
+            hit.familyAlgorithm === "base_ascii_v1" &&
+            hit.grammarVersion === "renown/1.1",
+        ),
+      ).toBe(true);
+    }
+    s.handle.close();
+  });
+
+  test("a family-algorithm mismatch rejects reindexing before any corpus row changes", () => {
+    const s = session();
+    writeBasicCorpus(s);
+    s.index();
+    const before = s.rows("SELECT rag_id, name, lexeme, exact_key, seq FROM occurrences ORDER BY rag_id");
+    s.handle.db.prepare("UPDATE corpora SET family_algorithm = ?").run("future_fold_v9");
+    let thrown: unknown;
+    try {
+      M.indexCorpus(s.handle, s.corpus, s.env);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({ code: "RX002" });
+    expect(s.rows("SELECT rag_id, name, lexeme, exact_key, seq FROM occurrences ORDER BY rag_id")).toEqual(before);
     s.handle.close();
   });
 });

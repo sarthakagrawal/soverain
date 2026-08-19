@@ -313,12 +313,19 @@ function parseLsTree(stdout: string): readonly DeskMember[] {
  * untracked file is simply not part of the desk until it is committed
  * (authority-model-1.0 §7).
  */
-export function snapshotDesk(library: Library, definition: DeskDefinition): SnapshotOutcome {
+function snapshotDeskFromTree(library: Library, definition: DeskDefinition, requestedTree: string | null): SnapshotOutcome {
   const { root, runner } = library;
 
-  const tree = invoke(runner, root, ["rev-parse", "--verify", "--quiet", "HEAD^{tree}"]);
+  const revision = requestedTree === null ? "HEAD^{tree}" : `${requestedTree}^{tree}`;
+  const tree = invoke(runner, root, ["rev-parse", "--verify", "--quiet", revision]);
   const born = tree.exitCode === 0 && tree.stdout.trim() !== "";
   if (!born) {
+    if (requestedTree !== null) {
+      return {
+        ok: false,
+        errors: [issue("WR002", ["treeish"], `git cannot resolve tree ${JSON.stringify(requestedTree)}: ${captured(tree)}`)],
+      };
+    }
     const inside = invoke(runner, root, ["rev-parse", "--is-inside-work-tree"]);
     if (inside.exitCode !== 0 || inside.stdout.trim() !== "true") {
       return {
@@ -363,4 +370,16 @@ export function snapshotDesk(library: Library, definition: DeskDefinition): Snap
       digest: sha256Hex(canonicalJson(governed)),
     }),
   };
+}
+
+export function snapshotDesk(library: Library, definition: DeskDefinition): SnapshotOutcome {
+  return snapshotDeskFromTree(library, definition, null);
+}
+
+/** Read the same deterministic desk projection at an explicit commit or tree. [ADR-0020] */
+export function snapshotDeskAt(library: Library, definition: DeskDefinition, treeish: string): SnapshotOutcome {
+  if (typeof treeish !== "string" || treeish.length === 0 || treeish.startsWith("-")) {
+    return { ok: false, errors: [issue("WR002", ["treeish"], "treeish must be a non-empty revision name")] };
+  }
+  return snapshotDeskFromTree(library, definition, treeish);
 }

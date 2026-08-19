@@ -35,13 +35,18 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, realpathSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 import {
+  BASE_FAMILY_ALGORITHM,
+  baseAsciiV1,
   canonicalizeModifier,
   exactKey,
+  inspectRenownGrammarVersion,
   occurrenceLexeme,
   parseDocument,
   profileForPath,
+  unsupportedRenownGrammarDiagnostic,
   validateGraph,
   type CanonicalDecimal,
+  type BaseFamilyKey,
   type DocumentId,
   type HostProfile,
   type Modifier,
@@ -49,12 +54,15 @@ import {
   type RagId,
   type RenownDiagnostic,
   type RenownGraph,
+  type RenownGrammarVersion,
   type SequenceId,
+  type StripOutcome,
 } from "@soverain/renown-core";
 import type { SqliteDatabase } from "@soverain/soverain-sqlite";
 
 import type { RxIssue } from "./errors.js";
 import type { IndexHandle } from "./schema.js";
+import { RenownIndexError } from "./errors.js";
 import { checkDeclarations, loadRegistryEnvironment, type RegistryEnvironment } from "./registry.js";
 
 // ─── §2.3 surface ────────────────────────────────────────────────────────────
@@ -90,6 +98,7 @@ export type IndexOutcome =
 export interface DocumentParser {
   readonly profileName: string;
   parse(source: string, documentId: DocumentId): ParseOutcome;
+  strip?(source: string, documentId: DocumentId): StripOutcome;
 }
 
 /**
@@ -104,7 +113,7 @@ export interface IndexCorpusOptions {
 }
 
 /** §2.6.4. Bumping this is a contract change; it also invalidates every row. */
-const PARSER_VERSION = "renown-index/m2";
+const PARSER_VERSION = "renown-index/m3-family-v1";
 
 // ─── §2.3.1 the walk ─────────────────────────────────────────────────────────
 
@@ -247,13 +256,18 @@ interface OccurrenceRow {
   readonly lexeme: string;
   readonly modifierKind: "scalar" | "interval" | "set" | null;
   readonly exactKey: string;
+  readonly baseFamily: BaseFamilyKey;
+  readonly familyAlgorithm: typeof BASE_FAMILY_ALGORITHM;
   readonly startByte: number;
   readonly endByte: number;
+  readonly startLine: number;
+  readonly endLine: number;
   readonly interval: IntervalRow | null;
   readonly setValues: readonly CanonicalDecimal[];
 }
 
 interface DocumentRows {
+  readonly grammarVersion: RenownGrammarVersion;
   readonly sequences: readonly SequenceRow[];
   readonly occurrences: readonly OccurrenceRow[];
 }
@@ -373,8 +387,12 @@ function projectGraph(graph: RenownGraph): DocumentRows {
       lexeme: record.sequence[1],
       modifierKind: canonical === null ? null : canonical.kind,
       exactKey: exactKey(name, modifier),
+      baseFamily: baseAsciiV1(name),
+      familyAlgorithm: BASE_FAMILY_ALGORITHM,
       startByte: span?.startByte ?? 0,
       endByte: span?.endByte ?? 0,
+      startLine: span?.startLine ?? 1,
+      endLine: span?.endLine ?? 1,
       interval: canonical === null ? null : intervalRowFor(canonical),
       setValues: canonical !== null && canonical.kind === "set" ? canonical.values : [],
     });
@@ -383,14 +401,22 @@ function projectGraph(graph: RenownGraph): DocumentRows {
   // `seq` is written order within the document (§2.1), assigned after the fact
   // because `graph.sequences` is keyed by identity, not by position.
   occurrences.sort((a, b) => a.startByte - b.startByte || a.endByte - b.endByte);
-  return { sequences, occurrences };
+  return {
+    grammarVersion: graph.grammarVersion ?? "renown/1.0",
+    sequences,
+    occurrences,
+  };
 }
 
 // ─── Parsing one document (§2.3.5) ───────────────────────────────────────────
 
 type DocumentOutcome =
-  | { readonly ok: true; readonly rows: DocumentRows }
-  | { readonly ok: false; readonly diagnostics: readonly RenownDiagnostic[] };
+  | { readonly ok: true; readonly grammarVersion: RenownGrammarVersion; readonly rows: DocumentRows }
+  | {
+      readonly ok: false;
+      readonly grammarVersion: RenownGrammarVersion;
+      readonly diagnostics: readonly RenownDiagnostic[];
+    };
 
 /**
  * §2.3.5 and renown-spec §9.8. The four ways a document loses its query
@@ -406,8 +432,9 @@ function parseOne(
   parseSource: (source: string, documentId: DocumentId) => ParseOutcome,
   environment: RegistryEnvironment,
 ): DocumentOutcome {
+  const grammarVersion = inspectRenownGrammarVersion(source).grammarVersion;
   const outcome = parseSource(source, documentId);
-  if (!outcome.ok) return { ok: false, diagnostics: outcome.diagnostics };
+  if (!outcome.ok) return { ok: false, grammarVersion, diagnostics: outcome.diagnostics };
 
   // m1 §1.3 pins that every `ok` parse validates to `[]`, so this branch is a
   // guard against renown-core regressing, not a path documents travel. RN102
@@ -418,6 +445,7 @@ function parseOne(
   if (violations.length > 0) {
     return {
       ok: false,
+      grammarVersion,
       diagnostics: violations.map((violation) => ({
         code: "RN102" as const,
         severity: "error" as const,
@@ -428,9 +456,12 @@ function parseOne(
   }
 
   const declarationViolations = checkDeclarations(outcome.graph, environment);
-  if (declarationViolations.length > 0) return { ok: false, diagnostics: declarationViolations };
+  if (declarationViolations.length > 0) {
+    return { ok: false, grammarVersion, diagnostics: declarationViolations };
+  }
 
-  return { ok: true, rows: projectGraph(outcome.graph) };
+  const rows = projectGraph(outcome.graph);
+  return { ok: true, grammarVersion: rows.grammarVersion, rows };
 }
 
 // ─── The database side ───────────────────────────────────────────────────────
@@ -459,13 +490,13 @@ function statements(db: SqliteDatabase) {
     deleteSequences: db.prepare("DELETE FROM sequences WHERE corpus_id = ? AND document_path = ?"),
     deleteDocument: db.prepare("DELETE FROM documents WHERE corpus_id = ? AND path = ?"),
     insertDocument: db.prepare(
-      "INSERT INTO documents (corpus_id, path, profile, content_sha256, byte_length, status, diagnostics) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO documents (corpus_id, path, profile, content_sha256, byte_length, status, diagnostics, grammar_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ),
     insertSequence: db.prepare(
       "INSERT INTO sequences (sequence_id, corpus_id, document_path, parent_id, top_id, virtual_kind, start_byte, end_byte, start_line, end_line, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ),
     insertOccurrence: db.prepare(
-      "INSERT INTO occurrences (rag_id, corpus_id, document_path, target_id, target_kind, level0_id, name, lexeme, modifier_kind, exact_key, start_byte, end_byte, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO occurrences (rag_id, corpus_id, document_path, target_id, target_kind, level0_id, name, lexeme, modifier_kind, exact_key, start_byte, end_byte, seq, base_family, family_algorithm, start_line, end_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ),
     insertInterval: db.prepare(
       "INSERT INTO modifier_intervals (corpus_id, rag_id, name, lo, hi, lo_closed, hi_closed, lo_f, hi_f) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -505,6 +536,7 @@ function writeDocument(
     byteLength,
     outcome.ok ? "ok" : "failed",
     outcome.ok ? null : JSON.stringify(outcome.diagnostics),
+    outcome.grammarVersion,
   );
   if (!outcome.ok) return;
 
@@ -540,6 +572,10 @@ function writeDocument(
       row.startByte,
       row.endByte,
       seq,
+      row.baseFamily,
+      row.familyAlgorithm,
+      row.startLine,
+      row.endLine,
     );
     seq += 1;
 
@@ -617,10 +653,18 @@ interface CorpusState {
 
 function ensureCorpus(db: SqliteDatabase, root: string, digest: string): CorpusState {
   const existing = db
-    .prepare("SELECT corpus_id, registry_digest, parser_version FROM corpora WHERE root = ?")
+    .prepare(
+      "SELECT corpus_id, registry_digest, parser_version, family_algorithm FROM corpora WHERE root = ?",
+    )
     .get(root);
 
   if (existing !== undefined) {
+    if (existing["family_algorithm"] !== BASE_FAMILY_ALGORITHM) {
+      throw new RenownIndexError(
+        "RX002",
+        `index family algorithm ${String(existing["family_algorithm"])} is unsupported (expected ${BASE_FAMILY_ALGORITHM})`,
+      );
+    }
     return {
       corpusId: Number(existing["corpus_id"]),
       stale:
@@ -630,9 +674,9 @@ function ensureCorpus(db: SqliteDatabase, root: string, digest: string): CorpusS
 
   const inserted = db
     .prepare(
-      "INSERT INTO corpora (root, registry_digest, parser_version, indexed_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO corpora (root, registry_digest, parser_version, indexed_at, family_algorithm) VALUES (?, ?, ?, ?, ?)",
     )
-    .run(root, digest, PARSER_VERSION, nowIso());
+    .run(root, digest, PARSER_VERSION, nowIso(), BASE_FAMILY_ALGORITHM);
   // A corpus that did not exist has no documents, so nothing is stale — every
   // document it holds is about to be parsed for the first time anyway.
   return { corpusId: Number(inserted.lastInsertRowid), stale: false };
@@ -677,6 +721,26 @@ export function indexCorpus(
     };
   }
 
+  const files = walk(root, options?.resolver);
+
+  // ADR-0021 bridge: reject the whole corpus before the first database write.
+  // A recognized 1.1 declaration must never leave a failed document row,
+  // registry row, receipt, or partially refreshed corpus behind.
+  const unsupported: RxIssue[] = [];
+  for (const file of files) {
+    let source: string;
+    try {
+      source = readFileSync(file.absolute, "utf8");
+    } catch {
+      continue;
+    }
+    const diagnostic = unsupportedRenownGrammarDiagnostic(source, file.documentId);
+    if (diagnostic !== null) {
+      unsupported.push({ code: "RN103", path: file.documentId, message: diagnostic.message });
+    }
+  }
+  if (unsupported.length > 0) return { ok: false, errors: unsupported };
+
   const environment = loadRegistryEnvironment(root, env);
   if (!environment.ok) return { ok: false, errors: environment.errors };
   const digest = environment.environment.digest;
@@ -696,7 +760,6 @@ export function indexCorpus(
     stored.set(String(row["path"]), String(row["content_sha256"]));
   }
 
-  const files = walk(root, options?.resolver);
   const seen = new Set<string>();
   let parsed = 0;
   let skipped = 0;

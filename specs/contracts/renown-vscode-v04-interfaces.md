@@ -1,6 +1,6 @@
 # Renown VS Code v0.4 interfaces
 
-> Status: **accepted** · ADR-0015 · 2026-08-18.
+> Status: **accepted** · ADR-0015, amended by ADR-0016/0017 · 2026-08-18.
 > This contract extends ADR-0013/0014 and does not amend Renown grammar.
 
 ## 1. Document and LSP protocol
@@ -58,6 +58,49 @@ Commit metadata names operation and subject, the registry digest, target hashes,
 and configured Renown judgment identity. Author is `Renown Bot
 <renown-bot@localhost>`; committer/co-author is repository human identity.
 
+### 3.1 Definition completeness amendment (v0.4.1)
+
+Every user-authored direct or meta-rag in an eligible `.rn` source or writable
+`.rnd/` projection owes exactly one canonical card. A `tags[name]` declaration
+only constrains modifiers/dimensions and does not satisfy this obligation;
+`entities[name]` or `propositions[name]` supplies the card path. Generated
+direct `def-vN` pins and registered card protocol documents are not
+obligations.
+
+Completed authoring repairs the entire parser-recognized rag tree. Existing
+documents use the viewer's single **Create missing definition files** action.
+Both paths call the same batch operation. It reuses a declared custom path or
+defaults to `entities/<handle>.rn`, preserves `tags`, places `prop_*` in
+`propositions`, and creates literal-`undefined` placeholders. The first
+authored meaning replaces `undefined` with `{<… ^def-v1(active)>}`.
+
+All cards, the registry, and `.renown/lock.json` are one preflighted Git
+transaction and one commit. A path conflict, dirty target, invalid registry or
+card, missing repository identity, or hook failure leaves the entire batch
+unchanged. Repeating a completed batch is a no-op.
+
+### 3.2 Definition sidecar focus and invalidation (v0.4.2)
+
+One URI-keyed `renown` webview in a native Secondary Side Bar container follows
+the active `.rn` source or writable `.rnd/` projection. Markdown, plain text,
+transient undefined/editor-webview focus, and opened canonical cards do not
+retarget it. VS Code preserves visibility and placement. Both viewer command
+IDs reveal it, and its title remains lowercase `renown`; the corpus-relative
+source path appears inside the view.
+
+Current rags occur once in first-occurrence order, with meta depth and repeat
+count. Each is a literal `^rag {<meaning ^def-vN(active)>}` composition.
+Unresolved and blocked rules, active/historical/frozen editability, keyed
+URI/handle drafts, Enter/Shift+Enter/Escape behavior, inline operation results,
+and a collapsed searchable corpus archive are part of the view contract. A rag
+action reveals the first tracked-source occurrence.
+
+An explicit meaning for a missing card creates the registry declaration,
+`def-v1(active)` card, and lock in one semantic transaction and commit. Existing
+meanings use the append-only revision flow. Automatic registration and batch
+repair retain literal-`undefined` placeholders. Every successful path uses the
+same corpus-change notification.
+
 ## 4. Save history protocol
 
 `renown-save/1` is canonical JSON after the `Renown-Meta:` label. Reserved keys:
@@ -91,6 +134,11 @@ Commands added in v0.4:
 `renown.showResolutionPanel` remains an alias. The Explorer view is
 `renown.reknownNotes` (`Reknown Notes`).
 
+Version 0.4.2 additionally contributes one `viewsContainers.secondarySidebar`
+container `{id:"renown",title:"renown"}` and one webview
+`{id:"renown.sidecar",name:"renown",type:"webview"}`. The engine and ambient
+API floors are `^1.106.0` and `~1.106.0`.
+
 Settings added in v0.4:
 
 - `renown.saveCommits.enabled: boolean = true`
@@ -101,6 +149,8 @@ Settings added in v0.4:
 ## 6. Conformance
 
 - `products/renown-vscode/test/authoring-v4.test.ts`
+- `products/renown-vscode/test/definition-repair.test.ts`
+- `products/renown-vscode/test/definition-viewer.test.ts`
 - `products/renown-vscode/test/semantic-write.test.ts`
 - `products/renown-vscode/test/rnd-package.test.ts`
 - `products/renown-vscode/test/save-commits.test.ts`

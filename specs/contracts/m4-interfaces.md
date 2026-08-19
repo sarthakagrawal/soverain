@@ -286,3 +286,10 @@ couple the contract to formatting churn without adding safety).
    later shell out to raw git where writ has the verb hit the standing smell list
    (dev_plan §2.3.5); keep writ’s verb surface honest instead.
 4. The demo two-repo script must work with stock system git ≥ 2.39 and no network.
+
+## 10. Accepted additive delta
+
+ADR-0020 accepts `specs/contracts/m4-read-history-delta.md`. The delta adds
+`snapshotDeskAt`, `readBlobText`, `stagedEntries`, `commitPaths`, and
+`deskHistory` plus their associated public types. All original M4 guarantees,
+including the `GitRunner` seam and "desks never grant", remain binding.

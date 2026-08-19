@@ -90,6 +90,8 @@ const infoMessages: string[] = [];
 const warningMessages: string[] = [];
 const errorMessages: string[] = [];
 const outputChannels: OutputChannel[] = [];
+const openedDocuments: string[] = [];
+const shownDocuments: { document: unknown; options: unknown }[] = [];
 const configValues = new Map<string, unknown>();
 let workspaceFolders: FolderLike[] | undefined;
 let activeEditor: EditorLike | undefined;
@@ -192,6 +194,8 @@ mock.module("vscode", () => ({
       panels.push(panel);
       return panel;
     },
+    registerWebviewViewProvider: () => ({ dispose: () => undefined }),
+    onDidChangeActiveTextEditor: () => ({ dispose: () => undefined }),
     createOutputChannel: (name: string) => {
       const channel: OutputChannel & {
         appendLine(value: string): void;
@@ -239,6 +243,10 @@ mock.module("vscode", () => ({
       errorMessages.push(message);
       return Promise.resolve(undefined);
     },
+    showTextDocument: (document: unknown, options: unknown) => {
+      shownDocuments.push({ document, options });
+      return Promise.resolve(undefined);
+    },
     get activeTextEditor() {
       return activeEditor;
     },
@@ -248,11 +256,18 @@ mock.module("vscode", () => ({
       registeredCommands.set(id, handler);
       return { dispose: () => undefined };
     },
+    executeCommand: () => Promise.resolve(undefined),
   },
   workspace: {
     get workspaceFolders() {
       return workspaceFolders;
     },
+    onDidChangeTextDocument: () => ({ dispose: () => undefined }),
+    openTextDocument: (uri: UriLike) => {
+      openedDocuments.push(uri.fsPath);
+      return Promise.resolve({ uri });
+    },
+    fs: { isWritableFileSystem: () => true },
     // Accepts every read style: getConfiguration("renown").get("corpusRoot"),
     // getConfiguration().get("renown.corpusRoot"), and the (key, default) form.
     getConfiguration: (section?: string) => {
@@ -288,6 +303,8 @@ function reset(): void {
   warningMessages.length = 0;
   errorMessages.length = 0;
   outputChannels.length = 0;
+  openedDocuments.length = 0;
+  shownDocuments.length = 0;
   configValues.clear();
   // The quiet default: a real corpus root that carries renown-registry.json,
   // so the D4 sentinel stays silent for every test that is not about it.
@@ -440,6 +457,36 @@ describe("the card preview (§2.2.2)", () => {
     expect(html).not.toContain("<b>Acme");
     expect(html).toContain("e_acme-corp");
     expect(html).toContain("def-v2");
+  });
+
+  test("a case-aware card opens the lowercase family while displaying the selected exact form", async () => {
+    const { client } = await activateFresh();
+    client.responder = async (method) =>
+      method === "renown/card"
+        ? {
+            handle: "Signal",
+            path: "lexemes/signal.rn",
+            activeVersion: null,
+            definitionText: null,
+            frozen: false,
+            driftKinds: [],
+            exactForm: "Signal",
+            baseFamily: "signal",
+            familyPath: "lexemes/signal.rn",
+          }
+        : null;
+    const showCard = registeredCommands.get("renown.showCard");
+    if (showCard === undefined) throw new Error("vacuity: renown.showCard is not registered");
+    await showCard();
+
+    expect(openedDocuments).toEqual([join(CORPUS_WITH_REGISTRY, "lexemes/signal.rn")]);
+    expect(shownDocuments.length).toBe(1);
+    expect(shownDocuments[0]!.options).toEqual({ preview: true, viewColumn: -2 });
+    expect(panels.length).toBe(1);
+    const html = panels[0]!.webview.html;
+    expect(html).toContain("Selected exact form: <strong>^Signal</strong>");
+    expect(html).toContain("Base family: <strong>signal</strong>");
+    expect(html).toContain("No resolved sense definition.");
   });
 
   test("a null card result informs instead of opening a panel, and no editor is loud too", async () => {
@@ -635,6 +682,7 @@ describe("document reach (ADR-0013 D1, ADR-0015)", () => {
       "onLanguage:plaintext",
       "onLanguage:renown",
       "onFileSystem:reknown-rnd",
+      "onCustomEditor:renown.rndDocument",
     ]);
   });
 });

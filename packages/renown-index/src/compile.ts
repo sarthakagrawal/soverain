@@ -28,6 +28,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import {
+  inspectRenownGrammarVersion,
   markdownProfile,
   parseDocument,
   profileForPath,
@@ -273,13 +274,30 @@ export function compileWithMap(source: string, path: string, parser: DocumentPar
     // Code-host stripping needs a `CodeProfile` (its `partition`), which the
     // §2.1.3 lazy CLI seam resolves but this pure function never sees; G12
     // still holds (no line is ever removed), so identity is the honest map.
-    return { ok: true, output: source, map: buildMap(path, identityPairs(source)) };
+    // Frozen Renown 1.0 code-host compilation returned the original source.
+    // Only a declared 1.1 document activates the newly available host-aware
+    // stripper; this keeps the entire headerless lowercase corpus byte-stable.
+    const declared11 = inspectRenownGrammarVersion(source).grammarVersion === "renown/1.1";
+    const stripped = declared11 ? parser.strip?.(source, documentId) : undefined;
+    if (stripped !== undefined && !stripped.ok) {
+      return { ok: false, diagnostics: stripped.diagnostics };
+    }
+    const output = stripped?.output ?? source;
+    return {
+      ok: true,
+      output,
+      map: buildMap(path, identityPairs(output)),
+    };
   }
 
   const stripped = stripDocument(source, { documentId, profile });
   if (!stripped.ok) return { ok: false, diagnostics: stripped.diagnostics };
 
-  const pairs = profile.name === "markdown" ? markdownPairs(source, parsed.graph) : identityPairs(stripped.output);
+  const pairs = stripped.output.length === 0
+    ? []
+    : profile.name === "markdown"
+      ? markdownPairs(source, parsed.graph)
+      : identityPairs(stripped.output);
   return { ok: true, output: stripped.output, map: buildMap(path, pairs) };
 }
 
@@ -334,10 +352,16 @@ async function attemptProfilesCodeExplicit(name: "ts-js" | "python"): Promise<Do
     documentId: DocumentId,
     profile: unknown,
   ) => ParseOutcome;
+  const stripHostDocument = mod["stripHostDocument"] as (
+    source: string,
+    documentId: DocumentId,
+    profile: unknown,
+  ) => import("@soverain/renown-core").StripOutcome;
   const codeProfile = codeProfileByName(name);
   return {
     profileName: name,
     parse: (source, documentId) => parseHostDocument(source, documentId, codeProfile),
+    strip: (source, documentId) => stripHostDocument(source, documentId, codeProfile),
   };
 }
 

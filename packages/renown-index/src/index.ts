@@ -76,9 +76,13 @@ export type {
   RagTreeOut,
   QueryOptions,
   QueryOutcome,
+  FamilyOccurrenceHit,
+  FamilyQueryEnvelope,
+  FamilyQueryOutcome,
 } from "./query.js";
 export {
   parseSelector,
+  queryFamily,
   queryWritten,
   queryScope,
   inspectOccurrence,

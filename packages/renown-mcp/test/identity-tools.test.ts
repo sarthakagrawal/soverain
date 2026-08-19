@@ -32,7 +32,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ragNamePattern } from "@soverain/renown-core";
+import { isRagNameForVersion } from "@soverain/renown-core";
 
 const SERVER = fileURLToPath(new URL("../src/server.ts", import.meta.url));
 const INDEX = fileURLToPath(new URL("../src/index.ts", import.meta.url));
@@ -159,13 +159,13 @@ async function session(env: Record<string, string | undefined>): Promise<McpSess
 
 const DRAFT = "{<Recall memo draft. ^e_acme-corp>}\n";
 
-describe("the seven-tool surface (§3.1.5, §3.3)", () => {
-  test("the spawned server lists seven sorted tools with pinned schemas", async () => {
+describe("the additive eight-tool surface (§3.1.5, §3.3)", () => {
+  test("the spawned server lists eight sorted tools with pinned schemas", async () => {
     const { env } = corpusCopy();
     const s = await session(env);
     const reply = await s.request("tools/list");
     const tools = (reply.result as { tools: { name: string; inputSchema: { required: string[]; additionalProperties: boolean } }[] }).tools;
-    expect(tools.map((t) => t.name)).toEqual(["ast", "check", "compile", "definition", "entities", "judge", "query"]);
+    expect(tools.map((t) => t.name)).toEqual(["ast", "capabilities", "check", "compile", "definition", "entities", "judge", "query"]);
     expect(tools.find((t) => t.name === "definition")?.inputSchema.required).toEqual(["root", "handle"]);
     expect(tools.find((t) => t.name === "entities")?.inputSchema.required).toEqual(["root", "action"]);
     expect(tools.find((t) => t.name === "judge")?.inputSchema.required).toEqual(["root", "handle", "kind"]);
@@ -207,9 +207,39 @@ describe("serve-before-accept (§3.3.2–.4)", () => {
     expect(receipt["contextSha256"]).toBe(sha256(ACME_V2));
     expect(receipt["document"]).toBe("docs/agent-draft.md");
     expect(receipt["span"]).toEqual({ startByte: DRAFT.indexOf("e_acme-corp"), endByte: DRAFT.indexOf("e_acme-corp") + "e_acme-corp".length });
-    expect(ragNamePattern.test(receipt["handle"] as string)).toBe(true);
+    expect(isRagNameForVersion(receipt["handle"] as string, "renown/1.1")).toBe(true);
     expect(receipt["servedAt"]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/);
     expect(receipt["contextSha256"]).toMatch(/^[0-9a-f]{64}$/);
+    await s.end();
+  }, 30_000);
+
+  test("a declared 1.1 uppercase handle is served and recorded without lowercase substitution", async () => {
+    const { root, env } = corpusCopy();
+    const registryPath = join(root, "renown-registry.json");
+    const registry = JSON.parse(readFileSync(registryPath, "utf8")) as {
+      entities: Record<string, { card: string; kind?: string }>;
+    };
+    registry.entities["Sarthak"] = { card: "entities/Sarthak.rn", kind: "person" };
+    writeFileSync(registryPath, `${JSON.stringify(registry, null, 2)}\n`);
+    writeFileSync(
+      join(root, "entities", "Sarthak.rn"),
+      "#!renown/1.1\n# Sarthak\n\nCurrent definition:\n\n{<Sarthak, the exact-form fixture person. ^def-v1(active)>}\n",
+    );
+    const text = "#!renown/1.1\n{<An exact identity. ^Sarthak>}\n";
+    const s = await session(env);
+    const out = await s.call("check", { root, path: "docs/person.rn", text });
+    expect(out.isError).toBe(true);
+    const served = out.envelope["served"] as { handle: string; card: string }[];
+    expect(served).toEqual([
+      expect.objectContaining({ handle: "Sarthak", card: "entities/Sarthak.rn" }),
+    ]);
+    const receipts = receiptsAt(root);
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]!["handle"]).toBe("Sarthak");
+    expect(receipts[0]!["span"]).toEqual({
+      startByte: Buffer.byteLength(text.slice(0, text.indexOf("Sarthak")), "utf8"),
+      endByte: Buffer.byteLength(text.slice(0, text.indexOf("Sarthak") + "Sarthak".length), "utf8"),
+    });
     await s.end();
   }, 30_000);
 

@@ -6,7 +6,7 @@ import type * as vscode from "vscode";
 
 import { markdownProfile, metaTree, occurrenceLexeme, parseDocument, stripDocument, type RagId } from "../../../packages/renown-core/src/index.ts";
 import { checkDeclarations, loadRegistryEnvironment } from "../../../packages/renown-index/src/registry.ts";
-import { parseReknownGenerationManifest, parseReknownPackageManifest, type ReknownSaveResult } from "./rnd-package.js";
+import { RND_SEQUENCE_INDEX_FILE, parseRndManifest, parseSequenceIndex, recordLooseHead, type ReknownSaveResult } from "./rnd-package.js";
 
 export const SAVE_META_SCHEMA = "renown-save/1";
 export const SAVE_SUMMARY_VERSION = "renown-structural-summary/1";
@@ -239,21 +239,19 @@ function validateSnapshot(item: SaveQueueItem): { readonly ok: true; readonly va
   const snapshot = Buffer.from(item.snapshotBase64, "base64").toString("utf8");
   const results: string[] = [];
   if (item.saveReason === "rnd-activation") {
-    const packageManifest = parseReknownPackageManifest(snapshot);
+    const packageManifest = parseRndManifest(snapshot);
     if (!packageManifest.ok) return { ok: false, message: packageManifest.message };
-    const generationAttachment = item.attachments?.find((attachment) => attachment.path.endsWith("/generation.json"));
-    if (generationAttachment === undefined) return { ok: false, message: "package activation is missing its generation manifest snapshot" };
-    const generation = parseReknownGenerationManifest(Buffer.from(generationAttachment.snapshotBase64, "base64").toString("utf8"));
-    if (!generation.ok) return { ok: false, message: generation.message };
-    if (generation.value.generationId !== packageManifest.value.currentGeneration) return { ok: false, message: "generation id does not match package pointer" };
-    const generationRoot = dirname(generationAttachment.path);
-    for (const member of generation.value.members) {
-      const memberPath = `${generationRoot}/${member.path}`;
-      const attached = item.attachments?.find((attachment) => attachment.path === memberPath);
-      const bytes = attached === undefined ? headBytes(item.repositoryRoot, memberPath) : Buffer.from(attached.snapshotBase64, "base64");
-      if (hash(bytes) !== member.sha256) return { ok: false, message: `package generation member digest is unavailable or mismatched: ${memberPath}` };
+    const indexAttachment = item.attachments?.find((attachment) => attachment.path.endsWith("/.renown/sequences.json") || attachment.path === ".renown/sequences.json");
+    if (indexAttachment === undefined) return { ok: false, message: "document publication is missing its sequence-index snapshot" };
+    const index = parseSequenceIndex(Buffer.from(indexAttachment.snapshotBase64, "base64").toString("utf8"));
+    if (!index.ok) return { ok: false, message: index.message };
+    if (index.value.corpusId !== packageManifest.value.corpusId) return { ok: false, message: "document manifest and sequence index belong to different corpora" };
+    for (const member of packageManifest.value.members) {
+      if (index.value.sequences[member.sequenceId] === undefined) return { ok: false, message: `sequence ${member.sequenceId} is absent from the publication index` };
+      const object = git(item.repositoryRoot, ["cat-file", "-e", `${member.pinnedBlob}^{blob}`]);
+      if (object.status !== 0) return { ok: false, message: `pinned Git blob is unavailable: ${member.pinnedBlob}` };
     }
-    results.push("reknown-package:ok", "reknown-generation:ok", `reknown-members:${String(generation.value.members.length)}:ok`);
+    results.push("reknown-document-v2:ok", "reknown-sequence-index:ok", `reknown-pins:${String(packageManifest.value.members.length)}:ok`);
   } else {
     const parsed = parseDocument(snapshot, { documentId: item.path as never, profile: markdownProfile });
     if (!parsed.ok) return { ok: false, message: `Renown parse failed: ${parsed.diagnostics.map((diagnostic) => diagnostic.code).join(", ")}` };
@@ -335,7 +333,7 @@ export function commitSaveQueueItem(item: SaveQueueItem): SaveCommitResult {
     const bullets = summary.map((line) => `- ${line}`).join("\n");
     const meta = {
       schema: SAVE_META_SCHEMA,
-      generator: "renown-vscode/0.4.0",
+      generator: "renown-vscode/0.5.0",
       batchId: item.batchId,
       batchIndex: item.batchIndex,
       batchSize: item.batchSize,
@@ -408,7 +406,11 @@ export class SaveCommitManager implements vscode.Disposable {
   #timer: ReturnType<typeof setTimeout> | null = null;
   readonly #disposables: vscode.Disposable[] = [];
 
-  constructor(private readonly settings: SaveCommitSettings, private readonly corpusFor: (document: vscode.TextDocument) => string | null) {}
+  constructor(
+    private readonly settings: SaveCommitSettings,
+    private readonly corpusFor: (document: vscode.TextDocument) => string | null,
+    private readonly repositoryChanged: (repositoryRoot: string) => void = () => undefined,
+  ) {}
 
   /** Observable queue depth for status UI and hermetic batching tests. */
   get pendingCount(): number { return this.#pending.size; }
@@ -437,7 +439,14 @@ export class SaveCommitManager implements vscode.Disposable {
     const corpusRoot = this.corpusFor(document);
     if (corpusRoot === null) return;
     if (isDefinitionCard(corpusRoot, document.uri.fsPath)) return;
-    const pending = pendingFromPath(corpusRoot, document.uri.fsPath, Buffer.from(document.getText(), "utf8"), manual ? "manual" : "auto");
+    const recorded = recordLooseHead(document.uri.fsPath);
+    if (!recorded.ok) { void vscodeApi().window.showErrorMessage(recorded.message); return; }
+    if (recorded.value.changed) {
+      const repositoryRoot = repoRoot(corpusRoot);
+      if (repositoryRoot !== null) this.repositoryChanged(repositoryRoot);
+    }
+    const attachments = recorded.value.changed ? [join(corpusRoot, RND_SEQUENCE_INDEX_FILE)] : [];
+    const pending = pendingFromPath(corpusRoot, document.uri.fsPath, Buffer.from(document.getText(), "utf8"), manual ? "manual" : "auto", attachments);
     if (pending !== null) this.enqueue(pending);
   }
 
@@ -448,15 +457,15 @@ export class SaveCommitManager implements vscode.Disposable {
     if (!this.settings.enabled || (!manual && !this.settings.includeAutoSaves)) return;
     const corpusRoot = nearestCorpusForPath(root);
     if (corpusRoot === null) return;
-    for (const member of result.changedMembers) {
-      const pending = pendingFromPath(corpusRoot, member.absolutePath, Buffer.from(member.source, "utf8"), "rnd-member");
-      if (pending !== null) this.enqueue(pending);
-    }
-    const changedPaths = new Set(result.changedMembers.map((member) => member.absolutePath));
-    const activationAttachments = [
-      result.generationManifestPath,
-      ...result.generationMembers.filter((member) => !changedPaths.has(member.absolutePath)).map((member) => member.absolutePath),
-    ];
+    // A v2 publication is one save-history commit: manifest, index, changed
+    // visible heads, and optional lineage are staged together. The separate
+    // Renown revision ref already keeps every pinned blob reachable.
+    const activationAttachments = [...new Set([
+      result.indexPath,
+      ...result.changedMembers.flatMap((member) => member.absolutePath === null ? [] : [member.absolutePath]),
+      ...(result.lineagePath === null ? [] : [result.lineagePath]),
+      ...result.supplementalPaths,
+    ])];
     const manifest = pendingFromPath(corpusRoot, result.manifestPath, readFileSync(result.manifestPath), "rnd-activation", activationAttachments);
     if (manifest !== null) this.enqueue(manifest);
   }
@@ -511,6 +520,7 @@ export class SaveCommitManager implements vscode.Disposable {
       }
       const result = commitSaveQueueItem(item);
       results.push(result);
+      if (result.ok) this.repositoryChanged(item.repositoryRoot);
       if (!result.ok) void vscodeApi().window.showWarningMessage(`Renown save commit queued for ${item.path}: ${result.message}`);
     }
     return results;
@@ -526,7 +536,9 @@ export class SaveCommitManager implements vscode.Disposable {
         const batchRoot = join(privateRoot, batch);
         for (const file of readdirSync(batchRoot).filter((name) => name.endsWith(".json")).sort()) {
           const item = JSON.parse(readFileSync(join(batchRoot, file), "utf8")) as SaveQueueItem;
-          results.push(commitSaveQueueItem(item));
+          const result = commitSaveQueueItem(item);
+          results.push(result);
+          if (result.ok) this.repositoryChanged(item.repositoryRoot);
         }
       }
     }
@@ -553,9 +565,10 @@ export function installSaveCommits(
   context: vscode.ExtensionContext,
   settings: SaveCommitSettings,
   corpusFor: (document: vscode.TextDocument) => string | null,
+  repositoryChanged: (repositoryRoot: string) => void = () => undefined,
 ): SaveCommitManager {
   const api = vscodeApi();
-  const manager = new SaveCommitManager(settings, corpusFor);
+  const manager = new SaveCommitManager(settings, corpusFor, repositoryChanged);
   manager.install(context);
   context.subscriptions.push(api.commands.registerCommand("renown.retrySaveCommits", () => {
     const results = manager.retry();

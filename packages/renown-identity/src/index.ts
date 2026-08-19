@@ -43,6 +43,36 @@ export { canonicalRequestKey, claudeCliProvider, recordedFixtureProvider, valida
 
 export { runCli } from "./cli.js";
 
+export type {
+  BindingRevision,
+  DefinitionRevision as FamilyDefinitionRevision,
+  FamilyBindingId,
+  FamilyForm,
+  FamilyFormId,
+  FamilyMaterializationOptions,
+  FamilyMaterializationOutcome,
+  IndexedFamilyMaterializationReport,
+  FamilySense,
+  FamilySenseId,
+  FamilySenseResolver,
+  LexemeFamilyCard,
+  ResolveFamilyOptions,
+  SenseBinding,
+  SenseCandidate,
+} from "./family.js";
+export {
+  appendFamilySense,
+  appendSenseDefinition,
+  encodeFamilyCard,
+  familyNeedsMaterialization,
+  materializeFamilyCard,
+  materializeIndexedFamilies,
+  parseFamilyCard,
+  recordResolvedBinding,
+  resolveFamilySenses,
+  virtualFamily,
+} from "./family.js";
+
 // ─── §2.8 the drift vocabulary, mirrored byte-for-byte from the frozen
 // fixture `conformance/fixtures/renown-identity/drift-vocabulary.json` ───────
 

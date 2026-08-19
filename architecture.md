@@ -417,7 +417,7 @@ task is **serialized after receipts** (#4 ← #3), not parallel as drawn: the vs
 bundles the finished server (self-contained artifact, r3 §2.4–2.5). (3) Dependency
 pins are **^10.1.0** for vscode-languageserver/-client (registry-verified current
 stable major, ESM builds; the advisory's ^9 is CJS-only and superseded), floors
-`engines.vscode`/`@types/vscode` at `^1.91.0`/`~1.91.0`; `@vscode/vsce` `^3.9.0`
+`engines.vscode`/`@types/vscode` at `^1.106.0`/`~1.106.0`; `@vscode/vsce` `^3.9.0`
 joins as an adjudicated fifth dep (devDep — r3 §2.5). (4) `entities audit`/`judge`
 data rides the **router subprocess seam** (r3 §0.6): renown-identity exports `runCli`
 only, and stdio servers cannot share their stdout with a CLI — the R2

@@ -20,10 +20,10 @@ Renown shows a warning and stops if `renown-registry.json` is missing.
 | Where | What Renown shows |
 | --- | --- |
 | The completion list | The approved tags, as you type |
-| The hover box | What a tag means, its version, and any warning |
+| The hover box | A rag's meaning and version, its declared tag constraints, or that it still needs a definition |
 | Inside the line | A mark on a tag that is not on the list |
 | Beside the line | Short labels that Renown adds to a tag |
-| The definition viewer | Pending, defined, frozen, backlog, and searchable rag definitions |
+| The `renown` sidecar | Document status and ordered sequence revisions, current rag meanings, and a searchable corpus archive |
 | The bottom bar | The audit status item |
 
 ## Commands
@@ -36,12 +36,15 @@ Open the Command Palette and type the name.
 | `Renown: Show Audit Report` | Writes the audit numbers to the Renown output panel |
 | `Renown: Refresh Audit Status` | Counts again and updates the bottom bar |
 | `Renown: Restart Language Server` | Restarts the background helper |
-| `Renown: Show Definition Viewer` | Opens the live definition viewer beside the editor |
+| `Renown: Show Definition Viewer` | Reveals the permanent `renown` view in the Secondary Side Bar and follows the active `.rn`/editable `.rnd` source |
 | `Renown: Select Definition Lens` | Chooses As Composed, Latest, or per-rag Custom definitions |
 | `Renown: Migrate Legacy Definition Pins` | Previews and commits resolvable legacy source pins |
 | `Renown: Retry Save Commits` | Retries parser/validator/Git-blocked save-history items |
 | `Renown: Split Definition` / `Merge Definition` | Freezes and records an identity transition |
-| `Renown: Create/Open/Adopt/Preview Reknown Note` | Works with immutable-generation `.rnd/` directory packages |
+| `Renown: Create/Open/Adopt/Preview Reknown Note` | Works with regular Git-pinned `.rnd` manifests and visible `.rn` heads |
+| `Renown: Record/Compare/Apply Sequence Revision` | Records a loose `.rn` head or reviews/applies it to one pinned document |
+| `Renown: Convert .rn to .rnd` | Previews composition, creates a manifest/visible heads, and leaves the source unchanged |
+| `Renown: Migrate Legacy Document` | Imports a read-only `.rnd/` package and retains its recovery copy |
 
 ## Settings
 
@@ -57,6 +60,19 @@ Open the Command Palette and type the name.
 | `renown.saveCommits.validators` | Runs trusted validators as argv arrays without a shell |
 
 Each setting explains itself in the Settings editor. Search for `renown` there.
+
+## Reknown documents and trust
+
+A current `.rnd` is a regular JSON manifest. It pins stable sequence UUIDs to
+Git blobs while the editable heads remain visible under `<name>.rnd.parts/`.
+Saving a loose head records an available revision; each document stays pinned
+until Compare/Apply or a projection edit advances it. Legacy `.rnd/`
+directories are read-only until explicit migration.
+
+Trust the workspace before recording, publishing, applying, converting, or
+migrating revisions. Untrusted workspaces retain read-only projection, hover,
+diagnostics, and navigation. This transparent storage is not encrypted and is
+not a permission boundary.
 
 ## The audit status item
 
@@ -99,8 +115,9 @@ lives in the server; this extension contributes:
   claim measurable (`renown-implementation-plan.md` §1.2.2). Accepted completions are
   recorded to `.renown/receipts/lsp.jsonl` and feed `renown entities audit`.
 - **`Renown: Show Entity Card`** — a card preview panel for the handle at the cursor.
-- **Definition authoring and navigation** — explicit source pins, exact-version hover/F12 navigation, append-only revisions, and the live viewer.
-- **Reknown Notes** — writable virtual documents backed by immutable `.rnd/` generations of stable `.rn` members.
+- **Definition authoring and navigation** — explicit source pins, exact-version hover/F12 navigation, append-only revisions, and a persistent Secondary Side Bar sidecar with local inline editing.
+- **Complete definition identity** — every used direct or meta-rag owns a canonical card; `tags` declarations constrain syntax but do not define meaning.
+- **Reknown Notes** — writable native projections backed by regular `reknown/document@2` manifests, visible `.rn` heads, and immutable Git blobs.
 - **Deterministic save history** — asynchronous file-grain commits that preserve unrelated worktree and index state.
 - **Audit status bar** — the corpus informed-use rate (`Renown: N% informed`), with
   honest degraded states (`no receipts`, `audit unavailable`).

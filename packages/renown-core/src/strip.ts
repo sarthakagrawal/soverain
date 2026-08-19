@@ -28,6 +28,8 @@
  */
 import { parseDocument, type ParseOptions } from "./parse.js";
 import type { RenownDiagnostic } from "./types.js";
+import { isRagNameLetterCode, scanRagName } from "./name.js";
+import { eraseRenownGrammarDirective, inspectRenownGrammarVersion } from "./version.js";
 
 // ─── Public surface (m1-interfaces §1.6) ─────────────────────────────────────
 
@@ -51,7 +53,6 @@ const CH_HYPHEN = 0x2d;
 const CH_LT = 0x3c;
 const CH_GT = 0x3e;
 const CH_CARET = 0x5e;
-const CH_UNDERSCORE = 0x5f;
 const CH_BACKSLASH = 0x5c;
 const CH_LBRACKET = 0x5b;
 const CH_RBRACKET = 0x5d;
@@ -61,10 +62,6 @@ const CH_LBRACE = 0x7b;
 const CH_RBRACE = 0x7d;
 
 const NONE = -1;
-
-function isLower(code: number): boolean {
-  return code >= 0x61 && code <= 0x7a;
-}
 
 function isDigit(code: number): boolean {
   return code >= 0x30 && code <= 0x39;
@@ -141,6 +138,7 @@ export function stripDocument(source: string, options: ParseOptions): StripOutco
   if (!parsed.ok) return { ok: false, diagnostics: parsed.diagnostics };
 
   const { documentId, profile } = options;
+  const grammarVersion = options.grammarVersion ?? inspectRenownGrammarVersion(source).grammarVersion;
   const partition = profile.partition(source, documentId);
   if (!partition.ok) return { ok: false, diagnostics: partition.diagnostics };
 
@@ -170,24 +168,8 @@ export function stripDocument(source: string, options: ParseOptions): StripOutco
   // the parser would have rejected and therefore cannot reach us.
 
   const scanName = (start: number): number | null => {
-    if (!isLower(at(start))) return null;
-    let i = start;
-    while (isLower(at(i))) i++;
-    for (;;) {
-      const separator = at(i);
-      if (separator !== CH_HYPHEN && separator !== CH_UNDERSCORE) break;
-      const next = at(i + 1);
-      if (isLower(next)) {
-        i += 2;
-        while (isLower(at(i))) i++;
-      } else if (isDigit(next)) {
-        i += 2;
-        while (isDigit(at(i))) i++;
-      } else {
-        return null;
-      }
-    }
-    return i;
+    const scanned = scanRagName(at, start, grammarVersion);
+    return scanned.ok ? scanned.end : null;
   };
 
   /** Scans to a modifier's closing delimiter, staying inside the token. */
@@ -240,7 +222,7 @@ export function stripDocument(source: string, options: ParseOptions): StripOutco
       i = node;
       // At tree level a comma continues only when a valid name start follows
       // (§3.3 rules 4–5); otherwise it is prose the token stops before.
-      if (at(i) === CH_COMMA && isLower(at(i + 1))) {
+      if (at(i) === CH_COMMA && isRagNameLetterCode(at(i + 1), grammarVersion)) {
         i += 1;
         continue;
       }
@@ -257,7 +239,7 @@ export function stripDocument(source: string, options: ParseOptions): StripOutco
 
     let i = lexemeEnd;
     if (at(i) === CH_LPAREN) {
-      if (!isLower(at(i + 1))) return null;
+      if (!isRagNameLetterCode(at(i + 1), grammarVersion)) return null;
       const inner = scanTagList(i + 1);
       if (inner === null || at(inner) !== CH_RPAREN) return null;
       i = inner + 1;
@@ -424,5 +406,5 @@ export function stripDocument(source: string, options: ParseOptions): StripOutco
     if (kept.length !== lines.length) out = kept.join("\n");
   }
 
-  return { ok: true, output: out, lints: parsed.lints };
+  return { ok: true, output: eraseRenownGrammarDirective(out), lints: parsed.lints };
 }

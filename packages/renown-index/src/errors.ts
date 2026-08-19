@@ -25,7 +25,9 @@ export type RxCode =
   | "RX007"
   | "RX008"
   | "RX009"
-  | "RX010";
+  | "RX010"
+  /** Cross-package bridge diagnostic: recognized document grammar is unsupported. */
+  | "RN103";
 
 /**
  * §4.2. A recorded (not thrown) problem: `path` locates it — a file path, a

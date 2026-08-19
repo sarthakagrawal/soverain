@@ -416,6 +416,7 @@ const CONTRACT_EXPORTS: readonly string[] = Object.freeze([
   "desk",
   "deskDefinitionDigest",
   "snapshotDesk",
+  "snapshotDeskAt",
   "fileAtom",
   // §4 codegen.ts
   "DESK_STORE_PATH",
@@ -427,6 +428,11 @@ const CONTRACT_EXPORTS: readonly string[] = Object.freeze([
   // §5 cross-repo.ts
   "planDeskCommit",
   "applyDeskCommit",
+  // ADR-0020 additive read/history delta
+  "readBlobText",
+  "stagedEntries",
+  "commitPaths",
+  "deskHistory",
 ]);
 
 /**

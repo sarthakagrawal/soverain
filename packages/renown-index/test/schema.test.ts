@@ -35,20 +35,21 @@ const TABLES = [
 ] as const;
 
 describe("schema constants (§2.1)", () => {
-  test("INDEX_SCHEMA_VERSION is 1 and INDEX_MIGRATIONS is exactly one migration at version 1", () => {
-    expect(M.INDEX_SCHEMA_VERSION).toBe(1);
-    expect(M.INDEX_MIGRATIONS.length).toBe(1);
+  test("INDEX_SCHEMA_VERSION is 2 with append-only migrations 1 and 2", () => {
+    expect(M.INDEX_SCHEMA_VERSION).toBe(2);
+    expect(M.INDEX_MIGRATIONS.length).toBe(2);
     expect(M.INDEX_MIGRATIONS[0]!.version).toBe(1);
+    expect(M.INDEX_MIGRATIONS[1]!.version).toBe(2);
     expect(M.INDEX_MIGRATIONS[0]!.statements.length).toBeGreaterThan(0);
   });
 });
 
 describe("openIndex (§2.1)", () => {
-  test("resolves component 'renown', file 'index.db' under SOVERAIN_HOME and migrates to version 1", () => {
+  test("resolves component 'renown', file 'index.db' under SOVERAIN_HOME and migrates to version 2", () => {
     const { h, handle } = openTemp();
     expect(handle.db.path).toBe(join(h, "renown", "index.db"));
     expect(existsSync(join(h, "renown", "index.db"))).toBe(true);
-    expect(handle.db.userVersion()).toBe(1);
+    expect(handle.db.userVersion()).toBe(2);
     handle.close();
   });
 
@@ -61,12 +62,12 @@ describe("openIndex (§2.1)", () => {
     handle.close();
   });
 
-  test("re-opening an initialized index is a no-op at version 1", () => {
+  test("re-opening an initialized index is a no-op at version 2", () => {
     const h = home();
     const first = M.openIndex({ env: { SOVERAIN_HOME: h } });
     first.close();
     const second = M.openIndex({ env: { SOVERAIN_HOME: h } });
-    expect(second.db.userVersion()).toBe(1);
+    expect(second.db.userVersion()).toBe(2);
     second.close();
   });
 
@@ -97,7 +98,7 @@ describe("migration 1 DDL (§2.1 — names are contract)", () => {
     handle.close();
   });
 
-  test("creates the three named indexes (posting list + interval + set)", () => {
+  test("creates the three exact/modifier indexes and dedicated family posting index", () => {
     const { handle } = openTemp();
     const names = handle.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'index'")
@@ -106,7 +107,43 @@ describe("migration 1 DDL (§2.1 — names are contract)", () => {
     expect(names).toContain("idx_occ_written");
     expect(names).toContain("idx_ivl");
     expect(names).toContain("idx_setv");
+    expect(names).toContain("idx_occ_family");
     handle.close();
+  });
+
+  test("migration 2 preserves schema-1 exact rows while deriving lowercase family metadata", () => {
+    const h = home();
+    const path = join(h, "legacy.db");
+    const raw = openDatabase(path);
+    for (const statement of M.INDEX_MIGRATIONS[0]!.statements) raw.exec(statement);
+    raw.prepare(
+      "INSERT INTO corpora (corpus_id, root, registry_digest, parser_version, indexed_at) VALUES (?, ?, ?, ?, ?)",
+    ).run(1, "/tmp/legacy", "d", "renown-index/m2", "2026-07-27T00:00:00Z");
+    raw.prepare(
+      "INSERT INTO documents (corpus_id, path, profile, content_sha256, byte_length, status) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(1, "a.rn", "markdown", "0".repeat(64), 10, "ok");
+    raw.prepare(
+      "INSERT INTO occurrences (rag_id, corpus_id, document_path, target_id, target_kind, level0_id, name, lexeme, modifier_kind, exact_key, start_byte, end_byte, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("a.rn#b3-7", 1, "a.rn", "a.rn#b0-10", "sequence", "a.rn#b3-7", "lower", "lower", null, "lower|bare", 3, 8, 0);
+    raw.exec("PRAGMA user_version = 1");
+    raw.close();
+
+    const migrated = M.openIndex({ db: path, env: {} });
+    const row = migrated.db.prepare(
+      "SELECT name, lexeme, exact_key, seq, base_family, family_algorithm, start_line, end_line FROM occurrences",
+    ).get()!;
+    expect(row).toEqual({
+      name: "lower",
+      lexeme: "lower",
+      exact_key: "lower|bare",
+      seq: 0,
+      base_family: "lower",
+      family_algorithm: "base_ascii_v1",
+      start_line: null,
+      end_line: null,
+    });
+    expect(migrated.db.prepare("SELECT grammar_version FROM documents").get()!.grammar_version).toBe("renown/1.0");
+    migrated.close();
   });
 
   test("documents.status is CHECK-constrained to ok|failed", () => {

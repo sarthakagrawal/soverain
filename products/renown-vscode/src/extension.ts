@@ -10,10 +10,11 @@ import { isAbsolute, join } from "node:path";
 
 import { installSugar } from "./sugar.js";
 import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
-import { CorpusContextResolver } from "./corpus-context.js";
-import { installAuthoring } from "./authoring.js";
+import { CorpusContextResolver, corpusRelativePath } from "./corpus-context.js";
+import { analyzeAuthoringDocument, installAuthoring } from "./authoring.js";
+import { prepareCanonicalDefinitionCards } from "./definition-repair.js";
 import { DefinitionViewerController } from "./definition-viewer.js";
-import { installReknownPackages } from "./rnd-provider.js";
+import { installReknownPackages, type ReknownRndFileSystemProvider } from "./rnd-provider.js";
 import { installSaveCommits } from "./save-commits.js";
 import { installDefinitionCardSaves } from "./definition-card-save.js";
 import { installDefinitionOperations } from "./definition-operations.js";
@@ -27,10 +28,13 @@ interface Position {
 interface CardResult {
   handle: string;
   path: string;
-  activeVersion: string;
-  definitionText: string;
+  activeVersion: string | null;
+  definitionText: string | null;
   frozen: boolean;
   driftKinds: string[];
+  exactForm?: string;
+  baseFamily?: string;
+  familyPath?: string | null;
 }
 
 interface AuditEnvelope {
@@ -150,8 +154,11 @@ function renderCardHtml(card: CardResult): string {
     "<html>",
     "<body>",
     `<h2>${escapeHtml(card.handle)}</h2>`,
-    `<p>Version: ${escapeHtml(card.activeVersion)} | Frozen: ${card.frozen ? "yes" : "no"} | Drift: ${escapeHtml(drift)}</p>`,
-    `<pre>${escapeHtml(card.definitionText)}</pre>`,
+    card.baseFamily === undefined
+      ? ""
+      : `<p>Selected exact form: <strong>^${escapeHtml(card.exactForm ?? card.handle)}</strong> | Base family: <strong>${escapeHtml(card.baseFamily)}</strong></p>`,
+    `<p>Version: ${escapeHtml(card.activeVersion ?? "unresolved")} | Frozen: ${card.frozen ? "yes" : "no"} | Drift: ${escapeHtml(drift)}</p>`,
+    `<pre>${escapeHtml(card.definitionText ?? "No resolved sense definition.")}</pre>`,
     "</body>",
     "</html>",
   ].join("\n");
@@ -182,6 +189,10 @@ async function showCard(): Promise<void> {
   if (card === null) {
     void vscode.window.showInformationMessage("No entity card at cursor");
     return;
+  }
+  if (card.familyPath !== undefined && card.familyPath !== null && corpusRoot !== null) {
+    const family = await vscode.workspace.openTextDocument(vscode.Uri.file(join(corpusRoot, card.familyPath)));
+    await vscode.window.showTextDocument(family, { preview: true, viewColumn: vscode.ViewColumn.Beside });
   }
   const panel = vscode.window.createWebviewPanel("renownCard", `Renown: ${card.handle}`, vscode.ViewColumn.Beside);
   panel.webview.html = renderCardHtml(card);
@@ -441,32 +452,76 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 
   const corpusResolver = new CorpusContextResolver(settings.corpusRoot === "" ? null : root);
   documentCorpusResolver = corpusResolver;
-  const reloadCorpus = (changedRoot: string): void => {
+  let rndProvider: ReknownRndFileSystemProvider | null = null;
+  const corpusChanged = (changedRoot: string): void => {
     void client?.sendNotification("renown/reload", { corpusRoot: changedRoot });
+    definitionViewer?.notifyCorpusChanged(changedRoot);
+    rndProvider?.refreshCorpus(changedRoot);
   };
   definitionViewer = new DefinitionViewerController({
     corpusFor: (document) => corpusResolver.resolve(document.uri.fsPath),
     lensFor: (uri) => documentLenses.get(uri) ?? { kind: "as-written" },
-    reload: reloadCorpus,
+    corpusChanged,
+    outlineFor: (document) => {
+      const path = document.uri.scheme === "reknown-rnd" ? document.uri.path : null;
+      if (path === null || rndProvider === null) return null;
+      const snapshot = rndProvider.snapshotFor(path);
+      if (snapshot === null) return null;
+      if (snapshot.kind === "legacy") return {
+        title: snapshot.title,
+        path,
+        status: "migration required · read only",
+        readonly: true,
+        sequences: snapshot.members.map((member) => ({ sequenceId: member.sequenceId, excerpt: member.source.replace(/\s+/g, " ").replace(/[{}<>]/g, "").trim().slice(0, 100), sourcePath: null, pinnedBlob: "legacy", updateState: "detached" as const })),
+      };
+      return {
+        title: snapshot.manifest.title,
+        path: corpusRelativePath(snapshot.corpusRoot, path) ?? path,
+        status: rndProvider.hasConflict(path) ? "external change · compare/reload required" : document.isDirty ? "unsaved editor changes" : vscode.workspace.isTrusted ? "pinned · saved" : "read only · untrusted workspace",
+        readonly: !vscode.workspace.isTrusted,
+        sequences: snapshot.members.map((member) => ({
+          sequenceId: member.sequenceId,
+          excerpt: member.pinnedSource.replace(/\s+/g, " ").replace(/[{}<>]/g, "").trim().slice(0, 100),
+          sourcePath: member.currentPath,
+          pinnedBlob: member.pinnedBlob,
+          updateState: member.looseState,
+        })),
+      };
+    },
   });
   definitionViewer.install(context);
   const saveCommitManager = installSaveCommits(context, {
-    enabled: settings.saveCommitsEnabled,
+    enabled: settings.saveCommitsEnabled && vscode.workspace.isTrusted !== false,
     includeAutoSaves: settings.saveCommitsIncludeAutoSaves,
     metadata: settings.saveCommitsMetadata,
     validators: settings.saveCommitsValidators,
-  }, (document) => corpusResolver.resolve(document.uri.fsPath));
-  installDefinitionCardSaves(context, (document) => corpusResolver.resolve(document.uri.fsPath), reloadCorpus);
-  installDefinitionOperations(context, () => {
-    const document = vscode.window.activeTextEditor?.document;
-    return document === undefined ? corpusRoot : corpusResolver.resolve(document.uri.fsPath);
-  }, reloadCorpus);
-  installPinMigration(context, (document) => corpusResolver.resolve(document.uri.fsPath), reloadCorpus);
-  installReknownPackages(context, {
+  }, (document) => corpusResolver.resolve(document.uri.fsPath), (repositoryRoot) => rndProvider?.refreshRepository(repositoryRoot));
+  if (vscode.workspace.isTrusted !== false) {
+    installDefinitionCardSaves(context, (document) => corpusResolver.resolve(document.uri.fsPath), corpusChanged);
+    installDefinitionOperations(context, () => {
+      const document = vscode.window.activeTextEditor?.document;
+      return document === undefined ? corpusRoot : corpusResolver.resolve(document.uri.fsPath);
+    }, corpusChanged);
+    installPinMigration(context, (document) => corpusResolver.resolve(document.uri.fsPath), corpusChanged);
+  }
+  rndProvider = installReknownPackages(context, {
     registerProjection: (projection) => {
       void client?.sendNotification("renown/registerProjection", projection);
     },
-    onSaved: (packageRoot, result) => saveCommitManager.capturePackage(packageRoot, result),
+    preparePublish: (packageRoot, text) => {
+      const rootForDocument = corpusResolver.resolve(packageRoot);
+      if (rootForDocument === null) return { ok: false, message: "Renown: this document is outside an active corpus." };
+      const analysis = analyzeAuthoringDocument(rootForDocument, packageRoot, text, process.env);
+      if (!analysis.ok) return analysis;
+      const missing = analysis.obligations.filter((obligation) => obligation.state.kind === "missing-card");
+      if (missing.length === 0) return { ok: true, supplementalWrites: [] };
+      const prepared = prepareCanonicalDefinitionCards(rootForDocument, missing.map((obligation) => ({ handle: obligation.handle })));
+      return prepared.ok ? { ok: true, supplementalWrites: prepared.writes } : { ok: false, message: prepared.message };
+    },
+    onSaved: (packageRoot, result) => {
+      if (result.supplementalPaths.length > 0) corpusChanged(result.snapshot.corpusRoot);
+      saveCommitManager.capturePackage(packageRoot, result);
+    },
   });
 
   context.subscriptions.push(vscode.commands.registerCommand("renown.showCard", showCard));
@@ -475,8 +530,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   context.subscriptions.push(vscode.commands.registerCommand("renown.restartServer", restartServer));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showVersionLens", showVersionLens));
   context.subscriptions.push(vscode.commands.registerCommand("renown.selectDefinitionLens", () => selectDefinitionLens(false)));
-  context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
-  context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.follow(vscode.window.activeTextEditor, true)));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.reveal()));
+  context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.reveal()));
 
   // Write-time typing sugar for .rn documents (ADR-0014 grammar v2). Leaves
   // canonical renown in the buffer; registers no command or setting of its
@@ -489,9 +544,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   });
 
   installAuthoring(context, {
-    enabled: () => settings.authoringEnabled,
+    enabled: () => settings.authoringEnabled && vscode.workspace.isTrusted !== false,
     corpusForDocument: (document) => corpusResolver.resolve(document.uri.fsPath),
-    reload: reloadCorpus,
+    corpusChanged,
   });
 
 
