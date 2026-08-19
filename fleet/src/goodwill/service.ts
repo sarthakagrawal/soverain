@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { discoverGoodwillAdapters, adapterInventoryDigest } from "./adapters.ts";
-import { decisionCandidateDigest, decisionChangedLines, protectedCandidateBinding } from "./candidate.ts";
+import { decisionCandidateDigest, decisionChangedLines, protectedCandidateBinding, protectedRelocationBinding } from "./candidate.ts";
 import { canonicalJson } from "./canonical.ts";
 import { createDecisionReceipt, decisionReceiptSigningBody, validateDecisionPacket, type FleetDecision, type FleetDecisionPacket } from "./decisions.ts";
 import { goodwillInterfaceCensusDigest, scanGoodwillInterfaces } from "./interfaces.ts";
@@ -36,9 +36,15 @@ function packetPreflight(packet: FleetDecisionPacket, context: GoodwillServiceCo
   if (packet.protection === "receipt-gated") {
     const binding = packet.protectedChangeId ? protectedCandidateBinding(context.root, packet.protectedChangeId) : null;
     if (!binding || binding.baseCommit !== packet.baseCommit || binding.candidateDigest !== packet.candidateDigest) return "The protected candidate no longer matches its exact manifest binding.";
+    if (packet.schema === "fleet-decision-packet@2") {
+      const relocation = packet.protectedChangeId ? protectedRelocationBinding(context.root, packet.protectedChangeId) : null;
+      if (binding.manifestDigest !== packet.exactChangeManifestDigest) return "The exact change manifest changed after packet preparation.";
+      if (!relocation || relocation.reportDigest !== packet.relocationEvidenceDigest || relocation.baseCommit !== packet.baseCommit || relocation.relocatedLines !== packet.relocatedLines || relocation.novelChangedLines !== packet.novelChangedLines || relocation.exactPaths.join("\0") !== [...packet.exactPaths].sort().join("\0")) return "The relocation evidence changed after packet preparation.";
+    }
   } else {
     if (decisionCandidateDigest(context.root, packet.exactPaths) !== packet.candidateDigest) return "The candidate bytes changed after the packet was prepared.";
-    if (decisionChangedLines(context.root, packet.baseCommit, packet.exactPaths) !== packet.changedLines) return "The candidate line count changed after the packet was prepared.";
+    const expectedLines = decisionChangedLines(context.root, packet.baseCommit, packet.exactPaths);
+    if (packet.schema === "fleet-decision-packet@1" ? expectedLines !== packet.changedLines : packet.relocatedLines !== 0 || expectedLines !== packet.novelChangedLines) return "The candidate line count changed after the packet was prepared.";
   }
   return null;
 }

@@ -14,10 +14,10 @@ const digest = goodwillDigest("fixture");
 function packetBody(protection: FleetDecisionPacketBody["protection"] = "unprotected"): FleetDecisionPacketBody {
   const exactPaths = ["fleet/README.md"];
   return {
-    schema: "fleet-decision-packet@1", packetId: `packet:${protection}`, question: "Approve this exact Goodwill review documentation?", recommendation: "approve",
+    schema: "fleet-decision-packet@2", packetId: `packet:${protection}`, question: "Approve this exact Goodwill review documentation?", recommendation: "approve",
     expectedBenefit: "Makes the review contract visible without granting authority.", summary: "The candidate documents the existing local Goodwill review path.",
     evidence: ["The exact candidate bytes are content-addressed."], counterarguments: ["The evidence corpus is still synthetic."], uncertainty: "Low about bytes; high about product lift.", sensitivity: "The disposition holds across the approved weight grid.",
-    baseCommit: head, candidateDigest: protection === "unprotected" ? decisionCandidateDigest(root, exactPaths) : digest, exactPaths, changedLines: decisionChangedLines(root, head, exactPaths),
+    baseCommit: head, candidateDigest: protection === "unprotected" ? decisionCandidateDigest(root, exactPaths) : digest, exactPaths, displayPaths: ["fleet"], novelChangedLines: decisionChangedLines(root, head, exactPaths), relocatedLines: 0, relocationEvidenceDigest: digest, exactChangeManifestDigest: digest,
     proposalDigest: digest, auditDigest: digest, gateEvidenceDigest: digest, nonce: "fixture-nonce", enforcement: "advisory", protection,
     ...(protection === "receipt-gated" ? { protectedChangeId: "fixture-change" } : {}), rollback: "Discard the uncommitted documentation change.", createdAt: "2026-08-19T00:00:00Z", expiresAt: "2099-08-20T00:00:00Z",
   };

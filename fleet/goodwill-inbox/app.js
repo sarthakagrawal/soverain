@@ -34,7 +34,9 @@ function showPacket(next, queued, blockedReason) {
   text("#question", next.question); text("#summary", next.summary); text("#benefit", next.expectedBenefit);
   fillList("#evidence", next.evidence); fillList("#counterarguments", next.counterarguments);
   text("#uncertainty", next.uncertainty); text("#sensitivity", next.sensitivity); text("#enforcement", next.enforcement); text("#protection", next.protection);
-  text("#paths", next.exactPaths.join(", ")); text("#candidate", next.candidateDigest); text("#rollback", next.rollback);
+  const paths = next.schema === "fleet-decision-packet@2" ? next.displayPaths : next.exactPaths;
+  const lineEvidence = next.schema === "fleet-decision-packet@2" ? ` · ${next.novelChangedLines} novel/modified lines · ${next.relocatedLines} proven relocated lines` : "";
+  text("#paths", `${paths.join(", ")}${lineEvidence}`); text("#candidate", next.candidateDigest); text("#rollback", next.rollback);
   document.querySelector("#reason").value = ""; document.querySelectorAll("[data-decision]").forEach((button) => { button.disabled = false; });
   clearTimeout(expiryTimer);
   expiryTimer = setTimeout(() => decide("insufficient", "The packet exceeded the one-minute decision contract."), 60_000);

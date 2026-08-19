@@ -3,8 +3,7 @@ import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.ts";
 export type DecisionProtection = "unprotected" | "receipt-gated" | "governance";
 export type FleetDecision = "approve" | "reject" | "insufficient";
 
-export interface FleetDecisionPacketBody {
-  readonly schema: "fleet-decision-packet@1";
+interface FleetDecisionPacketCommon {
   readonly packetId: string;
   readonly question: string;
   readonly recommendation: "approve" | "reject" | "hold";
@@ -17,7 +16,6 @@ export interface FleetDecisionPacketBody {
   readonly baseCommit: string;
   readonly candidateDigest: string;
   readonly exactPaths: readonly string[];
-  readonly changedLines: number;
   readonly proposalDigest: string;
   readonly auditDigest: string;
   readonly gateEvidenceDigest: string;
@@ -30,9 +28,23 @@ export interface FleetDecisionPacketBody {
   readonly expiresAt: string;
 }
 
-export interface FleetDecisionPacket extends FleetDecisionPacketBody {
-  readonly packetDigest: string;
+interface LegacyFleetDecisionPacketBody extends FleetDecisionPacketCommon {
+  readonly schema: "fleet-decision-packet@1";
+  readonly changedLines: number;
 }
+
+export interface FleetDecisionPacketBody extends FleetDecisionPacketCommon {
+  readonly schema: "fleet-decision-packet@2";
+  readonly displayPaths: readonly string[];
+  readonly novelChangedLines: number;
+  readonly relocatedLines: number;
+  readonly relocationEvidenceDigest: string;
+  readonly exactChangeManifestDigest: string;
+}
+
+export type FleetDecisionPacket = (LegacyFleetDecisionPacketBody | FleetDecisionPacketBody) & {
+  readonly packetDigest: string;
+};
 
 export interface DecisionSignature {
   readonly algorithm: "ssh-ed25519";
@@ -79,20 +91,23 @@ function exactRepositoryPath(value: string): boolean {
 }
 
 export function createDecisionPacket(body: FleetDecisionPacketBody): FleetDecisionPacket {
-  exactKeys(body, ["schema", "packetId", "question", "recommendation", "expectedBenefit", "summary", "evidence", "counterarguments", "uncertainty", "sensitivity", "baseCommit", "candidateDigest", "exactPaths", "changedLines", "proposalDigest", "auditDigest", "gateEvidenceDigest", "nonce", "enforcement", "protection", "protectedChangeId", "rollback", "createdAt", "expiresAt"], "packet");
-  if (body.schema !== "fleet-decision-packet@1") throw new Error("decision packet schema is invalid");
+  exactKeys(body, ["schema", "packetId", "question", "recommendation", "expectedBenefit", "summary", "evidence", "counterarguments", "uncertainty", "sensitivity", "baseCommit", "candidateDigest", "exactPaths", "displayPaths", "novelChangedLines", "relocatedLines", "relocationEvidenceDigest", "exactChangeManifestDigest", "proposalDigest", "auditDigest", "gateEvidenceDigest", "nonce", "enforcement", "protection", "protectedChangeId", "rollback", "createdAt", "expiresAt"], "packet");
+  if (body.schema !== "fleet-decision-packet@2") throw new Error("decision packet schema is invalid");
   for (const [path, value] of [["packetId", body.packetId], ["question", body.question], ["expectedBenefit", body.expectedBenefit], ["summary", body.summary], ["uncertainty", body.uncertainty], ["sensitivity", body.sensitivity], ["rollback", body.rollback], ["nonce", body.nonce]] as const) nonEmpty(value, path);
   if (!(body.recommendation === "approve" || body.recommendation === "reject" || body.recommendation === "hold")) throw new Error("decision packet recommendation is invalid");
   if (!(body.enforcement === "advisory" || body.enforcement === "native" || body.enforcement === "not-applicable")) throw new Error("decision packet enforcement is invalid");
   if (!(body.protection === "unprotected" || body.protection === "receipt-gated" || body.protection === "governance")) throw new Error("decision packet protection is invalid");
   if (words(body.summary) > 120) throw new Error("decision packet summary exceeds 120 words");
-  if (body.exactPaths.length === 0 || body.exactPaths.length > 3) throw new Error("decision packet must cover one to three exact paths");
+  if (body.exactPaths.length === 0) throw new Error("decision packet must cover at least one exact path");
   if (new Set(body.exactPaths).size !== body.exactPaths.length || body.exactPaths.some((path) => !exactRepositoryPath(path))) throw new Error("decision packet paths must be unique, exact, repository-relative paths");
-  if (body.changedLines < 0 || body.changedLines > 120 || !Number.isInteger(body.changedLines)) throw new Error("decision packet changed lines exceed the 120-line budget");
+  if (body.displayPaths.length === 0 || body.displayPaths.length > 3 || new Set(body.displayPaths).size !== body.displayPaths.length || body.displayPaths.some((path) => !exactRepositoryPath(path))) throw new Error("decision card must display one to three exact affected roots");
+  if (body.displayPaths.some((display) => !body.exactPaths.some((path) => path === display || path.startsWith(`${display}/`)))) throw new Error("every displayed root must contain an exact candidate path");
+  if (body.novelChangedLines < 0 || body.novelChangedLines > 120 || !Number.isInteger(body.novelChangedLines)) throw new Error("decision packet novel changed lines exceed the 120-line budget");
+  if (body.relocatedLines < 0 || !Number.isInteger(body.relocatedLines)) throw new Error("decision packet relocated lines must be a non-negative integer");
   if (body.evidence.length === 0 || body.evidence.length > 3 || body.counterarguments.length === 0 || body.counterarguments.length > 3) throw new Error("decision packet must show one to three evidence items and counterarguments");
   if (body.evidence.some((item) => typeof item !== "string" || item.trim().length === 0) || body.counterarguments.some((item) => typeof item !== "string" || item.trim().length === 0)) throw new Error("decision packet evidence and counterarguments must be non-empty text");
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(body.baseCommit)) throw new Error("baseCommit must be a full Git object id");
-  for (const [path, value] of [["candidateDigest", body.candidateDigest], ["proposalDigest", body.proposalDigest], ["auditDigest", body.auditDigest], ["gateEvidenceDigest", body.gateEvidenceDigest]] as const) if (!isSha256(value)) throw new Error(`${path} must be sha256`);
+  for (const [path, value] of [["candidateDigest", body.candidateDigest], ["relocationEvidenceDigest", body.relocationEvidenceDigest], ["exactChangeManifestDigest", body.exactChangeManifestDigest], ["proposalDigest", body.proposalDigest], ["auditDigest", body.auditDigest], ["gateEvidenceDigest", body.gateEvidenceDigest]] as const) if (!isSha256(value)) throw new Error(`${path} must be sha256`);
   if (!isUtcTimestamp(body.createdAt) || !isUtcTimestamp(body.expiresAt) || Date.parse(body.expiresAt) <= Date.parse(body.createdAt)) throw new Error("decision packet timestamps are invalid");
   if (body.protection === "receipt-gated" && !body.protectedChangeId) throw new Error("receipt-gated decision packet requires protectedChangeId");
   if (body.protection !== "receipt-gated" && body.protectedChangeId !== undefined) throw new Error("protectedChangeId is reserved for receipt-gated packets");
@@ -101,8 +116,23 @@ export function createDecisionPacket(body: FleetDecisionPacketBody): FleetDecisi
 
 export function validateDecisionPacket(value: FleetDecisionPacket): FleetDecisionPacket {
   const { packetDigest, ...body } = value;
-  const recreated = createDecisionPacket(body);
-  if (packetDigest !== recreated.packetDigest) throw new Error("decision packet digest mismatch");
+  if (body.schema === "fleet-decision-packet@2") {
+    const recreated = createDecisionPacket(body);
+    if (packetDigest !== recreated.packetDigest) throw new Error("decision packet digest mismatch");
+    return Object.freeze(value);
+  }
+  exactKeys(body, ["schema", "packetId", "question", "recommendation", "expectedBenefit", "summary", "evidence", "counterarguments", "uncertainty", "sensitivity", "baseCommit", "candidateDigest", "exactPaths", "changedLines", "proposalDigest", "auditDigest", "gateEvidenceDigest", "nonce", "enforcement", "protection", "protectedChangeId", "rollback", "createdAt", "expiresAt"], "packet");
+  if (body.schema !== "fleet-decision-packet@1" || body.exactPaths.length === 0 || body.exactPaths.length > 3 || body.changedLines < 0 || body.changedLines > 120) throw new Error("legacy decision packet is invalid");
+  for (const [path, item] of [["packetId", body.packetId], ["question", body.question], ["expectedBenefit", body.expectedBenefit], ["summary", body.summary], ["uncertainty", body.uncertainty], ["sensitivity", body.sensitivity], ["rollback", body.rollback], ["nonce", body.nonce]] as const) nonEmpty(item, path);
+  if (words(body.summary) > 120 || !Number.isInteger(body.changedLines)) throw new Error("legacy decision packet exceeds its review budget");
+  if (!(body.recommendation === "approve" || body.recommendation === "reject" || body.recommendation === "hold") || !(body.enforcement === "advisory" || body.enforcement === "native" || body.enforcement === "not-applicable") || !(body.protection === "unprotected" || body.protection === "receipt-gated" || body.protection === "governance")) throw new Error("legacy decision packet disposition is invalid");
+  if (new Set(body.exactPaths).size !== body.exactPaths.length || body.exactPaths.some((path) => !exactRepositoryPath(path))) throw new Error("legacy decision packet paths are invalid");
+  if (body.evidence.length === 0 || body.evidence.length > 3 || body.counterarguments.length === 0 || body.counterarguments.length > 3) throw new Error("legacy decision packet evidence is invalid");
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(body.baseCommit)) throw new Error("legacy baseCommit is invalid");
+  for (const digest of [body.candidateDigest, body.proposalDigest, body.auditDigest, body.gateEvidenceDigest]) if (!isSha256(digest)) throw new Error("legacy decision packet digest is invalid");
+  if (!isUtcTimestamp(body.createdAt) || !isUtcTimestamp(body.expiresAt) || Date.parse(body.expiresAt) <= Date.parse(body.createdAt)) throw new Error("legacy decision packet timestamps are invalid");
+  if ((body.protection === "receipt-gated") !== (body.protectedChangeId !== undefined)) throw new Error("legacy protected change binding is invalid");
+  if (packetDigest !== goodwillDigest(body)) throw new Error("decision packet digest mismatch");
   return Object.freeze(value);
 }
 
