@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { decisionDistance, rankedQuestions, textualJaccardDistance } from "../src/decision-distance.ts";
 import { extractProposalSet } from "../src/proposal-markup.ts";
 import { expandTerms } from "../src/renown-context.ts";
-import { fixtureProposalSet } from "./helpers.ts";
+import { loadRoles } from "../src/roles.ts";
+import { fixtureProposalSet, repositoryRoot } from "./helpers.ts";
 
 describe("Renown context compiler", () => {
   test("keeps exact, case-family, and authored affects channels distinguishable", () => {
@@ -51,5 +52,15 @@ describe("consequential proposal diversity", () => {
 
   test("rejects model prose without the sealed machine-readable proposal record", () => {
     expect(() => extractProposalSet("## Influence and acknowledgments\nNone.")).toThrow("proposal-set-v1");
+  });
+});
+
+describe("role separation receipts", () => {
+  test("bind seven unique branches and soul digests without repository-local Skills", () => {
+    const roles = loadRoles(repositoryRoot, "rewrite-loop/designs/shell-vibes-propose-review-schelling/roles.json");
+    const records = Object.values(roles.roles);
+    expect(records).toHaveLength(7);
+    expect(new Set(records.map((role) => role.branch)).size).toBe(7);
+    expect(new Set(records.flatMap((role) => [role.soulMdSha256, role.soulRnSha256])).size).toBe(14);
   });
 });
