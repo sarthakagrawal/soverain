@@ -93,7 +93,10 @@ function event(kind: string, payload: Record<string, unknown>): void {
 }
 
 function expectedOnly(worktree: string, expected: string): void {
-  const changed = git(worktree, "status", "--porcelain=v1").split("\n").filter(Boolean).map((line) => line.slice(3));
+  // `git status` normally collapses an entirely untracked directory to the
+  // directory name. Enumerate leaf files so a role that wrote exactly its
+  // assigned nested output is not rejected as if it changed the whole tree.
+  const changed = git(worktree, "status", "--porcelain=v1", "--untracked-files=all").split("\n").filter(Boolean).map((line) => line.slice(3));
   if (changed.length !== 1 || changed[0] !== expected) {
     throw new Error(`role changed unexpected paths; expected only ${expected}, got ${changed.join(", ") || "nothing"}`);
   }
