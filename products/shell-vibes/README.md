@@ -18,6 +18,8 @@ Private mode is deliberately unavailable without an exact, human-approved Linux 
 
 Safe closeout is local-Git/file-only. Review sealing and apply approval are separate. Apply requires a clean worktree, an unchanged base tree, passing digest-bound checks, the same capability set, an unchanged source and target, and the exact candidate digest. It emits Writ lineage and an undo receipt.
 
+This repository's commit hook rejects Writ 0.1's native `writ(track):` subject. The adapter therefore lets Writ perform exact-path staging, refuses any staged-path drift, and commits through a conventional `chore(writ):` envelope carrying `Writ-Meta`. This preserves byte/history lineage without bypassing governance, but Writ 0.1's native history parser does not yet index the adapted envelope.
+
 ## Verification
 
 Run `bun run shell-vibes:test` and `bunx tsc -p products/shell-vibes/tsconfig.json --noEmit`.

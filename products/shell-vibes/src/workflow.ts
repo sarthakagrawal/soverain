@@ -14,6 +14,7 @@ import { recordSprintCandidate } from "./sprint-ledger.ts";
 import type { ProposalSet, ReviewDocument, WorkflowState } from "./types.ts";
 import { WorkflowStore, verifyStateEvents } from "./workflow-store.ts";
 import { writCommit } from "./writ-lineage.ts";
+import { INVOCATION } from "../../../rewrite-loop/scripts/lib.ts";
 
 export interface ProposeOptions {
   readonly root: string;
@@ -80,6 +81,75 @@ function contextFiles(designRoot: string): PublicInput[] {
   ];
 }
 
+function readJsonLines(path: string): Record<string, unknown>[] {
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8").split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
+interface ModelUsageRecord {
+  readonly source: string;
+  readonly inputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly cacheWriteInputTokens: number;
+  readonly outputTokens: number;
+  readonly reasoningOutputTokens: number;
+}
+
+function runSummary(runRoot: string, root: string, state: WorkflowState): Record<string, unknown> {
+  const events = readJsonLines(resolve(runRoot, "metadata/events.jsonl"));
+  const exits = events.filter((event) => event.kind === "agent-exit");
+  const published = events.filter((event) => event.kind === "published");
+  const capsules = events.filter((event) => event.kind === "context-capsule-staged");
+  const usages: ModelUsageRecord[] = [];
+  for (const entry of [...new Bun.Glob("metadata/codex/*.jsonl").scanSync({ cwd: runRoot, onlyFiles: true })].sort()) {
+    for (const record of readJsonLines(resolve(runRoot, entry))) {
+      if (record.type !== "turn.completed" || typeof record.usage !== "object" || record.usage === null) continue;
+      const usage = record.usage as Record<string, unknown>;
+      usages.push({
+        source: relative(root, resolve(runRoot, entry)),
+        inputTokens: Number(usage.input_tokens ?? 0),
+        cachedInputTokens: Number(usage.cached_input_tokens ?? 0),
+        cacheWriteInputTokens: Number(usage.cache_write_input_tokens ?? 0),
+        outputTokens: Number(usage.output_tokens ?? 0),
+        reasoningOutputTokens: Number(usage.reasoning_output_tokens ?? 0),
+      });
+    }
+  }
+  const usageTotals = usages.reduce((sum, usage) => ({
+    inputTokens: sum.inputTokens + usage.inputTokens,
+    cachedInputTokens: sum.cachedInputTokens + usage.cachedInputTokens,
+    cacheWriteInputTokens: sum.cacheWriteInputTokens + usage.cacheWriteInputTokens,
+    outputTokens: sum.outputTokens + usage.outputTokens,
+    reasoningOutputTokens: sum.reasoningOutputTokens + usage.reasoningOutputTokens,
+  }), { inputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 });
+  const promptFiles = [...new Bun.Glob("prompts/*.md").scanSync({ cwd: runRoot, onlyFiles: true })].sort();
+  const promptChecks = promptFiles.map((entry) => ({ path: relative(root, resolve(runRoot, entry)), invocationExact: readFileSync(resolve(runRoot, entry), "utf8").split(/\r?\n/, 1)[0] === INVOCATION }));
+  const stderrLines = exits.flatMap((event) => typeof event.stderr === "string" ? event.stderr.split(/\r?\n/).filter(Boolean) : []);
+  const durations = exits.map((event) => Number(event.durationMs ?? 0));
+  return Object.freeze({
+    schema: "shell-vibes/run-summary@1",
+    generatedAt: new Date().toISOString(),
+    runId: state.runId,
+    workflowStatus: state.status,
+    git: { baseHead: state.baseHead, baseTree: state.baseTree, evidenceParentHead: git(root, "rev-parse", "HEAD"), evidenceParentTree: git(root, "rev-parse", "HEAD^{tree}") },
+    agents: {
+      invocations: exits.length,
+      successfulExits: exits.filter((event) => event.exitCode === 0).length,
+      failedExits: exits.filter((event) => event.exitCode !== 0).length,
+      publishedArtifacts: published.length,
+      digestBoundCapsules: capsules.length,
+      retries: events.filter((event) => typeof event.kind === "string" && event.kind.includes("retry")).length,
+      totalDurationMs: durations.reduce((sum, duration) => sum + duration, 0),
+      meanDurationMs: durations.length === 0 ? 0 : Math.round(durations.reduce((sum, duration) => sum + duration, 0) / durations.length),
+      byRole: Object.fromEntries([...new Set(exits.map((event) => String(event.role)))].sort().map((role) => [role, { invocations: exits.filter((event) => event.role === role).length, durationMs: exits.filter((event) => event.role === role).reduce((sum, event) => sum + Number(event.durationMs ?? 0), 0) }])),
+    },
+    prompts: { count: promptChecks.length, exactInvocationCount: promptChecks.filter((check) => check.invocationExact).length, checks: promptChecks },
+    modelReportedUsage: { status: usages.length === exits.length ? "complete-for-recorded-agent-exits" : "partial", records: usages.length, totals: usageTotals, provenance: "Codex CLI turn.completed events; not independently reconciled to provider billing" },
+    diagnostics: { stderrWarningLines: stderrLines.filter((line) => line.includes(" WARN ")).length, stderrErrorLines: stderrLines.filter((line) => line.includes(" ERROR ")).length, fullDiagnosticsRetainedIn: "metadata/events.jsonl" },
+    unavailableMetadata: ["service-side monetary cost", "provider billing reconciliation", "hidden chain-of-thought"],
+  });
+}
+
 function explicitManifest(runRoot: string, root: string): Record<string, unknown> {
   const files: string[] = [];
   const walk = (directory: string): void => {
@@ -90,7 +160,7 @@ function explicitManifest(runRoot: string, root: string): Record<string, unknown
   };
   walk(runRoot);
   const hashes = Object.fromEntries(files.map((path) => [path, sha256(readFileSync(resolve(root, path)))]));
-  return Object.freeze({ schema: "shell-vibes/evidence-manifest@1", generatedAt: new Date().toISOString(), files, hashes, combinedSha256: sha256(canonicalJson(hashes)), unavailableMetadata: ["service-side token accounting", "service-side monetary cost", "hidden chain-of-thought"], privacy: "public-evidence-only" });
+  return Object.freeze({ schema: "shell-vibes/evidence-manifest@1", generatedAt: new Date().toISOString(), files, hashes, combinedSha256: sha256(canonicalJson(hashes)), unavailableMetadata: ["service-side monetary cost", "provider billing reconciliation", "hidden chain-of-thought"], privacy: "public-evidence-only" });
 }
 
 export async function propose(options: ProposeOptions): Promise<Record<string, unknown>> {
@@ -121,7 +191,18 @@ export async function propose(options: ProposeOptions): Promise<Record<string, u
       ]),
     });
   } else state = store.read();
-  if (state.status === "awaiting-review") return { ok: true, runId: options.runId, status: state.status, viewerTemplate: resolve(options.root, "products/shell-vibes/viewer/index.html"), runViewerData: resolve(store.runRoot, "viewer/data.json") };
+  if (state.status === "awaiting-review") {
+    const runRelative = `rewrite-loop/runs/${options.runId}`;
+    const pending = git(options.root, "status", "--porcelain=v1", "--", runRelative);
+    if (pending !== "") {
+      write(resolve(store.runRoot, "metadata/run-summary.json"), runSummary(store.runRoot, options.root, state));
+      write(resolve(store.runRoot, "metadata/evidence-manifest.json"), explicitManifest(store.runRoot, options.root));
+    }
+    const evidenceCommit = pending === ""
+      ? git(options.root, "log", "-1", "--format=%H", "--", runRelative)
+      : writCommit(options.root, [runRelative], `publish ${options.runId} proposal dossier`, "shell-vibes/propose@1");
+    return { ok: true, runId: options.runId, status: state.status, viewerTemplate: resolve(options.root, "products/shell-vibes/viewer/index.html"), runViewerData: resolve(store.runRoot, "viewer/data.json"), evidenceCommit, resumed: true };
+  }
   if (state.status === "initializing") state = store.transition("proposing", { privacy: options.privacy, model: options.model });
   if (state.status !== "proposing") throw new Error(`cannot propose while run is ${state.status}`);
 
@@ -228,6 +309,7 @@ export async function propose(options: ProposeOptions): Promise<Record<string, u
   ]);
   state = store.transition("awaiting-review", { proposalSetDigest, viewerTemplate: "products/shell-vibes/viewer/index.html", runViewerData: `rewrite-loop/runs/${options.runId}/viewer/data.json` });
   verifyStateEvents(store.runRoot);
+  write(resolve(store.runRoot, "metadata/run-summary.json"), runSummary(store.runRoot, options.root, state));
   write(resolve(store.runRoot, "metadata/evidence-manifest.json"), explicitManifest(store.runRoot, options.root));
   const commitId = writCommit(options.root, [`rewrite-loop/runs/${options.runId}`], `publish ${options.runId} proposal dossier`, "shell-vibes/propose@1");
   return { ok: true, runId: options.runId, status: state.status, viewer: resolve(options.root, "products/shell-vibes/viewer/index.html"), runViewerData: resolve(store.runRoot, "viewer/data.json"), evidenceCommit: commitId };
