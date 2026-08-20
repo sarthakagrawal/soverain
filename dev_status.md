@@ -34,10 +34,13 @@ O6/O7)
 
 ## Ladder position
 
-- **Phase 0 (the wall, hetzner)** — FABLE-OWNED, buildable-now track opened
-  (wall contract in flight at `plans/phase0-wall-contract.rn`); only the two
-  physical acts (box + SSH — viewer record `p0-hetzner-access`) and the R1
-  ceremony are Sarthak's.
+- **Phase 0 (the wall, hetzner)** — FABLE-OWNED; **the box is LIVE**
+  (`soverain01-8gb-hil` via `ssh soverain-hetzner`: Ubuntu 26.04, kernel 7.0,
+  **Landlock ABI 8**, bounded build host pre-bootstrapped, ChatGPT auth live;
+  DECISIONS 2026-08-20). Runbook preconditions verified, zero mutations;
+  `sol` ≡ `soverain-agent`. Remaining Sarthak-side: R1 ceremony + console
+  snapshots. Next: Lima provisioning + W1 dispatch per
+  `plans/phase0-wall-contract.rn`.
 - **Phase 0.5 (nativeization window)** — OPEN as of R0. First scheduled work:
   the per-consumer `nativeization check` amendment (adopted, plan §1), then
   per-consumer sequences per the census (8 consumers / 29 candidates).
