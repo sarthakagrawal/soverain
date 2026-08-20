@@ -61,9 +61,11 @@ Phase 0  (the wall — hetzner)        ∥   Phase 0.5 (nativeization window —
 - After R0, execute the per-consumer sequence, adopted verbatim: failing
   fixture → native implementation → cutover → parity receipt → duplicate
   deletion.
-- The census (8 consumers / 29 candidates / 37 RND members) is the
-  authoritative consumer registry; reconcile against the 7-app list and
-  displaced M15–M17 (O6, O7).
+- The census (**11 consumers** / 29 candidates / 40 RND members as of
+  2026-08-20 — O7 absorbed rough-harbors, rsg, press at priorities 9–11,
+  uncharacterized) is the authoritative consumer registry and IS the app
+  list; the old reconciliation question is dissolved (O6 remains open only
+  for the three seed visions).
 - {<Queue unification: new proposals and demands are authored .rn; the two existing fleet/type-change-proposals/*.md (shore-stack-boundaries, goodwill-derived-analytics) are grandfathered but indexed by the census. ^decision>}
 
 ### Phase 1 — goodwill v1 (P12 — one lighthouse first)
@@ -126,9 +128,13 @@ Phase 0  (the wall — hetzner)        ∥   Phase 0.5 (nativeization window —
 
 ### Open decisions (O1–O8)
 
-Held by Sarthak; enumerated in `plans/PLAN_consumer-inversion_20260819.rn` §10
-and in `HANDOFF-plan-v2.rn`. Nothing schedules against a closed one until its
-ruling lands here.
+Surfaced ONLY through the design-questions viewer (`design-questions/*.rn`,
+ADR-0024). State as of 2026-08-20: **O1 answered** (internal value = lens
+house generalized over developer merge/accept/deploy decisions), **O2 ruled**
+(five blind + observer, ADR-0028), **O3 ruled** (contact-sheet carryover +
+goodwill half-life decay, ADR-0027), **O4/O5 ruled by Fable** (ADR-0026),
+**O7 ruled + implemented** (census 11). Open: **O6** (three seed visions),
+**O8** (the like's contact-sheet role).
 
 ## Milestones
 
@@ -192,9 +198,10 @@ ruling lands here.
 > M5/M6 contract material survives as pre-committed `specs/contracts/m5`–
 > `m8-interfaces.md` (Wave C entry work, now draft-ahead inputs under the
 > operating law); M12+M13 are promoted into Phase 0 (the wall); M14 Athena is
-> a census consumer; disposition of M15–M17 (Rough Harbors, RSG, Press) is
-> open decision **O7**. Reconciliation of the census's 8 consumers with the
-> 7-app list is **O6**.
+> a census consumer; M15–M17 (Rough Harbors, RSG, Press) were absorbed as
+> census consumers 9–11 by **O7's ruling (2026-08-20)**; the census-vs-list
+> reconciliation dissolved with it, and **O6** remains open only for the
+> three seed visions.
 
 ## Dogfood ratchet
 

@@ -41,9 +41,10 @@ O6/O7)
   `sol` ≡ `soverain-agent`. Remaining Sarthak-side: R1 ceremony + console
   snapshots. Next: Lima provisioning + W1 dispatch per
   `plans/phase0-wall-contract.rn`.
-- **Phase 0.5 (nativeization window)** — OPEN as of R0. First scheduled work:
-  the per-consumer `nativeization check` amendment (adopted, plan §1), then
-  per-consumer sequences per the census (8 consumers / 29 candidates).
+- **Phase 0.5 (nativeization window)** — OPEN; per-consumer `check` landed;
+  census now **11 consumers / 29 candidates** (O7 absorbed rough-harbors 9,
+  rsg 10, press 11 — uncharacterized, surfacing as `characterize-consumer`
+  work). Next per-consumer step: freeze/classify darksight's replicas.
 - **Phase 1 (goodwill v1)** — **UNBLOCKED**: O1 answered (internal value =
   lens house generalized over developer merge/accept/deploy decisions) and O3
   ruled (contact-sheet carryover + goodwill half-life decay, ADR-0027).
