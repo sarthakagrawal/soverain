@@ -9,17 +9,40 @@
 import { type } from "arktype";
 import { resolve } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import {
+  DEFAULT_DELEGATION_SETTINGS,
+  DelegationSettingsInput,
+  normalizeDelegationSettings,
+  type DelegationSettings,
+} from "./delegation";
 
 // ─── Config schema ──────────────────────────────────────────────────────────
 
 export const SubagentConfig = type({
   db_path: "string > 0",
   repo_root: "string > 0",
+  "delegation?": DelegationSettingsInput,
 });
 
 export type SubagentConfig = typeof SubagentConfig.infer;
 
 const CONFIG_FILENAME = ".subagent-config.json";
+
+function readConfig(dir: string): SubagentConfig | null {
+  const configPath = `${dir}/${CONFIG_FILENAME}`;
+  if (!existsSync(configPath)) return null;
+
+  try {
+    const raw = JSON.parse(readFileSync(configPath, "utf-8"));
+    const validated = SubagentConfig(raw);
+    if (validated instanceof type.errors) throw new Error(validated.summary);
+    return validated;
+  } catch (error) {
+    throw new Error(
+      `Invalid ${CONFIG_FILENAME} at ${configPath}: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
 
 // ─── Resolve DB path ────────────────────────────────────────────────────────
 
@@ -32,27 +55,27 @@ const CONFIG_FILENAME = ".subagent-config.json";
  */
 export function resolveDbPath(cwd?: string): string {
   const dir = cwd ?? process.cwd();
-  const configPath = `${dir}/${CONFIG_FILENAME}`;
+  return readConfig(dir)?.db_path ?? "subagent_tasks.sqlite";
+}
 
-  if (!existsSync(configPath)) {
-    return "subagent_tasks.sqlite";
-  }
+export function resolveRepoRoot(cwd?: string): string {
+  const dir = cwd ?? process.cwd();
+  return readConfig(dir)?.repo_root ?? dir;
+}
 
-  // A present-but-broken config must not silently fall back: hooks in a
-  // worktree would then write attempts to a stray DB the orchestrator
-  // never reads.
-  try {
-    const raw = JSON.parse(readFileSync(configPath, "utf-8"));
-    const validated = SubagentConfig(raw);
+/** Resolve the local copy used to tell an agent whether delegation exists. */
+export function resolveDelegationSettings(cwd?: string): DelegationSettings {
+  return normalizeDelegationSettings(readConfig(cwd ?? process.cwd())?.delegation);
+}
 
-    if (validated instanceof type.errors) {
-      throw new Error(validated.summary);
-    }
-
-    return validated.db_path;
-  } catch (e) {
-    throw new Error(`Invalid ${CONFIG_FILENAME} at ${configPath}: ${e instanceof Error ? e.message : e}`);
-  }
+/**
+ * Resolve the user's authoritative setting from the main checkout. A child
+ * cannot widen its authority by editing the worktree-local config copy.
+ */
+export function resolveAuthoritativeDelegationSettings(cwd?: string): DelegationSettings {
+  const local = readConfig(cwd ?? process.cwd());
+  if (!local) return DEFAULT_DELEGATION_SETTINGS;
+  return normalizeDelegationSettings(readConfig(local.repo_root)?.delegation);
 }
 
 // ─── Write config ───────────────────────────────────────────────────────────
@@ -66,9 +89,11 @@ export async function writeConfig(
   repoRoot: string,
 ): Promise<void> {
   const dbPath = resolve(repoRoot, "subagent_tasks.sqlite");
+  const delegation = normalizeDelegationSettings(readConfig(repoRoot)?.delegation);
   const config: SubagentConfig = {
     db_path: dbPath,
     repo_root: repoRoot,
+    delegation,
   };
 
   await Bun.write(
