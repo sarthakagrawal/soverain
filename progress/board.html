@@ -305,11 +305,23 @@ asOf: 2026-08-20
 
 {<record: progress-item
 schema: soverain/progress-item@1
+id: policy-v3
+lane: done
+phase: Program
+title: Three roles, joined by renown
+detail: Your ruling set the shape: Opus orchestrates, sol specifies every stack request as a written renown document, and Fable does all the engineering. The two working tiers never share a tree — what crosses between them is a document you can read and rule on. Sonnet is retired from the program.
+measure: ADR-0029; dispatches move to Fable; demand queue becomes the literal interface
+source: DECISIONS 2026-08-20 (policy v3)
+asOf: 2026-08-20
+^progress-item>}
+
+{<record: progress-item
+schema: soverain/progress-item@1
 id: sol-wave-one
 lane: in-flight
 phase: Execution — sol
 title: Sol stands at the gate
-detail: Codex 5.6 Sol, ten jobs authored and staged on the bounded host — characterizations of the new consumers, darksight's sequence plan, governance packets, census work across the fleet; evidence repos mirrored read-only. Each runs as an ephemeral clean-authority snapshot. Execution is held one inch short, at the box's own pre-build audit — see the blocker below.
+detail: Codex 5.6 Sol, ten specification jobs authored and staged on the bounded host — characterizations of the new consumers, darksight's sequence plan, governance packets, census work across the fleet; evidence repos mirrored read-only. Each produces renown documents, never stack code. Held one inch short by the audit bug below — and under the new policy that delays specification only, not construction.
 measure: 10 jobs staged; model gpt-5.6-sol, effort xhigh; audit gate reached; 0 completed
 source: box /root/sol-prompts/*; DECISIONS 2026-08-20
 asOf: 2026-08-20
@@ -401,13 +413,13 @@ asOf: 2026-08-20
 
 {<record: progress-item
 schema: soverain/progress-item@1
-id: blocker-box-occupied
+id: blocker-box-audit-bug
 lane: blocker
 phase: Execution — sol
-title: The box is already occupied
-detail: A live Codex session is running in a root tmux on soverain-hetzner (started 05:56 UTC, cwd /root). The bounded build host's fail-closed interlock correctly refuses to launch a competing wave while an unbounded root agent holds the box — and that session's activity is what re-tightens the build-root permissions. This is not fought: a live session may be active human work. It needs your word on what it is.
-measure: pid 2765950 codex + code-mode-host, tmux scope, ~4 min elapsed; steward disabled since July
-source: DECISIONS 2026-08-20 (wave entry); box ps + cgroup
+title: One line locks the build host
+detail: The box's pre-build audit resets its own parent directory to root-only on every run — before its own check that needs the build agent to read through that directory. So the bounded-credential path could never pass on any box. Proven at source and by experiment, and the credential itself is fine. The fix is one line in a governance file only you may author, in bootstrap/linux/bin/host-audit.sh line 38.
+measure: mode 710 before audit, 700 after, every run; agent authenticates the instant the mode is held
+source: DECISIONS 2026-08-20 (root-cause entry); host-audit.sh:37-38
 asOf: 2026-08-20
 ^progress-item>}
 

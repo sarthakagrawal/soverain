@@ -8,11 +8,22 @@ Authoritative backlog for the Soverain implementation program. Source plans:
 M5–M17 graph). Edited only at gates; every delta gets one line in the changelog
 at the bottom.
 
-Model policy [ADR-0023 §8]: design and review-before-merge gates = **Fable**
-(`model: fable`); all implementation = **gpt5.6 sol max on soverain-hetzner**,
-operative once Phase 0 + ratification item R4 land. Interim executor until that
-seam exists: the recorded local harness policy (Sonnet-5 executors, recorded
-Opus escalation path) — DECISIONS 2026-08-19.
+Model policy **v3 [ADR-0029, 2026-08-20]** — three roles, and the seam between
+two of them is renown:
+
+- **Orchestration = Opus 5** — planning, triage, dispatch, gate adjudication,
+  the two viewers.
+- **Specification = sol (gpt-5.6-sol, xhigh) on soverain-hetzner** — works the
+  consumer side; **every request it makes of the stack is a written renown
+  document** (`fleet/capability-demand@1` demands and characterizations). Sol
+  writes no soverain2 stack code.
+- **Engineering = Fable** — ALL implementation inside soverain2, dispatched
+  `--model claude-fable-5`. Supersedes the Sonnet-5 interim executor ruling;
+  Sonnet-5 is retired from this program.
+
+The demand queue is literally the interface between specification and
+construction. Acceptance independence holds: gate agents run fresh, with no
+session context, and re-derive rather than trust.
 
 ## Completed graph (historical, 2026-07-27 plan)
 

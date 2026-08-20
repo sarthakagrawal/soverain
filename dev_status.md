@@ -33,19 +33,26 @@ O6/O7)
 > flow (he only uses finished tools + writes renown). Regenerate/republish at
 > each state change, like the questions viewer.
 >
-> **SOL PIPELINE READY; LAUNCH BLOCKED on box defect #2 ("stop waiting"
-> directive honored to the gate).** Ten wave-1 jobs authored + staged
-> (`/root/sol-prompts/`), evidence repos rsynced read-only
-> (`/var/lib/soverain-build/consumer-sources/`), model pinned gpt-5.6-sol
-> xhigh. Defect #1 (auth traversal) fixed. Defect #2: an unattributed process
-> forces `/tmp` → `700 root:root` within seconds of repair; the box's own
-> pre-build audit rightly refuses every job. Not chmod-warred (unidentified
-> reverter, likely a bootstrap/steward unit = direct-human territory) —
-> handed back as the board's top blocker `blocker-box-tmp`. **NEXT UP
-> (Fable-side):** the box /tmp fix (or hand to box owner) → launch wave 1 →
-> collect + gate outputs · goodwill constitution draft · Lima + W1 · goodwill
-> invariant coverage · C4 rulings · Fable acceptance of renown-R4. Anchors:
-> this line + DECISIONS 2026-08-19/20 + `HANDOFF-plan-v2.rn` + both viewers.
+> **MODEL POLICY v3 [ADR-0029, 2026-08-20]:** Opus orchestrates · sol
+> specifies every stack request as a written `.rn` document · **Fable does ALL
+> soverain2 engineering** (`--model claude-fable-5`). Sonnet-5 RETIRED. The
+> demand queue is the interface between the tiers.
+>
+> **SOL WAVE 1 STAGED; BLOCKED on one governance line.** Ten specification
+> jobs authored + staged (`/root/sol-prompts/`), evidence repos read-only on
+> box, occupying session cleared (user-authorized), authority at edb1879.
+> **Root cause pinned:** `bootstrap/linux/bin/host-audit.sh:37-38` runs
+> `install -d -o root -g root -m 0700 "$output_parent"` and submit passes
+> `--output /var/lib/soverain-build/host-audit.json`, so every audit resets the
+> bounded build root to 0700 **before** its own line-123 check that needs
+> `soverain-agent` to traverse it — the bounded-credential path could never
+> pass. Credential is FINE (agent auths the instant the mode is held; nothing
+> copied). **One-line human fix** (governance file): `-g soverain-agent -m 0710`,
+> or move the audit output outside the bounded root. Under v3 this delays
+> specification only — Fable construction proceeds locally. **NEXT UP:** goodwill
+> constitution · Lima + W1 (Fable dispatch) · darksight replica freeze · C4 ·
+> Fable acceptance of renown-R4. Anchors: this line + DECISIONS 2026-08-19/20 +
+> `HANDOFF-plan-v2.rn` + both viewers.
 
 ## Ladder position
 
