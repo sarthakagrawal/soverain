@@ -1,25 +1,134 @@
 # DEVELOPMENT PLAN
 
-Authoritative backlog for the Soverain implementation program. Source plan:
+Authoritative backlog for the Soverain implementation program. Source plans:
 `~/.claude/plans/review-the-soverain-build-spec-md-docume-squishy-marble.md` (approved
-2026-07-27). Edited only at milestone gates; every delta gets one line in the changelog at
-the bottom. A milestone is **done** when its `checkpoints/mN-demo.sh` runs green from a
-clean checkout.
+2026-07-27, governs the completed M0–M4 + R0–R4 record below) and
+`plans/PLAN_consumer-inversion_20260819.rn` (**PLAN v2, ratified 2026-08-19
+[ADR-0023]** — canonical `.rn` source; its sections below supersede the former
+M5–M17 graph). Edited only at gates; every delta gets one line in the changelog
+at the bottom.
 
-Model policy: executors = Opus 5 (`--model claude-opus-5`); design + acceptance = Fable
-(project-planner / system-architect / tdd-developer / merge-gate-reviewer with `model: fable`).
+Model policy [ADR-0023 §8]: design and review-before-merge gates = **Fable**
+(`model: fable`); all implementation = **gpt5.6 sol max on soverain-hetzner**,
+operative once Phase 0 + ratification item R4 land. Interim executor until that
+seam exists: the recorded local harness policy (Sonnet-5 executors, recorded
+Opus escalation path) — DECISIONS 2026-08-19.
 
-## Milestone graph
+## Completed graph (historical, 2026-07-27 plan)
 
 ```
 M0 bootstrap
  └─ Wave A: M1 renown-core ∥ soverain-kernel ∥ soverain-ir
-     ├─ Wave B: M2 renown-index ∥ M3 harkness-core+run ∥ M4 writ-core
-     │    ├─ Wave C: M5 memore-core ∥ M6 sprint-core ∥ M7 Harken ∥ M8 Written
-     │    │    └─ Wave D: M9 Reknown ∥ M10 Mesmer ∥ M11 Print
-     │    └─ (background from M7) M12 Linux grounding+Landlock → M13 hark sessions
-     └─ Apps (serialized): M14 Athena-rn → M15 Rough Harbors → M16 RSG → M17 Press
+     └─ Wave B: M2 renown-index ∥ M3 harkness-core+run ∥ M4 writ-core
+          └─ R0–R4 renown deep-build (closed 2026-08-14; Fable acceptance OWED)
 ```
+
+## PLAN v2 ladder (ratified 2026-08-19)
+
+```
+Phase 0  (the wall — hetzner)        ∥   Phase 0.5 (nativeization window — repo)
+   → Phase 1  (goodwill v1, P12)
+   → Phase 2  (renown-first authorship + drift pushes)
+   → Phase 3  (staged width: 2 streams → 7)
+   [five-agent philosophy swarm: gated on O2 + Phase 0 + Phase 1 — not scheduled]
+```
+
+### Operating law
+
+{<P2-as-law: consumer apps draft ahead against unactivated capabilities; the block is at ACTIVATION, never at build. ^decision ^law>}
+
+- A demand is one `.rn` record in `fleet/nativeization/demands/` conforming to
+  `fleet/capability-demand@1` — the one queue format (`failingFixture`,
+  `prohibition`, `acceptanceCommand`, consumer/capability digests).
+- {<Unblock is per-consumer, not global: a consumer resumes draft-ahead once its replicas are frozen and classified; each capability's activation still gates on parity receipt. The global exit-2 of `nativeization check` is amended to per-consumer scope. ^decision ^amendment>}
+- Ratification cadence: Sarthak drains the demand queue in batches; the
+  fan-out trigger (Phase 3) is computed from this queue.
+
+### Phase 0 — the wall (M12 + M13 promoted; soverain-hetzner)
+
+{<Provable harkness separation on soverain-hetzner is the keystone gate: Landlock + harkd + launcher, scope system solid, conformance identical advisory-vs-enforced, PLUS an escape-attempt battery per channel — fs, /proc, git history, renown index query — as the written definition of "provable". ^decision ^phase0>}
+
+- {<First scope set: sol executors read code, specs, and principles/ read-only; the contact sheet / root ledger is readable only by the tide sprint's scope and writable by nothing but the spine. ^decision ^scope-set>}
+- Interim containment while the wall is built: dedicated Unix service user,
+  snapshot/rollback, no secrets on box beyond the bounded auth cache.
+- Step 1: confirm the hetzner kernel's Landlock ABI; pair with per-user
+  separation where network/signal scoping is absent.
+- The `harknessPaths` items in the governance demand are ratification item
+  **R1** and go first — unbundled from the rest of its approval batch.
+
+### Phase 0.5 — nativeization window (runs alongside Phase 0)
+
+- After R0, execute the per-consumer sequence, adopted verbatim: failing
+  fixture → native implementation → cutover → parity receipt → duplicate
+  deletion.
+- The census (8 consumers / 29 candidates / 37 RND members) is the
+  authoritative consumer registry; reconcile against the 7-app list and
+  displaced M15–M17 (O6, O7).
+- {<Queue unification: new proposals and demands are authored .rn; the two existing fleet/type-change-proposals/*.md (shore-stack-boundaries, goodwill-derived-analytics) are grandfathered but indexed by the census. ^decision>}
+
+### Phase 1 — goodwill v1 (P12 — one lighthouse first)
+
+{<The goodwill-core extraction is reshaped by P12: the public package ships the gift-economy graph engine rooted at ONE preference ledger — Sarthak's — behind a LedgerSource seam: GitLedger now, over git-recorded engagements; WritLedger the day writ activates. ^decision ^goodwill>}
+
+- Invariants as property tests on the exact-rational core: per-tier
+  conservation (outer ≤ inner), zero-value-without-engagement, replay
+  determinism, tide-reset idempotence.
+- The tide is a sprint: pinned evaluator, periodic; cadence = Sarthak's review
+  sessions (O3).
+- Constitution first: land the gift-economy prose as `principles/goodwill.rn`
+  (lens house, tide, long hall, contact sheet as canonical nomenclature);
+  complete the truncated internal-value sequence (O1); ratify the prohibition
+  split in the same change — KEEP never-grants-authority, WIDEN accounting to
+  agents, receive-side only (drift-channel entry #1).
+- Layering: goodwill-core stays pure (records, rational arithmetic, canonical
+  encoding, evaluator) with no dependency on fleet governance controllers;
+  fleet is the only decision consumer at first release. Goodwill ranks and
+  explains; deterministic gates decide.
+- Phase acceptance: the root ledger ingests real git engagements; allocation
+  reproduces byte-identically under replay; invariants green; one full tide
+  runs end-to-end on the live corpus.
+
+### Phase 2 — renown-first authorship
+
+- Sarthak's development surface = `.rn`: philosophy and principles, type
+  definitions in README (human route, protected surface), and proposals — the
+  demand queue IS his corpus. VS Code extension now; **darksight's
+  renown-workbench demand is the priority capability**.
+- Drift-push spine: per commit, extract the type definitions from README + the
+  renown spec; arktype relation compare old vs new (`old.extends(new)` →
+  widening; `new.extends(old)` → narrowing; neither → drift); push the
+  classified decision to Sarthak (channel O4).
+
+### Phase 3 — staged width (P4)
+
+- Streams 1–2 (ratifiable defaults): **darksight** (demand already filed) and
+  **shore** (draft parked at its activation gate).
+- The other five run as `.rn` demand manifests; wholenest-studio browser,
+  shell vibes, and bshown need seed repos/specs (O6).
+- {<Fan-out trigger: widen toward seven when a ratification batch is mostly app-specific rather than shared-core — measured from the demand queue; a number, not a vibe. ^decision>}
+
+### Ratification queue (each item its own decision — not one batch)
+
+1. **R0** — commit/gate the untracked nativeization foundation; landing
+   branch `codex/case-aware-renown` → `main` via Fable gate; Sarthak pushes.
+   *(executed 2026-08-19 — see DECISIONS)*
+2. **R1** — native harkness enforcement paths (the wall). First.
+   *(ratified in principle 2026-08-19; exact-byte ceremony owed — HANDOFF)*
+3. **R2** — protected fleet schemas/controllers (`closedSchemaPaths` +
+   `genericControlPaths`, incl. systemd units). *(same status as R1;
+   governance-glob portions direct-human-only)*
+4. **R3** — public renown workbench boundary (`darksightBoundaryPaths`).
+   *(same status as R1)*
+5. **R4** — account-authenticated bootstrap (`accountAuthPaths`) per plan §8.
+   *(same status as R1; governance-glob portions direct-human-only)*
+6. **R5** — this plan replaces DEVELOPMENT_PLAN.md's M5–M17 graph. *(DONE
+   2026-08-19, this edit, [ADR-0023])*
+
+### Open decisions (O1–O8)
+
+Held by Sarthak; enumerated in `plans/PLAN_consumer-inversion_20260819.rn` §10
+and in `HANDOFF-plan-v2.rn`. Nothing schedules against a closed one until its
+ruling lands here.
 
 ## Milestones
 
@@ -79,36 +188,13 @@ M0 bootstrap
       serve-before-accept (R3); integrated demo corpus + identity audit (R4). Runs between
       Wave B and Wave C; Wave C entry unchanged otherwise. Model policy for this program:
       Sonnet-5 executors, Fable-max design/acceptance (DECISIONS 2026-08-12).
-- [ ] **M5 — memore-core**: spectacles {never, guarantee(IR-ref), guidance, modify},
-      clause-structured composition, command shims. Demo: precedence laws; shimmed command.
-- [ ] **M6 — sprint-core**: sprint {spine, tissue, next}; frozen run manifest; run-log DB;
-      injected Spawner/Judge; no auto-promotion. Demo: hello sprint run, resumable.
-- [ ] **M7 — Harken** (product): `hark run <scope> -- cmd`, `hark explain/ground/audit`,
-      HARK_SHADOW mode, advisory labeling. Demo: allow vs deny+audit; claude under scope.
-      → opens **D2**.
-- [ ] **M8 — Written** (product): desk browser, search, cryptographic lock manifest +
-      verify hook. Demo: lock frozen spec; dispatched edit attempt blocked. → opens **D3**.
-- [ ] **M9 — Reknown** (product): .rnd container; permissions over **disjoint governed
-      regions only**; localhost agent API; uninstall-independence with Written absent.
-- [ ] **M10 — Mesmer** (product): instruction → spectacle tree (situations as rags); RAG
-      retrieval over rag index; recorded LLM fixtures in CI. → opens **D4**.
-- [ ] **M11 — Print** (product): register scripts as sprints; runs logged; spine
-      improvements proposal-only. Demo: dispatch-task run through Print. → opens **D5**.
-- [ ] **M12 — Linux grounding + Landlock subset** (background from M7): Lima VM + Linux CI;
-      Gate 0's 8 ADR artifacts; Rust harkd + minimal launcher (`packages/harkness-native/`);
-      landlock-representable subset; conformance passes identically advisory vs enforced.
-- [ ] **M13 — hark session semantics** (background): frozen launch transaction, 12-step
-      launcher, PTY/session lifecycle, revocation fence (per proposed plan; phased).
-- [ ] **M14 — Athena-rn**: execute `athena/renown-mvp-plan.md` (renown vocabulary,
-      deterministic ragraph, typed QueryPlan, gates G1–G4); graph scripts in Print; notes
-      in Reknown.
-- [ ] **M15 — Rough Harbors**: Reknown base app; Ship's-Log → Mesmer atomization; Written
-      search; acceptance per rough_harbors README-AI §20 (Matrix deferred).
-- [ ] **M16 — RSG**: feedmind rebuild TS-local-first; feeds as desks; per-source
-      verbatim/summarize/analyze grants (anchor-table separation); preferences as
-      spectacles; vector store decided at entry (find-tradeoffs).
-- [ ] **M17 — Press**: spectastic extension; memore-backed tooling knowledge; sprint
-      decomposition; persona spectacles; harkness knowledge boundaries.
+> **M5–M17 SUPERSEDED by PLAN v2 (2026-08-19, [ADR-0023]).** The former
+> M5/M6 contract material survives as pre-committed `specs/contracts/m5`–
+> `m8-interfaces.md` (Wave C entry work, now draft-ahead inputs under the
+> operating law); M12+M13 are promoted into Phase 0 (the wall); M14 Athena is
+> a census consumer; disposition of M15–M17 (Rough Harbors, RSG, Press) is
+> open decision **O7**. Reconciliation of the census's 8 consumers with the
+> 7-app list is **O6**.
 
 ## Dogfood ratchet
 
@@ -126,13 +212,25 @@ M0 bootstrap
 
 Gate mechanics: entering = commit `dogfood/gates/dN.json` + DECISIONS entry; leaving needs
 an explicit DECISIONS reversal. Until a package has 2 milestones without a P0, dogfooding
-wraps the dev process, never gates it.
+wraps the dev process, never gates it. **D2–D5 anchors (M7/M8/M10/M11) are displaced by
+PLAN v2; they re-anchor when O6/O7 resolve.**
 
 ## Standing rules
 
-- **Stack-first**: app/product executors fail honestly on stack gaps (`stack-gap.md` in
-  worktree → `stack-gaps/NNN-*.md` → generic conformance test → stack fix → app resumes
-  with unchanged test_content). No app-side workarounds — merge-gate smell list applies.
+- **Operating law (replaces "Stack-first", [ADR-0023])**: consumer apps draft ahead
+  against unactivated capabilities; the block is at ACTIVATION, never at build. A stack
+  gap becomes one `.rn` demand in `fleet/nativeization/demands/`
+  (`fleet/capability-demand@1`: `failingFixture`, `prohibition`, `acceptanceCommand`,
+  digests) — never an app-side workaround (merge-gate smell list still applies). Unblock
+  is per-consumer; each capability's activation gates on its parity receipt and, where
+  paths are protected, on the exact-byte signed approval (ADR-0022).
+- **Authoring rule [ADR-0023]**: any file that would be `.md` or `.json` is authored
+  `.rn` (or projected `.rnd`); ecosystem-mandated files (package.json, tsconfig) are
+  checked-in projections with `.rn` canonical. The two pre-existing
+  `fleet/type-change-proposals/*.md` are grandfathered but indexed by the census.
+- **Credentials rule [ADR-0023]**: credentials and auth material live outside every
+  groundable workspace and every executor-readable scope, except the executor's own
+  bounded cache.
 - **Task shape**: TaskRequest = one module boundary; 3–7 subtasks; 5–15 tests each;
   wave 0 = interfaces + fixtures; one manifest-owner task per wave; `--max-concurrent 3`.
 - **3-attempt locks**: never re-dispatch verbatim; triage (tests wrong / too big / spec
@@ -176,6 +274,10 @@ wraps the dev process, never gates it.
 
 ## Changelog
 
+- 2026-08-19: **PLAN v2 (consumer inversion) ratified [ADR-0023]** — this file's M5–M17
+  milestone graph is superseded by the sections above; canonical source
+  `plans/PLAN_consumer-inversion_20260819.rn`; DECISIONS 2026-08-19 records the
+  ratification queue dispositions, the interim-executor ruling, and R0.
 - 2026-08-14: **R4 closed — the renown deep-build program (R0–R4) is complete in code.**
   The e2e demo corpus drives all four R2 extensions and the R3 write-time surface end to
   end; the published documents are machine-verified against the shipped CLI; the
