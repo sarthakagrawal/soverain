@@ -24,13 +24,17 @@ import { parseArgs } from "node:util";
 
 import { indexCorpus } from "../../renown-index/src/indexer.ts";
 import { openIndex, type IndexHandle, type OpenIndexOptions } from "../../renown-index/src/schema.ts";
+import { adoptGaps, resolveIdentity, type AdoptIdentity } from "./adopt.ts";
+import { analyzeLedger } from "./analyze.ts";
 import { recall, type RecallEnvelope, type RecallHit } from "./recall.ts";
 
 const EXIT_HITS = 0;
 const EXIT_NO_HITS = 1;
 const EXIT_USAGE = 2;
 
-const USAGE = "usage: renown recall --corpus <root> [--db <path>] [--json] <question words...>";
+const USAGE =
+  "usage: renown recall --corpus <root> [--db <path>] [--json] [--adopt] <question words...>\n" +
+  "       renown recall analyze --ledger <path> [--json]";
 
 function usageError(message: string): number {
   process.stderr.write(`renown recall: ${message}\n${USAGE}\n`);
@@ -76,10 +80,18 @@ export async function runCli(
 ): Promise<number> {
   // The verb rides the argv (router seam); this single-verb package ignores it.
   const rest = argv.slice(1);
+  if (rest[0] === "analyze") return runAnalyze(rest.slice(1), env);
+  return runRecall(rest, env);
+}
 
+async function runRecall(
+  rest: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
   let corpus: string | undefined;
   let db: string | undefined;
   let json = false;
+  let adopt = false;
   let positionals: readonly string[];
   try {
     const parsed = parseArgs({
@@ -88,6 +100,7 @@ export async function runCli(
         corpus: { type: "string" },
         db: { type: "string" },
         json: { type: "boolean" },
+        adopt: { type: "boolean" },
       },
       allowPositionals: true,
       strict: true,
@@ -95,6 +108,7 @@ export async function runCli(
     corpus = parsed.values.corpus;
     db = parsed.values.db;
     json = parsed.values.json === true;
+    adopt = parsed.values.adopt === true;
     positionals = parsed.positionals;
   } catch (error) {
     return usageError(error instanceof Error ? error.message : "could not parse arguments");
@@ -103,6 +117,17 @@ export async function runCli(
   if (corpus === undefined) return usageError("--corpus <root> is required");
   if (positionals.length === 0) return usageError("a question is required");
   const question = positionals.join(" ");
+
+  // Fail-closed attribution (contract §1): resolved BEFORE any index is
+  // opened or any file is touched, so a missing declaration writes nothing.
+  let identity: AdoptIdentity | null = null;
+  if (adopt) {
+    const resolved = resolveIdentity(env);
+    if (!resolved.ok) {
+      return usageError(`--adopt requires environment variable ${resolved.missing} to be set`);
+    }
+    identity = resolved.identity;
+  }
 
   const options: OpenIndexOptions = db === undefined ? { env } : { db, env };
   let handle: IndexHandle;
@@ -123,10 +148,59 @@ export async function runCli(
       return environmentError([error instanceof Error ? error.message : String(error)], json);
     }
 
+    if (identity !== null) {
+      try {
+        adoptGaps(indexed.report.corpusRoot, envelope.gaps, identity);
+      } catch (error) {
+        return environmentError([error instanceof Error ? error.message : String(error)], json);
+      }
+    }
+
     if (json) process.stdout.write(`${JSON.stringify(envelope)}\n`);
     else for (const line of humanLines(envelope)) process.stdout.write(`${line}\n`);
     return envelope.hits.length > 0 ? EXIT_HITS : EXIT_NO_HITS;
   } finally {
     handle.close();
   }
+}
+
+async function runAnalyze(
+  rest: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<number> {
+  let ledger: string | undefined;
+  let json = false;
+  try {
+    const parsed = parseArgs({
+      args: [...rest],
+      options: {
+        ledger: { type: "string" },
+        json: { type: "boolean" },
+      },
+      allowPositionals: false,
+      strict: true,
+    });
+    ledger = parsed.values.ledger;
+    json = parsed.values.json === true;
+  } catch (error) {
+    return usageError(error instanceof Error ? error.message : "could not parse arguments");
+  }
+
+  if (ledger === undefined) return usageError("--ledger <path> is required");
+
+  let envelope: ReturnType<typeof analyzeLedger>;
+  try {
+    envelope = analyzeLedger(ledger);
+  } catch (error) {
+    return environmentError([error instanceof Error ? error.message : String(error)], json);
+  }
+
+  if (json) {
+    process.stdout.write(`${JSON.stringify(envelope)}\n`);
+  } else {
+    process.stdout.write(
+      `${envelope.ledger.records} record(s): ${envelope.ledger.judged} judged, ${envelope.ledger.unjudged} unjudged\n`,
+    );
+  }
+  return EXIT_HITS;
 }
