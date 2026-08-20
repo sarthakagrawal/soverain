@@ -242,10 +242,12 @@ PLAN v2; they re-anchor when O6/O7 resolve.**
   digests) — never an app-side workaround (merge-gate smell list still applies). Unblock
   is per-consumer; each capability's activation gates on its parity receipt and, where
   paths are protected, on the exact-byte signed approval (ADR-0022).
-- **Authoring rule [ADR-0023]**: any file that would be `.md` or `.json` is authored
-  `.rn` (or projected `.rnd`); ecosystem-mandated files (package.json, tsconfig) are
-  checked-in projections with `.rn` canonical. The two pre-existing
-  `fleet/type-change-proposals/*.md` are grandfathered but indexed by the census.
+- **Authoring rule [ADR-0023, extended by ADR-0030]**: any file that would be `.md` or
+  `.json` is authored `.rn` (or projected `.rnd`); ecosystem-mandated files
+  (package.json, tsconfig) are checked-in projections with `.rn` canonical. The two
+  pre-existing `fleet/type-change-proposals/*.md` are grandfathered but indexed by the
+  census.
+- **Renown is the language of developer prose [ADR-0030]**: {<every natural-language artifact written for developers — ADRs, DECISIONS entries, plans, contracts, handoffs, proposals, demands, request briefs, and comments inside source code — is authored AS renown, with sequences bounding load-bearing claims and rags naming their kind (`^decision`, `^constraint`, `^assumption`, `^risk`, `^evidence`, `^reversal`; in code `^invariant`, `^why`, `^hazard`, `^contract`). Text shown to an app's end user is excluded. ^decision ^authoring>} {<Source files stay `.ts`/`.rs` and compile unchanged — renown lives in their comments, scanned by `renown-profiles-code`, never by the markdown profile. ^constraint>} Annotate what binds later work, not every paragraph.
 - **Credentials rule [ADR-0023]**: credentials and auth material live outside every
   groundable workspace and every executor-readable scope, except the executor's own
   bounded cache.
