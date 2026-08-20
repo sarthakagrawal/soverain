@@ -323,7 +323,7 @@ describe("the stdio protocol suite (§1.5, §5.2.1)", () => {
     const caps = initialized.capabilities;
     const sync = caps["textDocumentSync"] as number | { change?: number };
     expect(typeof sync === "number" ? sync : sync.change).toBe(2);
-    expect(caps["completionProvider"]).toBeDefined();
+    expect(caps["completionProvider"]).toEqual({ triggerCharacters: ["^", "(", "[", "{", ","] });
     expect(caps["hoverProvider"]).toBeTruthy();
     expect(caps["definitionProvider"]).toBeTruthy();
     expect(caps["inlayHintProvider"]).toBeTruthy();

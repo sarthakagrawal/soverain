@@ -50,6 +50,7 @@ interface Item {
   label: string;
   kind: number;
   textEdit?: { range: Range; newText: string };
+  insertTextFormat?: number;
   documentation?: { kind: string; value: string };
   command?: { title: string; command: string; arguments?: readonly unknown[] };
 }
@@ -174,6 +175,33 @@ describe("completion (§1.2.1)", () => {
     expect(orphan?.command).toBeUndefined();
     const tag = items.find((i) => i.label === "binds");
     expect(tag?.command).toBeUndefined();
+  });
+
+  test("a completed declared tag offers documented modifier snippets in an incomplete sequence", async () => {
+    const m = await features();
+    const root = corpusCopy();
+    const state = await stateOver(root);
+    const text = "{<Draft memo. ^binds";
+    const doc = docFor(root, "docs/draft.md", text);
+    const items = (m["completionsAt"] as (s: unknown, d: Doc, p: Position) => readonly Item[])(
+      state,
+      doc,
+      posOf(text, text.length),
+    );
+
+    const tag = items.find((item) => item.label === "binds");
+    expect(tag?.documentation?.value).toContain("binds-likelihood");
+    expect(tag?.documentation?.value).toContain("required; scalar");
+    expect(tag?.documentation?.value).toContain("[0, 1]");
+
+    const snippet = items.find((item) => item.label === "binds — scalar modifier");
+    expect(snippet?.kind).toBe(15);
+    expect(snippet?.insertTextFormat).toBe(2);
+    expect(snippet?.textEdit?.newText).toBe("binds[${1:value}]");
+    expect(snippet?.textEdit?.range).toEqual({
+      start: posOf(text, text.indexOf("binds")),
+      end: posOf(text, text.length),
+    });
   });
 });
 

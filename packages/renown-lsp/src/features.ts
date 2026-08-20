@@ -5,8 +5,8 @@
  * Pure functions over a prepared `ServerState` (task 1, `src/server.ts`) and a
  * `FeatureDocument { uri, path, text }` — no connection, no IO beyond reading
  * the target card's bytes for the go-to-card byte→position conversion. A
- * document whose parse fails is fail-closed: completion returns `[]`, hover
- * and go-to-card return `null` (§1.2 preamble).
+ * The canonical parse remains authoritative. Incomplete documents may use the
+ * editor-only recovery view for cursor-local completion/hover/navigation.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -17,13 +17,9 @@ import type { Position, Range } from "vscode-languageserver/node";
 
 import {
   baseAsciiV1,
-  markdownProfile,
   metaTree,
   occurrenceLexeme,
-  parseDocument,
-  profileForPath,
   validateGraph,
-  type DocumentId,
   type GraphViolation,
   type RagId,
   type RagName,
@@ -34,6 +30,13 @@ import {
 } from "@soverain/renown-core";
 import { checkDeclarations, type RegistryEnvironment } from "@soverain/renown-index";
 
+import {
+  acceptsRagCompletion,
+  analyzeEditorDocument,
+  occurrenceAt,
+  type EditorAnalysis,
+  type EditorOccurrence,
+} from "./analysis.js";
 import { byteOffsetToPosition, positionToByteOffset, renownDiagnosticToRange, type ServerState } from "./server.js";
 
 // ─── §1.2 shared document shape ───────────────────────────────────────────────
@@ -42,6 +45,12 @@ export interface FeatureDocument {
   readonly uri: string;
   readonly path: string;
   readonly text: string;
+  readonly version?: number;
+  readonly analysis?: EditorAnalysis;
+}
+
+function analysisFor(doc: FeatureDocument): EditorAnalysis {
+  return doc.analysis ?? analyzeEditorDocument(doc);
 }
 
 // ─── §1.2.1 completion ────────────────────────────────────────────────────────
@@ -73,6 +82,7 @@ export interface CompletionItem {
   readonly label: string;
   readonly kind: number;
   readonly textEdit?: { readonly range: Range; readonly newText: string };
+  readonly insertTextFormat?: number;
   readonly documentation?: MarkupContent;
   readonly command?: Command;
 }
@@ -148,11 +158,55 @@ function receiptCommand(handle: RagName, def: ResolvedDefinition, uri: string, r
   return { title: "renown: record receipt", command: "renown.recordReceipt", arguments: [args] };
 }
 
-/** §1.2.1: one item per declared handle + one per declared tag; fail-closed on parse failure. */
+function tagDocumentation(state: ServerState, name: RagName): MarkupContent | undefined {
+  const tag = state.environment.tags.get(name);
+  if (tag === undefined) return undefined;
+  const dimension = state.environment.dimensions.get(tag.dimension);
+  const domain = dimension?.domain === null || dimension?.domain === undefined
+    ? "unbounded"
+    : `${dimension.domain.loClosed ? "[" : "("}${dimension.domain.lo}, ${dimension.domain.hi}${dimension.domain.hiClosed ? "]" : ")"}`;
+  return {
+    kind: "markdown",
+    value: [
+      `Declared tag for **${tag.dimension}**`,
+      `Modifier: ${tag.required ? "required" : "optional"}; ${tag.modifierKinds?.join(", ") ?? "scalar, interval, or set"}`,
+      `Domain: ${domain}`,
+    ].join("\n\n"),
+  };
+}
+
+const COMPLETION_KIND_SNIPPET = 15;
+const INSERT_TEXT_FORMAT_SNIPPET = 2;
+
+function modifierSnippetsAt(state: ServerState, doc: FeatureDocument, range: Range): readonly CompletionItem[] {
+  const start = positionToCharIndex(doc.text, range.start);
+  const end = positionToCharIndex(doc.text, range.end);
+  const current = doc.text.slice(start, end) as RagName;
+  const tag = state.environment.tags.get(current);
+  if (tag === undefined) return [];
+  const kinds = tag.modifierKinds ?? ["scalar", "interval", "set"] as const;
+  const documentation = tagDocumentation(state, current);
+  return kinds.map((kind): CompletionItem => {
+    const suffix = kind === "scalar"
+      ? "[${1:value}]"
+      : kind === "interval"
+        ? "[${1:lo},${2:hi}]"
+        : "{${1:value},${2:value}}";
+    return {
+      label: `${current} — ${kind} modifier`,
+      kind: COMPLETION_KIND_SNIPPET,
+      textEdit: { range, newText: `${current}${suffix}` },
+      insertTextFormat: INSERT_TEXT_FORMAT_SNIPPET,
+      ...(documentation === undefined ? {} : { documentation }),
+    };
+  });
+}
+
+/** §1.2.1: registry completion remains available through incomplete documents. */
 export function completionsAt(state: ServerState, doc: FeatureDocument, position: Position): readonly CompletionItem[] {
-  const profile = profileForPath(doc.path) ?? markdownProfile;
-  const parsed = parseDocument(doc.text, { documentId: doc.path as DocumentId, profile });
-  if (!parsed.ok) return [];
+  const analysis = analysisFor(doc);
+  const byteOffset = positionToByteOffset(doc.text, position);
+  if (!acceptsRagCompletion(analysis, byteOffset)) return [];
 
   const range = ragNameRunRange(doc.text, position);
   const items: CompletionItem[] = [];
@@ -174,38 +228,21 @@ export function completionsAt(state: ServerState, doc: FeatureDocument, position
   }
 
   for (const tag of state.environment.tags.keys()) {
-    items.push({ label: tag, kind: TAG_KIND, textEdit: { range, newText: tag } });
+    const documentation = tagDocumentation(state, tag);
+    items.push({
+      label: tag,
+      kind: TAG_KIND,
+      textEdit: { range, newText: tag },
+      ...(documentation === undefined ? {} : { documentation }),
+    });
   }
 
-  return items;
+  return [...items, ...modifierSnippetsAt(state, doc, range)];
 }
 
 // ─── §1.2.2 occurrence detection (hover, go-to-card share this) ──────────────
 
-interface Occurrence {
-  readonly name: RagName;
-  readonly explicitPin: number | null;
-}
-
-function findOccurrenceAt(text: string, path: string, byteOffset: number): Occurrence | null {
-  const profile = profileForPath(path) ?? markdownProfile;
-  const parsed = parseDocument(text, { documentId: path as DocumentId, profile });
-  if (!parsed.ok) return null;
-
-  for (const [id, record] of parsed.graph.sequences) {
-    if (!parsed.graph.ragIds.has(id as RagId)) continue;
-    const span = record.span;
-    if (span === null) continue;
-    if (byteOffset < span.startByte || byteOffset >= span.endByte) continue;
-    const { name } = occurrenceLexeme(parsed.graph, id as RagId);
-    const pinNode = metaTree(parsed.graph, id as RagId).children.find(
-      (child) => child.name === "def-v" && child.modifier?.kind === "scalar",
-    );
-    const pin = pinNode?.modifier?.kind === "scalar" ? Number(pinNode.modifier.value) : Number.NaN;
-    return { name, explicitPin: Number.isInteger(pin) && pin > 0 ? pin : null };
-  }
-  return null;
-}
+type Occurrence = EditorOccurrence;
 
 function selectedDefinition(state: ServerState, occurrence: Occurrence, lens: DefinitionLens | undefined): ResolvedDefinition | null {
   const outcome = state.cards.get(occurrence.name);
@@ -267,15 +304,22 @@ function declaredTagHover(state: ServerState, name: RagName): Hover | null {
 /** §1.2.3: every parsed rag has useful hover; defined identities add version, state, and drift detail. */
 export function hoverAt(state: ServerState, doc: FeatureDocument, position: Position, lens?: DefinitionLens): Hover | null {
   const byteOffset = positionToByteOffset(doc.text, position);
-  const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
+  const occurrence = occurrenceAt(analysisFor(doc), byteOffset);
   if (occurrence === null) return null;
 
   const outcome = state.cards.get(occurrence.name);
   const declaredPath = state.environment.entities.get(occurrence.name)?.card ?? state.environment.propositions.get(occurrence.name)?.card ?? null;
   if (outcome === undefined || !outcome.ok) {
     const tagHover = declaredTagHover(state, occurrence.name);
-    if (tagHover !== null) return tagHover;
-    if (declaredPath === null || !existsSync(join(state.corpusRoot, declaredPath))) return unresolvedHover(occurrence.name);
+    if (tagHover !== null) return occurrence.provisional
+      ? { contents: { kind: "markdown", value: `**Provisional editor recovery**\n\n${tagHover.contents.value}` } }
+      : tagHover;
+    if (declaredPath === null || !existsSync(join(state.corpusRoot, declaredPath))) {
+      const hover = unresolvedHover(occurrence.name);
+      return occurrence.provisional
+        ? { contents: { kind: "markdown", value: `**Provisional editor recovery**\n\n${hover.contents.value}` } }
+        : hover;
+    }
     const link = pathToFileURL(join(state.corpusRoot, declaredPath)).href;
     return { contents: { kind: "markdown", value: `**^${occurrence.name}** · **undefined**\n\nNeeds definition.\n\n[Open placeholder card](${link})` } };
   }
@@ -285,6 +329,7 @@ export function hoverAt(state: ServerState, doc: FeatureDocument, position: Posi
   const driftKinds = [...new Set(card.versions.flatMap((v) => v.drift.map((d) => d.kind)))].sort();
 
   const parts: string[] = [];
+  if (occurrence.provisional) parts.push("**Provisional editor recovery**");
   const familyPath = join(state.corpusRoot, "lexemes", `${baseAsciiV1(occurrence.name)}.rn`);
   if (baseAsciiV1(occurrence.name) !== (occurrence.name as string) || existsSync(familyPath)) {
     parts.push(`**^${occurrence.name}** · family **${baseAsciiV1(occurrence.name)}**`);
@@ -313,7 +358,7 @@ const SEQUENCE_BYTE_SPAN = /#b(\d+)-(\d+)$/;
 /** §1.2.7: the active version's `sequenceId` byte span, converted through the card bytes; frozen/no-active → the zero range. */
 export function definitionAt(state: ServerState, doc: FeatureDocument, position: Position, lens?: DefinitionLens): Location | null {
   const byteOffset = positionToByteOffset(doc.text, position);
-  const occurrence = findOccurrenceAt(doc.text, doc.path, byteOffset);
+  const occurrence = occurrenceAt(analysisFor(doc), byteOffset);
   if (occurrence === null) return null;
 
   const familyPath = join(state.corpusRoot, "lexemes", `${baseAsciiV1(occurrence.name)}.rn`);
@@ -435,10 +480,9 @@ function nearAtomDiagnostics(state: ServerState, doc: FeatureDocument, graph: Re
   return diagnostics;
 }
 
-/** §1.2.4: parseDocument + validateGraph + checkDeclarations, plus §1.2.6's near-atom hints; fail-closed on parse failure. */
+/** Strict parser + graph/declaration validation; recovery never alters diagnostics. */
 export function documentDiagnostics(state: ServerState, doc: FeatureDocument): readonly Diagnostic[] {
-  const profile = profileForPath(doc.path) ?? markdownProfile;
-  const parsed = parseDocument(doc.text, { documentId: doc.path as DocumentId, profile });
+  const parsed = analysisFor(doc).strict;
   if (!parsed.ok) return parsed.diagnostics.map((diagnostic) => toDiagnostic(doc.text, diagnostic));
 
   const graphViolations = validateGraph(parsed.graph);
@@ -475,10 +519,9 @@ export interface InlayHint {
 
 const INLAY_HINT_KIND_TYPE = 1;
 
-/** §1.2.5: a scalar modifier on a tag with a declared dimension hints the dimension right after `]`; fail-closed. */
+/** A scalar modifier on a tag with a declared dimension hints the dimension right after `]`; canonical graphs only. */
 export function inlayHints(state: ServerState, doc: FeatureDocument): readonly InlayHint[] {
-  const profile = profileForPath(doc.path) ?? markdownProfile;
-  const parsed = parseDocument(doc.text, { documentId: doc.path as DocumentId, profile });
+  const parsed = analysisFor(doc).strict;
   if (!parsed.ok) return [];
 
   const hints: InlayHint[] = [];

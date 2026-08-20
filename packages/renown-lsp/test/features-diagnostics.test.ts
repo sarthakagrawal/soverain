@@ -176,19 +176,22 @@ describe("near-atom hints and quick-fix (§1.2.6)", () => {
   });
 });
 
-describe("fail-closed documents (§1.2 preamble)", () => {
-  test("a failed parse has diagnostics and no completion/hover/definition/inlay semantics", async () => {
+describe("strict diagnostics with editor recovery (v0.6 §1)", () => {
+  test("a failed parse keeps strict diagnostics while local completion, hover, and navigation recover", async () => {
     const m = await features();
     const root = corpusCopy();
     const state = await stateOver(root);
-    const doc = docFor(root, "docs/broken.md", "{<never closed\n");
+    const text = "{<never closed\n\n{<draft ^e_acme-corp";
+    const doc = docFor(root, "docs/broken.md", text);
     const diags = (m["documentDiagnostics"] as (s: unknown, d: Doc) => readonly Diagnostic[])(state, doc);
     expect(diags.length).toBeGreaterThan(0);
     expect(diags[0]!.code).toBe("RN001");
     expect(diags[0]!.severity).toBe(1);
-    expect((m["completionsAt"] as (s: unknown, d: Doc, p: Position) => readonly unknown[])(state, doc, { line: 0, character: 3 })).toEqual([]);
-    expect((m["hoverAt"] as (s: unknown, d: Doc, p: Position) => unknown)(state, doc, { line: 0, character: 3 })).toBeNull();
-    expect((m["definitionAt"] as (s: unknown, d: Doc, p: Position) => unknown)(state, doc, { line: 0, character: 3 })).toBeNull();
+    const position = { line: 2, character: "{<draft ^e_ac".length };
+    expect((m["completionsAt"] as (s: unknown, d: Doc, p: Position) => readonly unknown[])(state, doc, position).length).toBeGreaterThan(0);
+    const hover = (m["hoverAt"] as (s: unknown, d: Doc, p: Position) => { contents?: { value?: string } } | null)(state, doc, position);
+    expect(hover?.contents?.value).toContain("Provisional editor recovery");
+    expect((m["definitionAt"] as (s: unknown, d: Doc, p: Position) => unknown)(state, doc, position)).not.toBeNull();
     expect((m["inlayHints"] as (s: unknown, d: Doc) => readonly unknown[])(state, doc)).toEqual([]);
   });
 });

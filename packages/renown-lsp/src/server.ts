@@ -32,15 +32,8 @@ import {
   BASE_FAMILY_ALGORITHM,
   RENOWN_SUPPORTED_GRAMMAR_VERSIONS,
   baseAsciiV1,
-  markdownProfile,
-  occurrenceLexeme,
-  parseDocument,
-  profileForPath,
-  type DocumentId,
-  type RagId,
   type RagName,
   type RenownDiagnostic,
-  type SourceSpan,
 } from "@soverain/renown-core";
 import { loadRegistryEnvironment, type RegistryEnvironment } from "@soverain/renown-index";
 import { readCard, readLockFile, type CardOutcome, type LockOutcome } from "@soverain/renown-identity";
@@ -56,6 +49,7 @@ import {
   type RecordReceiptArgs,
   type DefinitionLens,
 } from "./features.js";
+import { EditorAnalysisCache, occurrenceAt } from "./analysis.js";
 import { appendReceipt, type ReceiptRecord } from "./receipts.js";
 
 // ─── §4 errors (RL001–RL005) ──────────────────────────────────────────────────
@@ -265,23 +259,6 @@ export interface CardSummaryResult {
   readonly familyPath?: string | null;
 }
 
-function findOccurrenceAt(source: string, path: string, byteOffset: number): { readonly name: RagName; readonly span: SourceSpan } | null {
-  const documentId = path as DocumentId;
-  const profile = profileForPath(path) ?? markdownProfile;
-  const parsed = parseDocument(source, { documentId, profile });
-  if (!parsed.ok) return null;
-
-  for (const [id, record] of parsed.graph.sequences) {
-    if (!parsed.graph.ragIds.has(id as RagId)) continue;
-    const span = record.span;
-    if (span === null) continue;
-    if (byteOffset < span.startByte || byteOffset >= span.endByte) continue;
-    const { name } = occurrenceLexeme(parsed.graph, id as RagId);
-    return { name, span };
-  }
-  return null;
-}
-
 function corpusRelativePath(corpusRoot: string, uri: string): string | null {
   let filePath: string;
   try {
@@ -294,15 +271,10 @@ function corpusRelativePath(corpusRoot: string, uri: string): string | null {
   return rel.split(sep).join("/");
 }
 
-function resolveCardAt(state: ServerState, documents: TextDocuments<TextDocument>, uri: string, position: Position, documentPath?: string): CardSummaryResult | null {
-  const document = documents.get(uri);
-  if (document === undefined) return null;
-  const relativePath = documentPath ?? corpusRelativePath(state.corpusRoot, uri);
-  if (relativePath === null) return null;
-
-  const text = document.getText();
-  const byteOffset = positionToByteOffset(text, position);
-  const occurrence = findOccurrenceAt(text, relativePath, byteOffset);
+function resolveCardAt(state: ServerState, doc: FeatureDocument, position: Position): CardSummaryResult | null {
+  if (doc.analysis === undefined) return null;
+  const byteOffset = positionToByteOffset(doc.text, position);
+  const occurrence = occurrenceAt(doc.analysis, byteOffset);
   if (occurrence === null) return null;
 
   const baseFamily = baseAsciiV1(occurrence.name);
@@ -474,6 +446,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
     const states = new Map<string, ServerState | null>();
     const projections = new Map<string, VirtualProjectionInitialization>();
     const lenses = new Map<string, DefinitionLens>();
+    const analyses = new EditorAnalysisCache();
     let dynamicWatchRegistration = false;
     let clientInfo: { readonly name?: string; readonly version?: string } | null = null;
 
@@ -510,7 +483,13 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
       if (context === null) return null;
       const state = stateForRoot(context.corpusRoot);
       if (state === null) return null;
-      return { doc: { uri, path: context.path, text: document.getText() }, state, context };
+      const doc: FeatureDocument = {
+        uri,
+        path: context.path,
+        text: document.getText(),
+        version: document.version,
+      };
+      return { doc: { ...doc, analysis: analyses.analyze(doc) }, state, context };
     };
 
     const publishDiagnosticsFor = (uri: string): void => {
@@ -541,7 +520,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
       return {
         capabilities: {
           textDocumentSync: TextDocumentSyncKind.Incremental,
-          completionProvider: {},
+          completionProvider: { triggerCharacters: ["^", "(", "[", "{", ","] },
           hoverProvider: true,
           definitionProvider: true,
           inlayHintProvider: true,
@@ -569,12 +548,17 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
 
     connection.onDidChangeWatchedFiles(() => {
       for (const root of states.keys()) reloadRoot(root);
+      for (const document of documents.all()) publishDiagnosticsFor(document.uri);
     });
     documents.onDidSave((event) => {
       const context = documentContextFor(event.document.uri);
       if (context !== null) reloadRoot(context.corpusRoot);
     });
-    documents.onDidChangeContent((change) => publishDiagnosticsFor(change.document.uri));
+    documents.onDidChangeContent((change) => {
+      analyses.invalidate(change.document.uri);
+      publishDiagnosticsFor(change.document.uri);
+    });
+    documents.onDidClose((event) => analyses.invalidate(event.document.uri));
 
     connection.onRequest("renown/audit", async (params: { readonly uri?: string } | undefined): Promise<unknown> => {
       const requestedRoot = params?.uri === undefined ? corpusRoot : (documentContextFor(params.uri)?.corpusRoot ?? corpusRoot);
@@ -612,7 +596,7 @@ export async function startLspServer(env: Readonly<Record<string, string | undef
     connection.onRequest("renown/card", (params: { readonly uri: string; readonly position: Position }): CardSummaryResult | null => {
       const resolved = featureDocumentFor(params.uri);
       if (resolved === null) return null;
-      return resolveCardAt(resolved.state, documents, params.uri, params.position, resolved.context.path);
+      return resolveCardAt(resolved.state, resolved.doc, params.position);
     });
 
     connection.onCompletion((params) => {
