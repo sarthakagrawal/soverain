@@ -22,8 +22,11 @@ O6/O7)
 > **Phase 0.5 first amendment DONE:** per-consumer `nativeization check`
 > (suite 9e77d23 → executor 8f7b038 → merge dd5f46e; 10/10 attempt 1;
 > re-verified incl. live probes). **R3 boundary proposal DRAFTED + RULED.**
-> **IN FLIGHT:** Phase 0 wall contract (Fable architect,
-> `plans/phase0-wall-contract.rn`). **QUEUED (Fable-side):** freeze/classify
+> **Phase 0 wall contract LANDED** (`plans/phase0-wall-contract.rn`): six
+> free-path waves W1→W6 (compiler → ABI probe ∥ launcher → harkd → escape
+> battery → parity harness), Lima VM pinned as the dev substrate, R1 ceremony
+> reduced to two byte-sets, one §7 survivor folded into viewer records o3/o8.
+> **NEXT UP (Fable-side):** Lima provisioning + W1 dispatch · freeze/classify
 > darksight's replicas · goodwill invariant coverage · C4 editorial rulings ·
 > Fable acceptance of renown-R4. Resumption anchors: this line + the DECISIONS
 > 2026-08-19 entries + `HANDOFF-plan-v2.rn` (procedure reference) + the
