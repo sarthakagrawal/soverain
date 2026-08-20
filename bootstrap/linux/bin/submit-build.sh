@@ -17,6 +17,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "usage: soverain-build-submit [--wait] [--prompt FILE] [--job ID]" >&2; exit 64 ;;
   esac
 done
+cd /
 
 # shellcheck disable=SC1091
 source /etc/soverain-build/versions.env
@@ -29,6 +30,14 @@ if GIT_OPTIONAL_LOCKS=0 git -C "$authority" status --porcelain=v1 --untracked-fi
   echo "active authority is dirty; refusing to create a candidate" >&2
   exit 65
 fi
+
+host_audit=/var/lib/soverain-build/host-audit.json
+/usr/local/sbin/soverain-host-audit \
+  --authority "$authority" \
+  --auth-source /var/lib/soverain-build/codex-home/auth.json \
+  --phase pre-build \
+  --output "$host_audit"
+host_audit_digest="$(sha256sum "$host_audit" | awk '{print $1}')"
 
 prompt_real="$(realpath -- "$prompt_source")"
 [[ -f "$prompt_real" && ! -L "$prompt_source" ]] || { echo "prompt must be a regular non-symlink file" >&2; exit 65; }
@@ -59,29 +68,27 @@ install -d -o soverain-agent -g soverain-agent -m 0700 "$candidate_tmp"
 git -C "$authority" archive --format=tar HEAD | tar -C "$candidate_tmp" -xf -
 chown -R soverain-agent:soverain-agent "$candidate_tmp"
 
-runuser -u soverain-agent -- env \
-  HOME=/var/lib/soverain-build/agent-home \
-  PATH=/usr/local/bin:/usr/bin:/bin \
-  git -C "$candidate_tmp" init --quiet
-runuser -u soverain-agent -- git -C "$candidate_tmp" config user.name "Soverain candidate snapshot"
-runuser -u soverain-agent -- git -C "$candidate_tmp" config user.email "candidate@localhost.invalid"
-runuser -u soverain-agent -- git -C "$candidate_tmp" add -A
-runuser -u soverain-agent -- env \
+agent_env=(env -i HOME=/var/lib/soverain-build/agent-home PATH=/usr/local/bin:/usr/bin:/bin)
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" init --quiet
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" config user.name "Soverain candidate snapshot"
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" config user.email "candidate@localhost.invalid"
+runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" add -A
+runuser -u soverain-agent -- "${agent_env[@]}" \
   GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_DATE=2000-01-01T00:00:00Z \
   git -C "$candidate_tmp" commit --quiet -m "ephemeral authority snapshot $authority_commit"
-candidate_baseline="$(runuser -u soverain-agent -- git -C "$candidate_tmp" rev-parse HEAD)"
-if [[ -n "$(runuser -u soverain-agent -- git -C "$candidate_tmp" remote)" ]]; then
+candidate_baseline="$(runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" rev-parse HEAD)"
+if [[ -n "$(runuser -u soverain-agent -- "${agent_env[@]}" git -C "$candidate_tmp" remote)" ]]; then
   echo "candidate unexpectedly contains a Git remote" >&2
   exit 65
 fi
 
 # Dependency resolution is a deterministic setup process, not an AI process.
-# Lifecycle scripts are forbidden, and the later Codex sandbox has no command
-# network access.
-runuser -u soverain-agent -- env \
-  HOME=/var/lib/soverain-build/agent-home \
-  PATH=/usr/local/bin:/usr/bin:/bin \
-  bun install --cwd "$candidate_tmp" --frozen-lockfile --ignore-scripts
+# Lifecycle scripts are forbidden. The explicit hoisted linker is required
+# because the repository's conformance router discovers all canonical workspace
+# packages from the root installation; Bun 1.3 otherwise isolates undeclared
+# optional verb providers inside their direct consumers.
+runuser -u soverain-agent -- "${agent_env[@]}" \
+  bun install --cwd "$candidate_tmp" --frozen-lockfile --ignore-scripts --linker hoisted
 
 install -d -o root -g soverain-agent -m 0750 "$job_tmp"
 install -d -o soverain-agent -g soverain-agent -m 0700 "$job_tmp/output"
@@ -103,8 +110,12 @@ jq -n \
   --arg codexCliVersion "$codex_version" \
   --arg codexTreeDigest "$codex_tree_digest" \
   --arg promptDigest "$prompt_digest" \
+  --arg authMode "chatgpt-account" \
+  --arg hostAuditDigest "$host_audit_digest" \
   --arg createdAt "$created_at" \
-  '{schemaVersion: 1, jobId: $jobId, authorityCommit: $authorityCommit, authorityTree: $authorityTree, candidateBaselineCommit: $candidateBaselineCommit, model: $model, reasoningEffort: $reasoningEffort, codexCliVersion: $codexCliVersion, codexTreeDigest: $codexTreeDigest, promptDigest: $promptDigest, createdAt: $createdAt}' \
+  '{schemaVersion: 1, jobId: $jobId, authorityCommit: $authorityCommit, authorityTree: $authorityTree, candidateBaselineCommit: $candidateBaselineCommit,
+    model: $model, reasoningEffort: $reasoningEffort, codexCliVersion: $codexCliVersion, codexTreeDigest: $codexTreeDigest,
+    promptDigest: $promptDigest, authMode: $authMode, hostAuditDigest: $hostAuditDigest, createdAt: $createdAt}' \
   >"$job_tmp/request.json"
 chmod 0640 "$job_tmp/request.json"
 chown root:soverain-agent "$job_tmp/request.json"

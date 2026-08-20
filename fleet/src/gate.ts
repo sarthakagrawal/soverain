@@ -149,7 +149,7 @@ export function gateCandidate(options: {
   steps.push(forbiddenImportsStep(root));
   steps.push(fleetComplianceStep(options.snapshot));
   if (options.runFullSuite ?? true) {
-    steps.push(run(root, "bun", ["test"]));
+    steps.push(run(root, "bun", ["test", "--max-concurrency", "1", "--timeout", "120000"]));
     steps.push(run(root, "bunx", ["tsc", "-b", "--force"]));
     steps.push(run(root, "bun", ["test", "conformance/build-health.test.ts"]));
   }

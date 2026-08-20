@@ -5,6 +5,7 @@ if [[ "$(uname -s)" != "Linux" || "$(id -u)" -ne 0 ]]; then
   echo "run as root on Linux" >&2
   exit 64
 fi
+cd /
 
 failed=0
 pass() { echo "PASS $1"; }
@@ -63,7 +64,11 @@ else
 fi
 systemd-analyze verify /etc/systemd/system/soverain-fleet-promote.service /etc/systemd/system/soverain-fleet-consumer@.service >/dev/null \
   && pass "systemd units verify" || fail "systemd unit verification failed"
-runuser -u soverain-builder -- podman info >/dev/null 2>&1 \
+builder_uid="$(id -u soverain-builder)"
+runuser -u soverain-builder -- env -i \
+  HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus" PATH=/usr/local/bin:/usr/bin:/bin \
+  podman info >/dev/null 2>&1 \
   && pass "builder rootless Podman works" || fail "builder rootless Podman is unavailable"
 
 exit "$failed"

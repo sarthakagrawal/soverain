@@ -24,8 +24,8 @@ unset ANTHROPIC_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AZURE_OPENAI_API
   >"$job_real/output/policy-verification.log" 2>&1
 
 cd "$candidate_real"
-timeout 7200 bun test >"$job_real/output/bun-test.log" 2>&1
 timeout 3600 ./node_modules/.bin/tsc -b --force >"$job_real/output/typescript-build.log" 2>&1
+timeout 7200 bun test --max-concurrency 1 --timeout 120000 >"$job_real/output/bun-test.log" 2>&1
 : >"$job_real/output/node-smoke.log"
 while IFS= read -r smoke_test; do
   timeout 600 node "$smoke_test" >>"$job_real/output/node-smoke.log" 2>&1

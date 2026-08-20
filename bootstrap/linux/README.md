@@ -1,57 +1,51 @@
-# One-clone Linux Soverain builder
+# Account-authenticated Linux Fleet builder
 
-This directory turns the canonical `soverain2` repository into a complete Linux build host. It does not create a second Soverain repository, publish a package, select a dependency version, or activate an authority. The only remote clone is `/srv/soverain2`; agent candidates are temporary snapshots with a new local baseline commit, no remote, and no authority role.
+This directory turns the canonical `/srv/soverain2` checkout into a complete Linux Fleet build host. It creates no second authority, publishes no package, and activates no candidate. Build candidates are disposable snapshots with a local baseline commit and no remote.
 
-## What the bootstrap installs
+## Authentication and execution boundary
 
-- Ubuntu/Debian build packages, rootless Podman, Git, and the native compiler toolchain.
-- Checksum-pinned Node 24.16.0 plus integrity-pinned Bun 1.3.10 and Codex CLI 0.145.0 on Linux x86-64 or ARM64.
-- The Fleet Fabric's distinct human, agent, builder, and runtime identities and its Linux verification image.
-- A machine-wide Codex requirements policy that disables multi-agent mode, plugins, apps, MCP servers, browser/computer use, web search, hooks, remote control, and command network access.
-- A root-owned native launcher that accepts only a job identifier and supplies the exact `gpt-5.6-sol` model, `xhigh` reasoning effort, OpenAI provider, workspace sandbox, ephemeral state, and noninteractive approval policy. Callers cannot pass a model or provider argument.
-- A host-encrypted `systemd-creds` secret; an anonymous-pipe broker that decrypts, drops permanently to the non-login agent identity, and closes the pipe before Codex starts; separate hardened units for Codex, credential-free/private-network verification, and root orchestration; job receipts; and a build-host doctor. Candidate code never receives a credential path or credential environment variable.
+The bootstrap uses an existing Codex ChatGPT login, not an API key. `--account-auth-source` must name a regular, non-symlink, root-owned `0600` file. Before copying anything, the bootstrap runs `codex login status` with that cache and requires `Logged in using ChatGPT`. It installs the cache as `/var/lib/soverain-build/codex-home/auth.json`, owned only by the non-login `soverain-agent`, without printing or logging its contents. This follows the official [Codex headless authentication-cache guidance](https://learn.chatgpt.com/docs/auth); the cache must be treated like a password.
 
-“Only Codex 5.6 agents” means every AI process launched by this system is the pinned Codex 5.6 Sol process. Git, the package manager, compiler, test runner, systemd, and Podman remain deterministic non-AI processes. Multi-agent execution is disabled rather than silently selecting cheaper models for subagents.
+Codex CLI 0.145.0 is checksum/integrity pinned and launched with `gpt-5.6-sol`, `xhigh` reasoning, `approval_policy="never"`, and `--dangerously-bypass-approvals-and-sandbox`. Full command access is intentional, but it begins only after systemd has selected the unprivileged `soverain-agent`, removed capabilities and supplementary groups, enabled `NoNewPrivileges`, and constructed a strict filesystem namespace. The agent can modify its candidate, job output, private temporary directory, Codex state, and its own account cache. It cannot access `/srv/soverain2`, `/root`, old Soverain storage, Fleet promotion state, systemd control paths, host credential stores, or container sockets.
 
-OpenAI documents API-key authentication as the recommended path for programmatic Codex CLI workflows. It also documents that managed model settings are defaults an explicit CLI choice can override. Consequently, model exclusivity is enforced at the root-owned launch boundary, while `requirements.toml` enforces the security settings it supports. See the official [Codex CLI](https://developers.openai.com/codex/cli), [authentication](https://developers.openai.com/codex/auth), [managed configuration](https://learn.chatgpt.com/docs/enterprise/managed-configuration), and [GPT-5.6 model guidance](https://developers.openai.com/api/docs/guides/model-guidance?model=gpt-5.6).
+Because Codex's command sandbox is disabled, commands inside this service boundary can potentially inspect the service account cache and use the service's network connection. That is an explicitly accepted temporary risk until native Landlock enforcement replaces this boundary.
 
-## Fresh-server command
+## Automatic host audit and quarantine
 
-The two unavoidable inputs are Git access for the initial clone and an OpenAI API key authorized to use `gpt-5.6-sol`. On a fresh Ubuntu or Debian system with systemd:
+`soverain-host-audit` runs before and after Fleet installation and before every build submission. It directly queries `origin/main` with `git ls-remote`; cached remote-tracking refs never establish freshness. Its secret-free JSON report inventories:
+
+- authority commit/tree, cleanliness, sanitized remote metadata, and the directly queried remote commit;
+- Codex binaries and hashes, ChatGPT auth file metadata/hash/status, and root Codex configuration state;
+- matching processes, listeners, tmux/mosh counts, cron metadata, systemd/failed units, legacy identities, and legacy storage metadata;
+- blockers, warnings, exact remediations, and hashes needed to reproduce the decision.
+
+With `--remediate`, it masks inactive Sol/Fable/steward units, resets failed transient verifier state, and replaces an unrestricted root Codex configuration with a read-only/on-request configuration after preserving the original in `/var/lib/soverain-host-audit/quarantine`. It never removes the root ChatGPT cache, stops tmux/mosh, or moves/deletes legacy data. Any active legacy agent, active conflicting unit, dirty/stale authority, failed remote query, or invalid auth cache is a blocker.
+
+## Minimal server invocation
+
+The protected governance commit must already be human-signed and pushed. On a server whose root Codex CLI is logged in through ChatGPT:
 
 ```bash
-sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0750 /srv/soverain2
 git clone <CANONICAL-SOVERAIN2-REMOTE> /srv/soverain2
-printf '%s' "$OPENAI_API_KEY" | sudo /srv/soverain2/bootstrap-linux.sh --credential-stdin
+sudo /srv/soverain2/bootstrap-linux.sh \
+  --account-auth-source /root/.codex/auth.json
 ```
 
-The bootstrap fails closed unless the clone resolves exactly to `/srv/soverain2`, is clean, and contains this policy. It reads the credential before package installation, encrypts it to the host with `systemd-creds`, removes the plaintext temporary file, installs the host, builds the verifier image, runs the build doctor, and launches one complete Codex 5.6 build job. The command exits nonzero if provisioning, the agent, protected-diff enforcement, `bun test`, the TypeScript composite build, or any Node source–`dist` smoke check fails.
+That single bootstrap invocation audits and quarantines legacy state, verifies the clone directly against GitHub, installs the pinned toolchain and Fleet identities, copies the account cache, builds the rootless verifier image, runs the outer-boundary write canary, performs the post-install audit and doctor, and launches one complete account-authenticated Codex build.
 
-Use `--skip-initial-build` only when provisioning must finish before the first billable model call. If an encrypted credential already exists, an idempotent rerun does not require `--credential-stdin`. `--job ID` selects the initial job identifier.
+Use `--skip-initial-build` only to provision without the first model call. On an idempotent rerun, the already-installed account cache may be used without repeating `--account-auth-source`. `--job ID` selects the initial job identifier.
 
-## Later build jobs
+## Evidence and later jobs
 
-The default build prompt is root-owned. A human operator may submit it again or copy in a task-specific prompt:
+Run later jobs with:
 
 ```bash
 sudo soverain-build-submit --wait
 sudo soverain-build-submit --wait --job renown-index-fix --prompt /root/renown-index-fix.md
 ```
 
-Each job produces:
+Each request receipt records the authority commit/tree, candidate baseline, exact model/effort and CLI/package digest, prompt digest, `authMode: "chatgpt-account"`, and the SHA-256 digest of the audit report that admitted the job. Output includes the Codex event stream/final message, protected-diff evidence, the full Bun test log, TypeScript composite-build log, Node source/dist smoke checks, and the final systemd result.
 
-- `/var/lib/soverain-build/jobs/<job>/request.json`: authority commit/tree, isolated candidate baseline, exact model/effort, CLI version and package-tree digest, and prompt digest;
-- `output/events.jsonl` and `output/final.md`: Codex event stream and final report;
-- `output/agent-diff.json`: changed paths plus the protected/control-surface decision;
-- `output/bun-test.log`, `output/typescript-build.log`, and `output/node-smoke.log`: independent acceptance evidence;
-- `result.json`: systemd result and exit status.
+The deterministic `soverain-build-boundary-canary.service` uses the same outer restrictions as Codex. It proves candidate and private `/tmp` writes succeed while attempted writes to the authority, root home, old runtime, systemd units, host credentials, and promotion paths fail. The initial build separately proves the pinned Codex process can make a successful model call through the ChatGPT account. `sudo soverain-build-doctor` rechecks those results, direct remote freshness, authentication, installed-file digests, unit policy, identities, rootless Podman, masked legacy units, and repository cleanliness.
 
-The candidate lives at `/var/lib/soverain-build/candidates/<job>` beneath a root-owned parent the agent cannot rename. It has no Git remote and is never exposed through `SOVERAIN2_ROOT`. Nothing automatically applies its changes to `/srv/soverain2`; later review and the existing Fleet promotion broker remain mandatory. `/srv/soverain-candidates` remains reserved for separately reviewed Fleet promotion candidates.
-
-Run `sudo soverain-build-doctor` to recheck tool versions, unit policy, identities, rootless Podman, installed-file digests, repository cleanliness, and the agent-control surface.
-
-## Deliberate human gates
-
-Bootstrap never edits or ratifies the protected-surface manifest, signer policy, canonical types, package exports, or authority pointer. It never installs a FIDO public key and never promotes a candidate. Those are separate human-only actions by design. Until they are completed, this host can build and produce evidence but cannot activate a Soverain fleet epoch.
-
-To upgrade Node, Bun, or Codex, a human must update `versions.env` and every architecture-specific integrity value, review the launcher and policy compatibility, rerun the tests, and deploy the resulting clean repository epoch. Floating `latest` installs and in-place Codex self-updates are disabled.
+Nothing applies a candidate to `/srv/soverain2`. Protected-surface approval, signing, activation, and promotion remain separate human-governed operations.

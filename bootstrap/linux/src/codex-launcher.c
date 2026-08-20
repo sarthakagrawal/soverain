@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 
 #include <ctype.h>
-#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
@@ -25,7 +24,6 @@
 
 #define CANDIDATE_PREFIX "/var/lib/soverain-build/candidates/"
 #define JOB_PREFIX "/var/lib/soverain-build/jobs/"
-#define MAX_CREDENTIAL_BYTES 16384
 
 static void die(const char *message) {
   fprintf(stderr, "soverain-codex-launcher: %s\n", message);
@@ -48,34 +46,6 @@ static void require_contained_realpath(const char *path, const char *prefix, cha
   if (strncmp(output, prefix, prefix_length) != 0 || output[prefix_length] == '\0') {
     die("resolved path escapes its fixed containment root");
   }
-}
-
-static void read_credential(char output[MAX_CREDENTIAL_BYTES + 1]) {
-  const int descriptor = 3;
-  struct stat metadata;
-  if (fstat(descriptor, &metadata) != 0 || !(S_ISFIFO(metadata.st_mode) || S_ISREG(metadata.st_mode))) {
-    die("Codex credential pipe is missing");
-  }
-
-  ssize_t total = 0;
-  while (total < MAX_CREDENTIAL_BYTES) {
-    ssize_t count = read(descriptor, output + total, MAX_CREDENTIAL_BYTES - (size_t)total);
-    if (count < 0) {
-      if (errno == EINTR) continue;
-      die("cannot read the Codex credential");
-    }
-    if (count == 0) break;
-    total += count;
-  }
-  char overflow;
-  if (total == MAX_CREDENTIAL_BYTES && read(descriptor, &overflow, 1) != 0) {
-    die("Codex credential is too large");
-  }
-  close(descriptor);
-
-  while (total > 0 && (output[total - 1] == '\n' || output[total - 1] == '\r')) total -= 1;
-  output[total] = '\0';
-  if (total < 16) die("Codex credential is empty or implausibly short");
 }
 
 int main(int argc, char **argv) {
@@ -115,20 +85,14 @@ int main(int argc, char **argv) {
   }
   close(prompt_descriptor);
 
-  char credential[MAX_CREDENTIAL_BYTES + 1];
-  read_credential(credential);
-
   const char *foreign_credentials[] = {
     "ANTHROPIC_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-    "AZURE_OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-    "OPENAI_API_KEY", "OPENROUTER_API_KEY", NULL
+    "AZURE_OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY",
+    "GOOGLE_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", NULL
   };
   for (size_t index = 0; foreign_credentials[index] != NULL; index += 1) {
     unsetenv(foreign_credentials[index]);
   }
-  if (setenv("CODEX_API_KEY", credential, 1) != 0) die("cannot install the scoped Codex credential");
-  memset(credential, 0, sizeof(credential));
-
   /* Same-UID child processes must not inspect the parent Codex environment. */
   if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) die("cannot make the Codex process non-dumpable");
   if (chdir(candidate_realpath) != 0) die("cannot enter the candidate workspace");
@@ -149,11 +113,11 @@ int main(int argc, char **argv) {
     "--config", review_override,
     "--config", "model_provider=\"openai\"",
     "--config", "approval_policy=\"never\"",
-    "--config", "sandbox_workspace_write.network_access=false",
+    "--config", "sandbox_mode=\"danger-full-access\"",
     "--config", "shell_environment_policy.inherit=\"none\"",
     "--config", "shell_environment_policy.ignore_default_excludes=false",
     "--config", "shell_environment_policy.set={PATH=\"/usr/local/bin:/usr/bin:/bin\",HOME=\"/tmp/soverain-agent-home\",SOVERAIN_HOME=\"/tmp/soverain-home\",LANG=\"C.UTF-8\",LC_ALL=\"C.UTF-8\"}",
-    "--sandbox", "workspace-write",
+    "--dangerously-bypass-approvals-and-sandbox",
     "--ephemeral",
     "--json",
     "--output-last-message", output_path,

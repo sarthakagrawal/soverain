@@ -6,15 +6,23 @@ if [[ "$(uname -s)" != "Linux" || "$(id -u)" -ne 0 ]]; then
   exit 64
 fi
 
-credential_stdin=false
+account_auth_source=""
 run_initial_build=true
 initial_job=""
+sensitive_temp=""
+cleanup() {
+  if [[ -n "$sensitive_temp" && -f "$sensitive_temp" ]]; then
+    chmod 000 "$sensitive_temp" 2>/dev/null || true
+    rm -f -- "$sensitive_temp"
+  fi
+}
+trap cleanup EXIT
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --credential-stdin) credential_stdin=true; shift ;;
+    --account-auth-source) [[ $# -ge 2 ]] || { echo "--account-auth-source requires a file" >&2; exit 64; }; account_auth_source="$2"; shift 2 ;;
     --skip-initial-build) run_initial_build=false; shift ;;
     --job) [[ $# -ge 2 ]] || { echo "--job requires an identifier" >&2; exit 64; }; initial_job="$2"; shift 2 ;;
-    *) echo "usage: bootstrap.sh [--credential-stdin] [--skip-initial-build] [--job ID]" >&2; exit 64 ;;
+    *) echo "usage: bootstrap.sh [--account-auth-source FILE] [--skip-initial-build] [--job ID]" >&2; exit 64 ;;
   esac
 done
 
@@ -29,30 +37,74 @@ if GIT_OPTIONAL_LOCKS=0 git -C "$repo_root" status --porcelain=v1 --untracked-fi
   echo "the cloned authority must be clean before bootstrap" >&2
   exit 65
 fi
+authority_head="$(git -C "$repo_root" rev-parse HEAD)"
+remote_main="$(git -C "$repo_root" ls-remote --exit-code origin refs/heads/main 2>/dev/null | awk 'NR == 1 {print $1}')"
+[[ "$remote_main" =~ ^[0-9a-f]{40}$ && "$authority_head" == "$remote_main" ]] || {
+  echo "authority HEAD is stale or the direct origin/main query failed" >&2
+  exit 65
+}
+
+[[ -d /tmp && ! -L /tmp ]] || { echo "/tmp must be a real directory" >&2; exit 65; }
+read -r tmp_uid tmp_gid tmp_mode < <(stat -Lc '%u %g %a' /tmp)
+if [[ "$tmp_uid" != 0 || "$tmp_gid" != 0 || "$tmp_mode" != 1777 ]]; then
+  chown root:root /tmp
+  chmod 1777 /tmp
+fi
+cd /
 
 # shellcheck disable=SC1091
 source "$script_root/versions.env"
 [[ "$SOVERAIN_BOOTSTRAP_SCHEMA" == 1 ]] || { echo "unsupported bootstrap schema" >&2; exit 65; }
 [[ "$CODEX_MODEL" == gpt-5.6-sol ]] || { echo "only the explicit gpt-5.6-sol model is allowed" >&2; exit 65; }
 
-credential_path=/etc/credstore.encrypted/soverain-codex-api-key.cred
-credential_plain=""
-cleanup() {
-  if [[ -n "$credential_plain" && -f "$credential_plain" ]]; then
-    chmod 000 "$credential_plain" || true
-    rm -f -- "$credential_plain"
-  fi
-}
-trap cleanup EXIT
+# Install the signed requirements before asking Codex to inspect an existing
+# account cache. This makes reruns self-repairing if an older requirements file
+# prevents the CLI from starting at all.
+install -d -o root -g root -m 0755 /etc/codex
+install -o root -g root -m 0644 "$script_root/policy/requirements.toml" /etc/codex/requirements.toml
 
-if $credential_stdin; then
-  credential_plain="$(mktemp /run/soverain-codex-key.XXXXXX)"
-  chmod 0600 "$credential_plain"
-  dd of="$credential_plain" bs=16385 count=1 status=none
-  credential_size="$(wc -c <"$credential_plain")"
-  [[ "$credential_size" -ge 16 && "$credential_size" -le 16384 ]] || { echo "credential is empty, too short, or too large" >&2; exit 65; }
-elif [[ ! -f "$credential_path" ]]; then
-  echo "first bootstrap requires --credential-stdin with an OpenAI API key on standard input" >&2
+canonical_auth=/var/lib/soverain-build/codex-home/auth.json
+if [[ -z "$account_auth_source" ]]; then
+  [[ -f "$canonical_auth" && ! -L "$canonical_auth" ]] || {
+    echo "first bootstrap requires --account-auth-source /root/.codex/auth.json" >&2
+    exit 65
+  }
+  account_auth_source="$canonical_auth"
+fi
+[[ -f "$account_auth_source" && ! -L "$account_auth_source" ]] || {
+  echo "account authentication source must be a regular non-symlink file" >&2
+  exit 65
+}
+auth_real="$(realpath -- "$account_auth_source")"
+[[ "$auth_real" == "$account_auth_source" ]] || { echo "account authentication source must use its canonical path" >&2; exit 65; }
+read -r auth_uid auth_gid auth_mode < <(stat -Lc '%u %g %a' "$account_auth_source")
+if [[ "$account_auth_source" != "$canonical_auth" ]]; then
+  [[ "$auth_uid" == 0 && "$auth_gid" == 0 && "$auth_mode" == 600 ]] || {
+    echo "account authentication source must be root-owned mode 0600" >&2
+    exit 65
+  }
+else
+  id soverain-agent >/dev/null 2>&1 || { echo "installed account cache has no service identity" >&2; exit 65; }
+  [[ "$auth_uid" == "$(id -u soverain-agent)" && "$auth_gid" == "$(id -g soverain-agent)" && "$auth_mode" == 600 ]] || {
+    echo "installed account cache must be service-owned mode 0600" >&2
+    exit 65
+  }
+fi
+source_codex="$(command -v codex 2>/dev/null || true)"
+[[ -n "$source_codex" ]] || { echo "an already authenticated Codex CLI is required to validate the account cache" >&2; exit 69; }
+source_auth_status=false
+if [[ "$account_auth_source" == "$canonical_auth" ]]; then
+  if runuser -u soverain-agent -- env -i CODEX_HOME="$(dirname -- "$account_auth_source")" \
+      HOME=/var/lib/soverain-build/agent-home PATH=/usr/local/bin:/usr/bin:/bin \
+      "$source_codex" login status 2>&1 | grep -Fq 'Logged in using ChatGPT'; then
+    source_auth_status=true
+  fi
+elif env -i CODEX_HOME="$(dirname -- "$account_auth_source")" HOME=/root PATH=/usr/local/bin:/usr/bin:/bin \
+    "$source_codex" login status 2>&1 | grep -Fq 'Logged in using ChatGPT'; then
+  source_auth_status=true
+fi
+if ! $source_auth_status; then
+  echo "account authentication source is not logged in through ChatGPT" >&2
   exit 65
 fi
 
@@ -68,10 +120,21 @@ case "${ID:-}" in
 esac
 
 export DEBIAN_FRONTEND=noninteractive
-apt-get update
+apt-get update --error-on=any
 apt-get install -y --no-install-recommends \
-  build-essential ca-certificates curl git jq openssh-client podman \
+  build-essential ca-certificates curl git iproute2 jq openssh-client podman procps \
   slirp4netns fuse-overlayfs uidmap util-linux xz-utils systemd
+
+# This is the pre-install audit of Fleet state. Installing baseline inspection
+# utilities above does not install or activate Fleet. Remediation only masks
+# inactive legacy units, resets stale failed state, and quarantines the unsafe
+# root Codex config while preserving its ChatGPT auth cache.
+"$script_root/bin/host-audit.sh" \
+  --authority "$repo_root" \
+  --auth-source "$account_auth_source" \
+  --phase pre-install \
+  --remediate \
+  --output /var/lib/soverain-host-audit/pre-install.json
 
 case "$(uname -m)" in
   x86_64|amd64)
@@ -110,7 +173,7 @@ if [[ ! -x "$node_root/bin/node" ]]; then
 fi
 [[ "$($node_root/bin/node --version)" == "v$NODE_VERSION" ]] || { echo "installed Node version mismatch" >&2; exit 70; }
 
-export PATH="$node_root/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH="$node_root/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 npm_cli="$node_root/lib/node_modules/npm/bin/npm-cli.js"
 registry_integrity() {
   "$node_root/bin/node" "$npm_cli" view "$1" dist.integrity --json | jq -er .
@@ -164,25 +227,46 @@ fi
 loginctl enable-linger soverain-builder
 builder_uid="$(id -u soverain-builder)"
 install -d -o soverain-builder -g soverain-builder -m 0700 "/run/user/$builder_uid"
-runuser -u soverain-builder -- env \
+builder_env=(env -i \
   HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
-  podman system migrate >/dev/null
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$builder_uid/bus" \
+  PATH=/usr/local/bin:/usr/bin:/bin)
+runuser -u soverain-builder -- "${builder_env[@]}" podman system migrate >/dev/null
 
 install -d -o root -g root -m 0755 /usr/local/libexec/soverain-build
 install -d -o root -g root -m 0755 /usr/local/share/soverain-build/prompts
-install -d -o root -g root -m 0755 /etc/soverain-build /etc/codex /etc/credstore.encrypted
+install -d -o root -g root -m 0755 /etc/soverain-build
 install -d -o root -g root -m 0755 /var/lib/soverain-build
 install -d -o root -g root -m 0755 /var/lib/soverain-build/jobs
 install -d -o root -g soverain-agent -m 0710 /var/lib/soverain-build/candidates
 install -d -o soverain-agent -g soverain-agent -m 0700 \
   /var/lib/soverain-build/agent-home \
-  /var/lib/soverain-build/codex-state
-install -d -o root -g soverain-agent -m 0750 /var/lib/soverain-build/codex-home
+  /var/lib/soverain-build/codex-state \
+  /var/lib/soverain-build/codex-home \
+  /var/lib/soverain-build/boundary-canary \
+  /var/lib/soverain-build/boundary-canary/candidate
 install -d -o soverain-agent -g soverain-agent -m 0700 /var/log/soverain-build/codex
 
 install -o root -g soverain-agent -m 0644 "$script_root/policy/config.toml" \
   /var/lib/soverain-build/codex-home/config.toml
-install -o root -g root -m 0644 "$script_root/policy/requirements.toml" /etc/codex/requirements.toml
+if [[ "$account_auth_source" != "$canonical_auth" ]]; then
+  sensitive_temp="$(mktemp /var/lib/soverain-build/codex-home/.auth.json.XXXXXX)"
+  install -o soverain-agent -g soverain-agent -m 0600 "$account_auth_source" "$sensitive_temp"
+  mv -f -- "$sensitive_temp" "$canonical_auth"
+  sensitive_temp=""
+fi
+read -r installed_auth_uid installed_auth_gid installed_auth_mode < <(stat -Lc '%u %g %a' "$canonical_auth")
+[[ "$installed_auth_uid" == "$(id -u soverain-agent)" \
+  && "$installed_auth_gid" == "$(id -g soverain-agent)" \
+  && "$installed_auth_mode" == 600 ]] || { echo "installed account cache ownership or mode is invalid" >&2; exit 70; }
+if ! runuser -u soverain-agent -- env -i \
+    CODEX_HOME=/var/lib/soverain-build/codex-home \
+    HOME=/var/lib/soverain-build/agent-home \
+    PATH=/usr/local/bin:/usr/bin:/bin \
+    /usr/local/bin/codex login status 2>&1 | grep -Fq 'Logged in using ChatGPT'; then
+  echo "pinned Codex did not accept the copied ChatGPT account cache" >&2
+  exit 70
+fi
 install -o root -g root -m 0644 "$script_root/versions.env" /etc/soverain-build/versions.env
 install -o root -g root -m 0644 "$script_root/prompts/build.md" /usr/local/share/soverain-build/prompts/build.md
 
@@ -198,26 +282,19 @@ install -o root -g root -m 0755 "$script_root/bin/check-agent-diff.ts" /usr/loca
 install -o root -g root -m 0755 "$script_root/bin/verify-build.sh" /usr/local/libexec/soverain-build/verify-build
 install -o root -g root -m 0755 "$script_root/bin/finalize-run.sh" /usr/local/libexec/soverain-build/finalize-run
 install -o root -g root -m 0755 "$script_root/bin/orchestrate.sh" /usr/local/libexec/soverain-build/orchestrate
-install -o root -g root -m 0755 "$script_root/bin/credential-broker.sh" /usr/local/libexec/soverain-build/credential-broker
+install -o root -g root -m 0755 "$script_root/bin/account-broker.sh" /usr/local/libexec/soverain-build/account-broker
+install -o root -g root -m 0755 "$script_root/bin/boundary-canary.sh" /usr/local/libexec/soverain-build/boundary-canary
 install -o root -g root -m 0755 "$script_root/bin/submit-build.sh" /usr/local/sbin/soverain-build-submit
 install -o root -g root -m 0755 "$script_root/bin/doctor.sh" /usr/local/sbin/soverain-build-doctor
+install -o root -g root -m 0755 "$script_root/bin/host-audit.sh" /usr/local/sbin/soverain-host-audit
 install -o root -g root -m 0644 "$script_root/systemd/soverain-codex-build@.service" \
   /etc/systemd/system/soverain-codex-build@.service
 install -o root -g root -m 0644 "$script_root/systemd/soverain-build-verify@.service" \
   /etc/systemd/system/soverain-build-verify@.service
 install -o root -g root -m 0644 "$script_root/systemd/soverain-build-job@.service" \
   /etc/systemd/system/soverain-build-job@.service
-
-if [[ -n "$credential_plain" ]]; then
-  credential_tmp="$(mktemp /etc/credstore.encrypted/.soverain-codex.XXXXXX)"
-  systemd-creds encrypt --with-key=host --name=codex-api-key "$credential_plain" "$credential_tmp"
-  chown root:root "$credential_tmp"
-  chmod 0600 "$credential_tmp"
-  mv -f -- "$credential_tmp" "$credential_path"
-  chmod 000 "$credential_plain"
-  rm -f -- "$credential_plain"
-  credential_plain=""
-fi
+install -o root -g root -m 0644 "$script_root/systemd/soverain-build-boundary-canary.service" \
+  /etc/systemd/system/soverain-build-boundary-canary.service
 
 if ! git config --system --get-all safe.directory 2>/dev/null | grep -Fxq /srv/soverain2; then
   git config --system --add safe.directory /srv/soverain2
@@ -226,11 +303,10 @@ chown -R soverain-human:soverain-read "$repo_root"
 chmod 2750 "$repo_root"
 
 image_tag="localhost/soverain-verifier:${BUN_VERSION}"
-runuser -u soverain-builder -- env \
-  HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" \
+runuser -u soverain-builder -- "${builder_env[@]}" \
   podman build --pull=missing --tag "$image_tag" \
   --file "$repo_root/fleet/linux/podman/Containerfile" "$repo_root/fleet/linux/podman"
-verify_image="$(runuser -u soverain-builder -- env HOME=/home/soverain-builder XDG_RUNTIME_DIR="/run/user/$builder_uid" podman image inspect --format '{{.Id}}' "$image_tag")"
+verify_image="$(runuser -u soverain-builder -- "${builder_env[@]}" podman image inspect --format '{{.Id}}' "$image_tag")"
 [[ "$verify_image" == sha256:* ]] || { echo "verifier image did not produce an immutable image ID" >&2; exit 70; }
 printf 'SOVERAIN_VERIFY_IMAGE=%s\n' "$verify_image" \
   | install -o root -g soverain-promote -m 0640 /dev/stdin /etc/soverain-fleet/environment
@@ -242,9 +318,11 @@ sha256sum \
   /usr/local/libexec/soverain-build/verify-build \
   /usr/local/libexec/soverain-build/finalize-run \
   /usr/local/libexec/soverain-build/orchestrate \
-  /usr/local/libexec/soverain-build/credential-broker \
+  /usr/local/libexec/soverain-build/account-broker \
+  /usr/local/libexec/soverain-build/boundary-canary \
   /usr/local/sbin/soverain-build-submit \
   /usr/local/sbin/soverain-build-doctor \
+  /usr/local/sbin/soverain-host-audit \
   /usr/local/share/soverain-build/prompts/build.md \
   /etc/codex/requirements.toml \
   /etc/soverain-build/versions.env \
@@ -252,10 +330,21 @@ sha256sum \
   /etc/systemd/system/soverain-codex-build@.service \
   /etc/systemd/system/soverain-build-verify@.service \
   /etc/systemd/system/soverain-build-job@.service \
+  /etc/systemd/system/soverain-build-boundary-canary.service \
   >"$manifest"
 chown root:root "$manifest"
 chmod 0644 "$manifest"
 systemctl daemon-reload
+
+/usr/bin/systemctl start soverain-build-boundary-canary.service
+jq -e '.passed == true' /var/lib/soverain-build/boundary-canary/result.json >/dev/null
+
+/usr/local/sbin/soverain-host-audit \
+  --authority "$repo_root" \
+  --auth-source "$canonical_auth" \
+  --phase post-install \
+  --remediate \
+  --output /var/lib/soverain-build/host-audit.json
 
 /usr/local/sbin/soverain-build-doctor
 
