@@ -23,9 +23,16 @@
 import * as vscode from "vscode";
 import {
   RENOWN_1_1_DIRECTIVE,
+  exactKey,
   inspectRenownGrammarVersion,
+  isRagNameLetterCode,
   isRagNameForVersion,
   markdownProfile,
+  metaTree,
+  parseDocument,
+  type RagId,
+  type RagTree,
+  type RenownGraph,
   type RenownGrammarVersion,
 } from "../../../packages/renown-core/src/index.ts";
 
@@ -34,6 +41,9 @@ export const SEQ_CLOSE = ">}";
 
 /** The sugar is scoped to `.rn` documents (language id `renown`) only. */
 export const SUGAR_LANGUAGE = "renown";
+
+/** Keyboard-only command used by the `.rn` selection Tab binding. */
+export const CREATE_SEQUENCE_FROM_SELECTION = "renown.createSequenceFromSelection";
 
 const WORD_CHAR = /[A-Za-z0-9_'’-]/;
 
@@ -568,11 +578,222 @@ export function wrapDocument(text: string, documentId: string): DocumentWrapResu
   return { text: changed ? out.join("\n") : text, changed, coined };
 }
 
-// ─── VS Code host layer ──────────────────────────────────────────────────────
+// ─── Selected-span authoring ─────────────────────────────────────────────────
+
+interface ParsedSelectionRag {
+  readonly source: string;
+  readonly treeKey: string;
+}
+
+export type SelectionRagInputResult =
+  | { readonly ok: true; readonly rags: readonly ParsedSelectionRag[] }
+  | { readonly ok: false; readonly message: string };
+
+export type SelectionSequenceEditResult =
+  | {
+      readonly ok: true;
+      readonly replacement: string;
+      /** Absolute UTF-16 document offset immediately after the replacement. */
+      readonly cursor: number;
+    }
+  | { readonly ok: false; readonly message: string };
+
+type RagDelimiter = "meta" | "modifier" | "set";
+
+/** Splits only on commas at rag-list depth zero. */
+function splitSelectionRagInput(input: string, grammarVersion: RenownGrammarVersion): readonly string[] {
+  const items: string[] = [];
+  const stack: RagDelimiter[] = [];
+  let start = 0;
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index];
+    if (char === "[") {
+      stack.push("modifier");
+      continue;
+    }
+    if (char === "{") {
+      stack.push("set");
+      continue;
+    }
+    if (char === "(") {
+      const next = index + 1 < input.length ? input.charCodeAt(index + 1) : -1;
+      stack.push(isRagNameLetterCode(next, grammarVersion) ? "meta" : "modifier");
+      continue;
+    }
+    const top = stack[stack.length - 1];
+    if (
+      (char === ")" && (top === "meta" || top === "modifier")) ||
+      (char === "]" && top === "modifier") ||
+      (char === "}" && top === "set")
+    ) {
+      stack.pop();
+      continue;
+    }
+    if (char === "," && stack.length === 0) {
+      items.push(input.slice(start, index));
+      start = index + 1;
+    }
+  }
+  items.push(input.slice(start));
+  return items;
+}
+
+function canonicalTreeKey(tree: RagTree): string {
+  return JSON.stringify([exactKey(tree.name, tree.modifier), tree.children.map(canonicalTreeKey)]);
+}
+
+function parseOneSelectionRag(source: string, grammarVersion: RenownGrammarVersion): ParsedSelectionRag | null {
+  const probe = `{<x ^${source}>}`;
+  const parsed = parseDocument(probe, {
+    documentId: "renown-selection-rag-input.rn" as never,
+    profile: markdownProfile,
+    grammarVersion,
+  });
+  if (!parsed.ok) return null;
+  const textSequences = [...parsed.graph.sequences.values()].filter(
+    (record) => record.virtualKind === null && !parsed.graph.ragIds.has(record.id as RagId),
+  );
+  if (textSequences.length !== 1) return null;
+  const sequence = textSequences[0];
+  if (sequence === undefined || sequence.sequence[1] !== "x" || sequence.sequence[2].length !== 1) return null;
+  const root = sequence.sequence[2][0];
+  if (root === undefined) return null;
+  return { source, treeKey: canonicalTreeKey(metaTree(parsed.graph, root)) };
+}
+
+/** Parses a comma-separated set of complete direct rag lexemes. */
+export function parseSelectionRagInput(
+  input: string,
+  grammarVersion: RenownGrammarVersion,
+): SelectionRagInputResult {
+  if (input.trim().length === 0) return { ok: false, message: "Enter at least one rag." };
+  const parsed: ParsedSelectionRag[] = [];
+  const seen = new Set<string>();
+  for (const raw of splitSelectionRagInput(input, grammarVersion)) {
+    let item = raw.trim();
+    if (item.startsWith("^")) item = item.slice(1).trim();
+    if (item.length === 0) return { ok: false, message: "Every comma-separated item must contain one rag." };
+    if (item.startsWith("^")) return { ok: false, message: `"${item}" has more than one leading caret.` };
+    const rag = parseOneSelectionRag(item, grammarVersion);
+    if (rag === null) return { ok: false, message: `"${item}" is not one complete rag lexeme.` };
+    if (seen.has(rag.treeKey)) return { ok: false, message: `"${item}" duplicates an earlier rag.` };
+    seen.add(rag.treeKey);
+    parsed.push(rag);
+  }
+  return { ok: true, rags: parsed };
+}
+
+function byteOffset(text: string, characterOffset: number): number {
+  return Buffer.byteLength(text.slice(0, characterOffset), "utf8");
+}
+
+function spansOverlap(leftStart: number, leftEnd: number, rightStart: number, rightEnd: number): boolean {
+  return leftStart < rightEnd && rightStart < leftEnd;
+}
+
+function selectionCrossesSyntax(graph: RenownGraph, startByte: number, endByte: number): string | null {
+  for (const [id, record] of graph.sequences) {
+    const span = record.span;
+    if (span === null || !spansOverlap(startByte, endByte, span.startByte, span.endByte)) continue;
+    const selectionContainsSpan = startByte <= span.startByte && span.endByte <= endByte;
+    const spanContainsSelection = span.startByte <= startByte && endByte <= span.endByte;
+    if (graph.ragIds.has(id as RagId)) {
+      if (!selectionContainsSpan) return "The selection starts or ends inside a rag lexeme.";
+      continue;
+    }
+    if (!selectionContainsSpan && !spanContainsSelection) {
+      return "The selection crosses an existing sequence boundary.";
+    }
+  }
+  return null;
+}
+
+function selectedRagFingerprints(
+  graph: RenownGraph,
+  startByte: number,
+  endByte: number,
+): readonly string[] {
+  const fingerprints: { readonly start: number; readonly value: string }[] = [];
+  for (const id of graph.ragIds) {
+    const record = graph.sequences.get(id);
+    const span = record?.span;
+    if (record === undefined || span == null || span.startByte < startByte || span.endByte > endByte) continue;
+    fingerprints.push({
+      start: span.startByte - startByte,
+      value: `${String(span.endByte - span.startByte)}:${record.sequence[1]}`,
+    });
+  }
+  return fingerprints
+    .sort((left, right) => left.start - right.start || (left.value < right.value ? -1 : left.value > right.value ? 1 : 0))
+    .map((entry) => `${String(entry.start)}:${entry.value}`);
+}
+
+/** Builds one parser-verified replacement for a non-empty UTF-16 selection. */
+export function sequenceEditForSelection(
+  text: string,
+  start: number,
+  end: number,
+  ragInput: string,
+  documentId: string,
+): SelectionSequenceEditResult {
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || start >= end) {
+    return { ok: false, message: "Select one non-empty span before creating a sequence." };
+  }
+  const current = parseDocument(text, { documentId: documentId as never, profile: markdownProfile });
+  if (!current.ok) return { ok: false, message: "The document must parse before a selected sequence can be created." };
+
+  const startByte = byteOffset(text, start);
+  const endByte = byteOffset(text, end);
+  const crossing = selectionCrossesSyntax(current.graph, startByte, endByte);
+  if (crossing !== null) return { ok: false, message: crossing };
+
+  const input = parseSelectionRagInput(ragInput, current.grammarVersion);
+  if (!input.ok) return input;
+  const selected = text.slice(start, end);
+  const separator = /\s$/u.test(selected) ? "" : " ";
+  const replacement = `${SEQ_OPEN}${selected}${separator}${input.rags.map((rag) => `^${rag.source}`).join(" ")}${SEQ_CLOSE}`;
+  const candidateText = text.slice(0, start) + replacement + text.slice(end);
+  const candidate = parseDocument(candidateText, { documentId: documentId as never, profile: markdownProfile });
+  if (!candidate.ok) return { ok: false, message: "The selected span and rags would not form a valid Renown document." };
+
+  const wrapperStartByte = startByte;
+  const wrapperEndByte = wrapperStartByte + Buffer.byteLength(replacement, "utf8");
+  const selectedStartByte = wrapperStartByte + Buffer.byteLength(SEQ_OPEN, "utf8");
+  const selectedEndByte = selectedStartByte + Buffer.byteLength(selected, "utf8");
+  const wrappers = [...candidate.graph.sequences.values()].filter((record) =>
+    record.virtualKind === null &&
+    !candidate.graph.ragIds.has(record.id as RagId) &&
+    record.span?.startByte === wrapperStartByte &&
+    record.span.endByte === wrapperEndByte
+  );
+  if (wrappers.length !== 1) {
+    return { ok: false, message: "The selection is not in active Renown prose and cannot become a sequence here." };
+  }
+
+  const beforeRags = selectedRagFingerprints(current.graph, startByte, endByte);
+  const afterRags = selectedRagFingerprints(candidate.graph, selectedStartByte, selectedEndByte);
+  if (beforeRags.length !== afterRags.length || beforeRags.some((value, index) => value !== afterRags[index])) {
+    return { ok: false, message: "Wrapping this selection would activate or reinterpret Renown syntax inside it." };
+  }
+
+  const wrapper = wrappers[0];
+  if (wrapper === undefined) return { ok: false, message: "The selected sequence could not be identified." };
+  const insertedTrees = wrapper.sequence[2]
+    .filter((id) => (candidate.graph.sequences.get(id)?.span?.startByte ?? -1) >= selectedEndByte)
+    .map((id) => canonicalTreeKey(metaTree(candidate.graph, id)));
+  const expectedTrees = input.rags.map((rag) => rag.treeKey);
+  if (insertedTrees.length !== expectedTrees.length || insertedTrees.some((key, index) => key !== expectedTrees[index])) {
+    return { ok: false, message: "The entered rags did not attach exactly to the selected sequence." };
+  }
+
+  return { ok: true, replacement, cursor: start + replacement.length };
+}
 
 function isFunction(value: unknown): value is (...args: never[]) => unknown {
   return typeof value === "function";
 }
+
+// ─── VS Code host layer ──────────────────────────────────────────────────────
 
 export interface SugarOptions {
   /** Resolves the active corpus root; `null` disables coining and the save sweep (no corpus to write into). */
@@ -591,6 +812,85 @@ function eligibleForWrap(fullText: string, documentId: string, lineNumber: numbe
   return true;
 }
 
+function samePosition(left: vscode.Position, right: vscode.Position): boolean {
+  return left.line === right.line && left.character === right.character;
+}
+
+function selectionStillMatches(editor: vscode.TextEditor, snapshot: vscode.Selection): boolean {
+  return samePosition(editor.selection.start, snapshot.start) && samePosition(editor.selection.end, snapshot.end);
+}
+
+/** Runs the async input-box/edit half of the keyboard-only selection command. */
+export async function createSequenceFromSelection(
+  editor: vscode.TextEditor,
+  isAuthoringEnabled: () => boolean = () => true,
+): Promise<void> {
+  if (
+    !isAuthoringEnabled() ||
+    vscode.workspace.isTrusted === false ||
+    editor.document.uri.scheme !== "file" ||
+    editor.document.languageId !== SUGAR_LANGUAGE ||
+    editor.selections.length !== 1 ||
+    editor.selection.isEmpty
+  ) return;
+
+  const document = editor.document;
+  const selection = editor.selection;
+  const start = document.offsetAt(selection.start);
+  const end = document.offsetAt(selection.end);
+  const text = document.getText();
+  const documentId = document.uri.toString();
+  const preflight = sequenceEditForSelection(text, start, end, "selection-probe", documentId);
+  if (!preflight.ok) {
+    await vscode.window.showErrorMessage(`Renown: ${preflight.message}`);
+    return;
+  }
+
+  const grammarVersion = inspectRenownGrammarVersion(text).grammarVersion;
+  const version = document.version;
+  const entered = await vscode.window.showInputBox({
+    title: "Rags for selected sequence",
+    prompt: "Enter comma-separated Renown rag lexemes.",
+    placeHolder: "topic, confidence[0,1], tone(wry,subtle)",
+    validateInput: (value) => {
+      const parsed = parseSelectionRagInput(value, grammarVersion);
+      return parsed.ok ? null : parsed.message;
+    },
+  });
+  if (entered === undefined) return;
+
+  if (
+    vscode.window.activeTextEditor !== editor ||
+    editor.document.uri.toString() !== documentId ||
+    editor.document.version !== version ||
+    !selectionStillMatches(editor, selection)
+  ) {
+    await vscode.window.showErrorMessage("Renown: the document or selection changed while rags were being entered; nothing was changed.");
+    return;
+  }
+
+  const edit = sequenceEditForSelection(editor.document.getText(), start, end, entered, documentId);
+  if (!edit.ok) {
+    await vscode.window.showErrorMessage(`Renown: ${edit.message}`);
+    return;
+  }
+  try {
+    const applied = await editor.edit(
+      (builder) => builder.replace(selection, edit.replacement),
+      { undoStopBefore: true, undoStopAfter: true },
+    );
+    if (!applied) {
+      await vscode.window.showErrorMessage("Renown: the selected sequence edit was not applied.");
+      return;
+    }
+    const at = editor.document.positionAt(edit.cursor);
+    editor.selection = new vscode.Selection(at, at);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    await vscode.window.showErrorMessage(`Renown: the selected sequence edit failed: ${detail}`);
+  }
+}
+
 /**
  * Wires the sugar into the running editor. Safe to call under a partial host:
  * a missing API means the corresponding behavior is simply not installed.
@@ -598,6 +898,7 @@ function eligibleForWrap(fullText: string, documentId: string, lineNumber: numbe
 export function installSugar(context: vscode.ExtensionContext, options: SugarOptions = {}): void {
   const workspace = vscode.workspace as unknown as Record<string, unknown>;
   const window = vscode.window as unknown as Record<string, unknown>;
+  const commands = ((vscode as unknown as Record<string, unknown>)["commands"] ?? {}) as Record<string, unknown>;
   const getCorpusRoot = options.getCorpusRoot ?? ((): string | null => null);
   const isAuthoringEnabled = options.isAuthoringEnabled ?? ((): boolean => true);
 
@@ -606,6 +907,18 @@ export function installSugar(context: vscode.ExtensionContext, options: SugarOpt
   // edit lands, which prevents partial-prefix registration and covers direct
   // canonical typing and projections as well.
   const maybeCoin = (_names: readonly string[]): void => undefined;
+
+  if (isFunction(commands["registerTextEditorCommand"]) && isFunction(window["showInputBox"])) {
+    context.subscriptions.push(vscode.commands.registerTextEditorCommand(
+      CREATE_SEQUENCE_FROM_SELECTION,
+      (editor) => {
+        void createSequenceFromSelection(editor, isAuthoringEnabled).catch((error: unknown) => {
+          const detail = error instanceof Error ? error.message : String(error);
+          void vscode.window.showErrorMessage(`Renown: selected sequence authoring failed: ${detail}`);
+        });
+      },
+    ));
+  }
 
   // 1. The keystroke rewrites.
   if (isFunction(workspace["onDidChangeTextDocument"])) {
@@ -712,39 +1025,9 @@ export function installSugar(context: vscode.ExtensionContext, options: SugarOpt
     context.subscriptions.push(listener);
   }
 
-  // 2. The dimmed delimiters.
-  if (isFunction(window["createTextEditorDecorationType"])) {
-    const dimmed = vscode.window.createTextEditorDecorationType({ opacity: "0.35" });
-    context.subscriptions.push(dimmed);
-
-    const paint = (editor: vscode.TextEditor | undefined): void => {
-      if (editor === undefined) return;
-      if (editor.document.languageId !== SUGAR_LANGUAGE) {
-        editor.setDecorations(dimmed, []);
-        return;
-      }
-      const text = editor.document.getText();
-      editor.setDecorations(
-        dimmed,
-        [...delimiterRanges(text), ...generatedPinRanges(text)].map(
-          (range) => new vscode.Range(editor.document.positionAt(range.start), editor.document.positionAt(range.end)),
-        ),
-      );
-    };
-
-    paint(vscode.window.activeTextEditor);
-    if (isFunction(window["onDidChangeActiveTextEditor"])) {
-      context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((editor) => paint(editor)));
-    }
-    if (isFunction(workspace["onDidChangeTextDocument"])) {
-      context.subscriptions.push(
-        vscode.workspace.onDidChangeTextDocument((event) => {
-          const editor = vscode.window.activeTextEditor;
-          if (editor !== undefined && editor.document === event.document) paint(editor);
-        }),
-      );
-    }
-  }
+  // Syntax presentation is owned by the TextMate grammars and themes. The
+  // legacy opacity decoration made Renown punctuation the only consistently
+  // styled syntax and could not classify names, modifiers, or invalid spans.
 
   // 3. The save-time sweep: catches a paste's own final unterminated line, a
   // document's last line when it has no trailing newline, and any line a

@@ -22,9 +22,15 @@ appears while you type a tag, and it shows the tag's current definition.
 Second, an entity card shows the full definition for the tag under your
 cursor. Third, an audit status item in the bottom bar shows what percent of
 your tagged text used a checked, current tag. The extension activates for
-markdown files, plain text files, files with the `.rn` extension, and the
-writable view of a regular Git-pinned `.rnd` document; it does not claim other file types
-(claim VSC-REACH-1).
+markdown files, plain text files, files with the `.rn` extension, TypeScript,
+JavaScript, Python, and the writable view of a regular saved-history `.rnd`
+document. In code files Renown reads only comments and Python docstrings; the
+host language keeps program text, strings, and its own editor tools (claim VSC-REACH-1).
+
+Direct tags, meta-tags, modifiers, escapes, directives, and punctuation have
+different syntax highlighting. The roles stay visible when you leave a marked
+sentence unfinished or stop the background helper. You can use any VS Code
+theme, or select the optional Renown Obsidian or Renown Paper theme.
 
 Renown never guesses a tag's meaning for you. A registry file states each
 tag's definition in plain text, and you write it.
@@ -93,12 +99,11 @@ Current definition:
 {<The legal name of the buying organization on the contract. ^def-v1(active)>}
 ```
 
-When your project folder is open and it has no `renown-registry.json` file,
-the extension shows exactly one warning: `Renown: no renown-registry.json
+When a native `.rn` file is open and its project folder has no
+`renown-registry.json` file, the extension shows exactly one warning: `Renown: no renown-registry.json
 found under "<your folder path>". Point renown.corpusRoot at an indexed
-corpus.` (claim VSC-REGISTRY-1). The extension still starts, but every
-completion list stays empty and every entity card stays blank until you add
-the file.
+corpus.` An ordinary Markdown or code project with no registry stays silent and
+starts no Renown background helper (claim VSC-REGISTRY-1).
 
 By default, Renown reads and writes inside the first folder VS Code has
 open (claim VSC-CORPUS-1). Chapter 7 covers the corpus root setting, which
@@ -204,7 +209,7 @@ To force a fresh check without waiting:
 ## 7. Settings and troubleshooting
 
 Open VS Code Settings (`Ctrl+,` / `Cmd+,`) and search "renown" to find all
-eight settings (claim VSC-SETTINGS-V4-1).
+ten settings (claim VSC-SETTINGS-V4-1).
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -216,6 +221,8 @@ eight settings (claim VSC-SETTINGS-V4-1).
 | `renown.saveCommits.includeAutoSaves` | off | Includes Auto Save events when turned on. |
 | `renown.saveCommits.metadata` | `{}` | Adds validated string metadata to saved history. |
 | `renown.saveCommits.validators` | `[]` | Runs trusted validators as argument arrays, without a shell, before recording saved history. |
+| `renown.inlineDiagnostics.enabled` | on | Shows the most important Renown diagnostic at the end of each affected line without changing Problems or squiggles. |
+| `renown.inlineDiagnostics.maxLength` | `120` | Limits each inline diagnostic to 40–240 characters. |
 
 If you set `renown.corpusRoot` to a path that does not exist, VS Code shows
 one warning that names the path, and Renown falls back to the folder VS
@@ -393,9 +400,9 @@ Every machine-checked claim this guide makes, in the order it appears above.
 
 | ID | Section | Claim |
 |---|---|---|
-| VSC-REACH-1 | §1 | the extension activates only for markdown, plain text, and `.rn` files |
+| VSC-REACH-1 | §1 | the extension reaches native prose plus TypeScript, JavaScript, and Python prose regions without claiming program text |
 | VSC-INSTALL-1 | §2 | "Extensions: Install from VSIX..." installs the shipped `renown-vscode.vsix` and VS Code lists "Renown" afterward |
-| VSC-REGISTRY-1 | §3 | a project folder with no `renown-registry.json` produces exactly one warning naming the folder and the corpus root setting |
+| VSC-REGISTRY-1 | §3 | a native `.rn` file with no registry produces one actionable warning while an ordinary Markdown/code workspace stays silent |
 | VSC-CORPUS-1 | §3 | an unset corpus root setting resolves to the first open workspace folder |
 | VSC-CMD-SHOWCARD-1 | §5 | Show Entity Card opens a panel naming the tag, its version, frozen state, and definition text |
 | VSC-CMD-SHOWCARD-2 | §5 | Show Entity Card with no tag at the cursor shows "No entity card at cursor" instead of a panel |
@@ -430,5 +437,5 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | VSC-RND-1 | §8 | regular `.rnd` manifests pin Git blobs for stable sequence UUIDs while visible `.rn` heads update only through CAS/reconciliation |
 | VSC-SURFACE-V4-1 | §8 | the extension contributes definition, revision, conversion, migration, save retry, split/merge, Reknown document commands, Notes view, and `.rnd` custom opener |
 | VSC-SAVE-1 | §8 | manual save commits default on, Auto Save defaults out, and deterministic batches use factual structural summaries |
-| VSC-SETTINGS-V4-1 | §7 | the manifest contributes all eight settings with pinned types and defaults |
+| VSC-SETTINGS-V4-1 | §7 | the manifest contributes all ten settings with pinned types and defaults |
 | VSC-GITGATE-1 | §8 | outside a saved-history folder, Renown shows one message naming the folder with a button that fixes it, and nothing else in the chapter works until then |

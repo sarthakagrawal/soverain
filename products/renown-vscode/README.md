@@ -11,7 +11,9 @@ You keep a list of approved tags for the project. As you write, Renown completes
 3. Reload the window.
 4. Open a text file. Type a caret and the first letters of a tag name.
 
-Renown shows a warning and stops if `renown-registry.json` is missing.
+Syntax highlighting does not require `renown-registry.json`. Full completion,
+hover, diagnostics, and navigation do; a native `.rn` document shows a warning
+when no registry can be found.
 
 > **New here?** Run **Help: Welcome** and open **Get Started with Renown**. It walks you through the four steps above inside the editor.
 
@@ -25,6 +27,24 @@ Renown shows a warning and stops if `renown-registry.json` is missing.
 | Beside the line | Short labels that Renown adds to a tag |
 | The `renown` sidecar | Document status and ordered sequence revisions, current rag meanings, and a searchable corpus archive |
 | The bottom bar | The audit status item |
+
+Renown syntax stays highlighted while a sequence is incomplete and while the
+language server is stopped. Direct rags, meta-rags, modifiers, escapes,
+directives, and structural punctuation have distinct roles in every theme.
+In TypeScript, JavaScript, and Python files Renown is active only in comments
+and Python docstrings; strings and program text keep the host language's own
+highlighting and tools.
+
+Diagnostics remain in Problems and as editor squiggles. By default, the most
+important Renown diagnostic on a line is also printed at the end of that line.
+The optional **Renown Obsidian** and **Renown Paper** themes provide a restrained
+black, white, gray, and purple palette; Renown highlighting also works with
+ordinary VS Code themes.
+
+To mark any span in a trusted `.rn` file, select it and press `Tab`. Enter a
+comma-separated set of rags in the input box and press `Enter`; Renown validates
+the complete edit and writes one canonical `{<...>}` sequence. Commas inside a
+modifier or meta-rag tree stay part of that rag.
 
 ## Commands
 
@@ -58,6 +78,8 @@ Open the Command Palette and type the name.
 | `renown.saveCommits.includeAutoSaves` | Includes Auto Save events when enabled |
 | `renown.saveCommits.metadata` | Adds validated deterministic metadata strings |
 | `renown.saveCommits.validators` | Runs trusted validators as argv arrays without a shell |
+| `renown.inlineDiagnostics.enabled` | Shows or hides the highest-severity Renown message at the end of a line |
+| `renown.inlineDiagnostics.maxLength` | Limits an inline diagnostic to 40–240 characters |
 
 Each setting explains itself in the Settings editor. Search for `renown` there.
 
@@ -108,9 +130,16 @@ The write-time surface of the renown toolchain (`specs/contracts/r3-interfaces.m
 §2, ADR-0010). A thin client over `@soverain/renown-lsp` — all language intelligence
 lives in the server; this extension contributes:
 
-- **LSP client wiring** for `.rn` documents (language id `renown`): registry/entity
+- **LSP client wiring** for Renown, Markdown, text, TypeScript, JavaScript, and
+  Python prose regions: registry/entity
   completion with definition service, hover (active definition + version + drift
   flags), diagnostics, dimension inlay hints, go-to-card, near-atom quick-fixes.
+- **Parser-independent TextMate highlighting** — stable scopes for direct and
+  meta-rags, modifiers, directives, escapes, and punctuation, plus host-safe
+  comment/docstring injection and two optional accessible themes.
+- **Tolerant editor recovery** — cursor-local completion, hover, and navigation
+  survive unrelated incomplete syntax, while strict parsing remains the sole
+  authority for graphs, diagnostics, receipts, and writes.
 - **Receipts on completion-accept** — the mechanism that makes the versioned-identity
   claim measurable (`renown-implementation-plan.md` §1.2.2). Accepted completions are
   recorded to `.renown/receipts/lsp.jsonl` and feed `renown entities audit`.

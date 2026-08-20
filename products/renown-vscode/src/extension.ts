@@ -10,7 +10,7 @@ import { isAbsolute, join } from "node:path";
 
 import { installSugar } from "./sugar.js";
 import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
-import { CorpusContextResolver, corpusRelativePath } from "./corpus-context.js";
+import { CorpusContextResolver, corpusRelativePath, nearestCorpusRoot } from "./corpus-context.js";
 import { analyzeAuthoringDocument, installAuthoring } from "./authoring.js";
 import { prepareCanonicalDefinitionCards } from "./definition-repair.js";
 import { DefinitionViewerController } from "./definition-viewer.js";
@@ -19,6 +19,7 @@ import { installSaveCommits } from "./save-commits.js";
 import { installDefinitionCardSaves } from "./definition-card-save.js";
 import { installDefinitionOperations } from "./definition-operations.js";
 import { installPinMigration } from "./pin-migration.js";
+import { installInlineDiagnostics } from "./inline-diagnostics.js";
 
 interface Position {
   line: number;
@@ -52,6 +53,11 @@ export const RENOWN_DOCUMENT_SELECTOR: readonly { scheme: "file" | "reknown-rnd"
   { scheme: "file", language: "markdown" },
   { scheme: "file", language: "plaintext" },
   { scheme: "file", language: "renown" },
+  { scheme: "file", language: "typescript" },
+  { scheme: "file", language: "typescriptreact" },
+  { scheme: "file", language: "javascript" },
+  { scheme: "file", language: "javascriptreact" },
+  { scheme: "file", language: "python" },
   { scheme: "reknown-rnd", language: "renown" },
 ];
 
@@ -69,6 +75,8 @@ export interface RenownSettings {
   readonly saveCommitsIncludeAutoSaves: boolean;
   readonly saveCommitsMetadata: Readonly<Record<string, string>>;
   readonly saveCommitsValidators: readonly (readonly string[])[];
+  readonly inlineDiagnosticsEnabled: boolean;
+  readonly inlineDiagnosticsMaxLength: number;
 }
 
 /** D2. Pure and exported for test: no vscode calls, no filesystem calls. */
@@ -190,8 +198,11 @@ async function showCard(): Promise<void> {
     void vscode.window.showInformationMessage("No entity card at cursor");
     return;
   }
-  if (card.familyPath !== undefined && card.familyPath !== null && corpusRoot !== null) {
-    const family = await vscode.workspace.openTextDocument(vscode.Uri.file(join(corpusRoot, card.familyPath)));
+  const cardCorpus = editor.document.uri.scheme === "file"
+    ? (documentCorpusResolver?.resolve(editor.document.uri.fsPath) ?? corpusRoot)
+    : corpusRoot;
+  if (card.familyPath !== undefined && card.familyPath !== null && cardCorpus !== null) {
+    const family = await vscode.workspace.openTextDocument(vscode.Uri.file(join(cardCorpus, card.familyPath)));
     await vscode.window.showTextDocument(family, { preview: true, viewColumn: vscode.ViewColumn.Beside });
   }
   const panel = vscode.window.createWebviewPanel("renownCard", `Renown: ${card.handle}`, vscode.ViewColumn.Beside);
@@ -364,6 +375,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   const rawSaveCommitsIncludeAuto = config.get<unknown>("saveCommits.includeAutoSaves", false);
   const rawSaveMetadata = config.get<unknown>("saveCommits.metadata", {});
   const rawSaveValidators = config.get<unknown>("saveCommits.validators", []);
+  const rawInlineDiagnosticsEnabled = config.get<unknown>("inlineDiagnostics.enabled", true);
+  const rawInlineDiagnosticsMaxLength = config.get<unknown>("inlineDiagnostics.maxLength", 120);
   const settings: RenownSettings = {
     corpusRoot: config.get<string>("corpusRoot", ""),
     receiptsEnabled: typeof rawReceiptsEnabled === "boolean" ? rawReceiptsEnabled : true,
@@ -377,6 +390,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     saveCommitsValidators: Array.isArray(rawSaveValidators)
       ? rawSaveValidators.filter((validator): validator is string[] => Array.isArray(validator) && validator.every((argument) => typeof argument === "string"))
       : [],
+    inlineDiagnosticsEnabled: typeof rawInlineDiagnosticsEnabled === "boolean" ? rawInlineDiagnosticsEnabled : true,
+    inlineDiagnosticsMaxLength: typeof rawInlineDiagnosticsMaxLength === "number"
+      ? Math.max(40, Math.min(240, Math.trunc(rawInlineDiagnosticsMaxLength)))
+      : 120,
   };
 
   const workspaceFolderFsPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -391,7 +408,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 
   // D4. An empty registry is otherwise indistinguishable from a working one:
   // completion is empty, hover null, every occurrence RN006, with no indication why.
-  if (!existsSync(join(root, "renown-registry.json"))) {
+  const activeDocument = vscode.window.activeTextEditor?.document;
+  const activeLanguage = activeDocument?.languageId;
+  const activeCorpus = settings.corpusRoot === "" && activeDocument?.uri.scheme === "file"
+    ? nearestCorpusRoot(activeDocument.uri.fsPath)
+    : null;
+  const hasRegistry = existsSync(join(root, "renown-registry.json")) || activeCorpus !== null;
+  // Host-language activation is required for an explicitly configured corpus,
+  // but an ordinary code/Markdown workspace must not gain a Renown process or
+  // warning merely because the extension is installed. Native Renown remains loud.
+  const activeIsNativeRenown = activeLanguage === "renown" || activeDocument?.uri.scheme === "reknown-rnd";
+  if (!hasRegistry && settings.corpusRoot === "" && !activeIsNativeRenown) return undefined;
+  if (!hasRegistry) {
     void vscode.window.showWarningMessage(
       `Renown: no renown-registry.json found under "${root}". Point renown.corpusRoot at an indexed corpus.`,
     );
@@ -539,7 +567,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   // registered here, not inside sugar.ts, so sugar.ts stays a pure decision
   // module plus the keystroke/save wiring only.
   installSugar(context, {
-    getCorpusRoot: () => corpusRoot,
+    getCorpusRoot: () => {
+      const document = vscode.window.activeTextEditor?.document;
+      return document?.uri.scheme === "file"
+        ? (corpusResolver.resolve(document.uri.fsPath) ?? corpusRoot)
+        : corpusRoot;
+    },
     isAuthoringEnabled: () => settings.authoringEnabled,
   });
 
@@ -547,6 +580,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     enabled: () => settings.authoringEnabled && vscode.workspace.isTrusted !== false,
     corpusForDocument: (document) => corpusResolver.resolve(document.uri.fsPath),
     corpusChanged,
+  });
+
+  installInlineDiagnostics(context, () => {
+    const current = vscode.workspace.getConfiguration("renown");
+    const enabled = current.get<unknown>("inlineDiagnostics.enabled", settings.inlineDiagnosticsEnabled);
+    const maxLength = current.get<unknown>("inlineDiagnostics.maxLength", settings.inlineDiagnosticsMaxLength);
+    return {
+      enabled: typeof enabled === "boolean" ? enabled : settings.inlineDiagnosticsEnabled,
+      maxLength: typeof maxLength === "number" ? maxLength : settings.inlineDiagnosticsMaxLength,
+    };
   });
 
 

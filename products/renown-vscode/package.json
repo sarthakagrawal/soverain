@@ -1,8 +1,8 @@
 {
   "name": "renown-vscode",
   "displayName": "Renown",
-  "description": "Write-time definition service for renown corpora: registry completion with receipts, definition hover, diagnostics, dimension inlay hints, entity-card preview, and the informed-use audit status bar.",
-  "version": "0.5.0",
+  "description": "Renown language tools for prose and code comments: durable syntax highlighting, registry completion, definition hover and navigation, diagnostics, modifier hints, and informed-use receipts.",
+  "version": "0.6.0",
   "private": true,
   "type": "commonjs",
   "publisher": "soverain",
@@ -23,9 +23,15 @@
   },
   "main": "./dist/extension.js",
   "activationEvents": [
+    "workspaceContains:**/renown-registry.json",
     "onLanguage:markdown",
     "onLanguage:plaintext",
     "onLanguage:renown",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onLanguage:python",
     "onFileSystem:reknown-rnd",
     "onCustomEditor:renown.rndDocument"
   ],
@@ -38,7 +44,64 @@
         ],
         "aliases": [
           "Renown"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "typescript",
+        "filenamePatterns": ["*.ts.rn", "*.mts.rn", "*.cts.rn"]
+      },
+      {
+        "id": "typescriptreact",
+        "filenamePatterns": ["*.tsx.rn"]
+      },
+      {
+        "id": "javascript",
+        "filenamePatterns": ["*.js.rn", "*.mjs.rn", "*.cjs.rn"]
+      },
+      {
+        "id": "javascriptreact",
+        "filenamePatterns": ["*.jsx.rn"]
+      },
+      {
+        "id": "python",
+        "filenamePatterns": ["*.py.rn", "*.pyi.rn"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "renown",
+        "scopeName": "text.html.markdown.renown",
+        "path": "./syntaxes/renown.tmLanguage.json"
+      },
+      {
+        "scopeName": "source.renown.embedded",
+        "path": "./syntaxes/renown-embedded.tmLanguage.json"
+      },
+      {
+        "scopeName": "renown.injection",
+        "path": "./syntaxes/renown-injection.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown",
+          "text.plain",
+          "source.ts",
+          "source.tsx",
+          "source.js",
+          "source.jsx",
+          "source.python"
         ]
+      }
+    ],
+    "themes": [
+      {
+        "label": "Renown Obsidian",
+        "uiTheme": "vs-dark",
+        "path": "./themes/renown-obsidian-color-theme.json"
+      },
+      {
+        "label": "Renown Paper",
+        "uiTheme": "vs",
+        "path": "./themes/renown-paper-color-theme.json"
       }
     ],
     "commands": [
@@ -127,6 +190,13 @@
         "title": "Renown: Convert .rn to .rnd"
       }
     ],
+    "keybindings": [
+      {
+        "command": "renown.createSequenceFromSelection",
+        "key": "tab",
+        "when": "editorTextFocus && editorLangId == renown && resourceScheme == file && editorHasSelection && !editorHasMultipleSelections && !inSnippetMode && !suggestWidgetVisible && config.renown.authoring.enabled && isWorkspaceTrusted"
+      }
+    ],
     "customEditors": [
       {
         "viewType": "renown.rndDocument",
@@ -203,6 +273,20 @@
           },
           "description": "Trusted-workspace validators as argv arrays. No shell is used; {path} names the captured snapshot.",
           "order": 8
+        },
+        "renown.inlineDiagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the highest-severity Renown diagnostic at the end of each affected line.",
+          "order": 9
+        },
+        "renown.inlineDiagnostics.maxLength": {
+          "type": "integer",
+          "default": 120,
+          "minimum": 40,
+          "maximum": 240,
+          "description": "Maximum characters shown for one inline Renown diagnostic.",
+          "order": 10
         }
       }
     },
@@ -349,6 +433,8 @@
   },
   "devDependencies": {
     "@types/vscode": "~1.106.0",
-    "@vscode/vsce": "^3.9.0"
+    "@vscode/vsce": "^3.9.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.1"
   }
 }

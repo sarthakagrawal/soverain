@@ -24,13 +24,10 @@
  *
  * [ADR-0013] local usability. The extension was inert in exactly the files
  * renown annotations live in (.md): the selector and activationEvents
- * named only the contributed "renown"/.rn id. D1 widens reach to exactly
- * the closure of profileForPath — markdown, plaintext, renown, each with
- * scheme "file" — and deliberately NOT typescript/javascript/python:
- * renown-lsp does not depend on renown-profiles-code, profileForPath
- * returns null for those extensions, and the markdownProfile fallback
- * would lex `hash ^ key` and the regex start anchor as rag occurrences and
- * carpet the repo's own TypeScript in RN006. D2 adds three renown.*
+ * named only the contributed "renown"/.rn id. D1 now reaches Markdown/text
+ * plus the canonical TypeScript, JavaScript, and Python host profiles. The
+ * LSP depends on renown-profiles-code and never applies a Markdown fallback
+ * to program text. D2 adds three renown.*
  * settings read once at activation; D3 adds renown.showAudit and
  * renown.restartServer plus the no-silent-return rule; D4 adds the
  * registry sentinel and keeps the never-NaN audit invariant. The §2.3 seam
@@ -71,6 +68,11 @@ const PINNED_SELECTOR = [
   { scheme: "file", language: "markdown" },
   { scheme: "file", language: "plaintext" },
   { scheme: "file", language: "renown" },
+  { scheme: "file", language: "typescript" },
+  { scheme: "file", language: "typescriptreact" },
+  { scheme: "file", language: "javascript" },
+  { scheme: "file", language: "javascriptreact" },
+  { scheme: "file", language: "python" },
   { scheme: "reknown-rnd", language: "renown" },
 ];
 
@@ -81,7 +83,10 @@ interface Panel { viewType: string; column: unknown; webview: { html: string } }
 interface OutputChannel { name: string; chunks: string[]; shown: number }
 interface UriLike { scheme: string; fsPath: string; path: string; toString(): string }
 interface FolderLike { uri: UriLike; name: string; index: number }
-interface EditorLike { document: { uri: { toString(): string } }; selection: { active: { line: number; character: number } } }
+interface EditorLike {
+  document: { uri: UriLike; languageId: string };
+  selection: { active: { line: number; character: number } };
+}
 
 const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
 const statusBars: StatusBar[] = [];
@@ -108,7 +113,10 @@ function folder(fsPath: string, index = 0): FolderLike {
 
 function defaultEditor(): EditorLike {
   return {
-    document: { uri: { toString: () => "file:///corpus/docs/notes.md" } },
+    document: {
+      uri: fileUri("/corpus/docs/notes.md"),
+      languageId: "markdown",
+    },
     selection: { active: { line: 2, character: 5 } },
   };
 }
@@ -314,7 +322,7 @@ function reset(): void {
 }
 
 interface ExtensionModule {
-  activate(context: unknown): Promise<{ client: FakeLanguageClient }> | { client: FakeLanguageClient };
+  activate(context: unknown): Promise<{ client: FakeLanguageClient } | undefined> | { client: FakeLanguageClient } | undefined;
   deactivate(): Promise<void> | void;
   /** ADR-0013 D1. */
   RENOWN_DOCUMENT_SELECTOR: readonly { scheme: string; language: string }[];
@@ -350,6 +358,7 @@ async function activateWith(
   const result = await m.activate(context);
   const client = FakeLanguageClient.instances.at(-1);
   if (client === undefined) throw new Error("vacuity: activate constructed no LanguageClient");
+  if (result === undefined) throw new Error("vacuity: activate returned no LanguageClient");
   expect(result.client).toBe(client);
   return { client, context };
 }
@@ -629,37 +638,33 @@ describe("document reach (ADR-0013 D1, ADR-0015)", () => {
     const m = await extension();
     // The exported constant is the pin; the client must be wired with it.
     expect(m.RENOWN_DOCUMENT_SELECTOR).toEqual(PINNED_SELECTOR);
-    expect(m.RENOWN_DOCUMENT_SELECTOR.length).toBe(4);
+    expect(m.RENOWN_DOCUMENT_SELECTOR.length).toBe(9);
     expect(client.clientOptions.documentSelector).toEqual(PINNED_SELECTOR);
     expect(client.clientOptions.documentSelector).toEqual(m.RENOWN_DOCUMENT_SELECTOR);
-    // scheme "file" is part of the three original pins, not decoration: without it VS Code
+    // scheme "file" is part of the eight physical-document pins, not decoration: without it VS Code
     // routes git: diff panes, untitled: scratch buffers and vscode-userdata:
     // documents to a server that rejects every path outside the corpus root.
-    expect(m.RENOWN_DOCUMENT_SELECTOR.slice(0, 3).every((filter) => filter.scheme === "file")).toBe(true);
-    expect(m.RENOWN_DOCUMENT_SELECTOR[3]).toEqual({ scheme: "reknown-rnd", language: "renown" });
+    expect(m.RENOWN_DOCUMENT_SELECTOR.slice(0, 8).every((filter) => filter.scheme === "file")).toBe(true);
+    expect(m.RENOWN_DOCUMENT_SELECTOR[8]).toEqual({ scheme: "reknown-rnd", language: "renown" });
   });
 
-  test("positive reach: markdown, plaintext and renown file documents all match the selector", async () => {
+  test("positive reach: native documents and every canonical code host match the selector", async () => {
     const m = await extension();
     const selector = m.RENOWN_DOCUMENT_SELECTOR;
-    const SUPPORTED = ["markdown", "plaintext", "renown"];
+    const SUPPORTED = ["markdown", "plaintext", "renown", "typescript", "typescriptreact", "javascript", "javascriptreact", "python"];
     // Anti-vacuity: an emptied table would otherwise pass this test trivially.
-    expect(SUPPORTED.length).toBe(3);
+    expect(SUPPORTED.length).toBe(8);
     for (const language of SUPPORTED) {
       expect(matches(selector, { scheme: "file", language })).toBe(true);
     }
     // Sensitivity control: an always-true predicate cannot carry the rows above.
-    expect(matches(selector, { scheme: "file", language: "typescript" })).toBe(false);
+    expect(matches(selector, { scheme: "file", language: "rust" })).toBe(false);
   });
 
-  test("negative reach: code hosts and unregistered non-file schemes do not match the selector", async () => {
+  test("negative reach: unsupported languages and non-file schemes do not match the selector", async () => {
     const m = await extension();
     const selector = m.RENOWN_DOCUMENT_SELECTOR;
-    // profileForPath returns null for .ts/.js/.py, so those documents would
-    // fall back to markdownProfile, be partitioned wholly as prose, and have
-    // `hash ^ key` lexed as a rag occurrence — RN006 across the repo's own
-    // TypeScript. ADR-0007 §149-152 fences code profiles behind H11 evidence.
-    const UNSUPPORTED = ["typescript", "javascript", "python"];
+    const UNSUPPORTED = ["rust", "go", "ruby"];
     expect(UNSUPPORTED.length).toBe(3);
     for (const language of UNSUPPORTED) {
       expect(matches(selector, { scheme: "file", language })).toBe(false);
@@ -678,9 +683,15 @@ describe("document reach (ADR-0013 D1, ADR-0015)", () => {
     const manifest = readManifest();
     // The absolute pin…
     expect(manifest.activationEvents).toEqual([
+      "workspaceContains:**/renown-registry.json",
       "onLanguage:markdown",
       "onLanguage:plaintext",
       "onLanguage:renown",
+      "onLanguage:typescript",
+      "onLanguage:typescriptreact",
+      "onLanguage:javascript",
+      "onLanguage:javascriptreact",
+      "onLanguage:python",
       "onFileSystem:reknown-rnd",
       "onCustomEditor:renown.rndDocument",
     ]);
@@ -839,6 +850,10 @@ describe("the registry sentinel (ADR-0013 D4)", () => {
     // RN006, with no indication why.
     await activateWith(() => {
       workspaceFolders = [folder(DIR_WITHOUT_REGISTRY)];
+      activeEditor = {
+        document: { uri: fileUri(join(DIR_WITHOUT_REGISTRY, "draft.rn")), languageId: "renown" },
+        selection: { active: { line: 0, character: 0 } },
+      };
     });
     expect(warningMessages.length).toBe(1);
     expect(warningMessages[0]!).toContain(DIR_WITHOUT_REGISTRY);
@@ -851,6 +866,34 @@ describe("the registry sentinel (ADR-0013 D4)", () => {
       workspaceFolders = [folder(DIR_WITHOUT_REGISTRY)];
       configValues.set("renown.corpusRoot", CORPUS_WITH_REGISTRY);
     });
+    expect(warningMessages).toEqual([]);
+  });
+
+  test("a code document under a nested corpus starts silently from an ordinary workspace root", async () => {
+    const nestedDocument = join(CORPUS_WITH_REGISTRY, "src", "sample.ts");
+    expect(existsSync(join(CORPUS_WITH_REGISTRY, "renown-registry.json"))).toBe(true);
+    expect(existsSync(join(REPO_ROOT, "renown-registry.json"))).toBe(false);
+    await activateWith(() => {
+      workspaceFolders = [folder(REPO_ROOT)];
+      activeEditor = {
+        document: { uri: fileUri(nestedDocument), languageId: "typescript" },
+        selection: { active: { line: 0, character: 0 } },
+      };
+    });
+    expect(warningMessages).toEqual([]);
+  });
+
+  test("an ordinary Markdown workspace starts no server and shows no Renown warning", async () => {
+    reset();
+    workspaceFolders = [folder(DIR_WITHOUT_REGISTRY)];
+    activeEditor = {
+      document: { uri: fileUri(join(DIR_WITHOUT_REGISTRY, "README.md")), languageId: "markdown" },
+      selection: { active: { line: 0, character: 0 } },
+    };
+    const m = await extension();
+    const result = await m.activate(fakeContext());
+    expect(result).toBeUndefined();
+    expect(FakeLanguageClient.instances).toHaveLength(0);
     expect(warningMessages).toEqual([]);
   });
 });

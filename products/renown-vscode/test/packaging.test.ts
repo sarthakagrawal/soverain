@@ -102,6 +102,12 @@ describe("the vsix packaging smoke (§2.5)", () => {
       expect(listing.stdout).toContain("extension/dist/extension.js");
       expect(listing.stdout).toContain("extension/dist/server.js");
       expect(listing.stdout).toContain("extension/media/renown-caret.svg");
+      expect(listing.stdout).toContain("extension/language-configuration.json");
+      expect(listing.stdout).toContain("extension/syntaxes/renown.tmLanguage.json");
+      expect(listing.stdout).toContain("extension/syntaxes/renown-embedded.tmLanguage.json");
+      expect(listing.stdout).toContain("extension/syntaxes/renown-injection.tmLanguage.json");
+      expect(listing.stdout).toContain("extension/themes/renown-obsidian-color-theme.json");
+      expect(listing.stdout).toContain("extension/themes/renown-paper-color-theme.json");
       expect(existsSync(existingPath) ? readFileSync(existingPath) : null).toEqual(existing);
     } finally {
       rmSync(directory, { recursive: true, force: true });
@@ -118,8 +124,10 @@ interface ContributedCommand {
 
 interface ContributedLanguage {
   id: string;
-  extensions: string[];
-  aliases: string[];
+  extensions?: string[];
+  aliases?: string[];
+  filenamePatterns?: string[];
+  configuration?: string;
 }
 
 interface ConfigurationProperty {
@@ -142,6 +150,9 @@ interface Manifest {
     views?: Record<string, { id: string; name: string; type?: string }[]>;
     viewsWelcome?: { view: string; contents: string }[];
     customEditors?: { viewType: string; displayName: string; selector: { filenamePattern: string }[]; priority: string }[];
+    keybindings?: { command: string; key: string; when: string }[];
+    grammars?: { language?: string; scopeName: string; path: string; injectTo?: string[] }[];
+    themes?: { label: string; uiTheme: string; path: string }[];
   };
 }
 
@@ -204,9 +215,11 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.saveCommits.includeAutoSaves": { type: "boolean", default: false },
     "renown.saveCommits.metadata": { type: "object", default: {} },
     "renown.saveCommits.validators": { type: "array", default: [] },
+    "renown.inlineDiagnostics.enabled": { type: "boolean", default: true },
+    "renown.inlineDiagnostics.maxLength": { type: "integer", default: 120 },
   };
 
-  test("the contributed v0.5 commands are bidirectional and .rnd uses a default projection opener", () => {
+  test("the contributed v0.6 commands, language hosts, and .rnd opener are pinned", () => {
     const manifest = readManifest();
     const contributed = manifest.contributes.commands;
     if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
@@ -226,15 +239,16 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     expect(registered.length).toBe(21);
     expect([...registered].sort()).toEqual(contributedIds);
 
-    // D5: contributes.languages is unchanged. Reach is widened by the D1
-    // selector, NOT by binding more extensions to the "renown" language id —
-    // adding ".md" here would retype every markdown file in every workspace
-    // as renown and break markdown editing outside this extension entirely.
     expect(manifest.contributes.languages).toEqual([
-      { id: "renown", extensions: [".rn"], aliases: ["Renown"] },
+      { id: "renown", extensions: [".rn"], aliases: ["Renown"], configuration: "./language-configuration.json" },
+      { id: "typescript", filenamePatterns: ["*.ts.rn", "*.mts.rn", "*.cts.rn"] },
+      { id: "typescriptreact", filenamePatterns: ["*.tsx.rn"] },
+      { id: "javascript", filenamePatterns: ["*.js.rn", "*.mjs.rn", "*.cjs.rn"] },
+      { id: "javascriptreact", filenamePatterns: ["*.jsx.rn"] },
+      { id: "python", filenamePatterns: ["*.py.rn", "*.pyi.rn"] },
     ]);
 
-    expect(manifest.version).toBe("0.5.0");
+    expect(manifest.version).toBe("0.6.0");
     expect(manifest.engines.vscode).toBe("^1.106.0");
     expect(manifest.capabilities?.untrustedWorkspaces?.supported).toBe("limited");
     expect(manifest.capabilities?.untrustedWorkspaces?.description).toContain("all Git hooks, validators, definition writes, migrations, and revision publication are disabled");
@@ -244,6 +258,20 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
       selector: [{ filenamePattern: "*.rnd" }],
       priority: "default",
     }]);
+    expect(manifest.contributes.keybindings).toEqual([{
+      command: "renown.createSequenceFromSelection",
+      key: "tab",
+      when: "editorTextFocus && editorLangId == renown && resourceScheme == file && editorHasSelection && !editorHasMultipleSelections && !inSnippetMode && !suggestWidgetVisible && config.renown.authoring.enabled && isWorkspaceTrusted",
+    }]);
+    expect(manifest.contributes.grammars?.map((grammar) => grammar.scopeName)).toEqual([
+      "text.html.markdown.renown",
+      "source.renown.embedded",
+      "renown.injection",
+    ]);
+    expect(manifest.contributes.themes).toEqual([
+      { label: "Renown Obsidian", uiTheme: "vs-dark", path: "./themes/renown-obsidian-color-theme.json" },
+      { label: "Renown Paper", uiTheme: "vs", path: "./themes/renown-paper-color-theme.json" },
+    ]);
   });
 
   test("the manifest contributes exactly one lowercase renown Secondary Side Bar webview", () => {
@@ -263,7 +291,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     expect(notesWelcome?.contents).toContain("command:renown.adoptReknownNote");
   });
 
-  test("contributes.configuration includes the four deterministic-save settings", () => {
+  test("contributes.configuration includes deterministic-save and inline-diagnostic settings", () => {
     const manifest = readManifest();
     const configuration = manifest.contributes.configuration;
     if (configuration === undefined) throw new Error("red: contributes.configuration is not declared");

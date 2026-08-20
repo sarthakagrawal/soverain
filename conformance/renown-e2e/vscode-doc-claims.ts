@@ -102,7 +102,10 @@ interface Panel { viewType: string; column: unknown; webview: { html: string } }
 interface OutputChannel { name: string; chunks: string[]; shown: number }
 interface UriLike { scheme: string; fsPath: string; path: string; toString(): string }
 interface FolderLike { uri: UriLike; name: string; index: number }
-interface EditorLike { document: { uri: { toString(): string } }; selection: { active: { line: number; character: number } } }
+interface EditorLike {
+  document: { uri: UriLike; languageId: string };
+  selection: { active: { line: number; character: number } };
+}
 
 const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
 const statusBars: StatusBar[] = [];
@@ -124,7 +127,10 @@ function folder(fsPath: string, index = 0): FolderLike {
   return { uri: fileUri(fsPath), name: fsPath.split("/").pop() ?? fsPath, index };
 }
 function defaultEditor(): EditorLike {
-  return { document: { uri: { toString: () => "file:///corpus/docs/notes.md" } }, selection: { active: { line: 2, character: 5 } } };
+  return {
+    document: { uri: fileUri("/corpus/docs/notes.md"), languageId: "markdown" },
+    selection: { active: { line: 2, character: 5 } },
+  };
 }
 function channelText(channel: OutputChannel): string {
   return channel.chunks.join("");
@@ -321,7 +327,19 @@ const MANIFEST_CLAIMS: readonly ClaimCheck[] = [
     id: "VSC-REACH-1",
     async run(ctx) {
       const manifest = readManifest(ctx.repoRoot);
-      const expected = ["onLanguage:markdown", "onLanguage:plaintext", "onLanguage:renown", "onFileSystem:reknown-rnd", "onCustomEditor:renown.rndDocument"];
+      const expected = [
+        "workspaceContains:**/renown-registry.json",
+        "onLanguage:markdown",
+        "onLanguage:plaintext",
+        "onLanguage:renown",
+        "onLanguage:typescript",
+        "onLanguage:typescriptreact",
+        "onLanguage:javascript",
+        "onLanguage:javascriptreact",
+        "onLanguage:python",
+        "onFileSystem:reknown-rnd",
+        "onCustomEditor:renown.rndDocument",
+      ];
       if (JSON.stringify(manifest.activationEvents) !== JSON.stringify(expected)) {
         return { id: "VSC-REACH-1", pass: false, detail: `package.json activationEvents = ${JSON.stringify(manifest.activationEvents)}, expected ${JSON.stringify(expected)}` };
       }
@@ -331,12 +349,17 @@ const MANIFEST_CLAIMS: readonly ClaimCheck[] = [
         { scheme: "file", language: "markdown" },
         { scheme: "file", language: "plaintext" },
         { scheme: "file", language: "renown" },
+        { scheme: "file", language: "typescript" },
+        { scheme: "file", language: "typescriptreact" },
+        { scheme: "file", language: "javascript" },
+        { scheme: "file", language: "javascriptreact" },
+        { scheme: "file", language: "python" },
         { scheme: "reknown-rnd", language: "renown" },
       ];
       if (JSON.stringify(selector) !== JSON.stringify(expectedSelector)) {
         return { id: "VSC-REACH-1", pass: false, detail: `RENOWN_DOCUMENT_SELECTOR = ${JSON.stringify(selector)}, expected ${JSON.stringify(expectedSelector)}` };
       }
-      return { id: "VSC-REACH-1", pass: true, detail: `package.json and RENOWN_DOCUMENT_SELECTOR cover markdown/plaintext/.rn files plus the writable reknown-rnd projection` };
+      return { id: "VSC-REACH-1", pass: true, detail: "package.json and RENOWN_DOCUMENT_SELECTOR cover native prose, canonical TypeScript/JavaScript/Python hosts, and the writable reknown-rnd projection" };
     },
   },
   {
@@ -368,6 +391,10 @@ const MANIFEST_CLAIMS: readonly ClaimCheck[] = [
       reset(emptyDirWithoutRegistry());
       const root = workspaceFolders?.[0]?.uri.fsPath;
       if (root === undefined) return { id: "VSC-REGISTRY-1", pass: false, detail: "vacuity: no workspace folder was set up for the sentinel check" };
+      activeEditor = {
+        document: { uri: fileUri(join(root, "draft.rn")), languageId: "renown" },
+        selection: { active: { line: 0, character: 0 } },
+      };
       const m = await extensionModule(ctx.repoRoot);
       await m.activate(fakeContext());
       if (warningMessages.length !== 1) {
@@ -377,7 +404,17 @@ const MANIFEST_CLAIMS: readonly ClaimCheck[] = [
       if (!msg.includes("renown-registry.json") || !msg.includes(root) || !msg.includes("renown.corpusRoot")) {
         return { id: "VSC-REGISTRY-1", pass: false, detail: `the sentinel warning did not name renown-registry.json, the resolved root, and renown.corpusRoot together: "${msg}"` };
       }
-      return { id: "VSC-REGISTRY-1", pass: true, detail: `activating over ${root} (no renown-registry.json) produced exactly one warning naming the file, the root, and the fixing setting: "${msg}"` };
+      const ordinaryRoot = emptyDirWithoutRegistry();
+      reset(ordinaryRoot);
+      activeEditor = {
+        document: { uri: fileUri(join(ordinaryRoot, "README.md")), languageId: "markdown" },
+        selection: { active: { line: 0, character: 0 } },
+      };
+      await m.activate(fakeContext());
+      if (warningMessages.length !== 0 || FakeLanguageClient.instances.length !== 0) {
+        return { id: "VSC-REGISTRY-1", pass: false, detail: `ordinary Markdown activation was not silent: warnings=${JSON.stringify(warningMessages)} clients=${String(FakeLanguageClient.instances.length)}` };
+      }
+      return { id: "VSC-REGISTRY-1", pass: true, detail: `native .rn activation over ${root} produced the actionable warning while ordinary Markdown without a registry stayed silent` };
     },
   },
   {
@@ -1190,6 +1227,8 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
         "renown.saveCommits.includeAutoSaves": { type: "boolean", default: false },
         "renown.saveCommits.metadata": { type: "object", default: {} },
         "renown.saveCommits.validators": { type: "array", default: [] },
+        "renown.inlineDiagnostics.enabled": { type: "boolean", default: true },
+        "renown.inlineDiagnostics.maxLength": { type: "integer", default: 120 },
       };
       const actualKeys = Object.keys(settings).sort();
       const expectedKeys = Object.keys(expected).sort();
@@ -1197,7 +1236,7 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       if (JSON.stringify(actualKeys) !== JSON.stringify(expectedKeys) || mismatch !== undefined) {
         return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: false, detail: `keys=${JSON.stringify(actualKeys)}; mismatch=${String(mismatch)}` });
       }
-      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the manifest contributes exactly the eight documented v0.4 settings with their pinned types and defaults" });
+      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the manifest contributes exactly the ten documented settings with their pinned types and defaults" });
     },
   },
   {
@@ -1233,10 +1272,10 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
         && JSON.stringify(container) === JSON.stringify([{ id: "renown", title: "renown", icon: "media/renown-caret.svg" }])
         && JSON.stringify(sidecar) === JSON.stringify([{ id: "renown.sidecar", name: "renown", type: "webview" }]);
       const customEditor = manifest.contributes.customEditors?.find((entry) => entry.viewType === "renown.rndDocument");
-      if (manifest.version !== "0.5.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd") || !nativeSidecar || customEditor?.priority !== "default") {
+      if (manifest.version !== "0.6.0" || missing.length > 0 || notes?.name !== "Reknown Notes" || !contextAction?.when?.includes(".rnd") || !nativeSidecar || customEditor?.priority !== "default") {
         return { id: "VSC-SURFACE-V4-1", pass: false, detail: `version=${manifest.version}; missing=${missing.join(",")}; notes=${JSON.stringify(notes)}; sidecar=${JSON.stringify({ container, sidecar })}; context=${JSON.stringify(contextAction)}` };
       }
-      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "the v0.5 manifest keeps the native sidecar, adds revision/conversion/migration commands, and defaults physical .rnd files to the native projection opener" };
+      return { id: "VSC-SURFACE-V4-1", pass: true, detail: "the v0.6 manifest keeps the native sidecar, revision/conversion/migration commands, and the physical .rnd projection opener" };
     },
   },
   {

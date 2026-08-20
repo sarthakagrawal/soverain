@@ -65,6 +65,8 @@ export interface VersionMintResult {
   readonly cardPath: string;
   /** `null` when this was the rag's first real definition (no prior active version to supersede). */
   readonly supersededVersion: number | null;
+  /** Commit created by the semantic-write transaction. */
+  readonly commit: string;
 }
 
 export type VersionMintOutcome = VersionMintResult | WriteFailure;
@@ -232,7 +234,7 @@ export function mintDefinitionVersion(
       message: transaction.message,
     };
   }
-  return { ok: true, handle, version: minted.version, cardPath: cardAbsPath, supersededVersion: minted.supersededVersion };
+  return { ok: true, handle, version: minted.version, cardPath: cardAbsPath, supersededVersion: minted.supersededVersion, commit: transaction.commit };
 }
 
 /**
@@ -274,5 +276,8 @@ export function writeDefinition(
   if (!transaction.ok) {
     return { ok: false, reason: "card-unwritable", message: transaction.message };
   }
-  return { ok: true, handle, version: 1, cardPath: cardAbsPath, supersededVersion: null };
+  if (transaction.commit === null) {
+    return { ok: false, reason: "card-unwritable", message: `Renown: defining "${handle}" produced no semantic commit.` };
+  }
+  return { ok: true, handle, version: 1, cardPath: cardAbsPath, supersededVersion: null, commit: transaction.commit };
 }

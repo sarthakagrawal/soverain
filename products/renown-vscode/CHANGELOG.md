@@ -2,6 +2,27 @@
 
 All notable changes to the Renown extension are recorded here.
 
+## [0.6.0]
+
+### Added
+
+- Parser-independent TextMate highlighting for direct rags, meta-rags,
+  modifiers, directives, escapes, and structural punctuation, including
+  unfinished sequences.
+- Host-safe TypeScript, JavaScript, and Python support restricted to canonical
+  comment and docstring prose regions.
+- Cached strict analysis with provisional cursor-local completion, hover, and
+  definition recovery while unrelated syntax is incomplete.
+- Declared-tag constraint documentation, modifier snippets, native inline
+  diagnostics, and optional Renown Obsidian and Renown Paper themes.
+
+### Changed
+
+- Replace delimiter-opacity decorations with grammar-owned syntax roles that
+  work with any VS Code theme and without the language server.
+- Keep ordinary workspaces without a Renown registry silent while retaining an
+  actionable missing-registry warning for native `.rn` documents.
+
 ## [0.5.0]
 
 ### Added

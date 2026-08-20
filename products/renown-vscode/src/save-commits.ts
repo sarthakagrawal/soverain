@@ -398,6 +398,69 @@ function pendingFromPath(
   return { corpusRoot, repositoryRoot, repositoryBaseline: baseline, path, beforeSha256, savedSha256, snapshot, attachments, saveReason: reason, registryDigest: registryDigest(corpusRoot) };
 }
 
+export interface DirectSaveCommitRequest {
+  readonly corpusRoot: string;
+  readonly absolutePath: string;
+  readonly snapshot: Buffer;
+  readonly attachmentPaths?: readonly string[];
+  readonly metadata: Readonly<Record<string, string>>;
+  readonly validators: readonly (readonly string[])[];
+  readonly queuedAt?: string;
+}
+
+/**
+ * Commits a host-written `.rn` snapshot through the same isolated-index,
+ * validator, queue, and metadata path used by VS Code save events. A null
+ * result means the file is unchanged relative to HEAD or is outside Git.
+ */
+export function commitDirectDocumentSave(request: DirectSaveCommitRequest): SaveCommitResult | null {
+  const pending = pendingFromPath(
+    request.corpusRoot,
+    request.absolutePath,
+    request.snapshot,
+    "manual",
+    request.attachmentPaths ?? [],
+  );
+  if (pending === null) return null;
+  const batchId = computeSaveBatchId([{
+    repositoryBaseline: pending.repositoryBaseline,
+    path: pending.path,
+    beforeSha256: pending.beforeSha256,
+    savedSha256: pending.savedSha256,
+  }]);
+  const attachments = pending.attachments?.map((attachment) => ({
+    path: attachment.path,
+    beforeSha256: attachment.beforeSha256,
+    savedSha256: attachment.savedSha256,
+    snapshotBase64: attachment.snapshot.toString("base64"),
+  }));
+  const item: SaveQueueItem = {
+    schema: "renown-save-queue/1",
+    corpusRoot: pending.corpusRoot,
+    repositoryRoot: pending.repositoryRoot,
+    repositoryBaseline: pending.repositoryBaseline,
+    path: pending.path,
+    beforeSha256: pending.beforeSha256,
+    savedSha256: pending.savedSha256,
+    snapshotBase64: pending.snapshot.toString("base64"),
+    ...(attachments === undefined ? {} : { attachments }),
+    batchId,
+    batchIndex: 1,
+    batchSize: 1,
+    saveReason: "manual",
+    registryDigest: pending.registryDigest,
+    metadata: request.metadata,
+    validators: request.validators,
+    queuedAt: request.queuedAt ?? new Date().toISOString(),
+  };
+  persist(item);
+  const semanticLock = gitValue(item.repositoryRoot, ["rev-parse", "--path-format=absolute", "--git-path", "renown/semantic.lock"]);
+  if (semanticLock !== null && existsSync(semanticLock)) {
+    return { ok: false, message: "semantic write has priority; save commit remains queued", item };
+  }
+  return commitSaveQueueItem(item);
+}
+
 export class SaveCommitManager implements vscode.Disposable {
   readonly #pending = new Map<string, PendingSave>();
   readonly #saveReasons = new Map<string, number>();
