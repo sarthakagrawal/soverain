@@ -14,6 +14,9 @@ export const CONSUMER_PRIORITY = [
   "athena",
   "salt-anglers",
   "bshown",
+  "rough-harbors",
+  "rsg",
+  "press",
 ] as const;
 
 export type ConsumerId = (typeof CONSUMER_PRIORITY)[number];
@@ -144,9 +147,16 @@ export type NativeizationWorkItem =
       readonly mutates: "consumer";
       readonly consumerId: ConsumerId;
       readonly outcomeId: string;
+    }
+  | {
+      readonly kind: "consumer-census";
+      readonly phase: "characterize-consumer";
+      readonly mutates: "consumer";
+      readonly consumerId: ConsumerId;
+      readonly outcomeId: string;
     };
 
-const consumerSchema = type("'darksight'|'wholenest-studio-browser'|'shore'|'shellvibes'|'breel'|'athena'|'salt-anglers'|'bshown'");
+const consumerSchema = type("'darksight'|'wholenest-studio-browser'|'shore'|'shellvibes'|'breel'|'athena'|'salt-anglers'|'bshown'|'rough-harbors'|'rsg'|'press'");
 const ownerSchema = type("'renown'|'writ'|'harkness'|'sprint'|'memore'|'fleet'|'record-provenance'");
 const dispositionSchema = type("'native-soverain-capability'|'temporary-consumer-adapter'|'consumer-domain'|'external-tool-protocol'");
 const stateSchema = type("'identified'|'characterized'|'native-ready'|'migrated'|'removed'|'blocked-governance'");
@@ -399,6 +409,11 @@ function sequenceRecords(source: string): readonly ReadonlyMap<string, string>[]
 function parseOutcome(record: ReadonlyMap<string, string>, index: number): ConsumerOutcomeV1 {
   const label = `consumer outcome record ${index + 1}`;
   exactFields(record, OUTCOME_FIELDS, label);
+  const acceptanceCommands = splitList(record.get("acceptanceCommands") as string, `${label}.acceptanceCommands`);
+  const requiredCandidates = splitList(record.get("requiredCandidates") as string, `${label}.requiredCandidates`);
+  if ((acceptanceCommands.length === 0) !== (requiredCandidates.length === 0)) {
+    throw new Error(`${label} must pair acceptanceCommands: none with requiredCandidates: none.`);
+  }
   const outcome = validated<ConsumerOutcomeV1>(outcomeSchema, {
     schema: record.get("schema"),
     outcomeId: record.get("outcomeId"),
@@ -406,14 +421,14 @@ function parseOutcome(record: ReadonlyMap<string, string>, index: number): Consu
     priority: Number(record.get("priority")),
     repository: record.get("repository"),
     goal: record.get("goal"),
-    acceptanceCommands: splitList(record.get("acceptanceCommands") as string, `${label}.acceptanceCommands`),
-    requiredCandidates: splitList(record.get("requiredCandidates") as string, `${label}.requiredCandidates`),
+    acceptanceCommands,
+    requiredCandidates,
   }, label);
   assertSafeId(outcome.outcomeId, `${label}.outcomeId`);
   nonEmpty(outcome.repository, `${label}.repository`);
   nonEmpty(outcome.goal, `${label}.goal`);
-  nonEmptyList(outcome.acceptanceCommands, `${label}.acceptanceCommands`);
-  nonEmptyList(outcome.requiredCandidates, `${label}.requiredCandidates`);
+  if (outcome.acceptanceCommands.length > 0) nonEmptyList(outcome.acceptanceCommands, `${label}.acceptanceCommands`);
+  if (outcome.requiredCandidates.length > 0) nonEmptyList(outcome.requiredCandidates, `${label}.requiredCandidates`);
   return outcome;
 }
 
@@ -487,7 +502,7 @@ export function parseNativeizationCensus(source: string): NativeizationCensus {
 
   for (const outcome of outcomes) {
     const owned = candidates.filter((candidate) => candidate.consumerId === outcome.consumerId);
-    if (owned.length === 0) throw new Error(`${outcome.consumerId} must have at least one nativeization candidate.`);
+    if (owned.length === 0 && outcome.requiredCandidates.length > 0) throw new Error(`${outcome.consumerId} must have at least one nativeization candidate.`);
     const required = new Set(outcome.requiredCandidates);
     for (const candidate of owned) {
       if (!required.has(candidate.candidateId)) throw new Error(`${outcome.outcomeId} does not require owned candidate ${candidate.candidateId}.`);
@@ -547,6 +562,15 @@ export function loadNativeizationCensus(root: string, input?: string): Nativeiza
 
 export function nativeizationStatus(census: NativeizationCensus): readonly ConsumerNativeizationStatus[] {
   return census.outcomes.map((outcome) => {
+    if (outcome.requiredCandidates.length === 0) {
+      return {
+        consumerId: outcome.consumerId,
+        priority: outcome.priority,
+        outcomeId: outcome.outcomeId,
+        featureReady: false,
+        blockers: ["census:uncharacterized"],
+      };
+    }
     const blockers = outcome.requiredCandidates
       .map((candidateId) => census.candidates.find((candidate) => candidate.candidateId === candidateId) as NativeizationCandidateV1)
       .filter((candidate) => !candidateSatisfied(candidate))
@@ -574,6 +598,9 @@ export function nextNativeizationWork(
   const active = new Set(options.activeConsumers ?? []);
   for (const outcome of census.outcomes) {
     if (active.has(outcome.consumerId)) continue;
+    if (outcome.requiredCandidates.length === 0) {
+      return { kind: "consumer-census", phase: "characterize-consumer", mutates: "consumer", consumerId: outcome.consumerId, outcomeId: outcome.outcomeId };
+    }
     const candidates = outcome.requiredCandidates.map(
       (candidateId) => census.candidates.find((candidate) => candidate.candidateId === candidateId) as NativeizationCandidateV1,
     );
