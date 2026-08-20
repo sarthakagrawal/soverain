@@ -231,6 +231,13 @@ PLAN v2; they re-anchor when O6/O7 resolve.**
 - **Credentials rule [ADR-0023]**: credentials and auth material live outside every
   groundable workspace and every executor-readable scope, except the executor's own
   bounded cache.
+- **Question-triage bar [user directive 2026-08-19, ADR-0024]**: only questions that
+  answer fundamental design constraints or approaches reach Sarthak — and only as
+  `design-questions/*.rn` records rendered by the single viewer. A question an
+  L5-but-not-L6 engineer could decide is Fable's to decide, recorded as an ADR.
+  Implementation questions never surface. Anything physically impossible for agents
+  appears in the same viewer as a `physical-ask` record; Fable executes everything
+  else itself (Phase 0 included).
 - **Task shape**: TaskRequest = one module boundary; 3–7 subtasks; 5–15 tests each;
   wave 0 = interfaces + fixtures; one manifest-owner task per wave; `--max-concurrent 3`.
 - **3-attempt locks**: never re-dispatch verbatim; triage (tests wrong / too big / spec

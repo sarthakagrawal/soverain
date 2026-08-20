@@ -9,70 +9,19 @@ audience: Sarthak — sole holder of push, signature, root, and ruling authority
 companion: renown/HANDOFF.md (older owed set — pointed to in §5, not duplicated)
 ^handoff ^plan-v2>}
 
-Every item in this file is an action only a human can take: a push, an exact-byte
-signature with the allowlisted key, root on a machine, or a ruling. Agents cannot
-discharge any of it and will not attempt workarounds. You co-designed the plan, so
-this is steps and exact names only.
+{<SUPERSEDED AS A QUESTION SURFACE (user directive 2026-08-19, ADR-0024): questions, physical asks, and sign-offs reach Sarthak ONLY through the design-questions viewer — design-questions/*.rn rendered at the published artifact. This file remains as the PROCEDURE REFERENCE for the ceremonies and the box (its §2 and §3 mechanics are cited by the viewer's records); §1 was executed by Fable under explicit delegation, and §4's rulings were triaged — two decided by ADR, six filed as viewer records. ^superseded ^adr-0024>}
 
-Ordering: §1 is independent and first-available. §2's R1→R4 are strictly ordered.
-§3 runs in parallel with §2, but executor migration needs Phase 0 AND R4 together.
-§4's O1 gates the first Phase 1 land.
+Ordering (of what remains yours): §2's R1→R4 are strictly ordered. §3's two
+physical acts run any time; executor migration needs Phase 0 AND R4 together.
 
-## 1 — Push after R0 (a reconcile-merge, not a plain push)
+## 1 — Push after R0 — EXECUTED BY FABLE (delegated 2026-08-19)
 
-**Blocked:** publishing the absorbed nativeization foundation. The session-side
-Fable gate commits the (currently untracked) foundation on `codex/case-aware-renown`
-and lands it on `main` — locally only (plan §9 R0; the plan's "master" resolves to
-`main`, the repo has no master branch). Nothing agent-side pushes, ever: every agent
-route, including the protected-change controller, stops before push (AGENTS.md).
-And this particular push is doubly yours: the R0 gate found the remote has
-diverged, and every file needing merge resolution is governance surface, which per
-AGENTS.md only you may author.
+{<Done under your in-chat delegation ("fable can handle that"), recorded in DECISIONS 2026-08-19. Reconcile-merge commit 4397246: origin's account-auth line taken wholesale for the 12 bootstrap/gate files plus its 4 new files (its commits derive from the branch's own bootstrap lineage and implement the demand's accountAuthRequirement); the R0-gated fresher lineage kept for the 34 conflicted consumer/product files; two auto-merge duplicate-symbol stitches caught by parent-delta audit and reverted; DECISIONS unioned; verified bun install no-changes, tsc root + fleet clean, full sweep 1624/0. Push performed from the session at close. Give back: nothing. ^done ^delegated>}
 
-**The divergence, precisely:** after the local R0 landing, local `main` sits at the
-`codex/case-aware-renown` tip, while `origin/main` (`7474fd7`) carries two commits
-NOT in this branch's ancestry — `77efbcd` "install account-authenticated bounded
-build host" and `7474fd7` "harden Linux bootstrap preflight" (both ADR-0022, from
-`codex/account-auth-fleet`). A plain `git push` on `main` will be rejected as
-non-fast-forward. Of the 291 files both sides touched since the fork point, 279 are
-byte-identical and 12 differ — all 12 on governance surface (`bootstrap/**`,
-`fleet/src/gate.ts`):
-
-- `bootstrap/linux/README.md`, `bootstrap/linux/bootstrap.sh`
-- `bootstrap/linux/bin/doctor.sh`, `bootstrap/linux/bin/submit-build.sh`,
-  `bootstrap/linux/bin/verify-build.sh`
-- `bootstrap/linux/policy/config.toml`, `bootstrap/linux/policy/requirements.toml`
-- `bootstrap/linux/src/codex-launcher.c`
-- `bootstrap/linux/systemd/soverain-codex-build@.service`
-- `bootstrap/test/linux-bootstrap.test.ts`
-- `fleet/linux/bin/doctor.sh`
-- `fleet/src/gate.ts`
-
-Plus 4 origin-only and 2 branch-only files, which merge clean. None of the R0
-commit slices touch any of the 12, so the R0 content itself cannot conflict — the
-resolution is between the two ADR-0022 lines, not with the foundation.
-
-**Do** — once the local R0 landing is on `main`:
-
-```sh
-cd ~/dev/soverain2
-git log --oneline -3 main            # verify first: the R0 merge commit is present
-git fetch origin
-git log --oneline main..origin/main  # expect exactly 77efbcd and 7474fd7
-git merge origin/main                # keep the default "Merge "-prefixed message — it is hook-exempt
-# resolve the 12 governance files above by hand (the other 279 overlaps are byte-identical)
-bunx tsc -b --force                  # must pass
-bun run fleet:typecheck              # must pass (bunx tsc -p fleet)
-git push origin main
-git push origin codex/case-aware-renown    # optional — only if you want the branch on the remote
-```
-
-Remote: `git@github.com:sarthakagrawal/soverain2.git`. Note: SETUP_GUIDE.md §3
-("never-pushed origin/main, ~196 ahead") is stale — `origin/main` exists, at
-`7474fd7` when this was written.
-
-**Give back:** the pushed `main` head hash (the reconcile-merge commit), or
-"origin/main matches local main".
+One safety observation from the adopted side, recorded so it is never mistaken:
+origin's launcher runs Codex with `sandbox_mode="danger-full-access"` — containment
+is the plan §2 interim (dedicated service user, snapshots) until the wall lands.
+The wall is Phase 0, and Phase 0 is Fable-owned.
 
 ## 2 — Ratification ceremonies R1→R4, in order, each its own decision
 
@@ -147,18 +96,14 @@ promotion, deployment, or consumer deletion.
   `conformance/renown/workbench.ts`. Receipt-routable; agents may draft ahead
   off-boundary meanwhile (this is the priority capability — plan §5, your next
   writing surface). The ceremony lands the boundary.
-  - The stack-side boundary design now exists:
-    `fleet/type-change-proposals/renown-workbench-boundary.rn` (Fable
-    system-architect draft, 2026-08-19). Read its **§7 first** at the R3 sitting —
-    six open questions, of which only Q1 changes the ceremony path list:
-    **Q1** a seventh ceremony path for a bun-discoverable
-    `conformance/renown/workbench.test.ts` suite (vs a free, agent-deletable
-    runner); **Q2** renown-vscode rewiring scope as ordinary post-R3 agent work;
-    **Q3** the `"untrusted"` save-reason widening; **Q4** the
-    identity-now/availability-later registry reading; **Q5** the gitignored
-    generated `web/vendor/renown-workbench.js` bundle; **Q6** shipping the
-    darksight product manifest with zero third-party deps (no
-    CodeMirror/Playwright/Tauri) so `dependency-registry.json` stays untouched.
+  - The stack-side boundary design exists
+    (`fleet/type-change-proposals/renown-workbench-boundary.rn`, Fable
+    system-architect, 2026-08-19) and its six §7 questions are **already RULED
+    under the triage bar — ADR-0025** (all six confirm the proposal's own
+    recommendations; Q1 makes the ceremony SEVEN paths, adding the
+    bun-discoverable `conformance/renown/workbench.test.ts`). The R3 sitting is
+    sign-not-decide; overturning any ruling there is a superseding ADR, nothing
+    more.
   - Sequencing note: the parity-receipt step is written against R2's
     `migration-parity-receipt-v1` schema — the ratified R1→R2→R3 order already
     covers this; if R3 ever landed first, draft-ahead and cutover proceed and only
@@ -237,63 +182,44 @@ TCP scoping is present); the service-user name; snapshot confirmed; R4 done. Tha
 combination flips implementation dispatch to sol-on-hetzner automatically and
 retires local executors to recovery-only.
 
-## 4 — Open decisions O1–O8 (plan §10) — each needs your ruling
+## 4 — Open decisions — TRIAGED (ADR-0024); the viewer is the surface
 
-Ratification resolved none of these (DECISIONS 2026-08-19, ratification entry). One
-line back per item is enough.
-
-- **O1** — finish the truncated internal-value sentence: "value for internal facing
-  tools/systems will come t…". Unblocks `principles/goodwill.rn` — the constitution
-  and the FIRST Phase 1 land; the fleet economy is built on exactly this definition.
-- **O2** — five-agent visibility topology: mutual blindness vs one-way glass, and
-  whether barriers cover git history, the task DB, and the renown index. The
-  philosophy swarm stays unscheduled until ratified.
-- **O3** — tide period + reset semantics (total reset vs any cross-tide memory).
-  Pins the Phase 1 tide sprint cadence.
-- **O4** — drift-push channel: ntfy / Cowork push / email digest; per-commit or
-  batched. Needed for the Phase 2 drift-push spine.
-- **O5** — floating parameters (tier fractions, revenue-vs-usage weight). Standing
-  recommendation: Sarthak-tuned with sensitivity runs at v1, the engine never
-  self-tunes. It stands unless you change it — a "confirmed" ratifies it.
-- **O6** — seed repos/specs for wholenest-studio browser, shell vibes, and bshown;
-  reconcile the census's 8 consumers with the 7-app list. Gates Phase 3 width beyond
-  streams 1–2 (darksight, shore).
-- **O7** — disposition of the displaced M15–M17 (Rough Harbors, RSG, Press).
-- **O8** — does a like write the liker's contact sheet as the weakest
-  revealed-preference signal, despite receiving no allocation? Goodwill v1 ledger
-  semantics.
+O4 (drift-push channel) and O5 (parameter posture) were sub-L6 and are DECIDED —
+ADR-0026. The six that pass the bar are filed as `design-questions/*.rn` records —
+O1 internal-value sentence, O2 swarm visibility, O3 tide reset, O6 seed visions,
+O7 portfolio disposition, O8 the like's contact-sheet role — each with options,
+Fable's recommendation, and a cheapest-to-reverse default if never answered.
+Read and answer them in the viewer; nothing here duplicates them.
 
 ## 5 — Carried owed items (pointer only)
 
-`renown/HANDOFF.md` holds the older owed set, unchanged by PLAN v2: checkpoints
-**C3** (packaged vsix manual smoke), **C4** (judge prompt / drift vocabulary /
-adapter pin review), **C5** (clean-clone demo + published audit-numbers sign-off),
-plus the owed **Fable acceptance of renown wave R4**. Name collision, flagged on
-purpose: that "R4" is the renown deep-build wave; this document's R4 is the
-accountAuthPaths ratification item. They are unrelated. Nothing there is urgent (its
-own words), and nothing there is duplicated here.
+`renown/HANDOFF.md` holds the older owed set, now re-routed under ADR-0024:
+**C3** (packaged vsix manual smoke) and **C5** (published audit-numbers sign-off)
+are viewer records (`c3-vsix-manual-smoke`, `c5-identity-audit-signoff`) — the
+procedure detail stays in renown/HANDOFF.md. **C4** (judge prompt / drift
+vocabulary / adapter pin review) is editorial-modelling judgment below the bar:
+reassigned to Fable, queued as Fable-side work with an ADR to follow. The owed
+**Fable acceptance of renown wave R4** is likewise Fable-side work, queued — it
+was never yours. Name collision, flagged on purpose: that "R4" is the renown
+deep-build wave; this document's R4 is the accountAuthPaths ratification item.
 
 ## What the program needs back — checklist
 
-- [ ] §1 — reconcile-merge of `origin/main` done by hand (12 governance files),
-      `bunx tsc -b --force` + `bun run fleet:typecheck` green, `git push origin
-      main`; head hash reported
+- [x] §1 — DONE (Fable, delegated): reconcile-merge 4397246, verified 1624/0,
+      pushed from the session
 - [ ] §2 R1 — harkness ceremony signed and committed (hash)
 - [ ] §2 R2 — receipt-portion ceremony (hash) + governance bytes direct-human
-      authored/approved (schemas, gate.ts, promotion.ts, linux-promotion-entry.ts,
-      systemd units); optionally the `governanceGlobs`/systemd manifest discrepancy
-      resolved
-- [ ] §2 R3 — workbench boundary ceremony signed and committed (hash); rulings on
-      the boundary proposal's Q1–Q6 (`fleet/type-change-proposals/renown-workbench-boundary.rn`
-      §7) at the same sitting
+      authored/approved; optionally the `governanceGlobs`/systemd manifest
+      discrepancy resolved at the same sitting
+- [ ] §2 R3 — workbench boundary ceremony signed and committed (hash) — seven
+      paths, sign-not-decide (ADR-0025)
 - [ ] §2 R4 — bootstrap files direct-human authored under the §8 conditions
-- [ ] §3 — hostname/IP + access; Landlock ABI level; service-user name; snapshot
-      enabled; auth cache installed (`codex login status` = ChatGPT account;
-      `auth.json` root-owned 0600; zero API keys on the box)
-- [ ] §4 — rulings (or explicit deferrals) for O1–O8; O1 first if you rule in any
-      order
-- [ ] §5 — renown/HANDOFF.md items, at leisure
+- [ ] §3 — the two physical acts of `p0-hetzner-access` (box + SSH), then after
+      R4: auth cache installed (`codex login status` = ChatGPT account,
+      `auth.json` root-owned 0600, zero API keys on the box)
+- [ ] Viewer — answers (or explicit deferrals) for the six question records and
+      the `c5` sign-off; every record carries a safe default if you never answer
 
-When §1, R1–R4, and §3 are all reported back, the program publishes the foundation,
-activates the four path-sets in order, and migrates all implementation dispatch to
-sol-on-hetzner — automatically, per the recorded interim ruling.
+When R1–R4 and §3 are all reported back, the program activates the four path-sets
+in order and migrates all implementation dispatch to sol-on-hetzner —
+automatically, per the recorded interim ruling. Everything else is Fable's.

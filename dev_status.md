@@ -5,28 +5,36 @@
 M5–M17 graph · **Dogfood level:** D1 (D2–D5 anchors displaced, re-anchor at
 O6/O7)
 
-> **R0 EXECUTED 2026-08-19:** gate MERGE APPROVED (1610/0 tests re-derived,
-> census digest chain verified, 0 governance hits, 4 protected paths under
-> direct ratification); nine slices committed on `codex/case-aware-renown`,
-> `main` fast-forwarded to the tip. **Sarthak pushes — the remote merge is
-> non-ff and its 12 differing files are all governance surface: procedure in
-> `HANDOFF-plan-v2.rn` §1.**
+> **R0 EXECUTED 2026-08-19:** gate MERGE APPROVED (1610/0 re-derived, census
+> digest chain verified, 0 governance hits, 4 protected paths under direct
+> ratification); nine slices; `main` fast-forwarded. **Origin reconcile-merge
+> EXECUTED BY FABLE** under explicit delegation (4397246 — account-auth line
+> adopted, two auto-merge stitch corruptions caught and reverted, full sweep
+> **1624/0**), pushed from the session.
+>
+> **Three user directives now govern (ADR-0024):** the L5/L6 question-triage
+> bar; the design-questions viewer as the ONLY question surface
+> (`design-questions/*.rn` + `viewer.html`, published as an Artifact); Fable
+> owns Phase 0 and everything physically possible. First triage: R3's Q1–Q6
+> ruled (ADR-0025), O4/O5 ruled (ADR-0026); six questions + three physical
+> asks + one sign-off filed in the viewer.
 >
 > **Phase 0.5 first amendment DONE:** per-consumer `nativeization check`
-> landed (suite 9e77d23 → executor 8f7b038 → merge dd5f46e; 10/10 attempt 1;
-> re-verified on main incl. live probes). **R3 boundary proposal DRAFTED:**
-> `fleet/type-change-proposals/renown-workbench-boundary.rn` — Sarthak's R3
-> sitting reads its §7 first (Q1–Q6 + the R2 parity-schema sequencing note).
-> **Nothing in flight.** **QUEUED:** freeze/classify darksight's censused
-> replicas (its per-consumer `check` gate now exists) · goodwill invariant
-> property-test coverage · everything Sarthak-side in `HANDOFF-plan-v2.rn`.
-> Resumption anchors: this line + DECISIONS 2026-08-19 (6 entries) +
-> `HANDOFF-plan-v2.rn`.
+> (suite 9e77d23 → executor 8f7b038 → merge dd5f46e; 10/10 attempt 1;
+> re-verified incl. live probes). **R3 boundary proposal DRAFTED + RULED.**
+> **IN FLIGHT:** Phase 0 wall contract (Fable architect,
+> `plans/phase0-wall-contract.rn`). **QUEUED (Fable-side):** freeze/classify
+> darksight's replicas · goodwill invariant coverage · C4 editorial rulings ·
+> Fable acceptance of renown-R4. Resumption anchors: this line + the DECISIONS
+> 2026-08-19 entries + `HANDOFF-plan-v2.rn` (procedure reference) + the
+> design-questions viewer.
 
 ## Ladder position
 
-- **Phase 0 (the wall, hetzner)** — NOT STARTED; blocked on Sarthak-side box
-  work + R1 ceremony. See `HANDOFF-plan-v2.rn`.
+- **Phase 0 (the wall, hetzner)** — FABLE-OWNED, buildable-now track opened
+  (wall contract in flight at `plans/phase0-wall-contract.rn`); only the two
+  physical acts (box + SSH — viewer record `p0-hetzner-access`) and the R1
+  ceremony are Sarthak's.
 - **Phase 0.5 (nativeization window)** — OPEN as of R0. First scheduled work:
   the per-consumer `nativeization check` amendment (adopted, plan §1), then
   per-consumer sequences per the census (8 consumers / 29 candidates).
@@ -44,7 +52,7 @@ O6/O7)
 
 | Item | State |
 |---|---|
-| R0 commit/gate foundation | executing 2026-08-19 (this session) |
+| R0 commit/gate foundation | **DONE** 2026-08-19 (nine slices; ff to main; origin reconcile-merge 4397246 by Fable, pushed) |
 | R1 harknessPaths | ratified in principle; **exact-byte ceremony OWED** (first) |
 | R2 schemas/controllers | ratified in principle; ceremony OWED; governance-glob portions direct-human-authored |
 | R3 workbench boundary | ratified in principle; ceremony OWED; draft-ahead may proceed off-boundary |
@@ -85,6 +93,6 @@ the five proposed Writ root exports) remains the intended human-only gate.
 ## Metrics
 
 - Packages **15** · Products (darksight, shore, renown-vscode in flight) ·
-  Last full-tree green: 1,610 claimed by Codex (re-derived at the R0 gate —
-  see DECISIONS 2026-08-19 R0 entry for the verified number) · ADRs
-  0003–**0023**
+  Last full-tree green: **1624/0 across 163 files** (post-reconcile, verified
+  this session; 1610 was re-derived exactly at the R0 gate first) · ADRs
+  0003–**0026**
