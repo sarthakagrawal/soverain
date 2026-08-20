@@ -11,6 +11,7 @@ import {
   type DefinitionStateKind,
 } from "./definition-repair.js";
 import { saveResolutionPanel } from "./resolution-panel.js";
+import type { MultimodalAction, MultimodalViewState } from "./multimodal-input.js";
 import { buildVersionLens, selectVersionText, type VersionChoice } from "./version-lens.js";
 
 export const RENOWN_SIDECAR_VIEW_ID = "renown.sidecar";
@@ -227,6 +228,8 @@ button,input{font:inherit;color:inherit}.source{margin:0 -14px 14px;padding:9px 
 .word-head{display:flex;align-items:baseline;min-width:0;gap:8px}.rag{appearance:none;background:transparent;border:0;border-radius:0;padding:0;text-align:left;font-family:var(--vscode-editor-font-family,monospace);font-size:16px;font-weight:600;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}.rag:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.rag:focus-visible,.meaning:focus-visible,.utility:focus-visible,input:focus-visible,summary:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:3px}.rag:disabled{cursor:default;color:inherit}.rag:disabled:hover{text-decoration:none}.count{color:var(--muted);font-family:var(--vscode-editor-font-family,monospace);font-size:11px;white-space:nowrap}
 .sequence{display:grid;grid-template-columns:auto minmax(12px,1fr) auto auto;align-items:end;column-gap:5px;font-family:var(--vscode-editor-font-family,monospace);font-size:12px;line-height:1.55}.delimiter,.version{white-space:nowrap}.meaning{min-width:12px;min-height:1.55em;padding:0 1px;border:0;border-bottom:1px solid var(--rule);background:transparent;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--vscode-editorCursor-foreground)}.meaning[contenteditable]{cursor:text}.meaning--unresolved{border-bottom:2px solid var(--unresolved)}.meaning--blocked{border-bottom:2px dashed var(--unresolved)}.row-status{min-height:1.4em;color:var(--muted);font-size:11px;line-height:1.4}.meaning--blocked+.version~.delimiter,.word-row:has(.meaning--blocked) .row-status{color:var(--unresolved)}
 .utility{appearance:none;border:0;border-radius:0;background:transparent;padding:4px 0;color:var(--muted);font-family:var(--vscode-editor-font-family,monospace);font-size:11px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}.repair{margin:0 0 18px}.archive{margin-top:44px;border-top:1px solid var(--rule)}summary{padding:13px 0;cursor:pointer;color:var(--muted);font-family:var(--vscode-editor-font-family,monospace);font-size:11px;text-transform:uppercase;letter-spacing:.12em}.archive-tools{padding:7px 0 20px}.archive-search{display:block;width:100%;padding:5px 0;border:0;border-radius:0;border-bottom:1px solid var(--rule);background:transparent;color:inherit;font-family:var(--vscode-editor-font-family,monospace);outline:none}.archive-search::placeholder{color:var(--muted)}.archive-search:focus{border-bottom-color:var(--vscode-focusBorder)}.word-row--archive{margin-left:0;padding-block:13px}.word-row--archive .rag{font-size:18px;letter-spacing:-.035em}.word-row--archive .sequence{font-size:11px}
+.input-controls{margin:0 0 24px;padding:0 0 18px;border-bottom:1px solid var(--rule)}.input-actions{display:flex;flex-wrap:wrap;gap:4px 14px}.input-help{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
+.input-status{margin:8px 0;color:var(--vscode-foreground);font-size:12px;line-height:1.45}.input-target{display:block;margin-top:3px;color:var(--muted);font-family:var(--vscode-editor-font-family,monospace);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.camera-preview{display:block;width:100%;max-height:230px;margin:10px 0 8px;border:1px solid var(--rule);background:#160b20;object-fit:contain}.camera-preview[hidden]{display:none}.recording-pill{display:inline-block;margin-left:8px;padding:1px 6px;border-radius:10px;background:#7b2cbf;color:#fff;font-size:9px;letter-spacing:.08em;text-transform:uppercase}.choice-list{display:grid;gap:5px;margin:10px 0;padding:0;list-style:none}.choice-button{width:100%;padding:6px 8px;border:1px solid var(--rule);background:transparent;color:inherit;text-align:left;cursor:pointer}.choice-number{display:inline-block;width:24px;color:var(--vscode-charts-purple,#c586c0);font-weight:700}.input-secondary{margin-top:8px}.input-secondary .utility{margin-right:12px}
 @media (min-width:430px){body{padding-inline:20px}.source{margin-inline:-20px;padding-inline:20px}.word-row{grid-template-columns:minmax(130px,.72fr) minmax(0,1.28fr);column-gap:24px;align-items:start}.row-status{grid-column:2}.sequence{padding-top:2px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 @media (forced-colors:active){.meaning--unresolved,.meaning--blocked{border-bottom-color:LinkText}.word-row,.source,.archive{border-color:CanvasText}}
@@ -236,6 +239,7 @@ const VIEWER_SCRIPT = String.raw`
 const vscode=acquireVsCodeApi();
 const initial=JSON.parse(document.querySelector('#initial-model').textContent);
 let model=initial;
+let multimodal=JSON.parse(document.querySelector('#initial-multimodal')?.textContent||'null');
 let persisted=vscode.getState()||{};
 const drafts=persisted.drafts&&typeof persisted.drafts==='object'?persisted.drafts:{};
 const operations=new Map();
@@ -274,6 +278,7 @@ function updateRow(node,row){
 function patchList(container,rows){if(!container)return;const existing=new Map(Array.from(container.querySelectorAll(':scope > .word-row')).map(node=>[node.dataset.key,node]));for(const row of rows){let node=existing.get(row.key);if(node){existing.delete(row.key);node=updateRow(node,row);}else node=rowNode(row);container.append(node);const draft=drafts[row.key];const meaning=node.querySelector('.meaning[contenteditable]');if(meaning&&typeof draft==='string'&&document.activeElement!==meaning)setText(meaning,draft);}for(const node of existing.values())node.remove();}
 function patch(next){model=next;const source=document.querySelector('#source');if(source)setText(source,next.ok?next.document:(next.document||''));const error=document.querySelector('#viewer-error');if(error){error.hidden=next.ok;setText(error,next.ok?'':next.message);}if(!next.ok){patchOutline(null);patchList(focused,[]);patchList(archive,[]);return;}patchOutline(next.outline);const current=next.rows.filter(row=>row.current);const archived=next.rows.filter(row=>!row.current);patchList(focused,current);patchList(archive,archived);const empty=document.querySelector('#empty');if(empty)empty.hidden=current.length!==0;const repair=document.querySelector('#repair');if(repair)repair.hidden=!current.some(row=>row.repairable);filterArchive();}
 function filterArchive(){if(!archive)return;const q=(search?.value||'').trim().toLocaleLowerCase();for(const node of archive.querySelectorAll(':scope > .word-row'))node.hidden=q!==''&&!String(node.dataset.handle).toLocaleLowerCase().includes(q);persist();}
+function patchMultimodal(next){multimodal=next;const controls=document.querySelector('#multimodal-controls');if(!controls||!next)return;const status=document.querySelector('#multimodal-status');if(status)setText(status,next.message||'');const target=document.querySelector('#multimodal-target');if(target){setText(target,next.target||'No fixed target');target.title=next.target||'';}const pill=document.querySelector('#multimodal-pill');if(pill){pill.hidden=!next.active;setText(pill,next.phase==='awaiting-number'?'choose 1–5':next.phase.replaceAll('-',' '));}const preview=document.querySelector('#multimodal-preview');if(preview){if(next.previewDataUrl){preview.src=next.previewDataUrl;preview.hidden=false;}else{preview.removeAttribute('src');preview.hidden=true;}}const choices=document.querySelector('#multimodal-choices');if(choices){choices.replaceChildren();(next.candidates||[]).slice(0,5).forEach((candidate,index)=>{const item=child('li');const button=child('button','choice-button');button.dataset.action='multimodal-choose-'+String(index+1);button.append(child('span','choice-number',String(index+1)),document.createTextNode('^'+candidate.rag));item.append(button);choices.append(item);});choices.hidden=!(next.candidates?.length>0);}const teach=document.querySelector('#multimodal-teaching');if(teach){setText(teach,next.teaching?next.teaching.label+': '+next.teaching.accepted+' accepted; '+next.teaching.required+' required, '+next.teaching.maximum+' maximum':'');teach.hidden=!next.teaching;}const modelNode=document.querySelector('#multimodal-model');if(modelNode)setText(modelNode,next.modelInstalled?'SignRep · private local model':'Landmark fallback · install SignRep for ASL embeddings');}
 function rowFor(node){return model.ok?model.rows.find(row=>row.key===node.closest('.word-row')?.dataset.key):undefined;}
 function putDraft(row,meaning){operations.delete(row.key);drafts[row.key]=meaning.innerText.replace(/\r\n/g,'\n');persist();}
 function clearDraft(row){delete drafts[row.key];persist();}
@@ -281,22 +286,32 @@ function restore(row,meaning){operations.delete(row.key);clearDraft(row);setText
 function commit(row,meaning){const text=meaning.innerText.replace(/\r\n/g,'\n');drafts[row.key]=text;persist();operations.set(row.key,{state:'pending',message:'writing…'});setText(meaning.closest('.word-row').querySelector('.row-status'),'writing…');vscode.postMessage({type:'save',documentUri:model.documentUri,handle:row.handle,definitionText:text});}
 document.body.addEventListener('input',event=>{const meaning=event.target.closest?.('.meaning[contenteditable]');if(!meaning)return;const row=rowFor(meaning);if(row)putDraft(row,meaning);});
 document.body.addEventListener('keydown',event=>{const meaning=event.target.closest?.('.meaning[contenteditable]');if(!meaning)return;const row=rowFor(meaning);if(!row)return;if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();commit(row,meaning);}else if(event.key==='Escape'){event.preventDefault();restore(row,meaning);}});
-document.body.addEventListener('click',event=>{const action=event.target.closest?.('[data-action]');if(!action)return;if(action.dataset.action==='repair'){vscode.postMessage({type:'repair',documentUri:model.documentUri});return;}if(action.dataset.action==='compare-sequence'||action.dataset.action==='apply-sequence'){vscode.postMessage({type:action.dataset.action,documentUri:model.documentUri,sequenceId:action.dataset.sequenceId});return;}const row=rowFor(action);if(row&&action.dataset.action==='reveal')vscode.postMessage({type:'reveal',documentUri:model.documentUri,handle:row.handle});});
+document.addEventListener('keydown',event=>{if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||!multimodal?.candidates?.length||!/^[1-5]$/.test(event.key))return;const editable=event.target.closest?.('input,textarea,select,[contenteditable]');if(editable)return;const choice=Number(event.key);if(choice>multimodal.candidates.length)return;event.preventDefault();vscode.postMessage({type:'multimodal-choose-'+event.key});});
+document.body.addEventListener('click',event=>{const action=event.target.closest?.('[data-action]');if(!action)return;if(action.dataset.action?.startsWith('multimodal-')){vscode.postMessage({type:action.dataset.action});return;}if(action.dataset.action==='repair'){vscode.postMessage({type:'repair',documentUri:model.documentUri});return;}if(action.dataset.action==='compare-sequence'||action.dataset.action==='apply-sequence'){vscode.postMessage({type:action.dataset.action,documentUri:model.documentUri,sequenceId:action.dataset.sequenceId});return;}const row=rowFor(action);if(row&&action.dataset.action==='reveal')vscode.postMessage({type:'reveal',documentUri:model.documentUri,handle:row.handle});});
 search?.addEventListener('input',filterArchive);details?.addEventListener('toggle',persist);
-window.addEventListener('message',event=>{const message=event.data;if(message?.type==='model'){patch(message.model);return;}if(message?.type!=='operation'||!model.ok||message.documentUri!==model.documentUri)return;const row=model.rows.find(candidate=>candidate.handle===message.handle);if(!row)return;operations.set(row.key,message);const node=document.querySelector('.word-row[data-key="'+CSS.escape(row.key)+'"]');if(message.state==='success')clearDraft(row);if(node)setText(node.querySelector('.row-status'),message.message);});
+window.addEventListener('message',event=>{const message=event.data;if(message?.type==='model'){patch(message.model);return;}if(message?.type==='multimodal-state'){patchMultimodal(message.state);return;}if(message?.type!=='operation'||!model.ok||message.documentUri!==model.documentUri)return;const row=model.rows.find(candidate=>candidate.handle===message.handle);if(!row)return;operations.set(row.key,message);const node=document.querySelector('.word-row[data-key="'+CSS.escape(row.key)+'"]');if(message.state==='success')clearDraft(row);if(node)setText(node.querySelector('.row-status'),message.message);});
 patch(initial);
+patchMultimodal(multimodal);
 `;
 
-export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: string, cspSource: string): string {
+const STOPPED_MULTIMODAL_STATE: MultimodalViewState = { active: false, phase: "stopped", message: "Ready to start voice and ASL input.", modelId: "renown-landmark-fallback-v2", modelInstalled: false };
+
+function renderMultimodalControls(state: MultimodalViewState): string {
+  const candidates = (state.candidates ?? []).slice(0, 5).map((candidate, index) => `<li><button class="choice-button" data-action="multimodal-choose-${String(index + 1)}"><span class="choice-number">${String(index + 1)}</span>^${escapeHtml(candidate.rag)}</button></li>`).join("");
+  return `<section id="multimodal-controls" class="input-controls" aria-label="Voice and sign input"><h2 class="section-title">Voice + ASL input<span id="multimodal-pill" class="recording-pill"${state.active ? "" : " hidden"}>${escapeHtml(state.phase.replace(/-/g, " "))}</span></h2><img id="multimodal-preview" class="camera-preview" alt="Live camera preview for ASL input"${state.previewDataUrl === undefined ? " hidden" : ` src="${escapeHtml(state.previewDataUrl)}"`}><p id="multimodal-status" class="input-status" role="status" aria-live="polite">${escapeHtml(state.message)}</p><span id="multimodal-target" class="input-target" title="${escapeHtml(state.target ?? "")}">${escapeHtml(state.target ?? "No fixed target")}</span><div class="input-actions"><button class="utility" data-action="multimodal-start">start input</button><button class="utility" data-action="multimodal-stop">stop input</button><button class="utility" data-action="multimodal-teach">teach a rag sign</button><button class="utility" data-action="multimodal-calibrate-numbers">calibrate ASL 1–5</button><button class="utility" data-action="multimodal-forget">forget association</button></div><p id="multimodal-teaching" class="input-help"${state.teaching === undefined ? " hidden" : ""}>${state.teaching === undefined ? "" : `${escapeHtml(state.teaching.label)}: ${String(state.teaching.accepted)} accepted; ${String(state.teaching.required)} required, ${String(state.teaching.maximum)} maximum`}</p><ol id="multimodal-choices" class="choice-list"${candidates === "" ? " hidden" : ""}>${candidates}</ol><div class="input-secondary"><button class="utility" data-action="multimodal-install-model">${state.modelInstalled ? "SignRep installed" : "install private SignRep model"}</button><button class="utility" data-action="multimodal-train-model">train personal model</button><button class="utility" data-action="multimodal-export-archive">export dataset</button><button class="utility" data-action="multimodal-backup-archive">encrypted backup</button><button class="utility" data-action="multimodal-move-archive">move archive</button><button class="utility" data-action="multimodal-purge-archive">purge recordings</button></div><p id="multimodal-model" class="input-help">${state.modelInstalled ? "SignRep · private local model" : "Landmark fallback · install SignRep for ASL embeddings"}</p></section>`;
+}
+
+export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: string, cspSource: string, multimodal: MultimodalViewState | boolean = false): string {
   const currentRows = model.ok ? model.rows.filter((item) => item.current) : [];
   const archiveRows = model.ok ? model.rows.filter((item) => !item.current) : [];
   const repair = model.ok && currentRows.some((item) => item.repairable);
   const source = model.document ?? "";
   return [
     "<!doctype html><html><head>",
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${escapeHtml(cspSource)} 'nonce-${escapeHtml(nonce)}'; script-src 'nonce-${escapeHtml(nonce)}';">`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src ${escapeHtml(cspSource)} 'nonce-${escapeHtml(nonce)}'; script-src 'nonce-${escapeHtml(nonce)}';">`,
     `<meta name="viewport" content="width=device-width,initial-scale=1"><style nonce="${escapeHtml(nonce)}">${VIEWER_STYLES}</style></head><body>`,
     `<div id="source" class="source" title="${escapeHtml(source)}">${escapeHtml(source)}</div>`,
+    multimodal === false ? "" : renderMultimodalControls(multimodal === true ? STOPPED_MULTIMODAL_STATE : multimodal),
     `<div id="document-outline-host">${renderOutline(model.ok ? model.outline : null)}</div>`,
     `<p id="viewer-error" class="empty"${model.ok ? " hidden" : ""}>${model.ok ? "" : escapeHtml(model.message)}</p>`,
     `<h2 class="section-title">Current rags and meanings</h2>`,
@@ -305,6 +320,7 @@ export function renderDefinitionViewerHtml(model: DefinitionViewerModel, nonce: 
     `<p id="empty" class="empty"${currentRows.length === 0 ? "" : " hidden"}>No rags in the tracked source.</p>`,
     `<details id="archive" class="archive"><summary>corpus archive · ${String(archiveRows.length)}</summary><div class="archive-tools"><input id="archive-search" class="archive-search" type="search" autocomplete="off" aria-label="Search corpus archive" placeholder="search ^rag"></div><div id="archive-list" class="word-list">${archiveRows.map(renderRow).join("")}</div></details>`,
     `<script id="initial-model" type="application/json" nonce="${escapeHtml(nonce)}">${jsonForHtml(model)}</script>`,
+    `<script id="initial-multimodal" type="application/json" nonce="${escapeHtml(nonce)}">${jsonForHtml(multimodal === false ? null : multimodal === true ? STOPPED_MULTIMODAL_STATE : multimodal)}</script>`,
     `<script nonce="${escapeHtml(nonce)}">${VIEWER_SCRIPT}</script>`,
     "</body></html>",
   ].join("");
@@ -315,10 +331,12 @@ export interface DefinitionViewerOptions {
   readonly lensFor: (uri: string) => VersionChoice;
   readonly corpusChanged: (corpusRoot: string) => void;
   readonly outlineFor?: (document: vscode.TextDocument) => DocumentOutline | null;
+  readonly multimodalAction?: (action: MultimodalAction) => void | Promise<void>;
+  readonly multimodalState?: () => MultimodalViewState;
 }
 
 interface ViewerMessage {
-  readonly type?: "repair" | "save" | "reveal" | "compare-sequence" | "apply-sequence";
+  readonly type?: "repair" | "save" | "reveal" | "compare-sequence" | "apply-sequence" | `multimodal-${MultimodalAction}`;
   readonly documentUri?: string;
   readonly handle?: string;
   readonly definitionText?: string;
@@ -330,11 +348,13 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
   #document: vscode.TextDocument | null = null;
   #documentUri: string | null = null;
   #lastModel: DefinitionViewerModel = { ok: false, message: "Open a writable Renown source to begin." };
+  #multimodalState: MultimodalViewState | null = null;
   readonly #disposables: vscode.Disposable[] = [];
   readonly #api: typeof import("vscode");
 
   constructor(private readonly options: DefinitionViewerOptions, api?: typeof import("vscode")) {
     this.#api = api ?? vscodeApi();
+    this.#multimodalState = options.multimodalState?.() ?? null;
   }
 
   install(context: vscode.ExtensionContext): void {
@@ -358,12 +378,13 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
     webviewView.title = "renown";
     webviewView.webview.options = { enableScripts: true };
     const nonce = randomBytes(16).toString("hex");
-    webviewView.webview.html = renderDefinitionViewerHtml(this.#lastModel, nonce, webviewView.webview.cspSource);
+    webviewView.webview.html = renderDefinitionViewerHtml(this.#lastModel, nonce, webviewView.webview.cspSource, this.#multimodalState ?? (this.options.multimodalAction !== undefined));
     this.#disposables.push(webviewView.webview.onDidReceiveMessage((message: ViewerMessage) => { void this.receive(message); }));
     this.#disposables.push(webviewView.onDidChangeVisibility(() => {
       if (!webviewView.visible) return;
       this.follow(this.#api.window.activeTextEditor, false);
       void webviewView.webview.postMessage({ type: "model", model: this.#lastModel });
+      if (this.#multimodalState !== null) void webviewView.webview.postMessage({ type: "multimodal-state", state: this.#multimodalState });
     }));
     this.#disposables.push(webviewView.onDidDispose(() => {
       if (this.#view === webviewView) this.#view = null;
@@ -398,7 +419,19 @@ export class DefinitionViewerController implements vscode.WebviewViewProvider, v
     void this.#api.commands.executeCommand(`${RENOWN_SIDECAR_VIEW_ID}.focus`);
   }
 
+  updateMultimodalState(state: MultimodalViewState): void {
+    this.#multimodalState = state;
+    void this.#view?.webview.postMessage({ type: "multimodal-state", state });
+  }
+
   private async receive(message: ViewerMessage): Promise<void> {
+    if (message.type?.startsWith("multimodal-") === true) {
+      const action = message.type.slice("multimodal-".length) as MultimodalAction;
+      if (["start", "stop", "teach", "forget", "calibrate-numbers", "install-model", "train-model", "export-archive", "backup-archive", "move-archive", "purge-archive", "choose-1", "choose-2", "choose-3", "choose-4", "choose-5"].includes(action)) {
+        await this.options.multimodalAction?.(action);
+      }
+      return;
+    }
     if (this.#document === null || this.#documentUri === null || message.documentUri !== this.#documentUri) return;
     const api = this.#api;
     if ((api.workspace as typeof api.workspace & { isTrusted?: boolean }).isTrusted === false

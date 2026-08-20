@@ -20,6 +20,7 @@ import { installDefinitionCardSaves } from "./definition-card-save.js";
 import { installDefinitionOperations } from "./definition-operations.js";
 import { installPinMigration } from "./pin-migration.js";
 import { installInlineDiagnostics } from "./inline-diagnostics.js";
+import { installMultimodalInput, type MultimodalAction, type MultimodalInput } from "./multimodal-input.js";
 
 interface Position {
   line: number;
@@ -130,6 +131,7 @@ export function resolveCorpusRoot(
 }
 
 let client: LanguageClient | undefined;
+let activeMultimodalInput: MultimodalInput | null = null;
 let statusBarItem: vscode.StatusBarItem | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
 let corpusRoot: string | null = null;
@@ -486,10 +488,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     definitionViewer?.notifyCorpusChanged(changedRoot);
     rndProvider?.refreshCorpus(changedRoot);
   };
+  const multimodalInput = installMultimodalInput(context, {
+    corpusForDocument: (document) => document.uri.scheme === "file"
+      ? (corpusResolver.resolve(document.uri.fsPath) ?? corpusRoot)
+      : corpusRoot,
+    onStateChanged: (state) => definitionViewer?.updateMultimodalState(state),
+  });
+  activeMultimodalInput = multimodalInput;
   definitionViewer = new DefinitionViewerController({
     corpusFor: (document) => corpusResolver.resolve(document.uri.fsPath),
     lensFor: (uri) => documentLenses.get(uri) ?? { kind: "as-written" },
     corpusChanged,
+    ...(multimodalInput === null ? {} : {
+      multimodalAction: (action: MultimodalAction) => multimodalInput.perform(action),
+      multimodalState: () => multimodalInput.state(),
+    }),
     outlineFor: (document) => {
       const path = document.uri.scheme === "reknown-rnd" ? document.uri.path : null;
       if (path === null || rndProvider === null) return null;
@@ -560,6 +573,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   context.subscriptions.push(vscode.commands.registerCommand("renown.selectDefinitionLens", () => selectDefinitionLens(false)));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.reveal()));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.reveal()));
+  if (multimodalInput !== null) {
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.start", () => multimodalInput.perform("start")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.stop", () => multimodalInput.perform("stop")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.teach", () => multimodalInput.perform("teach")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.calibrateNumbers", () => multimodalInput.perform("calibrate-numbers")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.installModel", () => multimodalInput.perform("install-model")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.trainModel", () => multimodalInput.perform("train-model")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.exportArchive", () => multimodalInput.perform("export-archive")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.backupArchive", () => multimodalInput.perform("backup-archive")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.moveArchive", () => multimodalInput.perform("move-archive")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.purgeArchive", () => multimodalInput.perform("purge-archive")));
+  }
 
   // Write-time typing sugar for .rn documents (ADR-0014 grammar v2). Leaves
   // canonical renown in the buffer; registers no command or setting of its
@@ -592,7 +617,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     };
   });
 
-
   client.onNotification("renown/receipt", () => {
     void refreshAudit();
   });
@@ -603,7 +627,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 }
 
 export async function deactivate(): Promise<void> {
-  if (client === undefined) return;
-  await client.stop();
+  await activeMultimodalInput?.shutdown();
+  activeMultimodalInput = null;
+  if (client !== undefined) await client.stop();
   documentCorpusResolver = undefined;
 }

@@ -204,6 +204,16 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.compareSequenceRevision": "Renown: Compare Sequence Revision",
     "renown.migrateLegacyRnd": "Renown: Migrate Legacy Document",
     "renown.convertRnToRnd": "Renown: Convert .rn to .rnd",
+    "renown.multimodal.start": "Renown: Start Voice + ASL Input",
+    "renown.multimodal.stop": "Renown: Stop Voice + ASL Input",
+    "renown.multimodal.teach": "Renown: Teach a Rag Sign",
+    "renown.multimodal.calibrateNumbers": "Renown: Calibrate ASL Numbers 1–5",
+    "renown.multimodal.installModel": "Renown: Install Private SignRep Model",
+    "renown.multimodal.trainModel": "Renown: Train Personal ASL Model",
+    "renown.multimodal.exportArchive": "Renown: Export ASL Dataset",
+    "renown.multimodal.backupArchive": "Renown: Back Up Encrypted Recording Archive",
+    "renown.multimodal.moveArchive": "Renown: Move Recording Archive",
+    "renown.multimodal.purgeArchive": "Renown: Purge All Recordings",
   };
 
   const PINNED_CONFIGURATION: Record<string, { type: string; default: unknown }> = {
@@ -217,6 +227,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     "renown.saveCommits.validators": { type: "array", default: [] },
     "renown.inlineDiagnostics.enabled": { type: "boolean", default: true },
     "renown.inlineDiagnostics.maxLength": { type: "integer", default: 120 },
+    "renown.multimodal.codesignIdentity": { type: "string", default: "-" },
   };
 
   test("the contributed v0.6 commands, language hosts, and .rnd opener are pinned", () => {
@@ -224,7 +235,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     const contributed = manifest.contributes.commands;
     if (contributed === undefined) throw new Error("red: contributes.commands is not declared");
     expect(Array.isArray(contributed)).toBe(true);
-    expect(contributed.length).toBe(21);
+    expect(contributed.length).toBe(31);
 
     const contributedIds = contributed.map((entry) => entry.command).sort();
     expect(contributedIds).toEqual(Object.keys(PINNED_COMMANDS).sort());
@@ -236,7 +247,7 @@ describe("the contributed command and configuration surface (ADR-0013 D3/D5)", (
     // palette entry that does nothing; a registered id that is not contributed
     // is unreachable from the palette. Both directions are pinned here.
     const registered = registeredCommandIds();
-    expect(registered.length).toBe(21);
+    expect(registered.length).toBe(31);
     expect([...registered].sort()).toEqual(contributedIds);
 
     expect(manifest.contributes.languages).toEqual([

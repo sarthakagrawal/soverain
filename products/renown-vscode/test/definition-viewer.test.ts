@@ -53,6 +53,10 @@ test("focused rags are unique, first-occurrence ordered, nested, and rendered as
   expect(html).not.toContain("Renown Definitions");
   expect(html).not.toContain("createWebviewPanel");
   expect(html).not.toContain("linear-gradient");
+  expect(html).not.toContain("Voice + sign input");
+  const multimodalHtml = renderDefinitionViewerHtml(model, "nonce", "vscode-resource:", true);
+  expect(multimodalHtml).toContain('aria-label="Voice and sign input"');
+  expect(multimodalHtml).toContain('data-action="multimodal-teach"');
 });
 
 test("active definitions edit inline, historical lenses do not, and hostile meanings are escaped", () => {
@@ -156,6 +160,7 @@ test("the URI-keyed provider follows eligible sources and ignores undefined, Mar
   const documentEvents: ((event: any) => void)[] = [];
   let provider: any;
   const commands: string[] = [];
+  const multimodalActions: string[] = [];
   const api = {
     window: {
       get activeTextEditor() { return active; },
@@ -182,6 +187,7 @@ test("the URI-keyed provider follows eligible sources and ignores undefined, Mar
     corpusFor: () => root,
     lensFor: () => ({ kind: "current" }),
     corpusChanged: (changedRoot) => controller.notifyCorpusChanged(changedRoot),
+    multimodalAction: (action) => { multimodalActions.push(action); },
   }, api as never);
   controller.install({ subscriptions: [] } as never);
 
@@ -203,6 +209,9 @@ test("the URI-keyed provider follows eligible sources and ignores undefined, Mar
   provider.resolveWebviewView(view);
   expect(view.title).toBe("renown");
   expect(view.webview.html).toContain("^alpha");
+  expect(view.webview.html).toContain('data-action="multimodal-start"');
+  messageEvents[0]?.({ type: "multimodal-start" });
+  expect(multimodalActions).toEqual(["start"]);
 
   active = editorB;
   for (const listener of activeEvents) listener(editorB);
