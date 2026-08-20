@@ -44,9 +44,11 @@ O6/O7)
 - **Phase 0.5 (nativeization window)** — OPEN as of R0. First scheduled work:
   the per-consumer `nativeization check` amendment (adopted, plan §1), then
   per-consumer sequences per the census (8 consumers / 29 candidates).
-- **Phase 1 (goodwill v1)** — constitution blocked on O1 (Sarthak's
-  internal-value sentence); pure-core invariant property tests are
-  draft-ahead-eligible now (`fleet/src/goodwill/`, unprotected paths).
+- **Phase 1 (goodwill v1)** — **UNBLOCKED**: O1 answered (internal value =
+  lens house generalized over developer merge/accept/deploy decisions) and O3
+  ruled (contact-sheet carryover + goodwill half-life decay, ADR-0027).
+  Next land: `principles/goodwill.rn` (constitution-first) + the decay-aware
+  invariant property suites (`fleet/src/goodwill/`, unprotected paths).
 - **Phase 2 (renown-first authorship)** — darksight renown-workbench demand is
   the priority capability; boundary paths await the R3 ceremony; draft-ahead
   proposal work proceeds in `fleet/type-change-proposals/` (new ones `.rn`).
