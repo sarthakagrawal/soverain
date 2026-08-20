@@ -4,9 +4,13 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { deploymentArtifactDigest } from "./artifacts.ts";
 import { runDarksightCommand } from "../darksight/cli.ts";
+import { runGoodwillCommand } from "./goodwill/cli.ts";
 import { deriveCapabilityLedger } from "./capabilities.ts";
 import { gateCandidate, formatGateResult } from "./gate.ts";
 import type { FleetSnapshot } from "./model.ts";
+import { freezeRepositoryState, repositoryFreezeRn, writeRepositoryFreeze } from "./nativeization-freeze.ts";
+import { nativeizationScanRn, scanNativeizationReplicas, writeNativeizationScan } from "./nativeization-scan.ts";
+import { CONSUMER_PRIORITY, loadNativeizationCensus, runNativeizationCommand, type ConsumerId } from "./nativeization.ts";
 import { promote } from "./promotion.ts";
 import { finalizeProtectedChange, freezeProtectedChange, verifyProtectedChange } from "./protected-change.ts";
 import {
@@ -20,7 +24,7 @@ import {
 import { writeLocalReceipt } from "./receipts.ts";
 import { scanFleet } from "./scanner.ts";
 import { verifyProject } from "./verify.ts";
-import { DEFAULT_DEV_ROOT, REPO_ROOT, stableJson } from "./util.ts";
+import { DEFAULT_DEV_ROOT, REPO_ROOT, isInside, relativeTo, stableJson } from "./util.ts";
 
 const parsed = parseArgs({
   args: Bun.argv.slice(2),
@@ -46,6 +50,14 @@ const parsed = parseArgs({
     write: { type: "boolean", default: true },
     execute: { type: "boolean", default: false },
     change: { type: "string" },
+    db: { type: "string" },
+    input: { type: "string" },
+    principal: { type: "string" },
+    host: { type: "string" },
+    port: { type: "string" },
+    "signing-key": { type: "string" },
+    "signature-namespace": { type: "string" },
+    "no-notify": { type: "boolean", default: false },
   },
 });
 
@@ -98,6 +110,25 @@ function readSnapshot(path: string): FleetSnapshot {
 }
 
 switch (command) {
+  case "goodwill": {
+    const portText = parsed.values.port;
+    const port = portText === undefined ? undefined : Number(portText);
+    if (port !== undefined && (!Number.isInteger(port) || port <= 0 || port > 65535)) throw new Error("--port must be an integer from 1 to 65535");
+    const exitCode = await runGoodwillCommand({
+      action: parsed.positionals[1] ?? "help",
+      root,
+      ...(parsed.values.db ? { db: parsed.values.db } : {}),
+      ...(parsed.values.input ? { input: parsed.values.input } : {}),
+      ...(parsed.values.principal ? { principal: parsed.values.principal } : {}),
+      ...(parsed.values.host ? { host: parsed.values.host } : {}),
+      ...(port !== undefined ? { port } : {}),
+      ...(parsed.values["signing-key"] ? { signingKey: parsed.values["signing-key"] } : {}),
+      ...(parsed.values["signature-namespace"] ? { signatureNamespace: parsed.values["signature-namespace"] } : {}),
+      notify: !parsed.values["no-notify"],
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    break;
+  }
   case "darksight": {
     const exitCode = runDarksightCommand({
       action: parsed.positionals[1] ?? "help",
@@ -108,6 +139,53 @@ switch (command) {
       full: parsed.values.full,
       ...(parsed.values.now ? { now: parsed.values.now } : {}),
       ...(parsed.values.artifact ? { artifact: parsed.values.artifact } : {}),
+    });
+    if (exitCode !== 0) process.exitCode = exitCode;
+    break;
+  }
+  case "nativeization": {
+    const action = parsed.positionals[1] ?? "help";
+    if (action === "freeze" || action === "scan") {
+      const consumerId = parsed.positionals[2];
+      if (consumerId === undefined || !CONSUMER_PRIORITY.includes(consumerId as ConsumerId)) {
+        throw new Error(`fleet nativeization ${action} requires a consumer id: ${CONSUMER_PRIORITY.join(", ")}.`);
+      }
+      if (!parsed.values.input) throw new Error(`fleet nativeization ${action} requires --input <consumer-source>.`);
+      if (action === "scan") {
+        const source = resolve(parsed.values.input);
+        const local = isInside(root, source);
+        const prefix = local ? relativeTo(root, source) : "";
+        const scan = scanNativeizationReplicas({
+          consumerId: consumerId as ConsumerId,
+          source,
+          ...(prefix === "" ? {} : { pathPrefix: prefix }),
+          census: loadNativeizationCensus(root),
+          sourceLabel: local ? `$SOVERAIN2_ROOT/${prefix}` : `consumer:${consumerId}`,
+          ...(parsed.values.now ? { now: parsed.values.now } : {}),
+        });
+        if (parsed.values.json) process.stdout.write(stableJson(scan));
+        else if (parsed.values.write) process.stdout.write(`${writeNativeizationScan(scan, root)}\n`);
+        else process.stdout.write(nativeizationScanRn(scan));
+        if (scan.result !== "pass") process.exitCode = 2;
+        break;
+      }
+      const freeze = freezeRepositoryState({
+        consumerId: consumerId as ConsumerId,
+        source: parsed.values.input,
+        authorityRoot: root,
+        devRoot,
+        ...(parsed.values.now ? { now: parsed.values.now } : {}),
+      });
+      if (parsed.values.json) process.stdout.write(stableJson(freeze));
+      else if (parsed.values.write) process.stdout.write(`${writeRepositoryFreeze(freeze, root)}\n`);
+      else process.stdout.write(repositoryFreezeRn(freeze));
+      break;
+    }
+    const exitCode = runNativeizationCommand({
+      action,
+      root,
+      json: parsed.values.json,
+      ...(parsed.values.input ? { input: parsed.values.input } : {}),
     });
     if (exitCode !== 0) process.exitCode = exitCode;
     break;
@@ -201,7 +279,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
     break;
   }
   default:

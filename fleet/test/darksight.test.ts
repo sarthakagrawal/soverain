@@ -18,6 +18,9 @@ function fixture(): string {
   temporary.push(root);
   mkdirSync(join(root, "products/renown-vscode/src"), { recursive: true });
   mkdirSync(join(root, "products/darksight/src"), { recursive: true });
+  mkdirSync(join(root, "products/darksight/src/adapters"), { recursive: true });
+  mkdirSync(join(root, "products/darksight/web"), { recursive: true });
+  mkdirSync(join(root, "products/darksight/test"), { recursive: true });
   mkdirSync(join(root, "fleet/darksight"), { recursive: true });
   writeFileSync(join(root, "products/renown-vscode/package.json"), JSON.stringify({
     version: "9.0.0",
@@ -38,6 +41,12 @@ function fixture(): string {
       { id: "renown.setting", kind: "setting", backend: "shared", adapter: "native" },
     ],
   }));
+  writeFileSync(join(root, "products/darksight/src/adapters/native-adapters.json"), JSON.stringify({
+    schemaVersion: 1,
+    adapters: [{ capabilityId: "renown.setting", module: "products/darksight/web/settings.js", export: "settingsAdapter", story: "products/darksight/test/settings.test.ts" }],
+  }));
+  writeFileSync(join(root, "products/darksight/web/settings.js"), "export function settingsAdapter() { return true; }\n");
+  writeFileSync(join(root, "products/darksight/test/settings.test.ts"), 'import { test } from "bun:test"; test("settings", () => {});\n');
   writeFileSync(join(root, "fleet/darksight/source-ownership.json"), JSON.stringify({
     schemaVersion: 1,
     "host-adapter": ["extension.ts"],
@@ -48,14 +57,15 @@ function fixture(): string {
 }
 
 describe("Darksight Fleet inventory", () => {
-  test("finds a bijection across the real v0.5 manifest, registrations, and catalog", () => {
+  test("finds a bijection across the current Renown manifest, registrations, and catalog", () => {
     const inventory = inventoryDarksight(REPO_ROOT, "2026-08-18T00:00:00.000Z");
-    expect(inventory.commands.manifest).toHaveLength(21);
+    expect(inventory.commands.manifest).toHaveLength(22);
     expect(inventory.commands.registered).toEqual(inventory.commands.manifest);
     expect(inventory.commands.catalog).toEqual(inventory.commands.manifest);
-    expect(inventory.settings.manifest).toHaveLength(8);
+    expect(inventory.settings.manifest).toHaveLength(10);
     expect(inventory.settings.catalog).toEqual(inventory.settings.manifest);
     expect(inventory.issues.filter((item) => item.kind === "manifest-drift" || item.kind === "registration-drift")).toHaveLength(0);
+    expect(inventory.issues.filter((item) => item.kind === "native-adapter-invalid")).toHaveLength(0);
   });
 
   test("fails a new Renown source file until ownership is explicit", () => {
@@ -63,6 +73,16 @@ describe("Darksight Fleet inventory", () => {
     writeFileSync(join(root, "products/renown-vscode/src/hidden-feature.ts"), "export const hidden = true;\n");
     const inventory = inventoryDarksight(root, "2026-08-18T00:00:00.000Z");
     expect(inventory.issues.some((item) => item.kind === "unclassified-source" && item.severity === "release-blocking")).toBe(true);
+  });
+
+  test("rejects native presentation claims without an executable module and unskipped story", () => {
+    const root = fixture();
+    writeFileSync(join(root, "products/darksight/src/adapters/native-adapters.json"), JSON.stringify({
+      schemaVersion: 1,
+      adapters: [{ capabilityId: "renown.setting", module: "products/darksight/web/missing.js", export: "settingsAdapter", story: "products/darksight/test/settings.test.ts" }],
+    }));
+    const inventory = inventoryDarksight(root, "2026-08-18T00:00:00.000Z");
+    expect(inventory.issues).toContainEqual(expect.objectContaining({ id: "native-adapter:renown.setting", severity: "release-blocking" }));
   });
 });
 
@@ -92,4 +112,3 @@ describe("Darksight parity debt", () => {
     expect(isRepairPathAllowed("products/renown-vscode/src/extension.ts", REPO_ROOT)).toBe(false);
   });
 });
-

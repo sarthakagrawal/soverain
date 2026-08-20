@@ -59,6 +59,8 @@ export function createRepairJobs(root: string, state: DarksightParityState, now 
       acceptanceCommands: [
         ["bun", "test", "products/renown-vscode/test", "packages/renown-lsp/test"],
         ["bun", "test", "products/darksight/test", "fleet/test/darksight.test.ts"],
+        ["bun", "test", "products/darksight/test/web-workspace.test.ts"],
+        ["bun", "test", "products/darksight/test/browser-story.test.ts"],
         ["bunx", "tsc", "-p", "products/darksight/tsconfig.json", "--pretty", "false"],
         ["bunx", "tsc", "-p", "fleet/tsconfig.json", "--pretty", "false"],
         ["bun", "fleet/src/cli.ts", "darksight", "inventory"],

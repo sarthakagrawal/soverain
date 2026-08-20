@@ -18,6 +18,8 @@ bun run fleet:protected-change -- freeze --change <change-id>
 bun run fleet:artifact-digest -- --artifact /srv/soverain-fleet/staging/<commit>/<consumer>
 bun run fleet:promote -- --candidate /srv/soverain-candidates/<id> \
   --candidate-ref <full-commit> --base <full-commit> --receipt <path>
+bun run fleet -- goodwill adapters
+bun run fleet -- goodwill inbox
 ```
 
 - `scan` performs an `lstat`-first bounded inventory. It never executes a
@@ -44,6 +46,52 @@ bun run fleet:promote -- --candidate /srv/soverain-candidates/<id> \
 - `artifact-digest` computes the deterministic digest used by a staged
   `fleet-entrypoint.json`; it excludes that manifest itself to avoid a
   circular hash and rejects symlinks and non-regular entries.
+
+## Goodwill evidence and one-minute review
+
+Goodwill is Fleet-private, derived analytics about design principles for one
+evaluator principal. It is not an additional Process coordinate, a reputation
+score, a capability, or an activation gate. Its SQLite evidence ledger lives in
+ignored `fleet/.local/`; only redacted aggregates and content digests may be
+committed.
+
+```sh
+bun run fleet -- goodwill adapters
+bun run fleet -- goodwill interfaces
+bun run fleet -- goodwill ingest --input events.json
+bun run fleet -- goodwill backfill-tradeoffs --principal primary-superuser
+bun run fleet -- goodwill evaluate --input evaluation.json
+bun run fleet -- goodwill experiment --input experiment.json
+bun run fleet -- goodwill sensitivity --input weight-grid.json
+bun run fleet -- goodwill serve-definition --input access.json --principal agent-or-human
+bun run fleet -- goodwill candidate-digest --input exact-paths.json
+bun run fleet -- goodwill packet --input decision-packet.json
+bun run fleet -- goodwill inbox --port 4317
+```
+
+The inbox pushes a local system notification by default when a preflighted card
+becomes active. Use `--no-notify` only for unattended or test runs.
+
+The evaluator is clock-, network-, and model-free. It uses canonical ordering
+and reduced rational arithmetic, rejects revision cycles and sequence gaps,
+keeps observed, asserted, predicted, and causally identified evidence distinct,
+and never pools users implicitly. Every policy must weight realized net revenue
+above usage and carry hard prohibitions against evaluating people or agents,
+granting project or runtime authority, or activating Fleet.
+
+The inbox presents one preflighted question at a time. It withholds stale bytes,
+expired packets, unavailable signature paths, and governance-only changes before
+notification. The server starts the 60-second budget at first presentation; a
+timeout records `insufficient` and changes no project state. Approval records an
+exact receipt only. It cannot push, activate, promote, deploy, or bypass
+`protected-change` verification. The interface defaults to the technical dark
+mode and offers the fact-identical literary light mode required by
+`b&w-thinking` (`b-and-w-thinking`).
+
+Public `@soverain/goodwill-core` exports and the repository-wide constitutional
+agent policy remain proposed in
+`fleet/type-change-proposals/goodwill-derived-analytics.md`; they require the
+existing frozen-candidate and direct-human governance routes.
 
 The generated registry is descriptive, not a package API. Nothing under
 `fleet/src` may be re-exported from an `@soverain/*` package.

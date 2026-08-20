@@ -58,6 +58,7 @@ export function reconcileDarksight(root: string, options: { readonly now?: strin
     renownVersion: inventory.renownVersion,
     renownSourceDigest: inventory.renownSourceDigest,
     catalogDigest: inventory.catalogDigest,
+    adapterDigest: inventory.adapterDigest,
     observedAt: now,
   };
   const state: DarksightParityState = { schemaVersion: 1, reconciledAt: now, baseline, state: aggregate(debts), debts };
@@ -74,4 +75,3 @@ export function parityStatus(state: DarksightParityState): string {
   const detail = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => `${name}=${String(count)}`).join(", ");
   return `Darksight parity: ${state.state}; Renown ${state.baseline.renownVersion}; ${String(state.debts.length)} debt(s)${detail.length === 0 ? "" : ` (${detail})`}.`;
 }
-

@@ -8,7 +8,7 @@ export type ParityStateName =
 
 export interface InventoryIssue {
   readonly id: string;
-  readonly kind: "manifest-drift" | "registration-drift" | "unclassified-source" | "shared-semantics-missing" | "presentation-missing";
+  readonly kind: "manifest-drift" | "registration-drift" | "unclassified-source" | "shared-semantics-missing" | "presentation-missing" | "native-adapter-invalid";
   readonly severity: "release-blocking" | "repairable";
   readonly message: string;
   readonly capabilityId?: string;
@@ -21,6 +21,7 @@ export interface DarksightInventory {
   readonly renownVersion: string;
   readonly renownSourceDigest: string;
   readonly catalogDigest: string;
+  readonly adapterDigest: string;
   readonly commands: {
     readonly manifest: readonly string[];
     readonly registered: readonly string[];
@@ -54,6 +55,7 @@ export interface ParityBaseline {
   readonly renownVersion: string;
   readonly renownSourceDigest: string;
   readonly catalogDigest: string;
+  readonly adapterDigest: string;
   readonly observedAt: string;
 }
 
@@ -84,10 +86,13 @@ export interface ParityReceipt {
   readonly renownVersion: string;
   readonly renownSourceDigest: string;
   readonly catalogDigest: string;
+  readonly adapterDigest: string;
+  readonly protocolVersion: 2;
   readonly darksightArtifactDigest: string;
   readonly verifiedCapabilities: readonly string[];
   readonly commands: readonly (readonly string[])[];
   readonly observedAt: string;
   readonly evidence: readonly string[];
+  readonly uiStories: readonly string[];
+  readonly uiScreenshots: readonly { readonly name: string; readonly sha256: string }[];
 }
-
