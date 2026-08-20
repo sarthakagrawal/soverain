@@ -31,13 +31,15 @@ class ServiceClient implements vscode.Disposable {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #pending = new Map<string | number, { resolve(value: RpcResponse): void; reject(error: Error): void }>();
   readonly #lines;
+  readonly #ready: Promise<void>;
 
   constructor(context: vscode.ExtensionContext) {
     const override = process.env.DARKSIGHT_SERVICE_PATH;
     const packaged = context.asAbsolutePath(`bin/darksight-service-${process.platform}-${process.arch}`);
     const plain = context.asAbsolutePath("bin/darksight-service");
     const source = context.asAbsolutePath("src/service/server.ts");
-    const command = override ?? (existsSync(packaged) ? packaged : existsSync(plain) ? plain : "bun");
+    const development = context.extensionMode === vscode.ExtensionMode.Development;
+    const command = override ?? (!development && existsSync(packaged) ? packaged : !development && existsSync(plain) ? plain : "bun");
     const args = command === "bun" ? [source] : [];
     this.#child = spawn(command, args, { cwd: context.extensionPath, env: process.env, stdio: ["pipe", "pipe", "pipe"] });
     this.#lines = createInterface({ input: this.#child.stdout, crlfDelay: Infinity });
@@ -58,9 +60,15 @@ class ServiceClient implements vscode.Disposable {
     this.#child.once("error", (error) => fail(`Darksight service failed: ${error.message}`));
     this.#child.once("exit", (code) => fail(`Darksight service exited (${String(code)})`));
     this.#child.stderr.on("data", (chunk: Buffer) => console.error(`[darksight-service] ${chunk.toString("utf8").trimEnd()}`));
+    this.#ready = this.#send({ jsonrpc: "2.0", id: "__darksight_host_handshake__", method: "system.hello", params: {} }).then((response) => {
+      const result = typeof response.result === "object" && response.result !== null ? response.result as Record<string, unknown> : null;
+      if (result?.protocolVersion !== 2) {
+        throw new Error(`Darksight protocol mismatch: host requires 2, service reported ${String(result?.protocolVersion ?? "none")}. Rebuild the service and restart VS Code.`);
+      }
+    });
   }
 
-  async request(request: RpcRequest): Promise<RpcResponse> {
+  async #send(request: RpcRequest): Promise<RpcResponse> {
     return await new Promise<RpcResponse>((resolveRequest, reject) => {
       this.#pending.set(request.id, { resolve: resolveRequest, reject });
       this.#child.stdin.write(`${JSON.stringify(request)}\n`, (error) => {
@@ -69,6 +77,11 @@ class ServiceClient implements vscode.Disposable {
         reject(error);
       });
     });
+  }
+
+  async request(request: RpcRequest): Promise<RpcResponse> {
+    await this.#ready;
+    return await this.#send(request);
   }
 
   dispose(): void {
@@ -138,10 +151,10 @@ class DarksightView implements vscode.WebviewViewProvider, vscode.Disposable {
     const nonce = randomBytes(18).toString("base64");
     return readFileSync(htmlPath, "utf8")
       .replace('href="./styles.css"', `href="${styleUri}"`)
-      .replace(/<script src="\.\/app\.js[^\"]*"><\/script>/, `<script nonce="${nonce}" src="${scriptUri}"></script>`)
+      .replace(/<script type="module" src="\.\/app\.js[^\"]*"><\/script>/, `<script type="module" nonce="${nonce}" src="${scriptUri}"></script>`)
       .replace(
         /<meta http-equiv="Content-Security-Policy"[^>]+>/,
-        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};">`,
+        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};">`,
       );
   }
 

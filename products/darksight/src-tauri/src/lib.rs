@@ -1,10 +1,17 @@
 use serde_json::Value;
 use std::env;
-use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
+
+const DARKSIGHT_PROTOCOL_VERSION: u64 = 2;
+
+struct ServiceCommand {
+    program: PathBuf,
+    args: Vec<PathBuf>,
+    description: String,
+}
 
 struct ServiceProcess {
     child: Child,
@@ -12,15 +19,29 @@ struct ServiceProcess {
     stdout: BufReader<ChildStdout>,
 }
 
+fn verify_protocol_response(response: &Value, description: &str) -> Result<(), String> {
+    let version = response
+        .pointer("/result/protocolVersion")
+        .and_then(Value::as_u64);
+    if version == Some(DARKSIGHT_PROTOCOL_VERSION) {
+        return Ok(());
+    }
+    Err(format!(
+        "Darksight refused {description}: the UI requires service protocol {DARKSIGHT_PROTOCOL_VERSION}, but the service reported {}. Rebuild the Darksight service and restart the app.",
+        version.map_or_else(|| "no protocol version".to_string(), |value| value.to_string())
+    ))
+}
+
 impl ServiceProcess {
     fn spawn() -> Result<Self, String> {
-        let path = service_path()?;
-        let mut child = Command::new(&path)
+        let service = service_command()?;
+        let mut child = Command::new(&service.program)
+            .args(&service.args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .map_err(|error| format!("could not start {}: {error}", path.display()))?;
+            .map_err(|error| format!("could not start {}: {error}", service.description))?;
         let stdin = child
             .stdin
             .take()
@@ -29,11 +50,23 @@ impl ServiceProcess {
             .stdout
             .take()
             .ok_or_else(|| "darksight-service stdout unavailable".to_string())?;
-        Ok(Self {
+        let mut process = Self {
             child,
             stdin,
             stdout: BufReader::new(stdout),
-        })
+        };
+        process.verify_protocol(&service.description)?;
+        Ok(process)
+    }
+
+    fn verify_protocol(&mut self, description: &str) -> Result<(), String> {
+        let response = self.request(&serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": "__darksight_host_handshake__",
+            "method": "system.hello",
+            "params": {},
+        }))?;
+        verify_protocol_response(&response, description)
     }
 
     fn request(&mut self, request: &Value) -> Result<Value, String> {
@@ -67,42 +100,67 @@ impl Drop for ServiceProcess {
 
 struct ServiceState(Mutex<Option<ServiceProcess>>);
 
-fn executable_candidate(directory: &Path) -> Option<PathBuf> {
-    let exact = directory.join("darksight-service");
-    if exact.is_file() {
-        return Some(exact);
+fn current_target_triple() -> Result<&'static str, String> {
+    match env::consts::ARCH {
+        "aarch64" => Ok("aarch64-apple-darwin"),
+        "x86_64" => Ok("x86_64-apple-darwin"),
+        architecture => Err(format!(
+            "unsupported Darksight architecture: {architecture}"
+        )),
     }
-    let entries = fs::read_dir(directory).ok()?;
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .find(|path| {
-            path.is_file()
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.starts_with("darksight-service-"))
-        })
 }
 
-fn service_path() -> Result<PathBuf, String> {
+fn service_command() -> Result<ServiceCommand, String> {
     if let Some(value) = env::var_os("DARKSIGHT_SERVICE_PATH") {
         let path = PathBuf::from(value);
         if path.is_absolute() && path.is_file() {
-            return Ok(path);
+            return Ok(ServiceCommand {
+                description: path.display().to_string(),
+                program: path,
+                args: Vec::new(),
+            });
         }
         return Err("DARKSIGHT_SERVICE_PATH must name an absolute regular file".to_string());
     }
+
+    // Development always runs the TypeScript source. A previously compiled
+    // sidecar can therefore never shadow the code being edited.
+    if cfg!(debug_assertions) {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/service/server.ts")
+            .canonicalize()
+            .map_err(|error| format!("could not locate the Darksight service source: {error}"))?;
+        let program = env::var_os("DARKSIGHT_BUN_PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("bun"));
+        return Ok(ServiceCommand {
+            description: format!("{} {}", program.display(), source.display()),
+            program,
+            args: vec![source],
+        });
+    }
+
     let executable = env::current_exe()
         .map_err(|error| format!("could not locate Darksight executable: {error}"))?;
     let directory = executable
         .parent()
         .ok_or_else(|| "Darksight executable has no parent directory".to_string())?;
-    executable_candidate(directory).ok_or_else(|| {
-        format!(
+    let plain = directory.join("darksight-service");
+    let targeted = directory.join(format!("darksight-service-{}", current_target_triple()?));
+    let path = if plain.is_file() {
+        plain
+    } else if targeted.is_file() {
+        targeted
+    } else {
+        return Err(format!(
             "darksight-service was not bundled beside {}",
             executable.display()
-        )
+        ));
+    };
+    Ok(ServiceCommand {
+        description: path.display().to_string(),
+        program: path,
+        args: Vec::new(),
     })
 }
 
@@ -139,4 +197,32 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![darksight_request])
         .run(tauri::generate_context!())
         .expect("error while running darksight");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_a_stale_sidecar_before_forwarding_user_requests() {
+        let stale = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": "__darksight_host_handshake__",
+            "result": { "protocolVersion": 1 }
+        });
+        let error = verify_protocol_response(&stale, "stale-service").unwrap_err();
+        assert!(error.contains("requires service protocol 2"));
+        assert!(error.contains("reported 1"));
+        assert!(error.contains("restart the app"));
+    }
+
+    #[test]
+    fn accepts_the_current_service_protocol() {
+        let current = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": "__darksight_host_handshake__",
+            "result": { "protocolVersion": 2 }
+        });
+        assert!(verify_protocol_response(&current, "current-service").is_ok());
+    }
 }

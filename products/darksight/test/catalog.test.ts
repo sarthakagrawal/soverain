@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { loadDarksightCatalog } from "../src/catalog.js";
 
 describe("Darksight capability catalog", () => {
-  test("accounts for the complete Renown v0.5 manifest surface", () => {
+  test("accounts for the complete current Renown manifest surface", () => {
     const catalog = loadDarksightCatalog();
-    expect(catalog.baseline).toEqual({ product: "renown-vscode", version: "0.5.0", commandCount: 21, settingCount: 8 });
-    expect(catalog.capabilities.filter((item) => item.kind === "command")).toHaveLength(21);
-    expect(catalog.capabilities.filter((item) => item.kind === "setting")).toHaveLength(8);
+    expect(catalog.baseline).toEqual({ product: "renown-vscode", version: "0.6.0", commandCount: 22, settingCount: 10 });
+    expect(catalog.capabilities.filter((item) => item.kind === "command")).toHaveLength(22);
+    expect(catalog.capabilities.filter((item) => item.kind === "setting")).toHaveLength(10);
     expect(new Set(catalog.capabilities.map((item) => item.id)).size).toBe(catalog.capabilities.length);
   });
 
@@ -18,4 +18,3 @@ describe("Darksight capability catalog", () => {
     expect(extensionOwned.every((item) => item.backend === "protected-boundary" && item.adapter === "generic")).toBe(true);
   });
 });
-

@@ -1,8 +1,10 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { basename, extname, join, relative } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { loadDarksightCatalog, type DarksightCapability } from "../catalog.js";
+import { inventoryCorpus, type CorpusSnapshot } from "./corpus.js";
 import { creatablePathWithin, existingFileWithin, existingPathWithin, openCorpusRoot } from "./path-policy.js";
 import {
   DarksightRequestError,
@@ -11,8 +13,11 @@ import {
   requiredString,
   type JsonRpcRequest,
 } from "./protocol.js";
+import { loadPublicPackage } from "./public-package.js";
+import { DARKSIGHT_SETTING_DEFAULTS, DarksightSettingsStore, type DarksightSettingKey } from "./settings.js";
 
 const catalog = loadDarksightCatalog();
+const RENOWN_CORE_PACKAGE = "@soverain/renown-core";
 const RENOWN_LSP_PACKAGE = "@soverain/renown-lsp";
 const RENOWN_RND_PACKAGE = "@soverain/renown-rnd";
 
@@ -39,11 +44,30 @@ type RndSnapshotLike =
 
 type OutcomeLike<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
+interface ProjectionLike {
+  readonly text: string;
+  readonly readonlyReason?: string | null;
+  readonly [key: string]: unknown;
+}
+
 interface RndEngineLike {
   openRnd(path: string): OutcomeLike<RndSnapshotLike>;
-  project(snapshot: RndSnapshotLike): unknown;
+  project(snapshot: RndSnapshotLike): ProjectionLike;
+  planPublish(token: string, text: string, options?: {
+    readonly identities?: readonly unknown[];
+    readonly divergences?: Readonly<Record<string, "projection" | "loose">>;
+  }): OutcomeLike<{ readonly kind: "publish" | "reconcile"; readonly [key: string]: unknown }>;
+  publish(plan: { readonly kind: "publish"; readonly [key: string]: unknown }): OutcomeLike<{ readonly snapshot: RndSnapshotLike; readonly [key: string]: unknown }>;
   applyUpdates(token: string, selections: readonly string[]): OutcomeLike<unknown>;
+  inspectUpdates(snapshot: Extract<RndSnapshotLike, { readonly kind: "v2" }>): readonly unknown[];
   migrateLegacy(path: string): OutcomeLike<unknown>;
+}
+
+interface CoreModule {
+  readonly markdownProfile: unknown;
+  stripDocument(source: string, options: { readonly documentId: string; readonly profile: unknown }):
+    | { readonly ok: true; readonly output: string; readonly lints: readonly unknown[] }
+    | { readonly ok: false; readonly diagnostics: readonly unknown[] };
 }
 
 interface LspModule {
@@ -54,6 +78,8 @@ interface LspModule {
   documentDiagnostics(state: unknown, document: FeatureDocument): readonly unknown[];
   inlayHints(state: unknown, document: FeatureDocument): unknown;
   codeActionsAt(state: unknown, document: FeatureDocument, diagnostics: readonly unknown[]): unknown;
+  positionToByteOffset(text: string, position: { readonly line: number; readonly character: number }): number;
+  appendReceipt(root: string, record: unknown): void;
   runRouter(args: readonly string[], env: Readonly<Record<string, string | undefined>>): Promise<{ readonly exitCode: number; readonly stdout: string; readonly stderr: string }>;
 }
 
@@ -67,14 +93,20 @@ interface RndModule {
 
 let lspModule: Promise<LspModule> | null = null;
 let rndModule: Promise<RndModule> | null = null;
+let coreModule: Promise<CoreModule> | null = null;
+
+function loadCore(): Promise<CoreModule> {
+  coreModule ??= loadPublicPackage<CoreModule>(RENOWN_CORE_PACKAGE);
+  return coreModule;
+}
 
 function loadLsp(): Promise<LspModule> {
-  lspModule ??= import(RENOWN_LSP_PACKAGE).then((value) => value as unknown as LspModule);
+  lspModule ??= loadPublicPackage<LspModule>(RENOWN_LSP_PACKAGE);
   return lspModule;
 }
 
 function loadRnd(): Promise<RndModule> {
-  rndModule ??= import(RENOWN_RND_PACKAGE).then((value) => value as unknown as RndModule);
+  rndModule ??= loadPublicPackage<RndModule>(RENOWN_RND_PACKAGE);
   return rndModule;
 }
 
@@ -89,6 +121,34 @@ function position(value: unknown): { readonly line: number; readonly character: 
   return { line: Number(value.line), character: Number(value.character) };
 }
 
+function lspRange(value: unknown): { readonly start: { readonly line: number; readonly character: number }; readonly end: { readonly line: number; readonly character: number } } {
+  if (!isRecord(value)) throw new DarksightRequestError(-32602, "range must contain start and end positions");
+  return { start: position(value.start), end: position(value.end) };
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === null || right === null || typeof left !== "object" || typeof right !== "object") return left === right;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => sameJson(item, right[index]));
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord).sort();
+  const rightKeys = Object.keys(rightRecord).sort();
+  return leftKeys.length === rightKeys.length && leftKeys.every((key, index) => key === rightKeys[index] && sameJson(leftRecord[key], rightRecord[key]));
+}
+
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  return `{${Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, child]) => `${JSON.stringify(key)}:${canonicalJson(child)}`).join(",")}}`;
+}
+
+function evidenceDigest(value: unknown): string {
+  return createHash("sha256").update(canonicalJson(value)).digest("hex");
+}
+
 function stringArray(value: unknown, key: string): readonly string[] {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new DarksightRequestError(-32602, `${key} must be an array of strings`);
   return value as readonly string[];
@@ -100,10 +160,40 @@ function optionalBoolean(value: unknown, key: string, fallback: boolean): boolea
   return value;
 }
 
-function filesystemReason(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
-    ? error.code
-    : undefined;
+function identityResolutions(value: unknown): readonly {
+  readonly ambiguityId: string;
+  readonly retainedSequenceId?: string;
+  readonly retainedNextIndex?: number;
+}[] {
+  if (!Array.isArray(value)) throw new DarksightRequestError(-32602, "identities must be an array");
+  return value.map((item, index) => {
+    if (!isRecord(item) || typeof item.ambiguityId !== "string" || item.ambiguityId.length === 0) {
+      throw new DarksightRequestError(-32602, `identities[${String(index)}].ambiguityId must be a non-empty string`);
+    }
+    if (item.retainedSequenceId !== undefined && (typeof item.retainedSequenceId !== "string" || item.retainedSequenceId.length === 0)) {
+      throw new DarksightRequestError(-32602, `identities[${String(index)}].retainedSequenceId must be a non-empty string`);
+    }
+    if (item.retainedNextIndex !== undefined && (!Number.isInteger(item.retainedNextIndex) || Number(item.retainedNextIndex) < 0)) {
+      throw new DarksightRequestError(-32602, `identities[${String(index)}].retainedNextIndex must be a non-negative integer`);
+    }
+    return {
+      ambiguityId: item.ambiguityId,
+      ...(item.retainedSequenceId === undefined ? {} : { retainedSequenceId: item.retainedSequenceId }),
+      ...(item.retainedNextIndex === undefined ? {} : { retainedNextIndex: Number(item.retainedNextIndex) }),
+    };
+  });
+}
+
+function divergencePreferences(value: unknown): Readonly<Record<string, "projection" | "loose">> {
+  if (!isRecord(value)) throw new DarksightRequestError(-32602, "divergences must be an object");
+  const preferences: Record<string, "projection" | "loose"> = {};
+  for (const [sequenceId, preference] of Object.entries(value)) {
+    if (sequenceId.length === 0 || (preference !== "projection" && preference !== "loose")) {
+      throw new DarksightRequestError(-32602, "Each divergence must map a non-empty sequence ID to 'projection' or 'loose'");
+    }
+    preferences[sequenceId] = preference;
+  }
+  return preferences;
 }
 
 function jsonFromRouter(stdout: string): unknown {
@@ -133,37 +223,13 @@ function relativeDocument(root: string, path: string, text?: string): FeatureDoc
   };
 }
 
-function listRnd(root: string): readonly Record<string, unknown>[] {
-  const found: Record<string, unknown>[] = [];
-  const visit = (directory: string): void => {
-    let entries;
-    try {
-      entries = readdirSync(directory, { withFileTypes: true });
-    } catch (error) {
-      throw new DarksightRequestError(-32001, "Corpus directory cannot be read", {
-        path: directory,
-        ...(filesystemReason(error) === undefined ? {} : { reason: filesystemReason(error) }),
-      });
-    }
-    for (const entry of entries) {
-      if (entry.isSymbolicLink() || entry.name === ".git" || entry.name === "node_modules") continue;
-      const child = join(directory, entry.name);
-      if (entry.isDirectory()) visit(child);
-      else if (entry.isFile() && extname(entry.name) === ".rnd") {
-        found.push({ path: relative(root, child).split("\\").join("/"), title: basename(entry.name, ".rnd") });
-      }
-    }
-  };
-  visit(root);
-  return found.sort((a, b) => String(a.path).localeCompare(String(b.path)));
-}
-
 export class DarksightRuntime {
   #root: string | null = null;
+  #corpus: CorpusSnapshot | null = null;
   #state: unknown | null = null;
   #rnd: RndEngineLike | null = null;
   #trusted = true;
-  readonly #settings = new Map<string, unknown>();
+  readonly #settings = new DarksightSettingsStore();
 
   get corpusRoot(): string | null { return this.#root; }
 
@@ -199,13 +265,19 @@ export class DarksightRuntime {
     return this.#rnd;
   }
 
-  async #openRnd(path: string): Promise<{ readonly path: string; readonly snapshot: RndSnapshotLike; readonly projection: unknown }> {
+  async #openRnd(path: string): Promise<{ readonly path: string; readonly absolutePath: string; readonly snapshot: RndSnapshotLike; readonly projection: ProjectionLike }> {
     const root = this.#requireRoot();
     const absolute = existingPathWithin(root, path);
     const engine = await this.#rndEngine();
     const opened = engine.openRnd(absolute);
     if (!opened.ok) throw new DarksightRequestError(-32030, opened.message);
-    return { path: absolute, snapshot: opened.value, projection: engine.project(opened.value) };
+    return { path: relative(root, absolute).split("\\").join("/"), absolutePath: absolute, snapshot: opened.value, projection: engine.project(opened.value) };
+  }
+
+  async #refreshCorpus(): Promise<CorpusSnapshot> {
+    const corpus = await inventoryCorpus(this.#requireRoot(), this.#trusted);
+    this.#corpus = corpus;
+    return corpus;
   }
 
   async execute(request: JsonRpcRequest): Promise<unknown> {
@@ -215,7 +287,7 @@ export class DarksightRuntime {
         const blocked = catalog.capabilities.filter((item) => item.backend !== "shared").length;
         return {
           name: "darksight",
-          protocolVersion: 1,
+          protocolVersion: 2,
           renownBaseline: catalog.baseline,
           compatibility: blocked === 0 ? "candidate" : "uncertified",
           blockedCapabilities: blocked,
@@ -233,13 +305,17 @@ export class DarksightRuntime {
           requiredString(params, "path"),
           allowedRoots === undefined ? {} : { allowedRoots },
         );
-        const reknownNotes = listRnd(root);
+        const corpus = await inventoryCorpus(root, trusted);
+        if (params.remember === true && trusted) this.#settings.set("renown.corpusRoot", root);
         this.#root = root;
         this.#trusted = trusted;
+        this.#corpus = corpus;
         this.#state = null;
         this.#rnd = null;
-        return { corpusRoot: root, reknownNotes };
+        return { corpus };
       }
+      case "workspace.refresh":
+        return { corpus: await this.#refreshCorpus() };
       case "runtime.restart":
         this.#state = null;
         this.#rnd = null;
@@ -247,7 +323,58 @@ export class DarksightRuntime {
       case "document.open": {
         const root = this.#requireRoot();
         const path = existingFileWithin(root, requiredString(params, "path"));
-        return { path: relative(root, path).split("\\").join("/"), text: readFileSync(path, "utf8") };
+        const text = readFileSync(path, "utf8");
+        return {
+          path: relative(root, path).split("\\").join("/"),
+          text,
+          versionToken: createHash("sha256").update(text).digest("hex"),
+          writable: false,
+          authoring: "workbench-required",
+        };
+      }
+      case "document.save":
+        this.#requireTrusted();
+        throw new DarksightRequestError(-32040, ".rn authoring requires the human-ratified @soverain/renown-workbench save operation", {
+          path: requiredString(params, "path"),
+          operation: "workbench.documentSave",
+        });
+      case "lsp.acceptCompletion": {
+        const root = this.#requireRoot();
+        const doc = relativeDocument(root, requiredString(params, "path"), requiredString(params, "text"));
+        const suppliedItem = params.item;
+        if (!isRecord(suppliedItem) || typeof suppliedItem.label !== "string" || !isRecord(suppliedItem.textEdit)) {
+          throw new DarksightRequestError(-32602, "item must be a completion returned for this document");
+        }
+        const suppliedRange = lspRange(suppliedItem.textEdit.range);
+        if (typeof suppliedItem.textEdit.newText !== "string") throw new DarksightRequestError(-32602, "completion textEdit.newText must be a string");
+        const lsp = await loadLsp();
+        const state = await this.#serverState();
+        const candidates = lsp.completionsAt(state, doc, suppliedRange.start);
+        if (!Array.isArray(candidates)) throw new DarksightRequestError(-32010, "Renown returned an invalid completion set");
+        const expected = candidates.find((candidate) => isRecord(candidate)
+          && candidate.label === suppliedItem.label
+          && sameJson(candidate.textEdit, suppliedItem.textEdit));
+        if (!isRecord(expected)) throw new DarksightRequestError(-32602, "Completion is stale or was not issued for this document");
+        if (!isRecord(expected.command) || expected.command.command !== "renown.recordReceipt") return { recorded: false, reason: "completion-has-no-definition" };
+        if (this.#settings.get("renown.receipts.enabled") === false) return { recorded: false, reason: "receipts-disabled" };
+        this.#requireTrusted();
+        const argument = Array.isArray(expected.command.arguments) ? expected.command.arguments[0] : undefined;
+        if (!isRecord(argument)) throw new DarksightRequestError(-32010, "Renown completion omitted its receipt evidence");
+        const range = lspRange(argument.range);
+        const handle = requiredString(argument, "handle");
+        const startByte = lsp.positionToByteOffset(doc.text, range.start);
+        lsp.appendReceipt(root, {
+          schema: "renown-receipt/1",
+          servedAt: new Date().toISOString(),
+          channel: "lsp",
+          writer: "darksight-service/0.6.0",
+          handle,
+          defVersion: requiredString(argument, "defVersion"),
+          contextSha256: requiredString(argument, "contextSha256"),
+          document: doc.path,
+          span: { startByte, endByte: startByte + Buffer.byteLength(handle, "utf8") },
+        });
+        return { recorded: true };
       }
       case "lsp.completions":
       case "lsp.hover":
@@ -277,10 +404,48 @@ export class DarksightRuntime {
         return jsonFromRouter(result.stdout);
       }
       case "rnd.list":
-        return listRnd(this.#requireRoot());
-      case "rnd.open":
-      case "rnd.preview":
-        return await this.#openRnd(requiredString(params, "path"));
+        return (this.#corpus ?? await this.#refreshCorpus()).documents.filter((document) => document.kind !== "rn");
+      case "rnd.open": {
+        const opened = await this.#openRnd(requiredString(params, "path"));
+        return { path: opened.path, snapshot: opened.snapshot, projection: opened.projection };
+      }
+      case "rnd.preview": {
+        const opened = await this.#openRnd(requiredString(params, "path"));
+        const core = await loadCore();
+        const compiled = core.stripDocument(opened.projection.text, { documentId: `${opened.path}.rn`, profile: core.markdownProfile });
+        if (!compiled.ok) throw new DarksightRequestError(-32031, "The .rnd projection does not compile to Markdown", { diagnostics: compiled.diagnostics });
+        return { path: opened.path, snapshotToken: opened.snapshot.token, markdown: compiled.output, lints: compiled.lints };
+      }
+      case "rnd.inspectUpdates": {
+        const opened = await this.#openRnd(requiredString(params, "path"));
+        if (opened.snapshot.kind !== "v2") return { path: opened.path, legacy: true, updates: [] };
+        const engine = await this.#rndEngine();
+        return { path: opened.path, legacy: false, updates: engine.inspectUpdates(opened.snapshot) };
+      }
+      case "rnd.save": {
+        this.#requireTrusted();
+        const engine = await this.#rndEngine();
+        const planned = engine.planPublish(
+          requiredString(params, "snapshotToken"),
+          requiredString(params, "text"),
+          {
+            ...(params.identities === undefined ? {} : { identities: identityResolutions(params.identities) }),
+            ...(params.divergences === undefined ? {} : { divergences: divergencePreferences(params.divergences) }),
+          },
+        );
+        if (!planned.ok) throw new DarksightRequestError(-32030, planned.message);
+        if (planned.value.kind === "reconcile") return { saved: false, reconciliation: planned.value };
+        const published = engine.publish(planned.value as { readonly kind: "publish"; readonly [key: string]: unknown });
+        if (!published.ok) throw new DarksightRequestError(-32030, published.message);
+        const corpus = await this.#refreshCorpus();
+        return {
+          saved: true,
+          result: published.value,
+          snapshot: published.value.snapshot,
+          projection: engine.project(published.value.snapshot),
+          corpus,
+        };
+      }
       case "rnd.create": {
         this.#requireTrusted();
         const root = this.#requireRoot();
@@ -288,7 +453,7 @@ export class DarksightRuntime {
         const rnd = await loadRnd();
         const outcome = rnd.createRnd(target, requiredString(params, "title"), stringArray(params.sources, "sources"));
         if (!outcome.ok) throw new DarksightRequestError(-32030, outcome.message);
-        return outcome.value;
+        return { value: outcome.value, corpus: await this.#refreshCorpus() };
       }
       case "rnd.adopt": {
         this.#requireTrusted();
@@ -298,7 +463,7 @@ export class DarksightRuntime {
         const rnd = await loadRnd();
         const outcome = rnd.createRnd(target, requiredString(params, "title"), files.map((item) => readFileSync(item, "utf8")));
         if (!outcome.ok) throw new DarksightRequestError(-32030, outcome.message);
-        return outcome.value;
+        return { value: outcome.value, corpus: await this.#refreshCorpus() };
       }
       case "rnd.convert": {
         this.#requireTrusted();
@@ -308,7 +473,7 @@ export class DarksightRuntime {
         const rnd = await loadRnd();
         const outcome = rnd.convertRnToRnd(source, target, requiredString(params, "title"));
         if (!outcome.ok) throw new DarksightRequestError(-32030, outcome.message);
-        return outcome.value;
+        return { value: outcome.value, corpus: await this.#refreshCorpus() };
       }
       case "rnd.recordRevision": {
         this.#requireTrusted();
@@ -325,7 +490,7 @@ export class DarksightRuntime {
         const engine = await this.#rndEngine();
         const outcome = engine.applyUpdates(opened.snapshot.token, stringArray(params.sequenceIds, "sequenceIds"));
         if (!outcome.ok) throw new DarksightRequestError(-32030, outcome.message);
-        return outcome.value;
+        return { value: outcome.value, corpus: await this.#refreshCorpus() };
       }
       case "rnd.compare": {
         const opened = await this.#openRnd(requiredString(params, "path"));
@@ -347,20 +512,38 @@ export class DarksightRuntime {
         const opened = await this.#openRnd(requiredString(params, "path"));
         if (opened.snapshot.kind !== "legacy") return { migrated: false, reason: "already-v2", snapshot: opened.snapshot };
         const engine = await this.#rndEngine();
-        const preview = engine.migrateLegacy(opened.path);
+        const preview = engine.migrateLegacy(opened.absolutePath);
         if (!preview.ok) throw new DarksightRequestError(-32030, preview.message);
-        if (params.apply !== true) return { migrated: false, preview: preview.value };
+        const previewToken = evidenceDigest(preview.value);
+        if (params.apply !== true) return { migrated: false, preview: preview.value, previewToken };
         this.#requireTrusted();
+        if (requiredString(params, "previewToken") !== previewToken) {
+          throw new DarksightRequestError(-32041, "The legacy migration changed after review. Preview it again before applying.");
+        }
         const rnd = await loadRnd();
         const published = rnd.publishLegacyMigration(preview.value);
         if (!published.ok) throw new DarksightRequestError(-32030, published.message);
-        return { migrated: true, snapshot: published.value };
+        return { migrated: true, snapshot: published.value, corpus: await this.#refreshCorpus() };
+      }
+      case "settings.get":
+        return { settings: this.#settings.all() };
+      case "settings.updateMany": {
+        if (!isRecord(params.values)) throw new DarksightRequestError(-32602, "values must be a settings object");
+        for (const key of Object.keys(params.values)) {
+          if (!(key in DARKSIGHT_SETTING_DEFAULTS)) throw new DarksightRequestError(-32602, "Unknown Renown setting", { key });
+        }
+        return { settings: this.#settings.update(params.values) };
       }
       case "settings.update": {
         const key = requiredString(params, "key");
-        if (!catalog.capabilities.some((item) => item.kind === "setting" && item.id === key)) throw new DarksightRequestError(-32602, "Unknown Renown setting", { key });
-        this.#settings.set(key, params.value);
-        return { key, value: params.value };
+        if (!(key in DARKSIGHT_SETTING_DEFAULTS)) {
+          const protectedSetting = catalog.capabilities.some((item) => item.kind === "setting" && item.id === key);
+          throw new DarksightRequestError(protectedSetting ? -32040 : -32602, protectedSetting
+            ? "Setting awaits the human-ratified @soverain/renown-workbench export"
+            : "Unknown Renown setting", { key });
+        }
+        const value = this.#settings.set(key as DarksightSettingKey, params.value);
+        return { key, value, settings: this.#settings.all() };
       }
       case "capability.execute": {
         const capabilityId = requiredString(params, "capabilityId");
