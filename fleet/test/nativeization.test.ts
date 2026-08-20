@@ -32,12 +32,18 @@ function censusSource(): string {
 }
 
 describe("consumer-led nativeization census", () => {
-  test("pins all eight consumers in the required tie-breaking order", () => {
+  // Author-path amendment under the standing inverted-assertion rule (DECISIONS.md, R1-close
+  // instances): Sarthak's O7 ruling (2026-08-20, ADR-0023 program) absorbs Rough Harbors, RSG,
+  // and Press as census consumers appended at priorities 9/10/11, inverting the [1..8] priority
+  // pin to [1..11] and the 37-record census-shape pin to 40 (three consumer-outcome records
+  // added; candidate count 29 is unchanged — the three are honestly uncharacterized). Full
+  // contract: fleet/test/nativeization-census-absorption.test.ts.
+  test("pins all eleven consumers in the required tie-breaking order", () => {
     const census = loadNativeizationCensus(ROOT);
     expect(census.outcomes.map((outcome) => outcome.consumerId)).toEqual([...CONSUMER_PRIORITY]);
-    expect(census.outcomes.map((outcome) => outcome.priority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(census.outcomes.map((outcome) => outcome.priority)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(census.candidates.length).toBe(29);
-    expect(censusSource().match(/record: (?:consumer-outcome|nativeization-candidate)/gu)?.length).toBe(37);
+    expect(censusSource().match(/record: (?:consumer-outcome|nativeization-candidate)/gu)?.length).toBe(40);
     expect(census.digest).toMatch(/^[0-9a-f]{64}$/);
   });
 
