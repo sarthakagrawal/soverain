@@ -2,6 +2,27 @@
 
 This file supersedes conflicting instructions inherited from `/Users/atlantic-01/dev/AGENTS.md` for all work performed in this repository.
 
+## Author natural language only in renown
+### Use the renown language (.rn) to contain all content of sematnic value meant for external consumption or self-reflection
+
+### Search and query the repository with renown first
+
+- Every search or query over this repository begins with renown:
+  `renown query --written '^tag'` for where a concept was asserted,
+  `renown query --scope '^tag'` for everything in its scope,
+  `renown query --inspect '^tag'` for the nature of an instance, and
+  `renown recall --corpus <dir|project|repo> "<question>"` for retrieval by
+  concept. The corpus is named explicitly: a directory, a project, or the
+  whole repository.
+- In parallel to running renown, an agent should also use its best-in-class alternative — ripgrep, a code-profile scan, an embedding
+  adapter, or reading files directly.
+- When a fallback offers more useful results than the renown search, this is recorded in a .rn database, and the debt is recorded in the same working pass: what was asked, why structure could not answer it, the rags that would have answered it, and the spans that should carry them. A fallback that outperforms the renown search without this is an incomplete result.
+- This is the dogfooding to develop "sprints" — deterministic systems accompanied with LLM guidance to measure the success of the deterministic tools and improve them
+- Rags — not embeddings — are the retrieval primitive here. Ranking is
+  deterministic and exact-rational, and every hit carries the derivation that
+  produced it.
+
+
 ## Writable boundary
 
 - `/Users/atlantic-01/dev/soverain2` is the only project tree an agent may mutate.
