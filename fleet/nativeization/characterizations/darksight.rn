@@ -1,0 +1,267 @@
+#!renown/1.1
+# DarkSight nativeization characterization and sequence execution plan
+
+{<record: consumer-characterization
+consumerId: darksight
+outcomeId: darksight.standalone-authoring
+censusPriority: 1
+characterizationResult: implemented pre-cutover consumer; three census candidates mapped; filed top demand retained; proposal gaps block activation and receipts
+evidenceRoot: $SOVERAIN2_ROOT
+evidenceCommit: 2773249744ffa4996fa5b58c72add5b485d9f20a
+^fleet-nativeization-characterization>}
+
+This report characterizes the clean ephemeral authority snapshot at commit `2773249744ffa4996fa5b58c72add5b485d9f20a`. It does not amend the census, file a demand, authorize protected bytes, activate a capability, or claim a parity receipt. PLAN v2 section 1 permits DarkSight to draft ahead after its replicas are frozen and classified; PLAN v2 section 3 still requires the ordered chain failing fixture, native implementation, cutover, migration parity receipt, and duplicate deletion for each native candidate.
+
+## Replica and evidence inventory
+
+DarkSight is implemented in-tree; the census is not its only evidence. The product freeze dry run over `products/darksight` observed 66 tracked evidence paths, a clean scoped Git status, and worktree digest `00077e425d3400a07448ca9af018f429b0622be1e8ddcabb35cb23101df251d3`. The Fleet-side freeze dry run over `fleet/darksight` observed 10 tracked evidence paths, a clean scoped Git status, and worktree digest `c525c65ba750c7b304cf68bccda190d5a3e93df3a0ea2fe8c3c37dde2ea07170`. Those observations characterize this snapshot only; the operator must create fresh freezes immediately before implementation and again before every cutover.
+
+- `fleet/nativeization/nativeization-census.rnd.parts/renown-1-1-record-consumer--e94c2db1.rn` carries the priority-1 outcome and its three required candidates. `fleet/nativeization/nativeization-census.rnd.parts/renown-1-1-record-nativeization--4c327d34.rn`, `renown-1-1-record-nativeization--ec68ac42.rn`, and `renown-1-1-record-nativeization--63c1f1fd.rn` carry the workbench, RND-authoring, and LSP-settings records respectively.
+- `fleet/nativeization/demands/darksight-renown-workbench.rn` is the only filed DarkSight demand. It binds consumer outcome digest `97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b` and capability demand digest `eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f` to `products/darksight/test/rnd-workbench.test.ts` and the two-test acceptance command reproduced below.
+- `products/darksight/src/catalog.ts` validates a product-local capability shape, and `products/darksight/src/capabilities.json` declares 42 rows: 22 commands, 10 settings, 6 language capabilities, and 4 surfaces. `products/darksight/test/catalog.test.ts` pins the 22/10 baseline and currently requires every `workbench.*` operation to remain `protected-boundary` and `generic`.
+- `products/darksight/web/editor-language.js` implements position conversion, snippet-aware text edits, completion, hover, definition-containment, inlay-hint, and code-action view models. `products/darksight/test/editor-language.test.ts` pins valid and hostile cases. `products/darksight/web/workspace.js` implements protocol-version, corpus-snapshot, workspace-state, document-authoring, diagnostic, grouping, and overview adapters; `products/darksight/test/web-workspace.test.ts` pins them.
+- `products/darksight/web/rnd-compose.js` constructs create, adopt, and convert requests and validates migration evidence. `products/darksight/web/rnd-reconciliation.js` validates split, merge, many-to-many, and divergence evidence and constructs `PlanPublishOptions`. `products/darksight/web/rnd-workbench.js` derives update legality and validates preview and comparison evidence. Their exact current fixtures are `products/darksight/test/rnd-compose.test.ts`, `products/darksight/test/rnd-reconciliation.test.ts`, and `products/darksight/test/rnd-workbench.test.ts`.
+- `products/darksight/src/service/runtime.ts` already calls public `@soverain/renown-core`, `@soverain/renown-lsp`, and `@soverain/renown-rnd` package roots, but it locally declares `CoreModule`, `LspModule`, `RndModule`, `RndEngineLike`, and related structural types. It refuses `document.save` and protected `capability.execute` operations with `-32040`; it separately dispatches LSP, RND, settings, and JSON-RPC behavior. `products/darksight/test/runtime.test.ts` proves these current seams and refusals.
+- `products/darksight/src/service/settings.ts` owns five defaults, their validation, and an atomic JSON store. `products/darksight/web/settings.js` independently validates the same snapshot and range and shapes update values. `products/darksight/test/settings.test.ts` and `products/darksight/test/web-settings.test.ts` pin the two copies.
+- `products/darksight/src/service/protocol.ts` owns the JSON-RPC request and response types, parser, errors, and parameter helpers. `products/darksight/src/vscode/extension.ts` repeats request and response interfaces, pins protocol version 2 in its handshake, and transports browser messages to the service. `products/darksight/test/protocol.test.ts` covers only basic JSON-RPC parsing and error shaping.
+- `products/darksight/test/shared-trace.test.ts` is the only direct native-versus-consumer trace comparison. It compares one hover result from public Renown LSP with the DarkSight JSON-RPC service. It does not cover completion, definition, diagnostics, inlay hints, code actions, settings, protocol errors, Tauri, or VS Code transport.
+- `products/darksight/web/app.js` imports every local adapter directly. In particular it imports `editor-language.js` and `rnd-workbench.js`; no generated `web/vendor/renown-workbench.js` import exists. `products/darksight/scripts/build-service.ts` builds only the service executable and has no workbench browser-bundle step.
+- `products/darksight/src/service/public-package.ts` resolves public package roots and currently knows core, index, LSP, and RND. It has no `@soverain/renown-workbench` loader. `products/darksight/package.json` does not exist.
+- `fleet/darksight/inventory.ts`, `model.ts`, `reconcile.ts`, and `verify.ts` implement a separate product inventory and artifact certification system. `fleet/darksight/source-ownership.json` classifies the Renown VS Code sources used as promotion evidence. Its `ParityReceipt` in `fleet/darksight/model.ts` is not `fleet/migration-parity-receipt@1` and is not `fleet/compatibility-receipt@2`.
+- `fleet/type-change-proposals/renown-workbench-boundary.rn` proposes `@soverain/renown-workbench`, an exact protected export ledger, a 42-row registry, typed workbench requests and results, staged exact bytes, an exactly-one-authority conformance check, a generated browser bundle, and an atomic DarkSight cutover. `adr/0025-renown-workbench-boundary-rulings.md` accepts its seven-path ceremony, trust widening, identity-now and availability-later registry, generated bundle, and lean product manifest.
+- No path exists today under `packages/renown-workbench`, `fleet/nativeization/staging/renown-workbench`, or `conformance/renown/workbench{,.test}.ts`. The live tree is proposal state A: both product-local adapter replicas exist and the package is unresolvable.
+
+The current static scan over `products/darksight` inspected 53 text files and passed with one classified finding: `products/darksight/src/service/runtime.ts:141` is a `local-canonical-encoder` finding classified by `darksight.lsp-settings`. The scan over `fleet/darksight` inspected 8 text files, found no rule match, and passed. A passing scan means every rule match is classified; it does not prove that the census, proposal, or receipt mapping is complete.
+
+## Proposed candidates
+
+### 1. Public Renown workbench and authoring boundary
+
+{<record: proposed-nativeization-candidate
+candidateId: darksight.renown-workbench
+owner: renown
+disposition: native-soverain-capability
+sourcePaths: products/darksight/src/catalog.ts | products/darksight/web/editor-language.js | products/darksight/web/workspace.js
+suggestedAcceptanceCommand: bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: preserve the existing case tables in `products/darksight/test/rnd-workbench.test.ts` and `products/darksight/test/editor-language.test.ts` as implementation-neutral fixture input, then execute each table first against the frozen local modules and again against only the public `@soverain/renown-workbench` root export. Canonically encoded result rows must be byte-identical, including the three rejection-message substrings, update-action truth table, snippet selection offsets, and corpus-containment denials. Add service-level cases for trusted and untrusted save, stale compare-and-swap, required definition classification, and protected capability dispatch. Before the package exists, the native arm is the deliberate failure; after cutover the local arm is represented by its frozen result digest and both product-local modules are absent. `catalog.test.ts` and `web-workspace.test.ts` remain characterization gates even though the filed demand's binding acceptance command names only the two fixtures above.
+
+### 2. Public RND mutation, projection, and reconciliation boundary
+
+{<record: proposed-nativeization-candidate
+candidateId: darksight.rnd-authoring
+owner: renown
+disposition: native-soverain-capability
+sourcePaths: products/darksight/web/rnd-compose.js | products/darksight/web/rnd-reconciliation.js | products/darksight/web/rnd-workbench.js
+suggestedAcceptanceCommand: bun test products/darksight/test/rnd-compose.test.ts products/darksight/test/rnd-reconciliation.test.ts products/darksight/test/rnd-workbench.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: turn the create, adopt, convert, migration, split, merge, many-to-many, divergence, update, preview, and comparison cases in the three existing tests into one frozen golden-and-hostile matrix. Run the same matrix against the local adapters and public Renown RND or workbench exports, require byte-identical request and view evidence, and add real temporary-corpus cases proving create, publish, reconciliation, record, apply, compare, and legacy migration without a deep import or locally copied engine type. Unsafe paths, duplicate and hidden sources, forged choices, stale tokens, unrecorded loose heads, and malformed service evidence must fail closed. The fixture must distinguish retained DarkSight form and rendering policy from canonical mutation, identity, revision-state, and reconciliation semantics before any local source is deleted.
+
+### 3. Shared LSP settings, protocol, and host parity
+
+{<record: proposed-nativeization-candidate
+candidateId: darksight.lsp-settings
+owner: renown
+disposition: temporary-consumer-adapter
+sourcePaths: products/darksight/src/service/settings.ts | products/darksight/src/service/protocol.ts | products/darksight/src/service/runtime.ts | products/darksight/src/vscode/extension.ts | products/darksight/web/settings.js
+suggestedAcceptanceCommand: bun test products/darksight/test/settings.test.ts products/darksight/test/protocol.test.ts products/darksight/test/runtime.test.ts products/darksight/test/shared-trace.test.ts products/darksight/test/web-settings.test.ts
+^fleet-nativeization-characterization>}
+
+Failing-fixture design: expand `shared-trace.test.ts` into a transport-neutral trace corpus that drives completion, hover, definition, diagnostics, inlay hints, code actions, completion receipts, settings defaults and validation, protocol handshake, request errors, and trust denials through the public Renown contracts and through the browser-service, Tauri, and VS Code host seams. Normalize only transport identifiers and timestamps, then require byte-identical semantic traces and stable error codes. Include wrong protocol versions, malformed messages, invalid setting types and ranges, symlinked stores, outside-corpus definitions, stale completions, disabled receipts, and untrusted roots. The native arm must own settings identity and language-service protocol shapes; DarkSight may retain storage location, process transport, VS Code lifecycle, Tauri invocation, and preference rendering.
+
+## Proposed outcome refinement
+
+The census goal should name all three shipped hosts, distinguish public native authority from retained product behavior, and make the receipt condition explicit. `RN and RND` should also use the actual `.rn` and `.rnd` spellings. Do not edit the census during characterization; the exact proposed replacement line is:
+
+`goal: Complete standalone browser, Tauri, and VS Code .rn and .rnd authoring through only Fleet-provided public Renown packages; retain DarkSight host transport, persistence, navigation, and presentation policy; and bind zero unclassified replicas and zero release-blocking parity debt to per-candidate migration receipts and one artifact-level compatibility receipt.`
+
+The three existing `requiredCandidates` remain the proposed candidate set. The candidate dependency order remains `darksight.renown-workbench`, then `darksight.rnd-authoring`, then `darksight.lsp-settings`.
+
+## Capability-demand DRAFT
+
+Top candidate: `darksight.renown-workbench`.
+
+status: draft-not-filed
+
+```text
+{<record: capability-demand
+schema: fleet/capability-demand@1
+demandId: darksight.renown-workbench-demand
+outcomeId: darksight.standalone-authoring
+candidateId: darksight.renown-workbench
+consumerId: darksight
+owner: renown
+nativeBoundary: public Renown workbench and authoring exports
+failingFixture: products/darksight/test/rnd-workbench.test.ts
+prohibition: No product-local workbench authority or product-to-product import
+acceptanceCommand: bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts
+^fleet-capability-demand>}
+```
+
+This is a draft transcription of the already-filed demand terms, not a second queue item and not a replacement for `fleet/nativeization/demands/darksight-renown-workbench.rn`. It deliberately omits `consumerOutcomeDigest` and `capabilityDemandDigest`; the filed record remains the sole digest-bearing authority. Do not file this draft.
+
+## Freeze and scan commands
+
+Run these four commands from the clean authority root before native implementation. `--write` stores ignored, mode-restricted Renown records under `fleet/.local`; omit it only when the operator intentionally wants the record on standard output.
+
+```sh
+fleet nativeization freeze darksight --input products/darksight --write
+fleet nativeization scan darksight --input products/darksight --write
+fleet nativeization freeze darksight --input fleet/darksight --write
+fleet nativeization scan darksight --input fleet/darksight --write
+```
+
+`products/darksight` is the exact consumer implementation and fixture input. `fleet/darksight` is a separate exact input because its inventory, source-ownership ledger, artifact verifier, and current parity type are evidence used by the sequence but live outside the product subtree. Do not use the repository root as DarkSight's scan input: that would mix other consumers and stack implementation into one consumer classification. Re-run both freezes immediately before each cutover; re-run both scans after deletion, and bind both passing scan digests into the operator evidence used to set `negativeScanPassed: true`.
+
+## Fixture freeze and mapping
+
+The current fixture-byte digests below are baseline evidence from the initial clean freeze. Any fixture edit before parity intentionally changes the digest and requires a fresh freeze; the migration receipt records the final fixture digests, never these values by assumption.
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.renown-workbench
+fixture: products/darksight/test/rnd-workbench.test.ts
+sha256: 0fa5196f4e0c89cab8c3478f7f44bdc205a1d91434fbdc4c59b7814f2c262d7f
+role: filed-demand fixture and local-versus-public adapter result matrix
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.renown-workbench
+fixture: products/darksight/test/editor-language.test.ts
+sha256: 3caf74f3d759dd316e49a843bd0f22a977686c1809c98c9e7a4fa4134d2d528a
+role: filed acceptance companion for text edits and LSP presentation adapters
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.renown-workbench
+fixture: products/darksight/test/catalog.test.ts
+sha256: 33eb4b190ff163cc354036dfe4d4ba40d0d3207b924d7d5aa67a9d611c859ac3
+role: catalog identity and backend cutover guard
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.renown-workbench
+fixture: products/darksight/test/web-workspace.test.ts
+sha256: 46783a1491893b6d4d326bca7f3a25fc2c86f1d5f52145d671ca5606f377b3ab
+role: retained workspace and authoring-availability guard
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.rnd-authoring
+fixture: products/darksight/test/rnd-compose.test.ts
+sha256: d50c0ac49550373867112257cd60c1e9c68100506e504a20ba217d6c0581c912
+role: create, adopt, convert, unsafe-path, and migration fixture
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.rnd-authoring
+fixture: products/darksight/test/rnd-reconciliation.test.ts
+sha256: f6ab005fd3e53b8c8b1eddf40ab035a2ba43ca9fd56d970b5440269486e95ce4
+role: identity and divergence reconciliation fixture
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.rnd-authoring
+fixture: products/darksight/test/rnd-workbench.test.ts
+sha256: 0fa5196f4e0c89cab8c3478f7f44bdc205a1d91434fbdc4c59b7814f2c262d7f
+role: dependency-overlap fixture consumed first by the workbench cutover
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.lsp-settings
+fixture: products/darksight/test/settings.test.ts
+sha256: 1dedc94405708baaa7e851b7192e2f65fc03d7b05f6d7670a943a4d83b9e64b0
+role: settings persistence and service validation fixture
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.lsp-settings
+fixture: products/darksight/test/protocol.test.ts
+sha256: f1fce12f6e524e3b7ab7cd6b679c9499077c3162324ed6bf46870d421c4c4eea
+role: JSON-RPC parser and error fixture
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.lsp-settings
+fixture: products/darksight/test/runtime.test.ts
+sha256: 2a58fe33e9931e3e7c3faed1047c17b0efb861bba6e2a6691497928fd432631c
+role: service dispatch, trust, RND, LSP, settings, and refusal fixture
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.lsp-settings
+fixture: products/darksight/test/shared-trace.test.ts
+sha256: cab3fc0808f79f96d3aac7fc66375786e9d62166a8fb1d4c8fcd28ae7161366c
+role: direct public LSP versus DarkSight hover trace seed
+^fleet-nativeization-characterization>}
+
+{<record: candidate-fixture-baseline
+candidateId: darksight.lsp-settings
+fixture: products/darksight/test/web-settings.test.ts
+sha256: 0102e90044d45606175d8b6159da064eda38738346ee14e2a359f44c30c31e39
+role: browser settings projection and diagnostic policy fixture
+^fleet-nativeization-characterization>}
+
+## Cutover order and receipt binding
+
+### Step 0: freeze all old implementations before the first deletion
+
+Create both repository freezes and both scans above while all three local candidates still exist. Record canonical old-result rows for every mapped fixture before any import flip. This is mandatory because the top workbench proposal deletes `products/darksight/web/rnd-workbench.js`, a path the census assigns to the later RND candidate. The later RND receipt must therefore be able to refer to the original freeze and old-result evidence even though its dependency removed that byte first.
+
+### Step 1: cut over `darksight.renown-workbench`
+
+Use the filed demand without alteration. Draft and test free implementation paths, then complete the ADR-0022 protected ceremony for the seven ADR-0025 paths. The ordinary cutover must be one atomic state-A-to-state-B change: import the public package in both acceptance fixtures, route `document.save` and implemented capability dispatch through it, generate and wire the browser bundle, update only genuinely implemented catalog rows, and delete `products/darksight/web/editor-language.js` plus `products/darksight/web/rnd-workbench.js`. Do not issue the receipt while any source, catalog, fixture, or generated bundle is in a mixed authority state.
+
+The `fleet/migration-parity-receipt@1` for this candidate binds:
+
+- `consumerOutcomeDigest` exactly `97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b` and `capabilityDemandDigest` exactly `eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f`;
+- `stackTreeDigest` to the exact post-ceremony stack tree and `consumerTreeDigest` to the atomic DarkSight cutover tree;
+- `oldImplementationDigest` to the frozen local adapter bytes and catalog authority used by the old arm, and `nativeImplementationDigest` to the distinct public-package implementation and protected export ledger used by the native arm;
+- `fixtureDigests` to the final implementation-neutral workbench fixture matrix, including the two filed acceptance fixtures; `oldResultDigest` and `nativeResultDigest` to canonical result rows from the same cases, which must be equal;
+- `removedPaths` at minimum `products/darksight/web/editor-language.js` and `products/darksight/web/rnd-workbench.js`; and
+- `negativeScanPassed: true` only after both post-deletion scans pass and the exactly-one-authority conformance suite, filed acceptance command, catalog join, and inventory checks are green.
+
+Do not mark this candidate removed merely because `workbench.documentSave` is available. The receipt waits until the candidate's actual deletion criterion and prohibition are true, including resolution of the product-local catalog authority described in the gap analysis.
+
+### Step 2: cut over `darksight.rnd-authoring`
+
+This step starts only after the workbench receipt passes. Before native activation, file a separate digest-bearing capability demand for `darksight.rnd-authoring` through the owning workflow; this report is not that demand. Preserve the frozen old result for the already-deleted `rnd-workbench.js`, implement any missing public RND mutation and reconciliation contracts, run the three-fixture matrix, and remove only authority that the public package now owns. DarkSight form layout, labels, and presentation may remain only after the candidate record or boundary explicitly classifies them as retained consumer behavior.
+
+Its migration receipt binds the then-current consumer outcome digest and its own filed capability demand digest; the stack and consumer trees at this second cutover; the frozen old implementation bundle for all three source paths; the public RND and inherited workbench implementation bundle; all three final fixture digests; equal canonical old and native result digests; every actually removed product path; and fresh passing product and Fleet scans. The receipt must cite the workbench receipt as dependency evidence even though `fleet/migration-parity-receipt@1` has no dependency field; carry that relation in the compatibility receipt's ordered `migrationParityReceiptDigests` and the operator evidence ledger.
+
+### Step 3: cut over `darksight.lsp-settings`
+
+This step starts only after both prior receipts pass. File its separate capability demand before activation. Replace copied public settings identity, LSP protocol shapes, structural `*Like` types, and the local canonical encoder with public owner exports while retaining the settings store, JSON-RPC process transport, VS Code lifecycle, Tauri invocation, and DarkSight preference UI as explicit host behavior. Run the five existing fixtures plus the expanded all-operation, all-host trace before deleting adapters.
+
+Its migration receipt binds its own filed demand and the then-current outcome digest; the third stack and consumer trees; the local settings, protocol, runtime structural-type, and web validation bytes used by the old arm; the public settings, LSP, protocol, and canonical implementation bytes used by the native arm; all final trace and fixture digests; equal old and native semantic-result digests; the exact removed paths or removed spans represented as whole tracked paths; and fresh passing scans with no copied-type or local-canonical finding. If retained host files contain both retained transport and removed authority, first isolate authority into deletable files so `removedPaths` remains truthful.
+
+### Step 4: issue the outcome compatibility receipt
+
+Only after all three migration receipts pass may `fleet/compatibility-receipt@2` close `darksight.standalone-authoring`. It binds all three filed capability-demand digests, all three migration-parity-receipt digests, the final consumer and stack commits and trees, projection and command evidence, the packaged browser, Tauri, VS Code, and service artifact digests, and the final observed time and result. A `fleet/darksight/model.ts` `ParityReceipt` cannot substitute: it lacks outcome and demand digests, stack and consumer tree digests, fixture and migration-receipt digests, old/native result equality, removed paths, and negative-scan evidence.
+
+## Boundary proposal versus live-code gap analysis
+
+1. The proposal is entirely prospective in this snapshot. The package, staged ceremony bytes, conformance module and runner, protected product manifest, public-package loader, generated vendor bundle, and build step are all absent. ADR-0025 decides their shape but creates none of them.
+2. The census assigns `products/darksight/web/rnd-workbench.js` to `darksight.rnd-authoring`, while the filed workbench demand uses its test as `failingFixture` and the R3 proposal promotes and deletes the module during the first cutover. Without the Step-0 freeze and an explicit candidate-boundary ruling, the second candidate loses its old implementation before its own demand and receipt.
+3. R3 explicitly retains `products/darksight/web/rnd-compose.js` and `products/darksight/web/rnd-reconciliation.js` as presentation, but the RND candidate calls them native capability sources and requires product-local RND algorithms to be removed. The proposal therefore cannot satisfy `darksight.rnd-authoring` as written; a later public boundary or a census disposition and retained-behavior refinement is required.
+4. The workbench census source list includes `products/darksight/web/workspace.js`, while R3 explicitly retains it and exports none of its protocol, corpus, workspace-state, document, diagnostic, grouping, or overview functions. The candidate deletion criterion also says the local capability catalog is absent, while R3 explicitly keeps `products/darksight/src/capabilities.json` and its product-local catalog join. The proposal and candidate cannot both reach their stated terminal condition without a ruling that separates registry authority from retained product projection.
+5. R3 retains `settings.ts`, `protocol.ts`, `runtime.ts`, `vscode/extension.ts`, and `web/settings.js`; it defines workbench save settings but no general LSP settings, service-protocol, or cross-host projection contract. It does not implement the third candidate. The current shared-trace fixture covers only hover, so browser, Tauri, and VS Code parity is not yet evidenced.
+6. The live Renown VS Code surface has moved beyond the proposal's 22-command and 10-setting baseline. `fleet darksight inventory` observes 32 manifest commands and 11 manifest settings. The DarkSight catalog is missing ten `renown.multimodal.*` commands and `renown.multimodal.codesignIdentity`; four multimodal extension sources are unclassified. The live inventory therefore has three structural release blockers in addition to the fifteen protected-boundary capability blockers, plus one repairable `renown.serverPath` presentation debt. The catalog has no row whose operation is `workbench.documentSave`, so merely implementing that initial operation cannot reduce the fifteen blockers to the proposal's forecast of fourteen. R3's proposed 42-row registry cannot make the current inventory green without first reconciling this drift and defining the save operation's catalog join.
+7. Identity-now and availability-later is compatible with draft-ahead, but it is not a parity completion signal. The proposal initially implements only `workbench.documentSave`; fourteen protected capability rows remain by its own forecast. DarkSight cannot be unblocked or receive an outcome compatibility receipt at that intermediate point if the candidate still has product-local authority or release-blocking inventory debt.
+8. `fleet/darksight/verify.ts` emits a product-specific artifact receipt only after a clean tree, full builds, browser evidence, and zero inventory issues. That is valuable compatibility evidence but is structurally incapable of satisfying `validateMigrationParityReceipt` or `validateCompatibilityReceiptV2`. The proposal says the parity receipt binds the demand but does not supply the adapter or controller that translates product verification evidence into the two closed nativeization receipt records.
+9. The proposal's generated, ignored `web/vendor/renown-workbench.js` ruling is not represented in `products/darksight/scripts/build-service.ts`, and `web/app.js` still uses relative local imports. The compatibility receipt must bind the generated browser artifact digest; Git absence is intentional, evidence absence is not.
+10. The filed `failingFixture` currently passes against the local replica. R3 honestly reinterprets it as a cutover-equivalence harness. The sequence must preserve a truly failing native arm before implementation and byte-identical old/native result evidence at cutover; a green local-only test is not, by itself, proof of a native implementation.
+
+## Renown retrieval debt
+
+{<record: retrieval-debt
+consumerId: darksight
+asked: PLAN+v2+sections+1+and+3%3B+nativeization+census+contract%3B+DarkSight+outcome%2C+candidates%2C+demand%2C+fixtures%2C+freeze%2C+scan%2C+proposal%2C+ADR%2C+and+live+boundary+gaps
+whyStructureCouldNotAnswer: the+bounded+host+has+no+renown+executable%3B+every+renown+recall+and+query+attempt+failed+with+command+not+found
+fallback: direct+reads%2C+ripgrep+path+and+symbol+search%2C+Git+tree+inspection%2C+sha256sum%2C+Fleet+inventory%2C+and+non-writing+nativeization+freeze+and+scan+dry+runs
+ragsNeeded: consumer%3Adarksight+%7C+outcome%3Adarksight.standalone-authoring+%7C+candidate%3Adarksight.renown-workbench+%7C+candidate%3Adarksight.rnd-authoring+%7C+candidate%3Adarksight.lsp-settings+%7C+demand%3Adarksight.renown-workbench-demand+%7C+proposal%3Arenown-workbench-boundary+%7C+ruling%3AADR-0025+%7C+receipt%3Amigration-parity+%7C+receipt%3Acompatibility-v2
+spansNeeded: census+record+fields+and+part+paths%3B+candidate+sourcePaths+and+characterizationTests%3B+demand+fixture+and+digests%3B+proposal+sections+2.2%2C+2.3%2C+3%2C+5%2C+and+6%3B+ADR+Q1-Q6+rulings%3B+runtime+dispatch%3B+adapter+imports%3B+inventory+drift%3B+receipt+validators%3B+freeze+and+scan+CLI+inputs
+^renown-retrieval-debt>}
+
+Direct inspection was more useful only because the required structural tool was unavailable. The debt is discharged when those rags and spans make the same dependency overlap, live catalog drift, exact fixture mapping, retained-versus-native boundary, and receipt incompatibility retrievable through deterministic Renown queries.
