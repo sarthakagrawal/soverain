@@ -1,0 +1,234 @@
+# Proposal: the `@soverain/renown-workbench` stack-side boundary (R3)
+
+{<This is the stack-side boundary companion to the grandfathered consumer-side proposal `fleet/type-change-proposals/darksight-renown-workbench.md`. It designs the package surface, the layering, the ceremony path list, and the draft-ahead staging for ratification item R3. It is a proposal only: it authorizes no protected write, and the binding approval is Sarthak's exact-byte ceremony per ADR-0022 and the governance demand's authorizationLimit. ^proposal ^r3>}
+
+Provenance: joins `fleet/nativeization/demands/darksight-renown-workbench.rn` — consumerOutcomeDigest `97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b`, capabilityDemandDigest `eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f` — under `fleet/nativeization/consumer-led-governance-demand.rn` (darksightBoundaryPaths), PLAN v2 §3/§5 (ADR-0023), the receipt-gated route (ADR-0022), and the R0/R1–R4 rulings in DECISIONS.md (2026-08-19). Authored 2026-08-19 in renown per the ratified authoring rule (PLAN v2 §7).
+
+Demand terms restated verbatim: nativeBoundary "public Renown workbench and authoring exports"; prohibition "No product-local workbench authority or product-to-product import"; failingFixture `products/darksight/test/rnd-workbench.test.ts`; acceptanceCommand `bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts`.
+
+---
+
+## 1 — Proposed public surface of `@soverain/renown-workbench`
+
+{<Surface derivation rule: every export below is traced to a concrete need in the acceptance fixture or in darksight's existing local code, by file. Nothing enters the surface speculatively; renown-vscode's wider future needs arrive by later ceremony, not by pre-widening this one. ^decision ^minimality>}
+
+### 1.1 `packages/renown-workbench/package.json` (protected, ceremony path 1)
+
+{<Package shape follows the renown-rnd light convention, not the renown-lsp dist convention: exports `"." : "./src/index.ts"`, no build, no root-tsconfig reference. Rationale: darksight's `publicBunEntry` resolver (products/darksight/src/service/public-package.ts:17-36) already resolves exactly this shape; fewer protected bytes for Sarthak to review; renown-rnd is the precedent consumer-facing package with no dist. ^decision ^package-shape>}
+
+```json
+{
+  "name": "@soverain/renown-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": {
+    "@soverain/renown-core": "*",
+    "@soverain/renown-identity": "*",
+    "@soverain/renown-index": "*",
+    "@soverain/renown-lsp": "*",
+    "@soverain/renown-rnd": "*"
+  }
+}
+```
+
+Dependency justification (all workspace-internal, `*` per house convention; ZERO new third-party dependencies, so the protected `dependency-registry.json` is untouched): renown-core — `canonicalDecimal`, `isRagNameForVersion` used by the promoted save transaction (products/renown-vscode/src/workbench-document.ts:17); renown-identity — `readCard`, `DefinitionVersion` (workbench-document.ts:18; both public per packages/renown-identity/src/index.ts:20,33); renown-index — `loadRegistryEnvironment` (workbench-document.ts:19; public per packages/renown-index/src/index.ts:48); renown-lsp — LSP feature types (`CompletionItem`, `Hover`, `InlayHint`, `CodeAction`) referenced by the promoted language adapters; renown-rnd — `LooseHeadState`, `recordLooseHead`, the revision-state vocabulary the promoted `updatesViewModel` re-derives today.
+
+### 1.2 `src/index.ts` export list (protected, ceremony path 2)
+
+Named value exports (the exact set; conformance pins it in BOTH directions, §2.4 W1):
+
+| export | promoted from | needed by |
+|---|---|---|
+| `saveWorkbenchDocument` | products/renown-vscode/src/workbench-document.ts:274 | darksight `document.save`, which today refuses with -32040 naming `workbench.documentSave` (products/darksight/src/service/runtime.ts:335-339) |
+| `analyzeDefinitionCardEdit` | workbench-document.ts:165 | darksight's definition-revision classifier (products/darksight/README.md §Authoring status) + the save request's `definitionRevision.editKind` |
+| `executeWorkbenchCapability` | new (thin dispatcher) | darksight `capability.execute`, which today refuses non-shared capabilities with -32040 (runtime.ts:548-559) |
+| `implementedOperations` | new (returns the set of `workbench.*` ids with live handlers) | the catalog-flip rule: a backend may become "shared" only when its operation is exported and exercised (darksight-renown-workbench.md §Attach release enforcement) |
+| `workbenchCapabilities` | re-export of the §1.4 registry constant | fleet inventory join + conformance W3/W5 |
+| `updatesViewModel`, `previewViewModel`, `comparisonViewModel` | products/darksight/web/rnd-workbench.js:7,33,41 | the acceptance fixture rnd-workbench.test.ts |
+| `positionAt`, `offsetAt`, `applyTextEdits` | products/darksight/web/editor-language.js:13,20,40 | the acceptance fixture editor-language.test.ts |
+| `completionViewModel`, `hoverViewModel`, `definitionViewModel`, `inlayHintsViewModel`, `codeActionsViewModel` | editor-language.js:76,85,89,106,113 | the acceptance fixture editor-language.test.ts |
+| `RenownWorkbenchError` | new (error class, prefix `RW`) | sanctioned Renown errors requirement (consumer proposal §Create the Renown workbench package boundary) |
+| `WORKBENCH_SURFACE_SCHEMA`, `WORKBENCH_CAPABILITY_SCHEMA`, `WORKBENCH_SAVE_REQUEST_SCHEMA`, `WORKBENCH_SAVE_OUTCOME_SCHEMA`, `WORKBENCH_RESULT_SCHEMA`, `WORKBENCH_PRESENTATIONS`, `WORKBENCH_EFFECTS`, `WORKBENCH_OPERATIONS` | re-exports from schema.ts | boundary envelopes + conformance W2/W3 |
+
+Type exports (from types.ts): the full §1.3 inventory.
+
+{<index.ts is the explicit export ledger only — every value it re-exports is implemented in a FREE impl file (§4), so post-ceremony agents can fix implementations without touching protected bytes, while adding/removing/renaming an export requires ceremony. This is the same division renown-index already uses (protected index/schema over free registry/indexer). ^decision ^export-ledger>}
+
+`renown lsp`-era discipline carried over: no deep imports — the package imports only sibling public indexes; and the package imports nothing from `products/**` (made mechanical by conformance W8b). Note the promotion source itself violates this today (workbench-document.ts:18-19 deep-imports `renown-identity/src/cards.ts` and `renown-index/src/registry.ts`); the promoted copies switch to the public exports, which were verified above to exist.
+
+### 1.3 `src/types.ts` inventory (protected, ceremony path 3)
+
+Save transaction (promoted byte-faithfully from workbench-document.ts:28-79, one deliberate widening flagged):
+
+- `WorkbenchDocumentSaveSettings` — `{ saveCommits: boolean; metadata: Readonly<Record<string,string>>; validators: readonly (readonly string[])[] }` (:28). Carries the identity of the five protected `renown.saveCommits.*` / authoring settings into the boundary.
+- `WorkbenchDocumentSaveRequest` — corpus root, corpus-relative `path`, edited `text`, compare-and-swap `versionToken`, `settings`, optional `definitionRevision: { editKind: "clarify"|"narrow"|"widen"; drift: DefinitionDriftJudgment | null }`, optional `env` (:34), PLUS new `trusted: boolean` (see reason union below).
+- `WorkbenchDocumentSaveFailureReason` — `"invalid-request" | "invalid-path" | "symbolic-path" | "missing-document" | "conflict" | "validation" | "frozen-definition" | "definition-revision-required" | "definition-write-failed" | "write-failed"` (:47) PLUS `"untrusted"`.
+  {<Widening flagged: the prepared union (workbench-document.ts:47-57) has no trust-denial member because trust is enforced caller-side today (runtime.ts `#requireTrusted`). The consumer proposal names "trust denial" a required stable failure, and authority that moves into the package must carry its own trust gate — otherwise the product remains the only enforcement point, which is residual product-local authority. So the staged types add `"untrusted"` to the reason union and `trusted` to the request. This is the single semantic delta from the prepared candidate; everything else promotes byte-faithfully. ^decision ^trust-in-boundary>}
+- `WorkbenchDocumentSaveFailure` (:59 — `ok:false, reason, message, path, currentVersionToken?, handle?`), `WorkbenchDocumentSaveSuccess` (:68 — `ok:true, path, text, versionToken, definitionCommit, commit, saveCommit: "disabled"|"unchanged"|"committed"|"queued", warnings`), `WorkbenchDocumentSaveOutcome` (:79). These carry the required canonical saved text, new token, save/semantic commit evidence, and non-fatal warnings.
+- `DefinitionDriftJudgment` (products/renown-vscode/src/registry-write.ts:74), `DefinitionCardEditAnalysis` (workbench-document.ts:160).
+
+Capability registry and execution:
+
+- `WorkbenchCapability` — `{ id, kind: "command"|"setting"|"language"|"surface", title, operation, presentation: WorkbenchPresentation, effects: readonly WorkbenchEffect[], version: number }`. Field set derived from the rows of products/darksight/src/capabilities.json plus the consumer proposal's required behavioral version and effect declarations.
+- `WorkbenchPresentation` — closed union over the 15 presentation values that actually occur in capabilities.json (`card, status, audit, command, revision-history, form, diff, projection-editor, editor-action, settings, editor, navigation, diagnostics, text-editor, tree`) plus the required `"generic"` fallback.
+- `WorkbenchEffect` — closed union `"reads-corpus" | "writes-corpus" | "writes-git" | "writes-registry" | "runs-validators" | "writes-receipts" | "none"`, derived from what the promoted implementations actually do (e.g. save: writes-corpus + writes-git + writes-registry + runs-validators).
+- `WorkbenchOperationId` — the nine `workbench.*` operation ids (§1.4).
+- `WorkbenchContext` — `{ corpusRoot: string; trusted: boolean; env?: Readonly<Record<string, string|undefined>> }` (execution context including corpus and trust; no VS Code values cross the boundary).
+- `WorkbenchCapabilityResult` — `{ schema: typeof WORKBENCH_RESULT_SCHEMA; capabilityId: string; presentation: WorkbenchPresentation; data: unknown; warnings: readonly string[] }` — the structured result of `executeWorkbenchCapability`, including a typed `unimplemented` refusal for registered-but-not-yet-native operations.
+
+View models (typed returns of the promoted adapters; inputs stay `unknown` — the adapters validate hostile service JSON, which is exactly what the fixture's rejection cases exercise):
+
+- `SequenceUpdatesView` / `SequenceUpdateAction` — the legality derivation `canApply = applicable`, `canRecord = state === "unrecorded" && currentPath !== null`, `canCompare = currentBlob !== null` over `LooseHeadState` (web/rnd-workbench.js:25-27). The replica smoking gun: rnd-workbench.js:5 re-declares renown-rnd's `LooseHeadState` union (packages/renown-rnd/src/index.ts:70) as a local `Set` — the promoted type imports the real one.
+- `MarkdownPreviewView` (`{ path, markdown, lintCount }`, rnd-workbench.js:38), `RevisionComparisonView` (rnd-workbench.js:46-52).
+- `TextEditOutcome` (`{ ok:true, text, selectionStart, selectionEnd } | { ok:false, message }`, editor-language.js:40-66, including the `${1:value}` snippet-placeholder semantics the fixture pins).
+- `CompletionView`, `HoverView`, `DefinitionNavigationView` (corpus-containment rule: `file:` URIs inside the corpus root only, editor-language.js:89-104 — a semantic authority decision, not presentation), `InlayHintView`, `CodeActionView`.
+- `RwCode` — `RW` error-code union; prefix `RW` is unclaimed (taken: RN/RNL, KR, IR, SQ, RX, HK, WR, RA, RI, RC, RE, RL, RM, HN, WN, MM, SP). House split: RW0xx validation/pure, RW1xx IO.
+
+{<Fixture message pins are contract: the acceptance fixture asserts thrown-message substrings "invalid sequence update", "invalid Markdown preview", "invalid revision-comparison evidence" (rnd-workbench.test.ts:28-30). The promoted adapters throw RenownWorkbenchError whose messages preserve the current full strings from web/rnd-workbench.js ("Renown returned an invalid sequence update." etc.), so the fixture passes unmodified against the package. The single edit that falsifies this: rewording an adapter rejection message. ^decision ^message-pins>}
+
+What is deliberately NOT on the surface: `coinRag`, `writeDefinition`, `mintDefinitionVersion`, `commitDirectDocumentSave`, `analyzeAuthoringDocument`, `ensureCanonicalDefinitionCards` — internals of the save transaction, promoted into free impl files but not exported (darksight never calls them; renown-vscode's own migration may widen the surface by a later ceremony if it needs them directly). Also NOT re-exported: any renown-lsp/renown-rnd/renown-core type — darksight imports those from their owning packages once its manifest exists (§2.2); the workbench re-exporting them would create a second authority for the same types.
+
+### 1.4 `src/schema.ts` (protected, ceremony path 4)
+
+Versioned per house `renown-<name>/1` envelope convention:
+
+- `WORKBENCH_SURFACE_SCHEMA = "renown-workbench/1"` — the surface version as a whole; bumps only by ceremony.
+- `WORKBENCH_CAPABILITY_SCHEMA = "renown-workbench-capability/1"` — registry rows.
+- `WORKBENCH_SAVE_REQUEST_SCHEMA = "renown-workbench-save-request/1"` and `WORKBENCH_SAVE_OUTCOME_SCHEMA = "renown-workbench-save-outcome/1"` — the `.rn` save transaction envelope as it crosses darksight's JSON-RPC process boundary.
+- `WORKBENCH_RESULT_SCHEMA = "renown-workbench-result/1"` — generic capability results.
+- `WORKBENCH_PRESENTATIONS` (16 values incl. `generic`), `WORKBENCH_EFFECTS` (7 values), `WORKBENCH_OPERATIONS` — exactly nine ids: `workbench.documentSave` (named by runtime.ts:338), plus the eight appearing in capabilities.json: `workbench.versionLens`, `workbench.definitionViewer`, `workbench.selectDefinitionLens`, `workbench.migratePins`, `workbench.retrySaveCommits`, `workbench.splitDefinition`, `workbench.mergeDefinition`, `workbench.createSequenceFromSelection`.
+- `workbenchCapabilities: readonly WorkbenchCapability[]` — the initial protected registry covering EVERY row of products/darksight/src/capabilities.json (42: 22 commands + 10 settings + 6 language + 4 surfaces), each at `version: 1`, with effects derived from the implementing code path. Human ownership = capability identity, version, operation binding, effects, presentation; the product-local capabilities.json keeps only presentation/adapter judgments (`backend`, `adapter`) and must join this registry (conformance W5).
+
+{<Registry pins identity now; availability arrives incrementally in free code. The registry deliberately has NO per-operation "implemented" flag — flipping availability must not require a ceremony per operation. Instead `implementedOperations()` (free impl) reports which of the nine WORKBENCH_OPERATIONS have live handlers, conformance pins `implementedOperations() ⊆ WORKBENCH_OPERATIONS` (inventing a tenth operation is the falsifying edit), and darksight may mark a workbench.* capability "shared" only when its operation is in that set (W5). Identity frozen by ceremony; enablement grows by ordinary tested commits — this is P2-as-law applied inside the package. ^decision ^identity-now-availability-later>}
+
+---
+
+## 2 — Layering and the structural prohibition
+
+### 2.1 What moves INTO the package (authority)
+
+- The `.rn` save transaction and definition-revision semantics: bodies of products/renown-vscode/src/workbench-document.ts, plus the internals it calls in registry-write.ts (`mintDefinitionVersion`, `coinRag`, `writeDefinition`), save-commits.ts (`commitDirectDocumentSave`), authoring.ts (`analyzeAuthoringDocument`), definition-repair.ts (`ensureCanonicalDefinitionCards`) — all censused as `extension-semantics` in fleet/darksight/source-ownership.json. They land as free impl files under `packages/renown-workbench/src/` with non-reserved names (§4).
+- The two replica web modules the fixture exercises: products/darksight/web/rnd-workbench.js and web/editor-language.js, promoted to typed TS. These are authority, not presentation: they derive action LEGALITY from revision state, apply LSP text edits with snippet semantics, and enforce corpus containment on navigation.
+- The capability registry (§1.4) and the trust gate for effectful operations (§1.3).
+
+### 2.2 What STAYS product-local in darksight (glue)
+
+- The JSON-RPC service shell: server.ts, protocol.ts, path-policy.ts, settings persistence (settings.ts — the settings STORE stays; the settings IDENTITY is registry), corpus inventory presentation (corpus.ts), the Tauri shell, the VS Code host bridge (src/vscode/extension.ts), workspace-policy.
+- All rendering: web/app.js, index.html, styles.css, themes, and the presentation-only view models (audit.js, settings.js, workspace.js, rnd-compose.js, rnd-reconciliation.js) — these format results of already-shared operations and remain agent-writable per the consumer proposal.
+- products/darksight/src/capabilities.json and src/adapters/native-adapters.json — product-local catalogs, free, but conformance-joined to the protected registry.
+- The `*Like` structural replicas in runtime.ts:30-92 and corpus.ts:60-79 (`RndEngineLike`, `CoreModule`, `LspModule`, `RndModule`, `RegistryEnvironmentLike`) are deleted at cutover — once products/darksight/package.json exists, darksight imports the real types from `@soverain/renown-lsp` / `@soverain/renown-rnd` / `@soverain/renown-index` directly (which is why those are product manifest dependencies, not workbench re-exports).
+
+{<Browser glue rule: the webview cannot import workspace TS, so post-cutover web/app.js imports a GENERATED, GITIGNORED bundle `products/darksight/web/vendor/renown-workbench.js`, built from the package by the product build (scripts/build-service.ts step). That is a compiled artifact under AGENTS.md's canonical-authority clause (fleet builds it from the canonical candidate; packaging records the compatibility receipt) — never a checked-in source replica. The bun-run fixture does not use it; it imports the package directly. ^decision ^vendor-artifact>}
+
+### 2.3 The prohibition made structural
+
+{<Exactly-one-authority invariant: the prohibition "No product-local workbench authority" is enforced as a two-state check, never a mixed state. State A (pre-cutover): both web replicas exist, both fixture files import `../web/*`, and no `workbench.*` catalog row is "shared". State B (post-cutover): both replicas absent, both fixture files import `@soverain/renown-workbench`, and every "shared" workbench.* row's operation is in `implementedOperations()`. The conformance suite passes in A and in B and fails in every mixed state — so it is green at ceremony-gate time (tree is in A) and the cutover commit must be the atomic A-to-B flip. Falsifying edits: deleting one replica without flipping the fixture; flipping a catalog backend early; reintroducing a replica after B. ^decision ^exactly-one-authority>}
+
+### 2.4 `conformance/renown/workbench.ts` (protected, ceremony path 6) — check sketch
+
+House shape: a plain module exporting hermetic checkers (the vscode-doc-claims.ts pattern), executed by a sibling CI entry (see open question Q1). Each check names the single edit that falsifies it:
+
+- **W1 export-set equality, both directions** — `Object.keys(await import("@soverain/renown-workbench"))` equals the §1.2 ledger exactly; an added export fails it as surely as a removed one (widening without ceremony is the target edit).
+- **W2 schema-string byte pins** — the five §1.4 strings equal their literals here (silent version bump is the target edit).
+- **W3 registry closure** — 42 rows, unique ids, every presentation/effect in the closed vocabularies, every `workbench.*` operation among the nine (a tenth invented operation is the target edit).
+- **W4 implemented ⊆ declared** — `implementedOperations() ⊆ WORKBENCH_OPERATIONS`, and `"workbench.documentSave"` is implemented whenever `saveWorkbenchDocument` is exported.
+- **W5 product-catalog join** — every products/darksight/src/capabilities.json row joins a registry row on (id, kind, operation); `backend:"shared"` on a workbench.* operation requires membership in `implementedOperations()` (the consumer proposal's flip rule, made mechanical).
+- **W6 exactly-one-authority** — the §2.3 two-state invariant.
+- **W7 no product-to-product import** — scan products/darksight sources for any specifier resolving into another `products/*`; with a positive control: the scanner is first run against a planted in-memory violation and must flag it (a vacuous scanner is the target failure).
+- **W8 boundary import hygiene** — (a) products/darksight imports no `@soverain/*/src/**` deep path and no `packages/*/src/<file other than index>`; (b) `packages/renown-workbench/src/**` contains no specifier resolving into `products/**` (the package importing the extension instead of promoting it is the target edit). Scope note: renown-vscode's own existing deep imports (workbench-document.ts:18-19) are pre-existing censused debt handled by its follow-on migration, deliberately outside W8's scope so the ceremony gate is green.
+- **W9 adapter behavior pins** — the fixture's rejection-message substrings and the W-truth-table of `updatesViewModel` legality derivation, re-asserted here against the PACKAGE exports, so the durable pin lives in protected bytes even though the product fixture file is free.
+- **W10 save three-arm trust pin** — in a mkdtemp corpus: arm A `trusted:true` save succeeds (positive control); arm B the byte-identical request with `trusted:false` fails with reason exactly `"untrusted"`; arm C = B's assertion against A's result must fail (wired mutation guard: if C would pass, B's green was vacuous). Plus one CAS pin: stale `versionToken` fails with reason `"conflict"` and a `currentVersionToken`.
+
+---
+
+## 3 — The per-consumer sequence, mapped (PLAN v2 §3, adopted verbatim)
+
+1. **Failing fixture — ALREADY SATISFIED, with the R0-recorded nuance:** the fixture exists at the demand's pinned path and currently PASSES against the consumer-local replica; the R0 gate recorded this state as draft-ahead-consistent and named the fixture "the acceptance harness at native cutover" (DECISIONS.md, 2026-08-19 R0 entry). It is a cutover-equivalence harness, not a red test: the same assertions must hold when the import flips from `../web/*.js` to `@soverain/renown-workbench`.
+2. **Native implementation — DRAFT-AHEAD, free paths only:** §4/§5. Verified pre-ceremony by the staging-assembly suite; nothing protected is touched.
+3. **Cutover — the ceremony plus one atomic agent commit:**
+   - Ceremony commit (controller-authored, stops before push): the six §4 protected paths, exact staged bytes; subject `renown: provide Darksight native workbench [ADR-0022]`; trailers `Consumer-Outcome-Digest: 97c8c3cf…d317b` and `Capability-Demand-Digest: eb1209b2…c207f`; gates from the allowlist (typescript-build, build-health, full-bun, renown-targeted). The tree is in state A throughout, so every gate is green.
+   - Cutover commit (ordinary agent commit, all FREE paths, the atomic A-to-B flip): `bun install` (bun.lock); flip both fixture imports to the package; DELETE web/rnd-workbench.js and web/editor-language.js; wire web/app.js to the generated vendor bundle; add `@soverain/renown-workbench` to public-package.ts's loader map and remove the now-false `@ts-expect-error` lines (they invert to errors once workspace links resolve); route runtime.ts `document.save` to `saveWorkbenchDocument` and `capability.execute` to `executeWorkbenchCapability`; delete the `*Like` replicas in favor of real imports; flip capabilities.json backends ONLY for operations in `implementedOperations()` (initially: `workbench.documentSave`); update native-adapters.json module fields; update test/catalog.test.ts's law from "workbench.* is never shared" to the W5 join rule.
+4. **Parity receipt — binds:** the acceptanceCommand green, the conformance suite green, `fleet darksight inventory` with zero release-blocking issues, the artifact digests (`fleet darksight verify --full --artifact <path>`) against the Renown baseline, and the demand digests via the commit trailers. Dependency: the receipt is written against `fleet/schemas/migration-parity-receipt-v1.schema.json`, which is in R2's batch — the ratified order R1 → R2 → R3 already sequences this; if R3's ceremony lands before R2's schemas, draft-ahead and cutover proceed and only the receipt step waits.
+5. **Duplicate deletion — darksight-side here, extension-side follow-on:** this demand deletes darksight's replicas (the two web modules, the `*Like` interfaces). The renown-vscode extension-semantics files are the promotion SOURCE and keep serving the extension until its own rewiring (the consumer proposal's post-ratification work); until then fleet inventory counts them as the fifteen-capability release-blocking debt, which is the honest ledger of the remaining duplication. Per-consumer unblock (PLAN v2 §1 amendment): darksight's census entry clears on its own receipt, independent of the other seven consumers.
+
+---
+
+## 4 — The exact R3 ceremony path list (AGENTS.md: every affected path explicit; no transitive scope)
+
+### PROTECTED — ceremony-gated, exact bytes bound by the manifest (glob that decides each, from fleet/config/protected-surface.manifest.json):
+
+1. `packages/renown-workbench/package.json` — matches `packages/*/package.json` (create; §1.1 bytes).
+2. `packages/renown-workbench/src/index.ts` — matches `packages/*/src/index.ts` (create; §1.2 ledger).
+3. `packages/renown-workbench/src/types.ts` — matches `packages/*/src/types.ts` (create; §1.3 inventory).
+4. `packages/renown-workbench/src/schema.ts` — matches `packages/*/src/schema.ts` (create; §1.4).
+5. `products/darksight/package.json` — matches `products/*/package.json` (create; this file DOES NOT EXIST today — see §5.3 for its staged minimal content).
+6. `conformance/renown/workbench.ts` — matches `conformance/**` (create; §2.4).
+7. *(recommended addition, open question Q1)* `conformance/renown/workbench.test.ts` — matches `conformance/**` — the CI entry sibling, per the vscode-doc-claims.ts / vscode-doc-claims.test.ts house pattern, since `bun test` only discovers `*.test.ts` files and a plain `workbench.ts` never runs on its own.
+
+Protected but deliberately UNTOUCHED: `dependency-registry.json` (zero new third-party dependencies, §1.1/§5.3); every existing package's `src/**` (zero edits to renown-core/-rnd/-lsp/-index/-identity sources); `products/darksight/src/index.ts` (does not exist and is never created — the service entry stays server.ts precisely so no additional protected path is born); all `products/renown-vscode/**` protected paths (read-only promotion source in this demand).
+
+### FREE — draft-ahead now (no protected glob matches; the deciding check for each):
+
+- `packages/renown-workbench/src/<impl>.ts` — e.g. `save.ts`, `definition-mint.ts`, `save-commit.ts`, `authoring-analysis.ts`, `card-repair.ts`, `capability.ts`, `revision-views.ts`, `language-views.ts`, `failure.ts`. The globs protect only nine basenames at `packages/*/src/`: `index, types, schema, canonical, tokens, errors, manifest, encode, codegen` — impl files MUST avoid those nine names (in particular the error class lives in `failure.ts`, never `errors.ts`).
+- `packages/renown-workbench/test/**` — no glob covers package test dirs.
+- `packages/renown-workbench/tsconfig.json` — no glob covers package tsconfigs (renown-rnd precedent shape: extends base, noEmit, Bundler resolution).
+- `fleet/nativeization/staging/renown-workbench/**` — the staged exact-byte candidates (§5); fleet protection enumerates `fleet/config|schemas|protected-changes|src/<named>|linux/**` and does NOT cover `fleet/nativeization/`.
+- `products/darksight/src/service/{runtime,corpus,public-package}.ts`, `src/catalog.ts`, `src/capabilities.json`, `src/adapters/native-adapters.json` — only `products/*/package.json` and `products/*/src/index.ts` are protected for products.
+- `products/darksight/test/**` (fixture import flips, catalog.test.ts law update) — free.
+- `products/darksight/web/**` (replica deletions, app.js rewire, gitignored `web/vendor/`) and `products/darksight/.gitignore` — free.
+- `products/darksight/scripts/build-service.ts` (vendor-bundle build step) — free.
+- Root `tsconfig.json` — free, and UNTOUCHED by this design (light package shape needs no project reference; renown-rnd precedent — also keeps `tsc -b` and build-health green with no sequencing hazard).
+- Root `package.json` — UNTOUCHED (the `packages/*` workspaces glob already admits the new member the moment its manifest exists).
+- `bun.lock` — free; refreshed by `bun install` in the cutover commit.
+- `fleet/type-change-proposals/renown-workbench-boundary.rn` (this file) — free; `proposalRoot` is not a protected glob.
+
+---
+
+## 5 — Draft-ahead plan (before the ceremony) and what stays inert
+
+{<Staging design: the package skeleton lands NOW at its FINAL free paths, importing `./types.ts`/`./schema.ts` in final form even though those files cannot exist yet; the four package protected files plus the darksight manifest and the conformance module are staged as EXACT ceremony bytes under `fleet/nativeization/staging/renown-workbench/`; and a free assembly suite proves the whole thing green pre-ceremony by composing staged + real files in a temp directory. Ceremony = copy staged bytes to final paths, byte-identical. Nothing is authored twice and nothing is thrown away: impl and test files never move, staged files ARE the manifest's digest inputs, and the only post-ceremony byte churn is the cutover flip in free product files. ^decision ^staging>}
+
+### 5.1 Work an executor does now (all free paths)
+
+1. `packages/renown-workbench/tsconfig.json` + `src/` impl files (§4 names): promote workbench-document.ts and its five helper modules (imports rewritten to sibling public indexes), promote the two web replicas to typed TS, write `capability.ts` (`executeWorkbenchCapability`, `implementedOperations` — initially exactly `{"workbench.documentSave"}`), `failure.ts` (`RenownWorkbenchError`, `RwCode`).
+2. `packages/renown-workbench/test/*.test.ts`: unit suites for adapters (superset of the fixture's assertions), save preservation suites (ported from products/renown-vscode/test/workbench-document.test.ts's scenarios), the W10 three-arm trust pin. All resolution-conditional — `skip`-with-reason while `packages/renown-workbench/package.json` is absent (the R1 house pattern for router suites), so `bun test` on main stays green and the ceremony's landing mechanically arms them.
+3. `fleet/nativeization/staging/renown-workbench/{package.json, index.ts, types.ts, schema.ts, darksight-package.json, workbench.ts, workbench.test.ts}` — the exact ceremony bytes, reviewable in one directory.
+4. `packages/renown-workbench/test/staging-assembly.test.ts` — the pre-ceremony proof: mkdtemp; assemble staged four + real impl files into a synthetic package dir; `bunx tsc -p` the assembly; run the acceptance fixture's assertion set against the assembly's exports (the shared-trace.test.ts temp-corpus pattern). Green here means the ceremony bytes and the impl already work together.
+5. Prepare (without flipping) the vendor-bundle build step and the cutover diff for runtime.ts / capabilities.json / fixtures, so the A-to-B commit is mechanical.
+
+### 5.2 Inert until the ceremony lands — stated honestly
+
+- `@soverain/renown-workbench` is UNRESOLVABLE as a bare specifier (no package.json, not a workspace member); every consumer keeps its replica and its `-32040` refusals; darksight stays `compatibility: "uncertified"`.
+- The in-place package test suites SKIP; only the staging-assembly suite exercises the code.
+- The fixture keeps passing against the replica (state A); no catalog backend flips; no parity receipt is possible.
+- The staged bytes bind nothing: `authorizationLimit` holds — this proposal plus all staging authorizes no protected write, commit, push, activation, promotion, or deletion.
+
+### 5.3 Staged `products/darksight/package.json` (minimal by design)
+
+`{ name: "darksight", private: true, type: "module" }` with dependencies ONLY `@soverain/renown-workbench`, `@soverain/renown-core`, `@soverain/renown-index`, `@soverain/renown-lsp`, `@soverain/renown-rnd` (the five packages runtime.ts/corpus.ts already load by name), and scripts `test` / `typecheck`. {<Divergence from the grandfathered consumer proposal, flagged: that document sketches CodeMirror 6, Playwright, VS Code types, and Tauri tooling in the protected product manifest. Those are third-party dependencies requiring dependency-governance entries in the PROTECTED dependency-registry.json, and none are needed by the demand's acceptanceCommand or by anything the current suite runs. The R3 manifest therefore ships dependency-free-of-third-parties, and the packaging-era dependencies arrive by a later ceremony with their registry entries. ^decision ^minimal-manifest>}
+
+---
+
+## 6 — Acceptance
+
+- The demand's acceptanceCommand, verbatim: `bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts` — green post-cutover with the fixtures importing `@soverain/renown-workbench`.
+- The conformance suite: `bun test conformance/renown/workbench.test.ts` (or the Q1 fallback runner) — W1–W10 green.
+- The ceremony's own gate evidence: allowlisted gates `typescript-build`, `build-health`, `full-bun`, `renown-targeted` green on the frozen candidate (tree in state A).
+- Post-cutover program checks: full `bun test` green; `fleet darksight inventory` shows the fourteen remaining protected-boundary capabilities (fifteen minus documentSave) as the honest debt count; `nativeization check` reports darksight unblocked per-consumer once the receipt lands.
+
+---
+
+## 7 — Open questions for Sarthak (decided design above does not depend on Q2–Q6 answers; Q1 changes one path list entry)
+
+- **Q1 — seventh ceremony path.** The demand pins six darksightBoundaryPaths; `bun test` cannot discover a plain `workbench.ts`, and `conformance/**` is protected, so the CI entry sibling `conformance/renown/workbench.test.ts` (house pattern: vscode-doc-claims) must either be ADDED to the R3 manifest (recommended; one small file) or replaced by a free runner at `packages/renown-workbench/test/conformance-entry.test.ts` that imports the protected module (works, but the runner itself is agent-deletable and only gate commands keep it honest). Which?
+- **Q2 — extension follow-on authorization.** This demand promotes bytes FROM renown-vscode; the extension keeps its local copies until its rewiring. Confirm that rewiring renown-vscode onto the package and then deleting its extension-semantics duplicates is ordinary post-R3 agent work under the same capability (its files are free paths), with fleet inventory's blocking count as the tracker — no separate demand record needed.
+- **Q3 — trust in the boundary.** Confirm the single semantic widening over the prepared candidate: `"untrusted"` added to `WorkbenchDocumentSaveFailureReason` and `trusted` to the request (§1.3). Alternative (rejected in this design as residual product-local authority): keep trust purely caller-side.
+- **Q4 — registry reading.** Confirm "initial protected registry must cover every capability" is satisfied by identity-now/availability-later (§1.4): all 42 identities pinned at version 1, availability reported by `implementedOperations()`, initially `{workbench.documentSave}`.
+- **Q5 — vendor artifact.** Confirm the generated, gitignored `web/vendor/renown-workbench.js` reading of the compiled-artifact clause (§2.2), versus checking in a build projection.
+- **Q6 — manifest minimality.** Confirm the §5.3 divergence: R3's product manifest carries zero third-party dependencies; CodeMirror/Playwright/Tauri tooling waits for a packaging-era ceremony with dependency-registry entries.
+
+## Changelog
+
+- 2026-08-19: authored (system-architect), joining demand digests 97c8c3cf… / eb1209b2… under ADR-0022/ADR-0023; companion to the grandfathered darksight-renown-workbench.md consumer proposal.
