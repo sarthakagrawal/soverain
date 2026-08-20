@@ -12,11 +12,16 @@ O6/O7)
 > non-ff and its 12 differing files are all governance surface: procedure in
 > `HANDOFF-plan-v2.rn` §1.**
 >
-> **IN FLIGHT next:** per-consumer `nativeization check` amendment
-> (tdd → dispatch, interim executor policy) · renown-workbench boundary
-> proposal draft (architect, `.rn`, proposalRoot) · goodwill invariant
-> property-test coverage (queued). Resumption anchors: this line + DECISIONS
-> 2026-08-19 (4 entries) + `HANDOFF-plan-v2.rn`.
+> **Phase 0.5 first amendment DONE:** per-consumer `nativeization check`
+> landed (suite 9e77d23 → executor 8f7b038 → merge dd5f46e; 10/10 attempt 1;
+> re-verified on main incl. live probes). **R3 boundary proposal DRAFTED:**
+> `fleet/type-change-proposals/renown-workbench-boundary.rn` — Sarthak's R3
+> sitting reads its §7 first (Q1–Q6 + the R2 parity-schema sequencing note).
+> **Nothing in flight.** **QUEUED:** freeze/classify darksight's censused
+> replicas (its per-consumer `check` gate now exists) · goodwill invariant
+> property-test coverage · everything Sarthak-side in `HANDOFF-plan-v2.rn`.
+> Resumption anchors: this line + DECISIONS 2026-08-19 (6 entries) +
+> `HANDOFF-plan-v2.rn`.
 
 ## Ladder position
 
