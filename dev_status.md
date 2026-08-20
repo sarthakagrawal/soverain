@@ -26,11 +26,26 @@ O6/O7)
 > free-path waves W1→W6 (compiler → ABI probe ∥ launcher → harkd → escape
 > battery → parity harness), Lima VM pinned as the dev substrate, R1 ceremony
 > reduced to two byte-sets, one §7 survivor folded into viewer records o3/o8.
-> **NEXT UP (Fable-side):** Lima provisioning + W1 dispatch · freeze/classify
-> darksight's replicas · goodwill invariant coverage · C4 editorial rulings ·
-> Fable acceptance of renown-R4. Resumption anchors: this line + the DECISIONS
-> 2026-08-19 entries + `HANDOFF-plan-v2.rn` (procedure reference) + the
-> design-questions viewer.
+> **PROGRESS BOARD (user directive 2026-08-20):** the live surface for
+> Sarthak is `progress/board.html` (Artifact
+> https://claude.ai/code/artifact/fe940919-aa3b-41f3-b20c-da4bf793df8d),
+> fed by `progress/*.rn` (`soverain/progress-item@1`), oriented to the target
+> flow (he only uses finished tools + writes renown). Regenerate/republish at
+> each state change, like the questions viewer.
+>
+> **SOL PIPELINE READY; LAUNCH BLOCKED on box defect #2 ("stop waiting"
+> directive honored to the gate).** Ten wave-1 jobs authored + staged
+> (`/root/sol-prompts/`), evidence repos rsynced read-only
+> (`/var/lib/soverain-build/consumer-sources/`), model pinned gpt-5.6-sol
+> xhigh. Defect #1 (auth traversal) fixed. Defect #2: an unattributed process
+> forces `/tmp` → `700 root:root` within seconds of repair; the box's own
+> pre-build audit rightly refuses every job. Not chmod-warred (unidentified
+> reverter, likely a bootstrap/steward unit = direct-human territory) —
+> handed back as the board's top blocker `blocker-box-tmp`. **NEXT UP
+> (Fable-side):** the box /tmp fix (or hand to box owner) → launch wave 1 →
+> collect + gate outputs · goodwill constitution draft · Lima + W1 · goodwill
+> invariant coverage · C4 rulings · Fable acceptance of renown-R4. Anchors:
+> this line + DECISIONS 2026-08-19/20 + `HANDOFF-plan-v2.rn` + both viewers.
 
 ## Ladder position
 
