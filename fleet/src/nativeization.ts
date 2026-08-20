@@ -766,6 +766,7 @@ export function runNativeizationCommand(options: {
   readonly root: string;
   readonly input?: string;
   readonly json: boolean;
+  readonly consumerId?: string;
 }): number {
   if (options.action === "help") {
     process.stdout.write("fleet nativeization commands: census, status, next, schedule, check; freeze and scan are provided by the Fleet CLI\n");
@@ -777,6 +778,13 @@ export function runNativeizationCommand(options: {
     return 0;
   }
   const status = nativeizationStatus(census);
+  if (options.action === "check" && options.consumerId !== undefined) {
+    const item = status.find((entry) => entry.consumerId === options.consumerId);
+    if (item === undefined) throw new Error(`Unknown consumer ${options.consumerId}.`);
+    if (options.json) process.stdout.write(canonicalJson({ censusDigest: census.digest, status: item }));
+    else process.stdout.write(`${item.priority}. ${item.consumerId}: ${item.featureReady ? "READY" : `BLOCKED ${item.blockers.join(", ")}`}\n`);
+    return item.featureReady ? 0 : 2;
+  }
   if (options.action === "status" || options.action === "check") {
     if (options.json) process.stdout.write(canonicalJson({ censusDigest: census.digest, status }));
     else for (const item of status) process.stdout.write(`${item.priority}. ${item.consumerId}: ${item.featureReady ? "READY" : `BLOCKED ${item.blockers.join(", ")}`}\n`);

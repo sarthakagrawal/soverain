@@ -186,6 +186,7 @@ switch (command) {
       root,
       json: parsed.values.json,
       ...(parsed.values.input ? { input: parsed.values.input } : {}),
+      ...(parsed.positionals[2] ? { consumerId: parsed.positionals[2] } : {}),
     });
     if (exitCode !== 0) process.exitCode = exitCode;
     break;
