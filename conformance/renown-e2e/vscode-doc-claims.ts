@@ -1229,6 +1229,8 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
         "renown.saveCommits.validators": { type: "array", default: [] },
         "renown.inlineDiagnostics.enabled": { type: "boolean", default: true },
         "renown.inlineDiagnostics.maxLength": { type: "integer", default: 120 },
+        // {<This entry pins the manifest's codesign setting to the user-guide row documenting it. ^why>}
+        "renown.multimodal.codesignIdentity": { type: "string", default: "-" },
       };
       const actualKeys = Object.keys(settings).sort();
       const expectedKeys = Object.keys(expected).sort();
@@ -1236,7 +1238,7 @@ const V4_CLAIMS: readonly ClaimCheck[] = [
       if (JSON.stringify(actualKeys) !== JSON.stringify(expectedKeys) || mismatch !== undefined) {
         return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: false, detail: `keys=${JSON.stringify(actualKeys)}; mismatch=${String(mismatch)}` });
       }
-      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the manifest contributes exactly the ten documented settings with their pinned types and defaults" });
+      return Promise.resolve({ id: "VSC-SETTINGS-V4-1", pass: true, detail: "the manifest contributes exactly the eleven documented settings with their pinned types and defaults" });
     },
   },
   {

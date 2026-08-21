@@ -209,7 +209,7 @@ To force a fresh check without waiting:
 ## 7. Settings and troubleshooting
 
 Open VS Code Settings (`Ctrl+,` / `Cmd+,`) and search "renown" to find all
-ten settings (claim VSC-SETTINGS-V4-1).
+eleven settings (claim VSC-SETTINGS-V4-1).
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -223,6 +223,7 @@ ten settings (claim VSC-SETTINGS-V4-1).
 | `renown.saveCommits.validators` | `[]` | Runs trusted validators as argument arrays, without a shell, before recording saved history. |
 | `renown.inlineDiagnostics.enabled` | on | Shows the most important Renown diagnostic at the end of each affected line without changing Problems or squiggles. |
 | `renown.inlineDiagnostics.maxLength` | `120` | Limits each inline diagnostic to 40–240 characters. |
+| `renown.multimodal.codesignIdentity` | `-` | Only matters if you use Voice + ASL input. Sets the macOS code-signing identity for that feature's background helper. The default `-` is an ad-hoc signature; if you use Voice + ASL input, set this to a stable Apple Development or Developer ID identity so your camera and microphone permissions survive helper rebuilds. |
 
 If you set `renown.corpusRoot` to a path that does not exist, VS Code shows
 one warning that names the path, and Renown falls back to the folder VS
