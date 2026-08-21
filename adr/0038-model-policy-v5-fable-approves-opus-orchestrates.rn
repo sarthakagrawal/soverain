@@ -1,0 +1,63 @@
+# ADR-0038: Model policy v5 — Fable holds the merge-approval seat, Opus orchestrates
+
+## Status
+
+Accepted (user directive 2026-08-21, amending ADR-0032 §4 and ADR-0033 §3)
+
+## Context
+
+ADR-0032 scoped Fable to exactly two builds and set a standing ladder for
+everything after them; ADR-0033 then assigned Fable the review of sol's
+Linux work, on the program's own R4 evidence that Fable's value shows up in
+acceptance rather than production. Neither document said what happens to the
+approval seat once the two named builds are done, and both left the model of
+any given gate implicit.
+
+That implicitness had already bitten. The W3 merge gate was launched by an
+orchestrator that was itself running as Fable, on the assumption the subagent
+would inherit the tier — but `~/.claude/agents/merge-gate-reviewer.md` pinned
+`model: opus` in its frontmatter, and frontmatter beats parent inheritance.
+The gate ran on Opus and nothing in the launch said so.
+
+{<The near-miss is the reason this ADR exists: a gate's tier was decided by a
+configuration file nobody read at launch time, and the orchestrator's own
+belief about who was reviewing its work was wrong. A policy that lives only in
+prose is not enforced; the tier must be pinned where the agent is defined.
+^risk ^evidence>}
+
+## Decision
+
+**1 — The approval seat is Fable's.** {<No branch merges to `main` without an
+approving verdict from a Fable 5 subprocess. This is not scoped to the wall or
+to sol's work: it is every merge. ^decision ^gate>}
+
+**2 — Orchestration is Opus 5.** {<Planning, triage, dispatch, the viewers,
+adjudication of gate findings, and the merge act itself are the Opus
+orchestrator's. Fable does not orchestrate and does not merge; it approves or
+blocks. ^decision ^division>}
+
+**3 — The tier is pinned at the definition, not at the call site.**
+{<`merge-gate-reviewer`'s frontmatter now reads `model: fable`, so the seat is
+correct by default rather than by the orchestrator remembering a flag. A
+per-call override remains possible but is a recorded deviation, never a
+silent one. ^decision ^mechanism>}
+
+**4 — Acceptance independence is unchanged and now doubly binding.**
+{<Whoever accepts work must not have produced it. The orchestrator authors
+amendments during a review cycle (the W3 `clearenv` portability fix is the
+live example); those amendments are part of what the Fable gate reviews, and
+the gate is told which commits the orchestrator wrote. ^constraint>}
+
+## Consequences
+
+- ADR-0032 §4's ladder governs implementation only; the approval seat is
+  carved out of it and belongs to Fable regardless of what tier built the
+  work.
+- ADR-0033 §3's rationale is preserved and generalized past the Linux waves.
+- {<Fable capacity now has a standing claim against it — every merge — rather
+  than the bounded claim ADR-0032 imagined. If capacity is exhausted, the
+  merge waits or the substitution is recorded as a deviation per the R4
+  precedent; it is never taken silently. ^risk ^constraint>}
+- The W3 gate that ran on Opus is retained as a second, independent opinion.
+  Its verdict is advisory; the Fable gate's is authoritative.
+- Reversal: user directive.
