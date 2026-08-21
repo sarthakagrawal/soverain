@@ -1,10 +1,21 @@
-# The vsix is already built: products/renown-vscode/renown-vscode.vsix (512 KB)
+# CORRECTED — `--profile` only ATTACHES to a profile that already exists, which is
+# why "Profile 'renown-smoke' not found." An isolated scratch instance is cleaner
+# anyway: separate user-data and extensions directories, nothing touching your real
+# VS Code.
+#
+# STEP 1 IS ALREADY DONE. The extension is installed and verified on your machine:
+#   /tmp/renown-smoke/ext/soverain.renown-vscode-0.6.0
+#
+# So just run this:
 
-code --profile renown-smoke --install-extension \
-  ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix
+cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke/corpus
+code --user-data-dir /tmp/renown-smoke/user \
+     --extensions-dir /tmp/renown-smoke/ext \
+     /tmp/renown-smoke/corpus
 
-cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke
-code --profile renown-smoke /tmp/renown-smoke
+# (To reinstall from scratch later, the verified install command is:
+#  code --user-data-dir /tmp/renown-smoke/user --extensions-dir /tmp/renown-smoke/ext \
+#       --install-extension ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix )
 
 # CHECK, IN ORDER — six things:
 #   1. the extension activates with no error toast
