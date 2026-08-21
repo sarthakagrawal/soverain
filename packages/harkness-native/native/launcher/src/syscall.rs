@@ -5,7 +5,9 @@
 use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io;
-use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd, RawFd};
+#[cfg(target_os = "linux")]
+use std::os::fd::FromRawFd;
+use std::os::fd::{IntoRawFd, OwnedFd, RawFd};
 
 #[derive(Debug, Clone, Copy)]
 pub struct User {
@@ -219,10 +221,35 @@ pub fn close_descriptors_above_stderr() -> io::Result<()> {
     Ok(())
 }
 
-pub fn replace_environment(bindings: &[(CString, CString)]) -> io::Result<()> {
+#[cfg(target_os = "linux")]
+fn clear_environment() -> io::Result<()> {
     if unsafe { libc::clearenv() } != 0 {
         return Err(io::Error::last_os_error());
     }
+    Ok(())
+}
+
+/// {<macOS has no clearenv(3). The launcher never enforces here — Landlock is
+/// Linux-only and the enforcing tests are gated accordingly — but the wall
+/// contract requires the crate to COMPILE on macOS. Collect-then-unset over the
+/// process environment reaches the same postcondition (an empty environment)
+/// with only portable libc calls; the Linux arm keeps the atomic clearenv the
+/// enforcing path was reviewed with. ^decision ^why>}
+#[cfg(not(target_os = "linux"))]
+fn clear_environment() -> io::Result<()> {
+    let names: Vec<CString> = std::env::vars_os()
+        .filter_map(|(name, _)| CString::new(name.into_encoded_bytes()).ok())
+        .collect();
+    for name in names {
+        if unsafe { libc::unsetenv(name.as_ptr()) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+pub fn replace_environment(bindings: &[(CString, CString)]) -> io::Result<()> {
+    clear_environment()?;
     for (name, value) in bindings {
         if unsafe { libc::setenv(name.as_ptr(), value.as_ptr(), 1) } != 0 {
             return Err(io::Error::last_os_error());
