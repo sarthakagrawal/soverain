@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/tokens.ts
- * Contract: specs/contracts/m1-interfaces.md §1.2 (host profiles, partition,
+ * Contract: specs/contracts/m1-interfaces.rn §1.2 (host profiles, partition,
  * dispatch), §1.9.7 (published divergence set is NOT exempt);
  * specs/normative/renown-spec-1.0.md §2 (H1–H5, H10), §2.3; CONFLICTS #4.
  *

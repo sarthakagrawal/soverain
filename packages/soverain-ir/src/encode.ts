@@ -2,7 +2,7 @@
  * Canonical encoding, digest, revision-bound refs, and the validating decode
  * boundary for `@soverain/soverain-ir`.
  *
- * Contract: specs/contracts/m1-interfaces.md §3.2 (the signatures), §3.3
+ * Contract: specs/contracts/m1-interfaces.rn §3.2 (the signatures), §3.3
  * (canonical-encoding rules 1–7 — the golden vectors and the M12 Rust broker pin
  * these byte-for-byte), §4.3 (IR001–IR007).
  * Normative: specs/normative/definition-protocol-1.0.md §4 (canonical encoding +

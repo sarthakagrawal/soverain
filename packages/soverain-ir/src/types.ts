@@ -2,7 +2,7 @@
  * `@soverain/soverain-ir` — the Definition record, its seven nominal sorts, and
  * the eight named operations.
  *
- * Contract: specs/contracts/m1-interfaces.md §3.1 (signatures + kind/intension
+ * Contract: specs/contracts/m1-interfaces.rn §3.1 (signatures + kind/intension
  * admissibility). Normative: specs/normative/definition-protocol-1.0.md §1
  * (the record), §2 (the sorts), §3 (the ops). ADR-0005 (ir depends on kernel;
  * integer-string formats; package-local brands).

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-mcp` — serve-before-accept and the three identity tools.
  *
- * Contract: specs/contracts/r3-interfaces.md §3.3 (definition resolution,
+ * Contract: specs/contracts/r3-interfaces.rn §3.3 (definition resolution,
  * §1.3.2 restated structurally: lock-active version else card-active; frozen
  * or card-less → unresolvable; the serve gate implementing §3.1.9's
  * `ServeGate`; `renown-mcp-serve/1`; the `definition`/`entities`/`judge`

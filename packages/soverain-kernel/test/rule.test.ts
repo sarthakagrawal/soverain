@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-kernel/src/rule.ts
- * Contract: specs/contracts/m1-interfaces.md §2.2 (constructors, glob-v1 pinned
+ * Contract: specs/contracts/m1-interfaces.rn §2.2 (constructors, glob-v1 pinned
  * semantics, parseRule/parseFormExpr boundary with KR001/KR002/KR003/KR004/
  * KR005/KR006, encodeRuleCanonical/encodeFormExprCanonical §3.3 conventions);
  * specs/normative/kernel-1.0.md §2 + frozen-header amendment 1 (glob/prefix).

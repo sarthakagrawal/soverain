@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-index/src/indexer.ts
- * Contract: specs/contracts/m2-interfaces.md §2.3 (walk rules, DocumentId =
+ * Contract: specs/contracts/m2-interfaces.rn §2.3 (walk rules, DocumentId =
  * forward-slash corpus-relative path, hash-based invalidation, idempotence,
  * failed documents, occurrence/modifier rows), §2.6 (node ids stored verbatim,
  * exactKey from renown-core, float mirrors pre-widened, parser_version

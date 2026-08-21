@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — declarations, conjunctive merge, and RN006.
  *
- * Contract: specs/contracts/m2-interfaces.md §2.2 — the `renown/registry@1`
+ * Contract: specs/contracts/m2-interfaces.rn §2.2 — the `renown/registry@1`
  * file format pinned by [ADR-0006], the four layer/merge/RN006/digest pins, and
  * the degenerate theorem of pin 5; §4.2 for RX006 (invalid environment) and
  * RX008 (malformed registry file). Normative: renown-spec-1.0.md §5.1 (the

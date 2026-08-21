@@ -3,7 +3,7 @@
  * Plain-Node smoke of the two R3 write-time-surface packages:
  * `@soverain/renown-lsp`, `@soverain/renown-mcp`.
  *
- * Contract: specs/contracts/r3-interfaces.md §5.3 — build both with `bunx
+ * Contract: specs/contracts/r3-interfaces.rn §5.3 — build both with `bunx
  * tsc -b packages/renown-lsp packages/renown-mcp` (project references pull
  * in `renown-core`/`renown-index`/`renown-identity` transitively), import
  * each package's `dist/` root under stock Node, and exercise one pure op

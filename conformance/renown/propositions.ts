@@ -2,7 +2,7 @@
  * `@soverain/conformance` — the renown proposition suite's generators and
  * checkers.
  *
- * Contract: specs/contracts/m1-interfaces.md §5.3 (this module owns the three
+ * Contract: specs/contracts/m1-interfaces.rn §5.3 (this module owns the three
  * renown fixture export lines in `conformance/fixtures.ts`; Prop 6 ships at M1
  * only as its degenerate empty-environment instance) and §4.1 (RN001 vs
  * RN008). Normative: specs/normative/renown-spec-1.0.md §10.2 named guarantees

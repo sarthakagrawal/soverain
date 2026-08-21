@@ -1,7 +1,7 @@
 /**
  * `@soverain/soverain-sqlite` — the whole package, one module.
  *
- * Contract: specs/contracts/m2-interfaces.md §1 — §1.1 (surface), §1.2 (the
+ * Contract: specs/contracts/m2-interfaces.rn §1 — §1.1 (surface), §1.2 (the
  * dual runtime seam), §1.3 (migration discipline), §1.4 (`$SOVERAIN_HOME`
  * resolution), §4.1 (SQ codes). Normative: ADR-0003 §2 — zero native
  * dependencies: SQLite arrives as a *runtime builtin* (`bun:sqlite` under Bun,

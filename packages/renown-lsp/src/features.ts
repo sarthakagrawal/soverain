@@ -1,6 +1,6 @@
 /**
  * `@soverain/renown-lsp` — completion, hover, and go-to-card
- * (specs/contracts/r3-interfaces.md §1.2, subtask 1 of 2).
+ * (specs/contracts/r3-interfaces.rn §1.2, subtask 1 of 2).
  *
  * Pure functions over a prepared `ServerState` (task 1, `src/server.ts`) and a
  * `FeatureDocument { uri, path, text }` — no connection, no IO beyond reading

@@ -1,7 +1,7 @@
 /**
  * `@soverain/soverain-sqlite` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/m2-interfaces.md §0 ("both packages re-export their
+ * Contract: specs/contracts/m2-interfaces.rn §0 ("both packages re-export their
  * entire public surface flat from `src/index.ts`") and §1.1, which enumerates
  * exactly what follows. Guarded by [ADR-0006]. The re-exports are named rather
  * than star-form so that "nothing else" is checkable by reading this file:

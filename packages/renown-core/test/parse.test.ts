@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/parse.ts
- * Contract: specs/contracts/m1-interfaces.md §1.3 (parseDocument/ParseOutcome),
+ * Contract: specs/contracts/m1-interfaces.rn §1.3 (parseDocument/ParseOutcome),
  * §1.9 pins 2–6 (node identities, span extents, tuple values, sequence value,
  * scar repair), §1.9.7 + §4.1 (RN001 vs RN008 divergence adjudication D1/D2),
  * §4.1 error table RN001–RN007; specs/normative/renown-spec-1.0.md §3.2–§3.3,

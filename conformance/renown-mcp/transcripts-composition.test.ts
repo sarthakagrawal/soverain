@@ -2,7 +2,7 @@
  * Red-phase suite for conformance/renown-mcp/transcripts.test.ts — the R3
  * wave fan-in, subtask 2: the cross-channel audit integration and the
  * wave demo artifacts.
- * Contract: specs/contracts/r3-interfaces.md §5.2.2(b) (one temp corpus;
+ * Contract: specs/contracts/r3-interfaces.rn §5.2.2(b) (one temp corpus;
  * a scripted LSP session accepts a completion → .renown/receipts/
  * lsp.jsonl; a scripted MCP session triggers a serve rejection →
  * mcp.jsonl; `renown entities audit --json` then reports receipts.files

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/ir/golden-vectors.ts
- * Contract: specs/contracts/m1-interfaces.md §5.1 (golden-definitions schema,
+ * Contract: specs/contracts/m1-interfaces.rn §5.1 (golden-definitions schema,
  * five pinned inputs; the W2 task computes canonical/sha256 once, self-checks
  * encode∘decode round-trips, resolves process-min's null ref digests, and the
  * file freezes as the TypeScript↔Rust anchor), §5.2 (decimal cross-check —

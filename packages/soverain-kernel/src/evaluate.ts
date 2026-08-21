@@ -2,7 +2,7 @@
  * The kernel evaluator: `evaluate` / `evaluateForm`, `normalize`, `compileForm`,
  * extension comparison, `explain`, and the brand-preserving combinators.
  *
- * Contract: specs/contracts/m1-interfaces.md §2.3 (binding, ADR-0005) for the
+ * Contract: specs/contracts/m1-interfaces.rn §2.3 (binding, ADR-0005) for the
  * public surface, the normalization pins, and the conformance properties.
  * Normative: specs/normative/kernel-1.0.md §2 (`evaluate : Rule × WorkAtom →
  * Boolean`, total and pure), §4 (the five forms are isomorphic; compilation is a

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — the package's error vocabulary.
  *
- * Contract: specs/contracts/m2-interfaces.md §4.2 (the RX code table and
+ * Contract: specs/contracts/m2-interfaces.rn §4.2 (the RX code table and
  * `RxIssue = { code, path, message }`) with §0's error style: hostile-input
  * boundaries return discriminated outcomes carrying `RxIssue`s, programmer
  * misuse (and a fail-closed environment, §1.3/§4.2 RX002) throws

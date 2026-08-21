@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.8 — "everything declared in
+ * Contract: specs/contracts/m1-interfaces.rn §1.8 — "everything declared in
  * §1.1–§1.6 above, flat, nothing else", guarded by [ADR-0005]. The re-exports
  * below are named rather than star-form precisely so that "nothing else" is
  * checkable by reading this file: adding a module export does not silently

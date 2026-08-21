@@ -3,7 +3,7 @@
  * wave fan-in, subtask 1: transcript replay, the seeded malformed-frame
  * fuzz, the seeded session-script property, and the receipts-validity
  * sweep.
- * Contract: specs/contracts/r3-interfaces.md §5.2.2(a) (every §5.1
+ * Contract: specs/contracts/r3-interfaces.rn §5.2.2(a) (every §5.1
  * transcript replays against a live server spawned per §1.5's pattern
  * with NDJSON framing; comparison normalizes servedAt values and nothing
  * else — envelope strings inside tool-result text compare structurally,

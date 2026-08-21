@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-ir/src/types.ts
- * Contract: specs/contracts/m1-interfaces.md §3.1 (Definition record, seven
+ * Contract: specs/contracts/m1-interfaces.rn §3.1 (Definition record, seven
  * nominal kinds via KIND_VALUES, eight named ops via IR_OP_NAMES — semantics
  * land with consuming packages); specs/normative/definition-protocol-1.0.md
  * §1–§3. Kernel types arrive as type-only imports (ADR-0005: ir depends on

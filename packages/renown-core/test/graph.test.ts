@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/graph.ts
- * Contract: specs/contracts/m1-interfaces.md §1.4 (writtenTags, fullTags,
+ * Contract: specs/contracts/m1-interfaces.rn §1.4 (writtenTags, fullTags,
  * metaTree, occurrenceLexeme, validateGraph; RangeError on rag/unknown ids;
  * virtual roots return []; document-order results; duplicates preserved;
  * meta-tags never appear); specs/normative/renown-spec-1.0.md §4, §6.7 worked

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/m2-interfaces.md §0 ("both packages re-export their
+ * Contract: specs/contracts/m2-interfaces.rn §0 ("both packages re-export their
  * entire public surface flat from `src/index.ts`") and §2.1–§2.4, which
  * enumerate exactly what follows, plus §4.2's error vocabulary (`RxCode`,
  * `RxIssue`, `RenownIndexError`) that every outcome type above carries.

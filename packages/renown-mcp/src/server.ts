@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-mcp` — the agent-facing definition service (MCP).
  *
- * Contract: specs/contracts/r3-interfaces.md §3.1–§3.2 — a hand-rolled
+ * Contract: specs/contracts/r3-interfaces.rn §3.1–§3.2 — a hand-rolled
  * newline-delimited JSON-RPC 2.0 subset over stdio (no SDK, no transport
  * library): one LF-terminated JSON message per line, stdout carries protocol
  * lines only (§0.2), logs go to stderr. `MCP_PROTOCOL_VERSION` is always

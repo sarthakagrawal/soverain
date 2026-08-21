@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/renown-index/selectors.ts
- * Contract: specs/contracts/m2-interfaces.md §5.2 (worked-example pins §6.7,
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 (worked-example pins §6.7,
  * overlap vectors §6.5, G4 bare-occurrence split; first run computes
  * conformance/fixtures/renown/query-expected.json, self-checks it, then the
  * file freezes `[ADR-0006]`), §5.3 (this task extends fixtures-m2.ts with

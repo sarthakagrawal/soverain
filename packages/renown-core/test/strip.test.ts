@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/strip.ts
- * Contract: specs/contracts/m1-interfaces.md §1.6 (stripDocument; fixture #1
+ * Contract: specs/contracts/m1-interfaces.rn §1.6 (stripDocument; fixture #1
  * byte round-trip; G10 clean identity; exempt bytes copied; Markdown
  * empty-annotation-line collapse), §1.9.6 (scar repair);
  * specs/normative/renown-spec-1.0.md §7.1–§7.3, §10.2 G10.

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — compilation: annotated source → plain host bytes.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.6 (`stripDocument`,
+ * Contract: specs/contracts/m1-interfaces.rn §1.6 (`stripDocument`,
  * `StripOutcome`, the pinned guarantees) and §1.9.6 (scar repair, shared with
  * the sequence value). Normative: specs/normative/renown-spec-1.0.md §7.1
  * (core strip), §7.2 (host reassembly), §7.3 (what compilation guarantees),

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/cli.ts (bin `renown`)
- * Contract: specs/contracts/m1-interfaces.md §1.7 (check|strip verbs, --profile,
+ * Contract: specs/contracts/m1-interfaces.rn §1.7 (check|strip verbs, --profile,
  * --json single-line shapes, exit codes 0/1/2, node:util.parseArgs + node:fs
  * only, not exported from index), §1.8 (index.ts export manifest — everything
  * in §1.1–§1.6 flat, guarded [ADR-0005]); architecture.rn §4.4–§4.5 (cli task

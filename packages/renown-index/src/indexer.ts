@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — the corpus walk and the incremental reindex.
  *
- * Contract: specs/contracts/m2-interfaces.md §2.3 — the six pins (walk rules,
+ * Contract: specs/contracts/m2-interfaces.rn §2.3 — the six pins (walk rules,
  * DocumentId, hash-based invalidation, idempotence, failed documents, row
  * shapes), §2.6 (determinism: node ids and exact keys stored verbatim, float
  * mirrors pre-widened, `parser_version`), §4.2 (RX006 for an invalid registry

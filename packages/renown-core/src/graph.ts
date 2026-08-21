@@ -2,7 +2,7 @@
  * `@soverain/renown-core` — written and inherited multisets, meta-trees, and
  * the whole-graph invariant checker.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.4 (`writtenTags`, `fullTags`,
+ * Contract: specs/contracts/m1-interfaces.rn §1.4 (`writtenTags`, `fullTags`,
  * `metaTree`, `occurrenceLexeme`, `validateGraph`) with its pins — text-sequence
  * ids only (a `RagId` or an unknown id throws `RangeError`), virtual roots
  * return `[]` (I13), results ordered ascending by the contributing occurrence's

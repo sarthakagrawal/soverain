@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — identities, modifiers, graph records, diagnostics.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.1 (signatures) and §1.9.1
+ * Contract: specs/contracts/m1-interfaces.rn §1.1 (signatures) and §1.9.1
  * (canonical decimal grammar). Normative: specs/normative/renown-types-1.0.md
  * §2–§4 with its frozen-header amendments; specs/normative/renown-spec-1.0.md
  * §3.2–§3.3; CONFLICTS.md #1 (v0.9 name grammar) and #2 (decimal strings).

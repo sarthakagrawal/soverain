@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/renown/declarations.ts
- * Contract: specs/contracts/m2-interfaces.md §5.2 (Prop 6/G8 as a fast-check
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 (Prop 6/G8 as a fast-check
  * property: adding declarations rejects exactly violations, removing never
  * breaks a compiling corpus; RN006 firing table §2.2.3 a–f; conjunctive-merge
  * laws; decimal cross-check of floatLo/floatHi §2.6.3). Normative:

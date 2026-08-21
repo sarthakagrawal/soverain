@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-ir/src/encode.ts
- * Contract: specs/contracts/m1-interfaces.md §3.2 (encodeCanonical /
+ * Contract: specs/contracts/m1-interfaces.rn §3.2 (encodeCanonical /
  * digestDefinition / refOf / decodeDefinition validating + re-encode
  * comparison, IrError), §3.3 canonical-encoding rules 1–7, §4.3 IR001–IR007,
  * §3.4 (ir src/index.ts manifest, [ADR-0005]);

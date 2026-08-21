@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-index/src/query.ts
- * Contract: specs/contracts/m2-interfaces.md §2.4 (selector grammar, three
+ * Contract: specs/contracts/m2-interfaces.rn §2.4 (selector grammar, three
  * query kinds, exact §6.4/CONFLICTS #3, overlap §6.5/CONFLICTS #5, dimension
  * §6.6 with coverage, ordering pins, RX004/RX005), §2.6.3 (candidates from
  * float mirrors, verdict from exact compareDecimal). Normative:

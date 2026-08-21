@@ -1,7 +1,7 @@
 /**
  * Named fixture index for the M2 stream of @soverain/conformance.
  *
- * Contract: specs/contracts/m2-interfaces.md §5.3 — the M2 stream owns this
+ * Contract: specs/contracts/m2-interfaces.rn §5.3 — the M2 stream owns this
  * file; `conformance/fixtures.ts` is not edited in Wave B (architecture.rn §4
  * addendum 6). Created by the registry task, extended only by later M2-stream
  * tasks (`QUERY_EXPECTED` lands with the selectors suite, once frozen).

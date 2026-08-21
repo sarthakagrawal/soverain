@@ -229,7 +229,7 @@ Falsifier: a core operation whose result depends on any particular embedding.
 
 Renown 1.1 admits uppercase ASCII in names; `Sarthak`, `sarthak` and `SARTHAK` are distinct exact atoms; `base_ascii_v1` is a total, deterministic, idempotent, locale-independent projection to a family key whose bag extension preserves every occurrence and multiplicity; family lookup is an additive API that never replaces exact identity, physical family cards appear only when a second form, a sense or a definition exists, and capitalization classifies form, never sense, with bindings defaulting to unresolved.
 
-Evidence: specs/normative/renown-spec-1.1.md sections 2 through 6 and guarantee G17; adr/0021-case-aware-renown-lexeme-families.md; packages/renown-core/src/family.ts lines 10-17; index schema 2 with `idx_occ_family` in packages/renown-index/src/schema.ts; family cards in packages/renown-identity/src/family.ts; the family query demonstrated on this document during verification.
+Evidence: specs/normative/renown-spec-1.1.md sections 2 through 6 and guarantee G17; adr/0021-case-aware-renown-lexeme-families.rn; packages/renown-core/src/family.ts lines 10-17; index schema 2 with `idx_occ_family` in packages/renown-index/src/schema.ts; family cards in packages/renown-identity/src/family.ts; the family query demonstrated on this document during verification.
 
 For: keeping exact identity and family membership as two observable layers, with the family map being the unique homomorphic extension of a named atom map, is exactly what the free-construction guarantee licenses; the design reuses its own theorem instead of adding a special case.
 

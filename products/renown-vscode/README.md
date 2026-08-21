@@ -126,7 +126,7 @@ Open these from the extension folder, or from `products/renown-vscode/docs/` in 
 
 ## For maintainers
 
-The write-time surface of the renown toolchain (`specs/contracts/r3-interfaces.md`
+The write-time surface of the renown toolchain (`specs/contracts/r3-interfaces.rn`
 §2, ADR-0010). A thin client over `@soverain/renown-lsp` — all language intelligence
 lives in the server; this extension contributes:
 

@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-lsp/src/features.ts — task 2 of the
  * R3 lsp stream, subtask 1: completion, hover, go-to-card.
- * Contract: specs/contracts/r3-interfaces.md §1.2.1 (one item per declared
+ * Contract: specs/contracts/r3-interfaces.rn §1.2.1 (one item per declared
  * handle + one per declared tag; handle kind 18, tag kind 14; textEdit
  * replaces the maximal rag-name run containing the position, empty run
  * inserts; a resolvable handle's item carries markdown documentation with

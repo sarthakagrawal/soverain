@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — the index database's schema and its opener.
  *
- * Contract: specs/contracts/m2-interfaces.md §2.1 — `INDEX_SCHEMA_VERSION`,
+ * Contract: specs/contracts/m2-interfaces.rn §2.1 — `INDEX_SCHEMA_VERSION`,
  * `INDEX_MIGRATIONS` (append-only migrations), `IndexHandle`,
  * `OpenIndexOptions`, `openIndex`; the migration-1 DDL below is reproduced from
  * that section, where **table and column names are contract** (executors may

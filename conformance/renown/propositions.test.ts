@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/renown/propositions.ts
- * Contract: specs/contracts/m1-interfaces.md §5.3 (this task adds the
+ * Contract: specs/contracts/m1-interfaces.rn §5.3 (this task adds the
  * RENOWN_CONTRASTIVE / RENOWN_INDENTED_DIGRAPH / RENOWN_SEQ_OVER_INDENTED
  * exports to conformance/fixtures.ts; Prop 6 ships only as its degenerate
  * empty-environment instance at M1); architecture.rn Discrepancy 3;

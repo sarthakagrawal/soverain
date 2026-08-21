@@ -2,7 +2,7 @@
 /**
  * Plain-Node smoke of `@soverain/soverain-sqlite` + `@soverain/renown-index` (M2).
  *
- * Contract: specs/contracts/m2-interfaces.md §5.2 — build both packages with
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 — build both packages with
  * `tsc -b`, import both `dist/` roots under stock Node, and open a temp database
  * through the `node:sqlite` side of the §1.2 seam. Architecture §4 addendum 6
  * freezes `conformance/node-smoke.mjs` for Wave B, so the M2 stream gets this

@@ -1,7 +1,7 @@
 /**
  * The IR golden-vector loader and its reproduction check.
  *
- * Contract: specs/contracts/m1-interfaces.md §5.1 (`golden-definitions.json`
+ * Contract: specs/contracts/m1-interfaces.rn §5.1 (`golden-definitions.json`
  * schema and the five pinned inputs), §5.3 (the `IR_GOLDEN_DEFINITIONS` /
  * `IR_DECIMALS` fixture exports this task adds).
  * Normative: specs/normative/definition-protocol-1.0.md §4 — the canonical

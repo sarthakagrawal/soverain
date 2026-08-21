@@ -3,7 +3,7 @@
  * R3 lsp stream: receipt recording on completion-accept, the r2 §2.7
  * writer discipline, `src/index.ts` `[ADR-0010]`, and the §1.5 stdio
  * protocol suite.
- * Contract: specs/contracts/r3-interfaces.md §1.3 (one JSONL per channel
+ * Contract: specs/contracts/r3-interfaces.rn §1.3 (one JSONL per channel
  * under .renown/receipts/, canonical single-line records, arktype
  * validation BEFORE the append — RL004 and nothing written; serve
  * resolution lock-active-else-card-active; RecordReceiptArgs pinned;

@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-mcp/src/server.ts — task 5 of the
  * R3 mcp stream: NDJSON framing, lifecycle, the pinned dispatch table,
  * and the deterministic plus additive Renown 1.1 tools.
- * Contract: specs/contracts/r3-interfaces.md §3.1 (newline-delimited
+ * Contract: specs/contracts/r3-interfaces.rn §3.1 (newline-delimited
  * JSON-RPC 2.0 over stdio; MCP_PROTOCOL_VERSION "2025-06-18" always
  * counter-offered; -32002 before initialize with ping allowed any time;
  * -32700 parse / -32600 non-object incl. arrays / -32601 unknown request /

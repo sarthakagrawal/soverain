@@ -7,7 +7,7 @@
  * `git ls-files --others --exclude-standard`; `applyTracking` adding exactly
  * `plan.toAdd` and committing under the §1.1 writ identity; the pinned message
  * bytes and `parseMessage ∘ renderMessage = identity`), §7 (WR002/WR003).
- * Normative: specs/contracts/m1-interfaces.md §2.2 — glob-v1 lives in the
+ * Normative: specs/contracts/m1-interfaces.rn §2.2 — glob-v1 lives in the
  * kernel and is never re-implemented here (m4 §9.2).
  *
  * Every git effect flows through `library.runner` (§0 purity): this module

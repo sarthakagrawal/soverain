@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-lsp/src/features.ts — task 2 of the
  * R3 lsp stream, subtask 2: diagnostics, inlay hints, near-atom hints +
  * quick-fix, fail-closed documents.
- * Contract: specs/contracts/r3-interfaces.md §1.2.4 (parseDocument +
+ * Contract: specs/contracts/r3-interfaces.rn §1.2.4 (parseDocument +
  * validateGraph + checkDeclarations against the effective environment;
  * every RenownDiagnostic maps through §1.1.5 with severity 1, code = the
  * RN code, source "renown"; a clean document publishes the empty array),

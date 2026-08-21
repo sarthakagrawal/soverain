@@ -2,7 +2,7 @@
  * Red-phase suite for products/renown-vscode/src/extension.ts — task 4 of
  * the R3 lsp stream, subtask 1: activation, client wiring, card preview,
  * audit status bar — all through the pinned mock seam.
- * Contract: specs/contracts/r3-interfaces.md §2.2 (one LanguageClient id
+ * Contract: specs/contracts/r3-interfaces.rn §2.2 (one LanguageClient id
  * "renown"/name "Renown" over the bundled dist/server.js with stdio
  * transport and the bun-when-spawnable runtime; RENOWN_LSP_SERVER_PATH dev
  * override; renown.showCard → renown/card → escaped dependency-free

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/renown-index/reindex.ts
- * Contract: specs/contracts/m2-interfaces.md §5.2 (reindex idempotence §2.3.4,
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 (reindex idempotence §2.3.4,
  * hash-based invalidation, registry-digest invalidation, removed-file cleanup,
  * check|strip byte-identity of the unified CLI against the renown-core bin
  * over RAG_AS_RULE_RN; this task owns checkpoints/m2-demo.sh and

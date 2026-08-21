@@ -2,7 +2,7 @@
  * `@soverain/conformance` — the renown-index selector suite's corpus session
  * and its four checkers.
  *
- * Contract: specs/contracts/m2-interfaces.md §5.2 — this module indexes the
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 — this module indexes the
  * §5.1 query corpus into a temp `SOVERAIN_HOME`, pins the §6.7 worked example
  * (written `deadpan` → S3 and S4; scope `deadpan` → S1 only, with contributions
  * from S3 and S4; inspection of S3's `deadpan` → `confidence[0.7]`; scope

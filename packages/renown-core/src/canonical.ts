@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — exact-mode canonicalization.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.5 (collapse rules, `exactKey`
+ * Contract: specs/contracts/m1-interfaces.rn §1.5 (collapse rules, `exactKey`
  * rendering) and §1.9.1 (canonical decimal payloads). Normative:
  * specs/normative/renown-spec-1.0.md §6.4 (the exact selector), §10.2 G4–G5;
  * CONFLICTS.md #3 (exact mode is registry-blind).

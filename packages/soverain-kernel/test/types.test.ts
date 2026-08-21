@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-kernel/src/types.ts
- * Contract: specs/contracts/m1-interfaces.md §2.1 (WorkAtom universe, closed
+ * Contract: specs/contracts/m1-interfaces.rn §2.1 (WorkAtom universe, closed
  * Rule DSL type, compound nouns, five brand constructors, KernelError
  * KR004/KR005, no rebranding function, no unbranded FormExpr builder);
  * specs/normative/kernel-1.0.md §1, §3, §5.

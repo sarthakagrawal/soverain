@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — host profiles and the total source partition.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.2 (signatures, dispatch) and
+ * Contract: specs/contracts/m1-interfaces.rn §1.2 (signatures, dispatch) and
  * §1.9.7 (the published divergence set is NOT exempt). Normative:
  * specs/normative/renown-spec-1.0.md §2 (H1–H11) and §2.3 (markdown + text
  * profiles); CONFLICTS.md #4 (lexical fence detection retained, divergence

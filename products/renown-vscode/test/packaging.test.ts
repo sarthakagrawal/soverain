@@ -2,7 +2,7 @@
  * Red-phase suite for products/renown-vscode — task 4 of the R3 lsp
  * stream, subtask 2: the bun CJS bundles and the headless vsix packaging
  * smoke.
- * Contract: specs/contracts/r3-interfaces.md §2.4 (both bundles explicitly
+ * Contract: specs/contracts/r3-interfaces.rn §2.4 (both bundles explicitly
  * CJS — the extension host `require()`s the manifest main and bun emits
  * ESM by default; client externalizes "vscode"; the server bundle is
  * self-contained off src/server-main.ts and never relies on

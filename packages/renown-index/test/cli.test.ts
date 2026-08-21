@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-index/src/cli.ts (unified `renown` front door)
- * Contract: specs/contracts/m2-interfaces.md §2.5 (four verbs; check|strip
+ * Contract: specs/contracts/m2-interfaces.rn §2.5 (four verbs; check|strip
  * byte-identical to m1-interfaces §1.7 and to the renown-core bin; index/query
  * --json shapes; --scope path-filter sugar; `*` only with --dimension; walk-up
  * root discovery, RX003; exit codes 0/1/2) and §2.5's root-manifest pin: the

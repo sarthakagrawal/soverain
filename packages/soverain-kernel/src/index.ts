@@ -1,7 +1,7 @@
 /**
  * The entire public surface of `@soverain/soverain-kernel`, flat.
  *
- * Contract: specs/contracts/m1-interfaces.md §2.4 — everything declared in
+ * Contract: specs/contracts/m1-interfaces.rn §2.4 — everything declared in
  * §2.1 (`src/types.ts`), §2.2 (`src/rule.ts`) and §2.3 (`src/evaluate.ts`), and
  * nothing else. Guarded path: changes here are contract changes.
  *

@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-lsp/src/server.ts — task 1 of the R3
  * lsp stream: stdio lifecycle, corpus state, conversions, the router seam.
- * Contract: specs/contracts/r3-interfaces.md §1.1 (createServerState is
+ * Contract: specs/contracts/r3-interfaces.rn §1.1 (createServerState is
  * exported and pure-IO; identity state = effective environment + one
  * readCard outcome per declared handle + readLockFile + the near-atoms
  * envelope; position↔byte conversions over UTF-16/UTF-8; RenownDiagnostic

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-index/src/schema.ts
- * Contract: specs/contracts/m2-interfaces.md §2.1 (INDEX_SCHEMA_VERSION,
+ * Contract: specs/contracts/m2-interfaces.rn §2.1 (INDEX_SCHEMA_VERSION,
  * INDEX_MIGRATIONS, openIndex, migration-1 DDL: table and column names are
  * contract), §4.2 (RX002 wraps SQ004). Normative: renown-spec-1.0.md §9.6
  * (posting list = idx_occ_written), §9.7 (interval index idx_ivl/idx_setv).

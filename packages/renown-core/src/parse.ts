@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-core` — the parser: host partition → 3-tuple forest.
  *
- * Contract: specs/contracts/m1-interfaces.md §1.3 (`parseDocument`,
+ * Contract: specs/contracts/m1-interfaces.rn §1.3 (`parseDocument`,
  * `ParseOutcome`), §1.9 pins 2–7 (node identities, span extents, raw rag tuple
  * values, sequence value, scar repair, divergence adjudication) and §4.1
  * (RN001–RN008 with their pinned spans). Normative:

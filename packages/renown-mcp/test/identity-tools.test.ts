@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-mcp/src/identity-tools.ts — task 6
  * of the R3 mcp stream: serve-before-accept, the three identity tools,
  * and `src/index.ts` `[ADR-0010]`.
- * Contract: specs/contracts/r3-interfaces.md §3.3 (the gate parses the
+ * Contract: specs/contracts/r3-interfaces.rn §3.3 (the gate parses the
  * submitted text, collects declared-handle occurrence names, and rejects
  * when any is unserved AND resolvable; the rejection IS the serving —
  * renown-mcp-serve/1 with isError, served sorted by handle covering ALL

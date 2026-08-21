@@ -2,7 +2,7 @@
 /**
  * `@soverain/renown-core` — the M1 dev CLI (bin `renown`).
  *
- * Contract: specs/contracts/m1-interfaces.md §1.7 — two verbs,
+ * Contract: specs/contracts/m1-interfaces.rn §1.7 — two verbs,
  *
  *   renown check <file> [--profile <name>] [--json]
  *   renown strip <file> [--profile <name>] [--json]

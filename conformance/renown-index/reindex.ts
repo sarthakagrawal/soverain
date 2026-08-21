@@ -2,7 +2,7 @@
  * `@soverain/conformance` — the incremental-reindex pins and the unified CLI's
  * `check|strip` byte-identity cross-check.
  *
- * Contract: specs/contracts/m2-interfaces.md §5.2 — reindex idempotence
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 — reindex idempotence
  * (§2.3.4), hash-based invalidation (§2.3 pin 3: touch the mtime → skipped;
  * change the bytes → re-parsed), registry-digest invalidation, removed-file
  * cleanup (§2.3.3), plus the byte-identity cross-check of the unified front door

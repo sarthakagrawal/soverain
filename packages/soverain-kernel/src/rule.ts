@@ -2,7 +2,7 @@
  * Rule constructors, the pinned glob-v1 matcher, the hostile-input parse
  * boundary, and canonical DSL serialization.
  *
- * Contract: specs/contracts/m1-interfaces.md §2.2 (binding, ADR-0005) for the
+ * Contract: specs/contracts/m1-interfaces.rn §2.2 (binding, ADR-0005) for the
  * public surface and the glob-v1 pin (M3's Landlock planner and M4's track
  * rules call `matchGlobV1` — the semantics live here and nowhere else), and
  * §3.3 rules 2, 3 and 6 for the canonical JSON conventions.

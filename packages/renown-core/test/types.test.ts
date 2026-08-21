@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/types.ts
- * Contract: specs/contracts/m1-interfaces.md §1.1 (identities, modifiers,
+ * Contract: specs/contracts/m1-interfaces.rn §1.1 (identities, modifiers,
  * canonical decimals, ArkType boundary validators), §1.9.1 (canonical decimal
  * grammar); specs/normative/renown-types-1.0.md §2–§4; CONFLICTS #1 (v0.9 name
  * grammar), #2 (decimal-string payloads).

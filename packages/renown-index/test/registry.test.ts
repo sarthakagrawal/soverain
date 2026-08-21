@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-index/src/registry.ts
- * Contract: specs/contracts/m2-interfaces.md §2.2 (renown/registry@1 format,
+ * Contract: specs/contracts/m2-interfaces.rn §2.2 (renown/registry@1 format,
  * conjunctive merge, RN006 firing table a–f, environment digest, EMPTY
  * degenerate theorem), §5.3 (this task creates conformance/fixtures-m2.ts —
  * architecture.rn §4 addendum 6: conformance/fixtures.ts is frozen this wave),

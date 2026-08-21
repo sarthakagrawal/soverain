@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-sqlite/src/db.ts
- * Contract: specs/contracts/m2-interfaces.md §1 (SqliteDatabase surface, dual
+ * Contract: specs/contracts/m2-interfaces.rn §1 (SqliteDatabase surface, dual
  * runtime seam §1.2, migration discipline §1.3, $SOVERAIN_HOME resolution
  * §1.4), §4.1 SQ codes. Normative: ADR-0003 §2 (zero-native-dependency:
  * builtins only). Tests are hermetic: every database lives under a temp dir;

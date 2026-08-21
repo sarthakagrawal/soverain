@@ -1,6 +1,6 @@
 /**
  * `@soverain/renown-lsp` — stdio lifecycle, corpus state, conversions, and the
- * router subprocess seam (specs/contracts/r3-interfaces.md §1.1, §0.6).
+ * router subprocess seam (specs/contracts/r3-interfaces.rn §1.1, §0.6).
  *
  * The server is the program's resident process: it holds the environment,
  * cards, lock, and near-atoms state, loaded lazily and shared by the sibling

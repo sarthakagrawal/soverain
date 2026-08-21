@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/soverain-kernel/src/evaluate.ts
- * Contract: specs/contracts/m1-interfaces.md §2.3 (evaluate/evaluateForm/
+ * Contract: specs/contracts/m1-interfaces.rn §2.3 (evaluate/evaluateForm/
  * normalize pins, compileForm homomorphism, sameExtension/subsetOf KR010,
  * explain pre-order no-short-circuit deterministic, brand-preserving
  * combinators = normalized compositions), §2.4 (kernel src/index.ts manifest,

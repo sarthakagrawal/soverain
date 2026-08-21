@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-lsp` — the public entry point `[ADR-0010]`.
  *
- * Contract: specs/contracts/r3-interfaces.md §1.3.6: re-exports `runCli`,
+ * Contract: specs/contracts/r3-interfaces.rn §1.3.6: re-exports `runCli`,
  * `startLspServer`, `createServerState`, `resolveActiveDefinition`,
  * `appendReceipt`, `parseReceiptLine`, the conversion helpers, and the
  * public types. `runCli(argv, env)` — `argv[0] === "lsp"`, no further args →

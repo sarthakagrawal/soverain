@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-mcp` — the public entry point `[ADR-0010]`.
  *
- * Contract: specs/contracts/r3-interfaces.md §3.3.8: re-exports `runCli`,
+ * Contract: specs/contracts/r3-interfaces.rn §3.3.8: re-exports `runCli`,
  * `createMcpServer`, `handleMessage`, `MCP_PROTOCOL_VERSION`, the tool
  * table, and the public types; `runCli(argv, env)` — `argv[0] === "mcp"`,
  * no further args, serves stdio until EOF and resolves `0`; extra args →

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — three query kinds × three selectors.
  *
- * Contract: specs/contracts/m2-interfaces.md §2.4 (the selector grammar, the
+ * Contract: specs/contracts/m2-interfaces.rn §2.4 (the selector grammar, the
  * eight semantics pins, RX004/RX005) and §2.6.3 (the float mirrors are
  * *candidate-only*; every candidate is exact-rechecked). Normative:
  * renown-spec-1.0.md §6.1–§6.7 — written search, scope search, inspection, the

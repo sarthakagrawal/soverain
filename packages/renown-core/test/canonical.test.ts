@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/renown-core/src/canonical.ts
- * Contract: specs/contracts/m1-interfaces.md §1.5 (canonicalizeModifier,
+ * Contract: specs/contracts/m1-interfaces.rn §1.5 (canonicalizeModifier,
  * exactEquals, exactKey — registry-blind κ-equality, collapse rules, key
  * rendering), §1.9.1 (canonical decimal payloads);
  * specs/normative/renown-spec-1.0.md §6.4; CONFLICTS #3 (exact mode stays

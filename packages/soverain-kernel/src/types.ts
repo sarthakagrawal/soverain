@@ -2,7 +2,7 @@
  * WorkAtom universe, the closed Rule DSL, the common definition form, and the
  * five branded kernel forms.
  *
- * Contract: specs/contracts/m1-interfaces.md §2.1 (binding, ADR-0005).
+ * Contract: specs/contracts/m1-interfaces.rn §2.1 (binding, ADR-0005).
  * Normative: specs/normative/kernel-1.0.md §1 (shared universe), §3 (FormAtom /
  * FormExpr), §5 (the five forms), frozen-header amendments 1 (glob/prefix) and
  * 2 (the five branded forms are the only sanctioned shared kernel);

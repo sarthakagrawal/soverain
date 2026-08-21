@@ -1,6 +1,6 @@
 /**
  * `@soverain/renown-lsp` — receipt recording on completion-accept
- * (specs/contracts/r3-interfaces.md §1.3).
+ * (specs/contracts/r3-interfaces.rn §1.3).
  *
  * Serve resolution (`resolveActiveDefinition`, §1.3.2 — the same rule as
  * §3.3.1's MCP restatement): the lock's `activeVersion` wins over the card's

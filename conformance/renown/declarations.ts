@@ -2,7 +2,7 @@
  * `@soverain/conformance` — the declaration suite: G8 as a property, the RN006
  * firing table, the conjunctive-merge laws, and the float-widening cross-check.
  *
- * Contract: specs/contracts/m2-interfaces.md §5.2 (this module), §2.2 pins 2–5
+ * Contract: specs/contracts/m2-interfaces.rn §5.2 (this module), §2.2 pins 2–5
  * (conjunctive merge, the §2.2.3 firing table, the environment digest, and the
  * degenerate Prop 6 theorem), §2.6.3 (`floatLo`/`floatHi`, candidate-only, with
  * a mandatory exact recheck), §4.2 (RX006). Normative:
