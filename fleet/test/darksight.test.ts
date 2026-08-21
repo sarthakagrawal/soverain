@@ -59,13 +59,42 @@ function fixture(): string {
 describe("Darksight Fleet inventory", () => {
   test("finds a bijection across the current Renown manifest, registrations, and catalog", () => {
     const inventory = inventoryDarksight(REPO_ROOT, "2026-08-18T00:00:00.000Z");
-    expect(inventory.commands.manifest).toHaveLength(22);
+    expect(inventory.commands.manifest).toHaveLength(32);
     expect(inventory.commands.registered).toEqual(inventory.commands.manifest);
     expect(inventory.commands.catalog).toEqual(inventory.commands.manifest);
-    expect(inventory.settings.manifest).toHaveLength(10);
+    expect(inventory.settings.manifest).toHaveLength(11);
     expect(inventory.settings.catalog).toEqual(inventory.settings.manifest);
     expect(inventory.issues.filter((item) => item.kind === "manifest-drift" || item.kind === "registration-drift")).toHaveLength(0);
     expect(inventory.issues.filter((item) => item.kind === "native-adapter-invalid")).toHaveLength(0);
+  });
+
+  /**
+   * {<The multimodal absorb (2aa4de9) added ten commands and one setting to the
+   * extension manifest without propagating them to the Darksight catalog or the
+   * source-ownership classification, and the count pins above were the only thing
+   * that noticed. This test names the absorbed surface explicitly so the drift
+   * cannot silently reopen behind a corrected count. ^why ^regression>}
+   * {<Ownership must classify every extension source file: an unclassified source is
+   * release-blocking because Darksight cannot know whether it owns presentation for
+   * semantics it has never seen. ^invariant>}
+   */
+  test("carries the absorbed multimodal surface in the catalog and the ownership record", () => {
+    const inventory = inventoryDarksight(REPO_ROOT, "2026-08-18T00:00:00.000Z");
+    const multimodalCommands = [
+      "renown.multimodal.backupArchive",
+      "renown.multimodal.calibrateNumbers",
+      "renown.multimodal.exportArchive",
+      "renown.multimodal.installModel",
+      "renown.multimodal.moveArchive",
+      "renown.multimodal.purgeArchive",
+      "renown.multimodal.start",
+      "renown.multimodal.stop",
+      "renown.multimodal.teach",
+      "renown.multimodal.trainModel",
+    ];
+    for (const command of multimodalCommands) expect(inventory.commands.catalog).toContain(command);
+    expect(inventory.settings.catalog).toContain("renown.multimodal.codesignIdentity");
+    expect(inventory.issues.filter((item) => item.kind === "unclassified-source")).toHaveLength(0);
   });
 
   test("fails a new Renown source file until ownership is explicit", () => {
