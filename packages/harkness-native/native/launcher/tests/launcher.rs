@@ -205,11 +205,12 @@ fn run(workspace: &Workspace, spec: &Path, child_args: &[&str]) -> Output {
         .expect("run launcher")
 }
 
-fn assert_refusal(output: &Output) {
+fn assert_refusal(output: &Output, expected_class: &str) {
     assert_eq!(output.status.code(), Some(125), "wrong status: {output:?}");
     assert!(
-        String::from_utf8_lossy(&output.stderr).starts_with("launcher-refusal: "),
-        "missing refusal prefix: {}",
+        String::from_utf8_lossy(&output.stderr)
+            .starts_with(&format!("launcher-refusal: {expected_class}: ")),
+        "wrong refusal class: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 }
@@ -428,7 +429,7 @@ fn tampered_right_name_refuses_and_never_execs_child() {
     fs::write(&spec_path, tampered).expect("write tampered spec");
 
     let output = run(&workspace, &spec_path, &["mark", "marker-dir/ran"]);
-    assert_refusal(&output);
+    assert_refusal(&output, "spec");
     assert!(!workspace.path("marker-dir/ran").exists(), "child ran after tamper");
 }
 
@@ -443,7 +444,7 @@ fn directory_kind_mismatch_refuses_and_never_execs_child() {
     );
 
     let output = run(&workspace, &spec, &["mark", "marker-dir/ran"]);
-    assert_refusal(&output);
+    assert_refusal(&output, "anchor");
     assert!(!workspace.path("marker-dir/ran").exists(), "child ran after kind mismatch");
 }
 
@@ -471,8 +472,36 @@ fn empty_policy_digest_refuses_and_never_execs_child() {
         .env_remove("HARK_SHADOW")
         .output()
         .expect("run empty-digest launcher");
-    assert_refusal(&output);
+    assert_refusal(&output, "cli");
     assert!(!workspace.path("marker-dir/ran").exists(), "child ran with empty digest");
+}
+
+#[test]
+fn nonempty_malformed_policy_digest_refuses_cli_and_never_execs_child() {
+    let workspace = Workspace::new("malformed-digest");
+    fs::create_dir(workspace.path("marker-dir")).expect("marker dir");
+    let spec = build_spec(
+        &workspace,
+        plan(&[], &["marker-dir"], &["marker-dir"]),
+    );
+    let output = Command::new(env!("CARGO_BIN_EXE_launcher"))
+        .arg("--spec")
+        .arg(&spec)
+        .arg("--workspace")
+        .arg(&workspace.root)
+        .arg("--policy-digest")
+        .arg("a".repeat(63))
+        .arg("--revision")
+        .arg(REVISION)
+        .arg("--")
+        .arg(workspace.path("zz-probe"))
+        .arg("mark")
+        .arg("marker-dir/ran")
+        .env_remove("HARK_SHADOW")
+        .output()
+        .expect("run malformed-digest launcher");
+    assert_refusal(&output, "cli");
+    assert!(!workspace.path("marker-dir/ran").exists(), "child ran with malformed digest");
 }
 
 // {<Mirror sweep: read allow/deny, write allow/deny, native/shadow, inherited/
