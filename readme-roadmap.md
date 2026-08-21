@@ -1,8 +1,0 @@
-
-## Taro
-
-## Trow
-
-## Memore
-
-## Sprint
