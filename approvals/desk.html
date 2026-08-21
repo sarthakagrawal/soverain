@@ -1,0 +1,500 @@
+<title>The Approval Desk</title>
+<style>
+  :root{
+    --bg:#ffffff; --ink:#000000; --dim:#6b6b6b; --line:#000000;
+    --field:#f2f2f2; --stamp:#000000; --on-stamp:#ffffff; --warn:#b30000;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+    --bg:#000000; --ink:#f2f2f2; --dim:#8a8a8a; --line:#f2f2f2;
+    --field:#141414; --stamp:#f2f2f2; --on-stamp:#000000; --warn:#ff5252;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#000000; --ink:#f2f2f2; --dim:#8a8a8a; --line:#f2f2f2;
+    --field:#141414; --stamp:#f2f2f2; --on-stamp:#000000; --warn:#ff5252;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--mono);
+       font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:60rem; margin:0 auto; padding:0 1rem 6rem;}
+
+  header{border-bottom:4px solid var(--line); padding:2.2rem 0 1rem; margin-bottom:0;}
+  h1{font-size:clamp(1.6rem,5vw,2.4rem); margin:0; letter-spacing:-.02em; font-weight:700; text-transform:uppercase;}
+  .sub{color:var(--dim); margin:.6rem 0 0; max-width:46rem; font-size:13px;}
+  .meta{display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; margin-top:.9rem; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim);}
+
+  nav{display:flex; flex-wrap:wrap; gap:0; border-bottom:4px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:9;}
+  .chip{font:inherit; font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+        background:transparent; color:var(--ink); border:0; border-right:1px solid var(--line);
+        padding:.7rem 1rem; cursor:pointer;}
+  .chip:last-child{border-right:0;}
+  .chip[aria-pressed="true"]{background:var(--stamp); color:var(--on-stamp);}
+  .chip:focus-visible{outline:3px solid var(--warn); outline-offset:-3px;}
+
+  .card{border-bottom:1px solid var(--line); padding:1.6rem 0 1.8rem;}
+  .card[hidden]{display:none;}
+  .head{display:flex; gap:.8rem; align-items:flex-start; flex-wrap:wrap;}
+  .num{font-size:11px; letter-spacing:.1em; color:var(--dim); padding-top:.35rem;}
+  .act{background:var(--stamp); color:var(--on-stamp); font-size:11px; letter-spacing:.18em;
+       text-transform:uppercase; padding:.28rem .6rem; font-weight:700; white-space:nowrap;}
+  .notready{background:transparent; color:var(--warn); border:2px solid var(--warn);
+            font-size:11px; letter-spacing:.14em; text-transform:uppercase; padding:.22rem .5rem; font-weight:700;}
+  h2{font-size:clamp(1.05rem,2.6vw,1.35rem); margin:0; font-weight:700; letter-spacing:-.01em; flex:1 1 18rem; line-height:1.25;}
+  dl{margin:1rem 0 0; display:grid; grid-template-columns:7.5rem 1fr; gap:.3rem .9rem; font-size:13px;}
+  dt{color:var(--dim); font-size:11px; letter-spacing:.12em; text-transform:uppercase; padding-top:.15rem;}
+  dd{margin:0;}
+  .payload{margin-top:1.1rem; border:2px solid var(--line); background:var(--field);}
+  .bar{display:flex; justify-content:space-between; align-items:center; gap:.5rem;
+       border-bottom:1px solid var(--line); padding:.35rem .5rem .35rem .7rem;}
+  .path{font-size:11px; color:var(--dim); letter-spacing:.06em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .copy{font:inherit; font-size:11px; letter-spacing:.14em; text-transform:uppercase; font-weight:700;
+        background:var(--stamp); color:var(--on-stamp); border:0; padding:.32rem .8rem; cursor:pointer;}
+  .copy:active{transform:translateY(1px);}
+  .copy:focus-visible{outline:3px solid var(--warn); outline-offset:2px;}
+  pre{margin:0; padding:.9rem; overflow-x:auto; font-size:12.5px; line-height:1.55; white-space:pre;}
+
+  footer{border-top:4px solid var(--line); margin-top:2.5rem; padding-top:1rem; color:var(--dim); font-size:11px; letter-spacing:.06em; line-height:1.9;}
+  @media (max-width:640px){ dl{grid-template-columns:1fr; gap:.15rem;} dt{margin-top:.5rem;} }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>The Approval Desk</h1>
+    <p class="sub">Every act that only you can perform, with the literal bytes of the act — the JSON to paste, the command to run, the line to reply. Nothing here describes an action; each card carries it.</p>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <nav id="filters" aria-label="Filter by act"></nav>
+  <main id="desk"></main>
+  <footer id="colophon"></footer>
+</div>
+
+<script type="text/renown" data-file="approvals/items.rn">
+{<record: approval-item
+schema: soverain/approval-item@1
+id: authority-record
+act: paste
+ready: yes
+title: Amend the authority record so seven documents can move
+why: specs/normative/renown-authority.json is a protected file — an agent may not author a byte of it.
+after: Two ADRs and five interface contracts join the rest of the corpus in renown; an agent does the moves and the reference rewrite.
+blocking: 7 documents held back from the .rn sweep
+payload: approvals/payloads/authority-record.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: systemd-globs
+act: paste
+ready: yes
+title: Close the governance gap the manifest never recorded
+why: fleet/config/** is governance; only you can amend the manifest that defines governance.
+after: The manifest matches the ruling it was supposed to encode; R2 can be staged without a known discrepancy in it.
+blocking: R2 sitting (recommended same session)
+payload: approvals/payloads/systemd-globs.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: claude-md-pointer
+act: paste
+ready: yes
+title: Repoint your global instructions at the renamed files
+why: ~/.claude/CLAUDE.md is yours; nothing in this repository may edit it.
+after: Agents stop being told to read three files that no longer exist under those names.
+blocking: nothing — but every future session reads the stale line
+payload: approvals/payloads/claude-md-pointer.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: o8-like
+act: decide
+ready: yes
+title: O8 — does a like write the contact sheet?
+why: What counts as revealed preference is a value axiom, not an engineering call.
+after: The contact-sheet write path in goodwill v1, and the like vectors of its property suite.
+blocking: goodwill v1 write path; the positive half of the wall's first scope set
+payload: approvals/payloads/o8-like.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: o6-visions
+act: decide
+ready: yes
+title: O6 — three seed visions, or three explicit parkings
+why: Product vision is the one input agents cannot generate.
+after: Demands and draft-ahead work for whichever apps get a paragraph; honest census rows for the rest.
+blocking: Phase 3 width over three of eleven consumers
+payload: approvals/payloads/o6-visions.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: c5-audit
+act: sign
+ready: yes
+title: C5 — accept the published honesty claim
+why: It is the program's published claim about itself; nothing that produced it may sign it off.
+after: C5 closes — the last sign-off of the renown program besides Fable's acceptance of R4.
+blocking: nothing sequences behind it
+payload: approvals/payloads/c5-audit.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: c3-smoke
+act: run
+ready: yes
+title: C3 — drive the packaged extension once, by hand
+why: A human hand on a real GUI is the one test surface an agent cannot drive.
+after: C3 closes — the last GUI checkpoint of the renown program.
+blocking: nothing sequences behind it
+payload: approvals/payloads/c3-smoke.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: hetzner-snapshot
+act: run
+ready: yes
+title: Turn on backups for the box
+why: A console toggle on an account agents are prohibited from touching.
+after: The first enforcement deploy becomes reversible instead of a rebuild.
+blocking: first enforcement deploy of the wall
+payload: approvals/payloads/hetzner-snapshot.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: dup-docs
+act: decide
+ready: yes
+title: Two analyses exist twice — say which copy is real
+why: Choosing between two divergent 200KB documents is a reading decision, and this one is delegable if you would rather it be.
+after: The sweep completes; the duplicate is deleted and the record is single-valued.
+blocking: nothing
+payload: approvals/payloads/dup-docs.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: ceremonies
+act: sign
+ready: no
+title: R1 to R4 — nothing is staged for your key yet
+why: Only you hold the signing authority; but a ceremony needs a frozen candidate and an independent audit before it can reach you.
+after: Each landed ceremony is the activation gate for its paths; draft-ahead work resumes with no further ruling.
+blocking: R3 is closest — it is sign-only, and one word starts the staging
+payload: approvals/payloads/ceremonies.txt
+^approval-item>}
+</script>
+<script type="text/plain" data-payload="authority-record">
+# STEP 1 — replace the whole contents of specs/normative/renown-authority.json with:
+
+{
+  "schema": "renown-authority@1",
+  "grammarVersion": "renown/1.1",
+  "governingDocuments": [
+    "specs/normative/renown-spec-1.0.md",
+    "specs/normative/renown-types-1.0.md",
+    "specs/normative/renown-spec-1.1.md",
+    "specs/normative/renown-types-1.1.md"
+  ],
+  "governingDecisions": [
+    "adr/0004-normative-spec-freeze.rn",
+    "adr/0021-case-aware-renown-lexeme-families.rn"
+  ],
+  "interfaceContracts": [
+    "specs/contracts/m1-interfaces.rn",
+    "specs/contracts/m2-interfaces.rn",
+    "specs/contracts/r3-interfaces.rn",
+    "specs/contracts/renown-1.1-bridge.rn",
+    "specs/contracts/renown-1.1-interfaces.rn"
+  ],
+  "authorityRule": "The listed documents are the governing Renown authority. Versioned 1.0 documents are frozen provenance and may not be rewritten when a later version becomes current."
+}
+
+# STEP 2 — say "authority record amended" and an agent runs these seven moves
+# plus the reference rewrite across the tree, and re-runs the full suite:
+
+git mv adr/0004-normative-spec-freeze.md adr/0004-normative-spec-freeze.rn
+git mv adr/0021-case-aware-renown-lexeme-families.md adr/0021-case-aware-renown-lexeme-families.rn
+git mv specs/contracts/m1-interfaces.md specs/contracts/m1-interfaces.rn
+git mv specs/contracts/m2-interfaces.md specs/contracts/m2-interfaces.rn
+git mv specs/contracts/r3-interfaces.md specs/contracts/r3-interfaces.rn
+git mv specs/contracts/renown-1.1-bridge.md specs/contracts/renown-1.1-bridge.rn
+git mv specs/contracts/renown-1.1-interfaces.md specs/contracts/renown-1.1-interfaces.rn
+
+# NOTE: the four specs/normative/*.md governingDocuments deliberately do NOT move —
+# they are frozen provenance under ADR-0004, and a rename is a rewrite of identity.
+</script>
+<script type="text/plain" data-payload="c3-smoke">
+# The vsix is already built: products/renown-vscode/renown-vscode.vsix (512 KB)
+
+code --profile renown-smoke --install-extension \
+  ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix
+
+cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke
+code --profile renown-smoke /tmp/renown-smoke
+
+# CHECK, IN ORDER — six things:
+#   1. the extension activates with no error toast
+#   2. diagnostics appear on annotated documents
+#   3. completion at a handle occurrence offers the active definition
+#   4. accepting a completion adds a line to .renown/receipts/lsp.jsonl
+#   5. the audit status bar shows a REAL percentage — not NaN%
+#   6. the card preview panel renders
+
+# KNOWN honest limitation: under the packaged Node-runtime fallback the language
+# server may fail at start via a transitive node:sqlite import. That is the known
+# path — record what you see rather than treating it as a new defect.
+
+# Then reply: C3: <what you saw>
+</script>
+<script type="text/plain" data-payload="c5-audit">
+# THE EXACT CLAIM, from renown/docs/identity-audit.json:
+
+  informedUseRate   0.1875   (3 informed of 16 level-0 occurrences)
+  receipts          4 records, 0 malformed, across 2 files
+  receiptJoins      3, every one joined at span grain
+  rawUses           13 counted, 1 judged
+  scope             demo-corpus ONLY
+  repoCorpus        null, with a stated reason — it claims nothing about this repository
+
+# Reply with one line:
+
+C5: accept as stated
+C5: reject  — <what is wrong>      (any change to a published claim is a new ADR, not an edit)
+
+# Two independent implementations re-derived these numbers. What remains is the
+# owner's acceptance, which cannot be delegated to anything that produced it.
+</script>
+<script type="text/plain" data-payload="ceremonies">
+# NOTHING IS STAGED FOR SIGNATURE YET. This is what a sitting will look like, and
+# what has to exist first. Do not run these today.
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under:
+#   fleet/.local/protected-changes/<change-id>/
+
+# It reruns the fixed allowlisted gates, stages ONLY the approved paths, creates the
+# signed commit with authorship and approval trailers, records the nonce, and stops
+# before push. Required trailers:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+
+# WHAT MUST EXIST FIRST, per ceremony:
+#   R1  harknessPaths — the wall's waves must be green. Only W1 of six is built, so
+#       the two byte-sets (conformance/harkness/native-execution.ts and its .test.ts
+#       sibling) do not exist yet. NOT READY.
+#   R2  schemas + generic control paths — split: the schemas, gate.ts, promotion.ts,
+#       linux-promotion-entry.ts and the two systemd units are DIRECT-HUMAN bytes (no
+#       receipt route); the rest is an ordinary ceremony. Bring the governanceGlobs
+#       paste (item 02) to the same sitting. NOT STAGED.
+#   R3  darksight workbench boundary — SIGN-ONLY: all six design questions are already
+#       ruled (ADR-0025), seven paths fixed. This is the one closest to ready; it needs
+#       an agent to stage the manifest and a fresh-context audit. Say "stage R3" and
+#       that work starts.
+#   R4  account-auth bootstrap — WHOLLY governance, direct-human-authored. No receipt
+#       route exists for those bytes.
+
+# The one thing you can do today: say "stage R3" (or "stage R2's receipt half").
+</script>
+<script type="text/plain" data-payload="claude-md-pointer">
+# In ~/.claude/CLAUDE.md, the C'est Penguin block names three files that were
+# renamed today. Replace that line with:
+
+- Read `README.md`, `CLAUDE.md`, `DECISIONS.rn`, `dev_status.rn`, `DEVELOPMENT_PLAN.rn`, `.cestpenguin/runtime/pending-proposals.md`, and `.cestpenguin/runtime/proposal-events.md` before taking action.
+
+# And in the two lines below it, `DECISIONS.md` -> `DECISIONS.rn`,
+# `dev_status.md` -> `dev_status.rn`, `DEVELOPMENT_PLAN.md` -> `DEVELOPMENT_PLAN.rn`.
+</script>
+<script type="text/plain" data-payload="dup-docs">
+# Two analyses exist as BOTH a markdown and a renown file, with different contents.
+# The sweep refused to overwrite either. Which one is authoritative is a reading
+# decision, not a mechanical one.
+
+  design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.md   30,098 bytes
+  design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.rn   31,360 bytes
+  diff -u design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.md design_questions/codex-analysis/renown-for-code/RAG-AS-RULE-ANALYSIS.rn | less
+
+  design_questions/contributions-and-conjectures/contributions-and-conjectures.md   213,396 bytes
+  design_questions/contributions-and-conjectures/contributions-and-conjectures.rn   275,966 bytes
+  diff -u design_questions/contributions-and-conjectures/contributions-and-conjectures.md design_questions/contributions-and-conjectures/contributions-and-conjectures.rn | less
+
+# Reply with one line per pair, e.g.:
+#   RAG-AS-RULE-ANALYSIS: keep .rn
+#   contributions-and-conjectures: keep .md, delete .rn
+# or 'you read them and decide' — this one is delegable.
+</script>
+<script type="text/plain" data-payload="hetzner-snapshot">
+# Hetzner Cloud console -> project -> server soverain01-8gb-hil
+#   -> Backups tab -> Enable Backups
+# (20% of server cost; keeps 7 rolling daily snapshots)
+
+# WHY IT BLOCKS: the first enforcement deploy installs a kernel-level policy daemon.
+# If a ruleset locks the box out, a snapshot is the difference between a rollback and
+# a rebuild. Everything else on that machine is ready and verified.
+
+# Then reply: snapshots on
+</script>
+<script type="text/plain" data-payload="o6-visions">
+# One paragraph each, or park it. Fill in only the ones you actually want in the
+# first width expansion; parking the rest explicitly IS an answer.
+
+wholenest-studio browser:
+   what it is for / who it serves / what it must never become
+
+shell vibes:
+   what it is for / who it serves / what it must never become
+
+bshown:
+   what it is for / who it serves / what it must never become
+
+# Everything downstream — demands, boundaries, fixtures — derives mechanically once
+# the paragraph exists. This is the one input agents cannot generate.
+# If you say nothing: all three stay parked, and Phase 3 width is computed only over
+# consumers that have specs or live repos (darksight, shore, athena, breel,
+# salt-anglers).
+</script>
+<script type="text/plain" data-payload="o8-like">
+# Reply with ONE line. The three options, verbatim:
+
+O8: yes-weakest-tier
+   Likes write the contact sheet at the lowest weight; allocation stays zero.
+   Preference surface is maximally sensitive.   <-- RECOMMENDED
+
+O8: no-likes-are-noise
+   Only substantive engagement (time, revenue, reuse) writes preference.
+   The sheet stays costly-signal-only.
+
+O8: yes-but-decaying
+   Likes write and expire unless reinforced by substantive engagement.
+   Sensitivity without permanence.
+
+# Conservation holds under all three (allocation is zero regardless). What differs
+# is whose gradient the contact sheet becomes.
+# If you say nothing: NO — exclusion is cheapest to reverse, because git history
+# preserves likes and inclusion can be backfilled; including-then-removing would
+# rewrite ledger history.
+</script>
+<script type="text/plain" data-payload="systemd-globs">
+# In fleet/config/protected-surface.manifest.json, replace the "governanceGlobs"
+# array with this (one line added: fleet/linux/systemd/**):
+
+  "governanceGlobs": [
+      "bootstrap-linux.sh",
+      "bootstrap/**",
+      "fleet/config/**",
+      "fleet/linux/systemd/**",
+      "fleet/schemas/**",
+      "fleet/src/gate.ts",
+      "fleet/src/linux-promotion-entry.ts",
+      "fleet/src/promotion.ts",
+      "fleet/src/protected-change.ts",
+      "fleet/src/protected.ts",
+      "fleet/test/protected-change.test.ts"
+  ]
+
+# WHY: the 2026-08-19 adjudication ruled the two systemd units governance, but the
+# manifest never said so. fleet/config/** is itself governance, so only you can
+# close the gap. Recommended at the same sitting as R2.
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var KEYS=["schema","id","act","ready","title","why","after","payload","blocking"];
+  var recs=[];
+  document.querySelectorAll('script[type="text/renown"]').forEach(function(b){
+    var re=/\{<record: approval-item([\s\S]*?)\^approval-item>\}/g, m;
+    while((m=re.exec(b.textContent))!==null){
+      var r={};
+      m[1].split("\n").forEach(function(line){
+        var i=line.indexOf(":"); if(i<1) return;
+        var k=line.slice(0,i).trim(); if(KEYS.indexOf(k)===-1) return;
+        r[k]=line.slice(i+1).trim();
+      });
+      if(r.id) recs.push(r);
+    }
+  });
+  function payloadFor(id){
+    var n=document.querySelector('script[data-payload="'+id+'"]');
+    return n?n.textContent.replace(/^\n/,"").replace(/\n$/,""):"";
+  }
+  function el(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!==undefined)n.textContent=x; return n;}
+
+  var ORDER={paste:0,decide:1,run:2,sign:3};
+  recs.sort(function(a,b){
+    if((a.ready==="no")!==(b.ready==="no")) return a.ready==="no"?1:-1;
+    return (ORDER[a.act]===undefined?9:ORDER[a.act])-(ORDER[b.act]===undefined?9:ORDER[b.act]);
+  });
+
+  function count(a){return recs.filter(function(r){return r.act===a;}).length;}
+  var ready=recs.filter(function(r){return r.ready!=="no";}).length;
+  document.getElementById("meta").textContent =
+    recs.length+" acts · "+ready+" actionable now · "+
+    count("paste")+" paste · "+count("decide")+" decide · "+count("run")+" run · "+count("sign")+" sign";
+
+  var desk=document.getElementById("desk");
+  recs.forEach(function(r,i){
+    var card=el("article","card"); card.dataset.act=r.act;
+    var head=el("div","head");
+    head.appendChild(el("span","num",String(i+1).padStart(2,"0")));
+    head.appendChild(el("span","act",r.act));
+    if(r.ready==="no") head.appendChild(el("span","notready","not ready"));
+    head.appendChild(el("h2",null,r.title||r.id));
+    card.appendChild(head);
+
+    var dl=document.createElement("dl");
+    [["why you",r.why],["after",r.after],["blocking",r.blocking]].forEach(function(p){
+      if(!p[1]) return;
+      dl.appendChild(el("dt",null,p[0]));
+      dl.appendChild(el("dd",null,p[1]));
+    });
+    card.appendChild(dl);
+
+    var text=payloadFor(r.id);
+    if(text){
+      var box=el("div","payload");
+      var bar=el("div","bar");
+      bar.appendChild(el("span","path",r.payload||""));
+      var btn=el("button","copy","copy");
+      btn.type="button";
+      btn.addEventListener("click",function(){
+        var done=function(ok){ btn.textContent=ok?"copied":"select it"; setTimeout(function(){btn.textContent="copy";},1600); };
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});
+        } else {
+          var s=window.getSelection(), rg=document.createRange();
+          rg.selectNodeContents(box.querySelector("pre")); s.removeAllRanges(); s.addRange(rg); done(false);
+        }
+      });
+      bar.appendChild(btn);
+      box.appendChild(bar);
+      var pre=document.createElement("pre"); pre.textContent=text; box.appendChild(pre);
+      card.appendChild(box);
+    }
+    desk.appendChild(card);
+  });
+
+  var nav=document.getElementById("filters");
+  [["all","everything"],["paste","paste"],["decide","decide"],["run","run"],["sign","sign"]].forEach(function(p,idx){
+    var b=el("button","chip",p[1]); b.type="button";
+    b.setAttribute("aria-pressed",idx===0?"true":"false");
+    b.addEventListener("click",function(){
+      nav.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed","false");});
+      b.setAttribute("aria-pressed","true");
+      desk.querySelectorAll(".card").forEach(function(c){c.hidden = p[0]!=="all" && c.dataset.act!==p[0];});
+    });
+    nav.appendChild(b);
+  });
+
+  document.getElementById("colophon").textContent =
+    "Set from approvals/items.rn (soverain/approval-item@1) with each payload embedded verbatim from approvals/payloads/, so the same bytes serve this page and the command line. Format in approvals/FORMAT.rn. Regenerated whenever the desk changes. A card marked NOT READY stays on the desk with the reason showing rather than being hidden until someone stages it.";
+})();
+</script>

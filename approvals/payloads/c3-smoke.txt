@@ -1,0 +1,21 @@
+# The vsix is already built: products/renown-vscode/renown-vscode.vsix (512 KB)
+
+code --profile renown-smoke --install-extension \
+  ~/dev/soverain2/products/renown-vscode/renown-vscode.vsix
+
+cp -R ~/dev/soverain2/conformance/fixtures/renown-e2e/corpus/stage-1 /tmp/renown-smoke
+code --profile renown-smoke /tmp/renown-smoke
+
+# CHECK, IN ORDER — six things:
+#   1. the extension activates with no error toast
+#   2. diagnostics appear on annotated documents
+#   3. completion at a handle occurrence offers the active definition
+#   4. accepting a completion adds a line to .renown/receipts/lsp.jsonl
+#   5. the audit status bar shows a REAL percentage — not NaN%
+#   6. the card preview panel renders
+
+# KNOWN honest limitation: under the packaged Node-runtime fallback the language
+# server may fail at start via a transitive node:sqlite import. That is the known
+# path — record what you see rather than treating it as a new defect.
+
+# Then reply: C3: <what you saw>
