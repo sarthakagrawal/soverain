@@ -8,8 +8,8 @@ Authoritative backlog for the Soverain implementation program. Source plans:
 M5–M17 graph). Edited only at gates; every delta gets one line in the changelog
 at the bottom.
 
-Model policy **v3 [ADR-0029, 2026-08-20]** — three roles, and the seam between
-two of them is renown:
+Model policy **v4 [ADR-0032, amended by ADR-0033, 2026-08-20]** — three roles,
+and the seam between two of them is renown:
 
 - **Orchestration = Opus 5** — planning, triage, dispatch, gate adjudication,
   the two viewers.
@@ -17,9 +17,10 @@ two of them is renown:
   consumer side; **every request it makes of the stack is a written renown
   document** (`fleet/capability-demand@1` demands and characterizations). Sol
   writes no soverain2 stack code.
-- **Engineering = Fable** — ALL implementation inside soverain2, dispatched
-  `--model claude-fable-5`. Supersedes the Sonnet-5 interim executor ruling;
-  Sonnet-5 is retired from this program.
+- **Engineering** — Fable's scope is exactly TWO builds [ADR-0032]: provable
+  separation (the wall) and the authorship loop. {<The authorship loop LANDED 2026-08-20 (17/17, merge 4b6b91f); the wall is W1-of-six. Linux-requiring waves are ENGINEERED BY SOL on the box and REVIEWED by Fable here [ADR-0033] — the seam is a branch, not a machine. ^status ^division>} Everything else runs the
+  standing ladder: implementation **Sonnet 5**, fallback **Opus 4.8**.
+  Sonnet-5 is UN-retired; ADR-0029's retirement lapsed with its allocation.
 
 The demand queue is literally the interface between specification and
 construction. Acceptance independence holds: gate agents run fresh, with no
@@ -242,7 +243,7 @@ PLAN v2; they re-anchor when O6/O7 resolve.**
   digests) — never an app-side workaround (merge-gate smell list still applies). Unblock
   is per-consumer; each capability's activation gates on its parity receipt and, where
   paths are protected, on the exact-byte signed approval (ADR-0022).
-- **Authoring rule [ADR-0023, extended by ADR-0030]**: any file that would be `.md` or
+- **Authoring rule [ADR-0023, extended by ADR-0030 and ADR-0035]**: prose is authored `.rn` — 165 tracked `.md` files were converted 2026-08-20 and only six enumerated classes remain `.md` (governance, frozen normative, authority-named, frozen fixtures, ecosystem-mandated, end-user docs); `specs/rename-ledger.rn` holds every pair. Any file that would be `.md` or
   `.json` is authored `.rn` (or projected `.rnd`); ecosystem-mandated files
   (package.json, tsconfig) are checked-in projections with `.rn` canonical. The two
   pre-existing `fleet/type-change-proposals/*.md` are grandfathered but indexed by the
@@ -258,6 +259,18 @@ PLAN v2; they re-anchor when O6/O7 resolve.**
   Implementation questions never surface. Anything physically impossible for agents
   appears in the same viewer as a `physical-ask` record; Fable executes everything
   else itself (Phase 0 included).
+- **An absorb is gated by the whole tree [ADR-0034]**: work authored outside the
+  harness — a concurrent session's files in the working tree — does not commit until
+  `bun test` has run over the WHOLE repository, with before→after counts in the commit
+  body. Cross-surface propagation (Darksight catalog, `source-ownership.json`, claim
+  checkers, node-smoke export sweeps) happens in the same commit, not as follow-up.
+  (Learned 2026-08-20: a 130/130 product-scoped gate left two release-blocking drifts
+  on main for three hours; the full-tree run then found a third mirror the ADR itself
+  had missed.)
+- **Never let an executor touch shared git config**: worktrees share `.git/config`;
+  one executor set `core.bare=true`, produced an empty-tree commit, and broke the
+  parent checkout until the flag was reset. Verify a task branch's tree is non-empty
+  before trusting its report. (Learned 2026-08-20.)
 - **Task shape**: TaskRequest = one module boundary; 3–7 subtasks; 5–15 tests each;
   wave 0 = interfaces + fixtures; one manifest-owner task per wave; `--max-concurrent 3`.
 - **3-attempt locks**: never re-dispatch verbatim; triage (tests wrong / too big / spec
