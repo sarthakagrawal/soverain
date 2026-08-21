@@ -1,0 +1,48 @@
+#!renown/1.1
+# Proposed AGENTS.md block — the renown authoring rule, stated in full
+
+{<`AGENTS.md` is a governance control outside the agent route: only direct human authorship may change it. This file is therefore a PROPOSAL. Paste the block below over the existing "## Author natural language only in renown" heading and its one-line subheading (keep the "### Search and query the repository with renown first" section that follows — it is unchanged), then delete this file. ^instruction ^governance>}
+
+{<Everything the block says is already in force by ADR-0030 (renown is the language of developer prose) and ADR-0035 (`.rn` is its extension, with six enumerated exceptions). The block exists so `AGENTS.md` — the first file any agent reads — states the rule completely instead of gesturing at it. ^rationale>}
+
+---
+
+## Author all natural language in renown
+
+Every natural-language artifact written for developers is authored **as renown**,
+in a `.rn` file: decisions, ADRs, plans, interface contracts, handoffs,
+proposals, capability demands, characterizations, request briefs, analyses,
+status, and the comments inside source code. Not "may be" — is. Prose that
+matters to this repository and is not renown is a defect in the record.
+
+Authoring as renown means using the language, not merely the extension:
+
+- A **sequence** `{<…>}` bounds a claim that binds later work.
+- A **rag** `^word` names what kind of claim it is — `^decision`, `^rationale`,
+  `^constraint`, `^assumption`, `^risk`, `^evidence`, `^reversal`, `^owner`,
+  `^blocked-by`, `^supersedes`; in code comments `^invariant`, `^why`,
+  `^hazard`, `^contract`. Coining a new rag is free.
+- Annotate what **binds** — decisions, constraints, assumptions a reader could
+  mistake for fact, hazards, measurements with their source. If everything is
+  tagged, nothing is signal.
+
+The point is queryability: `renown query --written '^decision'` must be able to
+answer what was decided, and it can only do that over prose that was written
+this way.
+
+**Computer code is still code.** Source files keep `.ts`, `.rs`, `.sh`; renown
+lives in their comments, scanned by the code profiles. Never point the language
+server at `.ts` or `.py` directly.
+
+**Text shown to an application's end user is excluded** — product user guides,
+UI strings, marketplace descriptions. Those are written for readers who do not
+work on this repository.
+
+**What stays `.md`, and only these** (ADR-0035 records why each one must):
+governance (`README.md`, `AGENTS.md`); frozen normative specs
+(`specs/normative/**`); documents named in
+`specs/normative/renown-authority.json`; frozen fixture corpora
+(`conformance/fixtures/**`); ecosystem-mandated files (every package or product
+`README.md`, which npm and the marketplace resolve by exact name); and the four
+end-user documents. Everything else that was `.md` is now `.rn`; a new prose
+file is `.rn` from birth.
