@@ -2,7 +2,7 @@
 /**
  * `@soverain/renown-index` — the unified `renown` front door (dev CLI).
  *
- * Contract: specs/contracts/r1-interfaces.md §2.1 — the frozen seventeen-verb
+ * Contract: specs/contracts/r1-interfaces.rn §2.1 — the frozen seventeen-verb
  * table-driven router, written once for the program. After R1 no wave edits
  * this file again; every later capability arrives through the seams pinned
  * here:

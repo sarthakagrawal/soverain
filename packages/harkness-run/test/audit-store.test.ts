@@ -1,11 +1,11 @@
 /**
  * Red-phase suite for packages/harkness-run/src/audit-store.ts
- * Contract: specs/contracts/m3-interfaces.md §2.3 (SqliteAuditStore over
+ * Contract: specs/contracts/m3-interfaces.rn §2.3 (SqliteAuditStore over
  * soverain-sqlite — the declared cross-stream DAG edge; pinned schema v1;
  * resolveDatabasePath("hark", "audit.db", env); append validates via
  * validateAuditRecord; tail newest-first; query filters; append-only surface),
  * §4 (HK101). Normative: authority-model-1.0.md §6 (audit is append-only and
- * queryable). architecture.md §2.3 (audit-store depends on soverain-sqlite).
+ * queryable). architecture.rn §2.3 (audit-store depends on soverain-sqlite).
  *
  * Single subtask: 10 tests must pass.
  */

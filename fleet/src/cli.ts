@@ -72,11 +72,11 @@ function snapshot(): FleetSnapshot {
 function writeReports(value: FleetSnapshot) {
   const ledger = deriveCapabilityLedger(value.generatedAt, root);
   const reports = new Map<string, string>([
-    ["adoption-and-violations.md", adoptionReport(value)],
-    ["production-readiness.md", readinessReport(value)],
-    ["greenfield-opportunities.md", greenfieldReport(value)],
-    ["stack-gaps.md", stackGapsReport(value, ledger)],
-    ["capabilities.md", capabilityReport(ledger)],
+    ["adoption-and-violations.rn", adoptionReport(value)],
+    ["production-readiness.rn", readinessReport(value)],
+    ["greenfield-opportunities.rn", greenfieldReport(value)],
+    ["stack-gaps.rn", stackGapsReport(value, ledger)],
+    ["capabilities.rn", capabilityReport(ledger)],
   ]);
   const localRoot = join(root, "fleet/.local");
   const reportRoot = join(root, "fleet/reports");
@@ -101,7 +101,7 @@ function writeReports(value: FleetSnapshot) {
   for (const [name, text] of reports) writeFileSync(join(reportRoot, name), text, "utf8");
   for (const projectId of ["mita", "ai-skill-creation", "proctor", "athena", "analog-futures", "capture-one"]) {
     const project = value.projects.find((item) => item.id === projectId);
-    if (project) writeFileSync(join(packetRoot, `${projectId}.md`), migrationPacket(project, value.generatedAt), "utf8");
+    if (project) writeFileSync(join(packetRoot, `${projectId}.rn`), migrationPacket(project, value.generatedAt), "utf8");
   }
 }
 

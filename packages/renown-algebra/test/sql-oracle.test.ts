@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-algebra/src/sql-oracle.ts — the SQL
  * translation over `renown-dataset/1` (the conformance oracle).
- * Contract: specs/contracts/r2-interfaces.md §1.4 (translation rules over
+ * Contract: specs/contracts/r2-interfaces.rn §1.4 (translation rules over
  * documents/sequences/occurrences/full_pairs; raw = pre-frontier sorted
  * seq_id, matches = post-frontier with per-leaf contributions; CAST-widened
  * candidacy with exact TS recheck via compareDecimal; the dataset's own

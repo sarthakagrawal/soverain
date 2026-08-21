@@ -16,7 +16,7 @@
  *
  * (b) Honest uncharacterized records. No census characterization pass has run over these
  *     repos, so the records must not pretend otherwise. Goals are the superseded plan's own
- *     words (dev_plan.md, "M15 — Rough Harbors" / "M16 — RSG" / "M17 — Press"; light
+ *     words (dev_plan.rn, "M15 — Rough Harbors" / "M16 — RSG" / "M17 — Press"; light
  *     record-format editing only). Repositories are the observed git remotes, read 2026-08-20:
  *       rough_harbors  origin git@github.com:sarthakagrawal/rough_harbors.git -> github:sarthakagrawal/rough_harbors
  *       feedmind (rsg) NO remote configured -> fallback github:sarthakagrawal/feedmind
@@ -63,7 +63,7 @@
  *     looseState "current"). Candidate count stays 29 — absorption adds outcomes only.
  *
  * Sibling author-path amendments in fleet/test/nativeization.test.ts (standing
- * inverted-assertion rule, DECISIONS.md R1-close instances): the [1..8] priority pin inverts
+ * inverted-assertion rule, DECISIONS.rn R1-close instances): the [1..8] priority pin inverts
  * to [1..11] and the 37-record census-shape pin inverts to 40. Candidate-count 29 and the
  * schedule-front pins survive by construction. nativeization-check-scope.test.ts needs no
  * amendment: its fixtures derive from CONSUMER_PRIORITY and its literal lines name priorities

@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-identity/src/expand.ts — query
  * integration through the R1 seam (+ this task writes src/index.ts
  * [ADR-0008], so the router's identity-flag delegation starts resolving).
- * Contract: specs/contracts/r2-interfaces.md §2.6 (base fidelity byte-equal
+ * Contract: specs/contracts/r2-interfaces.rn §2.6 (base fidelity byte-equal
  * to the native router; --expand-same-as with canonical-decimal threshold,
  * one-edge expansion read from all cards in both directions, competing
  * judgments never pooled (G15), no transitive closure; --identity-class

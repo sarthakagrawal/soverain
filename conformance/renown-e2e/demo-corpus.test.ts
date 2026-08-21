@@ -2,7 +2,7 @@
  * Red-phase suite for conformance/renown-e2e/demo-corpus.test.ts — R4 task #1:
  * the staged demo corpus, the §1.3 twenty-two-step catalog, the write-time
  * receipt drive, and the frozen expectation.
- * Contract: specs/contracts/r4-interfaces.md §1.1 (corpus content
+ * Contract: specs/contracts/r4-interfaces.rn §1.1 (corpus content
  * requirements), §1.2 (the staged two-commit history — the split card frozen
  * in stage-1 per amendment 8 D1), §1.3 (the pinned step ids, order, and exit
  * codes; amendment 9: `index`'s root is POSITIONAL and `calibrate` REQUIRES
@@ -1478,7 +1478,7 @@ describe("§1.4 — the frozen expectation: normalize, self-check, freeze or byt
       const drifted = CATALOG.filter((id) => JSON.stringify(parsed.steps[id]) !== JSON.stringify(steps[id]));
       throw new Error(
         `demo-corpus-expected.json no longer reproduces. Steps that differ: ${drifted.join(", ") || "(serialization only)"}. ` +
-          "Regenerating a committed expectation is a new ADR (architecture.md §5) — never delete the file to make this pass.",
+          "Regenerating a committed expectation is a new ADR (architecture.rn §5) — never delete the file to make this pass.",
       );
     }
     expect(committed).toBe(serialized);

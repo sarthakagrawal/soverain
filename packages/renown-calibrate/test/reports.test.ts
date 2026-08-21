@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-calibrate/src/reports.ts — `renown
  * report` (+ this task writes src/index.ts [ADR-0008], exposing runCli so the
  * frozen router's calibrate/pool/report delegation starts resolving).
- * Contract: specs/contracts/r2-interfaces.md §3.3 (one FROZEN renown-report/1
+ * Contract: specs/contracts/r2-interfaces.rn §3.3 (one FROZEN renown-report/1
  * envelope discriminated on "report"; review-queue's canned dangerous
  * quadrant with the pinned sort; unresolved-propositions partition incl.
  * unused; drift-segmented calibration consuming a renown-entities-report/1

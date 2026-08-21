@@ -4,7 +4,7 @@
  * `@soverain/renown-identity`, `@soverain/renown-calibrate`,
  * `@soverain/renown-embed`.
  *
- * Contract: specs/contracts/r2-interfaces.md §6.3 — build all four with
+ * Contract: specs/contracts/r2-interfaces.rn §6.3 — build all four with
  * `bunx tsc -b packages/renown-{algebra,identity,calibrate,embed}` (project
  * references pull in `renown-core`/`renown-index` transitively), import each
  * package's `dist/` root under stock Node, and exercise one pure op per

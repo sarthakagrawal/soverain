@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-identity/src/edits.ts — the edit-kind
  * lint (semver for meaning).
- * Contract: specs/contracts/r2-interfaces.md §2.2 (lintIdentity pure given
+ * Contract: specs/contracts/r2-interfaces.rn §2.2 (lintIdentity pure given
  * LintOptions; the CLOSED finding table with pinned kinds and severities;
  * the freeze rule with the pins-only exemption when git is unavailable;
  * degradation when the §2.8 vocabulary is missing), §2.8. Fixture:

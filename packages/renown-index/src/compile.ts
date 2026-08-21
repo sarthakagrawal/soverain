@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — `compile`: strip plus the v1 source map.
  *
- * Contract: specs/contracts/r1-interfaces.md §2.4 — `compileWithMap`'s pure
+ * Contract: specs/contracts/r1-interfaces.rn §2.4 — `compileWithMap`'s pure
  * library surface, the FROZEN `renown-linemap/1` map (cheap v1; full segment
  * maps are explicitly deferred) and `renown-compile/1` envelope, and the
  * `renown compile` CLI (§2.1.2 in-package seam, §2.1.3 profile-resolution

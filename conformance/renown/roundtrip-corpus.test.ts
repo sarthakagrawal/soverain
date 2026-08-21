@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for conformance/renown/roundtrip-and-guarantees.ts,
  * subtask 1: G10 real-corpus round-trip + G12 source-line stability.
- * Contract: specs/contracts/r1-interfaces.md §5.2.2 st1 — every tracked repo
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.2 st1 — every tracked repo
  * `.md`/`.rn` file that passes `check` strips cleanly; files inside G10's
  * clean-input hypothesis (no digraphs, no escape spellings) strip to
  * THEMSELVES byte-identically; strip output that re-enters the hypothesis is

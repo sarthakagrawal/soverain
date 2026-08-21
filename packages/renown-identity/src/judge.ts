@@ -1,11 +1,11 @@
 /**
  * `@soverain/renown-identity` — the judgment layer (C4 checkpoint item).
  *
- * Contract: specs/contracts/r2-interfaces.md §2.4 (the provider seam, the
+ * Contract: specs/contracts/r2-interfaces.rn §2.4 (the provider seam, the
  * canonical request key, the interlocked claude-cli provider, the five-gate
  * `validateJudgeOutput` acceptance table and its §2.4.4 allowed-vocabulary
  * table), §2.8 (the drift vocabulary these gates enforce), §5 (RI006/RI007).
- * Normative: renown/renown-extensions-proposal.md §1.4 — the judgment layer
+ * Normative: renown/renown-extensions-proposal.rn §1.4 — the judgment layer
  * sits outside the core and is never trusted; every byte it emits is
  * validated before acceptance, and rejected output is reported, never
  * applied.

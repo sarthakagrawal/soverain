@@ -2,7 +2,7 @@
 /**
  * `@soverain/renown-algebra` — `src/cli.ts`: `renown algebra`.
  *
- * Contract: specs/contracts/r2-interfaces.md §1.5 (flags, the FROZEN
+ * Contract: specs/contracts/r2-interfaces.rn §1.5 (flags, the FROZEN
  * `renown-algebra-result/1` envelope, exit codes, the mandatory non-json
  * `fragment:` header, the I15 hard separation law — enforced upstream by
  * `./ast.ts` never declaring a similarity/embedding/judge node, so no CLI

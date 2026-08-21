@@ -1,7 +1,7 @@
 /**
  * The M4 conformance invariants for `@soverain/writ-core`.
  *
- * Contract: specs/contracts/m4-interfaces.md §8.2 — snapshot determinism as a
+ * Contract: specs/contracts/m4-interfaces.rn §8.2 — snapshot determinism as a
  * fast-check property over generated small repos; membership matching the
  * kernel's `matchGlobV1` ground truth; the desks-never-grant export sweep;
  * `parseMessage ∘ renderMessage` identity; cross-repo atomicity-by-preflight.

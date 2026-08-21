@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bootstrap.sh — idempotent machine prep for the Soverain autonomous loop on a
-# Hetzner Linux box. Verify-first: anything the HUMAN must provision (SETUP_GUIDE.md)
+# Hetzner Linux box. Verify-first: anything the HUMAN must provision (SETUP_GUIDE.rn)
 # fails with instructions rather than being silently half-installed.
 #
 # Usage:  bash bootstrap.sh [--review-only]
@@ -8,7 +8,7 @@
 #                  clone (~/soverain2-review)
 #   --review-only→ prepare only the reviewer clone (for a separate review host)
 #
-# HUMAN PREREQUISITES (each marked ⚑ below; full detail in SETUP_GUIDE.md):
+# HUMAN PREREQUISITES (each marked ⚑ below; full detail in SETUP_GUIDE.rn):
 #   ⚑ the box itself (Ubuntu 24.04+ recommended: kernel ≥6.7 for Landlock ABI4)
 #   ⚑ SSH deploy key with WRITE access installed at ~/.ssh/soverain2_deploy
 #   ⚑ origin/main pushed from the dev mac (local main is ~196 commits ahead of a
@@ -30,7 +30,7 @@ REVIEW_ONLY=0
 
 ok()   { echo "  ✓ $1"; }
 warn() { echo "  ⚠ $1" >&2; }
-die()  { echo "  ✗ $1" >&2; echo "    → see SETUP_GUIDE.md ${2:-}" >&2; exit 1; }
+die()  { echo "  ✗ $1" >&2; echo "    → see SETUP_GUIDE.rn ${2:-}" >&2; exit 1; }
 
 echo "== 1. Toolchain (verify; install hints on failure) =="
 # bun 1.3+ — the harness runtime. Install: curl -fsSL https://bun.sh/install | bash
@@ -139,4 +139,4 @@ clone_and_init "$REVIEW_CLONE"
 echo
 echo "Bootstrap complete. Next (SETUP_GUIDE §5): install the Fable review timer"
 echo "(cron/systemd calling REVIEW_CLONE=$REVIEW_CLONE deploy/hetzner/fable-review.sh)"
-echo "and start the Sol supervisor with deploy/hetzner/sol-agent-prompt.md."
+echo "and start the Sol supervisor with deploy/hetzner/sol-agent-prompt.rn."

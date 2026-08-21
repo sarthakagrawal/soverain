@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/writ-core/src/track.ts
- * Contract: specs/contracts/m4-interfaces.md §2 (track rules over kernel
+ * Contract: specs/contracts/m4-interfaces.rn §2 (track rules over kernel
  * glob-v1 with last-match-wins; planTracking over untracked candidates;
  * applyTracking commits exactly plan.toAdd with the writ identity; the pinned
  * message bytes and parseMessage∘renderMessage identity; empty-plan no-op),

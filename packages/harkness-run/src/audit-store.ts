@@ -1,7 +1,7 @@
 /**
  * `SqliteAuditStore` — the append-only audit trail on disk.
  *
- * Contract: specs/contracts/m3-interfaces.md §2.3 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §2.3 (binding, ADR-0006) — the
  * pinned schema v1 `audit_records` table, `AUDIT_MIGRATIONS` as a single
  * version-1 migration, `resolveDatabasePath("hark", "audit.db", env)` unless
  * `options.db` names a file outright, `append` validating through
@@ -12,7 +12,7 @@
  * Normative: authority-model-1.0 §6 (the audit log is append-only and
  * queryable, and every record carries the policy/workspace/revision binding
  * that core's boundary already enforces).
- * architecture.md §2.3: this module is the declared cross-stream DAG edge from
+ * architecture.rn §2.3: this module is the declared cross-stream DAG edge from
  * harkness-run to `@soverain/soverain-sqlite`; the sqlite seam is reached only
  * through that package's public surface.
  *

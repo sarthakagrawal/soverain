@@ -2,7 +2,7 @@
  * Harkness actions, policy templates, the protected manifest, decisions, and the
  * HK error class.
  *
- * Contract: specs/contracts/m3-interfaces.md §1.1 (binding, ADR-0006), §4 (HK
+ * Contract: specs/contracts/m3-interfaces.rn §1.1 (binding, ADR-0006), §4 (HK
  * codes). Normative: specs/normative/harkness-grounding-1.0.md amendment 1 (the
  * contractual rejection string) and amendment 2 (audit binding + the
  * `enforcement` stamp); authority-model-1.0 §2 (state machine), §3 (enforcement

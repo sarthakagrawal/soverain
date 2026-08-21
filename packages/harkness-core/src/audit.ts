@@ -2,7 +2,7 @@
  * The audit record shape, its hostile-input boundary, and the in-memory sink.
  * Persistence itself lives in harkness-run (`SqliteAuditStore`, §2.3).
  *
- * Contract: specs/contracts/m3-interfaces.md §1.4 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §1.4 (binding, ADR-0006) — the
  * `AuditKind` union, the `AuditRecord` that binds the authority-model §6
  * minimum, `validateAuditRecord` as the arktype boundary, `memorySink` for
  * tests and core demos, and the append-only rule: `AuditSink` has exactly one

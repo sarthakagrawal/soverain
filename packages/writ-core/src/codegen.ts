@@ -1,7 +1,7 @@
 /**
  * The desk store and the generated `writ/desks` module.
  *
- * Contract: specs/contracts/m4-interfaces.md §4 — the JSON store is the source
+ * Contract: specs/contracts/m4-interfaces.rn §4 — the JSON store is the source
  * of truth and the TypeScript module is a typed *view* of it, regenerable at
  * will; canonical store bytes (2-space pretty JSON, schema key order, desks
  * sorted by name, `in.values` as kernel-ordered arrays, LF, trailing newline);

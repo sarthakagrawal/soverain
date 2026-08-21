@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-identity/src/cli.ts — subtask 1: the
  * `renown entities` verbs (list | scaffold | refresh | report).
- * Contract: specs/contracts/r2-interfaces.md §2.5 (verb split: scaffold and
+ * Contract: specs/contracts/r2-interfaces.rn §2.5 (verb split: scaffold and
  * refresh need files + registry only, list/report/audit need the index —
  * RX003 exit 2 otherwise; scaffold creates missing cards, merges the §2.8
  * drift vocabulary into <root>/renown-registry.json — creating as registry@2

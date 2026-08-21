@@ -2,7 +2,7 @@
  * `@soverain/renown-identity` — `renown entities` + `renown judge` (+ the
  * `query` identity-expansion delegation).
  *
- * Contract: specs/contracts/r2-interfaces.md §2.5 (verbs, shared flags, the
+ * Contract: specs/contracts/r2-interfaces.rn §2.5 (verbs, shared flags, the
  * verb split — `scaffold`/`refresh` work from files + registry alone,
  * `list`/`report`/`audit` need the index, RX003 → exit 2 otherwise — and the
  * FROZEN `renown-entities-report/1`/`renown-entities-audit/1` envelopes),
@@ -892,7 +892,7 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
 const JUDGE_KINDS: ReadonlySet<string> = new Set(["edit-drift", "raw-use-binds", "same-as"]);
 const JUDGE_PROVIDERS: ReadonlySet<string> = new Set(["recorded", "claude"]);
 
-const PROMPT_TEMPLATE_PATH = fileURLToPath(new URL("../prompts/judge-card-diff.md", import.meta.url));
+const PROMPT_TEMPLATE_PATH = fileURLToPath(new URL("../prompts/judge-card-diff.rn", import.meta.url));
 
 interface JudgeFlags {
   readonly root?: string;

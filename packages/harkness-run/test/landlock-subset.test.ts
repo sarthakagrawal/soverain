@@ -1,11 +1,11 @@
 /**
  * Red-phase suite for packages/harkness-run/src/landlock-subset.ts
- * Contract: specs/contracts/m3-interfaces.md §2.1 (representability
+ * Contract: specs/contracts/m3-interfaces.rn §2.1 (representability
  * validation ported from the v1 planner — reads unrestricted, creation-class
  * grants checked; the three violation kinds; admitsCreation conservative;
  * planFromUniverse subtree/listable/symlink rules; sorted outputs; planDigest
  * §1.5.4), §5.1 (templates.json descriptors), §5.3 (this task creates
- * conformance/fixtures-m3.ts — architecture.md §4 addendum 6). Normative:
+ * conformance/fixtures-m3.ts — architecture.rn §4 addendum 6). Normative:
  * authority-model-1.0.md §3 (unrepresentable ⇒ rejected, never approximated).
  *
  * Single subtask: 13 tests must pass.

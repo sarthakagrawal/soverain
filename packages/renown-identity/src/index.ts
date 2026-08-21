@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-identity` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/r2-interfaces.md §0.5 (this file is written
+ * Contract: specs/contracts/r2-interfaces.rn §0.5 (this file is written
  * **only** by the expand task — the stream's last package task — `[ADR-0008]`),
  * §2.6 (`runCli` is the r1 §2.1.2 seam the router and this package's own
  * `src/cli.ts` both reach lazily), §2.8 (`DRIFT_VOCABULARY`/

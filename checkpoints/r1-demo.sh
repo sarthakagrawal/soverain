@@ -38,7 +38,7 @@ fail() { echo "✗ $1" >&2; exit 1; }
 export SOVERAIN_HOME="$PWD/.soverain-dev"
 
 # dev_plan promises `bun renown …`; the root script points at the unified
-# front door (architecture.md §2.3 discrepancy 2), so this is the invocation
+# front door (architecture.rn §2.3 discrepancy 2), so this is the invocation
 # under test.
 renown() { bun run --silent renown "$@"; }
 

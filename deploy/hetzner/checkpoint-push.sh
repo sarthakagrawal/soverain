@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # checkpoint-push.sh — Sol-side: build the telemetry bundle for the next checkpoint
 # id and push it (plus all pending commits) to origin/main with the checkpoint marker.
-# Protocol: plans/hetzner-sol-autonomous-loop.md §2–3. Bundle schema: §3.
+# Protocol: plans/hetzner-sol-autonomous-loop.rn §2–3. Bundle schema: §3.
 #
 # Usage:
 #   deploy/hetzner/checkpoint-push.sh --milestone M3 --phase milestone-complete \
@@ -194,7 +194,7 @@ ID="$ID" M="$MILESTONE" P="$PHASE" N="$NOTE" H="$HEAD_SHA" PS="$PREV_SHA" bun -e
     createdAt: new Date().toISOString(),
     milestone: process.env.M, phase: process.env.P, note: process.env.N || null,
     headSha: process.env.H, prevCheckpointSha: process.env.PS || null,
-    pointers: ["dev_status.md", "DEVELOPMENT_PLAN.md", "DECISIONS.md", "stack-gaps/", "dogfood/gates/"],
+    pointers: ["dev_status.rn", "DEVELOPMENT_PLAN.rn", "DECISIONS.rn", "stack-gaps/", "dogfood/gates/"],
   }, null, 2));' > "$DIR/CHECKPOINT.json"
 
 # MANIFEST.json — sha256 of every bundle file (integrity for the reviewer)

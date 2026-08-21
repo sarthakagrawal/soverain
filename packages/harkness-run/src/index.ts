@@ -1,7 +1,7 @@
 /**
  * `@soverain/harkness-run` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/m3-interfaces.md §0 ("Both packages re-export their
+ * Contract: specs/contracts/m3-interfaces.rn §0 ("Both packages re-export their
  * public surfaces flat from `src/index.ts`; no deep imports by any consumer"),
  * namely everything declared in §2.1 (`landlock-subset.ts`), §2.2 (`broker.ts`),
  * §2.3 (`audit-store.ts`) and §2.4 (`spawn.ts`) — and nothing else. Guarded

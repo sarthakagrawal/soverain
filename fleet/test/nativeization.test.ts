@@ -32,7 +32,7 @@ function censusSource(): string {
 }
 
 describe("consumer-led nativeization census", () => {
-  // Author-path amendment under the standing inverted-assertion rule (DECISIONS.md, R1-close
+  // Author-path amendment under the standing inverted-assertion rule (DECISIONS.rn, R1-close
   // instances): Sarthak's O7 ruling (2026-08-20, ADR-0023 program) absorbs Rough Harbors, RSG,
   // and Press as census consumers appended at priorities 9/10/11, inverting the [1..8] priority
   // pin to [1..11] and the 37-record census-shape pin to 40 (three consumer-outcome records

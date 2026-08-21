@@ -3,7 +3,7 @@
  * Contract: specs/contracts/m2-interfaces.md §2.2 (renown/registry@1 format,
  * conjunctive merge, RN006 firing table a–f, environment digest, EMPTY
  * degenerate theorem), §5.3 (this task creates conformance/fixtures-m2.ts —
- * architecture.md §4 addendum 6: conformance/fixtures.ts is frozen this wave),
+ * architecture.rn §4 addendum 6: conformance/fixtures.ts is frozen this wave),
  * §4.2 (RX006/RX008). Normative: renown-spec-1.0.md §4.6 (never resolved by
  * precedence), §5.2 (scales), renown-types-1.0.md §5 (interval containment
  * proved bound-by-bound).

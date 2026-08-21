@@ -6,7 +6,7 @@
  * boundaries return discriminated outcomes carrying `RxIssue`s, programmer
  * misuse (and a fail-closed environment, §1.3/§4.2 RX002) throws
  * `RenownIndexError` with a stable code. No `neverthrow`. Extended by
- * specs/contracts/r1-interfaces.md §4.1 [ADR-0007]: RX009 (export output
+ * specs/contracts/r1-interfaces.rn §4.1 [ADR-0007]: RX009 (export output
  * location invalid or unwritable) and RX010 (unsupported export format).
  *
  * This module exists so that the codes are declared once for the whole package

@@ -2,7 +2,7 @@
 # fable-review.sh — reviewer-side: detect an unreviewed checkpoint on origin/main,
 # invoke headless Fable to review it, mechanically enforce the edit allowlist,
 # and push back the review (plan edits + append-only log + marker).
-# Protocol: plans/hetzner-sol-autonomous-loop.md §2, §6. Run from cron/systemd
+# Protocol: plans/hetzner-sol-autonomous-loop.rn §2, §6. Run from cron/systemd
 # timer (e.g. every 10 min) — fully idempotent; no-ops when there is nothing to do.
 #
 # Usage: deploy/hetzner/fable-review.sh
@@ -11,7 +11,7 @@
 #                  default ~/soverain2-review. Created by bootstrap.sh.
 #   CLAUDE_BIN     claude CLI (external dependency: installed + authenticated by the
 #                  human, SETUP_GUIDE §4). Default: claude
-#   FABLE_MODEL    default claude-fable-5 (the design/review model per DECISIONS.md)
+#   FABLE_MODEL    default claude-fable-5 (the design/review model per DECISIONS.rn)
 #   MAX_TURNS      cap on the headless session; default 100
 #
 # Exit codes: 0 = review pushed OR nothing to do; 5 = kill switch; 6 = divergence;
@@ -67,7 +67,7 @@ git log --stat --no-color "$RANGE" > "$SCRATCH/gitlog.txt" 2>/dev/null || git lo
 # reviewer needs is in the repo, the bundle, and $SCRATCH/gitlog.txt.
 # NOTE: flag spellings (--allowed-tools vs --allowedTools, --permission-mode) track
 # the installed claude CLI version — verify with `claude --help` at deploy time.
-PROMPT="$(cat deploy/hetzner/fable-review-prompt.md)
+PROMPT="$(cat deploy/hetzner/fable-review-prompt.rn)
 
 ---
 CHECKPOINT UNDER REVIEW: $ID
@@ -128,7 +128,7 @@ ID="$ID" V="$VERDICT" L="$REVIEW_LOG" S="$(git rev-parse HEAD)" E="$EDITED" RF="
     createdAt: new Date().toISOString(),
   }, null, 2));' > "telemetry/reviews/$ID.json"
 
-git add DEVELOPMENT_PLAN.md architecture.md dev_plan.md "$REVIEW_LOG" "telemetry/reviews/$ID.json" 2>/dev/null || true
+git add DEVELOPMENT_PLAN.rn architecture.rn dev_plan.rn "$REVIEW_LOG" "telemetry/reviews/$ID.json" 2>/dev/null || true
 git -c user.name="Fable Reviewer" -c user.email="fable@soverain.loop" commit \
   -m "docs(review): $ID $VERDICT" \
   -m "Soverain-Review: $ID"

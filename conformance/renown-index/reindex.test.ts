@@ -6,7 +6,7 @@
  * over RAG_AS_RULE_RN; this task owns checkpoints/m2-demo.sh and
  * conformance/node-smoke-m2.mjs), §6.5 (the demo's expected failures are the
  * divergence fixtures plus violations.rn — exit 1 with exactly those is
- * green). architecture.md §4 addendum 6 (per-stream node-smoke substitute).
+ * green). architecture.rn §4 addendum 6 (per-stream node-smoke substitute).
  *
  * Module surface under test (implemented by this task):
  *   checkReindexIdempotence(): string | null
@@ -75,7 +75,7 @@ describe("unified-CLI byte identity (§2.5, m1 §1.7)", () => {
   });
 });
 
-describe("demo artifacts owned by this task (§5.2, architecture.md §4 addenda 6+9)", () => {
+describe("demo artifacts owned by this task (§5.2, architecture.rn §4 addenda 6+9)", () => {
   test("checkpoints/m2-demo.sh exists and is executable", () => {
     expect(existsSync(DEMO)).toBe(true);
     expect((statSync(DEMO).mode & 0o100) !== 0).toBe(true);

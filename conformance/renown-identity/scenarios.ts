@@ -1,7 +1,7 @@
 /**
  * `@soverain/conformance` — the R2 identity fan-in scenario checkers (§6.2.2).
  *
- * Contract: specs/contracts/r2-interfaces.md §6.2.2 (the seven end-to-end
+ * Contract: specs/contracts/r2-interfaces.rn §6.2.2 (the seven end-to-end
  * scenarios), §2.2 (the freeze rule and its two exemptions), §2.3 (history
  * bindings), §2.4–§2.5 (the recorded judge, the append/insert write
  * discipline, audit honesty), §6.3 (the demo these checkers back).

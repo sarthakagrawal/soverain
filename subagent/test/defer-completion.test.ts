@@ -1,5 +1,5 @@
 /**
- * Red-phase suite for the harness defect of DECISIONS.md 2026-08-14 — the
+ * Red-phase suite for the harness defect of DECISIONS.rn 2026-08-14 — the
  * kill-race flavor of the completion-state lie: `record-attempt` (running
  * inside pre-commit) marks the final subtask — and therefore the task —
  * completed BEFORE git writes the commit object. Both dispatchers treat

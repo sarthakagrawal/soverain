@@ -2,7 +2,7 @@
   "schema": "plan-for-sonnet/v2-build-report",
   "task_title": "Renown .rn authoring v2 — sugar grammar, versioned definitions, resolution panel, git gate",
   "plan_path": "/Users/atlantic-01/dev/soverain2/plans/PLAN_rn-authoring-v2_20260818.json",
-  "design_doc": "design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md",
+  "design_doc": "design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn",
   "step_artifacts": [
     "products/renown-vscode/docs/_work/v2_step_1_grammar.json",
     "products/renown-vscode/docs/_work/v2_step_2_sugar.json",
@@ -20,7 +20,7 @@
       { "path": "products/renown-vscode/src/ancestry.ts", "purpose": "buildAncestorStack / formatCommitMessage; walks graph.sequences' existing parent chain, slices original source text" },
       { "path": "products/renown-vscode/src/version-lens.ts", "purpose": "buildVersionLens / selectVersionText; built on receipts + card versions[] + the parsed graph, no new store" },
       { "path": "products/renown-vscode/src/resolution-panel.ts", "purpose": "computePanelRows / saveResolutionPanel / renderPanelHtml / createResolutionPanelHandler; needs-resolution + defined groups, one save = mint + commit" },
-      { "path": "adr/0014-rn-authoring-v2.md", "purpose": "authorizes the 2 new commands, 1 new setting, version bump 0.2.0->0.3.0, and the packaging.test.ts pin changes" }
+      { "path": "adr/0014-rn-authoring-v2.rn", "purpose": "authorizes the 2 new commands, 1 new setting, version bump 0.2.0->0.3.0, and the packaging.test.ts pin changes" }
     ],
     "modified": [
       { "path": "products/renown-vscode/src/sugar.ts", "change": "extended (not rewritten) with desugarLine, splitSentences, coinRagNameV2, parseRagListV2, isStructuralLine, isEntityCardSource, exemptLineNumbers, codeLikeLineNumbers, wrapDocument, plus a rewritten VS Code host-layer section (unified paste/Enter handling, independently feature-detected decoration/save-sweep sections). desugarListLine (tier-4, pinned by VSC-SUGAR-4) left byte-for-byte unchanged; desugarLine supersedes it only in the wiring." },
@@ -90,17 +90,17 @@
     {
       "assertion": "products/renown-vscode/test/packaging.test.ts PINNED_COMMANDS.length === 4",
       "changed_to": "6 (added renown.showVersionLens, renown.showResolutionPanel)",
-      "authorized_by": "adr/0014-rn-authoring-v2.md"
+      "authorized_by": "adr/0014-rn-authoring-v2.rn"
     },
     {
       "assertion": "products/renown-vscode/test/packaging.test.ts PINNED_CONFIGURATION.length === 3",
       "changed_to": "4 (added renown.authoring.enabled)",
-      "authorized_by": "adr/0014-rn-authoring-v2.md"
+      "authorized_by": "adr/0014-rn-authoring-v2.rn"
     },
     {
       "assertion": "products/renown-vscode/test/packaging.test.ts version === \"0.2.0\"",
       "changed_to": "\"0.3.0\"",
-      "authorized_by": "adr/0014-rn-authoring-v2.md"
+      "authorized_by": "adr/0014-rn-authoring-v2.rn"
     },
     {
       "assertion": "packaging.test.ts's registeredCommandIds() scans only src/extension.ts for registerCommand calls",
@@ -114,7 +114,7 @@
     }
   ],
   "adr": {
-    "path": "adr/0014-rn-authoring-v2.md",
+    "path": "adr/0014-rn-authoring-v2.rn",
     "status": "accepted",
     "decisions_summary": "D1-D7 covering: whole-line sugar wrapping + the exclusion set, coined-rag registry writes ordered card-then-registry, raw-text (not re-serialized) definition-version minting defaulting to editKind clarify, the ancestor stack built from the parser's existing parent chain with slice-not-reserialize text, the git gate scoped to the authoring write path only, the version lens built on receipts+cards+graph with no new store, and the resolution panel's single save() shape plus the 2-command/1-setting pinned-surface change"
   },
@@ -122,7 +122,7 @@
     { "unavailable": "bun (no binary on the device shell)", "affects": "bun test for every *.test.ts (packaging.test.ts, doc-claims.test.ts, vscode-doc-claims.ts's own harness invocation), bun build, vsce package", "substitute": "real tsc typecheck against the product's own tsconfig (0 errors) plus a from-scratch compile-and-execute rig ($HOME/verify2/repo on the device shell, outside the mounted repo) that ran every new IO-bearing function with plain node against compiled CommonJS of the actual production source — not a reimplementation — and found/fixed 3 real bugs before they would have shipped" },
     { "unavailable": "network access on the device shell", "affects": "bun install / any package install on the device", "substitute": "reused the device's already-installed node_modules/{typescript,arktype}; adopted the codebase's own established relative-path-import convention (../../../packages/<pkg>/src/<file>.ts) instead of bare @soverain/* specifiers, since no @soverain/* symlinks exist without a real bun install" },
     { "unavailable": "a running VS Code extension host / webview renderer", "affects": "extension.ts's activate() end to end, and the resolution panel's webview HTML/postMessage script (renderPanelHtml's client JS, createResolutionPanelHandler's message-handler closure)", "substitute": "computePanelRows and saveResolutionPanel (the IO and git sequencing underneath the webview) were executed for real via the verify2 rig; the DOM/script itself was not exercised and is named as an explicit residual risk in both the design doc and this build" },
-    { "unavailable": "a dedicated subagent-dispatch tool in this execution environment (no Task/Agent-spawn tool was available to this session)", "affects": "the protocol's prescribed Haiku component-scorecard dispatches and the Opus canonical_review dispatch", "substitute": "performed the proxy-metric scoring and the canonical-exemplar review directly and rigorously as the orchestrator: read specs/normative/renown-spec-1.0.md, specs/contracts/r4-interfaces.md, and packages/renown-identity/src/edits.ts's actual lint rule (confirmed editKind default \"clarify\" is exactly the one kind the real lint accepts with no drift subtree, line 138); confirmed via git status that no packages/* or specs/* file was touched (the objective's \"no change to the core renown language\" hard constraint holds); confirmed r4-interfaces.md's single-writer table governs this dev repo's own R4 milestone artifacts, not corpus files a shipped extension writes, so it does not constrain registry-write.ts" }
+    { "unavailable": "a dedicated subagent-dispatch tool in this execution environment (no Task/Agent-spawn tool was available to this session)", "affects": "the protocol's prescribed Haiku component-scorecard dispatches and the Opus canonical_review dispatch", "substitute": "performed the proxy-metric scoring and the canonical-exemplar review directly and rigorously as the orchestrator: read specs/normative/renown-spec-1.0.md, specs/contracts/r4-interfaces.rn, and packages/renown-identity/src/edits.ts's actual lint rule (confirmed editKind default \"clarify\" is exactly the one kind the real lint accepts with no drift subtree, line 138); confirmed via git status that no packages/* or specs/* file was touched (the objective's \"no change to the core renown language\" hard constraint holds); confirmed r4-interfaces.md's single-writer table governs this dev repo's own R4 milestone artifacts, not corpus files a shipped extension writes, so it does not constrain registry-write.ts" }
   ],
   "goal_scoring": {
     "method": "no scorecard_path was set for any of the 6 goals; proxy metrics computed directly per the protocol's no-scorecard fallback",
@@ -196,9 +196,9 @@
     ],
     "standards_checked": [
       "specs/normative/renown-spec-1.0.md",
-      "specs/contracts/r4-interfaces.md — confirmed its §0.4 single-writer table governs this dev repo's own R4-milestone artifacts (demo-corpus fixtures, docs), not corpus files a shipped VS Code extension writes at runtime; does not constrain registry-write.ts",
+      "specs/contracts/r4-interfaces.rn — confirmed its §0.4 single-writer table governs this dev repo's own R4-milestone artifacts (demo-corpus fixtures, docs), not corpus files a shipped VS Code extension writes at runtime; does not constrain registry-write.ts",
       "packages/renown-identity/src/edits.ts — confirmed line 138 (`if (version.active || version.editKind === null || version.editKind === \"clarify\") continue;`) exactly matches this build's choice of editKind default \"clarify\" for mintDefinitionVersion",
-      "design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md (the specification)"
+      "design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn (the specification)"
     ],
     "real_issues_found_and_fixed_in_place": [
       { "severity": "high", "file": "products/renown-vscode/src/registry-write.ts", "issue": "default registry object missing arktype-schema-mandatory dimensions/tags keys", "fix": "default changed to include dimensions: {}, tags: {}", "verified": "re-ran the verify2 rig's coinRag-against-empty-corpus driver; loadRegistryEnvironment now succeeds" },

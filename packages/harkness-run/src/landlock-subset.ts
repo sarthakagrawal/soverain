@@ -2,7 +2,7 @@
  * Representability validation and grounding-plan construction — the v1
  * `landlock-runtime` planner ported to the kernel form vocabulary.
  *
- * Contract: specs/contracts/m3-interfaces.md §2.1 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §2.1 (binding, ADR-0006) — the
  * three violation kinds verbatim from v1 (pin 1), the conservative syntactic
  * `admitsCreation` (pin 2), reject-never-approximate (pin 3), and the
  * `planFromUniverse` subtree/listable/symlink rules (pin 4); §1.5.4 for

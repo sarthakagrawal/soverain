@@ -5,7 +5,7 @@ normative amendment.
 
 **Documents reviewed:** [`renown-spec-0.9.md`](../../../renown-spec-0.9.md),
 the root [`README.md`](../../../README.md),
-[`renown-types.md`](../../../renown-types.md), and
+[`renown-types.rn`](../../../renown-types.rn), and
 [`vector-scalar-reintepretation-renown.md`](../../../vector-scalar-reintepretation-renown.md).
 
 **Evidence limitation:** this checkout is presently a design corpus. It has
@@ -477,7 +477,7 @@ be reconciled before implementation.
    embeddings as caller-owned, but it does not yet specify evaluation records
    or generated-label governance.
 
-There are also visible version skews. `renown-types.md` declares itself a v0.8
+There are also visible version skews. `renown-types.rn` declares itself a v0.8
 companion and still shows a name grammar narrower than v0.9. The README uses
 legacy terminology such as field mode where v0.9 says overlap mode. These are
 normal artifacts of an active design repository, but adding another meaning

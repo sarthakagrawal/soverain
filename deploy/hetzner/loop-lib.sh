@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # loop-lib.sh — shared state functions for the soverain/loop@1 handshake protocol.
 # Sourced by checkpoint-push.sh, poll-for-review.sh, fable-review.sh.
-# Protocol spec: plans/hetzner-sol-autonomous-loop.md §2.
+# Protocol spec: plans/hetzner-sol-autonomous-loop.rn §2.
 #
 # State is derived ONLY from the origin/main tree (git ls-tree after git fetch),
 # never from local memory — that is what makes every operation idempotent and

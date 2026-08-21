@@ -4,8 +4,8 @@
 
 **Reviewed against:** [`renonw-spec-0.9.md`](../../../renonw-spec-0.9.md),
 [`README.md`](../../../README.md), and, where the two documents rely on their
-data model or security posture, [`renown-types.md`](../../../renown-types.md)
-and [`memore/harkness-unscoped-agents.md`](../../../memore/harkness-unscoped-agents.md).
+data model or security posture, [`renown-types.rn`](../../../renown-types.rn)
+and [`memore/harkness-unscoped-agents.rn`](../../../memore/harkness-unscoped-agents.rn).
 
 **Evidence limitation:** this checkout contains specifications and type
 sketches, but no executable Renown, Writ, or Harkness implementation that I
@@ -118,7 +118,7 @@ profile.
 
 ### 1.3 A sequence parent is containment, not a general pointer
 
-**[Spec fact — high confidence]** In `renown-types.md`, a text sequence's first
+**[Spec fact — high confidence]** In `renown-types.rn`, a text sequence's first
 tuple member points to its nearest proper containing text sequence. Graph
 invariant 7 requires the child's source span to be strictly contained in the
 parent's span, unless the parent is virtual. A rag refines Sequence by using

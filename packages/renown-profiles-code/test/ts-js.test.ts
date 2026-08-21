@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-profiles-code/src/ts-js.ts — the
  * TypeScript/JavaScript scanner (renown-spec §2.3).
- * Contract: specs/contracts/r1-interfaces.md §3.1 — prose = line/block
+ * Contract: specs/contracts/r1-interfaces.rn §3.1 — prose = line/block
  * comments in unambiguous code state including comments inside `${…}`
  * interpolation; strings, template text, regexes, program tokens and the
  * shebang are opaque; conservative by construction (H11: uncertainty may hide

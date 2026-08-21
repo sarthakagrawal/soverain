@@ -2,7 +2,7 @@
  * `@soverain/renown-embed` — `src/cache.ts`: the content-addressed embedding
  * cache.
  *
- * Contract: specs/contracts/r2-interfaces.md §4.2 (pinned DDL + key
+ * Contract: specs/contracts/r2-interfaces.rn §4.2 (pinned DDL + key
  * derivations + BLOB encoding), §0.3 (`.renown/cache/embeddings/<adapter-name>.db`
  * row: ephemeral, regenerable, embed-owned), §5 (RE004 wraps soverain-sqlite's
  * SQ004 fail-closed). m2-interfaces §1 (the soverain-sqlite seam, migration

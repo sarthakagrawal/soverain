@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/harkness-run/src/broker.ts
- * Contract: specs/contracts/m3-interfaces.md §2.2 (LocalBroker: hostile-input
+ * Contract: specs/contracts/m3-interfaces.rn §2.2 (LocalBroker: hostile-input
  * re-decode, workspace authentication by realpath identity, deterministic
  * sorted enumeration, ground sequence with monotone per-workspace revisions,
  * isCurrent/revoke staleness), §4 (HK004/HK005/HK006 as outcomes with audit).

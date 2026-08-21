@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/writ-core/src/git.ts
- * Contract: specs/contracts/m4-interfaces.md §1 (GitRunner seam, synchronous;
+ * Contract: specs/contracts/m4-interfaces.rn §1 (GitRunner seam, synchronous;
  * systemGitRunner minimal env; openLibrary WR001; initLibrary idempotent via
  * `git init -b main`; libraryState head/clean/trackedCount; WR002 carries
  * stderr; runner failures never throw through the library surface), §7 codes.

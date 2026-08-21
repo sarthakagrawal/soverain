@@ -2,7 +2,7 @@
  * `ground()` — the one authority transition, and `compileTemplate()`, the pure
  * compilation that precedes it.
  *
- * Contract: specs/contracts/m3-interfaces.md §1.3 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §1.3 (binding, ADR-0006) — the
  * state machine with no skips (pin 1), the byte-pinned compiled Definition
  * (pin 2), the `allows()` decision order (pin 3), re-grounding rather than
  * mutation (pin 4), and `explain()` (pin 5); §1.5 (determinism); §4 (HK003 /

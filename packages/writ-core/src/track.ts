@@ -1,7 +1,7 @@
 /**
  * Track rules and structured commit messages for `@soverain/writ-core`.
  *
- * Contract: specs/contracts/m4-interfaces.md §2 (rule shapes through an arktype
+ * Contract: specs/contracts/m4-interfaces.rn §2 (rule shapes through an arktype
  * boundary; rules evaluated in order against the repo-relative path via kernel
  * `matchGlobV1` with last match winning; the plan drawn from
  * `git ls-files --others --exclude-standard`; `applyTracking` adding exactly

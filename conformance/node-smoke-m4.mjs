@@ -2,7 +2,7 @@
 /**
  * Plain-Node smoke of `@soverain/writ-core` (M4).
  *
- * Contract: specs/contracts/m4-interfaces.md §8.2 — `tsc -b` the package,
+ * Contract: specs/contracts/m4-interfaces.rn §8.2 — `tsc -b` the package,
  * import the built `dist/` root under stock Node, and snapshot a scratch repo
  * through `systemGitRunner`. Architecture §4 addendum 6 freezes
  * `conformance/node-smoke.mjs` for Wave B, so the M4 stream gets this file of

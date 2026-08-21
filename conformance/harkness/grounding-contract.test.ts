@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/harkness/grounding-contract.ts
- * Contract: specs/contracts/m3-interfaces.md §5.2 grounding-contract rows —
+ * Contract: specs/contracts/m3-interfaces.rn §5.2 grounding-contract rows —
  * (a) the exact string identity chain; (b) the fail-closed decision table over
  * the skeleton workspace; (c) state machine: no authority without ground(),
  * deep-frozen manifests, complete audits; (d) advisory stamping + CLI banner;

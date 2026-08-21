@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-profiles-code/src/python.ts — the
  * Python scanner (renown-spec §2.3).
- * Contract: specs/contracts/r1-interfaces.md §3.2 — prose = `#` comments
+ * Contract: specs/contracts/r1-interfaces.rn §3.2 — prose = `#` comments
  * found string-aware plus module/class/function docstrings in first-statement
  * position; all other strings (every f-string included), all code, the
  * shebang and the encoding-declaration line are opaque; decoration = `#` plus

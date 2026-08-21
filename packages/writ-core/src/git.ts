@@ -1,7 +1,7 @@
 /**
  * The GitRunner seam and library state for `@soverain/writ-core`.
  *
- * Contract: specs/contracts/m4-interfaces.md §1 — a synchronous runner
+ * Contract: specs/contracts/m4-interfaces.rn §1 — a synchronous runner
  * interface every other module's git effects flow through; `systemGitRunner`
  * as the package's only `node:child_process` caller, invoked with a minimal
  * env (pin 2); `openLibrary` refusing anything that is not a work tree with

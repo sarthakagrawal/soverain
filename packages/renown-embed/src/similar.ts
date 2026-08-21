@@ -2,7 +2,7 @@
  * `@soverain/renown-embed` — `src/similar.ts`: `renown similar`, the hybrid
  * (bag/prose) retrieval verb, RRF-fused.
  *
- * Contract: specs/contracts/r2-interfaces.md §4.3 (adapter resolution —
+ * Contract: specs/contracts/r2-interfaces.rn §4.3 (adapter resolution —
  * default when sole declared, RE002 at zero/several, RE003 when no provider
  * serves the manifest's model id; two channels — `bag` over `E#(bag(v))`
  * under ω, `prose` over the stored compiled sequence text; query-by-text or

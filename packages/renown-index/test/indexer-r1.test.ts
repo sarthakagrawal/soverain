@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/indexer.ts — the R1
  * `IndexCorpusOptions.resolver` amendment (amends m2 §2.3 under ADR-0007).
- * Contract: specs/contracts/r1-interfaces.md §3.4 — strictly opt-in resolver;
+ * Contract: specs/contracts/r1-interfaces.rn §3.4 — strictly opt-in resolver;
  * eligible set = resolver-non-null paths; `documents.profile` stores the
  * parser's `profileName`; stored ids/spans are the outcome's, verbatim; walk
  * rules, hash invalidation, transactional replacement and idempotence apply

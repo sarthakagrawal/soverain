@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-embed/src/cache.ts — the
  * content-addressed embedding cache.
- * Contract: specs/contracts/r2-interfaces.md §4.2 (sqlite via soverain-sqlite
+ * Contract: specs/contracts/r2-interfaces.rn §4.2 (sqlite via soverain-sqlite
  * at .renown/cache/embeddings/<adapter-name>.db, user_version 1, SQ004 fails
  * closed as RE004; adapter_version = "<model.id>/<model.version>/<dim>" —
  * stale rows inert, never deleted; atom vectors keyed by exact spelling

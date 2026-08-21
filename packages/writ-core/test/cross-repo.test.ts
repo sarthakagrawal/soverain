@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/writ-core/src/cross-repo.ts
- * Contract: specs/contracts/m4-interfaces.md §5 (preflight-all then commit —
+ * Contract: specs/contracts/m4-interfaces.rn §5 (preflight-all then commit —
  * dirty repos WR005 with nothing touched; writId a pure function of the
  * definition and baselines; sorted-root apply order; stale-snapshot WR006
  * fence; first failure stops — earlier committed, later skipped, WR008 with

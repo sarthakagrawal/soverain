@@ -1,5 +1,5 @@
 /**
- * Red-phase guard suite for the harness bug of DECISIONS.md 2026-08-13 —
+ * Red-phase guard suite for the harness bug of DECISIONS.rn 2026-08-13 —
  * "completion state can lie when commit-msg rejects post-gate": record-attempt
  * (running inside pre-commit) marks the subtask completed as soon as tests
  * pass, the commit-msg hook then rejects the commit, and the dispatcher —

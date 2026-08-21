@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-embed/src/manifest.ts — subtask 1: the
  * `renown-embed/1` manifest schema, licensing, and ω (bag weights).
- * Contract: specs/contracts/r2-interfaces.md §4.1 (FROZEN manifest schema;
+ * Contract: specs/contracts/r2-interfaces.rn §4.1 (FROZEN manifest schema;
  * arktype with unknown-field rejection; atom_text/meta_trees/fusion admit
  * only their pinned v1 values — RE001; validateManifestAgainstEnvironment
  * requires declared weights dimensions and licenses "value" only on

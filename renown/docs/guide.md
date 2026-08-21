@@ -301,7 +301,7 @@ exits `1`, exactly the way any other lint in this program does
 ## 11. The identity audit and the published numbers
 
 Renown publishes exactly one identity claim, and only in the conditional,
-measured form `renown/renown-implementation-plan.md` §1.3 states: versioned
+measured form `renown/renown-implementation-plan.rn` §1.3 states: versioned
 identity holds for the demo corpus *as measured* — strict within (handle,
 identity-class, informed use), graded across class boundaries, and bounded
 exactly as far as its receipts and its corpus support, not one word further.

@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-identity/src/cards.ts — subtask 2:
  * `.renown/lock.json` (`renown-lock/1`), a pure function of card bytes and
  * the effective environment.
- * Contract: specs/contracts/r2-interfaces.md §2.1 (the FROZEN renown-lock/1
+ * Contract: specs/contracts/r2-interfaces.rn §2.1 (the FROZEN renown-lock/1
  * shape; canonical single-line sorted-key LF-terminated bytes; NO timestamps;
  * handles = every entity + proposition declaration; declared handle without a
  * card gets the pinned null row; registryDigest = environmentDigest), §7.2

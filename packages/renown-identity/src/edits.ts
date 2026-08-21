@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-identity` — edit-kind lint: semver for meaning.
  *
- * Contract: specs/contracts/r2-interfaces.md §2.2 (the closed finding table,
+ * Contract: specs/contracts/r2-interfaces.rn §2.2 (the closed finding table,
  * pinned kinds/severities; the freeze rule with its two exemptions; honest
  * degradation when the §2.8 vocabulary is missing), §2.1 (the card structures
  * this reads), §2.8 (the drift vocabulary). `readCard` (§2.1) already emits

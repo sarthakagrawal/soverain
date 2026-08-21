@@ -3,7 +3,7 @@
  * renown/docs/guide.md and renown/docs/misconceptions.md from drifting away
  * from the shipped CLI.
  *
- * Contract: specs/contracts/r4-interfaces.md §2.2 (the pinned claim-marker
+ * Contract: specs/contracts/r4-interfaces.rn §2.2 (the pinned claim-marker
  * grammar), §2.5 (this file's execution contract — `CLAIMS` / `extractClaimIds`
  * / `runClaims`, hermetic subprocess-shaped checkers, the coverage bijection).
  * Consumes conformance/renown-e2e/harness.ts (task #1, merged, never edited)

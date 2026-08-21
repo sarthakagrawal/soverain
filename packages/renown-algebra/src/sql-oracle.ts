@@ -2,7 +2,7 @@
  * `@soverain/renown-algebra` — `src/sql-oracle.ts`: the mechanical SQL
  * translation over `renown-dataset/1` (the conformance oracle).
  *
- * Contract: specs/contracts/r2-interfaces.md §1.4 (translation anchors,
+ * Contract: specs/contracts/r2-interfaces.rn §1.4 (translation anchors,
  * decimal honesty, RA004), §1.1 (leaves), §5 (RA004/RA005). Normative:
  * renown-extensions-proposal.md §4.3 ("the SQL translation doubles as the
  * conformance oracle"). Consumes r1-interfaces.md §2.5 (the frozen

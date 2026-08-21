@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for conformance/renown-e2e/final-sweep.test.ts — R4 task #3:
  * the program-wide seeded re-run and the audit publication.
- * Contract: specs/contracts/r4-interfaces.md §3.1 (the two tiers — the
+ * Contract: specs/contracts/r4-interfaces.rn §3.1 (the two tiers — the
  * always-on tier re-executes every seeded generative suite in the program at
  * its committed CI depth as child processes; the deep tier is env-gated behind
  * RENOWN_SWEEP_DEEP=1 and fans out RENOWN_FUZZ_DEEP / RENOWN_ORACLE_DEEP /

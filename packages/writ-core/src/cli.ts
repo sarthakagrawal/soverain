@@ -3,7 +3,7 @@
  * `@soverain/writ-core` — the M4 dev CLI (`writ`; the root script is
  * pre-committed, so this module adds no manifest of its own).
  *
- * Contract: specs/contracts/m4-interfaces.md §6 — four verbs,
+ * Contract: specs/contracts/m4-interfaces.rn §6 — four verbs,
  *
  *   writ init <path> [--json]
  *   writ desk create <name> (--pattern <glob> [--pattern <glob>…] | --rule <json>)

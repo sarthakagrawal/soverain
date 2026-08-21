@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/ast.ts — the canonical
  * occurrence graph verb (renown-spec §13.1.4).
- * Contract: specs/contracts/r1-interfaces.md §2.2 — the FROZEN `renown-ast/1`
+ * Contract: specs/contracts/r1-interfaces.rn §2.2 — the FROZEN `renown-ast/1`
  * envelope; ids/spans are the stored node identities; corpus root excluded,
  * document root first, sequences by (startByte, id), occurrences in document
  * order; modifiers serialize canonicalized; declarationsUsed lists the

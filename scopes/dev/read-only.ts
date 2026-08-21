@@ -1,6 +1,6 @@
 /**
  * `scopes/dev/read-only.ts` — the smaller of the two shipped example templates
- * (architecture.md §2.3 M3 table; m3-interfaces §2.5, "`scopes/dev/*.ts`
+ * (architecture.rn §2.3 M3 table; m3-interfaces §2.5, "`scopes/dev/*.ts`
  * examples ship with this task").
  *
  * A module under `scopes/` is nothing but a default-exported `ScopeTemplate`:

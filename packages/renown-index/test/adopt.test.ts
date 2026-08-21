@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/adopt.ts — the collision
  * report verb (renown-spec §13.1.5).
- * Contract: specs/contracts/r1-interfaces.md §2.3 — the closed collision-kind
+ * Contract: specs/contracts/r1-interfaces.rn §2.3 — the closed collision-kind
  * set over PROSE content (opaque/exempt bytes are inert and never collide);
  * the FROZEN `renown-adopt/1` envelope; exit 0 = no collisions anywhere, 1 =
  * collisions reported or unresolvable remainder after --write, 2 = usage/IO;

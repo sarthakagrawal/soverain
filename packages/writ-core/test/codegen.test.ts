@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/writ-core/src/codegen.ts
- * Contract: specs/contracts/m4-interfaces.md §4 (the store is the source of
+ * Contract: specs/contracts/m4-interfaces.rn §4 (the store is the source of
  * truth; canonical store bytes — 2-space pretty JSON, schema key order, desks
  * sorted, LF, trailing newline; rules re-validate through kernel parseRule on
  * read; the pinned generated-module template, byte-deterministic and

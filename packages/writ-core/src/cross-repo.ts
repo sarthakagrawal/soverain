@@ -1,7 +1,7 @@
 /**
  * One logical desk commit across N repositories.
  *
- * Contract: specs/contracts/m4-interfaces.md §5 — preflight *all* repos before
+ * Contract: specs/contracts/m4-interfaces.rn §5 — preflight *all* repos before
  * touching any of them (§5 pin 1); a `writId` that is a pure function of the
  * definition and the per-repo baselines, never of where the repos happen to sit
  * on disk (pin 2); apply in sorted-root order behind a TOCTOU fence that

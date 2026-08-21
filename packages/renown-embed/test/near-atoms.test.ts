@@ -3,7 +3,7 @@
  * near-atom report, the determinism golden, end-to-end cache invalidation,
  * and the package surface (src/index.ts + char-ngram-vectors.json, both
  * [ADR-0008], are written by this task).
- * Contract: specs/contracts/r2-interfaces.md §4.3.6 (pairs with cosine
+ * Contract: specs/contracts/r2-interfaces.rn §4.3.6 (pairs with cosine
  * distance ≤ ε — default 0.4 — sorted (distance asc, a asc) with a < b
  * lexicographic; exit 1 when any pair reports, else 0; the FROZEN
  * renown-near-atoms/1 envelope), §6.1/§6.2 (the planted pair asserted

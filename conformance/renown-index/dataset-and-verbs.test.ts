@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for conformance/renown-index/dataset-and-verbs.ts — the R1
  * fan-in: the real CLI over the real mixed corpus.
- * Contract: specs/contracts/r1-interfaces.md §5.2.3 — index the m2 query
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.3 — index the m2 query
  * corpus + the §5.1 code corpus into a temp SOVERAIN_HOME with `--profiles
  * code`, end-to-end over the real CLI (subprocess): every §2 verb's envelope
  * validates against its pinned schema string and shape; `export` →
@@ -26,7 +26,7 @@
  *   checkDefaultWalkByteIdentity(): string | null;
  * Checkers return null when the pin holds, else a counterexample string.
  *
- * Amended at R2 pre-dispatch (architecture.md §2.5 step 3a, ADR-0008): the
+ * Amended at R2 pre-dispatch (architecture.rn §2.5 step 3a, ADR-0008): the
  * not-installed byte-check was R1-scoped by construction — r1 §5.2.3 asserts
  * each message only *until* the owning package exists. The test is now
  * resolution-conditional: while no future package resolves it still runs

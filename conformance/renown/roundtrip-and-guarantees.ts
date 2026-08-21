@@ -2,7 +2,7 @@
  * `@soverain/conformance` — G10–G14 round-trip and canonicalization
  * guarantees, checked against the real corpus and by seeded property.
  *
- * Contract: specs/contracts/r1-interfaces.md §5.2.2 (both subtasks).
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.2 (both subtasks).
  * Normative: specs/normative/renown-spec-1.0.md §10.2 G10–G14 (the theorems,
  * verbatim), §3.2–§3.3 (atom lexing), §6.4 (exact canonicalization vectors).
  *

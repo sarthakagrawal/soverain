@@ -3,7 +3,7 @@
  * `@soverain/renown-index` — `adopt`: pre-existing digraph/escape collision
  * report and escape-rewrite (renown-spec §13.1.5).
  *
- * Contract: specs/contracts/r1-interfaces.md §2.3 — the closed collision-kind
+ * Contract: specs/contracts/r1-interfaces.rn §2.3 — the closed collision-kind
  * set over PROSE content only (opaque/exempt bytes are inert and never
  * collide); the FROZEN `renown-adopt/1` envelope; the round-trip property.
  * Normative: renown-spec-1.0.md §13.1.5 (adopt's purpose: report, change

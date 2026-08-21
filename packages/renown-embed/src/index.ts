@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-embed` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/r2-interfaces.md §0.5 — written only by the
+ * Contract: specs/contracts/r2-interfaces.rn §0.5 — written only by the
  * similar task (§4.3), `[ADR-0008]`. Re-exports the §4 surface flat plus
  * `runCli` (r1-interfaces §2.1.2: the future-verb dispatch seam every R2 verb
  * arrives through — `renown-index/src/cli.ts` loads `@soverain/renown-embed`

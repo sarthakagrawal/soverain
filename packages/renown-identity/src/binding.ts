@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-identity` — the write-time binding resolver.
  *
- * Contract: specs/contracts/r2-interfaces.md §2.3 (the `GitHistory` seam over
+ * Contract: specs/contracts/r2-interfaces.rn §2.3 (the `GitHistory` seam over
  * real git, `systemGitHistory`'s pinned null cases vs RI005, and the
  * resolution pins: `firstActive` memoized once per card per process,
  * introduction commit = committed blame of the occurrence's start line,
@@ -9,7 +9,7 @@
  * `isAncestor(firstActive(v), introduction)`, else the lock-active version for
  * an uncommitted occurrence, else honest `unbound` reasons; in-process
  * resolver memoization, no persisted cache in R2), §5 (RI005). Normative:
- * renown/renown-implementation-plan.md §1.2.3.
+ * renown/renown-implementation-plan.rn §1.2.3.
  *
  * `LockFile`/`HandleOccurrence` mirror the pinned contract shapes already
  * declared locally in `src/edits.ts` (§2.2) — that module notes those are

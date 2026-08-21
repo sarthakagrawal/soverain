@@ -5,7 +5,7 @@
  * entire public surface flat from `src/index.ts`") and §2.1–§2.4, which
  * enumerate exactly what follows, plus §4.2's error vocabulary (`RxCode`,
  * `RxIssue`, `RenownIndexError`) that every outcome type above carries.
- * Guarded by [ADR-0006]. Extended under specs/contracts/r1-interfaces.md §0.5
+ * Guarded by [ADR-0006]. Extended under specs/contracts/r1-interfaces.rn §0.5
  * [ADR-0007] — written this wave only by the export task — to add every
  * §1–§3.4 renown-index name: the §3.4 indexer seam types, `astDocument` +
  * `Ast*` types (§2.2, `./ast.js`), `adoptScan`/`adoptRewrite` + `Adopt*` types

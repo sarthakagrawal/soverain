@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-embed/src/manifest.ts — subtask 2: the
  * pinned char-n-gram reference embedder (the C4 pin).
- * Contract: specs/contracts/r2-interfaces.md §4.1 (charNgramVector: UTF-8 of
+ * Contract: specs/contracts/r2-interfaces.rn §4.1 (charNgramVector: UTF-8 of
  * STX + text + ETX; every contiguous 3-byte window hashed FNV-1a-32 — offset
  * 2166136261, prime 16777619, unsigned 32-bit; bucket = h % dim; sign from
  * the top bit; L2-normalized float64 — byte-identical on every platform),

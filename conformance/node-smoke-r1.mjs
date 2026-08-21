@@ -2,7 +2,7 @@
 /**
  * Plain-Node smoke of `@soverain/renown-profiles-code` (R1).
  *
- * Contract: specs/contracts/r1-interfaces.md §5.2.3 — build the package with
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.3 — build the package with
  * `bunx tsc -b packages/renown-profiles-code`, import its `dist/` root under
  * stock Node, partition a small TS source, assert regions. ADR-0005 §3: every
  * `@soverain/*` package resolves to TypeScript source under the `bun`

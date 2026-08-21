@@ -77,7 +77,7 @@ if (parsed.values.help) {
 
 const [verb, subject] = parsed.positionals;
 if (verb === undefined) stop("a sprint verb is required");
-const promptText = readFileSync(new URL("../prompts/tissue-judgment.md", import.meta.url), "utf8");
+const promptText = readFileSync(new URL("../prompts/tissue-judgment.rn", import.meta.url), "utf8");
 const promptDigest = sha256(promptText) as Sha256Hex;
 let openedStore: RunStore | null = null;
 const runStore = (): RunStore => openedStore ??= new RunStore({ env: process.env });

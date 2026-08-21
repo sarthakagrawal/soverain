@@ -3,7 +3,7 @@
  * `hark` — the M3 dev CLI (bun-invoked until M7; the root script is
  * pre-committed, so this module adds no manifest of its own).
  *
- * Contract: specs/contracts/m3-interfaces.md §2.5 — three verbs,
+ * Contract: specs/contracts/m3-interfaces.rn §2.5 — three verbs,
  *
  *   hark ground  <template-module> --workspace <path> [--principal <id>] [--json]
  *   hark explain <template-module> --workspace <path> --operation <op> --resource <path> [--json]

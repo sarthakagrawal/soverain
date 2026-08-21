@@ -2,10 +2,10 @@
 /**
  * Plain-Node smoke of `@soverain/harkness-core` + `@soverain/harkness-run` (M3).
  *
- * Contract: specs/contracts/m3-interfaces.md §5.2 — build both packages with
+ * Contract: specs/contracts/m3-interfaces.rn §5.2 — build both packages with
  * `tsc -b`, import both `dist/` roots under stock Node, and take one `LocalBroker`
  * grounding plus one denied decision with the audit trail going through
- * `node:sqlite`. architecture.md §4 addendum 6 freezes `conformance/node-smoke.mjs`
+ * `node:sqlite`. architecture.rn §4 addendum 6 freezes `conformance/node-smoke.mjs`
  * for Wave B, so the M3 stream gets this file of its own rather than editing that
  * one; addendum 8 keeps the root `tsconfig.json` untouched until the Wave-B gate,
  * so the build is scoped to the two packages' own projects. `tsc -b` walks their

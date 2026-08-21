@@ -86,7 +86,7 @@ The target used here is:
 
 1. the product intent in the root [`README.md`](../../README.md);
 2. the consolidated semantics in [`renown-spec-0.9.md`](../../renown-spec-0.9.md);
-3. the representation sketch in [`renown-types.md`](../../renown-types.md),
+3. the representation sketch in [`renown-types.rn`](../../renown-types.rn),
    only where it does not conflict with v0.9; and
 4. the threat and architecture findings in the existing exploratory analyses,
    especially [`Rust-first Soverain`](../codex-analysis/rust-port/README.md) and
@@ -124,7 +124,7 @@ The repository does not yet identify one frozen Renown contract:
 - `renown-spec-0.8.md` identifies itself as a non-normative proposal;
 - `renown-spec-0.9.md` is a non-normative working draft, as observed on the
   analysis date, that consolidates later work;
-- `renown-types.md` calls itself a companion to v0.8; and
+- `renown-types.rn` calls itself a companion to v0.8; and
 - the root README combines vocabulary from several stages of the design.
 
 The drift is not merely editorial. For example, v0.9 admits underscores and

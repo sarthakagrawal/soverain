@@ -10,7 +10,7 @@ an observation into Memore, Harkness, or execution.
 
 > Status: locally verified implementation draft. Fleet activation is blocked on
 > the human-only protected-surface review described in
-> `fleet/type-change-proposals/shore-stack-boundaries.md`.
+> `fleet/type-change-proposals/shore-stack-boundaries.rn`.
 
 ## Run locally
 

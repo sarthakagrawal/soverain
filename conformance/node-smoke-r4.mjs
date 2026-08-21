@@ -3,7 +3,7 @@
  * Plain-Node smoke of the R4 program close: the frozen audit publication, the
  * frozen e2e expectation, and the router under Node's `dist/` build.
  *
- * Contract: specs/contracts/r4-interfaces.md §3.5 — stock Node, no TS imports,
+ * Contract: specs/contracts/r4-interfaces.rn §3.5 — stock Node, no TS imports,
  * hand-rolled structural checks: (a) `renown/docs/identity-audit.json` —
  * `schema` pinned, `claim.informedUseRate` a number in (0,1),
  * `channels.lsp >= 1`, `channels.mcp >= 1`, `review.checkpoint === "C5"`,

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-algebra` — the `renown-algebra/1` JSON AST (the stable API).
  *
- * Contract: specs/contracts/r2-interfaces.md §1.1 (document shape, arktype with
+ * Contract: specs/contracts/r2-interfaces.rn §1.1 (document shape, arktype with
  * unknown-field rejection, layer-1 `Pred` / layer-2 `SetExpr` tables,
  * `astLeaves` pre-order provenance numbering), §1.5 (the I15 hard separation
  * law: no similarity/embedding/judge-shaped node ever validates here — enforced

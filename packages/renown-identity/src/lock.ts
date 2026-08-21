@@ -2,7 +2,7 @@
  * `@soverain/renown-identity` — `.renown/lock.json` (`renown-lock/1`): the
  * single source of definition's durable, commit-worthy record.
  *
- * Contract: specs/contracts/r2-interfaces.md §2.1 (`.renown/lock.json` —
+ * Contract: specs/contracts/r2-interfaces.rn §2.1 (`.renown/lock.json` —
  * `renown-lock/1`, FROZEN at R2 close: canonical single-line sorted-key
  * LF-terminated bytes, no timestamps — `lock.json` is a pure function of
  * (card bytes, effective environment), so `refresh` is idempotent and the

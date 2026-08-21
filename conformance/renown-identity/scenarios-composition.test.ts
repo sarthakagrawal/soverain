@@ -2,12 +2,12 @@
  * Red-phase suite for conformance/renown-identity/scenarios.test.ts —
  * subtask 2: scenarios 6–7 (expansion through the real router; the live
  * calibrate join) plus the wave demo artifacts this fan-in task owns.
- * Contract: specs/contracts/r2-interfaces.md §6.2.2.6–.7 (delegation works
+ * Contract: specs/contracts/r2-interfaces.rn §6.2.2.6–.7 (delegation works
  * end-to-end; itemized expansion with the 0.35 edge excluded at 0.8; `renown
  * entities report --json` piped into `renown report calibration --segments`
  * segments by identity class — the cross-stream composition proof), §6.3
  * (checkpoints/r2-demo.sh + conformance/node-smoke-r2.mjs). Cross-stream
- * fan-in edges: #6, #16, #19 (architecture.md §2.5).
+ * fan-in edges: #6, #16, #19 (architecture.rn §2.5).
  *
  * Subtask 2 of 2: 5 tests must pass (12 for the task).
  */

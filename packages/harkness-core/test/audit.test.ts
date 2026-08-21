@@ -1,10 +1,10 @@
 /**
  * Red-phase suite for packages/harkness-core/src/audit.ts
- * Contract: specs/contracts/m3-interfaces.md §1.4 (AuditRecord binds the
+ * Contract: specs/contracts/m3-interfaces.rn §1.4 (AuditRecord binds the
  * authority-model §6 minimum; validateAuditRecord arktype boundary;
  * memorySink; append-only — AuditSink has exactly one method) and §1.1–§1.4
  * via src/index.ts: this task writes harkness-core's index (flat, guarded,
- * `[ADR-0006]`, architecture.md §2.3 M3 table). Normative:
+ * `[ADR-0006]`, architecture.rn §2.3 M3 table). Normative:
  * authority-model-1.0.md §6 (audit contract), harkness-grounding-1.0.md
  * amendment 2 (triple binding in both modes).
  *

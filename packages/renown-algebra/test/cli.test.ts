@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-algebra/src/cli.ts — `renown algebra`
  * through the frozen R1 router seam (+ this task writes src/index.ts
  * [ADR-0008], so the router's computed-specifier import starts resolving).
- * Contract: specs/contracts/r2-interfaces.md §1.5 (flags, stdin `-`, --ast,
+ * Contract: specs/contracts/r2-interfaces.rn §1.5 (flags, stdin `-`, --ast,
  * exit 0 even with zero matches / 2 on parse/environment, the FROZEN
  * `renown-algebra-result/1` envelope with plan.fragment/plan.ast/plan.leaves,
  * the non-json `fragment:` header, the hard separation law), r1 §2.1.2 seam.

@@ -1,7 +1,7 @@
 /**
  * Desks as kernel Books, and their deterministic snapshots.
  *
- * Contract: specs/contracts/m4-interfaces.md §3 — a desk *is* a kernel Book
+ * Contract: specs/contracts/m4-interfaces.rn §3 — a desk *is* a kernel Book
  * (kernel-1.0 §5.2: Desk requires a Book), its name doubling as the Book atom's
  * compound noun; `pattern` sugar compiling to `glob("resource", p)` or an
  * order-preserving `any(glob(…))`; rules restricted to the scalar field

@@ -8,8 +8,8 @@
  * RN008). Normative: specs/normative/renown-spec-1.0.md §10.2 named guarantees
  * — G1 (Prop 1), G2 (Prop 2), G3 (Prop 3), G6 (Prop 5), G8 (Prop 6 degenerate),
  * G7 (Prop 7) — and §13.2 (the contrastive teaching set, carried by the
- * fixture). architecture.md Discrepancy 3 pins the Prop 6 degeneracy.
- * Source lineage: renown-mathematical-review.md Props 1–7 (provenance only;
+ * fixture). architecture.rn Discrepancy 3 pins the Prop 6 degeneracy.
+ * Source lineage: renown-mathematical-review.rn Props 1–7 (provenance only;
  * behavior is anchored to the spec sections above).
  *
  * Every checker returns `null` when its proposition holds and a
@@ -518,7 +518,7 @@ function graphFingerprint(graph: RenownGraph): string {
 }
 
 /**
- * G8 at its M1-degenerate instance (architecture.md Discrepancy 3): with
+ * G8 at its M1-degenerate instance (architecture.rn Discrepancy 3): with
  * Γ = Γ′ = ∅ the containment `Γ ⊆ Γ′` holds trivially, so the acceptance
  * theorem reduces to "the same corpus is accepted, with the same graph, every
  * time it is compiled". The real monotonicity suite arrives with the M2

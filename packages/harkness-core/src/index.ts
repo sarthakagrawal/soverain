@@ -1,7 +1,7 @@
 /**
  * `@soverain/harkness-core` public surface — the §1.1–§1.4 export manifest.
  *
- * Contract: specs/contracts/m3-interfaces.md §0 ("Both packages re-export their
+ * Contract: specs/contracts/m3-interfaces.rn §0 ("Both packages re-export their
  * public surfaces flat from `src/index.ts`; no deep imports by any consumer")
  * and §1.1 (`types.ts`), §1.2 (`scope.ts`), §1.3 (`ground.ts`), §1.4
  * (`audit.ts`) — everything those four declare, flat, and nothing else. Core

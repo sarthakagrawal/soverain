@@ -2,7 +2,7 @@
  * `@soverain/renown-index` — `export`: the `renown-dataset/1` exporter
  * (extensions-proposal §3.1).
  *
- * Contract: specs/contracts/r1-interfaces.md §2.5 — the FROZEN dataset schema
+ * Contract: specs/contracts/r1-interfaces.rn §2.5 — the FROZEN dataset schema
  * (four tables + `manifest.json`, JSONL rows with explicit nulls), `full_pairs`
  * ≡ the query engine's `full(v)` (repeats preserved as distinct provenance
  * rows), failed documents excluded from every table and listed sorted, pinned

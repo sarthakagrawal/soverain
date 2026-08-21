@@ -2,7 +2,7 @@
  * `@soverain/renown-algebra` — `src/eval.ts`: the planner (fragment
  * classification) and the posting-list evaluator.
  *
- * Contract: specs/contracts/r2-interfaces.md §1.3 (planner + evaluator pins),
+ * Contract: specs/contracts/r2-interfaces.rn §1.3 (planner + evaluator pins),
  * §1.1 (leaves), §5 (RA003/RA005). Normative: renown-extensions-proposal.md
  * §4.2.1 (maximality last), §4.2.2 (fragment reported), §4.3 (posting-list
  * evaluation).

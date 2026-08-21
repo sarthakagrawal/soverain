@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-calibrate/src/pool.ts — `renown pool`,
  * declared reductions only.
- * Contract: specs/contracts/r2-interfaces.md §3.2 (only registry-declared
+ * Contract: specs/contracts/r2-interfaces.rn §3.2 (only registry-declared
  * pool-policies execute — RC003 for undeclared names and for reduction
  * `none`; per-proposition scope over the §3.1.1 co-written join; `max` by
  * compareDecimal, `sum` by exact decimal string arithmetic — no floats in a

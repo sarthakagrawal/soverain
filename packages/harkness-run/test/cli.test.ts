@@ -1,10 +1,10 @@
 /**
  * Red-phase suite for packages/harkness-run/src/cli.ts (dev CLI `hark`)
- * Contract: specs/contracts/m3-interfaces.md §2.5 (ground|explain|audit verbs,
+ * Contract: specs/contracts/m3-interfaces.rn §2.5 (ground|explain|audit verbs,
  * template modules by default export, the §2.4.4 banner on every human
  * output, exit codes 0/1/2, not exported from index) and the index.ts flat
  * surface (§0, `[ADR-0006]`) plus scopes/dev/{builder,read-only}.ts shipped by
- * this task (architecture.md §2.3 M3 table). Normative: authority-model-1.0.md
+ * this task (architecture.rn §2.3 M3 table). Normative: authority-model-1.0.md
  * §3 (advisory honesty — the pinned banner).
  *
  * Single subtask: 11 tests must pass.

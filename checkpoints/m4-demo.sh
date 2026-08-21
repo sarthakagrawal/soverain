@@ -8,7 +8,7 @@
 #   5. the desk's snapshot digest printed from each repo, and equal
 #
 # Plus the node-consumes-dist smoke of ADR-0005 §3 (conformance/node-smoke-m4.mjs;
-# architecture.md §4 addendum 6 freezes the M1 smoke, so M4 has its own).
+# architecture.rn §4 addendum 6 freezes the M1 smoke, so M4 has its own).
 #
 # Why the digests can be compared at all: `DeskSnapshot.digest` covers the
 # schema, the desk, its definition digest, the tree and the members — and

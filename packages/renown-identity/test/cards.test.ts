@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-identity/src/cards.ts — subtask 1:
  * entity cards as ordinary renown documents with an identity reading.
- * Contract: specs/contracts/r2-interfaces.md §2.1 (canonical card layout in
+ * Contract: specs/contracts/r2-interfaces.rn §2.1 (canonical card layout in
  * the frozen grammar — `same-as[p](x,…)` per the §8 deviation record; version
  * sequences def-v1..def-vN contiguous; active marker vs frozen; edit-kind
  * records with drift subtrees; identity classes as maximal clarify runs

@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-algebra` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/r2-interfaces.md §1 (§1.1 `ast.ts`, §1.2
+ * Contract: specs/contracts/r2-interfaces.rn §1 (§1.1 `ast.ts`, §1.2
  * `parse.ts`, §1.3 `eval.ts`, §1.4 `sql-oracle.ts`, §1.5 `cli.ts`), §0.5
  * (single-writer rule for this file), r1-interfaces.md §2.1.2 (the
  * `runCli(argv, env)` future-package seam the frozen `renown-index` router

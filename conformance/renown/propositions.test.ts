@@ -3,10 +3,10 @@
  * Contract: specs/contracts/m1-interfaces.md §5.3 (this task adds the
  * RENOWN_CONTRASTIVE / RENOWN_INDENTED_DIGRAPH / RENOWN_SEQ_OVER_INDENTED
  * exports to conformance/fixtures.ts; Prop 6 ships only as its degenerate
- * empty-environment instance at M1); architecture.md Discrepancy 3;
+ * empty-environment instance at M1); architecture.rn Discrepancy 3;
  * specs/normative/renown-spec-1.0.md §10.2 (G1/G2/G3/G6/G7/G8), §13.2
  * (contrastive set), §4.1 diagnostics (RN001 vs RN008 adjudication D1/D2).
- * Source lineage: renown-mathematical-review.md Props 1–7 (provenance only;
+ * Source lineage: renown-mathematical-review.rn Props 1–7 (provenance only;
  * behavior is anchored to renown-spec-1.0 §10).
  *
  * Module surface under test (implemented by this task):

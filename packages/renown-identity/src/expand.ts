@@ -2,7 +2,7 @@
  * `@soverain/renown-identity` — `renown query` identity-expansion
  * integration.
  *
- * Contract: specs/contracts/r2-interfaces.md §2.6. R1 pinned the seam (r1
+ * Contract: specs/contracts/r2-interfaces.rn §2.6. R1 pinned the seam (r1
  * §2.1.6): whenever `--expand-same-as <p>` or `--identity-class <c>` appears
  * on `renown query`, the router (and this package's own `./cli.ts`, for the
  * flagless case too — §0.5 leaves `runQuery` there a thin lazy forward)

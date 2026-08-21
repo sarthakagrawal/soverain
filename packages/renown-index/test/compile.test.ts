@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/compile.ts — strip plus the
  * v1 line map (renown-spec §7, §13.1.2).
- * Contract: specs/contracts/r1-interfaces.md §2.4 — stdout byte-identical to
+ * Contract: specs/contracts/r1-interfaces.rn §2.4 — stdout byte-identical to
  * `strip` without --json; the FROZEN `renown-linemap/1` format (exactly one
  * pair per output line, both columns strictly increasing, sourceLine = source
  * line of the first byte emitted); clean files map to the identity;

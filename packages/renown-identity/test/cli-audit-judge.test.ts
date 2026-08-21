@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-identity/src/cli.ts — subtask 2:
  * `renown entities audit` (§2.5, §2.7 receipts read-side) and `renown judge`.
- * Contract: specs/contracts/r2-interfaces.md §2.5 (audit's FROZEN
+ * Contract: specs/contracts/r2-interfaces.rn §2.5 (audit's FROZEN
  * renown-entities-audit/1 envelope; honest residual — receipts: null,
  * informedUseRate: null, and the pinned note when .renown/receipts/ is
  * absent, never 0-by-default; malformed receipt lines counted, skipped,

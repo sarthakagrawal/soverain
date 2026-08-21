@@ -2,7 +2,7 @@
  * `@soverain/renown-algebra` — `src/parse.ts`: the infix front end (sugar;
  * never the API — the JSON `renown-algebra/1` AST from `./ast.ts` is).
  *
- * Contract: specs/contracts/r2-interfaces.md §1.2 (the EBNF grammar, pins
+ * Contract: specs/contracts/r2-interfaces.rn §1.2 (the EBNF grammar, pins
  * 1-4), §1.1 (the AST this front end produces), §5 (RA002). Normative:
  * renown-extensions-proposal.md §4.2 (concrete syntax).
  *

@@ -4,11 +4,11 @@
  * products/renown-vscode/docs/ste-controlled-vocabulary.md.
  *
  * WHY A SIBLING FILE, NOT AN EXTENSION OF doc-claims.ts's CLAIMS:
- * specs/contracts/r4-interfaces.md §2.5 pin 1 defines a CLOSED bijection --
+ * specs/contracts/r4-interfaces.rn §2.5 pin 1 defines a CLOSED bijection --
  * extractClaimIds(guide.md) ∪ extractClaimIds(misconceptions.md) === the ids
  * in doc-claims.ts's exported CLAIMS array -- asserted by
  * doc-claims.test.ts's test 8. That suite file is not to be modified (it is
- * part of the R4 freeze, specs/contracts/r4-interfaces.md §6). Appending a
+ * part of the R4 freeze, specs/contracts/r4-interfaces.rn §6). Appending a
  * new id to CLAIMS for a marker that lives only in a THIRD document would
  * make CLAIMS != guide ∪ misconceptions and break that pinned bijection.
  * See products/renown-vscode/docs/_work/step_2_claim_mechanism.json for the

@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for conformance/renown/fuzz-grammar.ts — grammar fuzzing
  * against an independent EBNF oracle.
- * Contract: specs/contracts/r1-interfaces.md §5.2.1 — the suite module holds
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.1 — the suite module holds
  * a recognizer written directly from renown-spec §3.2's EBNF + §3.3's
  * boundary rules (importing nothing from renown-core except types; the SUT is
  * `parseDocument` with the text profile over generated `.txt`-shaped

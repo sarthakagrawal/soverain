@@ -1,13 +1,13 @@
 /**
  * Red-phase suite for packages/renown-identity/src/judge.ts — the judgment
  * layer: recorded fixtures, the interlocked claude provider, validation.
- * Contract: specs/contracts/r2-interfaces.md §2.4 (canonicalRequestKey =
+ * Contract: specs/contracts/r2-interfaces.rn §2.4 (canonicalRequestKey =
  * sha256 of canonical JSON, sorted keys, single line; recordedFixtureProvider
  * resolves <dir>/<first16>.json, verifies the stored request byte-for-byte,
  * RI006 on miss/mismatch, never a network call; claudeCliProvider throws
  * RI006 unless env.RENOWN_JUDGE === "claude"; validateJudgeOutput's five
  * acceptance gates and the allowed-tag table; the C4 prompt artifact
- * prompts/judge-card-diff.md with its pinned required sections).
+ * prompts/judge-card-diff.rn with its pinned required sections).
  * Fixtures: conformance/fixtures/renown-identity/judge/*.json [ADR-0008].
  *
  * Single subtask: 9 tests must pass.
@@ -23,7 +23,7 @@ import * as M from "../src/judge.ts";
 
 const JUDGE_FIXTURES = fileURLToPath(new URL("../../../conformance/fixtures/renown-identity/judge/", import.meta.url));
 const VOCAB = fileURLToPath(new URL("../../../conformance/fixtures/renown-identity/drift-vocabulary.json", import.meta.url));
-const PROMPT = fileURLToPath(new URL("../prompts/judge-card-diff.md", import.meta.url));
+const PROMPT = fileURLToPath(new URL("../prompts/judge-card-diff.rn", import.meta.url));
 
 /** The committed edit-drift accept fixture's request — constants shared with the scenarios suite. */
 const CARD_GAUGE_MID_EDIT = `# e_gauge
@@ -197,7 +197,7 @@ describe("validateJudgeOutput (§2.4.4 — the acceptance gate)", () => {
 });
 
 describe("the C4 prompt artifact (§2.4.3)", () => {
-  test("prompts/judge-card-diff.md exists with the vocabulary, format, and refusal sections", () => {
+  test("prompts/judge-card-diff.rn exists with the vocabulary, format, and refusal sections", () => {
     expect(existsSync(PROMPT)).toBe(true);
     const text = readFileSync(PROMPT, "utf8");
     expect(text.length).toBeGreaterThan(200);

@@ -1,9 +1,9 @@
 /**
  * Red-phase suite for conformance/harkness/composition-invariants.ts
- * Contract: specs/contracts/m3-interfaces.md §3 — the ten-invariants table is
+ * Contract: specs/contracts/m3-interfaces.rn §3 — the ten-invariants table is
  * binding row by row, each with its named oracle; the same suite must pass
  * unchanged in M12 native mode. This task also owns checkpoints/m3-demo.sh
- * and conformance/node-smoke-m3.mjs (§5.2, architecture.md §4 addenda 6+9).
+ * and conformance/node-smoke-m3.mjs (§5.2, architecture.rn §4 addenda 6+9).
  * Normative: authority-model-1.0.md §7 (the ten composition invariants),
  * §4.2 (no soft escalation).
  *
@@ -62,7 +62,7 @@ describe("the ten composition invariants (§3, authority-model §7)", () => {
   });
 });
 
-describe("demo artifacts owned by this task (§5.2, architecture.md §4 addenda 6+9)", () => {
+describe("demo artifacts owned by this task (§5.2, architecture.rn §4 addenda 6+9)", () => {
   test("checkpoints/m3-demo.sh exists, is executable, and runs the pinned demo lines", () => {
     expect(existsSync(DEMO)).toBe(true);
     expect((statSync(DEMO).mode & 0o100) !== 0).toBe(true);

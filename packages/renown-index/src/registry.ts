@@ -10,7 +10,7 @@
  * precedence); renown-types-1.0.md §5 (interval containment is proved
  * bound-by-bound, never sampled).
  *
- * Amended by specs/contracts/r1-interfaces.md §1 under [ADR-0007]: the
+ * Amended by specs/contracts/r1-interfaces.rn §1 under [ADR-0007]: the
  * `renown/registry@2` widening (pool reductions, entities, propositions,
  * adapters, pool policies). §1.1 pins @1 closed — bytes and results for an @1
  * file are unchanged. §1.5 pins `environmentDigest` byte-stable for every

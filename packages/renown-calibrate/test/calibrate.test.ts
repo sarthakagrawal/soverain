@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-calibrate/src/calibrate.ts — `renown
  * calibrate` over the JSONL form of renown-dataset/1.
- * Contract: specs/contracts/r2-interfaces.md §3.1 (the co-written join per
+ * Contract: specs/contracts/r2-interfaces.rn §3.1 (the co-written join per
  * declared proposition handle; resolved/conflicted/unresolved/nonBinary
  * partition; RC001/RC002; percent ÷ 100 declared and reported; interval/set
  * predictions and meta-tag placements excluded and counted; float64 metrics

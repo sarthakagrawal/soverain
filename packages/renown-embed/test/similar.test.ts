@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-embed/src/similar.ts — subtask 1:
  * `renown similar` through the frozen R1 router seam (+ this task writes
  * src/index.ts [ADR-0008]).
- * Contract: specs/contracts/r2-interfaces.md §4.3 (adapter resolution —
+ * Contract: specs/contracts/r2-interfaces.rn §4.3 (adapter resolution —
  * default when sole, RE002 with the remedial message at zero, --adapter
  * required at several, RE003 when no provider serves the model id; two
  * channels with pinned RRF fusion k₀ = 60 and tie order; query-by-example

@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-algebra/src/eval.ts — subtask 2: the
  * evaluator (posting-list composition over the m2 index, maximal-frontier
  * normalization last, provenance per positive leaf).
- * Contract: specs/contracts/r2-interfaces.md §1.3 pins 2–6 (reads handle.db
+ * Contract: specs/contracts/r2-interfaces.rn §1.3 pins 2–6 (reads handle.db
  * against the m2 §2.1 schema; exact/overlap/dimension probes with the m2
  * §2.6.3 exact-recheck discipline; scope per full-pair semantics; frontier
  * last with laminarity-guaranteed disjointness; difference/`not` contribute

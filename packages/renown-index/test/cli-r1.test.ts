@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/cli.ts — the R1 table-driven
  * verb router (written once for the program, then frozen).
- * Contract: specs/contracts/r1-interfaces.md §2.1 — the seventeen-verb table;
+ * Contract: specs/contracts/r1-interfaces.rn §2.1 — the seventeen-verb table;
  * byte behavior preserved for check|strip|index|query (§2.1.1); lazy dispatch
  * with computed specifiers and the sanctioned dangling message (§2.1.2);
  * profile-resolution rule (§2.1.3) keeps the RN101 path; `--profiles` accepts
@@ -9,7 +9,7 @@
  * invocation (§2.1.6); usage lists all seventeen verbs, exit 2 (§2.1.7).
  * Normative: renown-spec-1.0.md §13.1 (verbs).
  *
- * Amended at R2 pre-dispatch (architecture.md §2.5 step 3a, ADR-0008): the
+ * Amended at R2 pre-dispatch (architecture.rn §2.5 step 3a, ADR-0008): the
  * §2.1.2/.6 not-yet-installed byte-checks were R1-scoped by construction —
  * r1 §5.2.3 asserts each message only *until* the package exists. They are
  * now resolution-conditional: each future package is probed with a dynamic

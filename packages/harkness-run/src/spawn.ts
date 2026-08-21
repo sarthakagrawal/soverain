@@ -2,7 +2,7 @@
  * Process hygiene under a grounded scope — the one seam a child process enters
  * the world through.
  *
- * Contract: specs/contracts/m3-interfaces.md §2.4 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §2.4 (binding, ADR-0006) — the
  * preflight order (HK001 on a template, `isCurrent` staleness, the audited
  * `proc.exec` decision), the hygiene rules (cwd pinned to the canonical root,
  * the eight-name `ENV_ALLOWLIST` plus the four `HARKNESS_*` bindings, no

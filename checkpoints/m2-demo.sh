@@ -37,7 +37,7 @@ fail() { echo "✗ $1" >&2; exit 1; }
 export SOVERAIN_HOME="$PWD/.soverain-dev"
 
 # dev_plan promises `bun renown …`; the root script points at the unified front
-# door (architecture.md §2.3 discrepancy 2), so this is the invocation under test.
+# door (architecture.rn §2.3 discrepancy 2), so this is the invocation under test.
 renown() { bun run --silent renown "$@"; }
 
 # The §6.5 expected failures, in the order `renown index --json` reports them
@@ -76,7 +76,7 @@ echo "✓ bun $(bun --version) · node $(node --version)"
 echo
 echo "== 0.5 build (tsc -b over the two M2 packages) =="
 # Scoped to the packages' own projects: the root tsconfig gains its references
-# only at the Wave-B gate (architecture.md §2.3 discrepancy 6).
+# only at the Wave-B gate (architecture.rn §2.3 discrepancy 6).
 bunx tsc -b packages/soverain-sqlite packages/renown-index \
   || fail "bunx tsc -b failed; dist is not buildable"
 echo "✓ bunx tsc -b packages/soverain-sqlite packages/renown-index exited 0"
@@ -174,7 +174,7 @@ echo "  scanned $R_SCANNED  parsed $R_PARSED  skipped $R_SKIPPED  failed $R_FAIL
 echo "✓ parsed 0 · failed 0 · removed 0 · skipped $R_SKIPPED/$R_SCANNED — invalidation is hash-based"
 
 echo
-echo "== 5. node smoke (ADR-0005 §3, architecture.md §4 addendum 6) =="
+echo "== 5. node smoke (ADR-0005 §3, architecture.rn §4 addendum 6) =="
 node conformance/node-smoke-m2.mjs || fail "conformance/node-smoke-m2.mjs failed"
 
 echo

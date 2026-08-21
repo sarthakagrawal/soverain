@@ -2,7 +2,7 @@
  * The scope template algebra: inert policy templates, their composition, and
  * pure membership. Composition grants nothing.
  *
- * Contract: specs/contracts/m3-interfaces.md §1.2 (binding, ADR-0006) — the
+ * Contract: specs/contracts/m3-interfaces.rn §1.2 (binding, ADR-0006) — the
  * field restriction to `{operation, resource}` (pin 1), the canonical WorkAtom
  * embedding used by `matches` (pin 2), the contractual HK001 throw (pin 3), the
  * neutral element (pin 4), and guidance by clause identity (pin 5); §4 for the

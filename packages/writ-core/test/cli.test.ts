@@ -1,11 +1,11 @@
 /**
  * Red-phase suite for packages/writ-core/src/cli.ts (dev CLI `writ`)
- * Contract: specs/contracts/m4-interfaces.md §6 (init | desk create | desk
+ * Contract: specs/contracts/m4-interfaces.rn §6 (init | desk create | desk
  * snapshot | commit verbs, --json shapes, default guidance, exit codes 0/1/2,
  * not exported from index) and §0 via src/index.ts: this task writes
  * writ-core's flat guarded index `[ADR-0006]` with no authority vocabulary
- * (architecture.md §2.3 M4 table). Root `writ` script is pre-committed —
- * this task stages no manifest (architecture.md §4 addendum 7).
+ * (architecture.rn §2.3 M4 table). Root `writ` script is pre-committed —
+ * this task stages no manifest (architecture.rn §4 addendum 7).
  *
  * Single subtask: 10 tests must pass.
  */

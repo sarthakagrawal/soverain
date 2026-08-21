@@ -3,7 +3,7 @@
  * policy bytes it is handed, enumerates the resource universe, and issues the
  * grant `ground()` freezes into a `ProtectedManifest`.
  *
- * Contract: specs/contracts/m3-interfaces.md §2.2 (binding, ADR-0006) — hostile
+ * Contract: specs/contracts/m3-interfaces.rn §2.2 (binding, ADR-0006) — hostile
  * re-decode of the canonical text (pin 1), realpath workspace identity (pin 2),
  * the deterministic sorted enumeration with its pinned skips (pin 3), the
  * grounding sequence and monotone per-workspace revisions (pin 4), and

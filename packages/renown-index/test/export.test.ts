@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/export.ts — the
  * `renown-dataset/1` exporter (extensions-proposal §3.1).
- * Contract: specs/contracts/r1-interfaces.md §2.5 — the FROZEN dataset schema
+ * Contract: specs/contracts/r1-interfaces.rn §2.5 — the FROZEN dataset schema
  * (four tables + manifest, JSONL rows with explicit nulls), `full_pairs` ≡
  * full(v) with repeats as distinct provenance rows, failed documents excluded
  * and listed, pinned deterministic orderings, byte-deterministic JSONL,

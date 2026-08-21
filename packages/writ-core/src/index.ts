@@ -1,7 +1,7 @@
 /**
  * `@soverain/writ-core` — the package's entire public surface, flat.
  *
- * Contract: specs/contracts/m4-interfaces.md §0 — "the package re-exports its
+ * Contract: specs/contracts/m4-interfaces.rn §0 — "the package re-exports its
  * public surface flat from `src/index.ts`", namely everything declared in
  * §1–§5 and nothing else. Guarded path: changes here are contract changes
  * `[ADR-0006]`. The re-exports are named rather than star-form precisely so

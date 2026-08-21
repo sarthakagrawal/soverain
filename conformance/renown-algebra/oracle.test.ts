@@ -2,7 +2,7 @@
  * Red-phase suite for conformance/renown-algebra/oracle.test.ts — the algebra
  * stream's conformance task: both engines over real corpora, the randomized
  * differ, and the frozen fixed-matrix golden.
- * Contract: specs/contracts/r2-interfaces.md §6.2.1 — (a) the §6.7 worked
+ * Contract: specs/contracts/r2-interfaces.rn §6.2.1 — (a) the §6.7 worked
  * example recast as algebra agrees with queryWritten/queryScope and the m2
  * expected vectors; (b) a fixed expression matrix (every op, absence,
  * carrier ≡ written∘meta, nested difference, dimension coverage) runs on both

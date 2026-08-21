@@ -1,7 +1,7 @@
 /**
  * The ten composition invariants, row by row.
  *
- * Contract: specs/contracts/m3-interfaces.md §3 — the ten-row table is binding
+ * Contract: specs/contracts/m3-interfaces.rn §3 — the ten-row table is binding
  * and each row names its own conformance oracle; this module implements exactly
  * those oracles and nothing broader. Also §1.2 (the template algebra), §1.3 (the
  * authority transition and the compiled `Definition`), §1.5 (determinism), §2.2
@@ -9,7 +9,7 @@
  * and `conformance/node-smoke-m3.mjs`).
  * Normative: authority-model-1.0 §7 (the ten invariants as v1 requirements),
  * §4.2 (composition can only narrow — no soft escalation) and §4.4 (fail-closed
- * finalization). architecture.md §2.3 discrepancy 10 fixes row 5 as the
+ * finalization). architecture.rn §2.3 discrepancy 10 fixes row 5 as the
  * **negative** boundary until `@soverain/soverain-lifts` lands at M6: the row
  * asserts that no lift exists in harkness, not that one works.
  *
@@ -910,7 +910,7 @@ const LIFT_WORDS: ReadonlySet<string> = new Set([
 
 /**
  * Cross-sort adapters live in `@soverain/soverain-lifts` (M6) and nowhere else,
- * so until M6 the M3 obligation is the negative one (architecture.md §2.3
+ * so until M6 the M3 obligation is the negative one (architecture.rn §2.3
  * discrepancy 10): neither harkness package may export a desk-, spectacle- or
  * sprint-typed function, nor any rebranding helper that turns some other sort's
  * noun into a scope.

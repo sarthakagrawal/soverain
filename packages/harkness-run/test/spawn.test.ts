@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/harkness-run/src/spawn.ts
- * Contract: specs/contracts/m3-interfaces.md §2.4 (preflight order — HK001 on
+ * Contract: specs/contracts/m3-interfaces.rn §2.4 (preflight order — HK001 on
  * templates, stale-revision denial, audited proc.exec decision; hygiene: cwd
  * pinned to canonicalRoot, ENV_ALLOWLIST exactly, HARKNESS_* variables;
  * HARK_SHADOW observe-only; superviseAgent through the same seam), §2.2.5

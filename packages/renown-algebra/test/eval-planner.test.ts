@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-algebra/src/eval.ts — subtask 1: the
  * planner (fragment classification, G7 reported honestly).
- * Contract: specs/contracts/r2-interfaces.md §1.3 pin 1 (`monotone` iff the
+ * Contract: specs/contracts/r2-interfaces.rn §1.3 pin 1 (`monotone` iff the
  * AST contains no `difference` and no `all`; layer-1 `not` is monotone-safe;
  * classification is pure and reported, never silently weakened).
  * Normative: renown-extensions-proposal §4.2.2 (streaming is a property of

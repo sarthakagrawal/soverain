@@ -2,7 +2,7 @@
  * `@soverain/renown-embed` — `src/manifest.ts`: the `renown-embed/1` manifest
  * schema + ω (bag weights), and the pinned reference embedder.
  *
- * Contract: specs/contracts/r2-interfaces.md §4.1 (FROZEN manifest schema;
+ * Contract: specs/contracts/r2-interfaces.rn §4.1 (FROZEN manifest schema;
  * arktype with unknown-field rejection; `atom_text`/`meta_trees`/`fusion`
  * admit only their pinned v1 values — RE001; `validateManifestAgainstEnvironment`
  * requires every non-`default` weights key to be a declared dimension and

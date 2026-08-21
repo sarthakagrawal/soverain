@@ -2,7 +2,7 @@
  * Red-phase suite for conformance/renown-e2e/doc-claims.test.ts — R4 task #2:
  * the two published documents and the mechanism that keeps them from drifting
  * away from the shipped CLI.
- * Contract: specs/contracts/r4-interfaces.md §2.1 (guide.md's thirteen H2
+ * Contract: specs/contracts/r4-interfaces.rn §2.1 (guide.md's thirteen H2
  * sections, order pinned, prose free; §11 cites renown/docs/identity-audit.json
  * by path and rule and inlines NO numbers — §0.4; §12 is one row per frozen
  * envelope `schema` string), §2.2 (the claim-marker grammar and the pinned
@@ -13,7 +13,7 @@
  * subprocess-shaped checkers, the pinned `claim <ID>: ` failure prefix, and
  * this file as the CI entry), §5.2.2 (the suite obligations), §0.2
  * (hermeticity), §4.4 (parsed envelopes and exit codes, never stderr prose).
- * Normative: renown/renown-implementation-plan.md §1 + §1.3 (the conditional
+ * Normative: renown/renown-implementation-plan.rn §1 + §1.3 (the conditional
  * form the identity claim is published in), specs/normative/renown-spec-1.0.md
  * §13.3 (the nine misconceptions). Consumes conformance/renown-e2e/harness.ts
  * (task #1, merged) and conformance/fixtures/renown-e2e/** [ADR-0011].

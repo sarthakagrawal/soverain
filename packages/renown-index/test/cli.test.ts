@@ -5,7 +5,7 @@
  * --json shapes; --scope path-filter sugar; `*` only with --dimension; walk-up
  * root discovery, RX003; exit codes 0/1/2) and §2.5's root-manifest pin: the
  * root `renown` script repoint is the single sanctioned root-manifest edit of
- * Wave B (architecture.md §2.3 Discrepancy 2, §4 addendum 7).
+ * Wave B (architecture.rn §2.3 Discrepancy 2, §4 addendum 7).
  *
  * Single subtask: 12 tests must pass.
  */
@@ -242,7 +242,7 @@ describe("renown query (§2.5)", () => {
   });
 });
 
-describe("the sanctioned root-manifest edit (§2.5, architecture.md §4.7)", () => {
+describe("the sanctioned root-manifest edit (§2.5, architecture.rn §4.7)", () => {
   test("the root `renown` script points at this package's cli", () => {
     const manifest = JSON.parse(readFileSync(ROOT_MANIFEST, "utf8")) as { scripts: Record<string, string> };
     expect(manifest.scripts.renown).toBe("bun run packages/renown-index/src/cli.ts");

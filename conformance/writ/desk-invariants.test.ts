@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for conformance/writ/desk-invariants.ts
- * Contract: specs/contracts/m4-interfaces.md §8.2 (snapshot determinism as a
+ * Contract: specs/contracts/m4-interfaces.rn §8.2 (snapshot determinism as a
  * fast-check property over generated small repos; membership matches
  * matchGlobV1 ground truth; desks-never-grant export sweep; message
  * round-trip; cross-repo atomicity-by-preflight; this task owns
@@ -111,7 +111,7 @@ describe("message round-trip and cross-repo atomicity (§8.2)", () => {
   });
 });
 
-describe("demo artifacts owned by this task (§8.2, architecture.md §4 addenda 6+9)", () => {
+describe("demo artifacts owned by this task (§8.2, architecture.rn §4 addenda 6+9)", () => {
   test("checkpoints/m4-demo.sh exists, is executable, and runs the pinned two-repo demo", () => {
     expect(existsSync(DEMO)).toBe(true);
     expect((statSync(DEMO).mode & 0o100) !== 0).toBe(true);

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/writ-core/src/desk.ts
- * Contract: specs/contracts/m4-interfaces.md §3 (desks are kernel Books;
+ * Contract: specs/contracts/m4-interfaces.rn §3 (desks are kernel Books;
  * pattern sugar; resource-only rules WR004; membership = HEAD, not the
  * working tree; the pinned fileAtom embedding; the §3.3 snapshot digest —
  * canonical JSON, digest field excluded; unborn desks are legal; desks never

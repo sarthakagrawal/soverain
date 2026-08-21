@@ -2,7 +2,7 @@
  * Red-phase suite for packages/renown-profiles-code/src/resolve.ts — dispatch
  * and the package surface (subtask 2 of the resolve task; writes
  * `src/index.ts` `[ADR-0007]`, the §0.5 single writer).
- * Contract: specs/contracts/r1-interfaces.md §3.3 — `codeProfileByName`,
+ * Contract: specs/contracts/r1-interfaces.rn §3.3 — `codeProfileByName`,
  * `profileForPathExtended` (H10: compound `.x.rn` selects by penultimate
  * extension; plain code extensions direct; everything else falls through to
  * M1 `profileForPath`), `hostParserFor` (the §3.4.4 structural seam: total

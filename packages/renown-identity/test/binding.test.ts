@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-identity/src/binding.ts — the
  * write-time binding resolver: introduction commit × card version history.
- * Contract: specs/contracts/r2-interfaces.md §2.3 (the GitHistory seam and
+ * Contract: specs/contracts/r2-interfaces.rn §2.3 (the GitHistory seam and
  * systemGitHistory pinned null cases vs RI005; firstActive memoized;
  * binding(occ) resolution order — explicit pin outright, history via
  * isAncestor(firstActive(v), introduction), worktree for uncommitted,

@@ -3,7 +3,7 @@
  * subtask 1: the §6.2.2 end-to-end identity scenarios 1–5, each in a temp
  * git repo built programmatically commit by commit (never the host repo;
  * test-preload strips GIT_*), driven through the real router.
- * Contract: specs/contracts/r2-interfaces.md §6.2.2 scenarios 1–5, §2.2 (the
+ * Contract: specs/contracts/r2-interfaces.rn §6.2.2 scenarios 1–5, §2.2 (the
  * freeze rule and its two exemptions), §2.3 (history bindings), §2.4–§2.5
  * (recorded judge, append/insert write discipline, audit honesty).
  * Fixtures: entity-corpus, receipts, judge/*.json [ADR-0008] — the judge

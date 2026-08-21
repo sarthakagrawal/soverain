@@ -41,7 +41,7 @@ export function backfillTradeoffUsefulness(root: string, evaluatorPrincipal: str
   for (const row of records) {
     if (row["user_found_analysis_useful"] !== "True") continue;
     const slug = row["slug"]!;
-    const analysisPath = join(root, "genAI-tradeoffs/analyses", `${slug}.md`);
+    const analysisPath = join(root, "genAI-tradeoffs/analyses", `${slug}.rn`);
     if (!existsSync(analysisPath)) continue;
     const analysisDigest = goodwillDigest(readFileSync(analysisPath, "utf8"));
     const observedAt = feedbackTime(row);

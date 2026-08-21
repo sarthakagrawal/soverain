@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-algebra/src/ast.ts — the `renown-algebra/1`
  * JSON AST (the stable API).
- * Contract: specs/contracts/r2-interfaces.md §1.1 (document shape, arktype with
+ * Contract: specs/contracts/r2-interfaces.rn §1.1 (document shape, arktype with
  * unknown-field rejection, r1 §2.2 modifier serialization verbatim, layer-1
  * predicate table, layer-2 set table, astLeaves pre-order numbering, RA001 at
  * parse time), §1.5 hard separation law (no similarity construct exists in

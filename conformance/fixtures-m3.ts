@@ -1,8 +1,8 @@
 /**
  * Named fixture index for the M3 stream of @soverain/conformance.
  *
- * Contract: specs/contracts/m3-interfaces.md §5.3 — the M3 stream owns this
- * file; `conformance/fixtures.ts` is not edited in Wave B (architecture.md §4
+ * Contract: specs/contracts/m3-interfaces.rn §5.3 — the M3 stream owns this
+ * file; `conformance/fixtures.ts` is not edited in Wave B (architecture.rn §4
  * addendum 6). Created by the landlock-subset task, extended only by later
  * M3-stream tasks.
  *

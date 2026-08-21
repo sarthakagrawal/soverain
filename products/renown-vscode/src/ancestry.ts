@@ -1,6 +1,6 @@
 /**
  * `src/ancestry.ts` — the ancestor stack a definition-edit commit carries
- * (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md,
+ * (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn,
  * "The ancestor stack").
  *
  * "The enclosing sequences from the edited rag outward, then the document,

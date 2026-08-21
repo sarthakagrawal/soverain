@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-profiles-code` — the TypeScript/JavaScript host scanner.
  *
- * Contract: specs/contracts/r1-interfaces.md §3.1 (scanner pins), §3.3 (the
+ * Contract: specs/contracts/r1-interfaces.rn §3.1 (scanner pins), §3.3 (the
  * shared shapes defined here — this module owns their single definition;
  * `python.ts` and `resolve.ts` import them from here). Normative:
  * specs/normative/renown-spec-1.0.md §2 H1–H11, §2.3.

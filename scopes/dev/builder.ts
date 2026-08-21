@@ -1,6 +1,6 @@
 /**
  * `scopes/dev/builder.ts` — the worked example the M3 demo grounds
- * (architecture.md §2.3 M3 table; m3-interfaces §2.5, and the `builder` row of
+ * (architecture.rn §2.3 M3 table; m3-interfaces §2.5, and the `builder` row of
  * `conformance/fixtures/harkness/templates.json`: "read all ∨ write `src/**`
  * subtree — representable").
  *

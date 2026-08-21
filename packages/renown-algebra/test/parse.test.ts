@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-algebra/src/parse.ts — the infix front
  * end (sugar; never the API).
- * Contract: specs/contracts/r2-interfaces.md §1.2 (EBNF grammar, selectorLexeme
+ * Contract: specs/contracts/r2-interfaces.rn §1.2 (EBNF grammar, selectorLexeme
  * = m2 parseSelector body → exact leaf, `~` means overlap, dim() forms,
  * RA002 for modifier-then-~ and layer mixing with 0-based offset + caret
  * excerpt, pinned precedence `!` > `&` > `|` and sets `&` > `\` > `|` with

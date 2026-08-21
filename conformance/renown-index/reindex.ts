@@ -8,7 +8,7 @@
  * cleanup (§2.3.3), plus the byte-identity cross-check of the unified front door
  * against `packages/renown-core`'s bin over `RAG_AS_RULE_RN` (m1-interfaces
  * §1.7, m2 §2.5 pin 1). This task also owns `checkpoints/m2-demo.sh` and
- * `conformance/node-smoke-m2.mjs` (architecture.md §4 addenda 6+9); m2 §6.5 pins
+ * `conformance/node-smoke-m2.mjs` (architecture.rn §4 addenda 6+9); m2 §6.5 pins
  * the demo's expected failing documents.
  *
  * Every checker returns `null` when its pin holds and a human-readable

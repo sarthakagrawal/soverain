@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-index/src/registry.ts — the R1
  * `renown/registry@2` widening.
- * Contract: specs/contracts/r1-interfaces.md §1 (file format @1/@2, the four
+ * Contract: specs/contracts/r1-interfaces.rn §1 (file format @1/@2, the four
  * new declaration kinds, pool widening, path/grammar pins, conjunctive merge
  * extension, cross-referential pool-policy validation, §1.4 RN006 unchanged,
  * §1.5 digest byte-stability with tdd-embedded oracles), §5.3 (this task

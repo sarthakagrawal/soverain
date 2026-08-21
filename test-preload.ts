@@ -1,7 +1,7 @@
 /**
  * Repo-wide `bun test` preload: make every suite hermetic with respect to git.
  *
- * Standing rule (DEVELOPMENT_PLAN.md; m4-interfaces §9.1): tests never run git
+ * Standing rule (DEVELOPMENT_PLAN.rn; m4-interfaces §9.1): tests never run git
  * against the development repo — scratch repos in temp dirs only. Library code
  * already honours this (writ's `systemGitRunner` passes a minimal `PATH`/`HOME`
  * environment, m4 §1 pin 2), but a suite that shells out to git *directly*

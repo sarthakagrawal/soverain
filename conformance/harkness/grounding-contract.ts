@@ -1,7 +1,7 @@
 /**
  * The M3 grounding contract, checked end to end against the real broker.
  *
- * Contract: specs/contracts/m3-interfaces.md §5.2 `grounding-contract` rows —
+ * Contract: specs/contracts/m3-interfaces.rn §5.2 `grounding-contract` rows —
  * (a) the exact string, (b) the fail-closed decision table over the skeleton
  * workspace, (c) the state machine (no authority without `ground()`, deep-frozen
  * manifests, complete audits), (d) advisory stamping plus the CLI banner, and

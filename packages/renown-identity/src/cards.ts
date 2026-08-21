@@ -2,7 +2,7 @@
  * `@soverain/renown-identity` — entity cards: an identity reading of an
  * ordinary renown document.
  *
- * Contract: specs/contracts/r2-interfaces.md §2.1 (canonical card layout in
+ * Contract: specs/contracts/r2-interfaces.rn §2.1 (canonical card layout in
  * the frozen grammar — modifier immediately after the name, one meta-tree
  * after it, per the §8 deviation record), §2.8 (the drift vocabulary these
  * cards validate against), §5 (RI codes). Cards are ordinary renown documents

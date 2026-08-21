@@ -26,7 +26,10 @@ const REQUIRED_SECTIONS = [
   "## Consequences",
 ];
 
-const ADR_FILENAME_PATTERN = /^[0-9]{4}-.+\.md$/;
+// {<ADRs are authored as renown (.rn) per ADR-0035. Two remain .md because
+//  specs/normative/renown-authority.json names them by path and that record is
+//  protected — moving them is a ceremony, not a sweep. ^constraint ^why>}
+const ADR_FILENAME_PATTERN = /^[0-9]{4}-.+\.(rn|md)$/;
 
 /**
  * Validate that a new ADR file has the required sections.
@@ -38,7 +41,7 @@ export function validateNewAdr(content: string, filename: string): AdrValidation
   const basename = filename.split("/").pop() ?? filename;
   if (!ADR_FILENAME_PATTERN.test(basename)) {
     errors.push(
-      `ADR filename "${basename}" must match NNNN-title.md (e.g., 0001-use-arktype.md)`,
+      `ADR filename "${basename}" must match NNNN-title.rn (e.g., 0035-rn-is-the-file-extension-of-developer-prose.rn)`,
     );
   }
 
@@ -98,7 +101,7 @@ if (import.meta.main) {
   const errors: string[] = [];
 
   for (const file of stagedFiles) {
-    if (!file.startsWith("adr/") || !file.endsWith(".md")) continue;
+    if (!file.startsWith("adr/") || !(file.endsWith(".rn") || file.endsWith(".md"))) continue;
 
     // Check if this is a new file or modified
     const isNew = Bun.spawnSync(["git", "cat-file", "-e", `HEAD:${file}`]).exitCode !== 0;

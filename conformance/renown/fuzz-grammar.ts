@@ -2,7 +2,7 @@
  * `conformance/renown/fuzz-grammar.ts` — grammar fuzzing vs an independent
  * EBNF oracle.
  *
- * Contract: specs/contracts/r1-interfaces.md §5.2.1. Normative:
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.1. Normative:
  * specs/normative/renown-spec-1.0.md §3.1 (tokens), §3.2 (EBNF), §3.3 (rules
  * 1-12), §10.2 G9 (one pushdown, bounded lookahead, no backtracking).
  *

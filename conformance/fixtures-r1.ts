@@ -1,7 +1,7 @@
 /**
  * Named fixture index for the R1 stream of @soverain/conformance.
  *
- * Contract: specs/contracts/r1-interfaces.md §5.3 — created by the registry
+ * Contract: specs/contracts/r1-interfaces.rn §5.3 — created by the registry
  * task with the §5.1 registry fixture exports; extended once by the export
  * task with dataset-era exports it needs (§0.5 single-writer: streams B and C
  * use local `new URL(...)` constants instead of sharing this file).

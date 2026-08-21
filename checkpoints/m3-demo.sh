@@ -7,7 +7,7 @@
 #   4. `bun hark audit tail`                                          → the append-only trail
 #   5. `conformance/node-smoke-m3.mjs`                                → dist under stock node
 #
-# Owned by the M3 stream's final conformance task (architecture.md §4 addendum 9);
+# Owned by the M3 stream's final conformance task (architecture.rn §4 addendum 9);
 # addendum 6 freezes `conformance/node-smoke.mjs`, so M3 has a smoke of its own.
 #
 # Step 2 is the one that matters most, and it is why this script greps rather than

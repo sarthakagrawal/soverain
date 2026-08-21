@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-index` — `ast`: the canonical occurrence graph verb.
  *
- * Contract: specs/contracts/r1-interfaces.md §2.2 — the FROZEN `renown-ast/1`
+ * Contract: specs/contracts/r1-interfaces.rn §2.2 — the FROZEN `renown-ast/1`
  * envelope, `astDocument`'s library surface, and the `renown ast` CLI (§2.1.2
  * in-package seam, §2.1.3 profile-resolution rule). Normative:
  * specs/normative/renown-spec-1.0.md §13.1.4 (the verb's purpose), §6.7 (the

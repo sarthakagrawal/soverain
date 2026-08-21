@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for conformance/renown/roundtrip-and-guarantees.ts,
  * subtask 2: the G13/G14 seeded properties.
- * Contract: specs/contracts/r1-interfaces.md §5.2.2 st2 — G13: generated
+ * Contract: specs/contracts/r1-interfaces.rn §5.2.2 st2 — G13: generated
  * atoms survive parse → compile → exact-key round trips un-decomposed
  * (`vintage-1996` never becomes siblings; exact keys partition by canonical
  * spelling); G14: generated modifiers against generated @2 declarations are

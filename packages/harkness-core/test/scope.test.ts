@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/harkness-core/src/scope.ts
- * Contract: specs/contracts/m3-interfaces.md §1.2 (template algebra; field
+ * Contract: specs/contracts/m3-interfaces.rn §1.2 (template algebra; field
  * restriction to {operation, resource}; matches() is pure membership with NO
  * authority; templateAllows throws HK001 with the exact string; neutralScope
  * fail-closed; guidance travels by clause identity), §4 (HK001/HK002).

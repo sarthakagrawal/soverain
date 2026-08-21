@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # poll-for-review.sh — Sol-side: block until Fable's review of the outstanding
 # checkpoint appears on origin/main (or timeout / kill switch).
-# Protocol: plans/hetzner-sol-autonomous-loop.md §2, §5.
+# Protocol: plans/hetzner-sol-autonomous-loop.rn §2, §5.
 #
 # Usage:
 #   deploy/hetzner/poll-for-review.sh [--checkpoint NNNN] [--timeout-hours 24]

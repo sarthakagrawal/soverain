@@ -226,7 +226,7 @@ export function generatedPinRanges(text: string): readonly { readonly start: num
 }
 
 
-// ─── Grammar v2: every line is a sequence (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md) ─
+// ─── Grammar v2: every line is a sequence (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn) ─
 //
 // Decided grammar (measured against the real parser, not assumed --
 // products/renown-vscode/docs/_work/v2_step_1_grammar.json records the

@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/harkness-core/src/ground.ts
- * Contract: specs/contracts/m3-interfaces.md §1.3 (state machine with no
+ * Contract: specs/contracts/m3-interfaces.rn §1.3 (state machine with no
  * skips; compiled Definition pins — id, namespace, revision, provenance,
  * clauses, requiredEffects, sourceDigest; allows() decision order a–e with
  * fs.list plan-decided; deep-frozen manifests; audit on every call), §1.5

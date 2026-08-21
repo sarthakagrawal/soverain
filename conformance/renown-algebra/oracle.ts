@@ -2,10 +2,10 @@
  * `@soverain/conformance` — the algebra stream's dual-engine oracle checker
  * module, driven by the pre-committed `./oracle.test.ts`.
  *
- * Contract: specs/contracts/r2-interfaces.md §6.2.1 (the six checker
+ * Contract: specs/contracts/r2-interfaces.rn §6.2.1 (the six checker
  * obligations), §1.4 (what the differ compares: raw sets, post-frontier
  * matches, per-leaf contribution multisets), §7.5 (native ≡ oracle is the
- * wave's theorem). Also specs/contracts/r1-interfaces.md §2.5 (`renown
+ * wave's theorem). Also specs/contracts/r1-interfaces.rn §2.5 (`renown
  * export`, the `renown-dataset/1` schema the oracle reads).
  *
  * Every checker returns `null` when its pin holds and a human-readable

@@ -27,7 +27,7 @@ Renown is the most specification-mature primitive in the repository and the one 
 
 Because sequences nest by stack discipline and never partially overlap, a document's spans form a laminar family and hence a forest under containment; tags propagate upward, so the set of sequences in scope of any selector is an up-set of that forest, and scope search has a unique answer: the maximal, mutually disjoint spans.
 
-Evidence: normative guarantee G1 and invariant I4 in specs/normative/renown-spec-1.0.md (lines 1000 and 1040-1045); the scope evaluator in packages/renown-index/src/query.ts (lines 1009-1060) returns the distinct forest roots of matching occurrences; property tests for upward closure, uniqueness, disjointness and coverage in conformance/renown/propositions.ts (lines 298-368); Proposition 1 of renown-mathematical-review.md (lines 67-71).
+Evidence: normative guarantee G1 and invariant I4 in specs/normative/renown-spec-1.0.md (lines 1000 and 1040-1045); the scope evaluator in packages/renown-index/src/query.ts (lines 1009-1060) returns the distinct forest roots of matching occurrences; property tests for upward closure, uniqueness, disjointness and coverage in conformance/renown/propositions.ts (lines 298-368); Proposition 1 of renown-mathematical-review.rn (lines 67-71).
 
 For: laminar families are exactly the child relations of forests, so the ancestors of any node form a chain; an upward-closed set then contains the whole chain above each member, every member has one maximal ancestor, and incomparable maximal elements of a laminar family are disjoint. The proof is four lines and the code is the proof.
 
@@ -59,7 +59,7 @@ Falsifier: any parsing document where the incremental fold and the down-set sum 
 
 A sequence's written tags equal its full multiset minus the multiset sum of its children's full multisets; written and full assignments therefore carry the same information, so a written-versus-inherited flag is an index for efficiency and never semantic state.
 
-Evidence: guarantee G3 at specs/normative/renown-spec-1.0.md lines 1050-1059; the softening from "must record" in renown/renown-spec.md lines 314-316 to "must be able to answer" in renown/renown-spec-0.7.md lines 344-349; multiset-subtraction property test in conformance/renown/propositions.ts lines 408-436; Proposition 3 of the mathematical review (lines 83-90).
+Evidence: guarantee G3 at specs/normative/renown-spec-1.0.md lines 1050-1059; the softening from "must record" in renown/renown-spec.rn lines 314-316 to "must be able to answer" in renown/renown-spec-0.7.rn lines 344-349; multiset-subtraction property test in conformance/renown/propositions.ts lines 408-436; Proposition 3 of the mathematical review (lines 83-90).
 
 For: on a forest every interval is a chain, so the Möbius function is 1 on the diagonal, minus 1 on parent-child pairs, and 0 elsewhere; the subtraction formula is exactly Möbius inversion, and cancellativity of multiset sum makes it well defined. Naming the transform turned a storage mandate into a derivable index and changed the normative text.
 
@@ -75,7 +75,7 @@ Falsifier: a forest assignment where two distinct written assignments yield the 
 
 Exact selection compares canonical forms, which is a decidable equivalence relation that supports hash keys; overlap selection intersects denotations, which is symmetric but neither transitive nor reflexive on absent modifiers and therefore needs geometric or postings indexes; because a modifier-free exact query sees unmodified occurrences and overlap never does, the two modes are incomparable as relations on occurrences.
 
-Evidence: guarantee G4 at specs/normative/renown-spec-1.0.md lines 1060-1066; canonicalization in packages/renown-core/src/canonical.ts lines 29-96; denotation pieces and `intersects` honouring openness in packages/renown-index/src/query.ts lines 202-363; the renaming of "field" to "overlap" in renown/renown-spec-0.9.md lines 20-21 and 1238-1246; Proposition 4 of the mathematical review.
+Evidence: guarantee G4 at specs/normative/renown-spec-1.0.md lines 1060-1066; canonicalization in packages/renown-core/src/canonical.ts lines 29-96; denotation pieces and `intersects` honouring openness in packages/renown-index/src/query.ts lines 202-363; the renaming of "field" to "overlap" in renown/renown-spec-0.9.rn lines 20-21 and 1238-1246; Proposition 4 of the mathematical review.
 
 For: only equivalence relations quotient to canonical forms, and only canonical forms hash; tolerance relations are the classical reason interval trees exist. The specification prices the two modes by index class and states the incomparability explicitly, which is the correct algorithmic shadow of the relational distinction.
 
@@ -91,7 +91,7 @@ Falsifier: a pair of modifiers equal under canonicalization with different denot
 
 Modifier denotations are finite unions of points and intervals, exactly the parametrically definable subsets of the dense linear order without endpoints; overlap matching is therefore an existential sentence that quantifier elimination reduces to endpoint comparisons, and staying inside an o-minimal expansion is the design boundary that keeps matching decidable.
 
-Evidence: guarantee G5 at specs/normative/renown-spec-1.0.md lines 1067-1072; `integersIn` and `restrict` in packages/renown-index/src/query.ts lines 242-332; section 2.4 of the mathematical review (lines 102-107); the stated refusal of arithmetic and tuples in renown/renown-spec-0.9.md lines 1225-1236.
+Evidence: guarantee G5 at specs/normative/renown-spec-1.0.md lines 1067-1072; `integersIn` and `restrict` in packages/renown-index/src/query.ts lines 242-332; section 2.4 of the mathematical review (lines 102-107); the stated refusal of arithmetic and tuples in renown/renown-spec-0.9.rn lines 1225-1236.
 
 For: quantifier elimination for dense linear orders is classical, and it is the honest reason the per-candidate test is constant time rather than an implementation accident; framing future extensions as "stay o-minimal" converts taste about syntax into a theorem-shaped constraint.
 
@@ -149,7 +149,7 @@ Falsifier: a corpus that compiles under a larger declaration environment and fai
 
 Every byte of a host file is classified prose, exempt, or opaque before the one annotation parser runs; clean prose compiles to itself byte for byte, opaque bytes are invariant, and non-Markdown source profiles never add, remove or merge physical lines; a profile may hide prose as opaque or fail loudly but may never expose program text as prose, a claim that was conditioned on grammar-valid input after a universal version proved unprovable, and every profile publishes its divergence set from the host's reference lexer.
 
-Evidence: H1 through H11 and guarantees G10 through G12 at specs/normative/renown-spec-1.0.md lines 113-197 and 1094-1107; the conditioned safety claim and third divergence direction in adr/0009-conditioned-h11-safety-claim.md; the division-ambiguity window in packages/renown-profiles-code/src/ts-js.ts lines 9-57; differential oracle in conformance/renown-profiles/ts-scanner-oracle.ts; checks in conformance/renown/roundtrip-and-guarantees.ts lines 141-150 and 324.
+Evidence: H1 through H11 and guarantees G10 through G12 at specs/normative/renown-spec-1.0.md lines 113-197 and 1094-1107; the conditioned safety claim and third divergence direction in adr/0009-conditioned-h11-safety-claim.rn; the division-ambiguity window in packages/renown-profiles-code/src/ts-js.ts lines 9-57; differential oracle in conformance/renown-profiles/ts-scanner-oracle.ts; checks in conformance/renown/roundtrip-and-guarantees.ts lines 141-150 and 324.
 
 For: separating byte preservation, line preservation and behaviour preservation into three guarantees and refusing the slogan "same program" is unusually careful; comments, docstrings and pragmas are operational in real toolchains, and the specification says so instead of promising what it cannot prove.
 
@@ -165,7 +165,7 @@ Falsifier: a grammar-valid TypeScript program in which the profile classifies a 
 
 A tag name such as `buyers_regret` or `vintage-1996` is one indivisible vocabulary atom that no parser, linter, embedding adapter or migration tool may mechanically decompose; `buyer(regret)` is a two-node directed tree and a different object; the justification is both symbolic hygiene and the fact that the vector for a multiword concept is not any simple function of the vectors of its pieces.
 
-Evidence: specs/normative/renown-spec-1.0.md section 4.5 (lines 475-491) and guarantee G13 (lines 1108-1111); maximal-munch name pattern in packages/renown-core/src/types.ts lines 126-136; the argument from embedding non-compositionality in renown/vector-scalar-reintepretation-renown.md line 1; misconceptions M-3 and M-4 in renown/docs/misconceptions.md.
+Evidence: specs/normative/renown-spec-1.0.md section 4.5 (lines 475-491) and guarantee G13 (lines 1108-1111); maximal-munch name pattern in packages/renown-core/src/types.ts lines 126-136; the argument from embedding non-compositionality in renown/vector-scalar-reintepretation-renown.rn line 1; misconceptions M-3 and M-4 in renown/docs/misconceptions.md.
 
 For: treating names as basis symbols is simultaneously the safest symbolic semantics and the correct free input to a learned interpretation, because decomposition would have to invent a relation the atom does not state; the non-compositionality of phrase embeddings makes the doctrine a semantic fact rather than a style rule.
 
@@ -213,7 +213,7 @@ Falsifier: a core query or inheritance path that emits a combined probability wi
 
 Level-0 atoms of a sequence's full multiset form a multiset in the free commutative monoid on names, which embeds canonically into the real coordinate space with one formal basis coordinate per atom; any atom map into a commutative monoid or vector space extends uniquely, so a word-vector reading is one interpretation homomorphism among many, a scalar becomes a coefficient only through a declared weight interpretation, and Renown stores atoms and never computes an embedding.
 
-Evidence: specs/normative/renown-spec-1.0.md section 8 (lines 853-956) and guarantee G16 (lines 1121-1126); presence and value weighting plus the pinned char-trigram embedder in packages/renown-embed/src/manifest.ts lines 212-304; the algebra's schema-level exclusion of `similar`, `embedding` and `judge` in packages/renown-algebra/src/ast.ts lines 87-95; the corrected README paragraph at README.md line 669; renown/vector-scalar-reintepretation-renown.md.
+Evidence: specs/normative/renown-spec-1.0.md section 8 (lines 853-956) and guarantee G16 (lines 1121-1126); presence and value weighting plus the pinned char-trigram embedder in packages/renown-embed/src/manifest.ts lines 212-304; the algebra's schema-level exclusion of `similar`, `embedding` and `judge` in packages/renown-algebra/src/ast.ts lines 87-95; the corrected README paragraph at README.md line 669; renown/vector-scalar-reintepretation-renown.rn.
 
 For: the free construction says exactly what exists, symbols and trees with a universal route into any caller-chosen algebra, and initial-algebra semantics is the standard name; the specification's own sentence "this is deeper than lazy evaluation: laziness postpones when, Renown postpones which interpretation" is correct and well put.
 
@@ -245,7 +245,7 @@ Falsifier: an exact lookup whose result differs before and after family projecti
 
 Entity and proposition cards are ordinary Renown documents whose definitions form append-only version chains; edits are classified clarify, narrow, widen, split or merge; an occurrence written under definition service is bound to the version active at write time, so two informed uses of one handle are identical by construction like two uses of one enum constant, identity questions survive only across version boundaries and are answered once per edit rather than once per occurrence pair, and the claim is published strict within the triple of handle, identity class and informed use at a measured informed-use rate of 0.1875 on a demo corpus.
 
-Evidence: renown/renown-implementation-plan.md lines 13-96; cards, edits, binding and lock modules under packages/renown-identity/src; serve-before-accept in packages/renown-mcp/src/identity-tools.ts; LSP receipts in packages/renown-lsp/src/receipts.ts; renown/docs/identity-audit.json with `informedUseRate` 0.1875 and a null repo-corpus rate with reason; renown/HANDOFF.md lines 105-121; the open sign-off record design-questions/c5-identity-audit-signoff.rn.
+Evidence: renown/renown-implementation-plan.rn lines 13-96; cards, edits, binding and lock modules under packages/renown-identity/src; serve-before-accept in packages/renown-mcp/src/identity-tools.ts; LSP receipts in packages/renown-lsp/src/receipts.ts; renown/docs/identity-audit.json with `informedUseRate` 0.1875 and a null repo-corpus rate with reason; renown/HANDOFF.rn lines 105-121; the open sign-off record design-questions/c5-identity-audit-signoff.rn.
 
 For: collapsing the identity workload from occurrence pairs to definition edits is a genuine reframing: drift stops being ambient and becomes a discrete, recorded event, and the claim is published only as far as receipts carry it, with named residuals such as display-is-not-comprehension and world-drift.
 
@@ -261,7 +261,7 @@ Falsifier: a high informed-use rate on a real corpus coinciding with measured se
 
 Relative to a conforming host profile, any file whose prose contains no active delimiter digraph and no escape spelling outside exempt regions is a valid Renown document and compiles byte for byte to itself; every other file compiles faithfully or fails with a location; there is no third outcome, and so Renown extends the natural language already in Markdown, plain text, comments and docstrings without ever silently corrupting it.
 
-Evidence: README.md lines 389 and 428-430 ("a soft superset of natural language"; "there is no third outcome"); guarantee G10 at specs/normative/renown-spec-1.0.md lines 1094-1099; the qualification history in renown/renown-spec-0.7.md lines 218-238; section D7 of the mathematical review, which reads the guarantee as a section-retraction pair with a decidable domain.
+Evidence: README.md lines 389 and 428-430 ("a soft superset of natural language"; "there is no third outcome"); guarantee G10 at specs/normative/renown-spec-1.0.md lines 1094-1099; the qualification history in renown/renown-spec-0.7.rn lines 218-238; section D7 of the mathematical review, which reads the guarantee as a section-retraction pair with a decidable domain.
 
 For: the guarantee has the correct shape for a compatibility theorem, a section of the strip map with a decidable domain and located failures, and strictness is what makes the compiler a single deterministic pass.
 
@@ -289,7 +289,7 @@ Falsifier: none; the sentence is a framing, not a proposition.
 
 Rags enable countable degrees of contextualization of sequences; the semantic content of a sequence can be expressed as a summation over every subsequence and every contained power series of rags, recursively, with a base case of a document carrying one footnote confined to a finite set of hyphenated words optionally modified by a value; and the physicists who cancel infinitesimals were right all along.
 
-Evidence: README.md lines 397-399 and temp_rag_def lines 38-40, self-described as a "non-rigorous but beautiful intuition"; the vector-scalar note's claim that the summation "becomes literally true" as the image of the bag-of-tags vector under a linear map (renown/vector-scalar-reintepretation-renown.md line 10); the free tree algebra in specs/normative/renown-spec-1.0.md lines 926-942.
+Evidence: README.md lines 397-399 and temp_rag_def lines 38-40, self-described as a "non-rigorous but beautiful intuition"; the vector-scalar note's claim that the summation "becomes literally true" as the image of the bag-of-tags vector under a linear map (renown/vector-scalar-reintepretation-renown.rn line 10); the free tree algebra in specs/normative/renown-spec-1.0.md lines 926-942.
 
 For: read as a homomorphism from the free tree algebra of sequences and rags into a target algebra, the sentence is exactly what initial-algebra semantics provides, and the nesting of spans inside spans and rags on rags is a recursive structure whose "higher-order terms" are the deeper levels; as a definition of one interpretation, it is literally true.
 
@@ -321,7 +321,7 @@ Falsifier: none as stated; the salvageable version is G16 plus a caller-declared
 
 Each tag was conceived as its own space with the tag and its scalar as origin, tags on tags adding dimensions, so that a scalar-bearing rag vocabulary defines finite-dimensional vector spaces of words; the repository retracted that form and replaced it with the statement that the multiset of tags in scope embeds canonically into a real vector space whose coordinates are atoms and whose coefficients are caller-supplied.
 
-Evidence: readme-renown-deprecated-aspirational.md line 18; the correction "there is no vector space here: no addition of annotations, no scalar action, no origin" in renown-mathematical-review.md line 187; the replacement at README.md line 669; scalars as typed inputs, not coefficients, at specs/normative/renown-spec-1.0.md lines 901-924.
+Evidence: readme-renown-deprecated-aspirational.rn line 18; the correction "there is no vector space here: no addition of annotations, no scalar action, no origin" in renown-mathematical-review.rn line 187; the replacement at README.md line 669; scalars as typed inputs, not coefficients, at specs/normative/renown-spec-1.0.md lines 901-924.
 
 For: the corrected form is true and finite-dimensional whenever the vocabulary is finite, and the direct meta-rags on an occurrence can be encoded by a versioned caller as a sparse typed feature record, which is the useful kernel of the original idea.
 
@@ -337,7 +337,7 @@ Falsifier: n/a for the retracted form; for the corrected form, a vocabulary whos
 
 Initial experimentation by the dev team suggests rags are far more scalable and useful when used by LLM agents, since rags can encode context that is handled intuitively by the human brain but is difficult to communicate through linear text.
 
-Evidence: README.md line 395; no experiment data exists in the repository; the benchmark-first counter-stance at renown/renown-probabilistic-proposal.md lines 657-681 and specs/normative/renown-spec-1.0.md lines 1339-1347 ("Model size is not evidence; benchmark results are"); the single measured number, informed-use rate 0.1875, measures tool serving rather than usefulness.
+Evidence: README.md line 395; no experiment data exists in the repository; the benchmark-first counter-stance at renown/renown-probabilistic-proposal.rn lines 657-681 and specs/normative/renown-spec-1.0.md lines 1339-1347 ("Model size is not evidence; benchmark results are"); the single measured number, informed-use rate 0.1875, measures tool serving rather than usefulness.
 
 For: an agent consuming a canonical AST receives structure it would otherwise have to infer, and the conformance-corpus teaching plan with contrastive minimal pairs is a concrete route by which agents can be made reliable readers; structured prompting research consistently shows that explicit structure helps models more than it helps people who already have the context.
 
@@ -353,7 +353,7 @@ Falsifier: the specification's own held-out evaluation and a task-outcome compar
 
 rags are not RAG, require no model to be useful, and therefore get maintained; because they encode context deterministically they are a natural primitive on which to base retrieval systems, and RAG can be thought of as an extension of rags to a subset of model systems.
 
-Evidence: README.md lines 394-395; the hybrid bag-plus-prose `renown similar` with reciprocal rank fusion in packages/renown-embed/src/similar.ts lines 1-34; the algebra-prefilter-then-similarity design in renown/renown-extensions-proposal.md.
+Evidence: README.md lines 394-395; the hybrid bag-plus-prose `renown similar` with reciprocal rank fusion in packages/renown-embed/src/similar.ts lines 1-34; the algebra-prefilter-then-similarity design in renown/renown-extensions-proposal.rn.
 
 For: metadata-filtered and hybrid lexical-dense retrieval outperform pure dense retrieval on structured corpora, and an exact symbolic prefilter over a laminar index is a cheap, deterministic first stage that the code already implements.
 
@@ -383,7 +383,7 @@ Falsifier: the ten-definition, two-human, two-model experiment the analysis spec
 
 Using Renown to annotate tone, epistemic status, rhetorical function and versioned meaning makes natural language a more effective medium for philosophy, art, rhetoric, and the instructions given to models, because the structure that prose leaves to the reader's head becomes explicit, queryable and versioned without leaving the prose.
 
-Evidence: the request of 2026-08-20; the deprecated README's claim that Renown's definitions are "deterministic, our power far greater" (readme-renown-deprecated-aspirational.md line 9); spectacle guidance injected as a prompt at README.md lines 695 and 714; the design note that "seeing your own sentences under a meaning you have since changed" is the point of the authoring feature (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md lines 47-52); the specification's teaching plan in specs/normative/renown-spec-1.0.md section 13.
+Evidence: the request of 2026-08-20; the deprecated README's claim that Renown's definitions are "deterministic, our power far greater" (readme-renown-deprecated-aspirational.rn line 9); spectacle guidance injected as a prompt at README.md lines 695 and 714; the design note that "seeing your own sentences under a meaning you have since changed" is the point of the authoring feature (design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn lines 47-52); the specification's teaching plan in specs/normative/renown-spec-1.0.md section 13.
 
 For: annotation is one of the oldest literary technologies; scholia, glosses, and the medieval apparatus made texts argue with themselves, and controlled natural languages and typed prompting show that explicit structure reduces ambiguity for machine readers; Renown supplies the structure inline and keeps the prose readable.
 
@@ -399,7 +399,7 @@ Falsifier: no writer adoption beyond the author, or no measured gain in instruct
 
 Validity is an exit code: an agent may choose spans, names, declarations and interpretations, but whether a document parses is decided by a deterministic checker with stable error codes, and the agent's loop is check, read structured errors, repair, repeat.
 
-Evidence: specs/normative/renown-spec-1.0.md lines 1302-1327; renown/renown-spec.md line 858 ("An LLM must never be the arbiter of validity"); the judge layer validated against the declared drift vocabulary in packages/renown-identity/src/judge.ts lines 2-18; Shore's "judge cannot score, anchor, or publish" in products/shore/COMPLETION_AUDIT.md line 40.
+Evidence: specs/normative/renown-spec-1.0.md lines 1302-1327; renown/renown-spec.rn line 858 ("An LLM must never be the arbiter of validity"); the judge layer validated against the declared drift vocabulary in packages/renown-identity/src/judge.ts lines 2-18; Shore's "judge cannot score, anchor, or publish" in products/shore/COMPLETION_AUDIT.rn line 40.
 
 For: the separation of decidable from judgement-based work is the oldest lesson of compilers and the newest lesson of verifier-in-the-loop systems; the repository applies it as a constitutional rule and carries it into every product.
 
@@ -411,7 +411,7 @@ Falsifier: a model validator that matches exit-code validity on the minimal-pair
 
 Strict delimiters are affordable because unescaped open and close digraphs essentially never occur in prose, so every collision is a loud, located, mechanically fixable error.
 
-Evidence: renown/renown-spec.md lines 200-204 asserts it; renown/renown-spec-0.7.md lines 229-232 downgrades it to "an estimate from inspection, not yet a measurement"; renown/renown-spec-0.8.md lines 443-453 notes it does not transfer to comments; the corpus study with Wilson intervals and a Poisson document-failure model proposed in renown-mathematical-review.md lines 130-138 has not been run.
+Evidence: renown/renown-spec.rn lines 200-204 asserts it; renown/renown-spec-0.7.rn lines 229-232 downgrades it to "an estimate from inspection, not yet a measurement"; renown/renown-spec-0.8.rn lines 443-453 notes it does not transfer to comments; the corpus study with Wilson intervals and a Poisson document-failure model proposed in renown-mathematical-review.rn lines 130-138 has not been run.
 
 For: the digraphs have no CommonMark meaning and the one known bad neighbourhood, templating documentation, lives mostly in code fences, which are exempt.
 
@@ -423,7 +423,7 @@ Falsifier: the proposed corpus study reporting a non-negligible per-document fai
 
 Inline opt-in spans across hosts, strict laminarity, upward-only inheritance, per-occurrence non-inheriting meta-tags, opaque atoms with monotone declarations, separated exact and overlap queries, no implicit pooling, caller-owned interpretation, faithful stripping, and named guarantees derived from those restrictions: any one is familiar, the calculus formed by all ten is not.
 
-Evidence: design_questions/codex-analysis/renown-for-code/soverain-novelty-analysis.md lines 163-187 and 108, explicitly "a cautious design-novelty judgment, not proof of historical priority".
+Evidence: design_questions/codex-analysis/renown-for-code/soverain-novelty-analysis.rn lines 163-187 and 108, explicitly "a cautious design-novelty judgment, not proof of historical priority".
 
 For: the mathematical review independently identifies seven small theorems the design relied on by instinct, and a system whose restrictions each buy a theorem is a different artefact from a feature list.
 
@@ -435,7 +435,7 @@ Falsifier: one prior system with all ten properties.
 
 Layer one is Boolean predicates over one present occurrence; layer two is sequence sets built from written, scope, carrier, union, intersection and difference; there is no bare sequence negation, absence being the difference from all; maximal-frontier normalization runs after composition; a mechanical SQL translation over the exported dataset is the conformance oracle; and which formal contexts are realizable when every attribute extent is an up-set of a forest is, to the project's knowledge, unsolved.
 
-Evidence: packages/renown-algebra/src/ast.ts lines 46-74 and eval.ts lines 762-929; packages/renown-algebra/src/sql-oracle.ts; adr/0008-renown-extension-interfaces.md lines 48-61; theorem program items T7 and T8 in renown-mathematical-review.md lines 267-268 and the Birkhoff observation at line 100.
+Evidence: packages/renown-algebra/src/ast.ts lines 46-74 and eval.ts lines 762-929; packages/renown-algebra/src/sql-oracle.ts; adr/0008-renown-extension-interfaces.rn lines 48-61; theorem program items T7 and T8 in renown-mathematical-review.rn lines 267-268 and the Birkhoff observation at line 100.
 
 For: up-sets of a forest form a distributive lattice, so the concept lattices arising from Renown corpora are constrained in a way general formal contexts are not; characterizing the realizable contexts is a clean open question a student could work on, and the algebra gives it an executable object.
 
@@ -449,7 +449,7 @@ Falsifier: for the open problem, a characterization theorem; for the algebra, a 
 
 Because every occurrence carries its write-time definition pin and every definition version stays in its card, a document can be re-read as composed, as it reads today, or under any single version in between; this replay, not the sugar, is the point of the authoring feature, and a definition edit that cannot be committed is an unrecorded change of meaning.
 
-Evidence: design_questions/20260818_rn-authoring-sugar-and-resolution-panel.md lines 47-61 and 141-145; the As Composed, Latest and Custom lenses in adr/0015-renown-vscode-v04.md lines 77-88; ancestor-stack commits in adr/0014-rn-authoring-v2.md lines 131-143.
+Evidence: design_questions/20260818_rn-authoring-sugar-and-resolution-panel.rn lines 47-61 and 141-145; the As Composed, Latest and Custom lenses in adr/0015-renown-vscode-v04.rn lines 77-88; ancestor-stack commits in adr/0014-rn-authoring-v2.rn lines 131-143.
 
 For: applying version-pinned semantics to a person's own prose is a reading tool the humanities have wanted since sense histories were compiled by hand; the Oxford English Dictionary records how a word's meaning moved, this records how your word's meaning moved, per occurrence.
 
@@ -465,7 +465,7 @@ Falsifier: lens switches never occur in use, or the ancestor-stack commit messag
 
 The Renown compiler maintains tag definitions outside any file, any set of sequences can be evaluated, and Renown is therefore a functional programming language built from the ground up in Markdown.
 
-Evidence: readme-renown-deprecated-aspirational.md line 13; the correction that Renown "has no reduction semantics and is not a programming language" at specs/normative/renown-spec-1.0.md lines 855-859 and renown-mathematical-review.md line 188, which offers "declarative annotation calculus with a fixed query algebra" as the honest name.
+Evidence: readme-renown-deprecated-aspirational.rn line 13; the correction that Renown "has no reduction semantics and is not a programming language" at specs/normative/renown-spec-1.0.md lines 855-859 and renown-mathematical-review.rn line 188, which offers "declarative annotation calculus with a fixed query algebra" as the honest name.
 
 For: option b of the review, earning the claim by giving the query algebra a compositional denotational semantics so that "the queries are the programs", is partly realized by the algebra of R-28.
 
@@ -481,7 +481,7 @@ The kernel is where the repository's largest conceptual claims live and where th
 
 Soverain defines knowledge as a process; the five primitives are the five coordinates of that process, goal, substrate, criteria, method and scope, every Soverain value already is one, a value read as a constraint fixes the coordinates it names and stays maximally permissive on the rest, composition is coordinate-wise intersection, and enactment is the projection that fills unnamed coordinates with derived defaults that only narrow.
 
-Evidence: README.md lines 33-84; the IR `ProcessBody` of five revision-bound definition references in packages/soverain-ir/src/types.ts lines 141-163 and specs/normative/definition-protocol-1.0.md lines 42-64 ("Sorts are nominal. There is no subtyping between sorts"); no `process` type, `enact()` or `.extends(process)` exists in any package; design_questions/trust3-os/difficulty.md lines 56-80 ("The current five fields are not yet executable semantics").
+Evidence: README.md lines 33-84; the IR `ProcessBody` of five revision-bound definition references in packages/soverain-ir/src/types.ts lines 141-163 and specs/normative/definition-protocol-1.0.md lines 42-64 ("Sorts are nominal. There is no subtyping between sorts"); no `process` type, `enact()` or `.extends(process)` exists in any package; design_questions/trust3-os/difficulty.rn lines 56-80 ("The current five fields are not yet executable semantics").
 
 For: the accountable join is the real idea: why this work, which work, judged how, changed how, permitted how, usually scattered across trackers, repositories, prompts, policy engines and workflow systems, become five typed coordinates of one revisioned record, and the repository's own novelty analysis rates that join its most distinctive systems thesis.
 
@@ -513,7 +513,7 @@ Falsifier: a governed knowledge artefact whose provenance cannot be linearized w
 
 A Harkness scope is a type over proposed actions; to ask whether an action is allowed is to ask whether it inhabits the type; scopes follow ordinary set operations, all configuration is TypeScript, and enforceable scopes cannot contain arbitrary functions so that authorization stays inspectable and deterministic.
 
-Evidence: README.md lines 13 and 87-101; the shipped reduction in packages/harkness-core/src/scope.ts lines 21-22 and 75-142, where the policy language is the closed kernel rule DSL and ArkType appears only at the hostile-input boundary; packages/soverain-kernel/src/rule.ts lines 270-291 ("KR001: a rule must be closed"); the design review's Q8 that full regex algebra makes canonical policy data research-grade (soverain-design-review.md lines 110-113).
+Evidence: README.md lines 13 and 87-101; the shipped reduction in packages/harkness-core/src/scope.ts lines 21-22 and 75-142, where the policy language is the closed kernel rule DSL and ArkType appears only at the hostile-input boundary; packages/soverain-kernel/src/rule.ts lines 270-291 ("KR001: a rule must be closed"); the design review's Q8 that full regex algebra makes canonical policy data research-grade (soverain-design-review.rn lines 110-113).
 
 For: set-theoretic and semantic subtyping make "is this action a member of that type" a decidable question with canonical forms, and the kernel's finite Boolean algebra over work atoms earns exactly that: membership is a bit lookup, composition is bitwise, narrowing is decidable subset.
 
@@ -529,7 +529,7 @@ Falsifier: a policy class users need, such as regex-bounded or counting or tempo
 
 Every dimension a definition does not name is maximally permissive, in Harkness and in every Soverain type that composes with it; a scope that may write files intersected with a desk of creative writing is a process that may write files in the creative-writing directory and nothing else; constrain what you mean to constrain and intersection supplies the other half.
 
-Evidence: README.md lines 194-201; the implemented neutral element that admits nothing and is refused by grounding in packages/harkness-core/src/scope.ts lines 251-288 and ground.ts lines 602-618; the design review's Q2 that union across mismatched coordinates explodes (soverain-design-review.md lines 77-82); specs/normative/CONFLICTS.md row 9 and design_questions/isomorphic-scopes/README.md lines 186-189 ("D intersect A is meaningless because resources and operations inhabit different universes").
+Evidence: README.md lines 194-201; the implemented neutral element that admits nothing and is refused by grounding in packages/harkness-core/src/scope.ts lines 251-288 and ground.ts lines 602-618; the design review's Q2 that union across mismatched coordinates explodes (soverain-design-review.rn lines 77-82); specs/normative/CONFLICTS.md row 9 and design_questions/isomorphic-scopes/README.md lines 186-189 ("D intersect A is meaningless because resources and operations inhabit different universes").
 
 For: feature-structure unification in computational linguistics is exactly this law, unspecified features are unconstrained and unification is intersection, and it is a proven way to compose partial descriptions without adapters.
 
@@ -545,7 +545,7 @@ Falsifier: already exhibited by Q2; any union under the law that yields an unint
 
 Templates are inert; `matches` inspects the denotation of a policy template and grants nothing; only `ground()` turns a template plus an authenticated workspace into an authoritative `allows`; failed or unknown grounding is denied; canonical bytes rather than objects cross the broker seam; the policy root is never groundable; and the authority state machine has no skips.
 
-Evidence: specs/normative/authority-model-1.0.md lines 12-39 ("Writ selects, Harkness authorizes, Renown annotates, Memore guides and constrains, Sprint executes — and nothing becomes authority except through ground()"); packages/harkness-core/src/ground.ts lines 320-389 and 566-667; HK001 in scope.ts lines 324-334; memore/harkness-unscoped-agents.md lines 41-42 ("ordinary set intersection cannot turn empty authority into live authority"); the absence of any `~/.soverain` or `sva` refusal in `ground()` despite README.md lines 206-211.
+Evidence: specs/normative/authority-model-1.0.md lines 12-39 ("Writ selects, Harkness authorizes, Renown annotates, Memore guides and constrains, Sprint executes — and nothing becomes authority except through ground()"); packages/harkness-core/src/ground.ts lines 320-389 and 566-667; HK001 in scope.ts lines 324-334; memore/harkness-unscoped-agents.rn lines 41-42 ("ordinary set intersection cannot turn empty authority into live authority"); the absence of any `~/.soverain` or `sva` refusal in `ground()` despite README.md lines 206-211.
 
 For: designation is not authority is the founding mantra of object-capability security, and the implementation follows it literally: a path string is never a capability, the broker re-decodes canonical text, and a policy change is a new grounding rather than a mutation.
 
@@ -561,7 +561,7 @@ Falsifier: a grounded scope obtained from a template without passing through the
 
 The same content-addressed evaluator, standing as a spectacle's guarantee, can only remove authority, while enacted as a sprint's spine it acts; constraints compose by intersection and enactments run, and neither surprises you because unnamed coordinates stay open under composition and derived defaults only narrow under enactment.
 
-Evidence: README.md lines 824 and 84; soverain-design-review.md lines 35-39 and 135-136; the sprint runner where a failed deterministic gate never invokes the judge and judgment "cannot override the deterministic gate" in packages/sprint-core/src/run.ts lines 185-202 and prompts/tissue-judgment.md line 3.
+Evidence: README.md lines 824 and 84; soverain-design-review.rn lines 35-39 and 135-136; the sprint runner where a failed deterministic gate never invokes the judge and judgment "cannot override the deterministic gate" in packages/sprint-core/src/run.ts lines 185-202 and prompts/tissue-judgment.md line 3.
 
 For: it is a clean monotone-policy lattice, deny-overrides for constraints and act-when-enacted for spines, and it resolves the old confusion between validators and generators with one rule about position rather than two kinds of artefact.
 
@@ -577,7 +577,7 @@ Falsifier: a use case that forces a constraint-position artefact to widen author
 
 Nondeterministic judgment by a model or a human may classify, reject or abstain but never widens authority or overrides a deterministic gate; every judgment is frozen with adapter, model, prompt digest, temperature and time; model-backed judging requires an environment interlock; improvement proposals are stored as proposals and never applied; and Renown's probabilities are evidence, not truth.
 
-Evidence: packages/sprint-core/src/run.ts lines 51-62 and 185-202; judge provenance in packages/sprint-core/src/judge.ts lines 141-144 and 205-215; proposal-only improvement in store.ts lines 191-238 and specs/normative/products-1.0.md line 22; design_questions/trust3-os/README.md lines 157-163; Shore's law "A judge may only subtract from deterministic acceptance" in fleet/type-change-proposals/shore-human-authoring-contract.md lines 228-235.
+Evidence: packages/sprint-core/src/run.ts lines 51-62 and 185-202; judge provenance in packages/sprint-core/src/judge.ts lines 141-144 and 205-215; proposal-only improvement in store.ts lines 191-238 and specs/normative/products-1.0.md line 22; design_questions/trust3-os/README.md lines 157-163; Shore's law "A judge may only subtract from deterministic acceptance" in fleet/type-change-proposals/shore-human-authoring-contract.rn lines 228-235.
 
 For: this is the two-person rule and deny-overrides applied to language models, and it is the single most valuable hard line a system that uses model judgment can draw, because every documented failure of model-as-judge is a failure of letting judgment grant.
 
@@ -593,7 +593,7 @@ Falsifier: a code path where a judge verdict or a goodwill value widens any auth
 
 A permission tag written inside a document both defines a desk and narrows the scope of whoever may work on it, so dropping `^rw(editor)` into a draft enrols it in the editor's queue at the next grounding and deleting the tag withdraws it; no config file changes hands.
 
-Evidence: README.md lines 599-665; the retraction to "Descriptive by default" and authority only through an authenticated external grant in specs/normative/CONFLICTS.md rows 10-11; the laminar-leak finding that a readable parent containing a denied child leaks the child, so v1 authority attaches only to disjoint governed regions (specs/normative/authority-model-1.0.md lines 68-78); trust-spec.md lines 1560-1562.
+Evidence: README.md lines 599-665; the retraction to "Descriptive by default" and authority only through an authenticated external grant in specs/normative/CONFLICTS.md rows 10-11; the laminar-leak finding that a readable parent containing a denied child leaks the child, so v1 authority attaches only to disjoint governed regions (specs/normative/authority-model-1.0.md lines 68-78); trust-spec.rn lines 1560-1562.
 
 For: embedded sensitivity labels, code-owner files and org-mode properties show that in-document policy is usable and discoverable, and the README's examples are the most beautiful in the corpus.
 
@@ -639,7 +639,7 @@ Falsifier: for the strong claim, already falsified; for the weak one, a kernel o
 
 Policies outside the Landlock-representable subset, creation-class grants other than exact paths, finite sets, prefixes and subtree globs, and negation over resource predicates, are rejected in advisory mode today, so that native enforcement later needs no policy drift and the same conformance suite passes in both modes with only the enforcement label differing.
 
-Evidence: packages/harkness-run/src/landlock-subset.ts lines 12-140 ("a write grant that implies future files whose names are not yet known cannot be bounded by a path-anchored ruleset"); broker rejection in broker.ts lines 957-973; conformance/harkness/grounding-contract.test.ts lines 104-118; adr/0006-wave-b-public-interfaces.md lines 61-67; parity as the definition of provable separation in plans/phase0-wall-contract.rn lines 163-179.
+Evidence: packages/harkness-run/src/landlock-subset.ts lines 12-140 ("a write grant that implies future files whose names are not yet known cannot be bounded by a path-anchored ruleset"); broker rejection in broker.ts lines 957-973; conformance/harkness/grounding-contract.test.ts lines 104-118; adr/0006-wave-b-public-interfaces.rn lines 61-67; parity as the definition of provable separation in plans/phase0-wall-contract.rn lines 163-179.
 
 For: policy compilers that refuse unrepresentable rules are known, but refusing them before the backend exists so that advisory and native modes are extensionally identical is a genuinely useful migration discipline, and it makes "provable" mean something checkable: identical conformance at digest grain plus an escape battery with a permanently wired un-enforcement mutant.
 
@@ -651,7 +651,7 @@ Falsifier: a policy accepted in advisory mode that native mode cannot enforce id
 
 Every decision, audit record and CLI document is stamped advisory or native; advisory is a cooperative check, not containment, and must never be described as containment; shadow mode marks unenforced denials; and the labelling honesty is recorded as irreversible.
 
-Evidence: packages/harkness-run/src/spawn.ts lines 15-21 ("a denial that is recorded and not enforced is an honest thing to ship, a denial that is claimed and not enforced is not"); the CLI banner at cli.ts line 65; specs/normative/authority-model-1.0.md lines 46-48; DECISIONS.md line 14 ("labeling honesty is not reversible"); AGENTS.md line 57.
+Evidence: packages/harkness-run/src/spawn.ts lines 15-21 ("a denial that is recorded and not enforced is an honest thing to ship, a denial that is claimed and not enforced is not"); the CLI banner at cli.ts line 65; specs/normative/authority-model-1.0.md lines 46-48; DECISIONS.rn line 14 ("labeling honesty is not reversible"); AGENTS.md line 57.
 
 For: SELinux permissive mode and AppArmor complain mode are the precedent, and the per-record stamp with an irreversibility ruling is the strongest possible form of the discipline: the system cannot later pretend it contained anything.
 
@@ -663,7 +663,7 @@ Falsifier: any artefact describing advisory mode as containment.
 
 Memore extends memory across AI and human agents and is pronounced like memoir for a reason: memoirs are stylized memories that mix fact and fiction to create truth beyond what reality discloses; its unit is the spectacle, a way of looking at things that carries a deterministic guarantee checked at compile time and enforced at run time together with natural-language guidance, and most AI-memory systems try to make information available while Memore tries to make some remembered norms unavoidable.
 
-Evidence: README.md lines 671-819; the m5 contract for spectacles as guarantee, never, guidance and modify paired with a situation (specs/contracts/m5-interfaces.md lines 45-97); no `memore-core` package exists and the coverage audit says everything from M5 outward is specification (soverain-primitives-coverage.md lines 134-136); the human's rejection of the procedural-memory framing with three False feedback answers in genAI-tradeoffs/tradeoffs.csv line 5.
+Evidence: README.md lines 671-819; the m5 contract for spectacles as guarantee, never, guidance and modify paired with a situation (specs/contracts/m5-interfaces.rn lines 45-97); no `memore-core` package exists and the coverage audit says everything from M5 outward is specification (soverain-primitives-coverage.rn lines 134-136); the human's rejection of the procedural-memory framing with three False feedback answers in genAI-tradeoffs/tradeoffs.csv line 5.
 
 For: production systems paired conditions with actions long before language models, and the refinement here, that the hard half may only deny while the soft half may only guide, is the correct way to keep a prompt from becoming a permission; bimodal definitions are rated by the novelty analysis as a universal design rule worth having.
 
@@ -679,7 +679,7 @@ Falsifier: guidance measurably degrading task outcomes against guarantee-only, o
 
 Writ maintains one library, a private git monorepo of every tracked writing on the machine that can never be pushed; a desk is a typed view, content-addressed at HEAD, that selects writings by path, date, test state, commit discipline or decision history, is regenerated into a typed module, never grants, and can be promoted into a repository with its history replayed from the day tracking began.
 
-Evidence: README.md lines 222-385; desks as kernel Books read from HEAD blobs with a snapshot digest covering no commit sha and no clock in packages/writ-core/src/desk.ts lines 39-43 and 173-373; cross-repo commits that preflight all repositories and never roll back in cross-repo.ts lines 1-25; conformance/writ/desk-invariants.test.ts; adr/0020-shore-stack-boundaries.md lines 32-35 ("must not treat Writ as an authorization system").
+Evidence: README.md lines 222-385; desks as kernel Books read from HEAD blobs with a snapshot digest covering no commit sha and no clock in packages/writ-core/src/desk.ts lines 39-43 and 173-373; cross-repo commits that preflight all repositories and never roll back in cross-repo.ts lines 1-25; conformance/writ/desk-invariants.test.ts; adr/0020-shore-stack-boundaries.rn lines 32-35 ("must not treat Writ as an authorization system").
 
 For: a whole-computer history with typed, content-addressed views is the infrastructure every provenance claim in the stack relies on, and the implemented invariants, membership from HEAD never the working tree and digests free of clocks and platforms, are the right ones for reproducible views.
 
@@ -695,7 +695,7 @@ Falsifier: a desk whose membership differs between two machines at the same HEAD
 
 The potential capability of machines is unbounded and trivially exceeds the capacity of the present-day global economy; while many ask what machines can do, the better question is what they should do; and five primitives are a first-pass attempt to democratize the institutional knowledge of eightieth-percentile software product teams: isolation, provenance, annotation, memory and procedure, automation and refactoring.
 
-Evidence: README.md lines 8-10; soverain-build-spec.md lines 6-24 ("harness for harnesses", "git for git", "comments for comments", "memories for memory", "linting for linting"); the coverage audit mapping these to ten of nineteen vault primitives (soverain-primitives-coverage.md lines 9-19); the novelty analysis's verdict that no runtime, security, performance, usability or adoption property is yet state of the art in practice.
+Evidence: README.md lines 8-10; soverain-build-spec.rn lines 6-24 ("harness for harnesses", "git for git", "comments for comments", "memories for memory", "linting for linting"); the coverage audit mapping these to ten of nineteen vault primitives (soverain-primitives-coverage.rn lines 9-19); the novelty analysis's verdict that no runtime, security, performance, usability or adoption property is yet state of the art in practice.
 
 For: the can-versus-should framing is Weizenbaum's, and least authority is Saltzer and Schroeder's; building a development stack on governance rather than capability is a coherent response to a world where capability is cheap.
 
@@ -711,7 +711,7 @@ Falsifier: a user study in which the target non-engineers cannot operate the pri
 
 In the proposed Trust language every conforming Rust program is a Trust program; a definition is a typed, revisioned compiler object whose relevant clauses travel with every use and whose diagnostics are deterministic slices of a definition graph; guarantee profiles are machine-readable and ambient legacy code is evidence that containment cannot be established, not permission; and "compiled by Trust" is not synonymous with contained, nor "defined" with true.
 
-Evidence: trust-spec.md lines 3-4, 39-42, 68-70, 100-107, 329-335, 642-646, 1397-1400 and 2030-2032; its predecessor design_questions/rust-vs-typescript/ideal-language.md lines 3-10; Trust3's procedure-completeness in design_questions/trust3-os/README.md lines 39-42 and 136-155; explicitly "Trust is not implemented".
+Evidence: trust-spec.rn lines 3-4, 39-42, 68-70, 100-107, 329-335, 642-646, 1397-1400 and 2030-2032; its predecessor design_questions/rust-vs-typescript/ideal-language.rn lines 3-10; Trust3's procedure-completeness in design_questions/trust3-os/README.md lines 39-42 and 136-155; explicitly "Trust is not implemented".
 
 For: making definition provenance travel through types, adapters, capabilities and runtime validation as a language-wide guarantee is a coherent synthesis of blame tracking, program slicing and provenance semirings, and the slogan separating defined from true is exactly Frege's separation of sense from reference applied to code.
 
@@ -723,7 +723,7 @@ Falsifier: relevant-slice computation that is unstable or non-deterministic unde
 
 The same proposed action receives the same scope decision whether its principal is human or AI; the primitives are not AI-dependent and never make "agent" a special ontological class; and a desk, scope, spectacle or sprint can be exercised by a person, a model or an ordinary service with identity kept as separate provenance.
 
-Evidence: invariant 10 in conformance/harkness/composition-invariants.test.ts lines 58-60 (same template, two principals, distinct manifests, same digest); design_questions/isomorphic-scopes/README.md lines 457-459; design_questions/trust3-os/value.md lines 71-81; the novelty analysis's N17.
+Evidence: invariant 10 in conformance/harkness/composition-invariants.test.ts lines 58-60 (same template, two principals, distinct manifests, same digest); design_questions/isomorphic-scopes/README.md lines 457-459; design_questions/trust3-os/value.rn lines 71-81; the novelty analysis's N17.
 
 For: a control plane that survives model providers is the only durable one, and role-based and attribute-based access control already abstract the principal; making the same discipline govern people is how institutions have always worked.
 
@@ -735,7 +735,7 @@ Falsifier: a decision that differs by principal kind for the same action under t
 
 Defaults are just rules, and rules are made in anticipation of non-compliance; therefore every tracking default comes with never, ask and always overrides, and the dangerous overrides remain named and auditable.
 
-Evidence: README.md lines 353-363; ordered track and ignore effects in packages/writ-core/src/track.ts lines 50-53; design_questions/rust-vs-typescript/ideal-language.md lines 1830-1832.
+Evidence: README.md lines 353-363; ordered track and ignore effects in packages/writ-core/src/track.ts lines 50-53; design_questions/rust-vs-typescript/ideal-language.rn lines 1830-1832.
 
 For: break-glass procedures with audit are the mature form of policy exceptions, and a rule whose exception path is unnamed gets violated silently instead.
 
@@ -767,7 +767,7 @@ Falsifier: after several live tides, decayed-goodwill rankings failing to predic
 
 "value for internal facing tools/systems will be modeled on the general lens house system. the human developer (and in cases with dev teams, the team of developers) has revealed preferences for what is merged, accepted, and ultimately merged and deployed in production."
 
-Evidence: design-questions/o1-internal-value-sentence.rn line 14; the recorded interpretation in DECISIONS.md line 144 that internal value is not a separate economy and that a GitLedger reads merge, accept and deploy events from git history; Fable's prior candidate sentence at o1 line 10, "value strictly downstream of declared influence + revealed preference, never self-asserted".
+Evidence: design-questions/o1-internal-value-sentence.rn line 14; the recorded interpretation in DECISIONS.rn line 144 that internal value is not a separate economy and that a GitLedger reads merge, accept and deploy events from git history; Fable's prior candidate sentence at o1 line 10, "value strictly downstream of declared influence + revealed preference, never self-asserted".
 
 For: revealed preference is the one signal that cannot be asserted, only enacted; merging and deploying are costly, consequential acts, so they are closer to Samuelson's revealed choice than any rating, and the maintainer-merge-as-vote model is how large open-source projects have governed value for thirty years.
 
@@ -799,7 +799,7 @@ Falsifier: the share of primary declarations trending toward one, or the frequen
 
 Goodwill is derived evidence about a design principle for one evaluator principal; it never evaluates people, agents or projects, never grants runtime or Fleet authority, and every snapshot carries a closed list of prohibited uses: person or agent evaluation, project authority, runtime authority and fleet activation.
 
-Evidence: principles/AGENTS.md lines 14-15; fleet/src/goodwill/contracts.ts lines 20-25 and agent-policy.ts line 19; fleet/type-change-proposals/goodwill-derived-analytics.md lines 61-63 ("Goodwill ranks and explains, while deterministic Fleet gates decide eligibility"); fleet/README.md lines 52-55; plans/PLAN_consumer-inversion_20260819.rn line 53.
+Evidence: principles/AGENTS.md lines 14-15; fleet/src/goodwill/contracts.ts lines 20-25 and agent-policy.ts line 19; fleet/type-change-proposals/goodwill-derived-analytics.rn lines 61-63 ("Goodwill ranks and explains, while deterministic Fleet gates decide eligibility"); fleet/README.md lines 52-55; plans/PLAN_consumer-inversion_20260819.rn line 53.
 
 For: a reputation-like quantity constitutionally barred from being an access-control input, with the bar carried in the output schema itself, is a rare and valuable separation; it is the object-capability distinction between designation and authority applied to value, and it protects both the people and the ledger.
 
@@ -831,7 +831,7 @@ Falsifier: the escape battery's read arm succeeding natively, or a demonstration
 
 "Contact-sheet carryover — revealed-preference memory survives, allocations still re-derive; value compounds through preference only" and "calculated goodwill decays. initialized at half life (half of good will is lost every tide) but the decay rate itself is a free parameter the system can modify to improve."
 
-Evidence: design-questions/o3-tide-reset-semantics.rn line 15; adr/0027-tide-carryover-and-decay.md lines 19-45 ("Carry never mints"; "The decay rate is the ONE system-tunable parameter"; tuning objective is next-tide revealed-preference fit; every rate change a recorded artefact; the rate pinned as evaluator input so historical tides replay byte-identically); DECISIONS.md line 146; the human overruled Fable's recommendation of a total reset.
+Evidence: design-questions/o3-tide-reset-semantics.rn line 15; adr/0027-tide-carryover-and-decay.rn lines 19-45 ("Carry never mints"; "The decay rate is the ONE system-tunable parameter"; tuning objective is next-tide revealed-preference fit; every rate change a recorded artefact; the rate pinned as evaluator input so historical tides replay byte-identically); DECISIONS.rn line 146; the human overruled Fable's recommendation of a total reset.
 
 For: demurrage, money that decays to force circulation, is the classical design for a gift-like economy, and exponential forgetting with a recorded, replay-pinned rate is the honest form of it; making the only free parameter's objective predictive fit to the principal's own next preferences is a clean and unusual criterion.
 
@@ -877,7 +877,7 @@ Falsifier: a work whose declared-influence vector is strictly more honest yet re
 
 "the five agents will be mutually independent, and a sixth agent will be able to observe them all and only write that are private to it, the sixth agent exists only to study the other 5 and make recommendations to me on how the 5 are interacting within the goodwill 'gift economy' system and how well each of the 5 is doing on its goals, if there is drift towards one another, and creating living biographies to undersatnd the 5. the 6th agent is someone who fundamentally studies power relationships, social interactions, and appreciates extraordinary beauty — the sixth agent wants beautiful things to be created and tries to make this happen by studying and improving the system it is obsessed with."
 
-Evidence: design-questions/o2-swarm-visibility-topology.rn line 14; adr/0028-swarm-topology-five-blind-one-observer.md lines 23-53 (metadata barriers over git history, task DB and renown index; the observer mints no goodwill and writes no contact sheet because "an observer that participated would Goodhart the very gradient it studies"); the human overruled Fable's windowed recommendation.
+Evidence: design-questions/o2-swarm-visibility-topology.rn line 14; adr/0028-swarm-topology-five-blind-one-observer.rn lines 23-53 (metadata barriers over git history, task DB and renown index; the observer mints no goodwill and writes no contact sheet because "an observer that participated would Goodhart the very gradient it studies"); the human overruled Fable's windowed recommendation.
 
 For: independence is the premise of every aggregation theorem from Condorcet onward, and the observer who reads everything and may influence the swarm only through the human is the non-participant observer of ethnography made enforceable; a disinterested watcher who wants beautiful things made is Kant's aesthetic judge given a job.
 
@@ -893,7 +893,7 @@ Falsifier: measured drift toward one another under full blindness, or any write 
 
 A principle is a Renown 1.1 document whose definitions form an append-only chain, each revision labelled found, widen, narrow, clarify or drift with provenance and justification; any agent that applies, cites, evaluates or serves a principle must read the exact revision and declare its influence with materiality, rationale and every other known influence, and must never invent an attribution.
 
-Evidence: principles/b-and-w-thinking.rn lines 4-47; principles/AGENTS.md lines 3-12; the drift-kind lint with scalar likelihood and judge provenance in adr/0008-renown-extension-interfaces.md lines 71-72; label and handle binding in fleet/src/goodwill/contracts.ts lines 182-184.
+Evidence: principles/b-and-w-thinking.rn lines 4-47; principles/AGENTS.md lines 3-12; the drift-kind lint with scalar likelihood and judge provenance in adr/0008-renown-extension-interfaces.rn lines 71-72; label and handle binding in fleet/src/goodwill/contracts.ts lines 182-184.
 
 For: statute amendment, RFC obsoletes and updates, and semantic versioning all show that meaning changes must be typed by direction to be governable; forcing a graded drift judgment on every non-clarifying edit of prose is new, and the one principle that exists demonstrates it end to end.
 
@@ -907,7 +907,7 @@ Falsifier: a principle applied without a declaration passing the gates, or a dri
 
 A question reaches Sarthak only through one queue and only if it sets a fundamental design constraint, is physically impossible for agents, or is a sign-off that must not be self-certified; every record carries a mandatory default that is the cheapest-to-reverse state so an unanswered queue never blocks the program or locks in the expensive branch; rulings are recorded verbatim and records are never deleted.
 
-Evidence: design-questions/FORMAT.rn lines 3 and 29-31; adr/0024-question-triage-bar-and-design-questions-viewer.md lines 20-56; five records answered through the protocol on its first day (DECISIONS.md lines 144-150).
+Evidence: design-questions/FORMAT.rn lines 3 and 29-31; adr/0024-question-triage-bar-and-design-questions-viewer.rn lines 20-56; five records answered through the protocol on its first day (DECISIONS.rn lines 144-150).
 
 For: management by exception and the distinction between reversible and irreversible decisions are well known, but making the reversibility-minimizing default a schema-mandatory field is a real contribution to how a program should ask a scarce human anything.
 
@@ -921,7 +921,7 @@ Falsifier: a high rate of human overturns of sub-bar rulings, or a consequential
 
 Consumer apps draft ahead against capabilities the stack has not activated; the block is at activation, never at build; unblock is per consumer once its replicas are frozen and classified; each capability's activation gates on a parity receipt; a demand is one Renown record carrying a failing fixture, a prohibition and an acceptance command; and the fan-out from two streams to seven is triggered by a number computed from the demand queue, not a vibe.
 
-Evidence: plans/PLAN_consumer-inversion_20260819.rn lines 25-28 and 65; adr/0023-consumer-inversion-plan-v2.md lines 27-31 and 61-62; per-consumer unblock in fleet/src/nativeization.ts lines 808-819 and fleet/test/nativeization-check-scope.test.ts; demand records under fleet/nativeization/demands; parity receipts requiring byte-identical results, distinct implementations and non-empty removed paths in nativeization.ts lines 719-744; the human ratified it with "approve this plan and implement".
+Evidence: plans/PLAN_consumer-inversion_20260819.rn lines 25-28 and 65; adr/0023-consumer-inversion-plan-v2.rn lines 27-31 and 61-62; per-consumer unblock in fleet/src/nativeization.ts lines 808-819 and fleet/test/nativeization-check-scope.test.ts; demand records under fleet/nativeization/demands; parity receipts requiring byte-identical results, distinct implementations and non-empty removed paths in nativeization.ts lines 719-744; the human ratified it with "approve this plan and implement".
 
 For: trunk-based development, dark launches and consumer-driven contracts all moved the block from build to release; making activation a signed exact-byte ceremony plus a parity receipt whose schema requires deletion of the replica is a precise and unusually honest definition of "migrated".
 
@@ -937,7 +937,7 @@ Falsifier: draft-ahead inventory accumulating at gates that never open, measured
 
 An agent may author protected bytes only under a closed manifest of exact paths, operations, modes and digests bound to a proposal, base commit, gate identifiers, nonce and expiry; implementer and auditor must be distinct identities; the candidate is frozen before a fresh-context audit; a hardware-signed human approval binds all of those digests; any changed byte invalidates the chain; a replay ledger consumes each nonce once; governance controls can never be changed by the receipt route; and the controller stops before push.
 
-Evidence: adr/0022-receipt-gated-protected-changes.md lines 9-45 ("Commit trailers alone cannot prove what was reviewed, and approval of a plan cannot bind code that does not yet exist"); fleet/src/protected-change.ts lines 227-233, 382, 437-462 and 555-613; fleet/test/protected-change.test.ts lines 109-147; AGENTS.md lines 21-51; fleet/config/signer-policy.json.
+Evidence: adr/0022-receipt-gated-protected-changes.rn lines 9-45 ("Commit trailers alone cannot prove what was reviewed, and approval of a plan cannot bind code that does not yet exist"); fleet/src/protected-change.ts lines 227-233, 382, 437-462 and 555-613; fleet/test/protected-change.test.ts lines 109-147; AGENTS.md lines 21-51; fleet/config/signer-policy.json.
 
 For: in-toto layouts, TUF role separation and SLSA provenance are the ancestors, and two additions are new in practice: the auditor is a fresh-context agent identity distinct from the implementer, and consent is bound to frozen future bytes rather than to a plan, which closes the gap between "I approved the idea" and "I approved these bytes".
 
@@ -953,7 +953,7 @@ Falsifier: a protected byte landing without all three receipts binding the same 
 
 Per commit, the type definitions in the README and the Renown specification are extracted and compared with the arktype relation: old extends new is a widening, new extends old is a narrowing, neither is drift; only narrowings and drifts reach the human because widenings never do, being safe by construction.
 
-Evidence: plans/PLAN_consumer-inversion_20260819.rn line 59; adr/0026-drift-push-channel-and-parameter-posture.md lines 16-23; only the log header exists in design-questions/drift-log.rn.
+Evidence: plans/PLAN_consumer-inversion_20260819.rn line 59; adr/0026-drift-push-channel-and-parameter-posture.rn lines 16-23; only the log header exists in design-questions/drift-log.rn.
 
 For: running a real subtype checker over prose-declared definitions per commit, with the direction of change pushed to the one person who may rule on meaning, is a better drift detector than any changelog, and compatibility checkers for APIs prove the mechanism works.
 
@@ -965,7 +965,7 @@ Falsifier: already exhibited in principle by any consumer that switches exhausti
 
 A Fleet decision packet is one to three exact paths, at most one hundred twenty changed lines and one hundred twenty words, with one to three evidence items and counterarguments; a decision slower than sixty seconds, expired, stale, governance-touching, or receipt-gated without a detached signature downgrades to insufficient; and the rule is never to weaken exact approval or replace it with asynchronous approval.
 
-Evidence: fleet/src/goodwill/decisions.ts lines 81-142 and 170-206; service.ts lines 18-78; signer.ts lines 21-33; fleet/type-change-proposals/goodwill-derived-analytics.md lines 75-77; fleet/README.md lines 82-87.
+Evidence: fleet/src/goodwill/decisions.ts lines 81-142 and 170-206; service.ts lines 18-78; signer.ts lines 21-33; fleet/type-change-proposals/goodwill-derived-analytics.rn lines 75-77; fleet/README.md lines 82-87.
 
 For: small-batch review research shows defect detection collapses beyond a few hundred lines, and making duration part of validity is a novel way to force packets small enough to be actually read.
 
@@ -977,7 +977,7 @@ Falsifier: sub-minute approvals correlating with later reverts more than refined
 
 Any file that would be .md or .json is authored .rn or projected as .rnd; ecosystem-mandated files are checked-in projections with the Renown file canonical; under the nativeization directory no Markdown or JSON is permitted and the census itself is parsed by the product's own parser.
 
-Evidence: plans/PLAN_consumer-inversion_20260819.rn line 70; adr/0023 lines 46-48; fleet/test/nativeization.test.ts lines 90-104; the program's own ADRs 0024 through 0028, DECISIONS.md and DEVELOPMENT_PLAN.md remain Markdown with no grandfathering ruling.
+Evidence: plans/PLAN_consumer-inversion_20260819.rn line 70; adr/0023 lines 46-48; fleet/test/nativeization.test.ts lines 90-104; the program's own ADRs 0024 through 0028, DECISIONS.rn and DEVELOPMENT_PLAN.rn remain Markdown with no grandfathering ruling.
 
 For: an annotation language that is the authoring substrate of its own governance is the strongest possible dogfood, and the census as Renown records already demonstrates it.
 
@@ -1065,7 +1065,7 @@ Falsifier: captures or annotations per browsing hour remaining at bookmark-tool 
 
 Every non-developer-facing Soverain interface reachable online or by a short terminal invocation provides configurable dark and light modes; dark defaults to the dense, precise presentation preferred by a software engineer or technical researcher, light to the calmer literary presentation preferred by a poet or novelist; both preserve identical facts, capabilities, risks and actions, persist the choice and meet accessibility requirements; theme must never change truth or authority.
 
-Evidence: principles/b-and-w-thinking.rn lines 12-26 with provenance direct-human-plan and the def-v3 justification prevent-theme-from-changing-truth-or-authority (line 38); Darksight's implementation and influence declaration in products/darksight/DESIGN_INFLUENCES.md lines 9-12 and test/browser-story.test.ts lines 245-250; the goodwill inbox's dual mode in fleet/README.md lines 86-89; the interface census keyed to def-v4 in fleet/src/goodwill/interfaces.ts.
+Evidence: principles/b-and-w-thinking.rn lines 12-26 with provenance direct-human-plan and the def-v3 justification prevent-theme-from-changing-truth-or-authority (line 38); Darksight's implementation and influence declaration in products/darksight/DESIGN_INFLUENCES.rn lines 9-12 and test/browser-story.test.ts lines 245-250; the goodwill inbox's dual mode in fleet/README.md lines 86-89; the interface census keyed to def-v4 in fleet/src/goodwill/interfaces.ts.
 
 For: a dual-theme interface is commonplace, but a communicative-equality clause that is testable by diffing the two modes' facts and actions, governed as a versioned principle with edit history, is a policy object no design system has; and reserving green and red as semantic exceptions so risk never depends on luminance alone is good accessibility practice.
 
@@ -1081,7 +1081,7 @@ Falsifier: a capability or fact present in one mode only, or a survey in which s
 
 Sarthak's only review and testing work is looking at and using final apps and tools; his only development work is writing Renown documents in VS Code, with Darksight as a later writing surface; everything else is agent-side; and progress is measured as distance from that two-role flow.
 
-Evidence: DECISIONS.md line 156; progress/FORMAT.rn line 3; plans/PLAN_consumer-inversion_20260819.rn line 58 ("the demand queue IS his corpus").
+Evidence: DECISIONS.rn line 156; progress/FORMAT.rn line 3; plans/PLAN_consumer-inversion_20260819.rn line 58 ("the demand queue IS his corpus").
 
 For: programming has been called theory building since Naur, and intent-driven and behaviour-driven development both tried to make the human artefact a readable specification; making prose the only human development artefact, with drift classification pushing meaning changes back to the author, is the logical limit of that line.
 
@@ -1097,7 +1097,7 @@ Falsifier: the weekly count of human-authored non-Renown edits and non-use inter
 
 What a thing is for, who it serves and what it must never become is the one input agents cannot generate; everything downstream, demands, boundaries, fixtures, derives mechanically once the paragraph exists; and only the founder ranks his own portfolio.
 
-Evidence: design-questions/o6-seed-visions.rn line 9 and o7-portfolio-disposition.rn line 9; the directive that a cheap model may propose seed visions as drafts for veto but never self-ratify (DECISIONS.md line 154, reading c).
+Evidence: design-questions/o6-seed-visions.rn line 9 and o7-portfolio-disposition.rn line 9; the directive that a cheap model may propose seed visions as drafts for veto but never self-ratify (DECISIONS.rn line 154, reading c).
 
 For: it is the division of labour the whole program rests on, and it matches the oldest finding in requirements engineering: the hard part is deciding what to build, not building it.
 
@@ -1121,7 +1121,7 @@ Falsifier: a Darksight save that produces a document the canonical parser reads 
 
 Shore turns an explicitly granted corpus into a sealed set of evidence-backed claims about a person, asks the person or a trusted reader to resolve them, preserves every correction without rewriting the original reading, records whether evidence changed, interpretation changed, the proposition's meaning changed or the person may have changed, bets only in the interval from five to ninety-five percent, scores Brier as agreement with the resolver and never as truth, and may never say that it knows you.
 
-Evidence: products/shore/README.md lines 3-9 and 54-69; the cause-naming review queue in src/calibration.ts lines 100-140 including the cause user-may-have-changed; public/app.js lines 400-408; the forbidden claims "Shore knows you", "This is your personality", "It got X% right" in fleet/type-change-proposals/shore-human-authoring-contract.md lines 2384-2395; the first report modelled Sarthak himself (fleet/.local/snapshot.json, reportId mita-sarthak-2026-08-18).
+Evidence: products/shore/README.md lines 3-9 and 54-69; the cause-naming review queue in src/calibration.ts lines 100-140 including the cause user-may-have-changed; public/app.js lines 400-408; the forbidden claims "Shore knows you", "This is your personality", "It got X% right" in fleet/type-change-proposals/shore-human-authoring-contract.rn lines 2384-2395; the first report modelled Sarthak himself (fleet/.local/snapshot.json, reportId mita-sarthak-2026-08-18).
 
 For: user modelling has always risked becoming a profile that outlives the person; making the subject the resolver, making corrections append-only propositions, and naming "the person may have changed" as a first-class cause is a genuinely humane design, and calibration-as-agreement is the only honest reading of a Brier score on claims about a self.
 
@@ -1137,7 +1137,7 @@ Falsifier: subjects not returning after the first reading, or agreement rates in
 
 A phrase coins a rag immediately with its definition set to the literal word undefined; Renown never guesses a tag's meaning; hover is total over parsed rags and says plainly when a meaning is still owed; only a human writes a definition, and an agent may author a semantic commit only with the human as committer or co-author.
 
-Evidence: products/renown-vscode/docs/user-guide.md lines 36-37 ("Renown never guesses a tag's meaning for you"); adr/0016-renown-definition-completeness.md lines 27-31 and 68 ("Literal `undefined` honestly records a meaning still owed"); adr/0018-renown-informative-hover.md lines 18-22; adr/0015-renown-vscode-v04.md lines 62-63; the machine-checked claim VSC-AI-1 that the extension uses no AI.
+Evidence: products/renown-vscode/docs/user-guide.md lines 36-37 ("Renown never guesses a tag's meaning for you"); adr/0016-renown-definition-completeness.rn lines 27-31 and 68 ("Literal `undefined` honestly records a meaning still owed"); adr/0018-renown-informative-hover.rn lines 18-22; adr/0015-renown-vscode-v04.rn lines 62-63; the machine-checked claim VSC-AI-1 that the extension uses no AI.
 
 For: the division of labour is the one the specification prescribes, decidable work to the parser and meaning to the author, and recording an owed meaning as a visible literal rather than an empty string is the kind of honesty that makes a vocabulary maintainable.
 
@@ -1151,7 +1151,7 @@ Falsifier: a code path that writes a definition without human authorship.
 
 A receipt is written whenever a definition is served on completion-accept, so the editor can report the percentage of a document's tags that trace to a checked, current record; an install with receipts off has a null audit by construction, and that null is the honest reading, not a bug.
 
-Evidence: products/renown-vscode/README.md lines 99-105 and 143-152; adr/0013-renown-vscode-local-usability.md lines 170-177 and 226-232; the published informed-use rate 0.1875 in renown/docs/identity-audit.json.
+Evidence: products/renown-vscode/README.md lines 99-105 and 143-152; adr/0013-renown-vscode-local-usability.rn lines 170-177 and 226-232; the published informed-use rate 0.1875 in renown/docs/identity-audit.json.
 
 For: turning a semantic claim about identity into a receipt-counted number with null-with-reason states is the same move that made code coverage a usable metric, and it is the mechanism that makes R-15 falsifiable.
 
@@ -1175,7 +1175,7 @@ Falsifier: writers who adopt the room but disable observation.
 
 Writers, marketers, vibe coders, product managers and programmers want one explorer over every version-controlled text file on the machine, with desks, fast search and one-gesture locking that cryptographically hashes files or desks so AI agents can be locked out of them.
 
-Evidence: soverain-build-spec.md lines 12-14; specs/normative/products-1.0.md and the hash-lock manifest in specs/contracts/m8-interfaces.md lines 38-45; the product is unbuilt (fleet/README.md lines 104-105).
+Evidence: soverain-build-spec.rn lines 12-14; specs/normative/products-1.0.md and the hash-lock manifest in specs/contracts/m8-interfaces.rn lines 38-45; the product is unbuilt (fleet/README.md lines 104-105).
 
 For: fear of silent mutation by agents is now a first-class user need, and a hash-lock that a broker must honour is a more honest answer than a prompt instruction; immutability as a user gesture has precedent in immutable flags and signed tags.
 
@@ -1187,7 +1187,7 @@ Falsifier: a locked desk modified by a governed agent without the lock tripping.
 
 When a person stars a message, it is processed into an atomized understanding of what they valued; a correspondence tool must not infer memories from activity, because tracking all the ideas individuals express would turn ordinary communication into involuntary memory.
 
-Evidence: soverain-build-spec.md line 27; specs/normative/products-1.0.md lines 28-31; the README excerpt in fleet/.local/snapshot.json ("This contradicts the Memore type system and would turn ordinary communication into involuntary memory").
+Evidence: soverain-build-spec.rn line 27; specs/normative/products-1.0.md lines 28-31; the README excerpt in fleet/.local/snapshot.json ("This contradicts the Memore type system and would turn ordinary communication into involuntary memory").
 
 For: consent-gated memory is the only defensible posture for a communication tool in an era of ambient capture, and the star is the smallest explicit act of valuation a person makes.
 
@@ -1199,7 +1199,7 @@ Falsifier: starred items failing to predict later retrieval or reuse better than
 
 Feeds become desks; for each source the reader defines what may be quoted verbatim, summarized or used in analysis; a summarize-only feed denies a verbatim quote with an audit line; attribution is mandatory; and the separation is enforced by projection, not by a rights string.
 
-Evidence: soverain-build-spec.md line 29; specs/normative/products-1.0.md lines 32-35; dev_plan.md lines 278-280.
+Evidence: soverain-build-spec.rn line 29; specs/normative/products-1.0.md lines 32-35; dev_plan.rn lines 278-280.
 
 For: text-and-data-mining reservations and licence metadata exist but nothing enforces them at the point of use; a reader whose tools structurally cannot over-quote a source is a new kind of honouring of terms.
 
@@ -1211,7 +1211,7 @@ Falsifier: a summarize-only source quoted verbatim without a denial in the audit
 
 From an idea for a software project, Press uses memory to identify state-of-the-art tooling, identifies what can be done deterministically, writes a plan as sprints, creates spectacles that represent different users so arbitrary users can be simulated and shared on a repository of spectacles, and simulates debate among them using Harkness to create true knowledge boundaries.
 
-Evidence: soverain-build-spec.md line 30; specs/normative/products-1.0.md lines 36-39; census record renown-1-1-record-consumer--c168016d.rn line 8.
+Evidence: soverain-build-spec.rn line 30; specs/normative/products-1.0.md lines 36-39; census record renown-1-1-record-consumer--c168016d.rn line 8.
 
 For: generative-agent simulations have shown believable persona behaviour, and the differentiator here, knowledge boundaries enforced by scopes rather than by prompts, addresses the known failure of simulated users who know what they should not.
 
@@ -1235,7 +1235,7 @@ Falsifier: frozen and unfrozen cohorts showing no difference in resolution hones
 
 Athena turns documents into exact anchors and a content-addressed claim graph with quarantined judgment and text-blind scoring; Breel gives evidence-bound advice without letting sources become authority; ShellVibes generates a program from intent, reviews its capabilities, previews it confined, asks for a second consent, applies, and can undo.
 
-Evidence: census records renown-1-1-record-consumer--51c0c377.rn, a07c56da.rn and 2555d04e.rn line 8 each; soverain-build-spec.md line 28; fleet/migration-packets/athena.md line 16 ("No meaningful Soverain outcome has been demonstrated"); candidate records 068988f6.rn and 0971089d.rn.
+Evidence: census records renown-1-1-record-consumer--51c0c377.rn, a07c56da.rn and 2555d04e.rn line 8 each; soverain-build-spec.rn line 28; fleet/migration-packets/athena.rn line 16 ("No meaningful Soverain outcome has been demonstrated"); candidate records 068988f6.rn and 0971089d.rn.
 
 For: scoring that cannot see prose is a real anti-leakage stance for claim graphs; a second consent after a confined preview is the right shape for irreversible shell actions; and advice that may not inherit its source's authority is the position rule again.
 
@@ -1247,7 +1247,7 @@ Falsifier: for ShellVibes, an applied action that cannot be undone; for Athena, 
 
 Harken spawns any process and all its descendants under a scope; Reknown stores notes as directories of sequences so individual sequences carry permissions exposed to agents through an API; Mesmer converts an instruction into a tree of spectacles with rags as the interface; Print registers scripts as sprints whose runs are logged so later agents can improve the spine; and a dictation studio turns speech into argument units without losing the original words or confusing model tags with personal judgment.
 
-Evidence: soverain-build-spec.md lines 6-24; specs/normative/products-1.0.md lines 7-22 ("uninstall any product and every core workflow of each other product must still pass"); fleet/src/catalog.ts lines 366-374 and fleet/reports/greenfield-opportunities.md lines 29-37; none of the five exists under products.
+Evidence: soverain-build-spec.rn lines 6-24; specs/normative/products-1.0.md lines 7-22 ("uninstall any product and every core workflow of each other product must still pass"); fleet/src/catalog.ts lines 366-374 and fleet/reports/greenfield-opportunities.rn lines 29-37; none of the five exists under products.
 
 For: the dogfooding rule that each product must be independently uninstallable is the Unix small-tools discipline applied to a stack, and a dictation studio whose thesis is provenance of spoken argument rather than throughput is the sober sibling of P-01.
 
@@ -1259,7 +1259,7 @@ Falsifier: uninstalling one product breaking a core workflow of another.
 
 It is hard to build a software stack and know if it is actually useful; it would be easier if there were obvious products to consume the stack, to dogfood it with; and a stack change is justified only by a removal-sensitive consumer outcome, where no identified benefit is a valid answer.
 
-Evidence: soverain-build-spec.md line 3; specs/normative/products-1.0.md lines 7-11; fleet/README.md lines 107-110; the portfolio-driven stack evolution recommendation in genAI-tradeoffs/analyses/portfolio-driven-stack-evolution.md line 1.
+Evidence: soverain-build-spec.rn line 3; specs/normative/products-1.0.md lines 7-11; fleet/README.md lines 107-110; the portfolio-driven stack evolution recommendation in genAI-tradeoffs/analyses/portfolio-driven-stack-evolution.rn line 1.
 
 For: requiring an executable acceptance command that fails when the integration is removed is the mutation-testing idea applied to architecture, and it is the only defence against a platform that grows by self-reference.
 
@@ -1291,7 +1291,7 @@ The repository was written almost entirely by models under one human, and its me
 
 Enforcement is delegated to executable artefacts with stable diagnostic codes; the agent's loop is check, read structured errors, repair, re-run; and in the build harness the subagent cannot read the harness, cannot edit or write test files, and cannot commit once a third failed attempt has written a lockout sentinel.
 
-Evidence: specs/normative/renown-spec-1.0.md lines 1306-1327; subagent/hooks/check-test-integrity.ts lines 6-8 ("otherwise 'make the tests pass' is trivially satisfiable by rewriting the tests"); templates/executor.settings.json denying edits to test files and reads of the harness; subagent/hooks/pre-commit lines 19-29 (the lockout "cannot be bypassed by the subagent"); DEVELOPMENT_PLAN.md lines 250-251 (more than twenty percent locked tasks halts a milestone).
+Evidence: specs/normative/renown-spec-1.0.md lines 1306-1327; subagent/hooks/check-test-integrity.ts lines 6-8 ("otherwise 'make the tests pass' is trivially satisfiable by rewriting the tests"); templates/executor.settings.json denying edits to test files and reads of the harness; subagent/hooks/pre-commit lines 19-29 (the lockout "cannot be bypassed by the subagent"); DEVELOPMENT_PLAN.rn lines 250-251 (more than twenty percent locked tasks halts a milestone).
 
 For: hidden-test judging is how programming contests and benchmark suites have always prevented the trivial solution, and a circuit breaker that converts a third failure into a triage signal about the specification rather than into a fourth attempt is the right reading of repeated failure.
 
@@ -1307,7 +1307,7 @@ Falsifier: an executor commit that passes the gate with modified test content.
 
 Every dispatched subtask carries its test content, byte-immutable and pre-committed on main, authored by the design model because test authorship is design; the executor sees the red suite and nothing of the harness; and the number of passing tests is verified mechanically against the declared count.
 
-Evidence: adr/0002-test-content-in-subtask.md lines 5-14; DECISIONS.md line 24 ("test authorship is design"); DEVELOPMENT_PLAN.md lines 248-270; subagent/hooks/run-scoped-tests.ts lines 176-181.
+Evidence: adr/0002-test-content-in-subtask.rn lines 5-14; DECISIONS.rn line 24 ("test authorship is design"); DEVELOPMENT_PLAN.rn lines 248-270; subagent/hooks/run-scoped-tests.ts lines 176-181.
 
 For: red-green is the oldest discipline in test-driven development, and moving authorship of the red suite to the strongest available judgment while the cheaper model implements is a division that the recorded defect catches support.
 
@@ -1319,7 +1319,7 @@ Falsifier: a milestone whose red suites required more amendments than the implem
 
 Mutation testing found five real gaps that reading, reviewing and a green suite all missed, including one checker with literally zero coverage; it should be standard at any gate that freezes an artefact; every contract pin names the single edit that would falsify it; and the un-enforcement mutant of a sandbox claim is wired permanently into its suite as a third arm beside the positive control and the escape.
 
-Evidence: DECISIONS.md line 102; DEVELOPMENT_PLAN.md lines 309-312; the mutation-testability register in specs/contracts/m7-interfaces.md lines 591-603; the three-arm law in plans/phase0-wall-contract.rn lines 161-177; exact-set pins never weakened to "at least" (checkpoints/m2-demo.sh lines 44-47, DECISIONS.md line 96).
+Evidence: DECISIONS.rn line 102; DEVELOPMENT_PLAN.rn lines 309-312; the mutation-testability register in specs/contracts/m7-interfaces.rn lines 591-603; the three-arm law in plans/phase0-wall-contract.rn lines 161-177; exact-set pins never weakened to "at least" (checkpoints/m2-demo.sh lines 44-47, DECISIONS.rn line 96).
 
 For: mutation analysis is the only test-adequacy criterion with a theory behind it, and requiring every pin to name its falsifier is Popper applied to contracts; positive and negative controls are how laboratory science avoids vacuous assays, and the three-arm law imports that discipline wholesale.
 
@@ -1335,7 +1335,7 @@ Falsifier: a frozen artefact whose suite a single-edit mutant passes.
 
 A fresh-context reviewer with no session memory, preferably a different model, catches defects a same-context reviewer of any tier misses; the program's value from role separation is about independence of authorship, not model tier alone; and the producer of a claim must never sign it off.
 
-Evidence: DECISIONS.md lines 24, 78, 80 and 100 (an author-pass by a lower-tier model found four real defects in a top-tier contract; a fresh gate independently re-derived the published numerator; "The orchestrator did not self-certify at any point"); renown/HANDOFF.md lines 65-66 ("It should not be signed off by the thing that produced it"); the model-policy revisions recorded four times.
+Evidence: DECISIONS.rn lines 24, 78, 80 and 100 (an author-pass by a lower-tier model found four real defects in a top-tier contract; a fresh gate independently re-derived the published numerator; "The orchestrator did not self-certify at any point"); renown/HANDOFF.rn lines 65-66 ("It should not be signed off by the thing that produced it"); the model-policy revisions recorded four times.
 
 For: fresh-eyes review, double-blind refereeing and the generator-verifier asymmetry all predict it, and the repository's own data points, small as they are, agree: independence caught what context could not.
 
@@ -1347,7 +1347,7 @@ Falsifier: equal defect-catch rates for same-model-with-context and different-mo
 
 "stop waiting on me to start the codex 5.6 sol max build out of all the other apps -- 5.6 sol max is cheap and I want to get data on how the system is working now immediately."
 
-Evidence: DECISIONS.md line 154; the bounded build host's first two live defects, an auth-cache traversal and an unattributed temporary-directory reverter, recorded at line 158 and progress/records.rn lines 113-121 and 233-241.
+Evidence: DECISIONS.rn line 154; the bounded build host's first two live defects, an auth-cache traversal and an unattributed temporary-directory reverter, recorded at line 158 and progress/records.rn lines 113-121 and 233-241.
 
 For: the fastest way to learn whether a gating architecture works is to push cheap, plentiful work through it; the first submission was blocked by the host's own fail-closed audit, which is the design producing its first operational datum exactly as intended.
 
@@ -1359,7 +1359,7 @@ Falsifier: defect and rework rates of cheap-model output under the gates that ar
 
 Git records no model, so an attribution ledger per artefact, with role trailers and re-derivation commands, is the only durable record of who or what authored a wave; a hardware signature cannot prove who conceived or wrote a diff; and therefore authority must be architectural, through identity separation, write denial and fail-closed promotion, never inferred from a signature.
 
-Evidence: renown/R4-ATTRIBUTION.md lines 7-21 and 41-54 (a staging hash that did not re-derive was corrected in the ledger); genAI-tradeoffs/analyses/human-only-canonical-type-authority.md lines 1, 46 and 94; commit trailers AI-Authored and Human-Approved in fleet/src/protected-change.ts lines 583-608.
+Evidence: renown/R4-ATTRIBUTION.rn lines 7-21 and 41-54 (a staging hash that did not re-derive was corrected in the ledger); genAI-tradeoffs/analyses/human-only-canonical-type-authority.rn lines 1, 46 and 94; commit trailers AI-Authored and Human-Approved in fleet/src/protected-change.ts lines 583-608.
 
 For: non-repudiation has always been about keys rather than minds, and in a repository where most bytes are model-authored, model identity becomes a provenance field that determines review burden; recording it so a gate can re-derive rather than trust is the right response.
 
@@ -1371,7 +1371,7 @@ Falsifier: an attribution entry contradicted by a re-derivation that the ledger 
 
 State is derived from files on the main branch, never from memory; a fresh session plus the state-derivation procedure is the context clear, and nothing survives except what is in git, which is the point; the loop is idempotent by file presence and can never rewrite its own contract.
 
-Evidence: plans/hetzner-sol-autonomous-loop.md lines 45-71 and 161-163 (design only, nothing executed); plans/self-improving-on-linux.md lines 28-31 and 127-136; SETUP_GUIDE.md lines 35-37 on the per-host task database.
+Evidence: plans/hetzner-sol-autonomous-loop.rn lines 45-71 and 161-163 (design only, nothing executed); plans/self-improving-on-linux.rn lines 28-31 and 127-136; SETUP_GUIDE.rn lines 35-37 on the per-host task database.
 
 For: event sourcing and idempotent handshakes make crash recovery a matter of replay, and forgetting everything not committed is the strongest defence against an agent whose private context drifts from the record.
 
@@ -1383,7 +1383,7 @@ Falsifier: a loop that loses essential non-git state on restart.
 
 A Linux host where the agent building the stack is sandboxed by the stack, reads its own program through it, and is stopped from corrupting its own contract by it improves the stack fastest exactly where it is used hardest, on itself; the enforcement machinery must live outside the executor's scope, and nothing is ever auto-promoted.
 
-Evidence: plans/self-improving-on-linux.md lines 14-16, 52-54, 99-104 and 164-168; advisory today; the wall is Phase 0 and unbuilt; the governance tier that no receipt route may modify (fleet/src/protected-change.ts lines 461-462).
+Evidence: plans/self-improving-on-linux.rn lines 14-16, 52-54, 99-104 and 164-168; advisory today; the wall is Phase 0 and unbuilt; the governance tier that no receipt route may modify (fleet/src/protected-change.ts lines 461-462).
 
 For: self-hosting is how compilers became trustworthy, and Thompson's lesson that trust must be anchored outside the thing being checked is honoured by keeping the governors out of the executor's scope.
 
@@ -1395,7 +1395,7 @@ Falsifier: advisory and native parity failing under the escape battery, or an in
 
 Missing evidence is incomplete and is never repaired by fabrication; derived values are flagged rather than guessed; claims by another agent are claims until re-derived; telemetry that is unavailable says so; and deviations are recorded as substitutions, never as completions.
 
-Evidence: principles/AGENTS.md lines 11-12; DECISIONS.md lines 82, 100 and 104; plans/PLAN_consumer-inversion_20260819.rn line 17 ("The 1,610-test green is Codex's claim, not re-run here"); .codex/skills/find-tradeoffs/SKILL.md lines 18 and 129.
+Evidence: principles/AGENTS.md lines 11-12; DECISIONS.rn lines 82, 100 and 104; plans/PLAN_consumer-inversion_20260819.rn line 17 ("The 1,610-test green is Codex's claim, not re-run here"); .codex/skills/find-tradeoffs/SKILL.md lines 18 and 129.
 
 For: it is the norm of testimony that makes the whole record usable: a provenance field is only evidence if fabricating it is forbidden and detectable, and the program applies the rule to itself, correcting its own attribution ledger when a hash failed to re-derive.
 
@@ -1407,7 +1407,7 @@ Falsifier: a recorded attribution with no re-derivation path.
 
 Design corpora written by models accumulate named guarantees, invariants and sorts faster than they accumulate running code, which is the second-system effect at the speed of generation; the remedy is gates that freeze only what has been demonstrated from a clean clone.
 
-Evidence: design_questions/codex-analysis/renown-for-code/soverain-novelty-analysis.md lines 578-580 (anti-patterns A40 and A42); the coverage audit's "Everything from M5 outward is spec + plan, not code" (soverain-primitives-coverage.md lines 134-136); fresh-clone gate demos in checkpoints/*.sh and DECISIONS.md line 104.
+Evidence: design_questions/codex-analysis/renown-for-code/soverain-novelty-analysis.rn lines 578-580 (anti-patterns A40 and A42); the coverage audit's "Everything from M5 outward is spec + plan, not code" (soverain-primitives-coverage.rn lines 134-136); fresh-clone gate demos in checkpoints/*.sh and DECISIONS.rn line 104.
 
 For: Brooks named the second-system effect and Parnas warned against specification without implementation; a program that has already retracted its own headline isomorphism, its functional-language claim and its vector-space claim is evidence that the failure mode is real and that gates catch it.
 
@@ -1419,7 +1419,7 @@ Falsifier: gate-driven programs closing with no fewer unearned claims than speci
 
 A held-out evaluation derived from the conformance corpus, measuring syntax accuracy, semantic paraphrase, query generation, valid-but-wrong rate and preservation of atom opacity and scale distinctions, is the only admissible evidence that a model understands the language; the model's size is not.
 
-Evidence: specs/normative/renown-spec-1.0.md lines 1339-1347; renown/renown-probabilistic-proposal.md lines 657-681; the evaluation has never been run.
+Evidence: specs/normative/renown-spec-1.0.md lines 1339-1347; renown/renown-probabilistic-proposal.rn lines 657-681; the evaluation has never been run.
 
 For: it is the empirical norm of the field stated as a rule, and it inoculates the specification against the README's own unmeasured claim that agents use rags well.
 
@@ -1447,7 +1447,7 @@ A model is more than the sentences its authors wrote down. Part VI derives thirt
 
 Because every attribute extent of a Renown corpus is an up-set of a containment forest, and the up-sets of a forest form a distributive lattice under union and intersection, the concept lattices realizable by Renown corpora are a proper and characterizable subclass of all concept lattices; the characterization is open.
 
-Derivation: R-01 and R-28; renown-mathematical-review.md lines 96-100 and theorem item T8 at line 268.
+Derivation: R-01 and R-28; renown-mathematical-review.rn lines 96-100 and theorem item T8 at line 268.
 
 For: Birkhoff's representation theorem identifies finite distributive lattices with down-set lattices of finite posets, and attribute extents that are up-sets of a forest are a special case with strong structure, so a characterization in terms of forbidden sublattices or forest dimension is plausible and would be a clean small theorem.
 
@@ -1495,7 +1495,7 @@ Falsifier: an accepted document whose delimiter skeleton is not a Dyck word.
 
 Möbius inversion recovers written tags from full multisets with a three-valued Möbius function only because every interval in a forest is a chain; in a directed acyclic graph with shared children, as transclusion or multi-parent documents would create, the Möbius function becomes a general incidence-algebra object and provenance is no longer a local subtraction.
 
-Derivation: R-03; the .rnd projection that pins one sequence blob into many documents (adr/0019-git-pinned-rnd-projections.md).
+Derivation: R-03; the .rnd projection that pins one sequence blob into many documents (adr/0019-git-pinned-rnd-projections.rn).
 
 For: the theorem's hypothesis is laminarity, and the .rnd document format already lets one sequence appear under several document roots; the moment inheritance is allowed to cross those roots, the cheap inversion is gone, which is a concrete reason for invariant I14's cross-document isolation.
 
@@ -1507,7 +1507,7 @@ Falsifier: a multi-parent extension under which local subtraction still recovers
 
 Standoff annotation keeps character offsets in an external index that desynchronizes under edits; inline annotation that is laminar by construction makes the annotation move with the text and makes every edit's effect on structure local and decidable, which is the same advantage operational transforms and conflict-free replicated data types buy for concurrent editing.
 
-Derivation: renown/renown-spec-0.7.md lines 794-819 (laminarity as "a trade, not a win"; inline answers standoff drift); R-01.
+Derivation: renown/renown-spec-0.7.rn lines 794-819 (laminarity as "a trade, not a win"; inline answers standoff drift); R-01.
 
 For: the annotation-drift problem is the recurring pain of every standoff corpus, and an inline format that cannot partially overlap needs no offset repair at all.
 
@@ -1531,7 +1531,7 @@ Falsifier: an exact hash index that answers a non-transitive matching relation w
 
 Because a tag on a child reaches every ancestor, any view computed over a parent, a count, a title, a preview, an embedding, a log line or an error message, can reveal a denied child; therefore in any system that authorizes sub-document regions over an inheriting annotation tree, authorization must run before every projection and v1 authority can attach only to disjoint governed regions.
 
-Derivation: specs/normative/authority-model-1.0.md lines 68-78; genAI-tradeoffs/analyses/reknown-sequence-scoped-document-authority.md lines 125-133; K-08.
+Derivation: specs/normative/authority-model-1.0.md lines 68-78; genAI-tradeoffs/analyses/reknown-sequence-scoped-document-authority.rn lines 125-133; K-08.
 
 For: it is the inference-channel problem of multilevel security restated for annotation trees, and it is a small genuine finding about this design space: upward inheritance and nested permissions are incompatible by construction.
 

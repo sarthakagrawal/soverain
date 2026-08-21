@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-profiles-code` — dispatch and the package surface.
  *
- * Contract: specs/contracts/r1-interfaces.md §3.3 (the whole surface,
+ * Contract: specs/contracts/r1-interfaces.rn §3.3 (the whole surface,
  * re-exported flat by `src/index.ts`), §3.4.4 (the `hostParserFor` seam —
  * structurally identical to `renown-index`'s `DocumentParser`, neither
  * package importing the other's type). Normative: renown-spec-1.0.md §2.2

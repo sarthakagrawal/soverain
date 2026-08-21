@@ -1,6 +1,6 @@
 /**
  * Red-phase suite for packages/harkness-core/src/types.ts
- * Contract: specs/contracts/m3-interfaces.md §1.1 (UNGROUNDED_SCOPE_ERROR is
+ * Contract: specs/contracts/m3-interfaces.rn §1.1 (UNGROUNDED_SCOPE_ERROR is
  * byte-contractual, KNOWN_OPERATIONS, CREATION_OPERATIONS, HarknessError with
  * stable HkCode, kernel type re-exports), §4 (HK codes). Normative:
  * specs/normative/harkness-grounding-1.0.md amendment 1 (the exact string —

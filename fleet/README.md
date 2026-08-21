@@ -90,7 +90,7 @@ mode and offers the fact-identical literary light mode required by
 
 Public `@soverain/goodwill-core` exports and the repository-wide constitutional
 agent policy remain proposed in
-`fleet/type-change-proposals/goodwill-derived-analytics.md`; they require the
+`fleet/type-change-proposals/goodwill-derived-analytics.rn`; they require the
 existing frozen-candidate and direct-human governance routes.
 
 The generated registry is descriptive, not a package API. Nothing under

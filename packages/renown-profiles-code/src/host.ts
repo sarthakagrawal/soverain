@@ -1,7 +1,7 @@
 /**
  * `@soverain/renown-profiles-code` — the §3.0 wrapper engine.
  *
- * Contract: specs/contracts/r1-interfaces.md §3.0 (steps 2–5: content
+ * Contract: specs/contracts/r1-interfaces.rn §3.0 (steps 2–5: content
  * assembly, one core parse, remap to host coordinates, host-shaped strip),
  * §3.3 (surface), §3.4.4 (the `hostParserFor` seam), §4.2 (RP001/RP002).
  * Normative: specs/normative/renown-spec-1.0.md §2.2 H1–H10, §7.1–§7.2,

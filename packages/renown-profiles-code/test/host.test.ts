@@ -1,7 +1,7 @@
 /**
  * Red-phase suite for packages/renown-profiles-code/src/host.ts — the §3.0
  * wrapper engine (subtask 1 of the resolve task).
- * Contract: specs/contracts/r1-interfaces.md §3.0 — content assembly (H3
+ * Contract: specs/contracts/r1-interfaces.rn §3.0 — content assembly (H3
  * joins: block lines by `\n`, consecutive blocks by one blank line), ONE core
  * parse over the content stream, remap to host coordinates with ids
  * recomputed from remapped spans (§5.4.1: id = path#b{start}-{end} holds
