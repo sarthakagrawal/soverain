@@ -45,3 +45,7 @@ from the product suites:
 - Absorbs get slower — a full-tree run is ~3 minutes on this machine. {<That is the correct price: the two defects this rule would have caught were both release-blocking by the repository's own classifier, and both sat on `main` through five subsequent commits. ^rationale>}
 - {<The same reasoning applies to any commit that lands work the orchestrator did not itself dispatch through the harness — the harness path already re-derives the full tree at the gate. The absorb path was the hole. ^scope>}
 - Reversal: a superseding ADR, or a mechanical pre-commit hook that makes the rule unnecessary by enforcing it.
+
+## Amendment 1 (2026-08-20, same session)
+
+{<The mirror list in decision 4 was incomplete on first authoring. `products/darksight/test/catalog.test.ts` holds a SECOND copy of the catalog baseline counts and of the per-kind capability counts; it belongs to the mirror set. It was found by the full-tree gate this ADR mandates, minutes after the ADR was written — the rule catching its own author is the cleanest available evidence that scope, not care, was the missing thing. ^amendment ^mirror ^evidence>}
