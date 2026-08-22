@@ -21,9 +21,17 @@ describe("generated region law", () => {
       expect(!result.ok && result.diagnostic.class).toBe("malformed-region");
     });
   }
-  test("inline marker mention is not a marker", () => {
-    const result = spliceRegion(`Text says ${BEGIN_MARKER} inline.`, "x");
-    expect(result.ok && result.text).toContain("Text says");
+  test("inline END mention is not a marker", () => {
+    const input = `The marker \`${END_MARKER}\` is documented here.`; const result = spliceRegion(input, "x");
+    expect(result).toEqual({ ok: true, changed: true, text: `${input}\n\n${BEGIN_MARKER}\nx\n${END_MARKER}\n` });
+  });
+  test("inline BEGIN mention at line end is not a marker", () => {
+    const input = `Text says ${BEGIN_MARKER}`; const result = spliceRegion(input, "x");
+    expect(result).toEqual({ ok: true, changed: true, text: `${input}\n\n${BEGIN_MARKER}\nx\n${END_MARKER}\n` });
+  });
+  test("append preserves trailing user bytes", () => {
+    const input = "handwritten\n\n\n"; const result = spliceRegion(input, "generated");
+    expect(result.ok && result.text.slice(0, input.length)).toBe(input);
   });
   test("CRLF marker detection emits an LF region", () => {
     const result = spliceRegion(`${BEGIN_MARKER}\r\nold\r\n${END_MARKER}\r\n`, "new");
@@ -33,10 +41,11 @@ describe("generated region law", () => {
     expect(spliceRegion(`${BEGIN_MARKER}\nsame\n${END_MARKER}\n`, "same")).toEqual({ ok: true, changed: false, text: `${BEGIN_MARKER}\nsame\n${END_MARKER}\n` });
   });
   test("prefix and suffix bytes are preserved", () => {
-    fc.assert(fc.property(fc.string({ unit: fc.constantFrom("a", "β", "\n") }), fc.string({ unit: fc.constantFrom("z", "γ", "\n") }), (prefix, suffix) => {
-      const input = `${prefix}${BEGIN_MARKER}\nold\n${END_MARKER}${suffix}`;
+    fc.assert(fc.property(fc.string({ unit: fc.constantFrom("a", "β") }), fc.string({ unit: fc.constantFrom("z", "γ") }), (prefix, suffix) => {
+      const before = prefix === "" ? "" : `${prefix}\n`; const after = suffix === "" ? "" : `\n${suffix}`;
+      const input = `${before}${BEGIN_MARKER}\nold\n${END_MARKER}${after}`;
       const result = spliceRegion(input, "new");
-      return result.ok && result.text.startsWith(prefix) && result.text.endsWith(suffix);
+      return result.ok && result.text.startsWith(before) && result.text.endsWith(after);
     }), { numRuns: 40 });
   });
   test("region replacement is idempotent", () => {

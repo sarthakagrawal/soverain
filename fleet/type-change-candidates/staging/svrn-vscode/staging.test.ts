@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -37,6 +37,15 @@ describe("SVRN protected staging ledger", () => {
     expect(out.status).toBe(0);
     expect(statSync(bundle).size).toBeGreaterThan(100);
     expect(readFileSync(bundle, "utf8")).toMatch(/require\(["']vscode["']\)/);
+  });
+  test("bun run package emits a vsix listing the manifest and the bundle", () => {
+    const directory = mkdtempSync(join(tmpdir(), "svrn-stage-package-")); const value = manifest();
+    expect(value.scripts.package).toBe("bun run build && bunx vsce package --no-dependencies --allow-missing-repository -o svrn-vscode.vsix");
+    writeFileSync(join(directory, "package.json"), readFileSync(STAGED)); copyFileSync(join(ROOT, "products/svrn-vscode/.vscodeignore"), join(directory, ".vscodeignore"));
+    mkdirSync(join(directory, "src")); writeFileSync(join(directory, "src/extension.ts"), `export { activate } from ${JSON.stringify(join(ROOT, "products/svrn-vscode/src/extension.ts"))};\n`, "utf8"); symlinkSync(join(ROOT, "products/renown-vscode/node_modules"), join(directory, "node_modules"), "dir");
+    const packaged = spawnSync(process.execPath, ["run", "package"], { cwd: directory, encoding: "utf8" }); expect(packaged.status).toBe(0);
+    const listing = spawnSync("unzip", ["-l", join(directory, "svrn-vscode.vsix")], { encoding: "utf8" }); expect(listing.status).toBe(0);
+    expect(listing.stdout).toContain("extension/package.json"); expect(listing.stdout).toContain("extension/dist/extension.js");
   });
   test("staged commands are a bijection with activate registrations", async () => {
     const registered: string[] = [];

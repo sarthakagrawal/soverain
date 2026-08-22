@@ -40,6 +40,10 @@ describe("design-question records", () => {
   test("design-question rag without record line is ignored", () => {
     expect(recordsFromText("{<Not a record. ^design-question>}", "ignored.rn").records).toEqual([]);
   });
+  test("record line must be the first non-blank line", () => {
+    const misplaced = RECORD.replace("{<record: design-question", "{<preface\n\nrecord: design-question");
+    expect(recordsFromText(misplaced, "misplaced.rn").records).toEqual([]);
+  });
   test("line number is one-based", () => {
     expect(recordsFromText(`one\ntwo\n${RECORD}`, "line.rn").records[0]?.startLine).toBe(3);
   });

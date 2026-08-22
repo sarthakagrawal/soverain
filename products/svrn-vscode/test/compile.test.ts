@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
+import { join } from "node:path";
 import { markdownProfile, stripDocument } from "../../../packages/renown-core/src/index.ts";
 import { classifySequence } from "../src/core/classify.ts";
 import { compileTarget } from "../src/core/compile.ts";
 import type { PropagationTarget, SvrnConfig } from "../src/core/config.ts";
 import type { SelectedItem } from "../src/core/select.ts";
 import { sourcesFromText } from "../src/core/sources.ts";
+import { scratch } from "./contract-fixtures.ts";
 
 const baseConfig: SvrnConfig = {
   naming: { stack: "SVRN3", workspace: "SVRN-test" }, decider: "Sarthak",
@@ -18,6 +20,10 @@ const baseConfig: SvrnConfig = {
 
 function item(text: string, classification: "settled" | "debatable") {
   const source = sourcesFromText(text, "guidance.rn").sources[0]! as SelectedItem;
+  return { item: { ...source, targetId: "target" }, classification: { kind: classification, ratings: classification === "debatable" ? { confidence: "0.6" } : {}, diagnostics: [] } } as const;
+}
+function itemAt(text: string, classification: "settled" | "debatable", path: string) {
+  const source = sourcesFromText(text, path).sources[0]! as SelectedItem;
   return { item: { ...source, targetId: "target" }, classification: { kind: classification, ratings: classification === "debatable" ? { confidence: "0.6" } : {}, diagnostics: [] } } as const;
 }
 function target(form: PropagationTarget["form"]): PropagationTarget { return { id: "target", kind: "markdown-region", form, path: "/home/out.md" }; }
@@ -48,6 +54,10 @@ describe("compile forms", () => {
     expect(result.diagnostics[0]?.class).toBe("debatable-in-md-target");
     expect(result.region).not.toContain("Maybe.");
   });
+  test("md refusal diagnostic names the debatable ratings", () => {
+    const result = compileTarget(target("md"), [item("{<Maybe. ^confidence[0.6]>}", "debatable")], baseConfig);
+    expect(result.diagnostics[0]?.message).toContain("ratings: confidence 0.6");
+  });
   test("mixed header states both counts", () => {
     const result = compileTarget(target("mixed"), [item("{<Clear.>}", "settled"), item("{<Maybe. ^confidence[0.6]>}", "debatable")], baseConfig);
     expect(result.region).toContain("1 settled, 1 debatable");
@@ -63,12 +73,24 @@ describe("compile forms", () => {
     const config = { ...baseConfig, compile: { ...baseConfig.compile, briefExtension: ".rnd" as const } };
     expect(compileTarget(target("md+rn"), [item("{<Maybe. ^confidence[0.6]>}", "debatable")], config).region).toContain("/home/out.svrn.rnd");
   });
-  test("verbatim rollback reproduces raw sequence bytes", () => {
+  test("verbatim rollback reproduces the entire ADR-0041 region byte-for-byte", () => {
     const config = { ...baseConfig, propagation: { ...baseConfig.propagation, mode: "verbatim" as const } };
-    const bytes = "{<Raw. ^principle ^confidence[0.6]>}";
-    const result = compileTarget(target("md+rn"), [item(bytes, "debatable")], config);
-    expect(result.region).toContain(`${bytes}\n(svrn: guidance.rn#`);
+    const workspace = scratch("svrn-corpus-"); const path = join(workspace, "nested", "rated.rn"); const bytes = "{<Raw. ^principle ^confidence[0.6]>}";
+    const result = compileTarget(target("md+rn"), [itemAt(bytes, "debatable", path)], config, workspace);
+    expect(result.region).toBe(`svrn: generated from ${workspace}; edits inside this region are overwritten\n\n${bytes}\n(svrn: nested/rated.rn#b0-${Buffer.byteLength(bytes)})`);
     expect(result.brief).toBeNull();
+  });
+  test("rn provenance is one full corpus-relative path and span", () => {
+    const workspace = scratch("svrn-corpus-"); const path = join(workspace, "nested", "guidance.rn"); const bytes = "{<Clear. ^principle>}";
+    const result = compileTarget(target("rn"), [itemAt(bytes, "settled", path)], baseConfig, workspace);
+    const line = result.region.split("\n").find((entry) => entry.startsWith("(svrn:"));
+    expect(line).toBe(`(svrn: nested/guidance.rn#b0-${Buffer.byteLength(bytes)})`);
+    expect(line?.match(/#/g)).toHaveLength(1);
+    expect(line).not.toContain(workspace);
+  });
+  test("region header names the workspace root for a subdirectory-only corpus", () => {
+    const workspace = scratch("svrn-corpus-"); const bytes = "{<Clear. ^principle>}"; const path = join(workspace, "only", "nested", "guidance.rn");
+    expect(compileTarget(target("rn"), [itemAt(bytes, "settled", path)], baseConfig, workspace).region.split("\n")[0]).toBe(`svrn: generated from ${workspace}; edits inside this region are overwritten`);
   });
   test("instruction contradiction remains debatable", () => {
     const source = sourcesFromText("{<Contradiction. ^instruction ^confidence[0.4]>}", "rated.rn").sources[0]!;

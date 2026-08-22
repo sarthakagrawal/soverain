@@ -7,7 +7,7 @@ const plan: PropagationPlan = { diagnostics: [], targets: [{ id: "claude", kind:
 describe("propagation tree view model", () => {
   test("target node names its action", () => expect(propagationNodes(plan)[0]?.label).toContain("update"));
   test("refused reason is visible", () => expect(propagationNodes({ diagnostics: [], targets: [{ ...plan.targets[0]!, action: "refused", reason: "malformed-region" }] })[0]?.label).toContain("malformed-region"));
-  test("click opens target", () => expect(propagationNodes(plan)[0]?.command?.command).toBe("svrn.openDecision"));
+  test("click opens target", () => expect(propagationNodes(plan)[0]?.command).toEqual({ command: "svrn.openDecision", arguments: ["/h/CLAUDE.md"] }));
   test("inline propagate command is present", () => expect(propagationNodes(plan).some((node) => node.command?.command === "svrn.propagateNow")).toBe(true));
   test("empty config node contains init hint", () => expect(propagationNodes(null)[0]?.label).toContain("Initialize Config"));
   test("all unchanged renders in sync", () => expect(propagationNodes({ diagnostics: [], targets: [{ ...plan.targets[0]!, action: "unchanged" }] }).map((node) => node.label).join(" ")).toContain("in sync"));

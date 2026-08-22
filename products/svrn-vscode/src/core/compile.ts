@@ -16,8 +16,14 @@ export interface CompiledTarget {
   readonly debatable: number;
   readonly refused: number;
   readonly diagnostics: readonly Diagnostic[];
+  readonly inboxItem?: {
+    readonly sourceStem: string;
+    readonly sequenceId: string;
+    readonly bytes: string;
+    readonly content: string;
+  };
 }
 
-export function compileTarget(_target: PropagationTarget, _items: readonly ClassifiedItem[], _config: SvrnConfig): CompiledTarget {
-  return renderTarget(_target, _items, _config);
+export function compileTarget(_target: PropagationTarget, _items: readonly ClassifiedItem[], _config: SvrnConfig, _workspace = "."): CompiledTarget {
+  return renderTarget(_target, _items, _config, _workspace);
 }

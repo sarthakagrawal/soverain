@@ -35,7 +35,9 @@ export function planPropagation(_options: { workspace: string; home: string; pro
   try { registry = JSON.parse(readFileSync(join(_options.workspace, "renown-registry.json"), "utf8")); } catch { registry = {}; }
   const dimensions = assessmentDimensions(registry);
   for (const name of ["confidence", "salience", "probability", "enjoyment", "excitement"]) dimensions instanceof Set && dimensions.add(name);
-  const classified: ClassifiedItem[] = selected.map((item) => ({ item, classification: classifySequence(item, dimensions, config!.propagation.settledWhen) }));
+  const classified: ClassifiedItem[] = selected.map((item) => ({ item, classification: config!.propagation.mode === "verbatim"
+    ? { kind: "settled", ratings: {}, diagnostics: [] }
+    : classifySequence(item, dimensions, config!.propagation.settledWhen) }));
   for (const item of classified) diagnostics.push(...item.classification.diagnostics);
   const projects = _options.projects ?? config.decisions.projects;
   const targets: TargetPlan[] = [];
@@ -45,18 +47,21 @@ export function planPropagation(_options: { workspace: string; home: string; pro
     if (target.kind === "agent-definition") {
       const addresses = [...new Set(items.map((entry) => entry.item.subAddress).filter((value): value is string => value !== undefined))];
       if (addresses.length === 0) {
-        targets.push({ id: target.id, kind: target.kind, path: target.path, action: "unchanged", settled: 0, debatable: 0, refused: 0 });
+        targets.push(planTarget(target, compileTarget(target, [], config, _options.workspace), { home: _options.home, projects, agentRecords, empty: true }));
       } else for (const address of addresses) {
-        const compiled = compileTarget(target, items.filter((entry) => entry.item.subAddress === address), config);
+        const compiled = compileTarget(target, items.filter((entry) => entry.item.subAddress === address), config, _options.workspace); diagnostics.push(...compiled.diagnostics);
         const record = agentRecords.get(address); targets.push(planTarget({ ...target, id: `${target.id}/${address}` }, compiled, { home: _options.home, projects, agentRecords: record === undefined ? new Map() : new Map([[address, record]]) }));
       }
       continue;
     }
-    if (target.kind === "proposal-inbox" && items.length > 0) {
-      for (const item of items) targets.push(planTarget(target, compileTarget(target, [item], config), { home: _options.home, projects }));
+    if (target.kind === "proposal-inbox") {
+      for (const item of items) {
+        const compiled = compileTarget(target, [item], config, _options.workspace); diagnostics.push(...compiled.diagnostics);
+        targets.push(planTarget(target, compiled, { home: _options.home, projects }));
+      }
       continue;
     }
-    const compiled = compileTarget(target, items, config); diagnostics.push(...compiled.diagnostics);
+    const compiled = compileTarget(target, items, config, _options.workspace); diagnostics.push(...compiled.diagnostics);
     targets.push(planTarget(target, compiled, { home: _options.home, projects, agentRecords }));
   }
   const byPath = new Map<string, number[]>(); targets.forEach((target, index) => { const list = byPath.get(target.path) ?? []; list.push(index); byPath.set(target.path, list); });

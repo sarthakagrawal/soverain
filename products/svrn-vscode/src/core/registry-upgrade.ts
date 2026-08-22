@@ -32,7 +32,10 @@ export function upgradeRegistry(_registryText: string, _corpusScan: readonly Cor
       const tagNames = Object.entries(tags).filter(([, value]) => object(value)["dimension"] === name).map(([tag]) => tag);
       if (!tagNames.includes(name)) tagNames.push(name);
       const outside = _corpusScan.find((occurrence) => tagNames.includes(occurrence.name) && !unit(occurrence.value));
-      if (outside === undefined) dimensions[name] = declaration();
+      if (outside === undefined) {
+        const next = declaration();
+        dimensions[name] = { ...current, ...next, domain: { ...object(current.domain), ...next.domain } };
+      }
       else diagnostics.push({ class: "registry-retype-blocked", message: `${name} has modifier ${outside.value} outside [0,1]`, path: outside.path, startByte: outside.startByte, endByte: outside.endByte });
     }
     const tag = object(tags[name]);

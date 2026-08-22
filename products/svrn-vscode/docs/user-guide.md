@@ -14,6 +14,8 @@ Use **SVRN: Show Propagation Plan** to inspect changes without writing. Use **SV
 
 Use **SVRN: Upgrade Registry** to add the confidence, salience, probability, enjoyment, and excitement dimensions on the unit probability scale. The upgrade only adds or safely widens declarations; it refuses an unsafe retype with the source span. (claim SVRN-3)
 
+The explicit `svrn registry upgrade` command still runs when `registry.continuousAssessment: off`; the setting controls automatic activation upgrades only.
+
 ## Rollback controls
 
 Every behavior is in `svrn/config.rn`. Set `propagation.mode: verbatim` for raw Renown regions, `decisions.format: free` for one Answer action, or `registry.continuousAssessment: off` to leave the registry untouched. (claim SVRN-4)

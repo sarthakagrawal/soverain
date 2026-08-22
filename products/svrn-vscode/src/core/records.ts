@@ -35,6 +35,7 @@ export function recordsFromText(_text: string, _path: string): { records: readon
     if (node.virtualKind !== null || parsed.graph.ragIds.has(id as never) || node.span === null) continue;
     const rags = writtenTags(parsed.graph, id).map((pair) => String(pair.name));
     if (!rags.includes("design-question")) continue;
+    if (node.sequence[1].split(/\r?\n/).find((line) => line.trim() !== "")?.trim() !== "record: design-question") continue;
     const fields: Record<string, string> = {};
     for (const line of node.sequence[1].split(/\r?\n/)) {
       const colon = line.indexOf(":");

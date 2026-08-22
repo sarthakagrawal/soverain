@@ -9,15 +9,28 @@ const open: DecisionRecord = {
 };
 
 describe("decisions tree view model", () => {
-  test("records group by status and kind", () => expect(decisionNodes([open], "three-way")[0]?.label).toContain("question"));
-  test("label names title and recommendation", () => expect(decisionNodes([open], "three-way").map((node) => node.label).join(" ")).toContain("Choose cache"));
-  test("context value grammar is pinned", () => expect(decisionNodes([open], "three-way").find((node) => node.contextValue.includes("open"))?.contextValue).toBe("question-open-recommended"));
-  test("click command opens the exact record", () => expect(decisionNodes([open], "three-way").find((node) => node.command)?.command?.command).toBe("svrn.openDecision"));
+  test("records group by status and kind", () => {
+    const answered = { ...open, id: "answered", status: "answered" as const, kind: "sign-off" as const };
+    const groups = decisionNodes([open, answered], "three-way") as any[];
+    expect(groups.map((node) => node.contextValue)).toEqual(["group-open", "group-answered"]);
+    expect(groups[0].children[0]).toMatchObject({ contextValue: "group-open-question" });
+    expect(groups[1].children[0]).toMatchObject({ contextValue: "group-answered-sign-off" });
+  });
+  test("label names title and recommendation", () => expect(JSON.stringify(decisionNodes([open], "three-way"))).toContain("Choose cache"));
+  test("context value grammar is pinned", () => expect(JSON.stringify(decisionNodes([open], "three-way"))).toContain("question-open-recommended"));
+  test("click command opens the exact record", () => {
+    const nodes = decisionNodes([open], "three-way") as any[]; const record = nodes[0].children[0].children[0];
+    expect(record.command).toEqual({ command: "svrn.openDecision", arguments: [open] });
+  });
   test("empty queue has an explanatory node", () => expect(decisionNodes([], "three-way")[0]?.label).toMatch(/No open decisions/i));
-  test("answered records are collapsed", () => expect(decisionNodes([{ ...open, status: "answered" }], "three-way").some((node) => node.contextValue.includes("answered"))).toBe(true));
+  test("answered records are collapsed", () => expect((decisionNodes([{ ...open, status: "answered" }], "three-way")[0] as any).collapsibleState).toBe(1));
   test("diagnostics appear as a non-vacuous node", () => expect(decisionNodes([], "three-way", [{ message: "broken record" }])[0]?.label).toContain("broken record"));
   test("free format exposes one Answer action", () => {
-    const nodes = decisionNodes([open], "free"); expect(nodes.filter((node) => node.contextValue.includes("action"))).toHaveLength(1); expect(nodes.map((node) => node.label).join(" ")).toContain("Answer");
+    const nodes = JSON.stringify(decisionNodes([open], "free")); expect(nodes.match(/open-action/g)).toHaveLength(1); expect(nodes).toContain("Answer");
   });
-  test("record path remains attached to open command", () => expect(decisionNodes([open], "three-way").find((node) => node.command)?.command?.command).toBe("svrn.openDecision"));
+  test("free format record nodes carry no -open-recommended contextValue", () => {
+    const values = [...JSON.stringify(decisionNodes([open], "free")).matchAll(/contextValue\":\"([^\"]+)/g)].map((match) => match[1]);
+    expect(values).toContain("question-open-free"); expect(values.some((value) => value?.endsWith("-open-recommended"))).toBe(false);
+  });
+  test("record path remains attached to open command", () => expect(JSON.stringify(decisionNodes([open], "three-way"))).toContain(open.path));
 });
