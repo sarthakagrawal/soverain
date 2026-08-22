@@ -1,0 +1,80 @@
+{
+  "name": "svrn-vscode",
+  "displayName": "SVRN",
+  "description": "Decision rulings and addressed guidance propagation for an SVRN workspace.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "publisher": "soverain",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Untrusted workspaces can inspect decisions and propagation plans; rulings and writes are disabled."
+    }
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/renown-registry.json"
+  ],
+  "extensionDependencies": [
+    "soverain.renown-vscode"
+  ],
+  "contributes": {
+    "commands": [
+      { "command": "svrn.decide.yes", "title": "SVRN: Decide Yes" },
+      { "command": "svrn.decide.no", "title": "SVRN: Decide No" },
+      { "command": "svrn.decide.alternative", "title": "SVRN: Propose Alternative" },
+      { "command": "svrn.openDecision", "title": "SVRN: Open Decision" },
+      { "command": "svrn.propagateNow", "title": "SVRN: Propagate Now" },
+      { "command": "svrn.saveAndPropagate", "title": "SVRN: Save and Propagate" },
+      { "command": "svrn.showPropagationPlan", "title": "SVRN: Show Propagation Plan" },
+      { "command": "svrn.initializeConfig", "title": "SVRN: Initialize Config" },
+      { "command": "svrn.upgradeRegistry", "title": "SVRN: Upgrade Registry" },
+      { "command": "svrn.refresh", "title": "SVRN: Refresh" }
+    ],
+    "menus": {
+      "view/item/context": [
+        { "command": "svrn.decide.yes", "when": "view == svrn.decisions && viewItem =~ /-open-recommended$/", "group": "inline@1" },
+        { "command": "svrn.decide.no", "when": "view == svrn.decisions && viewItem =~ /-open-recommended$/", "group": "inline@2" },
+        { "command": "svrn.decide.alternative", "when": "view == svrn.decisions && viewItem =~ /-open-/", "group": "inline@3" }
+      ]
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        { "id": "svrn", "title": "SVRN", "icon": "media/svrn.svg" }
+      ]
+    },
+    "views": {
+      "svrn": [
+        { "id": "svrn.decisions", "name": "Decisions" },
+        { "id": "svrn.propagation", "name": "Propagation" }
+      ]
+    },
+    "configuration": {
+      "title": "SVRN",
+      "properties": {
+        "svrn.workspace": {
+          "type": "string",
+          "default": "",
+          "description": "SVRN workspace folder; empty discovers svrn/config.rn, then SVRN-*, then renown-registry.json."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun run build:client",
+    "build:client": "bun build src/extension.ts --outfile dist/extension.js --target node --external vscode --format cjs",
+    "dev": "bun run build:client --watch",
+    "package": "bun run build && bunx vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "~1.106.0",
+    "@vscode/vsce": "^3.9.0"
+  }
+}
