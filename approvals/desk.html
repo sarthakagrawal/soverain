@@ -137,10 +137,22 @@ id: svrn-registry-dimensions
 act: paste
 ready: yes
 title: SVRN — add the rating dimensions to your corpus registry
-why: ~/SVRN-SARTHAK/renown-registry.json is yours and outside every agent's writable boundary; the proposal's 29 fractional ^salience modifiers violate the ordinal 0–100 domain you declared, so the file cannot record a save until the domain changes.
-after: The agent proposal validates unchanged; every future idea can carry confidence, salience, enjoyment and excitement on (0,1].
-blocking: nothing machine-gated — the SVRN build neither reads nor needs these dimensions
+why: ~/SVRN-SARTHAK/renown-registry.json is yours and outside every agent's writable boundary; SVRN will perform this same upgrade itself once installed (your 0–1 directive, ADR-0042 §3) — pasting now only brings it forward.
+after: The agent proposal validates unchanged today; every idea can carry confidence, salience, probability, enjoyment and excitement on [0,1]; the registry names svrn/config.rn as the SVRN3 adapter.
+blocking: nothing machine-gated — if you do nothing, SVRN does it on first activation
 payload: approvals/payloads/svrn-registry-dimensions.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn3-naming
+act: paste
+ready: yes
+title: SVRN3 — say in the README that every workspace is SVRN-<username>
+why: README.md is the one governance document agents may not author outside a ceremony; three sentences in §Install are yours to change, and you decided the naming.
+after: The README states the workspace name and the stack's eventual name; nothing else renames until you call a rename ceremony.
+blocking: nothing
+payload: approvals/payloads/svrn3-naming.txt
 ^approval-item>}
 
 {<record: approval-item
@@ -161,8 +173,8 @@ id: svrn-edh-smoke
 act: run
 ready: no
 title: SVRN — rule one record and propagate one principle, then look
-why: A ruling written into a file you own and a region appearing in your own ~/.claude/CLAUDE.md are the two things no suite can witness for you.
-after: SVRN has been used once for real; s1–s5 can be answered from inside VS Code from then on.
+why: A ruling written into a file you own, purple action rags in your editor, the save-time prompt, and a vanilla region plus its renown brief appearing in your own ~/.claude/ are things no suite can witness for you.
+after: SVRN has been used once for real; every later question reaches you inside VS Code.
 blocking: the sol build (job sol-svrn-extension) must pass the Fable gate and merge first
 payload: approvals/payloads/svrn-edh-smoke.txt
 ^approval-item>}
@@ -297,60 +309,91 @@ bun run fleet:protected-change -- freeze --change <change-id>
 #   R4  wholly governance, direct-human-authored. No receipt route exists.
 </script>
 <script type="text/plain" data-payload="svrn-registry-dimensions">
-# In ~/SVRN-SARTHAK/renown-registry.json, replace the whole "dimensions" block and
-# the whole "tags" block with the two blocks below. Leave "schemaVersion",
-# "entities" and "propositions" exactly as they are.
+# OPTIONAL NOW, AUTOMATIC LATER: once SVRN is installed it performs exactly this
+# upgrade itself on activation (registry.continuousAssessment: on in svrn/config.rn),
+# additively and idempotently. Paste it now only if you want the agent's
+# svrn-extension-proposal.rn to validate before the build lands.
 #
-# WHAT CHANGES AND WHY
-#   salience    ordinal integers 0–100  ->  probability (0,1]   (your (0,1] instruction;
-#               nothing in the corpus writes a numeric salience today — mx.rn writes a
-#               bare ^salience — so no existing byte becomes invalid)
-#   confidence  [0,1]  ->  (0,1]   (narrowing; nothing writes ^confidence[0])
-#   enjoyment   new, (0,1]
-#   excitement  new, (0,1]
-# After this paste the agent's svrn-extension-proposal.rn validates as written and
-# its save can record.
+# In ~/SVRN-SARTHAK/renown-registry.json replace the whole "dimensions" block and the
+# whole "tags" block with the blocks below, and add the "adapters" block. Leave
+# "schemaVersion", "entities" and "propositions" exactly as they are.
+#
+# WHAT CHANGES AND WHY (your directive: rags must allow modifiers from 0 to 1)
+#   confidence  [0,1]                      unchanged
+#   salience    ordinal integers 0–100  -> [0,1]   (no document writes a numeric
+#               salience today — mx.rn writes bare ^salience — so nothing breaks)
+#   probability new, [0,1]
+#   enjoyment   new, [0,1]
+#   excitement  new, [0,1]
+#   adapters    svrn3 -> svrn/config.rn   (the SVRN3 system's manifest; this is where
+#               your action rags are declared and how the Renown extension finds them)
 
   "dimensions": {
     "confidence": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "salience": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
+      "pool": "none"
+    },
+    "probability": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "enjoyment": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "excitement": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     }
   },
   "tags": {
     "confidence": { "dimension": "confidence", "modifierKinds": ["scalar"] },
     "salience": { "dimension": "salience", "modifierKinds": ["scalar"] },
+    "probability": { "dimension": "probability", "modifierKinds": ["scalar"] },
     "enjoyment": { "dimension": "enjoyment", "modifierKinds": ["scalar"] },
     "excitement": { "dimension": "excitement", "modifierKinds": ["scalar"] }
   },
+  "adapters": {
+    "svrn3": { "manifest": "svrn/config.rn" }
+  },
+</script>
+<script type="text/plain" data-payload="svrn3-naming">
+# README.md is yours (protected from agents). Three edits in §Install, so the README
+# says what you decided: every user's workspace is SVRN-<username>, and the stack's
+# eventual name is SVRN3.
 
-# If you would rather keep salience ordinal (0–100 integers), paste only the
-# enjoyment/excitement entries and tell the agents: "salience stays 0–100" — then
-# the proposal's ^salience[0.9] must be rewritten as ^salience[90] by whoever revises it.
+# 1. Replace the sentence that begins "On Mac, Windows, and Linux, to install Soverain and set up a folder" with:
+
+On Mac, Windows, and Linux, to install Soverain and create your personal SVRN workspace:
+
+# 2. Replace the paragraph that begins "Soverain init creates your personal settings folder" with:
+
+Soverain init creates your personal workspace — named "SVRN-<your username>" (for example `~/SVRN-sarthak`), with standard defaults inside — at the target directory you give it, or at your home folder when you give none. It is the root of your own scopes, versions, rags, and narratives: everything you write there that is declared to have effects propagates into the projects and agents you touch. "soverain init" and "sudo soverain" both install the soverain system at ~/.soverain. The stack ships as svrn3 — scopes, versions, rags, narratives — and SVRN3 is the name it is converging on.
+
+# 3. In the Linux note directly below, replace both occurrences of "the `sva` folder" / "in sva" with "your SVRN-<username> workspace".
+
+# Left alone on purpose: the `from "sva"` import alias in the code samples — the alias
+# is a separate decision (it could stay `sva`, become `svrn`, or become the workspace
+# name); say which when you want it changed.
 </script>
 <script type="text/plain" data-payload="svrn-launch-config">
 # 1. ~/SVRN-SARTHAK/.vscode/launch.json — add this configuration beside the Renown one:
@@ -420,19 +463,27 @@ cp ~/dev/soverain2/fleet/type-change-candidates/staging/svrn-vscode/products/svr
 <script type="text/plain" data-payload="svrn-edh-smoke">
 # NOT READY until job sol-svrn-extension has merged (watch for "SVRN merged" in DECISIONS).
 # Then, with the svrn-launch-config paste done, press F5 on
-# "SVRN + Renown: Run Both Local Extensions" and check, in order — six things:
+# "SVRN + Renown: Run Both Local Extensions" and check, in order — seven things:
 
-#   1. no error toast; a second icon ("svrn") sits beside "renown" in the Secondary Side Bar
-#   2. Decisions lists soverain2's open records (s1–s5 and the w-series) and nothing else
-#   3. click Yes on "Three acts only you can perform for SVRN" (s5):
-#        ~/dev/soverain2/design-questions/s5-svrn-physical-acts.rn now reads
+#   1. no error toast; a second icon ("svrn") sits beside "renown" in the Secondary Side Bar;
+#      renown-registry.json has gained probability/enjoyment/excitement and adapters.svrn3
+#      (the automatic upgrade — nothing of yours removed)
+#   2. Decisions lists soverain2's open records (the w-series) and nothing else
+#   3. click Yes on a w-series record you have already decided in your head:
+#        its file in ~/dev/soverain2/design-questions/ now reads
 #        status: answered  and  answer: yes — (Sarthak, <today>) …  — and nothing else changed
-#   4. run "SVRN: Initialize Propagation Manifest": svrn/propagation.rn appears in SVRN-SARTHAK
-#   5. in any .rn of your corpus write  {<one sentence you believe about products. ^product-philosophy>}
-#      and save: ~/.claude/CLAUDE.md gains exactly one region —
-#        <!-- SVRN:BEGIN --> … your sentence verbatim … (svrn: <file>#<id>) … <!-- SVRN:END -->
-#      — with every byte above the region untouched; save again: nothing changes
-#   6. the status bar reads  SVRN: 4 open · in sync
+#   4. run "SVRN: Initialize Config": svrn/config.rn appears in SVRN-SARTHAK; open any .rn —
+#      every ^product-philosophy, ^to, ^instruction occurrence is PURPLE (the action rags)
+#   5. in any .rn write  {<one sentence you believe about products. ^product-philosophy>}
+#      and  {<one hunch. ^product-philosophy ^confidence[0.6]>}  and save: SVRN asks
+#      "2 action rags … Propagate now?" — choose Propagate:
+#        ~/.claude/CLAUDE.md gains one region holding the FIRST sentence as plain text
+#        (no braces, no rags) whose last line points at ~/.claude/CLAUDE.svrn.rn,
+#        and that brief holds the SECOND sentence verbatim with its ^confidence[0.6];
+#        every byte above the region untouched; save again without changes: no prompt
+#   6. change propagation.onSave to never in svrn/config.rn, save a .rn: no prompt;
+#      change it back
+#   7. the status bar reads  SVRN: <n> open · in sync
 
 # Then reply:  SVRN-SMOKE: <what you saw>
 </script>

@@ -1,54 +1,66 @@
-# In ~/SVRN-SARTHAK/renown-registry.json, replace the whole "dimensions" block and
-# the whole "tags" block with the two blocks below. Leave "schemaVersion",
-# "entities" and "propositions" exactly as they are.
+# OPTIONAL NOW, AUTOMATIC LATER: once SVRN is installed it performs exactly this
+# upgrade itself on activation (registry.continuousAssessment: on in svrn/config.rn),
+# additively and idempotently. Paste it now only if you want the agent's
+# svrn-extension-proposal.rn to validate before the build lands.
 #
-# WHAT CHANGES AND WHY
-#   salience    ordinal integers 0–100  ->  probability (0,1]   (your (0,1] instruction;
-#               nothing in the corpus writes a numeric salience today — mx.rn writes a
-#               bare ^salience — so no existing byte becomes invalid)
-#   confidence  [0,1]  ->  (0,1]   (narrowing; nothing writes ^confidence[0])
-#   enjoyment   new, (0,1]
-#   excitement  new, (0,1]
-# After this paste the agent's svrn-extension-proposal.rn validates as written and
-# its save can record.
+# In ~/SVRN-SARTHAK/renown-registry.json replace the whole "dimensions" block and the
+# whole "tags" block with the blocks below, and add the "adapters" block. Leave
+# "schemaVersion", "entities" and "propositions" exactly as they are.
+#
+# WHAT CHANGES AND WHY (your directive: rags must allow modifiers from 0 to 1)
+#   confidence  [0,1]                      unchanged
+#   salience    ordinal integers 0–100  -> [0,1]   (no document writes a numeric
+#               salience today — mx.rn writes bare ^salience — so nothing breaks)
+#   probability new, [0,1]
+#   enjoyment   new, [0,1]
+#   excitement  new, [0,1]
+#   adapters    svrn3 -> svrn/config.rn   (the SVRN3 system's manifest; this is where
+#               your action rags are declared and how the Renown extension finds them)
 
   "dimensions": {
     "confidence": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "salience": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
+      "pool": "none"
+    },
+    "probability": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "enjoyment": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     },
     "excitement": {
       "scale": "probability",
       "encoding": "unit",
       "integersOnly": false,
-      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "domain": { "lo": "0", "hi": "1", "loClosed": true, "hiClosed": true },
       "pool": "none"
     }
   },
   "tags": {
     "confidence": { "dimension": "confidence", "modifierKinds": ["scalar"] },
     "salience": { "dimension": "salience", "modifierKinds": ["scalar"] },
+    "probability": { "dimension": "probability", "modifierKinds": ["scalar"] },
     "enjoyment": { "dimension": "enjoyment", "modifierKinds": ["scalar"] },
     "excitement": { "dimension": "excitement", "modifierKinds": ["scalar"] }
   },
-
-# If you would rather keep salience ordinal (0–100 integers), paste only the
-# enjoyment/excitement entries and tell the agents: "salience stays 0–100" — then
-# the proposal's ^salience[0.9] must be rewritten as ^salience[90] by whoever revises it.
+  "adapters": {
+    "svrn3": { "manifest": "svrn/config.rn" }
+  },
