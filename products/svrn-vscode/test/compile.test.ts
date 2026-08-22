@@ -46,6 +46,7 @@ describe("compile forms", () => {
     const result = compileTarget(target("md"), [item("{<Maybe. ^confidence[0.6]>}", "debatable")], baseConfig);
     expect(result.refused).toBe(1);
     expect(result.diagnostics[0]?.class).toBe("debatable-in-md-target");
+    expect(result.region).not.toContain("Maybe.");
   });
   test("mixed header states both counts", () => {
     const result = compileTarget(target("mixed"), [item("{<Clear.>}", "settled"), item("{<Maybe. ^confidence[0.6]>}", "debatable")], baseConfig);
