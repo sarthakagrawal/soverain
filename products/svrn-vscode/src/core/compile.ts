@@ -1,6 +1,7 @@
 import type { Diagnostic, PropagationTarget, SvrnConfig } from "./config.js";
 import type { Classification } from "./classify.js";
 import type { SelectedItem } from "./select.js";
+import { renderTarget } from "./render.js";
 
 export interface ClassifiedItem {
   readonly item: SelectedItem;
@@ -18,5 +19,5 @@ export interface CompiledTarget {
 }
 
 export function compileTarget(_target: PropagationTarget, _items: readonly ClassifiedItem[], _config: SvrnConfig): CompiledTarget {
-  throw new Error("not implemented: compileTarget");
+  return renderTarget(_target, _items, _config);
 }
