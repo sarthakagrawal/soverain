@@ -1,0 +1,18 @@
+# NOT READY — the build has not merged. This card will carry a real change-id when it does.
+#
+# THE CEREMONY, when staged: change-id svrn-vscode, proposal
+# fleet/type-change-proposals/svrn-vscode.rn, payload set = exactly
+#   products/svrn-vscode/package.json   add, 100644   (the ONE protected byte, staged at
+#     fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json)
+#   bun.lock                            modify         (the workspace entry bun install adds)
+# gates full-bun, typescript-build, build-health; a distinct-identity audit of the frozen
+# candidate; then the sitting is three commands:
+
+bun run fleet:protected-change -- verify --change svrn-vscode
+bun run fleet:protected-change -- freeze --change svrn-vscode
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/svrn-vscode/
+
+# It reruns the gates, stages ONLY the two approved paths, creates the signed commit
+# with the trailers, records the nonce, and stops before push. After it lands:
+#   cd ~/dev/soverain2/products/svrn-vscode && bun run package   -> svrn-vscode.vsix

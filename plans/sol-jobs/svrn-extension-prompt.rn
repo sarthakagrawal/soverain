@@ -1,0 +1,79 @@
+# Sol job: SVRN — the development-process extension, one shot (TypeScript, VS Code, headless-first)
+
+You are sol (Codex 5.6 sol), executing on the soverain-hetzner bounded build host inside an EPHEMERAL snapshot of the soverain2 authority (your working directory). Your candidate has its own local git with a baseline commit; it has no remotes and cannot push. Your diff will be published as the review branch `sol/sol-svrn-extension` and REVIEWED BY A FABLE GATE before it can reach main (adr/0033-sol-engineers-linux-fable-reviews.rn, adr/0038-model-policy-v5-fable-approves-opus-orchestrates.rn). The gate re-derives everything and trusts no count; it will re-run your red suite against main, re-run your mutations, and run its own. Build so that is boring.
+
+READ FIRST, in order:
+1. `AGENTS.md` — the law of this tree, including the renown authoring rule for every comment you write (`^invariant`, `^why`, `^hazard`, `^contract`, `^decision` rags on the claims that bind).
+2. `adr/0041-svrn-extension-design.rn` — the design of record. Every ruling in it is closed; do not reopen one, and record any in-code ruling of your own with a `^decision` rag.
+3. `plans/PLAN_svrn-extension_20260821.rn` — §2 (what v1 is and is not), **§3 (the contract — every line is a pin)**, **§4 (the test plan — suite by suite, the mutation list, the law of the suite)**, §5 (files and commits), §6 (what the gate will run against you).
+4. `design-questions/FORMAT.rn` — the decision record you parse and rule on; its 2026-08-21 amendment is yours to honour.
+5. `products/renown-vscode/src/extension.ts`, `src/corpus-context.ts`, `src/rnd-provider.ts` (the `ReknownNotesTree` tree-view idiom), `test/extension.test.ts`, `test/packaging.test.ts` — the sibling product whose shape, comment discipline and build scripts you match. You do NOT import from it.
+6. `packages/renown-core/src/index.ts` — the only stack surface you consume (`parseDocument`, `markdownProfile`, `writtenTags`, `metaTree`, `occurrenceLexeme`, the `RenownGraph`/`SequenceRecord`/`SourceSpan` types), imported by RELATIVE path `../../../packages/renown-core/src/index.ts` as `packages/harkness-native/src/battery.ts` imports its siblings.
+7. `packages/harkness-native/src/battery.ts` and `fleet/type-change-candidates/staging/writ-redesign/staging.test.ts` — the manifest-less free-path precedent and the staged-byte ledger precedent you copy the discipline of.
+
+THE WORK ITEM (ADR-0041; plan §2): SVRN v1 — a separate VS Code extension beside Renown that (a) finds every open `soverain/design-question@1` record in Sarthak's corpus and his registered projects and lets him rule **yes / no / alternative** in place, and (b) after every save of a `.rn` under the corpus, renders the sequences his manifest's rules and `^to(…)` addresses select into generated regions of the agent surfaces the manifest declares. A headless core does all of it; the editor is reached only through a hand-written port; a CLI exposes the same core to agents.
+
+DELIVERABLES — ADDITIVE ONLY, exactly the set in plan §5:
+1. `products/svrn-vscode/src/core/{records,scan,ruling,manifest,select,render,region,targets,propagate}.ts` — pure functions over strings, graphs, an injected home/corpus root and node `fs`; no `vscode`, no `node:child_process`, no `process.env`, no clock (dates are injected).
+2. `products/svrn-vscode/src/host.ts` (the `HostApi` port + `realHost()` = `require("vscode")`), `src/decisions-view.ts`, `src/propagation-view.ts`, `src/extension.ts` (`activate(context, host = realHost())` returning `{ queue(), propagate(dryRun) }`), `src/cli.ts` (verbs and exit codes exactly as plan §3.9).
+3. `products/svrn-vscode/tsconfig.json` (free path — plan §5 gives the options; `typeRoots` reaches `../renown-vscode/node_modules/@types` for `vscode.d.ts`), `.vscodeignore`, `.vscode/launch.json` + `tasks.json` (an Extension Development Host that loads BOTH `products/renown-vscode` and `products/svrn-vscode` via two `--extensionDevelopmentPath` args), `media/svrn.svg` (monochrome, ≤ 1 KB), `README.md`, `CHANGELOG.md`, `docs/user-guide.md` (end-user text with `(claim SVRN-n)` markers beside every checkable sentence — commands, settings, views, exit codes).
+4. `products/svrn-vscode/test/**` — the fifteen suites of plan §4 with at least the named tests, the fixtures of §4, and a `fakeHost()` that records calls. **No `mock.module` anywhere in this product** (bun's module mocks persist across files in one process; the port is the seam).
+5. `fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json` — the ONE protected byte, content exactly as plan §3.10 (publisher `soverain`, name `svrn-vscode`, displayName `SVRN`, version `0.1.0`, `main ./dist/extension.js`, `engines.vscode ^1.106.0`, `extensionDependencies ["soverain.renown-vscode"]`, `activationEvents ["workspaceContains:**/renown-registry.json"]`, untrusted `limited`, the `svrn` secondary-sidebar container with `media/svrn.svg`, the two views, exactly the eight commands with the `view/item/context` inline `when` clauses and `view/title` entries of §3.10, exactly the five settings with their defaults and descriptions, scripts `build`/`dev`/`package`/`test` in the renown-vscode shape, devDependencies `@types/vscode ~1.106.0` and `@vscode/vsce ^3.9.0`, NO `dependencies`); beside it `protected-paths.json` (schema `svrn-vscode-protected-staging@1`, one entry: path `products/svrn-vscode/package.json`, staged path, `operation: add`, `mode: 100644`, sha256) and `staging.test.ts` (plan §4 suite 15, including the assembly leg: `bun build src/extension.ts --external vscode --format cjs --target node` into a `mkdtemp` outfile, CJS asserted, `require("vscode")` present; and the commands bijection between the staged manifest and what `activate()` registers under the fake host).
+6. `fleet/type-change-proposals/svrn-vscode.rn` — the proposal record for the ceremony in the shape of `fleet/type-change-proposals/writ-redesign.rn` §"Status" and §2: authorization-limit sequence, then the exact protected path list (one entry) with its digest, then the free payload inventory; state that `bun.lock` changes at activation and belongs to the payload set.
+7. `checkpoints/svrn-demo.sh` — the check-in demo: `mktemp -d` corpus + home, `svrn manifest init`, plant two sequences and one record, `svrn decisions --json`, `svrn decide … yes`, `svrn propagate --dry-run` then apply, assert the region bytes, the agent file's preserved frontmatter, the inbox file, and that a second propagate writes nothing. Read-only over the repo.
+8. Two script lines in the root `package.json`: `"svrn": "bun run products/svrn-vscode/src/cli.ts"` and `"svrn:typecheck": "bunx tsc -p products/svrn-vscode --pretty false"`. Nothing else in that file.
+9. Nothing else. PROHIBITED: `products/svrn-vscode/package.json` or `products/svrn-vscode/src/index.ts` on the LIVE path (both are protected globs — the manifest exists only under staging); any edit to `packages/**`, `products/renown-vscode/**`, `products/darksight/**`, `conformance/**`, `specs/**`, `bootstrap/**`, `fleet/**` outside your staging directory and your one proposal record, `AGENTS.md`, `README.md`, `DECISIONS.rn`, `dependency-registry.json`, `bun.lock`; any new third-party dependency; any `mock.module`; reading the real home directory from core or tests; network; `git add -A` (stage every file by path).
+
+BINDING DESIGN CONSTRAINTS (each is a ruling already made in ADR-0041 or plan §3 — do not reopen):
+- **One schema.** The decision record is `soverain/design-question@1`, recognized in every `**/*.rn` under the corpus (excluding `.git`, `.renown`, `.bshown`, `node_modules`) and ONLY in `design-questions/*.rn` under a project. A record is a parsed sequence carrying the written rag `design-question` whose value's first non-blank line is `record: design-question`. Malformed records are diagnostics, never throws.
+- **The ruling is two lines.** `answer: <verdict> — (<decider>, <date>) <words>` and `status: answered`; every other byte preserved; refusal classes closed: `not-open`, `no-recommendation`, `empty-alternative`, `stale`, `untrusted`. Yes and no require a recommendation other than `none`.
+- **Selection is written rags + `^to`, never inherited rags.** `writtenTags` only; `^to(<target>)` and `^to(claude-agents(<name>))` route; `^no-propagate` excludes; outer-wins dedupe; order = (corpus-relative path, startByte); modifiers do not affect matching.
+- **Verbatim rendering.** The sequence's source bytes, Renown preserved, then `(svrn: <relative-path>#<sequenceId>)`; first region line `svrn: generated from <corpus root>; edits inside this region are overwritten`; no timestamps, no counts.
+- **The region law.** Whole-line markers `<!-- SVRN:BEGIN -->` / `<!-- SVRN:END -->`; absent → appended after exactly one blank line; lone/duplicate/out-of-order markers → `malformed-region`, file untouched; unchanged → not written, mtime unchanged; atomic temp-then-rename.
+- **Path safety.** Targets must lie under the injected home or a declared project root (`outside-declared-roots`); `lstat` every existing component BEFORE any existence check — `symlink-escape`, `dangling-symlink`. The writ gate found `existsSync`-before-`lstat` write-throughs in three places of a sibling candidate; yours will be probed the same way.
+- **Target kinds.** `markdown-region`, `agent-definition` (frontmatter and everything above the first marker preserved; creation only from an `agent` record, else `no-agent-record`), `proposal-inbox` (append-only, content-addressed names, a ledger for idempotence, never delete).
+- **The trigger is yours.** `onDidSaveTextDocument` through the port, `.rn` under the corpus root only, gated by `svrn.propagateOnSave`; plus `SVRN: Propagate Now` and the CLI. No Renown validator entry, no Git, no registry write.
+- **The CLI exit codes are a contract**: 0 ok, 1 diagnostics, 2 refusal, 64 usage; `--json` sorted keys, no timestamps.
+- **The port is the seam.** Nothing under `src/core/**` or the two view modules imports `vscode`; `host.ts` and `extension.ts` are the only files that may. The gate greps for it.
+
+THE TEST SUITE (plan §4 — red first, and the red is evidence):
+- Write the fifteen suites against `src/` STUBS whose every export throws `new Error("not implemented: <name>")`, run them, and record the failing-test NAMES in the C1 commit body. Every red failure must be an assertion naming the behaviour — a missing module or a syntax error in a test is a finding against you.
+- Every test asserts a discriminating outcome; every refusal assertion pins the class token; nothing gates on a count.
+- Property tests with `fast-check` (already installed at the root): region preservation, region idempotence, ruling preserves every other byte, ruled document re-parses, `apply ∘ apply = apply`.
+- Before claiming green, run the twelve named mutations of plan §4 ("deleted X → test Y failed") and report each. A test that survives its mutation is a defect you fix before reporting.
+- The typecheck guard (`test/typecheck.test.ts` running `bun run svrn:typecheck`) must bite: plant one type error, watch the test fail, remove it, report.
+- Hermetic: `mkdtemp` for every corpus, project and home; `finally` cleanup; never the developer's tree, never `~/.renown`, never `~/.claude`, never the network. The box runs `HOME` under ProtectHome — a test that touches the real home fails here for reasons that are not yours.
+
+COMMITS — four, in this order, each subject exactly:
+1. `test(svrn-vscode): red — the SVRN contract suites [ADR-0041]` — fixtures, suites, stubs, tsconfig, the staged manifest + ledger; body lists the red names.
+2. `feat(svrn-vscode): the headless core [ADR-0041]`
+3. `feat(svrn-vscode): the port, the views, the extension, the CLI [ADR-0041]`
+4. `docs(svrn-vscode): guide, claims, proposal record, demo, root scripts [ADR-0041]` — body carries the full-tree before → after.
+Stage by path. The gate will check out commit 1 alone onto main and run it.
+
+VERIFY before the last commit — record every number you quote:
+- FIRST, before touching anything: `bun test --max-concurrency 1 --timeout 120000` over the whole tree (if the box OOMs, run per top-level directory and say so) — this is your baseline; ~74 router-seam failures from missing `packages/renown-index/node_modules/@soverain/*` links are environmental on a fresh snapshot — note them, do not fix them.
+- `bun test products/svrn-vscode fleet/type-change-candidates/staging/svrn-vscode` green by name; `bun run svrn:typecheck` exit 0; `bunx tsc -b --force` exit status unchanged from baseline; `bash checkpoints/svrn-demo.sh` green; `bun run --silent packages/renown-index/src/cli.ts check <file> --profile markdown` clean on every `.rn` you wrote.
+- Full tree again; the failing-name delta against your baseline must be empty.
+- Free-path sweep: every changed path except `fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json` tests false under `isProtectedPath` (`fleet/src/protected.ts`) — write the one-off bun script, run it, quote the count.
+- `bun build products/svrn-vscode/src/extension.ts --outfile <tmp>/extension.js --target node --external vscode --format cjs` succeeds from the repo root.
+
+CARRY FORWARD FROM THE PROGRAM'S GATES (law for this job):
+- Assert the refusal CLASS, never a prefix or an exit code alone (W3's vacuity).
+- Cover the validation branch you wrote with a non-empty MALFORMED value, not just an absent one.
+- A suite shared across commits cannot be gated by `passing >= n`; report names.
+- Vacuous passes are the dominant defect class in a mature suite: a non-null check satisfied by the failure mode, a discriminating assertion that is `0 !== 0`, a sweep over an empty set. Read each of your tests once more as its own adversary.
+- Measure, don't read, for anything that scales: the scan over a corpus of 2,000 files must be sub-second; put one timing test in `scan.test.ts` with a generous bound and say what you measured.
+
+FINAL MESSAGE (captured as the job's structured result — machine-readable lines):
+`wave: svrn-v1`
+`files: <paths>`
+`tests-red: <n failed at red> (names in C1 body)`
+`tests-green: <passed>/<failed> (product + staging)`
+`full-tree: <baseline pass/fail> -> <after pass/fail>; delta: <names or none>`
+`typecheck: <exit>; guard-bite: <proven|not>`
+`mutations: <n>/<12> killed; survivors: <names or none>`
+`free-path-sweep: <changed paths> x <globs> = <hits outside staging>`
+`bundle: <bytes> cjs`
+`rulings: <count of in-code ^decision rags>`
+`risks: <one line — what you could not prove or had to assume>`

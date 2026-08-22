@@ -1,0 +1,63 @@
+# 1. ~/SVRN-SARTHAK/.vscode/launch.json — add this configuration beside the Renown one:
+
+    {
+      "name": "SVRN + Renown: Run Both Local Extensions",
+      "type": "extensionHost",
+      "request": "launch",
+      "runtimeExecutable": "${execPath}",
+      "args": [
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/renown-vscode",
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/svrn-vscode",
+        "/Users/atlantic-01/svrn-sarthak"
+      ],
+      "outFiles": [
+        "/Users/atlantic-01/dev/soverain2/products/renown-vscode/dist/**/*.js",
+        "/Users/atlantic-01/dev/soverain2/products/svrn-vscode/dist/**/*.js"
+      ],
+      "preLaunchTask": "svrn: watch both local private extensions",
+      "env": {
+        "RENOWN_LSP_SERVER_PATH": "/Users/atlantic-01/dev/soverain2/packages/renown-lsp/src/server.ts"
+      }
+    }
+
+# 2. ~/SVRN-SARTHAK/.vscode/tasks.json — add these two tasks to the "tasks" array
+#    (the existing "renown: watch local private extension" task stays as it is):
+
+    {
+      "label": "svrn: watch local private extension",
+      "type": "process",
+      "command": "/Users/atlantic-01/.bun/bin/bun",
+      "args": ["build", "src/extension.ts", "--outfile", "dist/extension.js", "--target", "node", "--external", "vscode", "--format", "cjs", "--sourcemap=inline", "--watch", "--no-clear-screen"],
+      "options": { "cwd": "/Users/atlantic-01/dev/soverain2/products/svrn-vscode" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "svrn",
+        "fileLocation": "absolute",
+        "pattern": [
+          { "regexp": "^error: (.*)$", "message": 1 },
+          { "regexp": "^\\s+at (.+):(\\d+):(\\d+)$", "file": 1, "line": 2, "column": 3 }
+        ],
+        "background": { "activeOnStart": true, "beginsPattern": "^Bundled \\d+ modules", "endsPattern": "^\\s*extension\\.js\\s+" }
+      },
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "svrn: watch both local private extensions",
+      "dependsOn": ["renown: watch local private extension", "svrn: watch local private extension"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+
+# 3. ~/SVRN-SARTHAK/.vscode/settings.json — add:
+
+  "svrn.corpusRoot": "",
+  "svrn.projects": ["/Users/atlantic-01/dev/soverain2"],
+  "svrn.propagateOnSave": true,
+  "svrn.decider": "Sarthak"
+
+# 4. Until the activation ceremony lands the manifest on main, the host needs the
+#    staged manifest copied into place IN YOUR CHECKOUT ONLY (your hands, your file —
+#    do not commit it; the ceremony commits it):
+
+cp ~/dev/soverain2/fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json \
+   ~/dev/soverain2/products/svrn-vscode/package.json

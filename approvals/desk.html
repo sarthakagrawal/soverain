@@ -130,6 +130,54 @@ after: Each landed ceremony is the activation gate for its paths; draft-ahead wo
 blocking: R3 staging is underway — four of its seven boundary paths do not exist yet and are being built
 payload: approvals/payloads/ceremonies.txt
 ^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-registry-dimensions
+act: paste
+ready: yes
+title: SVRN — add the rating dimensions to your corpus registry
+why: ~/SVRN-SARTHAK/renown-registry.json is yours and outside every agent's writable boundary; the proposal's 29 fractional ^salience modifiers violate the ordinal 0–100 domain you declared, so the file cannot record a save until the domain changes.
+after: The agent proposal validates unchanged; every future idea can carry confidence, salience, enjoyment and excitement on (0,1].
+blocking: nothing machine-gated — the SVRN build neither reads nor needs these dimensions
+payload: approvals/payloads/svrn-registry-dimensions.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-launch-config
+act: paste
+ready: yes
+title: SVRN — load both extensions in your Extension Development Host
+why: ~/SVRN-SARTHAK/.vscode is yours; a second --extensionDevelopmentPath, a watch task and the svrn.projects setting are the whole wiring.
+after: One launch runs Renown and SVRN together over your corpus with soverain2's open questions in the Decisions view.
+blocking: nothing now; the host shows SVRN only once its source exists on main (after the build merges)
+payload: approvals/payloads/svrn-launch-config.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-edh-smoke
+act: run
+ready: no
+title: SVRN — rule one record and propagate one principle, then look
+why: A ruling written into a file you own and a region appearing in your own ~/.claude/CLAUDE.md are the two things no suite can witness for you.
+after: SVRN has been used once for real; s1–s5 can be answered from inside VS Code from then on.
+blocking: the sol build (job sol-svrn-extension) must pass the Fable gate and merge first
+payload: approvals/payloads/svrn-edh-smoke.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: svrn-activation
+act: sign
+ready: no
+title: SVRN — activate the one protected byte (products/svrn-vscode/package.json)
+why: A new product's manifest matches the protected glob products/*/package.json; only your key lands it, and nothing is installable as a .vsix until it is on main.
+after: svrn-vscode.vsix can be packaged and installed like Renown's; the Extension Development Host no longer needs the hand-copied manifest.
+blocking: the build must merge, then the candidate is frozen and audited by a distinct identity before a change-id reaches you
+payload: approvals/payloads/svrn-activation.txt
+^approval-item>}
 </script>
 <script type="text/plain" data-payload="claude-md-pointer">
 # In ~/.claude/CLAUDE.md, the C'est Penguin block names three files that were
@@ -247,6 +295,166 @@ bun run fleet:protected-change -- freeze --change <change-id>
 #       systemd units are DIRECT-HUMAN bytes; the rest is an ordinary ceremony.
 #       (The manifest discrepancy is closed — you pasted it.)
 #   R4  wholly governance, direct-human-authored. No receipt route exists.
+</script>
+<script type="text/plain" data-payload="svrn-registry-dimensions">
+# In ~/SVRN-SARTHAK/renown-registry.json, replace the whole "dimensions" block and
+# the whole "tags" block with the two blocks below. Leave "schemaVersion",
+# "entities" and "propositions" exactly as they are.
+#
+# WHAT CHANGES AND WHY
+#   salience    ordinal integers 0–100  ->  probability (0,1]   (your (0,1] instruction;
+#               nothing in the corpus writes a numeric salience today — mx.rn writes a
+#               bare ^salience — so no existing byte becomes invalid)
+#   confidence  [0,1]  ->  (0,1]   (narrowing; nothing writes ^confidence[0])
+#   enjoyment   new, (0,1]
+#   excitement  new, (0,1]
+# After this paste the agent's svrn-extension-proposal.rn validates as written and
+# its save can record.
+
+  "dimensions": {
+    "confidence": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "pool": "none"
+    },
+    "salience": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "pool": "none"
+    },
+    "enjoyment": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "pool": "none"
+    },
+    "excitement": {
+      "scale": "probability",
+      "encoding": "unit",
+      "integersOnly": false,
+      "domain": { "lo": "0", "hi": "1", "loClosed": false, "hiClosed": true },
+      "pool": "none"
+    }
+  },
+  "tags": {
+    "confidence": { "dimension": "confidence", "modifierKinds": ["scalar"] },
+    "salience": { "dimension": "salience", "modifierKinds": ["scalar"] },
+    "enjoyment": { "dimension": "enjoyment", "modifierKinds": ["scalar"] },
+    "excitement": { "dimension": "excitement", "modifierKinds": ["scalar"] }
+  },
+
+# If you would rather keep salience ordinal (0–100 integers), paste only the
+# enjoyment/excitement entries and tell the agents: "salience stays 0–100" — then
+# the proposal's ^salience[0.9] must be rewritten as ^salience[90] by whoever revises it.
+</script>
+<script type="text/plain" data-payload="svrn-launch-config">
+# 1. ~/SVRN-SARTHAK/.vscode/launch.json — add this configuration beside the Renown one:
+
+    {
+      "name": "SVRN + Renown: Run Both Local Extensions",
+      "type": "extensionHost",
+      "request": "launch",
+      "runtimeExecutable": "${execPath}",
+      "args": [
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/renown-vscode",
+        "--extensionDevelopmentPath=/Users/atlantic-01/dev/soverain2/products/svrn-vscode",
+        "/Users/atlantic-01/svrn-sarthak"
+      ],
+      "outFiles": [
+        "/Users/atlantic-01/dev/soverain2/products/renown-vscode/dist/**/*.js",
+        "/Users/atlantic-01/dev/soverain2/products/svrn-vscode/dist/**/*.js"
+      ],
+      "preLaunchTask": "svrn: watch both local private extensions",
+      "env": {
+        "RENOWN_LSP_SERVER_PATH": "/Users/atlantic-01/dev/soverain2/packages/renown-lsp/src/server.ts"
+      }
+    }
+
+# 2. ~/SVRN-SARTHAK/.vscode/tasks.json — add these two tasks to the "tasks" array
+#    (the existing "renown: watch local private extension" task stays as it is):
+
+    {
+      "label": "svrn: watch local private extension",
+      "type": "process",
+      "command": "/Users/atlantic-01/.bun/bin/bun",
+      "args": ["build", "src/extension.ts", "--outfile", "dist/extension.js", "--target", "node", "--external", "vscode", "--format", "cjs", "--sourcemap=inline", "--watch", "--no-clear-screen"],
+      "options": { "cwd": "/Users/atlantic-01/dev/soverain2/products/svrn-vscode" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "svrn",
+        "fileLocation": "absolute",
+        "pattern": [
+          { "regexp": "^error: (.*)$", "message": 1 },
+          { "regexp": "^\\s+at (.+):(\\d+):(\\d+)$", "file": 1, "line": 2, "column": 3 }
+        ],
+        "background": { "activeOnStart": true, "beginsPattern": "^Bundled \\d+ modules", "endsPattern": "^\\s*extension\\.js\\s+" }
+      },
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "svrn: watch both local private extensions",
+      "dependsOn": ["renown: watch local private extension", "svrn: watch local private extension"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+
+# 3. ~/SVRN-SARTHAK/.vscode/settings.json — add:
+
+  "svrn.corpusRoot": "",
+  "svrn.projects": ["/Users/atlantic-01/dev/soverain2"],
+  "svrn.propagateOnSave": true,
+  "svrn.decider": "Sarthak"
+
+# 4. Until the activation ceremony lands the manifest on main, the host needs the
+#    staged manifest copied into place IN YOUR CHECKOUT ONLY (your hands, your file —
+#    do not commit it; the ceremony commits it):
+
+cp ~/dev/soverain2/fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json \
+   ~/dev/soverain2/products/svrn-vscode/package.json
+</script>
+<script type="text/plain" data-payload="svrn-edh-smoke">
+# NOT READY until job sol-svrn-extension has merged (watch for "SVRN merged" in DECISIONS).
+# Then, with the svrn-launch-config paste done, press F5 on
+# "SVRN + Renown: Run Both Local Extensions" and check, in order — six things:
+
+#   1. no error toast; a second icon ("svrn") sits beside "renown" in the Secondary Side Bar
+#   2. Decisions lists soverain2's open records (s1–s5 and the w-series) and nothing else
+#   3. click Yes on "Three acts only you can perform for SVRN" (s5):
+#        ~/dev/soverain2/design-questions/s5-svrn-physical-acts.rn now reads
+#        status: answered  and  answer: yes — (Sarthak, <today>) …  — and nothing else changed
+#   4. run "SVRN: Initialize Propagation Manifest": svrn/propagation.rn appears in SVRN-SARTHAK
+#   5. in any .rn of your corpus write  {<one sentence you believe about products. ^product-philosophy>}
+#      and save: ~/.claude/CLAUDE.md gains exactly one region —
+#        <!-- SVRN:BEGIN --> … your sentence verbatim … (svrn: <file>#<id>) … <!-- SVRN:END -->
+#      — with every byte above the region untouched; save again: nothing changes
+#   6. the status bar reads  SVRN: 4 open · in sync
+
+# Then reply:  SVRN-SMOKE: <what you saw>
+</script>
+<script type="text/plain" data-payload="svrn-activation">
+# NOT READY — the build has not merged. This card will carry a real change-id when it does.
+#
+# THE CEREMONY, when staged: change-id svrn-vscode, proposal
+# fleet/type-change-proposals/svrn-vscode.rn, payload set = exactly
+#   products/svrn-vscode/package.json   add, 100644   (the ONE protected byte, staged at
+#     fleet/type-change-candidates/staging/svrn-vscode/products/svrn-vscode/package.json)
+#   bun.lock                            modify         (the workspace entry bun install adds)
+# gates full-bun, typescript-build, build-health; a distinct-identity audit of the frozen
+# candidate; then the sitting is three commands:
+
+bun run fleet:protected-change -- verify --change svrn-vscode
+bun run fleet:protected-change -- freeze --change svrn-vscode
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/svrn-vscode/
+
+# It reruns the gates, stages ONLY the two approved paths, creates the signed commit
+# with the trailers, records the nonce, and stops before push. After it lands:
+#   cd ~/dev/soverain2/products/svrn-vscode && bun run package   -> svrn-vscode.vsix
 </script>
 <script>
 (function(){
