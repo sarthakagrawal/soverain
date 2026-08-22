@@ -20,6 +20,7 @@ import { installDefinitionCardSaves } from "./definition-card-save.js";
 import { installDefinitionOperations } from "./definition-operations.js";
 import { installPinMigration } from "./pin-migration.js";
 import { installInlineDiagnostics } from "./inline-diagnostics.js";
+import { installActionRagHighlight } from "./action-rags.js";
 import { installMultimodalInput, type MultimodalAction, type MultimodalInput } from "./multimodal-input.js";
 
 interface Position {
@@ -616,6 +617,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
       maxLength: typeof maxLength === "number" ? maxLength : settings.inlineDiagnosticsMaxLength,
     };
   });
+  installActionRagHighlight(context);
 
   client.onNotification("renown/receipt", () => {
     void refreshAudit();

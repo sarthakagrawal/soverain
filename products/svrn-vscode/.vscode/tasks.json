@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "svrn: build extension",
+      "type": "process",
+      "command": "bun",
+      "args": ["build", "src/extension.ts", "--outfile", "dist/extension.js", "--target", "node", "--external", "vscode", "--format", "cjs"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "renown: build extension",
+      "type": "process",
+      "command": "bun",
+      "args": ["run", "build:client"],
+      "options": { "cwd": "${workspaceFolder}/../renown-vscode" },
+      "problemMatcher": []
+    },
+    {
+      "label": "svrn: build both extensions",
+      "dependsOrder": "parallel",
+      "dependsOn": ["svrn: build extension", "renown: build extension"],
+      "problemMatcher": []
+    }
+  ]
+}
