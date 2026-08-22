@@ -33,7 +33,7 @@ export function sourcesFromText(_text: string, _path: string): SourceScan {
       const value = modifier === null ? null : modifier.kind === "scalar" ? String(modifier.value) : modifier.kind === "interval" ? `${modifier.lower},${modifier.upper}` : modifier.values.join(",");
       const root = metaTree(parsed.graph, pair.occurrence);
       const meta: string[] = [];
-      const visit = (children: typeof root.children): void => { for (const child of children) { meta.push(String(child.name)); visit(child.children); } };
+      const visit = (children: typeof root.children): void => { for (const child of children) { meta.push(String(parsed.graph.sequences.get(child.occurrence)?.sequence[1] ?? child.name)); visit(child.children); } };
       visit(root.children);
       return { name: String(pair.name), modifier: value, meta };
     });

@@ -25,6 +25,7 @@ when no registry can be found.
 | The hover box | A rag's meaning and version, its declared tag constraints, or that it still needs a definition |
 | Inside the line | A mark on a tag that is not on the list |
 | Beside the line | Short labels that Renown adds to a tag |
+| Purple action rags | Tags whose registered adapter effect can trigger SVRN work |
 | The `renown` sidecar | Document status and ordered sequence revisions, current rag meanings, and a searchable corpus archive |
 | The bottom bar | The audit status item |
 

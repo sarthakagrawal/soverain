@@ -73,7 +73,7 @@ export function applyPlan(_plan: PropagationPlan, _fs?: Partial<FsPort>): Propag
 function agentDefinitions(bytes: readonly string[]): ReadonlyMap<string, Readonly<Record<string, string>>> {
   const records = new Map<string, Readonly<Record<string, string>>>();
   for (const source of bytes) {
-    if (!/^record: agent$/m.test(source) || !/^schema: svrn\/agent@1$/m.test(source)) continue;
+    if (!/^\{<record: agent$/m.test(source) || !/^schema: svrn\/agent@1$/m.test(source)) continue;
     const fields: Record<string, string> = {};
     for (const line of source.replace(/^\{</, "").replace(/>}$/, "").split(/\r?\n/)) { const colon = line.indexOf(":"); if (colon > 0) fields[line.slice(0, colon).trim()] = line.slice(colon + 1).trim(); }
     if ((fields["name"] ?? "") !== "") records.set(fields["name"]!, fields);

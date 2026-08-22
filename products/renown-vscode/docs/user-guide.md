@@ -122,6 +122,8 @@ after your own words:
 A caret and a tag name in plain text, outside a marked sentence, is not a
 tag. Renown ignores it.
 
+Action rags declared by a registered effects adapter appear purple so you can see which tags can trigger SVRN work.
+
 Every tag name starts with `e_` for a thing, or `prop_` for a claim. The
 name must match an entry in your registry file.
 
