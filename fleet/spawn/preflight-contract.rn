@@ -1,0 +1,215 @@
+# The spawn driver's auth preflight — fail loudly, before the scope is spent
+
+{<record: work-breakdown
+schema: soverain/spawn-preflight@1
+authored: 2026-08-28 (Opus orchestrator, under ADR-0044 model policy v7)
+governs: the first component of Track B wave 1 (the box spawn driver) in
+  plans/PLAN_fleet-under-the-wall_20260828.rn — the check every agent launch
+  passes through before a scope is compiled or a process is caged
+driver: Sarthak's directive, 2026-08-28 — "make the spawn driver fail loudly
+  since this will keep happening"
+^contract ^spawn-driver ^preflight>}
+
+## 1 — Why this exists, measured rather than assumed
+
+{<On 2026-08-28 the box's ChatGPT session was revoked while `codex login
+status` still reported "Logged in using ChatGPT" — it reads a stored file and
+never asks the server. Every model call had been failing for an unknown
+period behind a health check that said the opposite. The whole box venue was
+dark and nothing said so. ^evidence ^why>}
+
+{<A driver that discovers this at the far end of a launch has already
+compiled a scope, grounded it through harkd, caged a process, and burned the
+agent's opening turn — and the failure surfaces as an agent that produced
+nothing, which reads like a capability problem rather than an auth problem.
+That misreading is the expensive part: it invites re-dispatch, model
+substitution, and prompt blame for what is one revoked token.
+^rationale ^cost>}
+
+## 2 — The four shapes, and exactly how each was obtained
+
+{<Three of the four were CAPTURED to files against the real `codex` 0.145.0 on
+soverain-hetzner this sitting, with stdout and stderr redirected separately;
+one was RECONSTRUCTED from terminal scrollback and is labelled as such below.
+The distinction is recorded rather than smoothed over, because a reconstructed
+fixture can lose bytes a captured one cannot. ^evidence ^provenance>}
+
+{<**SUCCESS** — CAPTURED. stdout is the answer and nothing else: byte-exact
+`CANARY-STREAM-TEST\n`, 19 bytes. The banner and the echoed prompt go to
+STDERR. Verified for `gpt-5.6-sol` and `gpt-5.6-terra`; the terra id is
+thereby confirmed to exist, closing the plan's `^terra-smoke` unknown.
+^evidence ^captured ^streams>}
+
+{<**REVOKED** — RECONSTRUCTED from that morning's terminal output, before the
+credential was restored; the state could not be reproduced afterward. Its
+stderr carries `refresh_token_invalidated`, `token_invalidated`, or `Your
+session has ended`, against `chatgpt.com/backend-api`. Two consequences: the
+load-bearing needles are the MACHINE CODES, which survive a transcript
+reconstruction where a prose sentence might not; and its exit code was NOT
+cleanly measured — an earlier reading of zero was contaminated by a shell
+pipeline — so nothing may depend on it in either direction.
+^evidence ^reconstructed ^constraint>}
+
+{<**MISSING** — CAPTURED. No credential for the invoking user: exit 1, stderr
+`Missing bearer or basic authentication`, against `api.openai.com`. Measured
+as `sol`, whose HOME holds no `.codex/auth.json` because the credential is
+root-owned mode 0600 by design. Note for §3: this capture also shows codex
+RETRYING (`Reconnecting... 5/5`), which is why a needle in stderr must never
+veto an answer that did arrive. ^evidence ^captured ^retry>}
+
+{<**UNKNOWN MODEL** — CAPTURED. exit 1, stderr carries a 400
+`invalid_request_error` whose message is `The '<id>' model is not supported
+when using Codex with a ChatGPT account`. Measured with a deliberately fake
+id. ^evidence ^captured>}
+
+{<The pinned invocation is `codex exec -m <model> --skip-git-repo-check
+"<prompt>"` with the prompt LAST and the two streams separate. This is part of
+the contract, not an implementation detail: the answer check is format-coupled,
+and adding `--json` would nest the answer inside a JSON line and turn every
+preflight into a false negative. A caller supplying custom argv keeps the
+prompt position last. Deadline: 180 seconds, after which the run classifies
+`no-response` rather than being mistaken for a rejection.
+^constraint ^invocation ^deadline ^argv>}
+
+## 3 — The load-bearing decision
+
+{<The verdict is POSITIVE: a preflight passes only when the canary token it
+generated comes back in stdout. It never passes on exit code alone, and never
+on the absence of a known error string. Error classification exists to write a
+good message, never to decide the verdict — so a failure shape nobody has seen
+yet still fails closed rather than passing as unrecognized. This inverts the
+usual check, and deliberately: the program's own dominant defect class is a
+green that proves nothing. ^decision ^positive-verification ^fail-closed>}
+
+{<The canary token is generated per call and carries a random component, so a
+stale log, a replayed transcript, or a cached response cannot satisfy it. A
+fixed token would let yesterday's output prove today's auth. Its charset —
+uppercase, hyphen, lowercase hex — passes through JSON string escaping
+unsplit, so the check does not silently depend on the output encoding.
+^decision ^freshness ^encoding>}
+
+{<The answer must stand ALONE on its line, because the echoed prompt is a
+second channel carrying the same token: with the streams separated the echo is
+on stderr, but a driver that ever merged them would hand the classifier a
+transcript containing `Reply with exactly: <token>`, and a bare substring
+check would pass a call the model never answered. ^decision ^anti-vacuity
+^echoed-prompt>}
+
+{<An error-shaped stderr NEVER vetoes a returned canary. Classification runs
+only on the no-answer path. The measured MISSING capture shows codex retrying,
+so a transient failure followed by a successful echo leaves an auth needle in
+stderr beside a valid answer; a markers-first ordering would report that
+working credential as revoked, and a preflight that cries wolf gets switched
+off — which costs more than the check ever saved. ^decision ^ordering
+^false-negative>}
+
+## 4 — Shape
+
+{<The classifier is PURE — `(exitCode, stdout, stderr, expectedToken) →
+verdict` — and the process launch is an injected port, exactly the split
+`battery-native.ts` uses for its denial observations: the pure half is fully
+testable on any host with hand-built observations including deliberately wrong
+ones, and the box supplies real ones. No test in this suite needs a network,
+a credential, or the box. ^decision ^purity ^testability ^precedent>}
+
+{<A failed preflight returns the operator guidance as DATA — the same bytes as
+the approval-desk card — rather than printing prose from inside the driver, so
+one text serves the console, the ledger row, and the desk. ^decision
+^one-text>}
+
+## 5 — What the driver must do with it
+
+{<The preflight runs BEFORE scope compilation, before `harkd ground`, and
+before any `launcher` invocation. On failure the driver refuses to launch,
+exits non-zero, and records the classified reason; it never degrades to a
+different model, never retries a revoked credential in a loop, and never
+reports a run that produced nothing as a completed run. Substituting a model
+to make a launch appear to succeed is the specific prohibited behaviour.
+^constraint ^prohibition ^ordering>}
+
+{<Preflight is per-launch-batch, not per-agent: one canary answers for every
+agent sharing that credential and model, so the cost is one short call per
+batch rather than one per agent — measured at roughly 9,400 tokens and 2.4
+seconds. A batch spanning two model ids preflights each id, because the
+unknown-model shape is per-id. ^decision ^granularity>}
+
+{<A launch-time check cannot see a session that expires mid-batch, which is
+the incident's own shape, so two things bound it. A staleness bound: re-canary
+when the standing verdict is older than the batch's launch window, the
+interval config-owned by the driver. And — the higher-value half — the
+classifier is PURE and therefore reusable after the fact: running it over every
+failed run's captured stderr at collection time lands a mid-run revocation in
+the ledger as `auth-revoked` rather than as a capability failure, which is
+exactly the misreading that let the outage persist unnoticed. ^decision
+^staleness ^post-hoc>}
+
+## 6 — Acceptance
+
+{<This component is done when: the pure classifier returns SUCCESS only on a
+matching canary token; each of the four measured shapes is classified from its
+real recorded bytes; an unrecognized failure fails closed as UNKNOWN rather
+than passing; a success-shaped exit code with a MISSING token still fails; and
+the suite proves each of those with a mutation that a named test kills.
+^acceptance>}
+
+## 7 — The executor identity, and why wave 1 is not blocked after all
+
+{<Running the preflight as the venue's `sol` user (uid 979) fails
+`auth-missing`, and that is CORRECT behaviour, not a defect: the account
+credential is root-owned mode 0600 under ADR-0023's credentials rule, whose
+single exception is "the executor's own bounded cache" — and no such cache
+exists for that uid. ^evidence ^constraint>}
+
+{<But the cache exists for a DIFFERENT identity, and it works. The bootstrap
+provisioned `soverain-agent` (uid 982) with a bounded cache at
+`/var/lib/soverain-build/codex-home/auth.json`, owned by that user, mode 0600,
+outside every groundable workspace — exactly the ADR-0023 shape — and this
+sitting a real `gpt-5.6-terra` call as `soverain-agent` answered its canary
+with a clean exit. The dispenser `bootstrap/linux/bin/account-broker.sh`
+requires uid 0 and `setpriv`s to that same identity. ^evidence ^measured>}
+
+{<So the blocker is a NAMING DRIFT, not missing governance. DECISIONS
+2026-08-20 already ruled it: "'sol' resolves to `soverain-agent`" — the
+contract's service user was never meant to be a new account. The wall's
+box-runbook session then created a fresh `sol` uid 979 to own `/srv/wall`, and
+that account has no credential and no route to one. Track B wave 1 therefore
+launches as `soverain-agent`, per the standing ruling; the ad-hoc `sol` uid is
+drift to reconcile, and the venue's ownership follows the executor rather than
+the reverse. ^decision ^identity ^drift>}
+
+{<Proven end to end this sitting, in one pass: as `soverain-agent` from a
+readable working directory, a real `gpt-5.6-terra` preflight PASSES; as `sol`
+it classifies `auth-missing`; a fake model id classifies `model-unknown`; and
+an unreadable inherited cwd surfaces as its own exec failure rather than as a
+credential verdict. ^evidence ^end-to-end>}
+
+{<The driver must set an EXPLICIT working directory the executor can read.
+Inheriting the orchestrator's cwd is a latent failure: measured here, a
+`soverain-agent` launch inheriting `/root` died with `EACCES ... posix_spawn`
+before codex ran at all, even though that identity can execute the binary
+perfectly well from elsewhere. The failure looks nothing like an auth problem
+and everything like a broken agent. ^constraint ^cwd ^evidence>}
+
+{<Two improvisations are prohibited, and named because both are the obvious
+shortcut: pointing a `sol` process's `CODEX_HOME` at root's or
+`soverain-agent`'s cache, and copying `auth.json` into `sol`'s HOME. Each puts
+auth material where ADR-0023 forbids it, and each would make the preflight pass
+while the credentials rule is broken — the precise trade this whole component
+exists to refuse. `bootstrap/**` is governance under AGENTS.md and outside
+every agent route, so no agent may author a new dispenser either.
+^prohibition ^constraint ^governance>}
+
+## 8 — Scope, stated so it is not overread
+
+{<This is the preflight only — the first piece of Track B wave 1. The rest of
+the spawn driver (scope compilation through the real pipeline, the
+`systemd-run` memory cap, the global heavy-command semaphore, per-product
+venues, and the ledger rows) is not built here and is not claimed to be.
+^constraint ^scope>}
+
+{<Measured for the capacity model while the smoke ran, and carried here as
+input rather than conclusion: a one-prompt `gpt-5.6-terra` run peaked at
+114,288 KB resident (about 112 MB) in 2.4 seconds wall. That is the thin-client
+idle shape the plan predicted at 150-400 MB, at the low end; it says nothing
+about the heavy moments (builds and tests) the semaphore exists to bound.
+^evidence ^capacity>}

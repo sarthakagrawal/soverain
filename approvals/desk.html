@@ -73,18 +73,6 @@
 <script type="text/renown" data-file="approvals/items.rn">
 {<record: approval-item
 schema: soverain/approval-item@1
-id: box-codex-relogin
-act: run
-ready: yes
-title: Log the box back in — its ChatGPT session is revoked and no agent can run there
-why: Logging in authenticates your own ChatGPT account; agents are prohibited from entering credentials, and the account is yours.
-after: The terra smoke runs, the box spawn driver has something to spawn, and the sol-max owners plus terra engineers of the product fleet can start behind the wall that is already proven.
-blocking: the whole box venue — Track B wave 1 and Track F; measured 2026-08-28 as 401 token_invalidated on both gpt-5.6-sol and gpt-5.6-terra, while `codex login status` still reports "Logged in using ChatGPT" from a stale local file
-payload: approvals/payloads/box-codex-relogin.txt
-^approval-item>}
-
-{<record: approval-item
-schema: soverain/approval-item@1
 id: claude-md-pointer
 act: paste
 ready: yes
@@ -214,57 +202,6 @@ after: svrn-vscode.vsix can be packaged and installed like Renown's; the Extensi
 blocking: nothing sequences behind it — the extension already runs from the Extension Development Host; this makes it installable as a .vsix
 payload: approvals/payloads/svrn-activation.txt
 ^approval-item>}
-</script>
-<script type="text/plain" data-payload="box-codex-relogin">
-# THE BOX'S CHATGPT SESSION IS REVOKED — NOTHING CAN RUN THERE UNTIL YOU LOG IN
-# ---------------------------------------------------------------------------
-# Measured 2026-08-28 on soverain-hetzner, twice, with two different models:
-#
-#   codex exec -m gpt-5.6-terra  -> 401, refresh_token_invalidated
-#   codex exec -m gpt-5.6-sol    -> 401, token_invalidated
-#
-# The server's words: "Your session has ended. Please log in again."
-# The stored credential at /root/.codex/auth.json was written 2026-08-20 and
-# has not been valid since; `codex login status` still prints "Logged in using
-# ChatGPT" because it reads that stale file without asking the server, so the
-# box has been reporting itself healthy while being unable to make a single
-# model call.
-#
-# WHY THIS IS YOURS: logging in means authenticating your own ChatGPT account.
-# Agents are prohibited from entering credentials, and the account is yours.
-# This is the one act; everything after it is mine.
-#
-# WHAT IS BLOCKED, EXACTLY:
-#   - the terra smoke (is `gpt-5.6-terra` even a real model id? still UNKNOWN —
-#     the 401 happened before any model was dispatched, so nothing was learned)
-#   - Track B wave 1: the box spawn driver has nothing to spawn
-#   - Track F: the sol-max owners and terra engineers of the product fleet
-#   - every kernel-scoped agent launch the wall was built to hold
-#
-# NOT blocked: the wall itself. It was re-proven green on the box today
-# (48/48 native, digest-skew control PASS) — that needs no account.
-
-# RUN THIS ON THE BOX (it prints a URL; open it, approve, done):
-
-ssh soverain-hetzner
-codex login
-
-# Then confirm the session is real rather than merely stored — this asks the
-# SERVER, which is the check that just failed:
-
-codex exec -m gpt-5.6-sol --skip-git-repo-check "Reply with exactly: SOL-OK"
-
-# If that prints SOL-OK, tell me and I run the terra smoke immediately.
-#
-# IF YOU DO NOTHING: the local venue continues (stack engineering, the ledger,
-# retrieval, tide, the writ contract) and the box venue stays dark. Nothing
-# degrades; the fleet simply does not start.
-#
-# ONE THING TO DECIDE WHILE YOU ARE THERE: sessions expire. If the fleet is
-# meant to run unattended, this will happen again mid-run. Say the word and I
-# will make the spawn driver fail loudly with this exact card instead of
-# burning a scope's worth of work discovering it — the alternative is a
-# long-lived credential, which is your call, not mine.
 </script>
 <script type="text/plain" data-payload="claude-md-pointer">
 # In ~/.claude/CLAUDE.md, the C'est Penguin block names three files that were
