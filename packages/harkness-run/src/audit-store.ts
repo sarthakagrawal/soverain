@@ -27,6 +27,12 @@
  * and `tool` columns the pinned schema names — are the only places a row and a
  * record are not literally the same thing.
  */
+/**
+ * {<This store is the sqlite-backed half of the append-only audit trail: every
+ * row physically persists exactly what the pinned schema names, reached only
+ * through `@soverain/soverain-sqlite`'s public surface, never a raw driver.
+ * ^sqlite>}
+ */
 import {
   migrate,
   openDatabase,

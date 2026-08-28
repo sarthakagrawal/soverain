@@ -204,3 +204,28 @@ async function runAnalyze(
   }
   return EXIT_HITS;
 }
+
+/**
+ * {<Standalone invocation is the ADR-0031 free path: `bun run recall …` maps
+ * to `runCli(process.argv.slice(2), process.env)` behind an
+ * `import.meta.main` guard (the renown-lsp/renown-mcp idiom), so wiring costs
+ * no ceremony. The router-absorb of a `recall` verb into the frozen 17-verb
+ * table remains owed and is NOT taken here. ^decision ^free-path>}
+ *
+ * {<Only the guard touches `process.env`/`process.argv`: `runCli` itself
+ * stays §0-pure, fed the ambient world exactly once at the edge. ^constraint
+ * ^purity>}
+ */
+if (import.meta.main) {
+  runCli(process.argv.slice(2), process.env).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      process.stderr.write(
+        `renown recall: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = EXIT_USAGE;
+    },
+  );
+}

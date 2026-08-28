@@ -77,7 +77,35 @@ const GOODWILL_SCHEMA: readonly string[] = [
       payload_json TEXT NOT NULL,
       UNIQUE(emitter, emitter_sequence)
     )`,
+    `CREATE TABLE tides (
+      rowid INTEGER PRIMARY KEY,
+      tide_id TEXT NOT NULL UNIQUE,
+      evaluator_principal TEXT NOT NULL,
+      as_of TEXT NOT NULL,
+      tide_index INTEGER NOT NULL,
+      payload_json TEXT NOT NULL,
+      payload_digest TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      UNIQUE(evaluator_principal, as_of),
+      UNIQUE(evaluator_principal, tide_index)
+    )`,
+    `CREATE TABLE contact_sheet (
+      rowid INTEGER PRIMARY KEY,
+      evaluator_principal TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      tier TEXT NOT NULL,
+      weight_numerator TEXT NOT NULL,
+      weight_denominator TEXT NOT NULL,
+      first_touched_at TEXT NOT NULL,
+      last_reinforced_at TEXT NOT NULL,
+      tide_id TEXT NOT NULL,
+      UNIQUE(evaluator_principal, subject)
+    )`,
 ];
+
+/** First GOODWILL_SCHEMA index each historical user_version is missing. */
+const MIGRATION_START: Readonly<Record<number, number>> = Object.freeze({ 0: 0, 1: 6, 2: 7, 3: 8 });
+const CURRENT_VERSION = 4;
 
 export interface AppendOutcome {
   readonly created: boolean;
@@ -98,20 +126,12 @@ export class GoodwillStore {
     this.#db.exec("PRAGMA foreign_keys = ON");
     this.#db.exec("PRAGMA busy_timeout = 5000");
     const version = Number((this.#db.prepare("PRAGMA user_version").get() as Record<string, unknown> | null)?.["user_version"] ?? 0);
-    if (version === 0) this.#db.transaction(() => {
-      for (const statement of GOODWILL_SCHEMA) this.#db.exec(statement);
-      this.#db.exec("PRAGMA user_version = 3");
+    const start = version === CURRENT_VERSION ? GOODWILL_SCHEMA.length : MIGRATION_START[version];
+    if (start === undefined) throw new Error(`Unsupported Goodwill database version ${String(version)}`);
+    if (start < GOODWILL_SCHEMA.length) this.#db.transaction(() => {
+      for (const statement of GOODWILL_SCHEMA.slice(start)) this.#db.exec(statement);
+      this.#db.exec(`PRAGMA user_version = ${String(CURRENT_VERSION)}`);
     })();
-    else if (version === 1) this.#db.transaction(() => {
-      this.#db.exec(GOODWILL_SCHEMA.at(-2)!);
-      this.#db.exec(GOODWILL_SCHEMA.at(-1)!);
-      this.#db.exec("PRAGMA user_version = 3");
-    })();
-    else if (version === 2) this.#db.transaction(() => {
-      this.#db.exec(GOODWILL_SCHEMA.at(-1)!);
-      this.#db.exec("PRAGMA user_version = 3");
-    })();
-    else if (version !== 3) throw new Error(`Unsupported Goodwill database version ${String(version)}`);
   }
 
   append(eventInput: GoodwillEvidenceEvent): AppendOutcome {
@@ -265,6 +285,59 @@ export class GoodwillStore {
     this.#db.prepare("INSERT INTO decision_receipts (receipt_digest, packet_digest, decision, payload_json, decided_at) VALUES (?, ?, ?, ?, ?)")
       .run(receipt.receiptDigest, receipt.packetDigest, receipt.decision, payload, receipt.decidedAt);
     return true;
+  }
+
+  /**
+   * Persist one tide record (canonical JSON). Immutable-idempotent like
+   * decision packets: replaying the identical record returns false, a
+   * conflicting record for the same tide id throws.
+   */
+  appendTide(tide: { readonly tideId: string; readonly evaluatorPrincipal: string; readonly asOf: string; readonly tideIndex: number; readonly payloadJson: string; readonly payloadDigest: string }, createdAt: string): boolean {
+    const existing = this.#db.prepare("SELECT payload_json FROM tides WHERE tide_id = ?").get(tide.tideId) as Record<string, unknown> | null;
+    if (existing) {
+      if (String(existing["payload_json"]) !== tide.payloadJson) throw new Error(`Goodwill tide ${tide.tideId} is immutable`);
+      return false;
+    }
+    this.#db.prepare("INSERT INTO tides (tide_id, evaluator_principal, as_of, tide_index, payload_json, payload_digest, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(tide.tideId, tide.evaluatorPrincipal, tide.asOf, tide.tideIndex, tide.payloadJson, tide.payloadDigest, createdAt);
+    return true;
+  }
+
+  tideById(tideId: string): string | null {
+    const row = this.#db.prepare("SELECT payload_json FROM tides WHERE tide_id = ?").get(tideId) as Record<string, unknown> | null;
+    return row ? String(row["payload_json"]) : null;
+  }
+
+  tideByAsOf(evaluatorPrincipal: string, asOf: string): string | null {
+    const row = this.#db.prepare("SELECT payload_json FROM tides WHERE evaluator_principal = ? AND as_of = ?").get(evaluatorPrincipal, asOf) as Record<string, unknown> | null;
+    return row ? String(row["payload_json"]) : null;
+  }
+
+  latestTide(evaluatorPrincipal: string): string | null {
+    const row = this.#db.prepare("SELECT payload_json FROM tides WHERE evaluator_principal = ? ORDER BY tide_index DESC LIMIT 1").get(evaluatorPrincipal) as Record<string, unknown> | null;
+    return row ? String(row["payload_json"]) : null;
+  }
+
+  tides(evaluatorPrincipal: string): readonly string[] {
+    const rows = this.#db.prepare("SELECT payload_json FROM tides WHERE evaluator_principal = ? ORDER BY tide_index").all(evaluatorPrincipal) as Record<string, unknown>[];
+    return Object.freeze(rows.map((row) => String(row["payload_json"])));
+  }
+
+  /** Materialize the principal's current contact sheet (the tide loop's write path). */
+  replaceContactSheet(evaluatorPrincipal: string, tideId: string, entries: readonly { readonly subject: string; readonly tier: string; readonly weightNumerator: string; readonly weightDenominator: string; readonly firstTouchedAt: string; readonly lastReinforcedAt: string }[]): void {
+    this.#db.transaction(() => {
+      this.#db.prepare("DELETE FROM contact_sheet WHERE evaluator_principal = ?").run(evaluatorPrincipal);
+      const insert = this.#db.prepare("INSERT INTO contact_sheet (evaluator_principal, subject, tier, weight_numerator, weight_denominator, first_touched_at, last_reinforced_at, tide_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+      for (const entry of entries) insert.run(evaluatorPrincipal, entry.subject, entry.tier, entry.weightNumerator, entry.weightDenominator, entry.firstTouchedAt, entry.lastReinforcedAt, tideId);
+    })();
+  }
+
+  contactSheet(evaluatorPrincipal: string): readonly { readonly subject: string; readonly tier: string; readonly weightNumerator: string; readonly weightDenominator: string; readonly firstTouchedAt: string; readonly lastReinforcedAt: string; readonly tideId: string }[] {
+    const rows = this.#db.prepare("SELECT subject, tier, weight_numerator, weight_denominator, first_touched_at, last_reinforced_at, tide_id FROM contact_sheet WHERE evaluator_principal = ? ORDER BY subject").all(evaluatorPrincipal) as Record<string, unknown>[];
+    return Object.freeze(rows.map((row) => ({
+      subject: String(row["subject"]), tier: String(row["tier"]), weightNumerator: String(row["weight_numerator"]), weightDenominator: String(row["weight_denominator"]),
+      firstTouchedAt: String(row["first_touched_at"]), lastReinforcedAt: String(row["last_reinforced_at"]), tideId: String(row["tide_id"]),
+    })));
   }
 
   close(): void {

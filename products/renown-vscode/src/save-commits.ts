@@ -1,3 +1,10 @@
+/**
+ * {<Save-history integration: a VS Code save of a `.renown` document is queued
+ * (`SaveQueueItem`) and then committed to this repository's own Git history
+ * through an isolated index, never the caller's working index, so the save
+ * becomes exactly one commit without disturbing whatever else is staged.
+ * ^save-history>}
+ */
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";

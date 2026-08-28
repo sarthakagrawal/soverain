@@ -22,6 +22,13 @@ async function post(base: string, path: string, value: unknown): Promise<{ reado
   return { status: response.status, value: await response.json() };
 }
 
+/**
+ * {<The reviewed loopback judge: a hypothesis judge call leaves the process
+ * only through a `Spawner` invoked over the loopback HTTP surface, and the
+ * clean-room assertion — that unselected evidence never reaches the spawned
+ * request — is provable only by inspecting the exact bytes transmitted.
+ * ^browser>}
+ */
 describe("reviewed hypothesis judge", () => {
   test("the exact selected packet is approved, command output is pinned, and altered candidates lose publication", async () => {
     const corpusRoot = createCorpus({

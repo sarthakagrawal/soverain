@@ -30,6 +30,12 @@ function repository(prefix: string): string {
 
 const SETTINGS = Object.freeze({ saveCommits: true, metadata: {}, validators: [] });
 
+/**
+ * {<Git-head preservation: a workbench save commits exactly the touched
+ * document and leaves any unrelated staged change untouched — proven by
+ * asserting the commit's changed-file list and that unrelated staging survives
+ * the save. ^save-history>}
+ */
 describe("host-neutral Renown document workbench", () => {
   test("atomically saves and commits one .rn document without consuming unrelated staging", () => {
     const root = repository("renown-workbench-save-");

@@ -27,6 +27,13 @@
  * imports it, and nothing here imports the kernel directly: kernel types reach
  * this package only through the §1.1 re-exports.
  */
+/**
+ * {<This module's `planFromUniverse` is one half of the W6 parity harness's leg
+ * 1: harkd's independent Rust re-decode + plan compile is asserted to yield the
+ * same `planDigest` this function computes for every conformance template —
+ * the TS authority the native compiler is checked against, not the other way
+ * round. ^parity>}
+ */
 import { createHash } from "node:crypto";
 
 import { CREATION_OPERATIONS, matches } from "@soverain/harkness-core";

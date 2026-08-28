@@ -129,8 +129,8 @@ const VERB_TABLE: Readonly<Record<string, VerbEntry>> = {
 const NATIVE_USAGE = [
   "usage:",
   "  renown capabilities [--json]",
-  "  renown check <file> [--profile <markdown|text|ts-js|python>] [--json]",
-  "  renown strip <file> [--profile <markdown|text|ts-js|python>] [--json]",
+  "  renown check <file> [--profile <markdown|text|ts-js|python|rust|shell>] [--json]",
+  "  renown strip <file> [--profile <markdown|text|ts-js|python|rust|shell>] [--json]",
   "  renown index <root> [--db <path>] [--profiles code] [--json]",
   "  renown query (--written <sel> | --scope <sel-or-path/> | --inspect <ref>) [--reverse]",
   "  renown query --family <name> [--under <prefix>]",
@@ -149,9 +149,21 @@ const PROFILES: { readonly markdown: HostProfile; readonly text: HostProfile } =
   text: textProfile,
 };
 
-/** §2.1.3: the four accepted `--profile` values (markdown/text native, ts-js/python lazy). */
-function isProfileName(name: string): name is "markdown" | "text" | "ts-js" | "python" {
-  return name === "markdown" || name === "text" || name === "ts-js" || name === "python";
+/**
+ * §2.1.3: the accepted `--profile` values (markdown/text native, ts-js/
+ * python/rust/shell lazy). Track M3/M4 of plans/dogfooding-closure_20260828.rn
+ * widen this list from four to six — rust and shell dispatch lazily through
+ * `@soverain/renown-profiles-code` exactly like ts-js/python, below.
+ */
+function isProfileName(name: string): name is "markdown" | "text" | "ts-js" | "python" | "rust" | "shell" {
+  return (
+    name === "markdown" ||
+    name === "text" ||
+    name === "ts-js" ||
+    name === "python" ||
+    name === "rust" ||
+    name === "shell"
+  );
 }
 
 // ─── Reporting ───────────────────────────────────────────────────────────────
@@ -306,8 +318,8 @@ async function attemptProfilesCodeAuto(file: string): Promise<DocParser | undefi
   };
 }
 
-/** §2.1.3 explicit `--profile ts-js|python`: not-installed is the only failure mode. */
-async function attemptProfilesCodeExplicit(name: "ts-js" | "python"): Promise<DocParser | undefined> {
+/** §2.1.3 explicit `--profile ts-js|python|rust|shell`: not-installed is the only failure mode. */
+async function attemptProfilesCodeExplicit(name: "ts-js" | "python" | "rust" | "shell"): Promise<DocParser | undefined> {
   const mod = await loadModule(PKG_PROFILES_CODE);
   if (mod === undefined) return undefined;
   const codeProfileByName = mod["codeProfileByName"] as (name: string) => unknown;
@@ -346,7 +358,7 @@ async function resolve(file: string, requested: string | undefined): Promise<Res
     return { ok: true, source, parser: nativeParser(PROFILES[requested]) };
   }
 
-  if (requested === "ts-js" || requested === "python") {
+  if (requested === "ts-js" || requested === "python" || requested === "rust" || requested === "shell") {
     const parser = await attemptProfilesCodeExplicit(requested);
     if (parser === undefined) {
       return {
@@ -433,7 +445,7 @@ async function runDocumentVerb(
   if (file === undefined) return fail(`${verb} needs a <file> operand`);
   if (extra.length > 0) return fail(`unexpected operand '${extra[0]}'`);
   if (requested !== undefined && !isProfileName(requested)) {
-    return fail(`unknown profile '${requested}' (expected markdown, text, ts-js, or python)`);
+    return fail(`unknown profile '${requested}' (expected markdown, text, ts-js, python, rust, or shell)`);
   }
 
   let resolution: Resolution;

@@ -232,6 +232,11 @@ function childEnv(manifest: ProtectedManifest, extras: Readonly<Record<string, s
  * survive to be observed: the preload deletes them along with anything else
  * outside the allowed set.
  */
+/**
+ * {<No ambient leak survives to be observed by the caller's program: the
+ * advisory environment seam guarantees this at the process-image level, not
+ * just at the argv `spawnSync` receives. ^invariant>}
+ */
 let nodeEnvGuardScript: string | null = null;
 
 function nodeEnvGuardPath(): string {

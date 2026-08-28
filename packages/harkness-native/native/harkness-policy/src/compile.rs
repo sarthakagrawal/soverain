@@ -22,7 +22,7 @@
 //! `^harkd-redecode`): closed key sets, a strict integer-only JSON decoder,
 //! canonical array order enforced (not repaired), and `planDigest` recomputed and
 //! compared — a plan only one process could have read never reaches the enforcement
-//! seam. ^contract>}
+//! seam. ^contract ^harkd-redecode>}
 //!
 //! Pure module: no IO of any kind. The filesystem, the probe, and the syscalls
 //! belong to W2/W3/W4; everything here is data in, data out.
@@ -445,7 +445,7 @@ pub mod cjson {
 /// taken on faith: every ok-vector's `planDigest` was computed with node:crypto
 /// through the TS `canonicalJson` discipline, and `validate_plan` recomputes it
 /// here — a defect in this implementation fails every vector test loudly.
-/// ^why ^invariant>}
+/// ^why ^invariant ^compiler-vectors>}
 mod sha256 {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,

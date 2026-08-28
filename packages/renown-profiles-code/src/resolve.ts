@@ -26,6 +26,8 @@ import {
   type StripOutcome,
 } from "@soverain/renown-core";
 import { pythonProfile } from "./python.js";
+import { rustProfile } from "./rust.js";
+import { shellProfile } from "./shell.js";
 import { tsJsProfile } from "./ts-js.js";
 import type { CodeProfile, CodeProfileName } from "./ts-js.js";
 import { parseHostDocument, stripHostDocument } from "./host.js";
@@ -35,6 +37,12 @@ import { parseHostDocument, stripHostDocument } from "./host.js";
 export type { CodeProfile, CodeProfileName, ProseBlock, ProseLine, ScanOutcome } from "./ts-js.js";
 export { tsJsProfile } from "./ts-js.js";
 export { pythonProfile } from "./python.js";
+// Track M3/M4 (plans/dogfooding-closure_20260828.rn): exported from this free
+// module; the flat re-export in src/index.ts is protected-surface and its
+// one-line addition is an owed ceremony for both. `codeProfileByName`/
+// `hostParserFor` already reach both through the existing surface.
+export { rustProfile } from "./rust.js";
+export { shellProfile } from "./shell.js";
 export { parseHostDocument, RenownProfilesError, stripHostDocument } from "./host.js";
 export type { RpCode } from "./host.js";
 
@@ -43,6 +51,8 @@ export type { RpCode } from "./host.js";
 const CODE_PROFILES_BY_NAME: ReadonlyMap<CodeProfileName, CodeProfile> = new Map([
   ["ts-js", tsJsProfile],
   ["python", pythonProfile],
+  ["rust", rustProfile],
+  ["shell", shellProfile],
 ]);
 
 /** Total: an unrecognized name is `null`, never RP002 (§4.2 — that code is reserved for stricter internal callers). */
@@ -67,9 +77,17 @@ const TS_JS_EXTENSIONS: ReadonlySet<string> = new Set([
 /** §3.2's registered extensions. */
 const PYTHON_EXTENSIONS: ReadonlySet<string> = new Set(["py", "pyi"]);
 
+/** Track M3's registered extension. */
+const RUST_EXTENSIONS: ReadonlySet<string> = new Set(["rs"]);
+
+/** Track M4's registered extension. */
+const SHELL_EXTENSIONS: ReadonlySet<string> = new Set(["sh"]);
+
 function codeProfileForExtension(extension: string): CodeProfile | null {
   if (TS_JS_EXTENSIONS.has(extension)) return tsJsProfile;
   if (PYTHON_EXTENSIONS.has(extension)) return pythonProfile;
+  if (RUST_EXTENSIONS.has(extension)) return rustProfile;
+  if (SHELL_EXTENSIONS.has(extension)) return shellProfile;
   return null;
 }
 

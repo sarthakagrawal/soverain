@@ -58,6 +58,8 @@ const parsed = parseArgs({
     "signing-key": { type: "string" },
     "signature-namespace": { type: "string" },
     "no-notify": { type: "boolean", default: false },
+    "as-of": { type: "string" },
+    tide: { type: "string" },
   },
 });
 
@@ -124,6 +126,8 @@ switch (command) {
       ...(port !== undefined ? { port } : {}),
       ...(parsed.values["signing-key"] ? { signingKey: parsed.values["signing-key"] } : {}),
       ...(parsed.values["signature-namespace"] ? { signatureNamespace: parsed.values["signature-namespace"] } : {}),
+      ...(parsed.values["as-of"] ? { asOf: parsed.values["as-of"] } : {}),
+      ...(parsed.values.tide ? { tide: parsed.values.tide } : {}),
       notify: !parsed.values["no-notify"],
     });
     if (exitCode !== 0) process.exitCode = exitCode;
@@ -280,7 +284,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
     break;
   }
   default:

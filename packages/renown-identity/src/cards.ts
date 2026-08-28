@@ -523,6 +523,12 @@ export function readCard(
   return { ok: true, card, findings: [] };
 }
 
+/**
+ * {<Every scaffolded card is born incomplete by construction: the placeholder
+ * definition it writes is a literal `TODO`, never a guessed or synthesized
+ * meaning, so a scaffolded card is indistinguishable from a stub until a human
+ * or agent supplies the real definition text. ^incomplete>}
+ */
 /** Template: title + one `def-v1(active)` placeholder definition. */
 export function scaffoldCardSource(handle: RagName, kind: string | null): string {
   const noun = kind === null ? "entity" : kind;
