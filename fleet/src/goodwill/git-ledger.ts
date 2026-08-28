@@ -297,6 +297,12 @@ export interface GitLedgerReport extends IngestOutcome {
   readonly rulingLikeLinesSkipped: number;
 }
 
+// {<The value events minted here use workIds in the git:/svrn-ruling: namespaces,
+// while influence-scan mints rn:<path> workIds — the two namespaces are DISJOINT
+// today, so the evaluator propagates nothing and tide goodwill is honestly zero
+// until a workId-unification convention lands. Recorded at the P4 gate (minor 1);
+// the convention is follow-up work, not this reader's to invent. ^hazard
+// ^namespace-gap ^owed>}
 export function ingestGitLedger(root: string, store: GoodwillStore, evaluatorPrincipal: string): GitLedgerReport {
   const merges = deriveMergeEvents(root, evaluatorPrincipal);
   const decisionsPath = join(root, "DECISIONS.rn");
