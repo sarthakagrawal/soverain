@@ -45,6 +45,11 @@ describe("legacy import", () => {
   });
 });
 
+/**
+ * {<Local application boundary: Shore refuses to bind any host but loopback
+ * (`0.0.0.0` throws), so the accessible UI it serves is reachable only from
+ * the machine that started it. ^browser>}
+ */
 describe("local application boundary", () => {
   test("serves an accessible Shore UI and rejects non-loopback binding", async () => {
     expect(() => createShoreServer({ host: "0.0.0.0", dataRoot: temporary("shore-refuse-") })).toThrow("loopback");

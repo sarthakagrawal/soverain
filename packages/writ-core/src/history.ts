@@ -1,4 +1,9 @@
 /** Desk history as content-addressed changes, without exposing product-side git. [ADR-0020] */
+/**
+ * {<`deskHistory` is the history projection: content-addressed changes derived
+ * per commit from `snapshotDeskAt` pairs, never product-side git objects
+ * exposed directly. ^history>}
+ */
 import { captured, invoke, issue, type Library, type WrIssue } from "./git.js";
 import { snapshotDeskAt, type DeskDefinition, type DeskMember } from "./desk.js";
 

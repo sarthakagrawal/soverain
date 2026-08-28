@@ -37,6 +37,12 @@
  * (definition-protocol-1.0 §4 rule 7), so `policyDigest` is computed from the
  * bytes that crossed the seam and from nothing the caller asserted.
  */
+/**
+ * {<`decodeScopeDefinition` below is the side of the hostile re-decode boundary
+ * that harkd (M12's Rust broker) independently repeats against the identical
+ * canonical bytes — two authorities, not one, computing `policyDigest` from
+ * what crossed the seam. ^harkd-redecode>}
+ */
 import { createHash } from "node:crypto";
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";

@@ -126,6 +126,12 @@ async function renderStory(story: "corpus" | "document" | "authoring" | "definit
   return html;
 }
 
+/**
+ * {<Loopback browser boundary: a real headless Chrome renders Darksight's
+ * served pages end to end, proving the browser-facing surface — not just its
+ * server-side HTML generation — because a claim about what a browser actually
+ * paints cannot be proven any other way. ^browser>}
+ */
 describe("Darksight browser boundary", () => {
   test("opening an .rn-only corpus produces a visible populated workspace", async () => {
     const html = await renderStory("corpus");

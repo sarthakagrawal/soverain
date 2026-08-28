@@ -24,7 +24,7 @@
 /// REFER=ABI2, TRUNCATE=ABI3, TCP bind/connect=ABI4. A probed level above 4 is the
 /// W2 probe's to clamp (recording the clamp); a raw request outside 1..=4 is refused
 /// by the compiler rather than guessed at, because projecting to an ABI whose right
-/// set was never ruled on could silently widen. ^invariant ^contract>}
+/// set was never ruled on could silently widen. ^invariant ^contract ^parity>}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AbiLevel {
     /// Kernel 5.13: the 13 base filesystem rights.
