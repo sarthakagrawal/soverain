@@ -133,6 +133,30 @@ payload: approvals/payloads/ceremonies.txt
 
 {<record: approval-item
 schema: soverain/approval-item@1
+id: receipt-schema
+act: paste
+ready: yes
+title: Write the wall's receipt checker into governance (one JSON file)
+why: fleet/schemas/** is governance surface no agent may author; the rules already exist as landed code — this writes them where governance requires, under your hand.
+after: The wall's final acceptance receipt becomes machine-checkable and runbook step 7 unblocks; 1 of R2's 5 direct-human schemas lands early.
+blocking: nothing — paste and run any time
+payload: approvals/payloads/receipt-schema.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
+id: r1-wall-ceremony
+act: sign
+ready: no
+title: R1 — sign the two files that define "the sandbox works"
+why: The two conformance files are protected bytes only your key can land; the ceremony makes the wall's definition tamper-proof against every future agent.
+after: The wall's definition is frozen on the protected surface; with the receipt schema landed, Phase 0 can be formally accepted and kernel-scoped agent launches begin.
+blocking: one orchestrator step — the on-box re-run under the landed test driver, which stages the ceremony bytes; nothing for your key until then
+payload: approvals/payloads/r1-wall-ceremony.txt
+^approval-item>}
+
+{<record: approval-item
+schema: soverain/approval-item@1
 id: svrn-registry-dimensions
 act: paste
 ready: yes
@@ -302,11 +326,212 @@ bun run fleet:protected-change -- freeze --change <change-id>
 # nothing at the sitting is a decision — only verification and your signature.
 #
 # THE OTHER THREE, unchanged:
-#   R1  needs the wall's waves green; only W1 of six is built. NOT READY.
+#   R1  UPDATE 2026-08-28: all six waves are green and box-proven (43/0).
+#       See the dedicated r1-wall-ceremony card on this desk — it carries the
+#       plain-English story, the current blocker, and the sitting's commands.
 #   R2  split — schemas, gate.ts, promotion.ts, linux-promotion-entry.ts and the two
 #       systemd units are DIRECT-HUMAN bytes; the rest is an ordinary ceremony.
 #       (The manifest discrepancy is closed — you pasted it.)
 #   R4  wholly governance, direct-human-authored. No receipt route exists.
+</script>
+<script type="text/plain" data-payload="receipt-schema">
+# WHAT THIS IS, IN PLAIN WORDS
+# ---------------------------------------------------------------------
+# A "receipt" here is a small JSON file that PROVES a replacement was
+# safe: the old implementation and the new one ran the same test
+# fixtures and produced byte-identical results, and the old bytes were
+# actually deleted. The wall (the kernel sandbox on the hetzner box)
+# finishes with exactly such a receipt: honor-system mode and kernel
+# mode must give identical answers, and the receipt is the proof object.
+#
+# A "schema" is the checker for those receipts — the written rules for
+# which fields must exist and what shape each must have, so a receipt
+# can be verified by machine instead of trusted on sight.
+#
+# Today the checker exists ONLY as landed code
+# (fleet/src/nativeization.ts, validateMigrationParityReceipt). The
+# file below writes the SAME rules down as a JSON Schema under
+# fleet/schemas/, where every other governance schema lives.
+#
+# WHY YOU: fleet/schemas/** is governance surface — agents may not
+# author it; per the 2026-08-19 adjudication these bytes are
+# direct-human-authored. This one file is also the ONLY thing blocking
+# the wall runbook's final step (the machine-checkable acceptance
+# receipt). It is 1 of the 5 schemas in R2's direct-human batch —
+# landing just this one now unblocks the wall; the other four can wait
+# for the full R2 sitting.
+#
+# THE DRAFT IS VALUE-EQUAL TO THE LANDED VALIDATOR — approving it
+# creates no new rules. Two rules compare one field against another,
+# which JSON Schema cannot express (pass ⇒ old and native results
+# byte-identical; old and native implementations must differ); those
+# stay enforced by the code validator and are restated in the schema's
+# own description so no reader is misled.
+#
+# THE ACT: run this whole block. It creates the file and commits ONLY
+# it. (Your index currently holds three staged writ-session paths; the
+# path-scoped commit below cannot sweep them in.)
+
+cat > fleet/schemas/migration-parity-receipt-v1.schema.json <<'EOF'
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fleet/migration-parity-receipt@1",
+  "title": "Migration parity receipt v1",
+  "description": "Proof that a native implementation replaced an old one without changing behavior: both arms ran the same fixture set and produced byte-identical results, and the old implementation's paths were actually removed. Value-equal to the landed validator (fleet/src/nativeization.ts, validateMigrationParityReceipt). Two cross-field rules are not expressible in JSON Schema and remain enforced by that validator: a receipt with result 'pass' must have oldResultDigest equal to nativeResultDigest, and must have oldImplementationDigest different from nativeImplementationDigest. Evidence documents (for example the Phase 0 box receipt) are bound by digest, never embedded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "receiptId", "candidateId", "consumerId",
+    "consumerOutcomeDigest", "capabilityDemandDigest",
+    "stackTreeDigest", "consumerTreeDigest",
+    "oldImplementationDigest", "nativeImplementationDigest",
+    "fixtureDigests", "oldResultDigest", "nativeResultDigest",
+    "removedPaths", "negativeScanPassed", "observedAt", "result"
+  ],
+  "properties": {
+    "schema": { "const": "fleet/migration-parity-receipt@1" },
+    "receiptId": {
+      "$ref": "#/$defs/safeId",
+      "description": "Stable lowercase id of this receipt, e.g. darksight.workbench-parity."
+    },
+    "candidateId": {
+      "$ref": "#/$defs/safeId",
+      "description": "The census candidate this receipt retires."
+    },
+    "consumerId": {
+      "enum": ["darksight", "wholenest-studio-browser", "shore", "shellvibes", "breel", "athena", "salt-anglers", "bshown", "rough-harbors", "rsg", "press"],
+      "description": "The census consumer that owns the candidate."
+    },
+    "consumerOutcomeDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Digest of the consumer outcome record the migration serves."
+    },
+    "capabilityDemandDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Digest of the filed capability demand; also carried as a commit trailer."
+    },
+    "stackTreeDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Exact stack tree the native arm ran against."
+    },
+    "consumerTreeDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Exact consumer tree at the atomic cutover."
+    },
+    "oldImplementationDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Frozen bytes of the implementation being retired."
+    },
+    "nativeImplementationDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Bytes of the native implementation that replaces it; must differ from the old digest on a pass (enforced by the validator)."
+    },
+    "fixtureDigests": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/sha256" },
+      "description": "The implementation-neutral fixture set both arms ran."
+    },
+    "oldResultDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Canonical result rows produced by the old arm."
+    },
+    "nativeResultDigest": {
+      "$ref": "#/$defs/sha256",
+      "description": "Canonical result rows produced by the native arm; must equal oldResultDigest on a pass (enforced by the validator)."
+    },
+    "removedPaths": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/relativePath" },
+      "description": "Repository-relative paths of the old implementation actually deleted."
+    },
+    "negativeScanPassed": {
+      "type": "boolean",
+      "description": "True only after the post-deletion scans prove no copy of the old authority remains."
+    },
+    "observedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$",
+      "description": "ISO UTC timestamp of the observation."
+    },
+    "result": { "enum": ["pass", "fail"] }
+  },
+  "if": { "properties": { "result": { "const": "pass" } } },
+  "then": { "properties": { "negativeScanPassed": { "const": true } } },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "safeId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "relativePath": { "type": "string", "pattern": "^(?!/)(?!.*\\\\)(?!\\.\\.(?:/|$))(?!.*/\\.\\.(?:/|$)).+$" }
+  }
+}
+EOF
+git add fleet/schemas/migration-parity-receipt-v1.schema.json
+git commit \
+  -m "feat(fleet): land migration-parity-receipt-v1 schema (direct-human governance) [ADR-0022]" \
+  -m "Direct-human-authored governance bytes per the DECISIONS 2026-08-19 adjudication (R2 direct-human batch, item 1 of 5). Value-equal to fleet/src/nativeization.ts validateMigrationParityReceipt. Unblocks plans/phase0-wall-contract.rn runbook §5 step 7." \
+  -- fleet/schemas/migration-parity-receipt-v1.schema.json
+
+# If the commit-msg hook objects, keep the created file and tell the
+# orchestrator — the file is the act; the commit wording is fixable.
+</script>
+<script type="text/plain" data-payload="r1-wall-ceremony">
+# WHAT "R1" AND "EXACT-BYTE CEREMONY" MEAN, IN PLAIN WORDS
+# ---------------------------------------------------------------------
+# Some files in this repo are PROTECTED: agents may never land them.
+# They change only at a "ceremony" — a sitting where YOU approve the
+# exact bytes (verified by digest, hence "exact-byte") and create a
+# signed commit. R1 is the FIRST ceremony in the ratified queue. It
+# lands two files:
+#
+#   conformance/harkness/native-execution.ts        (the statement)
+#   conformance/harkness/native-execution.test.ts   (its runner)
+#
+# Together they are the permanent, protected definition of what "the
+# kernel sandbox works" MEANS: the escape battery (a caged process
+# tries to break out four ways — filesystem, /proc, git history,
+# renown index — and the kernel must refuse each) and the parity check
+# (honor-system mode and kernel mode must give byte-identical
+# answers). Once landed, no agent can ever quietly weaken that
+# definition — changing it takes another ceremony under your key.
+# (The ceremony manifest also names packages/harkness-core/* as part
+# of the ratified set; the default landing touches only the two files
+# above — a manifest permits paths, it does not oblige bytes in them.)
+#
+# WHY THIS CARD IS "NOT READY" — one orchestrator step remains first:
+#   The proof already ran green on the real box (43 tests / 0 fail,
+#   all four escape channels refused; receipt on file) — but under the
+#   OLD test driver. An improved, harder-to-fool driver has since
+#   landed on main. The orchestrator must re-run both suites on the
+#   box under it, then stage the ceremony bytes at
+#     fleet/nativeization/staging/harkness-native/
+#   with the staging-assembly test green. Nothing needs your key until
+#   that staging exists. (Nothing is needed from you to unblock it —
+#   the earlier attempt was stopped only by a session permission mode
+#   that denied SSH writes.)
+#
+# WHEN IT REACHES YOU, the sitting is the standard three commands —
+# this card will then carry a real change-id:
+
+bun run fleet:protected-change -- verify --change <change-id>
+bun run fleet:protected-change -- freeze --change <change-id>
+# then run the generated fixed-ID executable under
+#   fleet/.local/protected-changes/<change-id>/
+
+# The generated script re-runs the allowlisted gates, stages ONLY the
+# approved files, creates the signed commit with these trailers (from
+# the ratified governance demand), and stops before push:
+#   Consumer-Outcome-Digest: 97c8c3cfda518c55e9418af3508432284090bb273ce8e751321d070b38cd317b
+#   Capability-Demand-Digest: eb1209b27a591a4d435e3c3ef33ad80371748bd5aee4cc5e4ec87921c44c207f
+#   Subject: fleet: enforce consumer-led nativeization [ADR-0022]
+#
+# R1 IS SIGN-ONLY: every design question inside it is already ruled;
+# nothing at the sitting is a decision.
+#
+# AFTER R1 (plus the receipt-schema card beside this one): the wall's
+# final acceptance receipt can be emitted, and the box can begin
+# launching real agents inside kernel-enforced scopes — the terra
+# fleet you asked for runs behind exactly this definition.
 </script>
 <script type="text/plain" data-payload="svrn-registry-dimensions">
 # OPTIONAL NOW, AUTOMATIC LATER: once SVRN is installed it performs exactly this
