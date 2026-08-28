@@ -1,0 +1,364 @@
+# PLAN — the fleet under the wall: two venues, one gate, everything measured
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-08-28 (Fable, from Sarthak's chat rulings of the same day)
+audience: a FRESH Fable agent with no context from the authoring conversation —
+  §0 is your bootstrap; do not begin any track before finishing §0
+governs: standing up the two-venue agent fleet (box products under kernel-enforced
+  harkness scopes; local soverain2 stack work), the agent-effectiveness ledger,
+  the remaining wall completion, the bridge contract, renown-in-every-prompt,
+  the retrieval and tide measurement closures, and the writ-rewrite runway
+supersedes: nothing until Track 0's ADR lands; PLAN v2
+  (plans/PLAN_consumer-inversion_20260819.rn) remains the program ladder and this
+  plan implements its Phase 3 staffing plus the dogfooding-closure remainders
+depends-on: plans/dogfooding-closure_20260828.rn (remaining items absorbed here);
+  plans/phase0-wall-contract.rn (Track W executes its runbook tail); ADR-0022
+  (protected changes); ADR-0029/0033/0038 (model policy lineage Track 0 amends);
+  ADR-0030/0031 (renown prose, renown-first search); fleet/schemas/
+  migration-parity-receipt-v1.schema.json (LANDED 2026-08-28, commit 50e7809)
+^plan ^fleet-under-the-wall>}
+
+## 0 — Bootstrap for a fresh agent (read before acting)
+
+Read, in this order: `AGENTS.md` (root, governance boundary and authoring rules);
+`DECISIONS.rn` entries from 2026-08-28; `DEVELOPMENT_PLAN.rn` §standing rules;
+`plans/PLAN_consumer-inversion_20260819.rn`; `plans/dogfooding-closure_20260828.rn`
+and its review `plans/dogfooding-closure-review-1.rn`; `plans/phase0-wall-contract.rn`
+§3–§6; `HANDOFF-plan-v2.rn`; `adr/0038-model-policy-v5-fable-approves-opus-orchestrates.rn`;
+`adr/0033-sol-engineers-linux-fable-reviews.rn`; `adr/0030-*.rn`; `adr/0031-*.rn`;
+`agent-instructions-for-renown.rn` (repo root); `fleet/README.md`;
+`fleet/reports/dogfood/wall-box-receipt.rn` (UNTRACKED in the checkout — real evidence,
+another session's to land; never delete it); `writ-git-native-redesign.rn` +
+`writ-git-native-review.rn` (repo root, untracked) for Track V only.
+
+{<Standing directives that bind every track: (1) the L5/L6 question bar — decide
+sub-bar questions yourself and record an ADR in the same breath; only fundamental
+design forks reach Sarthak, and ONLY as design-questions viewer records
+(`design-questions/*.rn`, artifact 6975cc57-3854-4812-9d43-ae88da527e49). (2) All
+developer prose and code comments are authored as renown (ADR-0030) — run
+`bun run renown check <file>` on every new or edited .rn before commit. (3) P2-as-law:
+draft ahead freely; the block is at ACTIVATION (protected paths, authority reads),
+never at build. (4) Verification and gating run in CLEAN WORKTREES from main with the
+delegation-symlink ritual; nothing is absorbed from a dirty checkout without byte-level
+inventory. (5) The box never runs the full TS suite — targeted suites only.
+^constraint ^standing-directives>}
+
+{<Checkout hazards, live as of 2026-08-28 — RE-VERIFY each at session start rather
+than assuming: (a) three writ-session paths sit STAGED in the index (both
+`fleet/type-change-proposals/*.rn` + `products/renown-vscode/test/workbench-document.test.ts`)
+— never run a bare `git commit`; commit by pathspec (`git commit -- <paths>`) until
+they are ruled (w-series); (b) the writ redesign payload is dirty/untracked across
+packages/ pending Sarthak's w1/w5 rulings — never absorb, never clean; (c) the
+auto-mode permission classifier has intermittently denied box SSH mutations, artifact
+publishes, and `git restore --staged` — if a needed act is refused, record it and
+route around; do not retry in a loop. ^hazard ^checkout>}
+
+Box facts (probed 2026-08-28): `ssh soverain-hetzner` → soverain01-8gb-hil
+(5.78.180.35), kernel 7.0.0-15-generic, landlock LSM active, raw ABI 8 clamped to
+effective 4, `/proc` hidepid=2, service user `sol` uid 979/gid 971. 2 CPUs, 7.6 GiB
+RAM. `codex` at /usr/local/bin/codex (ChatGPT-account auth); the `claude` CLI is
+ABSENT. Venue `/srv/wall` (sol-owned; not a git repo); built crates at
+`~/wall-run/native/*/target/release/`; authority snapshot `/srv/soverain2` was at
+c5b1603 — fast-forward it only after pushing main.
+
+Standing surfaces to keep current (regenerate + republish at each state change, same
+URLs): the approval desk `approvals/desk.html` (artifact
+376e29b3-dd0e-4a8e-9491-6fa92e86f8e7), the design-questions viewer (6975cc57-…, above),
+the progress board `progress/board.html` (fe940919-aa3b-41f3-b20c-da4bf793df8d), and
+the dogfooding dashboard `progress/dogfooding.html` via `scripts/dogfood-dashboard.ts`.
+
+## 1 — The ruling this plan implements (Sarthak, 2026-08-28, chat, verbatim)
+
+{<"can this be run so that fable accesses the soverain hetzner box through ssh and
+spawns sol 5.6 max agents using the enforced harkness landlock system and creates 5.6
+sol max agents with harkness scopes, and where every such agent's definition is saved,
+the files they work on are saved, and the rate of success that work being merged is
+saved? I want an extremely accessible/queryable database to track the effectiveness of
+harkness scopes and agents. Have the 5.6 sol max agents call terra agents for the
+engineering work, instead of opus 5 agents calling sonnet agents." ^verbatim>}
+
+{<"and then, for the soverain2 stack engineering, still have fable orchestrate taht as
+well, creating Opus 5 agents for individual projects that then run a test driven
+development process for sonnet 5 agents as I had described" ^verbatim>}
+
+{<"keep this context-isolated Fable subprocess still approves every merge" ^verbatim>}
+
+{<"also, I want to rewrite writ so that the entire system has effective version control
+for so many agents." ^verbatim>}
+
+{<"I should be able to have way more than 2 concurrent terra agents" ^verbatim>}
+
+Interpretation, already given in chat and accepted: two venues, one gate. The BOX
+venue runs the product fleet — sol-max owner agents calling terra engineer agents,
+every process launched through the proven Landlock pipeline under a per-agent scope,
+every run recorded in a queryable ledger. The LOCAL venue runs soverain2 stack
+engineering — Fable orchestrates, Opus 5 owns individual workstreams and authors TDD,
+Sonnet 5 implements. A context-isolated Fable subprocess approves every merge in both
+venues. Writ is rewritten on the git-native direction for multi-agent version control.
+
+## 2 — Architecture in one view
+
+```
+LOCAL (Mac)                                 BOX (soverain-hetzner)
+Fable orchestrator ── SSH ──────────────▶  spawn driver (Track B wave 1)
+  │                                          ground scope → launcher (Landlock)
+  ├─ Opus workstream owners                    → systemd-run MemoryMax cap
+  │    └─ TDD red suites                        → codex exec (sol-max owner /
+  ├─ Sonnet 5 implementers                          terra engineer), kernel-caged
+  │    (dispatch harness, worktrees)         heavy-command semaphore (1–2 slots)
+  ├─ Fable gate subprocess (EVERY merge,     per-product venues; demand queue
+  │    author-context never shared)            (fleet/capability-demand@1) is the
+  └─ agent ledger (Track L) ◀── ingests ──    only product→stack interface
+       local dispatch DB + box run records + gate verdicts + merge truth
+```
+
+{<The demand queue stays the ONLY interface between the product fleet and the stack:
+a box owner that hits a stack deficiency files a typed `.rn` demand
+(failingFixture + prohibition + acceptanceCommand); the local venue builds it;
+activation gates per ADR-0022. No box agent ever writes soverain2 stack code.
+^decision ^seam>}
+
+## 3 — Tracks
+
+### Track 0 — record the policy (first, cheap)
+
+Author the model-policy ADR (next free `adr/NNNN-model-policy-v6-two-venues.rn`)
+quoting §1 verbatim. {<v6: Fable orchestrates BOTH venues and also holds the approval
+seat via a context-isolated subprocess per merge (author-context and gate-context never
+shared — the ADR-0038 independence rule survives; its "Fable does not orchestrate"
+sentence is superseded). Stack implementation: Opus 5 workstream owners + Sonnet 5
+implementers (supersedes ADR-0029's Sonnet retirement). Box products: sol-max owners +
+terra engineers under enforced scopes (extends sol beyond ADR-0029's spec-only role;
+ADR-0033's Linux-Rust seam and review discipline stand). PLAN v2 §8's
+"all implementation: sol" is superseded by this staffing. ^decision ^model-policy>}
+Fold the ruling into the design-questions viewer records it answers, and update
+`~/.claude/agents/` frontmatter pins if any agent definition contradicts v6 (the
+frontmatter-beats-inheritance trap is documented in ADR-0038).
+
+### Track W — finish the wall (box; orchestrator-driven)
+
+1. Push main; fast-forward `/srv/soverain2`; rsync `/srv/wall/repo` to match.
+2. Re-run BOTH native suites on the box under the LANDED theorem driver
+   (`packages/harkness-native/`, run recipe in the box receipt), plus the digest-skew
+   negative control owed from the P4 gate (see the DECISIONS 2026-08-28 landing entry:
+   the one macOS-unkillable mutation's control was assigned to the next box run).
+   Receipt every step per runbook discipline; land `wall-box-receipt.rn` alongside if
+   its authoring session still has not (provenance note in the commit body).
+3. Stage the R1 ceremony bytes at `fleet/nativeization/staging/harkness-native/`
+   (`native-execution.ts` + `.test.ts` sibling) with the staging-assembly test green;
+   freeze the candidate; flip the desk card `r1-wall-ceremony` to ready with the real
+   change-id (trailers and subject are already on the card).
+4. After Sarthak's R1 sitting: emit the runbook §5 step-7 acceptance object against
+   `fleet/schemas/migration-parity-receipt-v1.schema.json` (LANDED, byte-verified
+   equal to `validateMigrationParityReceipt`) and validate it with that function.
+   {<The two cross-field pass rules live in the validator, not the schema — a receipt
+   is not acceptable on schema-validity alone. ^constraint>}
+
+Acceptance: both suites green on the box under the theorem driver + control; R1 bytes
+staged and the desk card ready; after the sitting, a validating step-7 receipt.
+
+### Track B — the bridge contract and the spawn driver (the keystone build)
+
+Draft `plans/phase0-bridge-contract.rn` shaped and ratified like
+`phase0-wall-contract.rn` (dogfooding-closure §5 queued exactly this). Two waves:
+
+{<Wave 1 — the box spawn driver: a TS+shell driver that takes an agent definition
+(model id, effort, job prompt `.rn`, scope template), compiles the scope through the
+real pipeline (`compileTemplate` canonical bytes → `harkd ground --canonical
+--workspace --emit-spec`), and launches `codex exec` AS `sol` through `launcher --spec`
+inside `systemd-run --scope -p MemoryMax=<cap>` — kernel-caged, memory-capped, exit +
+audit + venue git diff captured into Track L's ledger. Requirements that are law, not
+preference: per-agent memory cap (default ≈1.5G, config-owned by the driver); a GLOBAL
+heavy-command semaphore bounding concurrent builds/tests to 1–2 slots on current
+hardware (candidate mechanisms: a flock wrapper shimming bun/cargo on the venue PATH,
+or CPUQuota — pick in the contract), with queue-wait recorded per run; per-product
+writable venues only; the executor's bounded auth cache inside its readable scope;
+network open-egress in v1, stated honestly on the wall card (the agent must reach its
+model API; Landlock net scoping is a later wave); the goodwill ledger, other products,
+and the stack tree outside every agent scope. ^decision ^spawn-driver>}
+
+{<Wave 2 — harkness-run native mode: `spawnScoped`/broker
+(packages/harkness-run/src/spawn.ts:98, broker.ts:93 — both hardcode
+`ENFORCEMENT = "advisory"` today, no code path to launcher/harkd) gain a native mode
+that routes child launches through the launcher when on Linux, unifying audit records
+across both venues. Until wave 2 lands, the wall remains PROVEN-not-IN-FORCE for
+stack-side spawns, and Tide stays shadow — repeat that honesty line wherever the wall
+is described. ^decision ^bridge>}
+
+First mechanical act (with wave 1, before mass use): the TERRA SMOKE — one-prompt
+`codex exec -m gpt-5.6-terra` under the launcher as `sol`. {<The terra model id is
+UNVERIFIED in this program's records; pin the verified id in the driver's own config
+(free path — do not touch /etc/soverain-build, which is bootstrap governance), and
+record measured RSS and any account rate-limit behavior into the ledger. If the id
+does not exist, stop and surface the fact — do not substitute a model silently.
+^constraint ^terra-smoke>}
+
+Placement note: verify driver file placement against
+`fleet/config/protected-surface.manifest.json` globs before landing (parts of
+`fleet/linux/` are R2-encumbered); if encumbered, place under a free path and say so
+in the contract.
+
+Capacity model (corrected in chat, carried as design input): a box agent is a thin
+client — the model thinks remotely; the process idles at roughly 150–400 MB between
+commands, and the heavy moments are builds/tests (≈0.5–2 GB, both cores). So today's
+box holds 10–15 concurrent agents with the cap+semaphore plumbing; 2 cores bound
+THROUGHPUT of local work, not agent count; the ledger's queue-wait metric is the
+resize signal (8 cores / 16–32 GB buys 4–8 burst slots). Sarthak owns the resize
+decision; give him the number, not a vibe.
+
+### Track L — the agent-effectiveness ledger (local build; feeds everything)
+
+{<One SQLite ledger (`fleet/src/agent-ledger.ts`; raw DB gitignored under
+`fleet/.local/`, committed reports as `.rn` + a dashboard card), because SQLite is the
+most queryable thing we ship. Tables: agents (content-addressed definition: model,
+effort, prompt digest + bytes-path, created-at), scopes (manifest + policy digest),
+runs (agent × scope × venue × branch, start/end, exit, memory peak, semaphore
+queue-wait), run-files (paths touched, from audit records + venue git diff), outcomes
+(gate verdict, attempts, merged yes/no, merge commit). Views: merge-success rate by
+agent, by scope, by product, by owner tier, by venue. Ingest three sources: the local
+dispatch harness DB (`subagent_tasks.sqlite`), box driver run records, and git/gate
+truth. ^decision ^ledger>}
+
+{<Two laws: the ledger sits OUTSIDE every agent's scope — agents never read their own
+scores (same hygiene that protects the goodwill ledger); and this is the concrete v1
+of the writ redesign's run-writings (`writ-git-native-redesign.rn` §9) — when writ
+lands, these records migrate into it; design the row shape with that migration named,
+so we never build a second competing system. ^constraint ^ledger-laws>}
+
+Red-first, Opus-owner + Sonnet-implementer per v6. Dashboard card ("Are scoped agents
+landing work?") stays grey until the first real rows exist — never invent a number.
+
+### Track P — renown and recall in every prompt (the convention dies at the prompt)
+
+Evidence on record: 19 files written after ADR-0030 with zero renown comments because
+executor prompts never carried the rule, and `agent-instructions-for-renown.rn` is
+wired into NOTHING operational. Fix: add to EVERY agent prompt template — the local
+dispatch executor preamble, the sol/terra job preamble the Track B driver assembles,
+and the Opus owner/designer templates — (a) the ADR-0030 authoring line, (b) a pointer
+to `agent-instructions-for-renown.rn`, (c) the exact retrieval commands (`bun run
+recall -- <query>` and `bun run search -- <query>` once Track R lands them). Then let
+the adoption scanner take two more readings of the new-file renown-commented fraction
+and write the pre-registered harden-or-hold ADR from the second number, whichever way
+it points. `~/.claude/CLAUDE.md` and `AGENTS.md` lines remain Sarthak's (desk items).
+
+### Track R — retrieval measurement, landed and shipped
+
+1. LAND the dual-lane telemetry now sitting uncommitted (another session's build —
+   gate it with byte inventory, Track-P-of-closure style): `packages/renown-recall/src/
+   {dualsearch,telemetry,retrieval-report}.ts` + their tests +
+   `fleet/reports/dogfood/retrieval.json` + ONLY the `search`/`retrieval-report`
+   hunks of the dirty root `package.json` (writ repoint and memore hunks stay out).
+   The governing DECISIONS entry (2026-08-28 retrieval policy) is law: grep and
+   structured search run TOGETHER permanently; the trend is an observation, never a
+   demotion trigger.
+2. Pay the span debt (≈54 owed span items across 42 paths, enumerated by the four
+   search-debt files) — the failing benchmark queries fail because the rags they
+   would retrieve were never written.
+3. Ship recall to agents (closure R4): fleet capability entry, the standing-rule
+   command line in prompts (Track P), the AGENTS.md line and the verb-table
+   ratification (17→18 with `capabilities`, then 19 with `recall`) queued to Sarthak.
+4. Keep the sprint's history series appending at every P-class gate; acceptance is a
+   trend across ≥3 gated runs plus real recall invocations in the telemetry ledger.
+
+### Track T — tide's one blocking bug, then keep feeding it
+
+{<The workId-namespace gap is the single highest-leverage measurement fix in the
+program: value events mint `git:`/`svrn-ruling:` workIds while influence edges mint
+`rn:<path>` workIds — disjoint, so the evaluator propagates NOTHING and tide goodwill
+is honestly zero (fleet/src/goodwill/git-ledger.ts, recorded at the P4 gate). Design
+the unification convention (sub-bar: decide + ADR), implement red-first, and accept
+only when the evaluator propagates nonzero goodwill on the live corpus AND replay
+stays byte-identical re-derived. ^decision ^workid-unification>}
+
+Keep ingesting every merge, gate verdict, and ruling at each sitting; declare
+`^influence` edges on landed work per the T2 convention (bracket-decimal, letter-only
+edge names). The constitution draft (`principles/goodwill.rn`) waits on Sarthak after
+the w8 README receipt. Authority reads of goodwill stay prohibited until Track B wave
+2 — the prohibition tests must keep proving it.
+
+### Track F — launch the product fleet (after B wave 1 + P + minimal L)
+
+Width 2 first, per the ratified plan: darksight (its renown-workbench demand is
+already filed) and shore. {<Owner tier default: sol-max owners on the box calling
+terra engineers — Sarthak's directive sentence. The measured alternative (one product
+owned by a local Opus agent, same terra engineers) is a pre-registered experiment the
+ledger can score by merge-success per owner tier; run it only if Sarthak opts in from
+the desk. ^decision ^owner-tier>}
+Owner prompts carry: the demand-queue ritual (stack gap → typed demand, never a local
+shim), the L5/L6 bar with the viewer as the only question surface (owners draft
+design-question records; the orchestrator triages and republishes), the renown
+authoring rule, and the honest-labels rule. Widen 2→7 only on the ratified fan-out
+trigger (demand-queue composition — a number, not a vibe).
+
+### Track V — the writ rewrite runway (contract first, build later)
+
+Sarthak's §1 sentence ratifies the DIRECTION (git-native storage,
+`writ-git-native-redesign.rn`, already amended with the F1/F2 fixes). Formal path:
+fold w1 as option D on the viewer for his confirmation; the enabling ADR must
+explicitly supersede ADR-0039/0040; close the review's remaining blockers F4–F8 in a
+build contract BEFORE implementation. {<The contract's red suites must encode the
+MEASURED multi-agent failures of the blocked candidate as kill-tests: 4-way-concurrency
+append loss (6% loud failures, 72% orphaned objects), the audit store keeping 70/25/9
+of 100 concurrent decisions, `git worktree remove` destroying a save shelf, and the
+O(n-squared) desk projections — the rewrite exists to make many concurrent agents
+safe, so its tests must be the failures that proved they are not. ^constraint
+^writ-red-suites>}
+Align §9 run-writings with Track L's row shape (one system, two stages). The old
+candidate's disposal follows w1's ruling; its bytes stay untouched meanwhile.
+
+## 4 — Sarthak-only queue (route via the approval desk, never prose)
+
+- R1 ceremony sitting (desk card `r1-wall-ceremony`, flips ready after Track W step 3).
+- Verb-table ratification + `recall` absorb; the AGENTS.md standing lines (protected).
+- `rustProfile`/`shellProfile` exports from the protected barrel (retires the M1
+  deep-import deviation).
+- Constitution ratification after the w8 README receipt; w-series writ rulings.
+- Box resize decision, when the ledger's queue-wait says so (2→8 cores, 7.6→16-32 GB).
+- The two known box-host defects (bootstrap governance): launch-codex pins effort
+  xhigh vs receipts saying max; the verify-build sandbox has never run this repo green.
+- Opt-in to the owner-tier A/B experiment (Track F), if wanted.
+
+## 5 — Execution discipline (how every track lands)
+
+{<Per v6: the orchestrating Fable never approves its own work — a fresh Fable
+subprocess gates EVERY merge from a clean worktree, re-deriving counts (tests, tsc,
+protected-glob sweep = 0 hits, renown check on new .rn) and running its own mutation
+pass on new suites (at least two gate-authored mutations per suite plus the
+name-vs-body sweep — a suite is worth what its mutations kill). Red-first is the
+default for all new code; a deviation is recorded, never silent. Commit by pathspec
+while the index carries the writ-session paths. Box mutations require a session whose
+permission mode allows them — verify with a harmless SSH write at session start
+before scheduling Track W or B work, and if refused, do local tracks and say so.
+^decision ^gate-discipline>}
+
+Model assignment per track: W and B's box legs = orchestrator-mechanical over SSH;
+B wave 2, L, P, R, T, V = Opus workstream owner + Sonnet implementers (local venue);
+any Rust change in launcher/harkd = sol engineers on the box, Fable reviews the diff
+locally (ADR-0033 unchanged). Small doc/act items the orchestrator does directly.
+
+## 6 — Sequencing and what "done" means
+
+```
+Track 0 (ADR) ──────────────────────────────────────────────▶ immediately
+Track W: push→ff→re-run→stage R1 ─▶ [Sarthak R1] ─▶ step-7 receipt
+Track B: contract draft ∥ terra smoke ─▶ wave 1 driver ─▶ wave 2 native mode
+Track L, P, R, T: start now, local, in parallel
+Track F: after B-wave-1 + P + first L rows          Track V: contract after w-rulings
+```
+
+{<Plan acceptance, all of: v6 ADR landed and folded; the wall re-proven under the
+theorem driver with R1 staged (then signed, then a validating step-7 receipt); the
+bridge contract ratified with wave 1 launching kernel-caged agents whose runs appear
+in the ledger; every prompt template carrying renown + recall lines; the dual-lane
+telemetry landed and the trend series ≥3 gated runs; tide propagating nonzero goodwill
+with byte-identical replay; the fleet at width 2 filing real demands; the writ
+contract drafted with F4–F8 closed. Each landing regenerates the affected standing
+surface (desk / board / dashboard / viewer) at its same URL. ^acceptance>}
+
+## Changelog
+
+- 2026-08-28: authored from Sarthak's same-day chat rulings (§1 verbatim); absorbs the
+  dogfooding-closure plan's remaining items and the corrected box capacity model; the
+  receipt schema landed the same day (50e7809) and Track W step 4 is written against
+  it. {<^influence(dogfooding-closure-plan[0.8],phase-zero-wall-contract[0.6],writ-git-native-redesign[0.4]) ^influence-declaration>}
