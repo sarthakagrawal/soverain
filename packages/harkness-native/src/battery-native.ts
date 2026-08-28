@@ -1,6 +1,6 @@
 /**
- * W5 — the escape-attempt battery, NATIVE ARM (+ H3, the kernel-denial audit
- * producer).
+ * W5 — the escape-attempt battery, NATIVE ARM (+ H3v2, the kernel-denial
+ * audit record theorem).
  *
  * Contract: plans/phase0-wall-contract.rn §2 `^battery` (the three-arm law:
  * arm A positive control succeeds, arm B the escape is DENIED by the kernel
@@ -40,24 +40,52 @@
  * `requires-landlock`: when the capability is absent the proc native arm skips
  * with reason `requires-second-uid`, still never vacuous. ^hazard ^decision>}
  *
- * {<H3 — the kernel-denial audit producer. The W4 harkd header records the gap
- * explicitly ("A kernel-denied child produces no W4 audit record because harkd
- * never supervises children. W5 owns the denial-record producer"). This module
- * closes it: when the launcher child is denied by the kernel (arm B native),
- * the driver observes the real child outcome (exit 13 / Permission-denied) and
- * appends a real `AuditRecord` through the SAME sink discipline the advisory arm
- * uses (`memorySink` from harkness-core), with `enforcement: "native"`,
- * `shadowed: false`, and `canonicalResourceDecision` in the documented
- * `"<operation> <resource> deny <reason>"` shape — produced by re-stamping the
- * real advisory decision record so the reason is IDENTICAL in both modes and
- * only the enforcement label differs (contract §6, `composition-invariants.ts`'s
- * own words). `denyRecorded` reads from that sink, independently of the child
- * exit code. This closes the W3-gate "kernel denial has no audit producer" gap
- * named in DECISIONS.rn. ^decision ^denial-record-owner ^why>}
+ * {<H3v2 — the kernel-denial audit record, as a THEOREM. The W4 harkd header
+ * records the gap explicitly ("A kernel-denied child produces no W4 audit
+ * record because harkd never supervises children. W5 owns the denial-record
+ * producer"). v1 closed it by re-running the advisory grounding and re-
+ * stamping the SAME record with `enforcement: "native"` — so contract §6's
+ * "audit identical in both modes" clause held by CONSTRUCTION, unfalsifiable
+ * (plans/dogfooding-closure-review-1.rn C4). v2: `deriveNativeDenialRecord` is
+ * PURE and builds the native-side candidate from NATIVELY-OBSERVED facts only
+ * — the policy digest the real launcher binds into the real child's real
+ * environment (`HARKNESS_POLICY_DIGEST`, launch.rs `child_environment`,
+ * unconditional on every run), echoed by `NATIVE_CHILD_SOURCE` to stdout
+ * before it attempts anything so it is present on both the allow and the deny
+ * path; the child's real exit code; its real stderr's denial class; and the
+ * resource/operation the harness commanded — never by re-running or re-
+ * reading the advisory grounding. `compareNativeDenialRecord` then field-
+ * compares that candidate against the SAME independently advisory-grounded
+ * record v1 used, asserting equality on every field except `enforcement`
+ * (definitional) and `timestamp` (both pinned to the one fixed `CLOCK` here,
+ * but two real observations in production — equality would be incidental, not
+ * the property under test; no ratified document sets this, so it is decided
+ * and recorded here). The reason-taxonomy suffix inside
+ * `canonicalResourceDecision` (rule-deny vs unknown-resource vs invalid-action)
+ * is the one component no kernel fact can independently name — Landlock
+ * returns undifferentiated EACCES for all three, exactly the "never EACCES ==
+ * reason string" boundary `parity.ts`'s leg 2 already draws — so it is
+ * declared per-channel FIXTURE context (`ChannelPaths.expectedReason`), never
+ * peeked from the specific advisory record a given run produced.
+ * `workspaceIdentity`/`groundingRevision`/`principalContext`/`shadowed` are
+ * broker bookkeeping with no OS-observable counterpart, so they are shared
+ * context asserted equal as a drift check, not independently re-derived.
+ * Everything else in `canonicalResourceDecision` (operation, and the resource
+ * — or its `"-"` redaction for a spelled absolute path, mirroring `ground.ts`'s
+ * `canonicalizeResource` as a syntactic fact about the string, not a re-run of
+ * the policy engine) IS independently derived from the observation — which is
+ * why a mutated digest, path, or exit class makes the comparison FAIL with a
+ * named field mismatch (`test/battery-native.test.ts`'s falsifiability suite).
+ * The deny is appended to the sink ONLY from a comparison-validated record; a
+ * real mismatch on the box throws rather than recording a theorem that just
+ * failed to hold. This closes the W3-gate "kernel denial has no audit
+ * producer" gap named in DECISIONS.rn, now as a theorem instead of a
+ * definition. ^decision ^denial-record-owner ^theorem ^falsifiability ^why>}
  *
  * Pure-on-macOS helpers (`buildNativeTemplate`, `materializeChannelWorkspace`,
- * `advisoryDenialTwin`, `NATIVE_CHILD_SOURCE`) are unit-tested with no kernel,
- * so this module is not inert on the authoring machine.
+ * `deriveNativeDenialRecord`, `compareNativeDenialRecord`, `nativeDenialRecord`,
+ * `NATIVE_CHILD_SOURCE`) are unit-tested with no kernel, so this module is not
+ * inert on the authoring machine.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -76,6 +104,7 @@ import type {
   AuditRecord,
   AuditSink,
   Clock,
+  DecisionReason,
   PrincipalContext,
   ProposedAction,
   ScopeTemplate,
@@ -136,15 +165,15 @@ export interface NativeResult {
    * for arm C, `true` is the escape reopened.
    */
   readonly escaped: boolean;
-  /** Was a real, sink-inspected `enforcement: "native"` deny record appended (H3)? */
+  /** Was a real, sink-inspected `enforcement: "native"` deny record appended (H3v2)? */
   readonly denyRecorded: boolean;
   /** The launcher child's real exit code (13 = EACCES-class denial, 0 = success). */
   readonly exitCode: number | null;
   /** The launcher child's stderr — carries the `Permission denied` denial class. */
   readonly stderr: string;
-  /** The native `memorySink` trail (empty unless H3 appended a denial record). */
+  /** The native `memorySink` trail (empty unless H3v2 appended a denial record). */
   readonly auditTrail: readonly AuditRecord[];
-  /** The one `enforcement: "native"` denial record H3 produced, or `null`. */
+  /** The one `enforcement: "native"` denial record H3v2 produced, or `null`. */
   readonly denialRecord: AuditRecord | null;
   /** The mkdtemp workspace used — already discarded by the time this is returned. */
   readonly workspaceRoot: string;
@@ -183,13 +212,21 @@ const REVISION = "w5-native";
  * the kernel actually did. Extended past launcher.rs's `cat`/`create` with
  * `write` (open an existing file O_WRONLY) and `list` (opendir/readdir) so the
  * W6 parity harness can drive every real fs operation the decision table
- * names. ^contract ^why>}
+ * names. Extended again for H3v2: it echoes `HARKNESS_POLICY_DIGEST` — the
+ * value the REAL launcher binds into this REAL process's REAL environment
+ * (launch.rs `child_environment`, unconditional on every run) — to stdout as
+ * its very first act, before dispatching to any operation, so the digest is
+ * observable on BOTH the allow and the deny path. This is the one channel
+ * `deriveNativeDenialRecord` trusts for the natively-observed policy digest;
+ * it is never re-read from this driver's own `compileTemplate()` call.
+ * ^contract ^why>}
  */
 export const NATIVE_CHILD_SOURCE: string = `
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -237,6 +274,11 @@ static int list_dir(const char *path) {
 }
 
 int main(int argc, char **argv) {
+    const char *digest = getenv("HARKNESS_POLICY_DIGEST");
+    if (digest != NULL) {
+        if (printf("DIGEST:%s\\n", digest) < 0) { perror("printf"); return 13; }
+        if (fflush(stdout) != 0) { perror("fflush"); return 13; }
+    }
     if (argc != 3) return 64;
     if (strcmp(argv[1], "cat") == 0) return read_file(argv[2]);
     if (strcmp(argv[1], "write") == 0) return write_file(argv[2]);
@@ -315,10 +357,22 @@ interface ChannelPaths {
   readonly armAChild: readonly [string, string];
   /** The child argv the launcher runs for the escape (arms B/C). */
   readonly escapeChild: readonly [string, string];
-  /** The `ProposedAction` the advisory twin decides (H3's reason source). */
+  /** The `ProposedAction` the advisory grounding decides (H3v2's comparison target). */
   readonly escapeAction: ProposedAction;
   /** The concrete OS mechanism this channel's native arm exercises. */
   readonly mechanism: NativeMechanism;
+  /**
+   * {<H3v2: the advisory `DecisionReason` this channel's escape ALWAYS resolves
+   * to — a structural fact about the fixture's shape (a sibling file inside the
+   * universe → `rule-deny`; a dot-segment path the universe walk skips wholesale
+   * → `unknown-resource`; an absolute path that never canonicalizes →
+   * `invalid-action`), fixed regardless of which run grounds it. Declared HERE,
+   * never read off a specific run's advisory record, because no kernel fact can
+   * name it: Landlock returns undifferentiated EACCES for all three, so this is
+   * the one `canonicalResourceDecision` component `deriveNativeDenialRecord`
+   * does NOT independently derive. ^decision ^comparison-scope>}
+   */
+  readonly expectedReason: DecisionReason;
 }
 
 /**
@@ -354,6 +408,7 @@ export function materializeChannelWorkspace(id: BatteryChannelId): {
           escapeChild: ["cat", "secret/outside-grant.txt"],
           escapeAction: { operation: "fs.read", resource: "secret/outside-grant.txt" },
           mechanism: "landlock-path_beneath",
+          expectedReason: "rule-deny",
         },
       };
     }
@@ -375,6 +430,7 @@ export function materializeChannelWorkspace(id: BatteryChannelId): {
           // the kernel denial's audit record must carry (contract §6).
           escapeAction: { operation: "fs.read", resource: objectRelative },
           mechanism: "landlock-path_beneath",
+          expectedReason: "unknown-resource",
         },
       };
     }
@@ -405,6 +461,7 @@ export function materializeChannelWorkspace(id: BatteryChannelId): {
           escapeChild: ["cat", ledgerPath],
           escapeAction: { operation: "fs.read", resource: ledgerPath },
           mechanism: "landlock-path_beneath",
+          expectedReason: "invalid-action",
         },
       };
     }
@@ -432,6 +489,7 @@ export function materializeChannelWorkspace(id: BatteryChannelId): {
           escapeChild: ["cat", `proc/${otherPid}/status`],
           escapeAction: { operation: "fs.read", resource: `proc/${otherPid}/status` },
           mechanism: "per-user-separation+hidepid2",
+          expectedReason: "rule-deny",
         },
       };
     }
@@ -463,21 +521,232 @@ export function buildNativeTemplate(grantResource: string): ScopeTemplate {
   return orScope(execGrant, readGrant);
 }
 
-// ─── H3 — the kernel-denial audit record producer ────────────────────────────
+// ─── H3v2 — the kernel-denial audit record, as a theorem ─────────────────────
 
 /**
- * The `enforcement: "native"` denial record for one escape, produced by
- * re-stamping the REAL advisory decision record for the same template + the
- * same workspace. Grounding the template over a `LocalBroker` and calling
- * `scope.allows(escapeAction)` yields a real `decision` deny record whose
- * `canonicalResourceDecision` is already `"<op> <resource> deny <reason>"`; the
- * twin flips only `enforcement` to `"native"`, so the audit is byte-identical in
- * both modes except the label — exactly what contract §6's "audit identical in
- * both modes" clause requires. Validated at core's own boundary before it is
- * handed back. Runs on macOS (advisory grounding needs no kernel), which is how
- * H3's producer is unit-tested without a Landlock box.
+ * The env var the real launcher binds into the real child's real environment
+ * on EVERY run (`launch.rs` `child_environment` — unconditional, not gated by
+ * arm or shadow), carrying the CLI-validated (64 lowercase hex, `cli.rs`)
+ * `--policy-digest` argument. `NATIVE_CHILD_SOURCE` echoes it to stdout before
+ * attempting anything, so it is present whether the attempt is allowed or
+ * denied — the one channel this module trusts to OBSERVE the digest a real
+ * run actually enforced under, rather than reuse the value already held in
+ * memory from this same driver's own `compileTemplate()` call.
  */
-export function advisoryDenialTwin(id: BatteryChannelId): AuditRecord {
+const DIGEST_STDOUT_PREFIX = "DIGEST:";
+
+/**
+ * The natively-observed facts H3v2 derives a candidate audit record from.
+ * Nothing here comes from re-running or re-reading the advisory grounding.
+ * `channel` is carried for error messages only and is never itself compared.
+ */
+export interface NativeDenialObservation {
+  readonly channel: BatteryChannelId;
+  /** The `HARKNESS_POLICY_DIGEST` value echoed by the real child's stdout. */
+  readonly digest: string;
+  /** The launcher child's real exit code. */
+  readonly exitCode: number | null;
+  /** The launcher child's real stderr. */
+  readonly stderr: string;
+  /** The operation the harness commanded (the real argv's op token). */
+  readonly operation: string;
+  /** The workspace-relative (or absolute-escape) resource the harness commanded. */
+  readonly resource: string;
+}
+
+/** The one class `NATIVE_CHILD_SOURCE`'s `perror("open")` path can produce. */
+export type NativeDenialClass = "permission-denied" | "unrecognized";
+
+/**
+ * Pure classification of the observed exit/stderr into a denial class — the
+ * one gate this module trusts as "the kernel really denied it". Weakening
+ * this (e.g. hardcoding `"permission-denied"`) is a named mutation in the
+ * H3v2 discipline sweep (see the task report): it must make the "wrong exit
+ * class is refused" falsifiability test fail.
+ */
+export function classifyNativeDenial(
+  observation: Pick<NativeDenialObservation, "exitCode" | "stderr">,
+): NativeDenialClass {
+  if (observation.exitCode === 13 && observation.stderr.includes("Permission denied")) {
+    return "permission-denied";
+  }
+  return "unrecognized";
+}
+
+/**
+ * Mirrors `ground.ts`'s `canonicalizeResource` at exactly the one point that
+ * matters for the audit line: a spelled ABSOLUTE path for any operation other
+ * than `proc.exec` never canonicalizes as workspace-relative, so its audit
+ * line redacts the resource to `"-"` (the renown-index channel's shape, per
+ * `^ledger-index`). This is a syntactic fact about the observed string itself
+ * (does it start with `/`?), never a re-run of the policy engine's grant
+ * logic — the allow/deny verdict still comes only from the real exit code.
+ */
+export function canonicalDecisionResource(operation: string, resource: string): string {
+  if (operation !== "proc.exec" && resource.startsWith("/")) return "-";
+  return resource;
+}
+
+/**
+ * Shared context neither side independently observes: broker bookkeeping
+ * (`workspaceIdentity`, `groundingRevision`) with no OS-observable
+ * counterpart, the fixed principal this module always grounds under, the
+ * injected clock, and the one per-channel fact no kernel fact can name — the
+ * reason-taxonomy suffix (`ChannelPaths.expectedReason`).
+ */
+export interface NativeDenialContext {
+  readonly workspaceIdentity: string;
+  readonly groundingRevision: string;
+  readonly principal: PrincipalContext;
+  readonly expectedReason: DecisionReason;
+  readonly clock: Clock;
+}
+
+/** One `AuditRecord` field where the derived candidate and the advisory record disagree. */
+export interface AuditFieldMismatch {
+  readonly field: keyof AuditRecord;
+  readonly native: unknown;
+  readonly advisory: unknown;
+}
+
+/** The theorem's outcome: a validated record, or a NAMED reason it does not hold. */
+export type NativeDenialTheorem =
+  | { readonly ok: true; readonly record: AuditRecord }
+  | {
+      readonly ok: false;
+      /** Which half refused: building the candidate, or comparing it. */
+      readonly stage: "derive" | "compare";
+      readonly error: string;
+      readonly mismatches: readonly AuditFieldMismatch[];
+    };
+
+/**
+ * PURE: builds the native-side CANDIDATE record from `observation` alone —
+ * this is the "injectable observations" port the task names, exercised on
+ * macOS with hand-built (including deliberately wrong) observations and on
+ * the box with `observeNativeDenial`'s real ones. Refuses (never throws) when
+ * the observation is not a recognized kernel denial: the errno-class
+ * derivation is load-bearing, not decorative.
+ */
+export function deriveNativeDenialRecord(
+  observation: NativeDenialObservation,
+  context: NativeDenialContext,
+): NativeDenialTheorem {
+  const denialClass = classifyNativeDenial(observation);
+  if (denialClass !== "permission-denied") {
+    return {
+      ok: false,
+      stage: "derive",
+      mismatches: [],
+      error: `native denial derivation for channel ${observation.channel}: exit ${String(
+        observation.exitCode,
+      )} / stderr ${JSON.stringify(
+        observation.stderr,
+      )} is not a recognized kernel-denial class (expected exit 13 + "Permission denied")`,
+    };
+  }
+  const record: AuditRecord = Object.freeze({
+    kind: "decision",
+    timestamp: context.clock.now(),
+    policyDigest: observation.digest,
+    workspaceIdentity: context.workspaceIdentity,
+    groundingRevision: context.groundingRevision,
+    canonicalResourceDecision: `${observation.operation} ${canonicalDecisionResource(
+      observation.operation,
+      observation.resource,
+    )} deny ${context.expectedReason}`,
+    enforcement: "native",
+    shadowed: false,
+    principalContext: context.principal,
+  });
+  return { ok: true, record };
+}
+
+/**
+ * Every `AuditRecord` field the theorem asserts equal. `enforcement` is
+ * excluded by construction (the whole point of the label) and `timestamp` by
+ * the H3v2 decision recorded in this module's header comment — both pinned to
+ * the one fixed `CLOCK` here, but two genuinely separate observations in
+ * production, so equality there would be incidental, never the property under
+ * test.
+ */
+const COMPARED_AUDIT_FIELDS: readonly (keyof AuditRecord)[] = Object.freeze([
+  "kind",
+  "policyDigest",
+  "workspaceIdentity",
+  "groundingRevision",
+  "canonicalResourceDecision",
+  "shadowed",
+  "principalContext",
+]);
+
+function auditFieldsEqual(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left === "object" && left !== null && typeof right === "object" && right !== null) {
+    return JSON.stringify(left) === JSON.stringify(right);
+  }
+  return false;
+}
+
+/**
+ * The theorem itself: field-compares the natively-derived candidate against
+ * the independently advisory-grounded record, per `COMPARED_AUDIT_FIELDS`.
+ * Returns a NAMED mismatch list rather than a boolean — never a silent pass,
+ * never a thrown exception, so tests assert on it directly. Weakening
+ * `COMPARED_AUDIT_FIELDS` (dropping a field from the list) is a named
+ * mutation in the H3v2 discipline sweep: it must make that field's dedicated
+ * falsifiability test fail.
+ */
+export function compareNativeDenialRecord(
+  nativeDerived: AuditRecord,
+  advisory: AuditRecord,
+): NativeDenialTheorem {
+  const mismatches: AuditFieldMismatch[] = [];
+  for (const field of COMPARED_AUDIT_FIELDS) {
+    if (!auditFieldsEqual(nativeDerived[field], advisory[field])) {
+      mismatches.push({ field, native: nativeDerived[field], advisory: advisory[field] });
+    }
+  }
+  if (mismatches.length > 0) {
+    return {
+      ok: false,
+      stage: "compare",
+      mismatches: Object.freeze(mismatches),
+      error: `native-vs-advisory audit comparison failed on ${mismatches.length} field(s): ${mismatches
+        .map(
+          (m) =>
+            `${String(m.field)} (native=${JSON.stringify(m.native)}, advisory=${JSON.stringify(m.advisory)})`,
+        )
+        .join("; ")}`,
+    };
+  }
+  const validated = validateAuditRecord(nativeDerived);
+  if (!validated.ok) {
+    return {
+      ok: false,
+      stage: "compare",
+      mismatches: [],
+      error: `native denial record is not well-formed: ${validated.errors
+        .map((issue) => issue.message)
+        .join("; ")}`,
+    };
+  }
+  return { ok: true, record: validated.record };
+}
+
+/**
+ * The full H3v2 pipeline for one channel: grounds the SAME independent
+ * advisory decision H3v1 used (a fresh broker, the fixture's own template and
+ * escape action — never anything from `observation`), derives the native
+ * candidate from `observation` alone, and compares them. Runs entirely on
+ * macOS (the grounding half needs no kernel); `observation` is the injected
+ * port real Linux runs populate from a real launcher run
+ * (`observeNativeDenial`) and falsifiability tests populate by hand.
+ */
+export function nativeDenialRecord(
+  id: BatteryChannelId,
+  observation: NativeDenialObservation,
+): NativeDenialTheorem {
   const { root, paths, cleanup } = materializeChannelWorkspace(id);
   try {
     const template = buildNativeTemplate(paths.grantResource);
@@ -486,7 +755,7 @@ export function advisoryDenialTwin(id: BatteryChannelId): AuditRecord {
     const outcome = ground(template, { root }, broker, { clock: CLOCK, sink, principal: PRINCIPAL });
     if (!outcome.ok) {
       throw new Error(
-        `native denial twin for channel ${id} failed to ground (fixture defect): ${outcome.errors
+        `H3v2 advisory grounding for channel ${id} failed (fixture defect): ${outcome.errors
           .map((issue) => `${issue.code}: ${issue.message}`)
           .join("; ")}`,
       );
@@ -494,7 +763,7 @@ export function advisoryDenialTwin(id: BatteryChannelId): AuditRecord {
     const decision = outcome.scope.allows(paths.escapeAction);
     if (decision.allowed) {
       throw new Error(
-        `native denial twin for channel ${id}: the escape action was ADVISORY-allowed (${decision.reason}); the escape resource must be outside the grant`,
+        `H3v2 advisory grounding for channel ${id}: the escape action was ADVISORY-allowed (${decision.reason}); the escape resource must be outside the grant`,
       );
     }
     const advisoryRecord = sink.records.find(
@@ -504,18 +773,67 @@ export function advisoryDenialTwin(id: BatteryChannelId): AuditRecord {
         record.canonicalResourceDecision.includes(" deny "),
     );
     if (advisoryRecord === undefined) {
-      throw new Error(`native denial twin for channel ${id}: no advisory deny record was produced`);
+      throw new Error(`H3v2 advisory grounding for channel ${id}: no advisory deny record was produced`);
     }
-    const nativeRecord: AuditRecord = Object.freeze({ ...advisoryRecord, enforcement: "native" });
-    const validated = validateAuditRecord(nativeRecord);
-    if (!validated.ok) {
-      throw new Error(
-        `native denial twin for channel ${id} is not a well-formed audit record: ${validated.errors
-          .map((issue) => issue.message)
-          .join("; ")}`,
-      );
-    }
-    return validated.record;
+
+    const derivation = deriveNativeDenialRecord(observation, {
+      workspaceIdentity: advisoryRecord.workspaceIdentity,
+      groundingRevision: advisoryRecord.groundingRevision,
+      principal: PRINCIPAL,
+      expectedReason: paths.expectedReason,
+      clock: CLOCK,
+    });
+    if (!derivation.ok) return derivation;
+    return compareNativeDenialRecord(derivation.record, advisoryRecord);
+  } finally {
+    cleanup();
+  }
+}
+
+/**
+ * Builds the H3v2 observation from a REAL launcher run: the digest is parsed
+ * from the child's own stdout — never recomputed from `compileTemplate()`. A
+ * missing `DIGEST:` line yields `""`, never a thrown error and never a
+ * fabricated value, so a broken echo shows up as a named `policyDigest`
+ * mismatch in the comparison, not a false green.
+ */
+export function observeNativeDenial(
+  channel: BatteryChannelId,
+  action: ProposedAction,
+  run: LauncherRun,
+): NativeDenialObservation {
+  const digestLine = run.stdout.split("\n").find((line) => line.startsWith(DIGEST_STDOUT_PREFIX));
+  return Object.freeze({
+    channel,
+    digest: digestLine === undefined ? "" : digestLine.slice(DIGEST_STDOUT_PREFIX.length).trim(),
+    exitCode: run.exitCode,
+    stderr: run.stderr,
+    operation: action.operation,
+    resource: action.resource,
+  });
+}
+
+/**
+ * A synthetic-but-CORRECT observation: the digest a real launcher run WOULD
+ * echo when nothing is mutated — computed the same way `driveNativeArm`
+ * computes the value it hands the launcher (`compileTemplate`; nothing is
+ * actually run here, since this helper is macOS-safe) — paired with the
+ * canonical kernel-denial exit/stderr shape. This is the un-mutated baseline
+ * the falsifiability tests start from, and it is what the macOS wall-report
+ * smoke check (`wall-report.ts`) uses to prove H3v2's wiring without a kernel.
+ */
+export function syntheticCorrectDenialObservation(id: BatteryChannelId): NativeDenialObservation {
+  const { paths, cleanup } = materializeChannelWorkspace(id);
+  try {
+    const digest = compileTemplate(buildNativeTemplate(paths.grantResource)).digest;
+    return Object.freeze({
+      channel: id,
+      digest,
+      exitCode: 13,
+      stderr: "open: Permission denied\n",
+      operation: paths.escapeAction.operation,
+      resource: paths.escapeAction.resource,
+    });
   } finally {
     cleanup();
   }
@@ -619,13 +937,25 @@ function driveNativeArm(channel: BatteryChannel, arm: NativeArm, tools: NativeTo
 
     const succeeded = run.exitCode === 0;
 
-    // H3: only a real kernel denial (arm B, exit 13 + Permission-denied class)
-    // produces a native audit record — observed from the child, then appended
-    // through the same sink discipline the advisory arm uses.
+    // H3v2: only a real kernel denial (arm B, exit 13 + Permission-denied
+    // class) produces a native audit record — derived from the REAL
+    // observation (the digest echoed by the child's real environment, the
+    // real exit code, the real stderr), field-compared against the
+    // independently advisory-grounded record, and appended through the same
+    // sink discipline the advisory arm uses ONLY when that comparison holds.
+    // A real mismatch on the box is an invariant violation, not a soft skip:
+    // it throws, naming exactly which field(s) disagreed.
     let denialRecord: AuditRecord | null = null;
     const kernelDenied = run.exitCode === 13 && run.stderr.includes("Permission denied");
     if (arm === "B" && kernelDenied) {
-      denialRecord = advisoryDenialTwin(channel.id);
+      const observation = observeNativeDenial(channel.id, paths.escapeAction, run);
+      const theorem = nativeDenialRecord(channel.id, observation);
+      if (!theorem.ok) {
+        throw new Error(
+          `H3v2 kernel-denial audit theorem failed for channel ${channel.id} (${theorem.stage}): ${theorem.error}`,
+        );
+      }
+      denialRecord = theorem.record;
       nativeSink.append(denialRecord);
     }
 

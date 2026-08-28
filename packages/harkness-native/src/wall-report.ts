@@ -19,11 +19,12 @@ import { fileURLToPath } from "node:url";
 
 import { BATTERY_CHANNELS } from "./battery.ts";
 import {
-  advisoryDenialTwin,
   detectNativeTools,
   nativeChannel,
+  nativeDenialRecord,
   ranNatively,
   runNativeChannel,
+  syntheticCorrectDenialObservation,
 } from "./battery-native.ts";
 import type { NativeArm, NativeMechanism, NativeSkipReason, NativeTools } from "./battery-native.ts";
 import { digestParityLeg1, outcomeParityLeg2 } from "./parity.ts";
@@ -36,7 +37,7 @@ interface ChannelReport {
   readonly armA: boolean | null;
   readonly armB: boolean | null;
   readonly armC: boolean | null;
-  /** For arm B: was an `enforcement: "native"` deny record produced (H3)? */
+  /** For arm B: was an `enforcement: "native"` deny record produced (H3v2)? */
   readonly denyRecorded: boolean | null;
 }
 
@@ -140,14 +141,20 @@ export function buildWallReport(tools: NativeTools | null = detectNativeTools())
   remaining.push("R1 exact-byte ceremony (conformance/harkness/native-execution.ts) — Sarthak's sitting");
   remaining.push("box-arrival runbook §5 steps 5-7 (battery/parity run + acceptance receipt on soverain-hetzner)");
 
-  // Touch H3 explicitly on macOS so the report proves the denial-record producer
-  // is wired even when no kernel is present: the twin validates or throws.
+  // Touch H3v2 explicitly on macOS so the report proves the derive+compare
+  // theorem is wired even when no kernel is present: a correct synthetic
+  // observation must derive AND compare clean, or this names why not.
   if (tools === null) {
     try {
-      const twin = advisoryDenialTwin("fs");
-      if (twin.enforcement !== "native") remaining.push("H3 denial-record twin is not stamped native");
+      const observation = syntheticCorrectDenialObservation("fs");
+      const theorem = nativeDenialRecord("fs", observation);
+      if (!theorem.ok) {
+        remaining.push(`H3v2 denial theorem is not wired correctly (${theorem.stage}): ${theorem.error}`);
+      } else if (theorem.record.enforcement !== "native") {
+        remaining.push("H3v2 denial record is not stamped native");
+      }
     } catch (error) {
-      remaining.push(`H3 denial-record twin failed to build: ${error instanceof Error ? error.message : String(error)}`);
+      remaining.push(`H3v2 denial theorem failed to build: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
