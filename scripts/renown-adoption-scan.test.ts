@@ -76,6 +76,18 @@ describe("code-side classification (through the real host profiles)", () => {
     const plain = 'fn main() { let s = "{<no>}"; } // note\n';
     expect(classifyCode("native/src/plain.rs", plain).classification).toBe("commented-plain");
   });
+
+  test("Track M4: shell files classify through the shell profile — a `#` comment counts, a `#` inside a string does not", () => {
+    const rn = "#!/usr/bin/env bash\n# {<Deploy in order. ^decision>}\necho hi\n";
+    expect(classifyCode("checkpoints/demo.sh", rn).classification).toBe("renown-commented");
+    const plain = 'echo "{<no ^tag>}" # just a plain note\n';
+    expect(classifyCode("checkpoints/plain.sh", plain).classification).toBe("commented-plain");
+  });
+
+  test("Track M4: a single-quoted heredoc/string payload is visible to the shell profile too", () => {
+    const heredoc = "cat <<'EOF'\n{<Payload sequence. ^decision>}\nEOF\n";
+    expect(classifyCode("checkpoints/heredoc.sh", heredoc).classification).toBe("renown-commented");
+  });
 });
 
 describe("package aggregation", () => {
@@ -95,6 +107,13 @@ describe("package aggregation", () => {
     expect(shouldScanCode("node_modules/x/a.ts")).toBe(false);
     expect(shouldScanCode(".worktrees/w/src/a.ts")).toBe(false);
     expect(shouldScanCode("packages/p/src/types.d.ts")).toBe(false);
+  });
+
+  test("Track M4: shouldScanCode's denominator gains non-test .sh files", () => {
+    expect(shouldScanCode("checkpoints/svrn-demo.sh")).toBe(true);
+    expect(shouldScanCode("bootstrap/linux/bin/doctor.sh")).toBe(true);
+    expect(shouldScanCode("packages/p/test/fixture.sh")).toBe(false);
+    expect(shouldScanCode("node_modules/x/a.sh")).toBe(false);
   });
 
   test("aggregate produces the dogfood/renown-adoption@1 shape with consistent totals", () => {
@@ -121,6 +140,17 @@ describe("package aggregation", () => {
     const pkg = report.code.perPackage.find((p) => p.package === "packages/p");
     expect(pkg).toMatchObject({ renownCommented: 1, commentedPlain: 1, uncommented: 0 });
   });
+
+  test("Track M4: a .sh file's classification naturally joins its top-level-directory package row, no special-casing", () => {
+    const code = [
+      classifyCode("packages/p/src/a.ts", "// {<x ^t>}\nexport const a = 1;\n"),
+      classifyCode("checkpoints/svrn-demo.sh", "# {<y ^t>}\necho hi\n"),
+      classifyCode("checkpoints/plain.sh", "echo hi\n"),
+    ];
+    const report = aggregate([], code, "2026-08-28T00:00:00.000Z");
+    const pkg = report.code.perPackage.find((p) => p.package === "checkpoints");
+    expect(pkg).toMatchObject({ renownCommented: 1, commentedPlain: 0, uncommented: 1 });
+  });
 });
 
 describe("the .rn projection", () => {
@@ -134,5 +164,21 @@ describe("the .rn projection", () => {
     expect(rn).toContain("{<");
     expect(rn).toContain("^measurement");
     expect(rn).toContain("1/1");
+  });
+
+  test("Track M1 fix (b): the header pins the 'sequence = counted occurrence' definition", () => {
+    const report = aggregate([], [], "2026-08-28T00:00:00.000Z");
+    const rn = renderRnProjection(report);
+    expect(rn).toContain("sequence = counted occurrence");
+  });
+
+  test("Track M1 fix (c): the report records the deep-import deviation as an owed export ceremony", () => {
+    const report = aggregate([], [], "2026-08-28T00:00:00.000Z");
+    const rn = renderRnProjection(report);
+    expect(rn.toLowerCase()).toContain("deep import");
+    expect(rn).toContain("resolve.ts");
+    expect(rn.toLowerCase()).toContain("owed");
+    expect(rn).toContain("rustProfile");
+    expect(rn).toContain("shellProfile");
   });
 });

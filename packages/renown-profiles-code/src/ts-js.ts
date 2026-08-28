@@ -63,7 +63,7 @@ import type { DocumentId, HostRegion, RegionKind, RenownDiagnostic, RnCode, Sour
 
 // ─── §3.3 shared shapes (owned here) ──────────────────────────────────────────
 
-export type CodeProfileName = "ts-js" | "python" | "rust";
+export type CodeProfileName = "ts-js" | "python" | "rust" | "shell";
 
 export interface CodeProfile {
   readonly name: CodeProfileName;

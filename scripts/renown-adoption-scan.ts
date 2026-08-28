@@ -7,13 +7,18 @@
  * {<Doc side: every tracked `.rn` file is classified by `{<` sequence count —
  * annotated (≥1 sequence per ~100 lines, or ≥3 total), thin (≥1), bare (0) —
  * and a file of ≥100 lines with zero sequences is flagged renown-in-name-only,
- * the §1 finding's own definition. Code side: every tracked non-test `.ts`
- * and `.rs` file is scanned with the REAL host profiles
- * (`profileForPathExtended` → ts-js / rust CodeProfile.scan), so a `{<`
- * inside a string literal never counts and only comment prose decides the
- * class; a file whose scan fails loudly (RN102) falls back to a comment-span
- * regex rather than being dropped, and the fallback is counted honestly in
- * the report. ^contract ^invariant>}
+ * the §1 finding's own definition. Code side: every tracked non-test `.ts`,
+ * `.rs`, and (Track M4) `.sh` file is scanned with the REAL host profiles
+ * (`profileForPathExtended` → ts-js / rust / shell CodeProfile.scan), so only
+ * prose the profile itself recognizes decides the class — for ts-js/rust that
+ * means every string literal is opaque and never counts, while for shell a
+ * single-quoted string or a quoted-delimiter heredoc body counts too (bash
+ * disables all expansion in both, so their content is as static as a
+ * comment's; a double-quoted string or a bare-delimiter heredoc stays
+ * opaque, same as any other profile's strings). A file whose scan fails
+ * loudly (RN102) falls back to a comment-span regex rather than being
+ * dropped, and the fallback is counted honestly in the report. ^contract
+ * ^invariant>}
  *
  * {<This scanner lives in `scripts/` because the protected-surface manifest
  * (fleet/config/protected-surface.manifest.json) protects only NAMED
@@ -186,7 +191,10 @@ export function shouldScanCode(path: string): boolean {
   if (path.includes("node_modules/") || path.startsWith(".worktrees/") || path.includes("/.worktrees/")) return false;
   if (TEST_PATH.test(path)) return false;
   if (path.endsWith(".test.ts") || path.endsWith(".spec.ts") || path.endsWith(".d.ts")) return false;
-  return path.endsWith(".ts") || path.endsWith(".rs");
+  // Track M4 (plans/dogfooding-closure_20260828.rn, M1 fix a): the
+  // denominator gains non-test .sh files, scanned via the shell profile
+  // registered in resolve.ts — ADR-0030 already named .sh in scope.
+  return path.endsWith(".ts") || path.endsWith(".rs") || path.endsWith(".sh");
 }
 
 // ─── Aggregation ──────────────────────────────────────────────────────────────
@@ -243,12 +251,27 @@ export function renderRnProjection(report: AdoptionReport): string {
   lines.push(`Generated ${report.generatedAt} by \`bun run scan:renown-adoption\`. Machine`);
   lines.push("twin: `fleet/reports/dogfood/renown-adoption.json` (`dogfood/renown-adoption@1`).");
   lines.push("");
+  lines.push("{<Definition, pinned: sequence = counted occurrence of `{<` — a literal");
+  lines.push("substring count, not a grammar-validated parse (Track M1 fix b, plans/");
+  lines.push("dogfooding-closure_20260828.rn). An unclosed opener, or one sitting inside a");
+  lines.push("string/heredoc payload the shell profile also treats as prose, still counts;");
+  lines.push("this is deliberate honesty over precision, the scanner's own definition, not");
+  lines.push("a claim every count names a well-formed sequence. ^definition ^measurement>}");
+  lines.push("");
+  lines.push("{<Deviation, owed: this scanner deep-imports");
+  lines.push("`packages/renown-profiles-code/src/resolve.ts` directly instead of the");
+  lines.push("package barrel (`src/index.ts`) — `rustProfile` and `shellProfile` already");
+  lines.push("dispatch correctly through `profileForPathExtended`/`codeProfileByName`, but");
+  lines.push("neither is re-exported from the protected barrel yet (Track M3/M4 fix c,");
+  lines.push("plans/dogfooding-closure_20260828.rn §3). Retiring this deep import is an");
+  lines.push("owed export ceremony, tracked here until it lands. ^deviation ^owed>}");
+  lines.push("");
   lines.push(`{<Docs: ${docs.annotated}/${docs.rnFiles} tracked .rn files are annotated (${docPct}%),`);
   lines.push(`${docs.thin} thin, ${docs.bare} bare; ${docs.inNameOnly.length} are renown-in-name-only`);
   lines.push("(≥100 lines, zero sequences). ^measurement ^docs-adoption>}");
   lines.push("");
-  lines.push(`{<Code: ${code.totals.renownCommented}/${code.totals.files} tracked non-test .ts/.rs files carry`);
-  lines.push(`at least one renown sequence in comments (${codePct}%); ${code.totals.commentedPlain} are`);
+  lines.push(`{<Code: ${code.totals.renownCommented}/${code.totals.files} tracked non-test .ts/.rs/.sh files`);
+  lines.push(`carry at least one renown sequence in comments (${codePct}%); ${code.totals.commentedPlain} are`);
   lines.push(`commented in plain prose, ${code.totals.uncommented} have no comments at all,`);
   lines.push(`${code.totals.regexFallbacks} needed the regex fallback instead of a host-profile scan.`);
   lines.push("^measurement ^code-adoption>}");
@@ -283,7 +306,7 @@ function main(): void {
     .filter((path) => !path.includes("node_modules/") && !path.startsWith(".worktrees/"))
     .map((path) => classifyDoc(path, readFileSync(join(REPO_ROOT, path), "utf8")));
 
-  const code: CodeResult[] = [...gitLsFiles("*.ts"), ...gitLsFiles("*.rs")]
+  const code: CodeResult[] = [...gitLsFiles("*.ts"), ...gitLsFiles("*.rs"), ...gitLsFiles("*.sh")]
     .filter(shouldScanCode)
     .map((path) => classifyCode(path, readFileSync(join(REPO_ROOT, path), "utf8")));
 
