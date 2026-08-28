@@ -295,7 +295,14 @@ function containmentDistance(
   top: string,
   cache: Map<string, number>,
 ): number {
-  const key = `${source} ${top}`;
+  // {<The cache key joins the two sequence ids with a NUL separator, written
+  // as the JS/TS NUL escape rather than a raw byte: a raw NUL earlier made
+  // grep (and `git diff`) classify this whole file as binary — the engine
+  // `renown recall` exists to replace treated as opaque by the very tool it
+  // replaces. The escape yields the byte-identical runtime string (still a
+  // NUL between the two ids) with the source itself staying plain text.
+  // ^decision ^grep-visible>}
+  const key = `${source}\u0000${top}`;
   const held = cache.get(key);
   if (held !== undefined) return held;
 

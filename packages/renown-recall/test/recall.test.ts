@@ -683,3 +683,18 @@ describe("runCli seam", () => {
     expect(result.stdout.startsWith("{")).toBe(false);
   });
 });
+
+// ─── Source hygiene: recall.ts must stay grep-visible (Track R plan §2, R4) ──
+
+describe("source hygiene", () => {
+  test("recall.ts carries no raw NUL byte: grep (and git diff) must see it as text, never binary", () => {
+    // {<Pin, by construction rather than by inspection: a single raw NUL byte
+    // once made every plain-text tool classify this file as binary — the
+    // RAG-replacement engine's own core file, opaque to the very search
+    // policy it exists to serve. The fix is the `\u0000` JS/TS escape
+    // (byte-identical runtime string); this test pins the fix. ^invariant
+    // ^grep-visible>}
+    const source = readFileSync(fileURLToPath(new URL("../src/recall.ts", import.meta.url)));
+    expect(source.includes(0)).toBe(false);
+  });
+});
