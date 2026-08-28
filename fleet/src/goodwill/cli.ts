@@ -1,9 +1,13 @@
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { backfillTradeoffUsefulness } from "./backfill.ts";
+import { ingestGitLedger } from "./git-ledger.ts";
+import { ingestInfluenceStamps, syntheticPrincipleRef } from "./influence-scan.ts";
+import { replayTide, runTide, shadowTidePolicy } from "./tide.ts";
+import { rational } from "./rational.ts";
 import { discoverGoodwillAdapters, adapterInventoryDigest } from "./adapters.ts";
 import { decisionCandidateDigest } from "./candidate.ts";
-import { canonicalJson } from "./canonical.ts";
+import { canonicalJson, goodwillDigest } from "./canonical.ts";
 import { createDecisionPacket, validateDecisionPacket, type FleetDecisionPacket, type FleetDecisionPacketBody } from "./decisions.ts";
 import { serveBAndWThinking, type PrincipleDefinitionDepth } from "./definition.ts";
 import { goodwillInterfaceCensusDigest, scanGoodwillInterfaces } from "./interfaces.ts";
@@ -28,6 +32,8 @@ export interface GoodwillCliOptions {
   readonly signingKey?: string;
   readonly signatureNamespace?: string;
   readonly notify?: boolean;
+  readonly asOf?: string;
+  readonly tide?: string;
 }
 
 function loadJson(path: string): unknown {
@@ -103,6 +109,77 @@ export async function runGoodwillCommand(options: GoodwillCliOptions): Promise<n
       process.stdout.write(`${canonicalJson({ discovered: events.length, inserted: outcomes.filter((item) => item.created).length, principal })}\n`);
       return 0;
     }
+    if (options.action === "ingest-git") {
+      const principal = options.principal ?? "primary-superuser";
+      const report = ingestGitLedger(options.root, store, principal);
+      process.stdout.write(`${canonicalJson({ principal, ...report })}\n`);
+      return 0;
+    }
+    if (options.action === "scan-influence") {
+      const principal = options.principal ?? "primary-superuser";
+      const report = ingestInfluenceStamps(options.root, store, principal);
+      process.stdout.write(`${canonicalJson({ principal, ...report })}\n`);
+      return 0;
+    }
+    if (options.action === "tide-run") {
+      const principal = options.principal ?? "primary-superuser";
+      const asOf = options.asOf ?? new Date().toISOString();
+      const events = store.events({ evaluatorPrincipal: principal });
+      const units = events.filter((event) => event.schema === "goodwill-value-event@1").map((event) => (event as { unit: string }).unit);
+      const outcome = runTide({
+        store,
+        evaluatorPrincipal: principal,
+        principle: syntheticPrincipleRef("renown-first-search"),
+        policy: shadowTidePolicy(units, asOf),
+        asOf,
+        decayRate: rational(1, 2),
+        scorerDigest: goodwillDigest("shadow-tide-scorer@1"),
+      });
+      process.stdout.write(`${canonicalJson({ created: outcome.created, tideId: outcome.record.tideId, tideIndex: outcome.record.tideIndex, asOf: outcome.record.asOf, status: outcome.record.status, goodwill: outcome.record.goodwill, carried: outcome.record.carried, freshMint: outcome.record.freshMint, contactSheetEntries: outcome.record.contactSheet.length })}\n`);
+      return 0;
+    }
+    if (options.action === "tide-replay") {
+      const principal = options.principal ?? "primary-superuser";
+      const target = options.tide ?? (() => {
+        const latest = store.latestTide(principal);
+        if (latest === null) throw new Error("fleet goodwill tide-replay: no tide has run yet");
+        return (JSON.parse(latest) as { tideId: string }).tideId;
+      })();
+      const outcome = replayTide(store, target);
+      process.stdout.write(`${canonicalJson({ tideId: target, identical: outcome.identical })}\n`);
+      return outcome.identical ? 0 : 1;
+    }
+    if (options.action === "tide-report") {
+      const principal = options.principal ?? "primary-superuser";
+      const events = store.events({ evaluatorPrincipal: principal });
+      const engagementEventsIngested = events.filter((event) => event.schema === "goodwill-value-event@1").length;
+      const influenceEdges = events.filter((event) => event.schema === "goodwill-event@1").length;
+      const tides = store.tides(principal);
+      const latest = tides.at(-1);
+      const latestTideId = latest === undefined ? null : (JSON.parse(latest) as { tideId: string }).tideId;
+      const replayByteIdentical = latestTideId === null ? false : replayTide(store, latestTideId).identical;
+      const emitters = [...new Set(events.map((event) => event.emitter))].sort();
+      const report = {
+        generatedAt: new Date().toISOString(),
+        schemaVersion: "dogfood/tide@1",
+        engagementEventsIngested,
+        influenceEdges,
+        shadowTidesRun: tides.length,
+        replayByteIdentical,
+        wallPrecondition: "pending-W5W6-R1",
+        notes: [
+          `emitters: ${emitters.join(", ") || "none"}`,
+          "shadow mode: goodwill ranks and explains; nothing reads it for authority (contracts.ts prohibitions)",
+          "contact sheet is written and decayed; nothing reads it yet (tide.ts ^narrowings)",
+          latestTideId === null ? "no shadow tide has run yet" : `latest tide: ${latestTideId}`,
+        ],
+      };
+      const outPath = join(options.root, "fleet/reports/dogfood/tide.json");
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+      process.stdout.write(`${canonicalJson(report)}\n`);
+      return 0;
+    }
     if (options.action === "checkpoint") {
       const principal = options.principal ?? "primary-superuser";
       process.stdout.write(`${canonicalJson(store.checkpoint(principal, new Date().toISOString()))}\n`);
@@ -145,7 +222,7 @@ export async function runGoodwillCommand(options: GoodwillCliOptions): Promise<n
       });
       return 0;
     }
-    process.stdout.write("fleet goodwill commands: adapters, interfaces, ingest --input <events>, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
+    process.stdout.write("fleet goodwill commands: adapters, interfaces, ingest --input <events>, ingest-git [--principal <id>], scan-influence [--principal <id>], tide-run [--as-of <utc>] [--principal <id>], tide-replay [--tide <id>], tide-report, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
     return options.action === "help" ? 0 : 2;
   } finally {
     store.close();

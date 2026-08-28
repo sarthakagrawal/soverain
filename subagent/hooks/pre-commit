@@ -36,6 +36,54 @@ fi
 # ── ADR enforcement (runs for ALL commits) ────────────────────────────────────
 bun "$REPO_ROOT/subagent/hooks/check-adr.ts" || exit 1
 
+# ── Renown compliance, ADR-0030 (runs for ALL commits) ───────────────────────
+# (a) Staged .rn files must pass `renown check --profile markdown` — BLOCK on
+#     diagnostics.
+# (b) Staged new/modified .ts/.rs source files of ≥50 lines with zero renown
+#     sequences in their comments get a WARNING naming ADR-0030 — warn-level
+#     for one sprint, per Track M2 of plans/dogfooding-closure_20260828.rn;
+#     the adoption number in fleet/reports/dogfood/renown-adoption.json
+#     decides whether to harden.
+RENOWN_STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+RENOWN_BLOCKED=0
+if [ -n "$RENOWN_STAGED" ]; then
+  while IFS= read -r staged_file; do
+    [ -f "$REPO_ROOT/$staged_file" ] || continue
+    case "$staged_file" in
+      *.rn)
+        if ! bun "$REPO_ROOT/packages/renown-index/src/cli.ts" check "$REPO_ROOT/$staged_file" --profile markdown; then
+          echo "renown check failed: $staged_file"
+          RENOWN_BLOCKED=1
+        fi
+        ;;
+      *.test.ts|*.spec.ts|*.d.ts)
+        ;;
+      *.ts|*.rs)
+        case "$staged_file" in
+          */test/*|test/*|*/tests/*|node_modules/*|*/node_modules/*|.worktrees/*)
+            ;;
+          *)
+            RENOWN_LINES=$(wc -l < "$REPO_ROOT/$staged_file")
+            if [ "$RENOWN_LINES" -ge 50 ] && ! grep -q '{<' "$REPO_ROOT/$staged_file"; then
+              echo "WARNING: $staged_file (${RENOWN_LINES// /} lines) carries no renown sequences"
+              echo "         in its comments. ADR-0030 requires load-bearing claims in dev"
+              echo "         prose — code comments included — to be authored as renown."
+              echo "         (warn-level; not blocking this commit)"
+            fi
+            ;;
+        esac
+        ;;
+    esac
+  done <<< "$RENOWN_STAGED"
+fi
+if [ "$RENOWN_BLOCKED" -eq 1 ]; then
+  echo "══════════════════════════════════════════════════════"
+  echo "  COMMIT BLOCKED: staged .rn files fail renown check."
+  echo "  Fix the diagnostics above, then commit again."
+  echo "══════════════════════════════════════════════════════"
+  exit 1
+fi
+
 # If no .task-id, this worktree isn't managed — allow commit
 if [ ! -f "$REPO_ROOT/.task-id" ]; then
   exit 0
