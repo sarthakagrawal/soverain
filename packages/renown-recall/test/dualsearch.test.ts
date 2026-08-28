@@ -49,6 +49,12 @@ describe("dualSearch", () => {
     expect(e.both).toEqual(["docs/a.rn"]);
     expect(e.onlyGrep).toEqual(["docs/c.rn"]);
     expect(e.onlyStructured).toEqual(["docs/b.rn"]);
+    // The overlap is the ledger's only similarity number and the one the
+    // retrieval report's medianOverlap is computed from, so it is pinned to a
+    // hand-computed value rather than left to whatever jaccard() returns:
+    // |{a}| / |{a,b,c}| = 1/3. Without this line a jaccard that always returns
+    // zero ships silently into every telemetry line.
+    expect(e.overlap).toBeCloseTo(1 / 3, 3);
     expect(e.task).toBe("unit-test");
     expect(result.recorded).toBe(true);
 
