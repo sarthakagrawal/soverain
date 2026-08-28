@@ -15,11 +15,17 @@
  * ref); gate verdicts come from DECISIONS.rn dated entries, and only entries
  * whose date AND verdict both parse cleanly are ingested — MERGE APPROVED is
  * an explicit-acceptance, SEND BACK a correction, everything else is left on
- * the floor rather than guessed at; SVRN rulings are `answer:` lines in the
- * exact ADR-0041 amendment grammar `answer: <yes|no|alternative> —
- * (<decider>, <YYYY-MM-DD>) <words>` — the legacy pre-amendment form
- * `answer: (Sarthak, <date>) "…"` carries no verdict token and is
- * deliberately NOT ingested. ^decision ^conservative-parse>}
+ * the floor rather than guessed at; SVRN rulings are `answer:` lines, read
+ * under BOTH grammars this corpus actually carries — the ADR-0041 amendment
+ * `answer: <yes|no|alternative> — (<decider>, <YYYY-MM-DD>) <words>` (one
+ * record, dq1, at this writing) and the legacy pre-amendment
+ * `answer: (<decider>, <YYYY-MM-DD>[, verbatim]) <words>` that every other
+ * answered design-questions/*.rn record still uses. Reading only the amended
+ * grammar left the ruling arm dead on the real corpus (eleven ratified
+ * answers, zero ingested — dogfooding-closure-review-1.rn's finding);
+ * parse-not-guess still holds — a line matching NEITHER grammar is left on
+ * the floor, exactly like an unparseable DECISIONS entry.
+ * ^decision ^conservative-parse>}
  *
  * {<Determinism and idempotence: derivation is a pure function of repo state
  * (candidates ordered oldest-first, then by stable ids), and ingestion
@@ -179,39 +185,98 @@ export function deriveDecisionEvents(text: string, evaluatorPrincipal: string): 
   return Object.freeze(events);
 }
 
-// ─── Source (c): SVRN ruling lines (ADR-0041 amendment grammar) ──────────────
+// ─── Source (c): SVRN ruling lines (both grammars this corpus carries) ──────
 
-const RULING_LINE = /^answer:\s*(yes|no|alternative)\s*—\s*\(([^,()]+),\s*(\d{4}-\d{2}-\d{2})\)\s*(.*)$/m;
+/** ADR-0041's amendment grammar — a verdict token, dated and named. */
+const RULING_LINE = /^answer:\s*(yes|no|alternative)\s*—\s*\(([^,()]+),\s*(\d{4}-\d{2}-\d{2})\)\s*(.*)$/gm;
+
+/**
+ * {<The pre-amendment grammar: `(<decider>, <date>[, verbatim]) <words>`, no
+ * verdict token. It is what all eleven of this corpus's other answered
+ * design-questions/*.rn records actually wrote, before ADR-0041 gave rulings
+ * a verdict token at all. A legacy line carries no accept/reject signal by
+ * construction, so `deriveRulingEvents` reads every legacy match as
+ * explicit-acceptance: the one fact a ruling always proves, verdict token or
+ * not, is that Sarthak engaged and decided. Mining the free-text words that
+ * follow for an implied correction (e.g. "overrules the recommendation on
+ * file") would be guessing, not parsing, and this reader does not guess
+ * (^conservative-parse above). ^decision ^legacy-ruling-kind>}
+ */
+const LEGACY_RULING_LINE = /^answer:\s*\(([^,()]+),\s*(\d{4}-\d{2}-\d{2})(?:,\s*verbatim)?\)\s*(.*)$/gm;
+
+/** Shaped like SOME ruling grammar (an opening paren or a verdict word) — health signal for `rulingLikeLinesSkipped`, never itself a source of events. */
+const RULING_SHAPED_LINE = /^answer:\s*(?:\([^)]*\)|(?:yes|no|alternative)\s*—)/m;
 
 export interface RulingSource {
   readonly path: string;
   readonly text: string;
 }
 
+interface RulingLineMatch {
+  readonly atIndex: number;
+  readonly decider: string;
+  readonly date: string;
+  readonly verdict: "yes" | "no" | "alternative" | "legacy";
+  readonly line: string;
+}
+
+/**
+ * {<Every ruling line in the text, either grammar, in document order —
+ * `matchAll` over both patterns rather than one `exec` so a file carrying
+ * more than one dated ruling (an original answer plus a later ADR-0041
+ * amendment, say) yields one event per line instead of capping at the
+ * first (review 1: "the reader also caps at one ruling per file"). The two
+ * grammars never both match the same line — the amended form requires a
+ * verdict word directly after `answer:`, the legacy form requires `(` there
+ * instead — so a line is never double-counted under two readings.
+ * ^invariant ^matchall-not-exec>}
+ */
+function scanRulingLines(text: string): readonly RulingLineMatch[] {
+  const found: RulingLineMatch[] = [];
+  for (const match of text.matchAll(RULING_LINE)) {
+    found.push({ atIndex: match.index, decider: match[2]!.trim(), date: match[3]!, verdict: match[1] as "yes" | "no" | "alternative", line: match[0] });
+  }
+  for (const match of text.matchAll(LEGACY_RULING_LINE)) {
+    found.push({ atIndex: match.index, decider: match[1]!.trim(), date: match[2]!, verdict: "legacy", line: match[0] });
+  }
+  return found.sort((left, right) => left.atIndex - right.atIndex);
+}
+
+/**
+ * {<Idempotency keys and workIds are `path` PLUS the ruling's position among
+ * that file's own matches (`#0`, `#1`, …), never `path` alone: today every
+ * file happens to hold one ruling, but the ledger's own multi-source
+ * discipline (^first-writer-wins above) is about the KEY shape being safe
+ * once a second ruling lands, not about today's corpus. Position is stable
+ * under re-derivation of the SAME text (matches are re-sorted by byte
+ * offset every time), which is all idempotence over an append-only ledger
+ * requires. ^decision ^per-ruling-key>}
+ */
 export function deriveRulingEvents(sources: readonly RulingSource[], evaluatorPrincipal: string): readonly SequencelessEvent<GoodwillValueEvent>[] {
   const events: SequencelessEvent<GoodwillValueEvent>[] = [];
   const ordered = [...sources].sort((left, right) => left.path.localeCompare(right.path));
   for (const source of ordered) {
-    const match = RULING_LINE.exec(source.text);
-    if (!match) continue;
-    const [, verdict, decider, date] = match;
-    const observedAt = `${date}T00:00:00.000Z`;
-    if (Number.isNaN(Date.parse(observedAt))) continue;
-    events.push(Object.freeze({
-      schema: "goodwill-value-event@1" as const,
-      eventId: `svrn-ruling:${goodwillDigest({ path: source.path, verdict, date }).slice(0, 16)}`,
-      evaluatorPrincipal,
-      work: { workId: `svrn-ruling:${source.path}`, revision: 1, digest: goodwillDigest(source.text) },
-      kind: verdict === "yes" ? ("explicit-acceptance" as const) : ("correction" as const),
-      evidenceClass: "observed" as const,
-      value: { numerator: "1", denominator: "1" },
-      unit: "svrn-ruling",
-      sourceReceipt: { scheme: "svrn-ruling-line", digest: goodwillDigest(canonicalJson({ path: source.path, line: match[0], decider: decider!.trim() })) },
-      visibility: { scope: source.path, sensitivity: "internal" as const },
-      emitter: "git-ledger-rulings",
-      observedAt,
-      idempotencyKey: `git-ledger:ruling:${source.path}`,
-    }));
+    const matches = scanRulingLines(source.text);
+    matches.forEach((found, index) => {
+      const observedAt = `${found.date}T00:00:00.000Z`;
+      if (Number.isNaN(Date.parse(observedAt))) return;
+      const kind: ValueKind = found.verdict === "no" || found.verdict === "alternative" ? "correction" : "explicit-acceptance";
+      events.push(Object.freeze({
+        schema: "goodwill-value-event@1" as const,
+        eventId: `svrn-ruling:${goodwillDigest({ path: source.path, index, verdict: found.verdict, date: found.date, line: found.line }).slice(0, 16)}`,
+        evaluatorPrincipal,
+        work: { workId: `svrn-ruling:${source.path}#${index}`, revision: 1, digest: goodwillDigest(source.text) },
+        kind,
+        evidenceClass: "observed" as const,
+        value: { numerator: "1", denominator: "1" },
+        unit: "svrn-ruling",
+        sourceReceipt: { scheme: "svrn-ruling-line", digest: goodwillDigest(canonicalJson({ path: source.path, index, line: found.line, decider: found.decider })) },
+        visibility: { scope: source.path, sensitivity: "internal" as const },
+        emitter: "git-ledger-rulings",
+        observedAt,
+        idempotencyKey: `git-ledger:ruling:${source.path}:${index}`,
+      }));
+    });
   }
   return Object.freeze(events);
 }
@@ -232,15 +297,14 @@ export interface GitLedgerReport extends IngestOutcome {
   readonly rulingLikeLinesSkipped: number;
 }
 
-const LEGACY_ANSWER = /^answer:\s*\((?:[^)]+)\)/m;
-
 export function ingestGitLedger(root: string, store: GoodwillStore, evaluatorPrincipal: string): GitLedgerReport {
   const merges = deriveMergeEvents(root, evaluatorPrincipal);
   const decisionsPath = join(root, "DECISIONS.rn");
   const decisions = existsSync(decisionsPath) ? deriveDecisionEvents(readFileSync(decisionsPath, "utf8"), evaluatorPrincipal) : [];
   const sources = trackedRnFiles(root).map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
   const rulings = deriveRulingEvents(sources, evaluatorPrincipal);
-  const rulingLikeLinesSkipped = sources.filter((source) => !RULING_LINE.test(source.text) && LEGACY_ANSWER.test(source.text)).length;
+  // Both grammars are understood now, so this counts only the residual: a line shaped like SOME ruling grammar that fully matches NEITHER (a malformed date, stray punctuation) — not the legacy form itself, which is a first-class read.
+  const rulingLikeLinesSkipped = sources.filter((source) => scanRulingLines(source.text).length === 0 && RULING_SHAPED_LINE.test(source.text)).length;
   const outcome = ingestDerivedEvents(store, [...merges, ...decisions, ...rulings]);
   return Object.freeze({ ...outcome, merges: merges.length, decisions: decisions.length, rulings: rulings.length, rulingLikeLinesSkipped });
 }

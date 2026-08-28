@@ -23,6 +23,21 @@
  * verbatim in the event's rationale so no information is lost to the
  * tiering. ^decision ^materiality-mapping>}
  *
+ * {<Canonical grammar is bracket-decimal only, `^influence(name[0.75])` — a
+ * bare word that spells a tier name instead (`^influence(name,primary)`, the
+ * comma-word form already stamped in chorus-proposal.rn and documented in
+ * the unlanded README) is a SECOND convention this corpus has also used, and
+ * it must never resolve through the bare-atom default above: that path
+ * exists for an atom whose author never expressed a tier, and silently
+ * routing a word-form atom through it reports "supporting" — the WEAKEST
+ * tier — for an author who explicitly wrote "primary" or "substantial" and
+ * meant the opposite. So a tier-word sibling is never read as its own atom
+ * (it is not a principle named "primary") and never silently resolves the
+ * atom it modifies either; the pair produces exactly one named warning
+ * instead, same discipline as an unparseable document or an undated stamp
+ * above. Reconciling the README's own comma-word example is w8's, not this
+ * scanner's. ^decision ^word-form-materiality>}
+ *
  * {<Targets are SYNTHETIC unratified principle refs (revision "unratified",
  * digest derived from the atom name alone): no principle constitution has
  * ratified these atoms yet, and the ref says so rather than pretending.
@@ -30,6 +45,26 @@
  * refs enter through fresh events — the stored unratified edges stand as
  * history, corrected by the ledger's correction mechanism if ever needed.
  * ^decision ^unratified-targets>}
+ *
+ * {<Registry finding (Track T, this plan): a `renown/registry@{1,2}` CORPUS
+ * layer would live at `<corpusRoot>/renown-registry.json` per
+ * `packages/renown-index/src/registry.ts`'s `loadRegistryEnvironment` — that
+ * is the one place this stack lets an author DECLARE a rag (a dimension plus
+ * a `tags` entry naming it, per specs/normative/renown-spec-1.0.md §4.6). No
+ * such file exists at this repo's root, and `.renown/` holds only
+ * `sequences.json` and `analysis/`, no `registry.json`. The one hit under
+ * `design_questions/contributions-and-conjectures/renown-registry.json`
+ * (note the underscore — a DIFFERENT directory from this repo's real
+ * `design-questions/`) is an unrelated, self-contained example corpus for
+ * `products/renown-vscode/src/registry-write.ts`, declaring confidence /
+ * novelty / argument-strength / guarantee / adr / authored-on — nothing
+ * about `influence`, and not this corpus's registry by any reading. Per this
+ * plan's own instruction (absent registry ⇒ do not create one — a root
+ * registry is a corpus-wide governance surface, not a Track T-scoped edit,
+ * and `checkDeclarations` starts firing RN006 for every declared tag the
+ * moment one exists), `influence` stays undeclared and its targets stay
+ * synthetic/unratified until a real corpus registry is authored as its own
+ * ceremony — this scanner makes no addition. ^finding ^registry-absent>}
  *
  * {<Actor and clock: the actor is the document's `authored:` record line
  * (its parenthetical author, e.g. "2026-08-28 (Fable)" → Fable), falling
@@ -47,6 +82,8 @@ import {
   parseDocument,
   writtenTags,
   type RagTree,
+  type RenownGraph,
+  type SourceSpan,
 } from "../../../packages/renown-core/src/index.ts";
 import { goodwillDigest } from "./canonical.ts";
 import type { GoodwillInfluenceEvent, Materiality, PrincipleRef } from "./contracts.ts";
@@ -69,10 +106,21 @@ export interface InfluenceStamp {
   readonly docDigest: string;
 }
 
+/** One flagged non-canonical stamp, named rather than silently resolved (^word-form-materiality). */
+export interface InfluenceWarning {
+  readonly path: string;
+  readonly span: SourceSpan | null;
+  readonly reason: string;
+}
+
+export const WORD_FORM_MATERIALITY_REASON = "word-form materiality — bracket-decimal is canonical";
+
 export interface InfluenceScan {
   readonly stamps: readonly InfluenceStamp[];
   /** Paths whose stamps could not be honestly extracted, named per ^parse-not-regex. */
   readonly skipped: readonly string[];
+  /** Word-form materiality sightings, named per ^word-form-materiality instead of silently tiered. */
+  readonly warnings: readonly InfluenceWarning[];
 }
 
 const AUTHORED_LINE = /^authored:\s*(\d{4}-\d{2}-\d{2})?\s*(?:\(([^)]+)\))?/m;
@@ -113,20 +161,61 @@ export function syntheticPrincipleRef(atom: string): PrincipleRef {
   });
 }
 
-function influenceAtoms(tree: RagTree): readonly { readonly atom: string; readonly modifier: string | null }[] {
-  return tree.children.map((child) => ({
-    atom: child.name,
-    modifier: child.modifier?.kind === "scalar" ? child.modifier.value : null,
-  }));
+/** The three materiality tier names — legal as bracket-decimal's OUTPUT, never as a bare sibling atom name. */
+const MATERIALITY_TIER_WORDS: ReadonlySet<string> = new Set(["primary", "substantial", "supporting"]);
+
+/**
+ * {<A parse failure whose raw text shows the comma-word shape right where an
+ * `^influence(...)` tag was attempted (`influence(name, primary)` — the
+ * literal chorus-proposal.rn/README spelling, WITH the space) gets the same
+ * named warning as the parseable no-space sibling form below, in addition to
+ * (never instead of) the existing skip: the document still produced zero
+ * edges — a guessed edge is worse than a missing one, per ^parse-not-regex —
+ * this only makes the skip's reason legible instead of generic. Bounded to
+ * the text already flagged unparseable, so it is a diagnostic hint on a
+ * failure the real parser already found, never a second, regex-based way of
+ * extracting tag structure. ^decision ^parse-failure-hint>}
+ */
+const WORD_FORM_PARSE_FAILURE_HINT = /\^influence\([^()\n]*,\s+(?:primary|substantial|supporting)\)/;
+
+/**
+ * Splits an `influence` occurrence's meta-tree children into real atoms and
+ * word-form-materiality warnings (^word-form-materiality). A tier-word
+ * sibling disqualifies the atom immediately before it in document order —
+ * `tree.children` is already document order (graph.ts `buildTree` sorts via
+ * `documentOrder`) — so `atoms.pop()` always removes the right one.
+ */
+function partitionInfluenceChildren(
+  tree: RagTree,
+  graph: RenownGraph,
+  path: string,
+): { readonly atoms: readonly { readonly atom: string; readonly modifier: string | null }[]; readonly warnings: readonly InfluenceWarning[] } {
+  const atoms: { readonly atom: string; readonly modifier: string | null }[] = [];
+  const warnings: InfluenceWarning[] = [];
+  for (const child of tree.children) {
+    if (child.modifier === null && MATERIALITY_TIER_WORDS.has(child.name)) {
+      if (atoms.length > 0) atoms.pop();
+      warnings.push({ path, span: graph.sequences.get(child.occurrence)?.span ?? null, reason: WORD_FORM_MATERIALITY_REASON });
+      continue;
+    }
+    atoms.push({ atom: child.name, modifier: child.modifier?.kind === "scalar" ? child.modifier.value : null });
+  }
+  return { atoms: Object.freeze(atoms), warnings: Object.freeze(warnings) };
 }
 
 export function scanInfluenceSources(sources: readonly InfluenceSource[]): InfluenceScan {
   const stamps: InfluenceStamp[] = [];
   const skipped: string[] = [];
+  const warnings: InfluenceWarning[] = [];
   for (const source of [...sources].sort((left, right) => left.path.localeCompare(right.path))) {
     const outcome = parseDocument(source.text, { documentId: `doc:${source.path}` as never, profile: markdownProfile });
     if (!outcome.ok) {
-      if (source.text.includes("^influence")) skipped.push(source.path);
+      if (source.text.includes("^influence")) {
+        skipped.push(source.path);
+        if (WORD_FORM_PARSE_FAILURE_HINT.test(source.text)) {
+          warnings.push({ path: source.path, span: null, reason: WORD_FORM_MATERIALITY_REASON });
+        }
+      }
       continue;
     }
     const found: { readonly atom: string; readonly modifier: string | null }[] = [];
@@ -134,7 +223,9 @@ export function scanInfluenceSources(sources: readonly InfluenceSource[]): Influ
       if (outcome.graph.ragIds.has(id as never) || record.virtualKind !== null) continue;
       for (const pair of writtenTags(outcome.graph, id)) {
         if (pair.name !== "influence") continue;
-        found.push(...influenceAtoms(metaTree(outcome.graph, pair.occurrence)));
+        const partitioned = partitionInfluenceChildren(metaTree(outcome.graph, pair.occurrence), outcome.graph, source.path);
+        found.push(...partitioned.atoms);
+        warnings.push(...partitioned.warnings);
       }
     }
     if (found.length === 0) continue;
@@ -148,7 +239,7 @@ export function scanInfluenceSources(sources: readonly InfluenceSource[]): Influ
       stamps.push(Object.freeze({ path: source.path, atom, modifier, actor: origin.actor, observedAt: origin.observedAt, docDigest }));
     }
   }
-  return Object.freeze({ stamps: Object.freeze(stamps), skipped: Object.freeze(skipped) });
+  return Object.freeze({ stamps: Object.freeze(stamps), skipped: Object.freeze(skipped), warnings: Object.freeze(warnings) });
 }
 
 export function influenceEventsFromStamps(stamps: readonly InfluenceStamp[], evaluatorPrincipal: string): readonly SequencelessEvent<GoodwillInfluenceEvent>[] {
@@ -195,6 +286,9 @@ export interface InfluenceScanReport extends IngestOutcome {
   readonly stamps: number;
   readonly files: number;
   readonly skippedPaths: readonly string[];
+  /** Word-form materiality sightings this pass named instead of silently tiering (^word-form-materiality). */
+  readonly wordFormWarnings: readonly InfluenceWarning[];
+  readonly wordFormWarningCount: number;
 }
 
 export function ingestInfluenceStamps(root: string, store: GoodwillStore, evaluatorPrincipal: string): InfluenceScanReport {
@@ -214,5 +308,12 @@ export function ingestInfluenceStamps(root: string, store: GoodwillStore, evalua
     .filter((source): source is InfluenceSource => source !== null);
   const scan = scanInfluenceSources(sources);
   const outcome = ingestDerivedEvents(store, influenceEventsFromStamps(scan.stamps, evaluatorPrincipal));
-  return Object.freeze({ ...outcome, stamps: scan.stamps.length, files: files.length, skippedPaths: scan.skipped });
+  return Object.freeze({
+    ...outcome,
+    stamps: scan.stamps.length,
+    files: files.length,
+    skippedPaths: scan.skipped,
+    wordFormWarnings: scan.warnings,
+    wordFormWarningCount: scan.warnings.length,
+  });
 }

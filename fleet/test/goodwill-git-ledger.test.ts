@@ -14,6 +14,23 @@ import {
 import { GoodwillStore } from "../src/goodwill/store.ts";
 
 const PRINCIPAL = "primary-superuser";
+const REPO_ROOT = join(import.meta.dir, "../..");
+
+const RULED_NEW_FORM = ["# q record", "", "answer: yes — (Sarthak, 2026-08-27) adopt the recommendation as written", ""].join("\n");
+
+// Verbatim answer lines copied from real, answered design-questions/*.rn
+// records — the corpus's actual grammar, not a synthetic approximation of
+// it (dogfooding-closure-review-1.rn's finding: the old regex matched
+// neither of these). o7 carries the ", verbatim" marker; o8 does not — both
+// are legal legacy shapes.
+const O7_LEGACY_VERBATIM_ANSWER =
+  'answer: (Sarthak, 2026-08-20, verbatim) "move Rough Harbors, RSG, Press to census consumers, make them same priority as others that were listed" — adopted reading: first-class census membership with real priority slots, appended in named order (rough-harbors 9, rsg 10, press 11); repos rough_harbors / feedmind / spectastic. With this the census (now 11) IS the app list, dissolving the reconciliation half of O6; implementation via the census-absorption suite + dispatch (DECISIONS 2026-08-20).';
+const O8_LEGACY_ANSWER =
+  'answer: (Sarthak, 2026-08-20) "yes-but-decaying — likes write and expire unless reinforced by substantive engagement. Sensitivity without permanence." Overrules the recommendation on file (weakest tier, permanent). Ruled in ADR-0036, which also settles the sub-L6 follow-on under the ADR-0024 bar: the like decays on the ONE tunable half-life of ADR-0027 rather than a second like-specific lifetime, and reinforcement is substantive engagement, never a repeated like.';
+// dq1's answer line, verbatim — the one real record using the ADR-0041
+// amendment grammar rather than the legacy form.
+const DQ1_AMENDED_ANSWER =
+  'answer: alternative — (Sarthak, 2026-08-28) "move this text from the spec to a separate document called \'agent instructions for renown\' … and the text that follows in my voice." Executed same sitting: the text (his voice, markup repaired) now lives at agent-instructions-for-renown.rn; the frozen spec is byte-identical to HEAD again; the original bytes are preserved at design-questions/dq1-frozen-spec-llm-preamble.orig.patch.';
 
 function git(root: string, ...args: string[]): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -95,36 +112,40 @@ describe("GitLedger DECISIONS reader", () => {
 });
 
 describe("GitLedger SVRN ruling reader", () => {
-  const ruled = [
-    "# q record",
-    "",
-    "answer: yes — (Sarthak, 2026-08-27) adopt the recommendation as written",
-    "",
-  ].join("\n");
-  const legacy = [
-    "# older record",
-    "",
-    'answer: (Sarthak, 2026-08-20, verbatim) "no clean verdict token here"',
-    "",
-  ].join("\n");
-
-  test("parses the ADR-0041 amendment grammar and skips legacy answer lines", () => {
-    const events = deriveRulingEvents(
-      [
-        { path: "design-questions/f1-fixture.rn", text: ruled },
-        { path: "design-questions/o1-legacy.rn", text: legacy },
-      ],
-      PRINCIPAL,
-    );
+  test("parses the ADR-0041 amendment grammar (dq1, verbatim) as a correction — 'alternative' overrules", () => {
+    const events = deriveRulingEvents([{ path: "design-questions/dq1-frozen-spec-llm-preamble.rn", text: DQ1_AMENDED_ANSWER }], PRINCIPAL);
     expect(events).toHaveLength(1);
     const event = events[0]!;
-    expect(event.kind).toBe("explicit-acceptance");
-    expect(event.observedAt).toBe("2026-08-27T00:00:00.000Z");
-    expect(event.work.workId).toBe("svrn-ruling:design-questions/f1-fixture.rn");
+    expect(event.kind).toBe("correction");
+    expect(event.observedAt).toBe("2026-08-28T00:00:00.000Z");
+    expect(event.work.workId).toBe("svrn-ruling:design-questions/dq1-frozen-spec-llm-preamble.rn#0");
+    expect(event.emitter).toBe("git-ledger-rulings");
     validateGoodwillEvent({ ...event, sequence: 1 });
   });
 
-  test("maps no and alternative verdicts to correction engagements", () => {
+  test("parses the corpus's REAL legacy grammar (o7, o8 verbatim) as explicit-acceptance, not as nothing", () => {
+    const events = deriveRulingEvents(
+      [
+        { path: "design-questions/o7-portfolio-disposition.rn", text: O7_LEGACY_VERBATIM_ANSWER },
+        { path: "design-questions/o8-like-contact-sheet.rn", text: O8_LEGACY_ANSWER },
+      ],
+      PRINCIPAL,
+    );
+    expect(events).toHaveLength(2);
+    const paths = ["design-questions/o7-portfolio-disposition.rn", "design-questions/o8-like-contact-sheet.rn"];
+    for (const [index, event] of events.entries()) {
+      expect(event.kind).toBe("explicit-acceptance");
+      expect(event.observedAt).toBe("2026-08-20T00:00:00.000Z");
+      expect(event.unit).toBe("svrn-ruling");
+      expect(event.emitter).toBe("git-ledger-rulings");
+      expect(event.work.workId).toBe(`svrn-ruling:${paths[index]}#0`);
+      validateGoodwillEvent({ ...event, sequence: index + 1 });
+    }
+    // Distinct idempotency keys even though both share a date (path is part of the key).
+    expect(new Set(events.map((event) => event.idempotencyKey)).size).toBe(2);
+  });
+
+  test("maps no and alternative verdicts (amendment grammar) to correction engagements", () => {
     const events = deriveRulingEvents(
       [
         { path: "a.rn", text: "answer: no — (Sarthak, 2026-08-27) the default stands" },
@@ -133,6 +154,71 @@ describe("GitLedger SVRN ruling reader", () => {
       PRINCIPAL,
     );
     expect(events.map((event) => event.kind)).toEqual(["correction", "correction"]);
+  });
+
+  test("matchAll: a file carrying more than one dated ruling line yields one event per line, not just the first", () => {
+    const amendedFile = [
+      "# a record ADR-0041 lets be re-ruled",
+      "",
+      O8_LEGACY_ANSWER,
+      "",
+      "amendment: — (Sarthak, 2026-08-25) later reconsidered",
+      RULED_NEW_FORM,
+    ].join("\n");
+    const events = deriveRulingEvents([{ path: "design-questions/twice-ruled.rn", text: amendedFile }], PRINCIPAL);
+    expect(events).toHaveLength(2);
+    expect(events[0]!.work.workId).toBe("svrn-ruling:design-questions/twice-ruled.rn#0");
+    expect(events[1]!.work.workId).toBe("svrn-ruling:design-questions/twice-ruled.rn#1");
+    expect(events[0]!.idempotencyKey).not.toBe(events[1]!.idempotencyKey);
+    expect(events[0]!.observedAt).toBe("2026-08-20T00:00:00.000Z");
+    expect(events[1]!.observedAt).toBe("2026-08-27T00:00:00.000Z");
+    for (const [index, event] of events.entries()) validateGoodwillEvent({ ...event, sequence: index + 1 });
+  });
+
+  test("a line shaped like neither grammar contributes zero events (parse-not-guess)", () => {
+    const events = deriveRulingEvents([{ path: "malformed.rn", text: "answer: (Sarthak) missing the date entirely" }], PRINCIPAL);
+    expect(events).toHaveLength(0);
+  });
+});
+
+describe("GitLedger ruling health signal (rulingLikeLinesSkipped)", () => {
+  test("a fully-legacy-matched ruling is never counted as skipped", () => {
+    const root = fixtureRepo();
+    mkdirSync(join(root, "design-questions"), { recursive: true });
+    writeFileSync(join(root, "design-questions/o7-portfolio-disposition.rn"), `${O7_LEGACY_VERBATIM_ANSWER}\n`);
+    git(root, "add", "design-questions/o7-portfolio-disposition.rn");
+    git(root, "commit", "-m", "add a real legacy ruling");
+    const store = new GoodwillStore(":memory:");
+    const report = ingestGitLedger(root, store, PRINCIPAL);
+    expect(report.rulings).toBe(1);
+    expect(report.rulingLikeLinesSkipped).toBe(0);
+    store.close();
+  });
+
+  test("a ruling-shaped-but-malformed line (no date) is counted as skipped, and contributes no event", () => {
+    const root = fixtureRepo();
+    mkdirSync(join(root, "design-questions"), { recursive: true });
+    writeFileSync(join(root, "design-questions/broken.rn"), "answer: (Sarthak) missing the date entirely\n");
+    git(root, "add", "design-questions/broken.rn");
+    git(root, "commit", "-m", "add a malformed ruling line");
+    const store = new GoodwillStore(":memory:");
+    const report = ingestGitLedger(root, store, PRINCIPAL);
+    expect(report.rulings).toBe(0);
+    expect(report.rulingLikeLinesSkipped).toBe(1);
+    store.close();
+  });
+});
+
+describe("GitLedger ruling reader — live corpus integration (Track T acceptance)", () => {
+  test("ingesting this repo's design-questions/ yields at least the eleven real ratified answers", () => {
+    const store = new GoodwillStore(":memory:");
+    const report = ingestGitLedger(REPO_ROOT, store, PRINCIPAL);
+    expect(report.rulings).toBeGreaterThanOrEqual(11);
+    expect(report.inserted).toBeGreaterThanOrEqual(11);
+    const rulingEvents = store.events().filter((event) => event.emitter === "git-ledger-rulings");
+    expect(rulingEvents.length).toBe(report.rulings);
+    expect(rulingEvents.length).toBeGreaterThanOrEqual(11);
+    store.close();
   });
 });
 
