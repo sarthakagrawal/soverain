@@ -383,18 +383,61 @@ remove. The implementable law, in four clauses:
 (a) An update creates `<ref>.lock` with `O_CREAT|O_EXCL`, verifies the expected
 old value UNDER the lock, writes the new value, and renames into place. This is
 git's own protocol, implemented natively — no subprocess.
-(b) A LOCK IS NEVER PERSISTENT STATE. A lock file whose holder process is gone,
-or whose mtime is older than 30 seconds, is BROKEN by the next writer and the
-break is RECORDED as an event. No crash leaves a store a human must hand-clean —
-which is the actual content of the claim the withdrawn sentence was trying to
-make, and it is what kills the stale-lock defect
-(`writ-redesign-gate-review.rn:83`) rather than wishing it away.
+(b) A LOCK IS NEVER PERSISTENT STATE — AND THE RULE SPLITS BY WHICH REF, per
+ADR-0045's amendment P3-A3. This clause previously stated the unified rule ("a
+lock file whose holder process is gone, or whose mtime is older than 30 seconds,
+is BROKEN by the next writer and the break is RECORDED as an event; no crash
+leaves a store a human must hand-clean"), which was true of the twice-amended
+design and is now false in two ways: it would license auto-breaking a lock on the
+SHARED lineage ref, and its "recorded as an event" named the event directory that
+amendment P3-A4 removed from the design entirely. THE RULE AN IMPLEMENTER MUST
+BUILD:
+  - On a PER-CHAIN PENDING REF (`refs/writ/pending/*`), exactly one writer exists
+    by construction, so a lock whose holder is gone or whose mtime is older than
+    the staleness bound can only be this session's own abandoned attempt: it is
+    BROKEN AUTOMATICALLY by the next writer, which then succeeds.
+  - On the SHARED LINEAGE REF (`refs/writ/heads/*`), a stale lock is NEVER broken
+    automatically. It is SURFACED, naming THE LOCK'S AGE AND THE COMMAND THAT
+    CLEARS IT — and naming nothing else: an earlier form promised "the holder's
+    recorded process", which is a field no structure mints now that the holder
+    token is withdrawn, and a surfacing may not promise what nothing stores.
+  - Breaking every stale lock uniformly PASSES the pending-ref case and FAILS the
+    lineage case, which is why `refs.test.ts` carries both.
+  - NO CRASH LEAVES A STATE WITH NO STATED EXIT. That is the honest form of the
+    older sentence: the lineage lock's exit is an operator running the stated
+    command, an accepted bounded residue named rather than argued away, and it is
+    what kills the stale-lock defect (`writ-redesign-gate-review.rn:83`) — that
+    defect was never "a lock exists", nor even "a human must act", but "a lock
+    outlives its holder and nothing may break it and nothing says so".
+  - THE STALENESS BOUND IS 30 SECONDS — the value `refs.test.ts` already
+    operates, and the parameter ADR §B.9(c) delegates to this contract. AND THE
+    COMMAND THE SURFACING NAMES IS `writ unlock <ref>`. Both are this contract's
+    to fix. ONE CITATION CAVEAT, stated rather than glossed: the delegation of the
+    COMMAND is made by the ADR's SEVENTH amendment round, which is authored and
+    digest-frozen (`adr-0045-round7-frozen.rn`, sha256 `1c665d1a…41c54e1`) but
+    CANNOT BE COMMITTED while the append-only hook block stands — so a reader
+    checking §B.9(c) against a committed ADR will not yet find that sentence. The
+    staleness bound's delegation predates round seven and is not affected. The
+    ADR fixes that ONE named command clears a stale lineage lock and that the
+    surfacing names it; the spelling is a verb-surface question, not a design
+    law. The surfaced message must contain the ref name,
+    the lock's age, and that command, and nothing that no structure stores: an
+    earlier ADR draft promised "the holder's recorded process", which is a field
+    withdrawn along with the holder token, and a surfacing may not name what
+    nothing mints.
+  - Operational events (breaks, surfacings) go to whatever channel the enclosing
+    layer already owns. Writ stores none of them and no decision reads them.
 (c) CONTENTION AND MISMATCH ARE DIFFERENT ANSWERS. Failing to take the lock is
 contention: retry, at most 8 attempts, exponential backoff from 5 ms. Taking the
 lock and finding a value other than the expected one is a MISMATCH: report
 `expected X, found Y` and never retry, because retrying a comparison against the
 same expectation can only fail again. Returning one indistinguishable answer for
-both is the measured 6-of-100 defect (`:85`).
+both is the measured 6-of-100 defect (`:85`). ONE NARROWING, so this clause and
+the recovery law of ADR-0045 §B.10 are one rule rather than two: a found value
+that EQUALS THIS REQUEST'S OWN TARGET is not a mismatch — it is the motion
+already taken by a previous attempt of the same request, and the caller proceeds.
+A mismatch is finding a THIRD value, neither the expectation nor the request's
+own target.
 (d) `packed-refs` REWRITE IS IN SCOPE, under its own transient
 `packed-refs.lock`. Read-only support is not enough: the user's blessed
 `git gc` runs `pack-refs --all --prune`, which packs `refs/writ/*` and unlinks
@@ -1153,10 +1196,18 @@ as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
   completion is normative, and that the delta's identity bytes are what §2.1 says
   — with the ADR-side clause named as OWED to the next amendment round rather
   than assumed. P9 is taken in full: `openStore` admits an explicit `indexRoot`,
-  every suite passes a fixture path, and one chain-suite case sweeps the
-  fixture's `.git` for index artifacts, which is what turns §2.0's placement
-  sentence from a claim into a check — the law had, until now, no test that could
-  fail. P8 is NOT closed here and is deliberately not faked: a divergence event's
+  EVERY SUITE THAT EXERCISES A DERIVED STRUCTURE passes a fixture path, and one
+  case IN `reconstruct.test.ts` sweeps the fixture's `.git` for index artifacts,
+  which is what turns §2.0's placement sentence from a claim into a check — the
+  law had, until now, no test that could fail. (This sentence originally said
+  "every suite passes a fixture path" and located the sweep in the chain suite.
+  Both were false — six suites correctly call `openStore` bare because they build
+  no derived structure, and the sweep lives in the reconstruct suite — and the
+  merge gate caught them as its condition C3. The BODY was corrected in the same
+  landing; this changelog line was not, so for one commit the entry contradicted
+  the section above it. Corrected here under the gate's advisory A2, and left
+  visible because an over-broad quantifier written by the author who had just
+  spent a round hunting over-broad quantifiers is the most instructive kind.) P8 is NOT closed here and is deliberately not faked: a divergence event's
   authority row lives in the ADR's §B.0 table, the ADR is under its gate and
   cannot be amended in this session, so §2.5 pins the event helpers' MODULE while
   saying plainly that it does not pin the fact's holder, and names the correction
@@ -1178,3 +1229,34 @@ as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
   rather than an omission, taken because a stored binding would be a new object
   class with no row in §B.0, which is the precise shape three design-gate passes
   have now charged. Nothing in this pass adds an object class, a ref, or a step.
+- 2026-08-29 (run 2, fourth contract pass — the two merge gates' conditions): the
+  docs merge gate returned approve-with-conditions on the tranche carrying this
+  contract, and THREE of its six blocking conditions land here. C1: §2.5's
+  `checkNoLostUpdate` signature is corrected to the four-argument store-reading
+  form returning `{ satisfied, missing }` — the shape the frozen merge suite
+  already encoded, which reads the rejection sets from the STORE rather than
+  taking them as an argument, because a checker handed its own answer checks
+  nothing. C2: §2.5 pinned
+  `ResolutionInput.inputLeaves` while the frozen suite writes
+  `resolution: { inputs }` (merge.test.ts:382) — two names for one field,
+  uncharged on both branches until an independent seat read them together. The
+  pin takes the SUITE's name, because §5 makes §2 win a CONFLICT and this was not
+  one. C3: the P9 paragraph carried two false sentences, both corrected in the
+  body at the time and one of them left standing in the changelog for a commit
+  (fixed in the entry above under advisory A2). Beyond the conditions, a sweep
+  prompted by preparing the `refs.ts` dispatch found the largest residue of this
+  pass in §2.3(b): THE CONTRACT'S OWN LOCK CLAUSE still taught the twice-amended
+  UNIFIED rule that ADR amendment P3-A3 replaced, and its "the break is RECORDED
+  as an event" named the event directory P3-A4 deleted. That is the subordination
+  clause pointing back at itself — this run had been correcting suites against
+  §2 while §2 taught a withdrawn law — and an implementer building `refs.ts` from
+  this document would have built the abolished rule, with `refs.test.ts` catching
+  it only after the dispatch was spent. §2.3(b) now states the split (automatic
+  break on a single-writer pending ref; never automatic on the shared lineage ref,
+  surfaced with the lock's age and the clearing command and nothing else, since
+  the "holder's recorded process" it used to promise is a field no structure
+  mints), names the discriminating case, and replaces the hand-clean sentence
+  with "no crash leaves a state with no stated exit". §2.3(c) gains the same
+  narrowing the ADR took: a found value equal to THIS REQUEST'S OWN TARGET is not
+  a mismatch but a motion already taken, so the CAS law and the recovery law are
+  one rule rather than two that collide after k6.
