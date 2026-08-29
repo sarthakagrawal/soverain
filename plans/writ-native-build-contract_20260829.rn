@@ -691,11 +691,29 @@ can inject a crash BETWEEN two of them, and because the implementation's crash
 tests are generated from exactly this decomposition. ^procedure>}
 
 **SAVE** (one process action over j paths):
-s1 canonicalize the delta map AND record the operation's instant once; s2 write
-the micro-commit blob and the process-writing blob; s3 write the anchor tree
-naming ONLY THE OBJECTS THIS SAVE MINTED; s4 write the anchor commit (parent:
-the prior anchor); s5 update `refs/writ/pending/<chain-id>` under §2.3's lock
-protocol, expecting the prior anchor.
+s1 canonicalize the delta map, record the operation's instant once, AND READ THE
+PENDING REF'S CURRENT TIP ONCE; s2 write the micro-commit blob and the
+process-writing blob — and, for a RESOLVING save, the resolution-writing blob;
+s3 write the anchor tree naming ONLY THE OBJECTS THIS SAVE MINTED; s4 write the
+anchor commit, whose parent is THE TIP READ AT s1, or NO PARENT at the chain's
+first save; s5 update `refs/writ/pending/<chain-id>` under §2.3's lock protocol,
+expecting THAT SAME s1-observed tip — or expecting ABSENCE at the first save,
+where the update CREATES the ref rather than fast-forwarding it.
+
+{<TWO CLAUSES OF THAT SEQUENCE ARE LOAD-BEARING AND WERE ADDED AFTER THE FIFTH
+AND SIXTH DESIGN-GATE PASSES; an implementer building from the earlier wording
+("parent: the prior anchor … expecting the prior anchor") would get both wrong.
+FIRST, THE FIRST SAVE. A chain's first save has no prior anchor and no ref: the
+anchor commit is a ROOT commit and the ref update is a CREATION, which §2.3's
+CAS expresses as `expectedOld === null`. The earlier wording quantified over
+saves as though every one had a predecessor. SECOND, THE TIP IS READ ONCE AND
+REUSED. "The prior tip" means the tip AS THIS REQUEST FIRST OBSERVED IT, read at
+s1 and reused verbatim on every retry of the same request — the same scoping the
+instant already has. s4's anchor takes that value as its PARENT, so an unscoped
+read would make the anchor's identity depend on WHEN a re-run happened, and the
+recovery law below — which promises a re-run re-mints byte-identical objects —
+would be false at every step after it. ^law ^save-sequence ^first-save
+^request-scoped>}
 
 {<AD2, taken, and it matters more than its size: the anchor tree names ONLY this
 save's objects — each entry named by its own oid hex — and earlier objects stay
@@ -709,10 +727,39 @@ late; this sentence catches it at authoring. ^law ^anchor-tree ^ad2>}
 k1 read the WORKING TREE — the independent witness, decision 13; k2 write blobs
 and trees for changed paths; k3 replay the chain from the previous checkpoint
 and compare against k1; k4 on divergence, mint the residual as an attributed
-correction delta (author: the UNWRAPPED PROCESS) or REFUSE and surface with the
-residual paths named; k5 write the checkpoint commit — pure git, no chain
-parent, no writ metadata in its hashed content; k6 CAS the lineage ref;
-k7 write `refs/writ/chains/<checkpoint-oid>`; k8 retire the pending ref.
+correction delta (author: the UNWRAPPED PROCESS — the reserved literal
+`"unwrapped-process"`) or REFUSE and surface with the residual paths named;
+**k4b** write the MESSAGE-WRITING, then mint a FINAL ANCHOR COMMIT whose parent
+is the pending ref's tip AS THIS REQUEST OBSERVED IT and whose tree names the
+checkpoint-time objects — the correction delta, its process-writing, the
+message-writing — and fast-forward the pending ref to it, so that k7's seal
+covers them; k5 write the checkpoint commit — pure git, no chain parent, no writ
+metadata in its hashed content; k6 CAS the lineage ref; k7 write
+`refs/writ/chains/<checkpoint-oid>` WITH THE PENDING REF'S TIP AS ITS VALUE
+(which is k4b's anchor, since k4b is the last step that moves that ref);
+k8 retire the pending ref.
+
+{<k4b IS NOT OPTIONAL and was absent from an earlier form of this list. §B.3
+gives the message-writing and the correction delta anchors that NO OTHER STEP
+establishes — every other anchor commit is minted by a SAVE, and neither of
+those objects is minted by one. An anchor a sequence cannot reach is not an
+anchor. Its absence here would have had an implementer mint objects the collector
+may take. ^law ^k4b ^mandatory>}
+
+{<AND TWO MOTION LAWS THE RECOVERY RULE DEPENDS ON. (i) THE ALREADY-DONE RULE:
+a re-run of the same request whose k6 finds the lineage ref ALREADY AT THE VALUE
+THIS REQUEST'S OWN k5 MINTS treats that motion as already taken and proceeds to
+k7. It is distinguishable from a true mismatch by a test the caller can perform —
+the found value equals the request's own target rather than a THIRD value — so
+§2.3(c)'s mismatch law is narrowed, not contradicted. Without it a crash between
+k6 and k7 leaves a re-run failing forever against its own completed work. The
+same shape covers k7. (ii) THE CHECKPOINT COMMIT HAS AT MOST ONE PARENT: exactly
+the lineage value its own k6 CAS expects when one exists, read at k1, and NONE at
+the first completion-return on a lineage, where that expectation is that the ref
+does not yet exist and the commit is a ROOT commit. The oid stays computable at
+k4b in both cases, which is what lets the message-writing's first field — the
+checkpoint oid it describes — be filled at the step where it is minted.
+^law ^already-done ^checkpoint-parent>}
 
 {<COMMIT METADATA IS PINNED, AND WITHOUT THIS CLAUSE THE RECOVERY LAW BELOW IS
 FALSE (BC5, taken — the first attempt at this amendment was lost between an
