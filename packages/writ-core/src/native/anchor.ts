@@ -1,0 +1,469 @@
+/**
+ * The store facade (ADR-0045's build contract, §B.3's save path): mints a
+ * micro-commit, a process-writing (and, for a resolving save, a
+ * resolution-writing), an anchor tree, and an anchor commit for each save,
+ * then fast-forwards the per-chain pending ref. This is the module that
+ * ties objects.ts, refs.ts, delta.ts and microcommit.ts together into one
+ * save operation; see test/native/anchor.test.ts for the acceptance
+ * criteria this file exists to satisfy.
+ *
+ * {<No clock is read anywhere in this module. `SaveInput.instant` is the
+ * caller's own value, and anchor-commit metadata is pinned (never
+ * `Date.now()`), so minting the same save twice under two different wall
+ * clocks produces byte-identical objects. ^invariant ^no-clock>}
+ *
+ * {<AD2 — an anchor tree names ONLY the objects the save that produced it
+ * minted, each entry keyed by that object's own oid hex. Earlier objects
+ * stay reachable through the parent anchor commit, never through
+ * repetition inside every tree — repeating them would make anchor-tree
+ * size grow with chain length instead of staying constant. ^invariant ^ad2>}
+ */
+
+import { randomBytes } from "node:crypto";
+import {
+  ObjectStore,
+  decodeCommit,
+  decodeTree,
+  encodeCommit,
+  encodeTree,
+  type TreeEntry,
+} from "./objects.js";
+import { RefStore } from "./refs.js";
+import {
+  applyDelta,
+  canonicalize,
+  wholeContentReplace,
+  type Delta,
+  type Hunk,
+} from "./delta.js";
+import {
+  decodeMicroCommit,
+  encodeMicroCommit,
+  ZERO_OID,
+  type MicroCommit,
+  type MicroCommitEntry,
+} from "./microcommit.js";
+
+// ─── the public edit / save surface ─────────────────────────────────────────
+
+export type CapturedOp =
+  | { kind: "insert"; offset: number; bytes: Uint8Array }
+  | { kind: "remove"; offset: number; bytes: Uint8Array };
+
+export type Edit =
+  | { path: string; kind: "captured"; ops: readonly CapturedOp[] }
+  | { path: string; kind: "boundary"; previous: Uint8Array; next: Uint8Array }
+  | { path: string; kind: "delete"; previous: Uint8Array };
+
+export type ResolutionInput = { inputs: readonly string[]; rejected: readonly string[] };
+
+export type SaveInput = {
+  process: string;
+  instant: number;
+  edits: readonly Edit[];
+  resolution?: ResolutionInput;
+};
+
+/** One completed save, as recorded in this store instance's in-memory chain log. */
+export type SaveRecord = {
+  readonly instant: number;
+  readonly microCommit: string;
+  readonly anchor: string;
+  readonly captured: boolean;
+  readonly entryCount: number;
+};
+
+export interface WritStore {
+  readonly objects: ObjectStore;
+  readonly refs: RefStore;
+  beginChain(workspaceDir: string, base?: string): string;
+  save(chainId: string, input: SaveInput): string;
+  chainLength(chainId: string): number;
+  anchorCommits(chainId: string): string[];
+  checkpointCount(chainId: string): number;
+  sealChain(chainId: string, checkpointOid: string): void;
+  replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean;
+  now(chainId: string): SaveRecord | null;
+  between(chainId: string, fromInstant: number, toInstant: number): readonly SaveRecord[];
+  deltaApplicationCount(chainId: string): number;
+  divergenceEvents(chainId: string): readonly SaveRecord[];
+}
+
+// ─── pinned identity (§3 / BC5: never the wall clock) ───────────────────────
+
+const PINNED_IDENTITY = "Writ <writ@soverain.invalid> 0 +0000";
+const ANCHOR_MESSAGE = "writ-anchor\n";
+/** Mode for an anchor tree's own entries — every one of them names a blob. */
+const ANCHOR_TREE_ENTRY_MODE = 0o100644;
+/** Mode for a microcommit entry representing ordinary file content. */
+const REGULAR_FILE_MODE = 0o100644;
+/** Mode for a microcommit entry representing a delete — the tombstone (§2.5). */
+const TOMBSTONE_MODE = 0;
+
+const WRITING_SCHEMA_VERSION = 1;
+const PROCESS_WRITING_MAGIC = "writ-proc\x00";
+const RESOLUTION_WRITING_MAGIC = "writ-res\x00";
+
+const TEXT_ENCODER = new TextEncoder();
+const EMPTY_BYTES = new Uint8Array(0);
+
+// ─── byte helpers (module-private; no sibling module exports these) ────────
+
+function compareBytes(a: Uint8Array, b: Uint8Array): number {
+  const len = Math.min(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const diff = a[i]! - b[i]!;
+    if (diff !== 0) return diff;
+  }
+  return a.length - b.length;
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && compareBytes(a, b) === 0;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i]!.toString(16).padStart(2, "0");
+  return out;
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+// ─── edit -> microcommit entry ──────────────────────────────────────────────
+
+function editDelta(edit: Edit): Delta {
+  switch (edit.kind) {
+    case "captured": {
+      const hunks: Hunk[] = edit.ops.map((op) =>
+        op.kind === "insert"
+          ? { offset: op.offset, removed: EMPTY_BYTES, inserted: op.bytes }
+          : { offset: op.offset, removed: op.bytes, inserted: EMPTY_BYTES },
+      );
+      return canonicalize(hunks);
+    }
+    case "boundary":
+      return wholeContentReplace(edit.previous, edit.next);
+    case "delete":
+      return wholeContentReplace(edit.previous, EMPTY_BYTES);
+    default: {
+      const exhaustive: never = edit;
+      throw new Error(`writ: unknown edit kind: ${JSON.stringify(exhaustive)}`);
+    }
+  }
+}
+
+function editMode(edit: Edit): number {
+  return edit.kind === "delete" ? TOMBSTONE_MODE : REGULAR_FILE_MODE;
+}
+
+/**
+ * Converts this save's edits into microcommit entries: each edit's ops or
+ * boundary/previous bytes become a canonical delta (s1), and the entries
+ * are sorted by raw path bytes ascending — encodeMicroCommit's own
+ * required order.
+ */
+function buildEntries(edits: readonly Edit[]): MicroCommitEntry[] {
+  const entries: MicroCommitEntry[] = edits.map((e) => ({
+    path: TEXT_ENCODER.encode(e.path),
+    mode: editMode(e),
+    delta: editDelta(e),
+  }));
+  entries.sort((a, b) => compareBytes(a.path, b.path));
+  return entries;
+}
+
+// ─── process-writing / resolution-writing blobs ─────────────────────────────
+//
+// Neither wire format is pinned by any sibling module, and the frozen suite
+// never decodes one back — this ancillary codec is anchor.ts's own to
+// define. JSON keeps it simple and low-risk; the identity-bearing bytes
+// live in the micro-commit, never here.
+
+type CaptureFlag = "captured" | "fallback";
+
+function encodeProcessWriting(fields: {
+  process: string;
+  microCommit: string;
+  capture: CaptureFlag;
+  instant: number;
+}): Uint8Array {
+  const json = JSON.stringify({
+    schemaVersion: WRITING_SCHEMA_VERSION,
+    process: fields.process,
+    microCommit: fields.microCommit,
+    capture: fields.capture,
+    instant: fields.instant,
+  });
+  return TEXT_ENCODER.encode(PROCESS_WRITING_MAGIC + json);
+}
+
+function encodeResolutionWriting(fields: {
+  inputs: readonly string[];
+  rejected: readonly string[];
+  microCommit: string;
+  instant: number;
+}): Uint8Array {
+  const json = JSON.stringify({
+    schemaVersion: WRITING_SCHEMA_VERSION,
+    inputs: fields.inputs,
+    rejected: fields.rejected,
+    microCommit: fields.microCommit,
+    instant: fields.instant,
+  });
+  return TEXT_ENCODER.encode(RESOLUTION_WRITING_MAGIC + json);
+}
+
+// ─── per-chain state, held only in memory for the life of the store ────────
+//
+// beginChain's workspace/base-checkpoint binding is not durable — nothing
+// on disk records it before a chain's first save exists, so it can only
+// live in the same store instance that minted the chain id.
+
+type ChainState = {
+  readonly workspaceDir: string;
+  readonly baseCheckpoint: string;
+  tipMicroCommitOid: string | null;
+  readonly anchorOids: string[];
+  readonly sealedCheckpoints: string[];
+  readonly saveRecords: SaveRecord[];
+  deltaApplications: number;
+};
+
+/** Recursively resolves a '/'-separated path to a blob oid inside a tree. */
+function lookupPathInTree(store: ObjectStore, treeOid: string, pathBytes: Uint8Array): string | null {
+  const segments: Uint8Array[] = [];
+  let start = 0;
+  for (let i = 0; i < pathBytes.length; i++) {
+    if (pathBytes[i] === 0x2f) {
+      segments.push(pathBytes.slice(start, i));
+      start = i + 1;
+    }
+  }
+  segments.push(pathBytes.slice(start));
+
+  let currentTreeOid = treeOid;
+  for (let s = 0; s < segments.length; s++) {
+    const segment = segments[s]!;
+    const entries = decodeTree(store.read(currentTreeOid).payload, store.format);
+    const match = entries.find((e) => compareBytes(e.name, segment) === 0);
+    if (!match) return null;
+    if (s === segments.length - 1) return match.oid;
+    currentTreeOid = match.oid;
+  }
+  return null;
+}
+
+// ─── the store ────────────────────────────────────────────────────────────
+
+export function openStore(
+  gitDir: string,
+  // Accepted for interface fidelity; this module's save path needs neither
+  // — sharding and secondary indexes are a different module's concern.
+  options?: { shardSplitThreshold?: number; indexRoot?: string },
+): WritStore {
+  const objects = new ObjectStore(gitDir);
+  const refs = new RefStore(gitDir);
+  const chains = new Map<string, ChainState>();
+  void options;
+
+  function requireChain(chainId: string): ChainState {
+    const chain = chains.get(chainId);
+    if (chain === undefined) {
+      throw new Error(`writ: unknown chain id (never begun on this store): ${chainId}`);
+    }
+    return chain;
+  }
+
+  function beginChain(workspaceDir: string, base?: string): string {
+    const baseCheckpoint = base ?? ZERO_OID;
+    const nonce = randomBytes(16).toString("hex");
+    const chainId = `${baseCheckpoint}-${nonce}`;
+    chains.set(chainId, {
+      workspaceDir,
+      baseCheckpoint,
+      tipMicroCommitOid: null,
+      anchorOids: [],
+      sealedCheckpoints: [],
+      saveRecords: [],
+      deltaApplications: 0,
+    });
+    return chainId;
+  }
+
+  function save(chainId: string, input: SaveInput): string {
+    const chain = requireChain(chainId);
+    const pendingRefName = `refs/writ/pending/${chainId}`;
+
+    // s1 — canonicalize the delta map, record the instant once, and read
+    // the pending ref's current tip exactly once. Every later step below
+    // reuses this same observed value; nothing re-reads the ref.
+    const entries = buildEntries(input.edits);
+    const instant = input.instant;
+    const observedTip = refs.read(pendingRefName);
+
+    // s2 — the micro-commit, the process-writing, and (for a resolving
+    // save) the resolution-writing blob.
+    const predecessors: string[] = chain.tipMicroCommitOid === null ? [] : [chain.tipMicroCommitOid];
+    const mc: MicroCommit = { baseCheckpoint: chain.baseCheckpoint, predecessors, entries };
+    const mcOid = objects.writeLoose("blob", encodeMicroCommit(mc));
+
+    const captured: CaptureFlag =
+      input.edits.length > 0 && input.edits.every((e) => e.kind === "captured") ? "captured" : "fallback";
+    const procOid = objects.writeLoose(
+      "blob",
+      encodeProcessWriting({ process: input.process, microCommit: mcOid, capture: captured, instant }),
+    );
+
+    let resolutionOid: string | null = null;
+    if (input.resolution !== undefined) {
+      resolutionOid = objects.writeLoose(
+        "blob",
+        encodeResolutionWriting({ ...input.resolution, microCommit: mcOid, instant }),
+      );
+    }
+
+    // s3 — the anchor tree names ONLY the objects this save minted (AD2),
+    // each entry keyed by that object's own oid hex.
+    const treeEntries: TreeEntry[] = [
+      { mode: ANCHOR_TREE_ENTRY_MODE, name: TEXT_ENCODER.encode(mcOid), oid: mcOid },
+      { mode: ANCHOR_TREE_ENTRY_MODE, name: TEXT_ENCODER.encode(procOid), oid: procOid },
+    ];
+    if (resolutionOid !== null) {
+      treeEntries.push({
+        mode: ANCHOR_TREE_ENTRY_MODE,
+        name: TEXT_ENCODER.encode(resolutionOid),
+        oid: resolutionOid,
+      });
+    }
+    const anchorTreeOid = objects.writeLoose("tree", encodeTree(treeEntries));
+
+    // s4 — the anchor commit. Its parent is the s1-observed tip verbatim;
+    // at a chain's first save that tip is null and the commit is a root.
+    const parents: string[] = observedTip === null ? [] : [observedTip];
+    const anchorOid = objects.writeLoose(
+      "commit",
+      encodeCommit({
+        tree: anchorTreeOid,
+        parents,
+        author: PINNED_IDENTITY,
+        committer: PINNED_IDENTITY,
+        message: ANCHOR_MESSAGE,
+      }),
+    );
+
+    // s5 — fast-forward the pending ref, expecting exactly the s1-observed
+    // tip (or absence, at the first save — refs.update creates the ref).
+    refs.update(pendingRefName, anchorOid, observedTip);
+
+    chain.tipMicroCommitOid = mcOid;
+    chain.anchorOids.push(anchorOid);
+    chain.deltaApplications += entries.length;
+    chain.saveRecords.push({
+      instant,
+      microCommit: mcOid,
+      anchor: anchorOid,
+      captured: captured === "captured",
+      entryCount: entries.length,
+    });
+
+    return mcOid;
+  }
+
+  function chainLength(chainId: string): number {
+    return requireChain(chainId).anchorOids.length;
+  }
+
+  function anchorCommits(chainId: string): string[] {
+    return requireChain(chainId).anchorOids.slice();
+  }
+
+  function checkpointCount(chainId: string): number {
+    return requireChain(chainId).sealedCheckpoints.length;
+  }
+
+  function sealChain(chainId: string, checkpointOid: string): void {
+    const chain = requireChain(chainId);
+    const pendingRefName = `refs/writ/pending/${chainId}`;
+    const finalAnchor = refs.read(pendingRefName);
+    if (finalAnchor === null) {
+      throw new Error(`writ: cannot seal chain ${chainId} — it has no saves to seal`);
+    }
+    const chainsRefName = `refs/writ/chains/${checkpointOid}`;
+    // Create the durable pointer before retiring the pending one, so there
+    // is never a window where the chain's tip is reachable from neither ref.
+    refs.update(chainsRefName, finalAnchor, null);
+    refs.update(pendingRefName, null, finalAnchor);
+    chain.sealedCheckpoints.push(checkpointOid);
+  }
+
+  function now(chainId: string): SaveRecord | null {
+    const records = requireChain(chainId).saveRecords;
+    return records.length === 0 ? null : records[records.length - 1]!;
+  }
+
+  function between(chainId: string, fromInstant: number, toInstant: number): readonly SaveRecord[] {
+    return requireChain(chainId).saveRecords.filter((r) => r.instant >= fromInstant && r.instant <= toInstant);
+  }
+
+  function deltaApplicationCount(chainId: string): number {
+    return requireChain(chainId).deltaApplications;
+  }
+
+  function divergenceEvents(chainId: string): readonly SaveRecord[] {
+    return requireChain(chainId).saveRecords.filter((r) => !r.captured);
+  }
+
+  /**
+   * Best-effort content replay: reconstructs each touched path's final
+   * bytes from this store instance's own save log (applying each entry's
+   * delta in save order, starting from empty content per path) and
+   * compares against the blob named at that path in checkpointOid's tree.
+   * Not exercised by the frozen suite, and not a full checkpoint diff — a
+   * path this chain never touched is not checked at all.
+   */
+  function replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean {
+    const chain = requireChain(chainId);
+    const perPath = new Map<string, Uint8Array>();
+    for (const record of chain.saveRecords) {
+      const mc = decodeMicroCommit(objects.read(record.microCommit).payload, objects.format);
+      for (const entry of mc.entries) {
+        const key = bytesToHex(entry.path);
+        if (entry.mode === TOMBSTONE_MODE) {
+          perPath.delete(key);
+          continue;
+        }
+        const previous = perPath.get(key) ?? EMPTY_BYTES;
+        perPath.set(key, applyDelta(entry.delta, previous));
+      }
+    }
+    const checkpoint = decodeCommit(objects.read(checkpointOid).payload);
+    for (const [key, content] of perPath) {
+      const blobOid = lookupPathInTree(objects, checkpoint.tree, hexToBytes(key));
+      if (blobOid === null) return false;
+      const blob = objects.read(blobOid);
+      if (blob.type !== "blob" || !bytesEqual(blob.payload, content)) return false;
+    }
+    return true;
+  }
+
+  return {
+    objects,
+    refs,
+    beginChain,
+    save,
+    chainLength,
+    anchorCommits,
+    checkpointCount,
+    sealChain,
+    replayMatchesCheckpoint,
+    now,
+    between,
+    deltaApplicationCount,
+    divergenceEvents,
+  };
+}
