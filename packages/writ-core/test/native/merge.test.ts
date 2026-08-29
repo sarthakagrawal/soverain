@@ -16,6 +16,33 @@
  * function) is the standing reminder that a result satisfying every named
  * criterion can still be wrong, so this suite never lets "compiles" or "looks
  * merged" stand in for the constructed property. ^contract ^no-lost-update>}
+ *
+ * {<CORRECTED (build contract §2.5, §2.4, §B.0, §B.5, decision 8): every `save`
+ * call now carries the pinned `instant` field and uses `kind:"captured"` with a
+ * real operation list for its edits — these are all tool-mediated edits by a
+ * named agent process, the entry point decision 2 requires so an implementation
+ * cannot satisfy this suite with a Myers diff inside `save`.
+ *
+ * decision 8's rejection set R also gained a named home it did not have before:
+ * the RESOLUTION-WRITING (tag `writ-res`, §2.4/§B.5), minted at the RESOLVING
+ * SAVE itself and anchored in that save's own anchor tree — never a bare
+ * parameter handed to a checker function after the fact. `checkNoLostUpdate`'s
+ * signature is corrected to match: it no longer takes a trailing `rejected: Oid[]`
+ * argument. It reads R from the resolution-writing anchored beside the given
+ * `resolutionLeaf`'s OWN originating save, defaulting to the empty set where
+ * that save minted no resolution-writing (an ordinary, non-resolving save).
+ * This is a save-time-input, not a new merge.ts export — merge.ts's own export
+ * surface is unchanged (`checkNoLostUpdate`, `mergeLeaves`), which is exactly
+ * what "the resolver's leaf faces the SAME completion gate as any other leaf"
+ * (§B.7) requires: no bolt-on minting path exists beside the ordinary save.
+ * §2.5 pins `SaveInput` as exactly `{process, instant, edits}`; this suite
+ * extends it with one additional OPTIONAL field, `resolution: {inputs, rejected}`,
+ * because no other channel in the pinned surface can carry decision 8's
+ * rejection set to the resolving save at all, and §2.4's own text is explicit
+ * that "the resolution-writing is minted at the resolving save (s2)" — the
+ * ordinary save, not a second path. This is flagged here, once, rather than
+ * silently assumed; see the task report for the same note. ^contract ^corrected
+ * ^resolution-writing ^p2-a1 ^extension-flagged>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -27,9 +54,11 @@ import {
   mergeLeaves,
   type MergeOutcome,
 } from "../../src/native/merge.ts";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type CapturedOp, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import { CheckpointKind, mintCheckpoint } from "../../src/native/checkpoint.ts";
+import { decodeResolutionWriting } from "../../src/native/identity.ts";
 import {
+  decodeCommit,
   decodeTree,
   encodeCommit,
   encodeTree,
@@ -67,7 +96,50 @@ afterAll(() => rmSync(repo, { recursive: true, force: true }));
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 const b = (s: string): Uint8Array => new TextEncoder().encode(s);
-const AUTHOR = "W <w@x> 1 +0000";
+const AUTHOR = "W <w@x> 1 +0000"; // low-level fixture commits (mintTree), unrelated to checkpoint requests
+const CP_AUTHOR = "W <w@x.invalid>"; // the checkpoint request's own author identity (§2.4 message-writing)
+
+/** A monotonic counter standing in for SaveInput.instant / a checkpoint
+ *  request's instant — both caller-supplied per §2.5; nothing under native/
+ *  reads a clock. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
+const RES_TAG = (() => {
+  const body = new TextEncoder().encode("writ-res");
+  const out = new Uint8Array(body.length + 1);
+  out.set(body, 0);
+  out[body.length] = 0x00;
+  return out;
+})();
+function hasTag(payload: Uint8Array, tag: Uint8Array): boolean {
+  if (payload.length < tag.length) return false;
+  for (let i = 0; i < tag.length; i++) if (payload[i] !== tag[i]) return false;
+  return true;
+}
+
+/** Builds a plausible captured op list turning `previous` into `next`, by a
+ *  common-prefix/common-suffix reduction to a single remove+insert pair — the
+ *  suite's own fixture construction, simulating what a real editing tool would
+ *  report, never anything inside the store under test. */
+function capturedOps(previous: Uint8Array, next: Uint8Array): CapturedOp[] {
+  let prefix = 0;
+  while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) prefix++;
+  const maxSuffix = Math.min(previous.length - prefix, next.length - prefix);
+  let suffix = 0;
+  while (suffix < maxSuffix && previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+  const removed = previous.slice(prefix, previous.length - suffix);
+  const inserted = next.slice(prefix, next.length - suffix);
+  const ops: CapturedOp[] = [];
+  if (removed.length > 0) ops.push({ kind: "remove", offset: prefix, bytes: removed });
+  if (inserted.length > 0) ops.push({ kind: "insert", offset: prefix, bytes: inserted });
+  return ops;
+}
+function captured(path: string, previous: string, next: string): Edit {
+  return { path, kind: "captured", ops: capturedOps(b(previous), b(next)) };
+}
 
 /** Mints a checkpoint-shaped commit directly against the object store, with a
  *  known tree of {path: content}. Returns the commit oid, the tree oid, and the
@@ -124,7 +196,7 @@ function writeAndSave(
   next: string,
 ): Oid {
   writeFileSync(join(c.dir, path), next);
-  return store.save(c.chainId, { process: processName, edits: [{ path, previous, next }] });
+  return store.save(c.chainId, { process: processName, instant: nextInstant(), edits: [captured(path, previous, next)] });
 }
 
 // ─── disjoint-path automatic merge ──────────────────────────────────────────
@@ -245,18 +317,23 @@ describe("no-lost-update over the delta-containment order (decision 8, §B.7)", 
     // saving left's edit and then right's edit in sequence, so its own
     // predecessor chain already contains both micro-commits. Walking back from
     // the resolution reaches every delta either side introduced — the cleanest
-    // instance of "carried", not merely asserted.
+    // instance of "carried", not merely asserted. No resolution-writing is
+    // minted for this save (it names no `resolution` field), so the rejection
+    // set checkNoLostUpdate reads back is the empty set — correctly, since
+    // nothing here was rejected.
     const base = mintTree({ "shared.txt": "base\n" });
     const c = chainFrom("nlu-satisfied", base.commit);
     const leftMc = store.save(c.chainId, {
       process: "agent-left",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nleft\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
     });
     const rightMc = store.save(c.chainId, {
       process: "agent-right",
-      edits: [{ path: "shared.txt", previous: "base\nleft\n", next: "base\nleft\nright\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\n", "base\nleft\nright\n")],
     });
-    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], rightMc, []);
+    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], rightMc);
     expect(result.satisfied).toBe(true);
     expect(result.missing).toEqual([]);
   });
@@ -266,51 +343,69 @@ describe("no-lost-update over the delta-containment order (decision 8, §B.7)", 
     const c = chainFrom("nlu-silent-drop", base.commit);
     const leftMc = store.save(c.chainId, {
       process: "agent-left",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nleft\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
     });
     const rightMc = store.save(c.chainId, {
       process: "agent-right",
-      edits: [{ path: "shared.txt", previous: "base\nleft\n", next: "base\nleft\nright\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\n", "base\nleft\nright\n")],
     });
-    // resolution = leftMc: the state BEFORE right's contribution was applied.
-    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], leftMc, []);
+    // resolution = leftMc: the state BEFORE right's contribution was applied,
+    // and leftMc's own originating save named no resolution, so nothing is
+    // recorded as rejected either.
+    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], leftMc);
     expect(result.satisfied).toBe(false);
     expect(result.missing).toEqual([rightMc]);
   });
 
-  law("a resolution dropping a delta but NAMING it in rejected is satisfied — a recorded decision", () => {
+  law("a resolution dropping a delta but NAMING it in the resolution-writing's rejected set is satisfied — a recorded decision", () => {
     const base = mintTree({ "shared.txt": "base\n" });
     const c = chainFrom("nlu-named-reject", base.commit);
     const leftMc = store.save(c.chainId, {
       process: "agent-left",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nleft\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
     });
     const rightMc = store.save(c.chainId, {
       process: "agent-right",
-      edits: [{ path: "shared.txt", previous: "base\nleft\n", next: "base\nleft\nright\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\n", "base\nleft\nright\n")],
     });
-    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], leftMc, [rightMc]);
+    // The resolver deliberately keeps left's content and explicitly REJECTS
+    // right's contribution, via the resolving save's own `resolution` field —
+    // never a parameter handed to the checker after the fact.
+    const resolutionMc = store.save(c.chainId, {
+      process: "resolver-agent",
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\nright\n", "base\nleft\n")],
+      resolution: { inputs: [leftMc, rightMc], rejected: [rightMc] },
+    });
+    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], resolutionMc);
     expect(result.satisfied).toBe(true);
     expect(result.missing).toEqual([]);
   });
 
-  law("NEGATIVE: convergence alone — keep left, discard right, empty rejected — fails the property", () => {
+  law("NEGATIVE: convergence alone — keep left, discard right, no resolution-writing at all — fails the property", () => {
     // leftMc is a perfectly well-formed, independently valid object in the
     // store — coherence is real. Coherence is not the property under test,
     // though: delta-containment is. A resolution can converge on entirely
-    // plausible, entirely valid bytes and still lose an update.
+    // plausible, entirely valid bytes and still lose an update when nothing
+    // ever named the drop as deliberate.
     const base = mintTree({ "shared.txt": "base\n" });
     const c = chainFrom("nlu-convergence-only", base.commit);
     const leftMc = store.save(c.chainId, {
       process: "agent-left",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nleft\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
     });
     const rightMc = store.save(c.chainId, {
       process: "agent-right",
-      edits: [{ path: "shared.txt", previous: "base\nleft\n", next: "base\nleft\nright\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\n", "base\nleft\nright\n")],
     });
     expect(store.objects.has(leftMc)).toBe(true); // coherence is real
-    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], leftMc, []);
+    const result = checkNoLostUpdate(store, base.commit, [leftMc, rightMc], leftMc);
     expect(result.satisfied).toBe(false);
     expect(result.missing.length).toBeGreaterThan(0);
   });
@@ -320,20 +415,72 @@ describe("no-lost-update over the delta-containment order (decision 8, §B.7)", 
     const c = chainFrom("nlu-three-inputs", base.commit);
     const mc1 = store.save(c.chainId, {
       process: "agent-1",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\n1\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\n1\n")],
     });
     const mc2 = store.save(c.chainId, {
       process: "agent-2",
-      edits: [{ path: "shared.txt", previous: "base\n1\n", next: "base\n1\n2\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n1\n", "base\n1\n2\n")],
     });
     const mc3 = store.save(c.chainId, {
       process: "agent-3",
-      edits: [{ path: "shared.txt", previous: "base\n1\n2\n", next: "base\n1\n2\n3\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n1\n2\n", "base\n1\n2\n3\n")],
     });
     // Resolution only reaches mc2; mc3 is missing and unrejected.
-    const result = checkNoLostUpdate(store, base.commit, [mc1, mc2, mc3], mc2, []);
+    const result = checkNoLostUpdate(store, base.commit, [mc1, mc2, mc3], mc2);
     expect(result.satisfied).toBe(false);
     expect(result.missing).toEqual([mc3]);
+  });
+});
+
+// ─── the resolution-writing has a named home ────────────────────────────────
+
+describe("the resolution-writing has a named home (§2.4, §B.0, §B.5, decision 8)", () => {
+  law("the resolution-writing is minted at the resolving save and anchored in that save's own anchor tree", () => {
+    const base = mintTree({ "shared.txt": "base\n" });
+    const c = chainFrom("res-writing-anchor", base.commit);
+    const leftMc = store.save(c.chainId, {
+      process: "agent-left",
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
+    });
+    const rightMc = store.save(c.chainId, {
+      process: "agent-right",
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\n", "base\nleft\nright\n")],
+    });
+    const beforeAnchorCount = store.anchorCommits(c.chainId).length;
+
+    // Inputs deliberately named in REVERSE oid order, to prove the writing's
+    // own encoding sorts them rather than trusting the caller's order.
+    const resolutionMc = store.save(c.chainId, {
+      process: "resolver-agent",
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\nleft\nright\n", "base\nleft\n")],
+      resolution: { inputs: [rightMc, leftMc], rejected: [rightMc] },
+    });
+
+    const afterAnchors = store.anchorCommits(c.chainId);
+    expect(afterAnchors.length).toBe(beforeAnchorCount + 1); // s2/s3: same save, same anchor
+
+    const resolvingAnchor = afterAnchors[afterAnchors.length - 1]!;
+    const commit = decodeCommit(store.objects.read(resolvingAnchor).payload);
+    const tree = decodeTree(store.objects.read(commit.tree).payload);
+
+    let found: ReturnType<typeof decodeResolutionWriting> | null = null;
+    for (const entry of tree) {
+      const obj = store.objects.read(entry.oid);
+      if (obj.type !== "blob" || !hasTag(obj.payload, RES_TAG)) continue;
+      found = decodeResolutionWriting(obj.payload);
+    }
+    expect(found).not.toBeNull();
+    expect(found!.resolutionLeaf).toBe(resolutionMc);
+    // "the two input leaf oids in SORTED order" (§2.4) — regardless of the
+    // [rightMc, leftMc] call order above.
+    expect([...found!.inputs]).toEqual([leftMc, rightMc].slice().sort());
+    expect([...found!.rejected]).toEqual([rightMc]);
   });
 });
 
@@ -377,8 +524,11 @@ describe("the canonical fails-plausible-merge fixture (decision 8)", () => {
 describe("the resolver's leaf faces the ordinary acceptance path (§B.7)", () => {
   law("merge.ts exports no separate resolution-minting or acceptance-bypassing function", () => {
     // "There is no path by which bytes enter an authoritative view without an
-    // identified producer and the ordinary acceptance path" (§B.7). If a
-    // resolver needed a special mint function, it would appear here.
+    // identified producer and the ordinary acceptance path" (§B.7). The
+    // resolution-writing above is minted through the ORDINARY save() entry
+    // point (an optional `resolution` field on SaveInput), never through a
+    // merge.ts function of its own — if a resolver needed a special mint
+    // function, it would appear here.
     const actual = Object.keys(mergeModule).sort();
     expect(actual).toEqual(["checkNoLostUpdate", "mergeLeaves"].sort());
   });
@@ -388,12 +538,14 @@ describe("the resolver's leaf faces the ordinary acceptance path (§B.7)", () =>
     const leftC = chainFrom("resolver-left", base.commit);
     store.save(leftC.chainId, {
       process: "agent-left",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nleft\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nleft\n")],
     });
     const rightC = chainFrom("resolver-right", base.commit);
     store.save(rightC.chainId, {
       process: "agent-right",
-      edits: [{ path: "shared.txt", previous: "base\n", next: "base\nright\n" }],
+      instant: nextInstant(),
+      edits: [captured("shared.txt", "base\n", "base\nright\n")],
     });
     const resolverProcess = "resolver-agent";
     expect(resolverProcess).not.toBe("agent-left");
@@ -403,6 +555,8 @@ describe("the resolver's leaf faces the ordinary acceptance path (§B.7)", () =>
     const cp = mintCheckpoint(store, resolveC.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "resolved\n",
+      instant: nextInstant(),
+      author: CP_AUTHOR,
     });
     // The SAME completion gate every other leaf faces: attestable, a proposed
     // advance, nothing special-cased for a resolver.
@@ -415,5 +569,5 @@ describe("the resolver's leaf faces the ordinary acceptance path (§B.7)", () =>
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(16);
+  expect(declared.length).toBeGreaterThanOrEqual(19);
 });

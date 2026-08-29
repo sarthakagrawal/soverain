@@ -11,13 +11,27 @@
  * wall clock, because a timing assertion on a laptop measures the laptop. The
  * bench that measures wall-clock growth is a separate suite; this one proves the
  * shape. ^contract ^counted-not-timed>}
+ *
+ * {<CORRECTED (build contract §2.5): every `save` call now carries the pinned
+ * `instant` field and uses `kind:"boundary"` for its edits — a DELIBERATE choice
+ * for THIS suite, not an oversight. Each step here replaces the file's entire
+ * content with unrelated new content (`chainOf` builds a fresh multi-line block
+ * every iteration, not an incremental edit of the last one), so the honest
+ * producer is the pinned whole-content-replace shape, exactly as it is in
+ * anchor.test.ts ("this suite tests the anchor/sealing machinery, not the
+ * captured-op entry point, so boundary is the right, simple producer" — the same
+ * reasoning applies here: this suite tests invertibility and reconstruction
+ * cost, not the captured-op entry point). The captured entry point is exercised
+ * with real operation lists elsewhere (checkpoint.test.ts, merge.test.ts,
+ * identity.test.ts, bench.test.ts, attr-index.test.ts). ^contract ^corrected
+ * ^boundary-is-deliberate>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import {
   contentAt,
   reconstructionCost,
@@ -42,6 +56,15 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
+
+/** A monotonic counter standing in for SaveInput.instant — caller-supplied per
+ *  §2.5; nothing under native/ reads a clock. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
 /** A chain of `n` single-line edits to one file. Returns the store, chain, and
  *  the expected content after every step, so reconstruction can be checked at
  *  any point against a witness the reconstructor did not produce. */
@@ -61,7 +84,8 @@ function chainOf(n: number, name: string): {
   for (let i = 0; i < n; i++) {
     const next = `line ${i}\n`.repeat(1 + (i % 3));
     writeFileSync(join(dir, "f.txt"), next);
-    oids.push(store.save(chainId, { process: "editor-claude", edits: [{ path: "f.txt", previous: prev, next }] }));
+    const edit: Edit = { path: "f.txt", kind: "boundary", previous: b(prev), next: b(next) };
+    oids.push(store.save(chainId, { process: "editor-claude", instant: nextInstant(), edits: [edit] }));
     expected.push(next);
     prev = next;
   }
@@ -91,8 +115,8 @@ describe("bidirectional reconstruction", () => {
     const c = chainOf(60, "agree");
     for (let i = 0; i < 60; i++) {
       const f = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "forward" });
-      const b = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "backward" });
-      expect(Array.from(f)).toEqual(Array.from(b));
+      const bk = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "backward" });
+      expect(Array.from(f)).toEqual(Array.from(bk));
     }
   });
 

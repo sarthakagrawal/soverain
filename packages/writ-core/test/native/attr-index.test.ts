@@ -15,6 +15,32 @@
  * rebuild, and it is checked the same way that law is checked elsewhere: by
  * looking at the filesystem, not by trusting a code path. ^contract
  * ^anti-recovery-marker>}
+ *
+ * {<CORRECTED (build contract §2.5, §B.0, §B.2): every `save`/`mintCheckpoint`
+ * call now carries the pinned `instant`/`author` fields and uses
+ * `kind:"captured"` for its edits (each `trackOneFile` call is a tool-mediated
+ * file creation — a single insert op, the entry point decision 2 requires).
+ *
+ * §B.2 now names FOUR derived structures, not three (the reverse map, the
+ * desk-attribute index, the cost index, and the jump-deltas) — this suite still
+ * tests exactly one of them, the attribute index, as its representative: the ADR's
+ * own text states the four traces' outcomes are "identical for all four and
+ * stated once", so one thorough instance discharges the shared law (reconstruct.ts
+ * and chain.ts carry the jump-delta and reverse-map instances of the same law).
+ *
+ * A NEW structure is added beside it, by deliberate contrast: the EVENT
+ * DIRECTORY under `$SOVERAIN_HOME/writ/events/<library-id>/` (§B.0, §B.9),
+ * which is NOT derived and NOT rebuildable — its loss costs the record of an
+ * event, never a content fact, and it is written one new file per event,
+ * never appended to. It is tested HERE, beside the derived index whose
+ * placement law this suite already owns (`indexRootFor`), precisely to make
+ * the derived/non-derived contrast checkable in one place. Its read/write
+ * functions (`eventDirectoryFor`, `recordEvent`) are modelled as living in
+ * `native/attr-index.ts` alongside `indexRootFor` — the module map does not
+ * name an owner for the event directory, and this is the closest existing
+ * thematic home ("$SOVERAIN_HOME placement laws"); flagged here as a judgment
+ * call, not a pinned choice. ^contract ^corrected ^four-structures ^event-dir
+ * ^judgment-call>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -29,9 +55,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { AttrIndex, indexRootFor } from "../../src/native/attr-index.ts";
+import { AttrIndex, eventDirectoryFor, indexRootFor, recordEvent } from "../../src/native/attr-index.ts";
 import { evaluate, predicateDigest, type Predicate } from "../../src/native/desks.ts";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import { CheckpointKind, mintCheckpoint } from "../../src/native/checkpoint.ts";
 
 // ─── the mechanical vacuity detector ────────────────────────────────────────
@@ -64,11 +90,32 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+// ─── byte / instant helpers ───────────────────────────────────────────────
+
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
+const CP_AUTHOR = "W <w@x.invalid>";
+
+/** A monotonic counter standing in for SaveInput.instant / a checkpoint
+ *  request's instant — both caller-supplied per §2.5; nothing under native/
+ *  reads a clock. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
 /** A fresh, never-before-used index root under `home`, deliberately NOT
  *  pre-created — rebuild() must be able to build one from nothing. */
 function freshIndexRoot(): string {
   uniq += 1;
   return join(home, `index-root-${uniq}`);
+}
+
+/** A whole-content-insert captured edit (§2.5): a file creation, which is
+ *  exactly what `capturedOps` reduces to when `previous` is empty — the
+ *  degenerate case of the pinned fallback, expressed through the real
+ *  captured-op entry point rather than the withdrawn previous/next shape. */
+function creationEdit(path: string, content: string): Edit {
+  return { path, kind: "captured", ops: [{ kind: "insert", offset: 0, bytes: b(content) }] };
 }
 
 /** Saves one file with the given content on a brand-new chain from a brand-new
@@ -87,11 +134,14 @@ function trackOneFile(
   writeFileSync(join(dir, path.replace(/\//g, sep)), content);
   const microCommit = store.save(chainId, {
     process: "editor-claude",
-    edits: [{ path, previous: "", next: content }],
+    instant: nextInstant(),
+    edits: [creationEdit(path, content)],
   });
   const cp = mintCheckpoint(store, chainId, {
     kind: CheckpointKind.CompletionReturn,
     message: `${label}\n`,
+    instant: nextInstant(),
+    author: CP_AUTHOR,
   });
   return { chainId, microCommit, commit: cp.commit };
 }
@@ -157,11 +207,13 @@ describe("rebuild trace 2: a dangling reference in the authority (§B.2)", () =>
     const chainId = store.beginChain(dir);
     const mc1 = store.save(chainId, {
       process: "editor-claude",
-      edits: [{ path: "dangling/broken.ts", previous: "", next: "v1\n" }],
+      instant: nextInstant(),
+      edits: [creationEdit("dangling/broken.ts", "v1\n")],
     });
     store.save(chainId, {
       process: "editor-claude",
-      edits: [{ path: "dangling/broken.ts", previous: "v1\n", next: "v2\n" }],
+      instant: nextInstant(),
+      edits: [{ path: "dangling/broken.ts", kind: "boundary", previous: b("v1\n"), next: b("v2\n") }],
     });
     const objPath = join(repo, ".git", "objects", mc1.slice(0, 2), mc1.slice(2));
     expect(existsSync(objPath)).toBe(true);
@@ -369,6 +421,15 @@ describe("index placement is outside the repository (§B.2, §B.15)", () => {
     expect(root.endsWith(`${sep}.git`)).toBe(false);
   });
 
+  law("NEGATIVE: the index root path contains no /.git/ path segment", () => {
+    // The literal-slash form, independent of node:path's `sep` — the contract's
+    // own prose always writes these paths with forward slashes
+    // ($SOVERAIN_HOME/writ/index/<library-id>/), and this is the direct check
+    // against that spelling rather than the platform separator.
+    const root = indexRootFor("some-library", "/some/home");
+    expect(root).not.toMatch(/\/\.git\//);
+  });
+
   law("indexRootFor is a pure function of (libraryId, home): two calls agree", () => {
     expect(indexRootFor("lib-a", "/h")).toBe(indexRootFor("lib-a", "/h"));
   });
@@ -378,9 +439,86 @@ describe("index placement is outside the repository (§B.2, §B.15)", () => {
   });
 });
 
+// ─── the event directory is NOT derived, and is NOT rebuildable (§B.0) ─────
+
+describe("the event directory is NOT derived, and is NOT rebuildable (§B.0, §B.9, §B.10)", () => {
+  law("the event directory sits under $SOVERAIN_HOME/writ/events/<library-id>/, distinct from the index root", () => {
+    const dir = eventDirectoryFor("some-library", "/some/home");
+    expect(dir.startsWith("/some/home")).toBe(true);
+    expect(dir).toContain(`${sep}writ${sep}events${sep}`);
+    expect(dir).not.toBe(indexRootFor("some-library", "/some/home"));
+  });
+
+  law("recording an event writes exactly one new file under the event directory", () => {
+    const libraryId = `lib-evt-${uniq++}`;
+    const dir = eventDirectoryFor(libraryId, home);
+    const before = existsSync(dir) ? listAll(dir).length : 0;
+    recordEvent(libraryId, home, { kind: "lock-break", ref: "refs/writ/pending/x" });
+    const after = listAll(dir).length;
+    expect(after).toBe(before + 1);
+  });
+
+  law("recording a second event mints a DISTINCT new file — no existing file is ever appended to", () => {
+    const libraryId = `lib-evt-${uniq++}`;
+    const dir = eventDirectoryFor(libraryId, home);
+    recordEvent(libraryId, home, { kind: "lock-break", ref: "a" });
+    const firstGeneration = listAll(dir).filter((rel) => statSync(join(dir, rel)).isFile());
+    const sizesBefore = new Map(firstGeneration.map((rel) => [rel, statSync(join(dir, rel)).size]));
+
+    recordEvent(libraryId, home, { kind: "lock-break", ref: "b" });
+    const secondGeneration = listAll(dir).filter((rel) => statSync(join(dir, rel)).isFile());
+
+    expect(secondGeneration.length).toBe(firstGeneration.length + 1);
+    // NEGATIVE: no file that already existed changed size — an append would
+    // grow an existing file in place rather than mint a new one.
+    for (const rel of firstGeneration) {
+      expect(statSync(join(dir, rel)).size).toBe(sizesBefore.get(rel));
+    }
+  });
+
+  law("NEGATIVE: deleting the event directory loses the record of the event, and NO content fact", () => {
+    const libraryId = `lib-evt-${uniq++}`;
+    trackOneFile(`evtloss-${libraryId}`, "evtloss/a.ts", "kept\n");
+    recordEvent(libraryId, home, { kind: "lock-break", ref: "gone" });
+    const dir = eventDirectoryFor(libraryId, home);
+    expect(existsSync(dir)).toBe(true);
+    expect(listAll(dir).length).toBeGreaterThan(0);
+
+    rmSync(dir, { recursive: true, force: true });
+    expect(existsSync(dir)).toBe(false);
+
+    // The tracked CONTENT fact is untouched: it lives in the git object
+    // database, which recordEvent/eventDirectoryFor never touch, and a fresh
+    // index rebuild from that authority still finds it.
+    const root = freshIndexRoot();
+    const index = new AttrIndex(root, store);
+    index.rebuild();
+    expect(index.query(tsExtensionQuery())).toContain("evtloss/a.ts");
+
+    // And nothing rebuilds the event directory on its own — it stays gone
+    // until the NEXT event, which is the whole point of "not derived".
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  law("NEGATIVE: an index rebuild never reads the event directory as an authority", () => {
+    const libraryId = `lib-evt-${uniq++}`;
+    trackOneFile(`evtauth-${libraryId}`, "evtauth/a.ts", "x\n");
+    recordEvent(libraryId, home, { kind: "lock-break", ref: "irrelevant" });
+    const dir = eventDirectoryFor(libraryId, home);
+    for (const rel of listAll(dir)) {
+      const abs = join(dir, rel);
+      if (statSync(abs).isFile()) writeFileSync(abs, "GARBAGE-NOT-A-VALID-EVENT");
+    }
+    const root = freshIndexRoot();
+    const index = new AttrIndex(root, store);
+    expect(() => index.rebuild()).not.toThrow();
+    expect(index.query(tsExtensionQuery())).toContain("evtauth/a.ts");
+  });
+});
+
 // ─── the detector ───────────────────────────────────────────────────────────
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(16);
+  expect(declared.length).toBeGreaterThanOrEqual(24);
 });

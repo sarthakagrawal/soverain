@@ -14,6 +14,21 @@
  * divergence. This suite cross-pins that identity.ts's constant IS that string,
  * so the two modules cannot drift into two different names for one concept.
  * ^contract ^unwrapped-process ^cross-module>}
+ *
+ * {<CORRECTED (build contract §2.4, §2.5, §B.5, P2/P4): §B.5 enumerates THREE
+ * auxiliary writings, not one — this suite already carried the process-writing;
+ * MESSAGE-WRITING (tag `writ-msg`) and RESOLUTION-WRITING (tag `writ-res`) are
+ * ADDED below, each with its own round-trip, its own determinism case, and its
+ * own two negative probes (a truncated payload; bytes tagged as a different
+ * writing class — "each carries its own tag so a reader can refuse a class it
+ * does not know"). The process-writing itself gains the field it was missing:
+ * `instant`, the RECORDED INSTANT of the save, "an ordinary field HERE
+ * precisely because it is not in the micro-commit's identity... where the
+ * clock lives so it never enters content identity" (§B.5). Every `store.save`
+ * call below now also carries the pinned `instant` field and uses
+ * `kind:"captured"` with a real operation list — these are tool-mediated edits
+ * by a named process, the entry point decision 2 requires. ^contract ^corrected
+ * ^p2 ^p4 ^three-writings>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -21,13 +36,17 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  decodeMessageWriting,
   decodeProcessWriting,
+  decodeResolutionWriting,
+  encodeMessageWriting,
   encodeProcessWriting,
+  encodeResolutionWriting,
   processName,
   UNWRAPPED_PROCESS,
   type ProcessRef,
 } from "../../src/native/identity.ts";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type CapturedOp, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import type { Oid } from "../../src/native/objects.ts";
 import { hashObject } from "../../src/native/objects.ts";
 
@@ -46,8 +65,38 @@ function law(name: string, fn: () => void): void {
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 const ZERO_OID: Oid = "0".repeat(64);
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
 const eqBytes = (x: Uint8Array, y: Uint8Array): boolean =>
   x.length === y.length && x.every((v, i) => v === y[i]);
+
+/** A monotonic counter standing in for SaveInput.instant — caller-supplied per
+ *  §2.5; nothing under native/ reads a clock. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
+/** Builds a plausible captured op list turning `previous` into `next`, by a
+ *  common-prefix/common-suffix reduction — the suite's own fixture
+ *  construction, simulating what a real editing tool would report, never
+ *  anything inside the store under test (decision 2 forbids a DERIVED diff
+ *  only on writ's own identity path). */
+function capturedOps(previous: Uint8Array, next: Uint8Array): CapturedOp[] {
+  let prefix = 0;
+  while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) prefix++;
+  const maxSuffix = Math.min(previous.length - prefix, next.length - prefix);
+  let suffix = 0;
+  while (suffix < maxSuffix && previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+  const removed = previous.slice(prefix, previous.length - suffix);
+  const inserted = next.slice(prefix, next.length - suffix);
+  const ops: CapturedOp[] = [];
+  if (removed.length > 0) ops.push({ kind: "remove", offset: prefix, bytes: removed });
+  if (inserted.length > 0) ops.push({ kind: "insert", offset: prefix, bytes: inserted });
+  return ops;
+}
+function captured(path: string, previous: string, next: string): Edit {
+  return { path, kind: "captured", ops: capturedOps(b(previous), b(next)) };
+}
 
 function rng(seed: number): () => number {
   let x = seed >>> 0;
@@ -133,17 +182,17 @@ describe("UNWRAPPED_PROCESS is a distinct reserved name (R1, §13)", () => {
 
 describe("process-writing encoding (§2.4, §B.5)", () => {
   law("decode(encode(w)) is w, for a captured edit", () => {
-    const w = { process: "TS-builder-bun", microCommit: ZERO_OID, capture: "captured" as const };
+    const w = { process: "TS-builder-bun", microCommit: ZERO_OID, capture: "captured" as const, instant: 1_700_000_000 };
     expect(decodeProcessWriting(encodeProcessWriting(w))).toEqual(w);
   });
 
   law("decode(encode(w)) is w, for a fallback-derived edit", () => {
-    const w = { process: "Paula-human", microCommit: ZERO_OID, capture: "fallback" as const };
+    const w = { process: "Paula-human", microCommit: ZERO_OID, capture: "fallback" as const, instant: 1_700_000_001 };
     expect(decodeProcessWriting(encodeProcessWriting(w))).toEqual(w);
   });
 
   law("a non-ASCII process name round-trips as bytes", () => {
-    const w = { process: "Δoc-π 日本語 scope", microCommit: ZERO_OID, capture: "fallback" as const };
+    const w = { process: "Δoc-π 日本語 scope", microCommit: ZERO_OID, capture: "fallback" as const, instant: 42 };
     expect(decodeProcessWriting(encodeProcessWriting(w))).toEqual(w);
   });
 
@@ -151,13 +200,13 @@ describe("process-writing encoding (§2.4, §B.5)", () => {
     // Stands in for two machines: same fields, same bytes, no ambient input —
     // exactly the determinism §B.5's "two machines, one id" law requires of
     // everything on the identity path, restated here for the auxiliary writing.
-    const w = { process: "formatter-prettier", microCommit: ZERO_OID, capture: "captured" as const };
+    const w = { process: "formatter-prettier", microCommit: ZERO_OID, capture: "captured" as const, instant: 7 };
     const once = encodeProcessWriting(w);
     const twice = encodeProcessWriting(w);
     expect(eqBytes(once, twice)).toBe(true);
   });
 
-  law("round-trip holds over many generated process names and capture kinds", () => {
+  law("round-trip holds over many generated process names, capture kinds, and instants", () => {
     const r = rng(0x1234);
     const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
     const word = (n: number): string =>
@@ -169,6 +218,7 @@ describe("process-writing encoding (§2.4, §B.5)", () => {
         process: word(3 + Math.floor(r() * 20)),
         microCommit: hexOid(),
         capture: (r() < 0.5 ? "captured" : "fallback") as "captured" | "fallback",
+        instant: Math.floor(r() * 2_000_000_000),
       };
       expect(decodeProcessWriting(encodeProcessWriting(w))).toEqual(w);
     }
@@ -179,6 +229,7 @@ describe("process-writing encoding (§2.4, §B.5)", () => {
       process: "TS-builder-bun",
       microCommit: ZERO_OID,
       capture: "captured",
+      instant: 1,
     });
     expect(() => decodeProcessWriting(bytes.slice(0, bytes.length - 3))).toThrow();
   });
@@ -187,28 +238,154 @@ describe("process-writing encoding (§2.4, §B.5)", () => {
     // Implementation-agnostic corruption: find where the two valid capture
     // encodings diverge byte-for-byte, then write a value that is neither, so
     // the probe does not depend on the exact wire layout.
-    const captured = encodeProcessWriting({
+    const captured_ = encodeProcessWriting({
       process: "p",
       microCommit: ZERO_OID,
       capture: "captured",
+      instant: 1,
     });
     const fallback = encodeProcessWriting({
       process: "p",
       microCommit: ZERO_OID,
       capture: "fallback",
+      instant: 1,
     });
-    expect(captured.length).toBe(fallback.length);
+    expect(captured_.length).toBe(fallback.length);
     let offset = -1;
-    for (let i = 0; i < captured.length; i++) {
-      if (captured[i] !== fallback[i]) {
+    for (let i = 0; i < captured_.length; i++) {
+      if (captured_[i] !== fallback[i]) {
         offset = i;
         break;
       }
     }
     expect(offset).toBeGreaterThanOrEqual(0);
-    const corrupted = new Uint8Array(captured);
+    const corrupted = new Uint8Array(captured_);
     corrupted[offset] = 0xfe;
     expect(() => decodeProcessWriting(corrupted)).toThrow();
+  });
+});
+
+// ─── message-writing: round-trip, determinism, non-ASCII, tag refusal ──────
+
+describe("message-writing encoding (§2.4, §B.5)", () => {
+  law("decode(encode(w)) is w", () => {
+    const w = {
+      checkpoint: ZERO_OID,
+      author: "Paula <paula@x.invalid>",
+      instant: 1_700_000_000,
+      message: b("return: implemented the thing\n"),
+    };
+    const decoded = decodeMessageWriting(encodeMessageWriting(w));
+    expect(decoded.checkpoint).toBe(w.checkpoint);
+    expect(decoded.author).toBe(w.author);
+    expect(decoded.instant).toBe(w.instant);
+    expect(eqBytes(decoded.message, w.message)).toBe(true);
+  });
+
+  law("a CR-bearing message round-trips verbatim, CR included", () => {
+    // §2.4: "the raw message bytes, verbatim, CR included."
+    const w = {
+      checkpoint: ZERO_OID,
+      author: "Paula <paula@x.invalid>",
+      instant: 1_700_000_001,
+      message: b("line one\r\nline two\r\n"),
+    };
+    const decoded = decodeMessageWriting(encodeMessageWriting(w));
+    expect(eqBytes(decoded.message, w.message)).toBe(true);
+  });
+
+  law("a non-ASCII author identity round-trips as bytes", () => {
+    const w = {
+      checkpoint: ZERO_OID,
+      author: "Paula Müller <paula@x.invalid> 日本語",
+      instant: 5,
+      message: b("m\n"),
+    };
+    const decoded = decodeMessageWriting(encodeMessageWriting(w));
+    expect(decoded.author).toBe(w.author);
+    expect(eqBytes(decoded.message, w.message)).toBe(true);
+  });
+
+  law("the encoding is byte-identical on two independent evaluations of the same fields", () => {
+    const w = { checkpoint: ZERO_OID, author: "W <w@x.invalid>", instant: 42, message: b("m\n") };
+    expect(eqBytes(encodeMessageWriting(w), encodeMessageWriting(w))).toBe(true);
+  });
+
+  law("NEGATIVE: decodeMessageWriting refuses a truncated payload", () => {
+    const bytes = encodeMessageWriting({
+      checkpoint: ZERO_OID,
+      author: "W <w@x.invalid>",
+      instant: 1,
+      message: b("m\n"),
+    });
+    expect(() => decodeMessageWriting(bytes.slice(0, bytes.length - 3))).toThrow();
+  });
+
+  law("NEGATIVE: decodeMessageWriting refuses bytes tagged as a different writing class", () => {
+    // "each carries its own tag so a reader can refuse a class it does not
+    // know" (§B.5) — proved with a REAL process-writing's own bytes, never a
+    // hand-corrupted tag.
+    const processBytes = encodeProcessWriting({
+      process: "p",
+      microCommit: ZERO_OID,
+      capture: "captured",
+      instant: 1,
+    });
+    expect(() => decodeMessageWriting(processBytes)).toThrow();
+  });
+});
+
+// ─── resolution-writing: round-trip, canonical sort, tag refusal ───────────
+
+describe("resolution-writing encoding (§2.4, §B.5, decision 8)", () => {
+  const OID_A = "aa".repeat(32);
+  const OID_B = "bb".repeat(32);
+  const OID_C = "cc".repeat(32);
+  const OID_D = "dd".repeat(32);
+
+  law("decode(encode(w)) is w, with inputs and rejected already in sorted order", () => {
+    const w = { inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [OID_A] };
+    const decoded = decodeResolutionWriting(encodeResolutionWriting(w));
+    expect(decoded.inputs).toEqual(w.inputs);
+    expect(decoded.resolutionLeaf).toBe(w.resolutionLeaf);
+    expect(decoded.rejected).toEqual(w.rejected);
+  });
+
+  law("the two input leaf oids are encoded in SORTED order regardless of construction order (§2.4)", () => {
+    const w = { inputs: [OID_B, OID_A] as const, resolutionLeaf: OID_C, rejected: [] };
+    const decoded = decodeResolutionWriting(encodeResolutionWriting(w));
+    expect(decoded.inputs).toEqual([OID_A, OID_B]);
+  });
+
+  law("the rejected delta ids are encoded in SORTED order regardless of construction order (§2.4)", () => {
+    const w = { inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [OID_D, OID_A] };
+    const decoded = decodeResolutionWriting(encodeResolutionWriting(w));
+    expect(decoded.rejected).toEqual([OID_A, OID_D]);
+  });
+
+  law("an empty rejected set round-trips — nothing was rejected", () => {
+    const w = { inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [] };
+    expect(decodeResolutionWriting(encodeResolutionWriting(w)).rejected).toEqual([]);
+  });
+
+  law("the encoding is byte-identical on two independent evaluations of the same fields", () => {
+    const w = { inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [OID_A] };
+    expect(eqBytes(encodeResolutionWriting(w), encodeResolutionWriting(w))).toBe(true);
+  });
+
+  law("NEGATIVE: decodeResolutionWriting refuses a truncated payload", () => {
+    const bytes = encodeResolutionWriting({ inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [] });
+    expect(() => decodeResolutionWriting(bytes.slice(0, bytes.length - 3))).toThrow();
+  });
+
+  law("NEGATIVE: decodeResolutionWriting refuses bytes tagged as a different writing class", () => {
+    const messageBytes = encodeMessageWriting({
+      checkpoint: ZERO_OID,
+      author: "W <w@x.invalid>",
+      instant: 1,
+      message: b("m\n"),
+    });
+    expect(() => decodeResolutionWriting(messageBytes)).toThrow();
   });
 });
 
@@ -235,7 +412,8 @@ describe("the killing case: process lives beside the micro-commit, never inside 
     const chainA = store.beginChain(dirA);
     const mcA = store.save(chainA, {
       process: processName({ scope: "TS-builder", runtime: "bun" }),
-      edits: [{ path: "gen.ts", previous: "", next: "export const x = 1;\n" }],
+      instant: nextInstant(),
+      edits: [captured("gen.ts", "", "export const x = 1;\n")],
     });
 
     const dirB = join(repo, "process-b");
@@ -243,7 +421,8 @@ describe("the killing case: process lives beside the micro-commit, never inside 
     const chainB = store.beginChain(dirB);
     const mcB = store.save(chainB, {
       process: processName({ scope: "formatter", runtime: "prettier" }),
-      edits: [{ path: "gen.ts", previous: "", next: "export const x = 1;\n" }],
+      instant: nextInstant(),
+      edits: [captured("gen.ts", "", "export const x = 1;\n")],
     });
 
     expect(mcA).toBe(mcB);
@@ -255,7 +434,8 @@ describe("the killing case: process lives beside the micro-commit, never inside 
     const chainA = store.beginChain(dirA);
     const mcA = store.save(chainA, {
       process: processName({ scope: "TS-builder", runtime: "bun" }),
-      edits: [{ path: "gen2.ts", previous: "", next: "export const y = 2;\n" }],
+      instant: nextInstant(),
+      edits: [captured("gen2.ts", "", "export const y = 2;\n")],
     });
 
     const dirB = join(repo, "process-d");
@@ -263,7 +443,8 @@ describe("the killing case: process lives beside the micro-commit, never inside 
     const chainB = store.beginChain(dirB);
     const mcB = store.save(chainB, {
       process: processName({ scope: "formatter", runtime: "prettier" }),
-      edits: [{ path: "gen2.ts", previous: "", next: "export const y = 2;\n" }],
+      instant: nextInstant(),
+      edits: [captured("gen2.ts", "", "export const y = 2;\n")],
     });
 
     expect(mcA).toBe(mcB); // sanity: same identity precondition as the previous law
@@ -272,11 +453,13 @@ describe("the killing case: process lives beside the micro-commit, never inside 
       process: processName({ scope: "TS-builder", runtime: "bun" }),
       microCommit: mcA,
       capture: "captured",
+      instant: 1,
     });
     const pwB = encodeProcessWriting({
       process: processName({ scope: "formatter", runtime: "prettier" }),
       microCommit: mcB,
       capture: "captured",
+      instant: 1,
     });
     expect(hashObject("blob", pwA)).not.toBe(hashObject("blob", pwB));
   });
@@ -287,7 +470,8 @@ describe("the killing case: process lives beside the micro-commit, never inside 
     const chain = store.beginChain(dir);
     const mc = store.save(chain, {
       process: processName({ scope: "TS-builder", runtime: "bun" }),
-      edits: [{ path: "beside.ts", previous: "", next: "export const z = 3;\n" }],
+      instant: nextInstant(),
+      edits: [captured("beside.ts", "", "export const z = 3;\n")],
     });
     const raw = store.objects.read(mc);
     const text = new TextDecoder().decode(raw.payload);
@@ -299,6 +483,7 @@ describe("the killing case: process lives beside the micro-commit, never inside 
       process: processName({ scope: "TS-builder", runtime: "bun" }),
       microCommit: mc,
       capture: "captured",
+      instant: 1,
     });
     // The process-writing, by contrast, DOES name both — verified by decoding
     // back rather than a raw text search, since the oid is plausibly stored as
@@ -314,5 +499,5 @@ describe("the killing case: process lives beside the micro-commit, never inside 
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(14);
+  expect(declared.length).toBeGreaterThanOrEqual(29);
 });

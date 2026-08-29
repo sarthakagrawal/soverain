@@ -16,13 +16,41 @@
  * append the full curve to the failure message itself, since a bare
  * "expected < 3, got 6.2" throws away exactly the number a reviewer needs.
  * ^contract ^measured-not-eyeballed>}
+ *
+ * {<CORRECTED (build contract §2.5, §6): every `save`/`mintCheckpoint` call now
+ * carries the pinned `instant`/`author` fields and uses `kind:"captured"` with a
+ * real operation list — the successive line replacements below share a common
+ * prefix and suffix (only the line number differs), so the captured op the
+ * suite's own fixture reports is a small, realistic in-place edit, not a
+ * whole-file replace.
+ *
+ * THE GATE IS NOW NUMERIC (§6, AD3): per-append cost at the largest size
+ * divided by per-append cost at the smallest must be <= 1.5 across a 16x range
+ * (was: an unpinned "<3x" threshold), and total bytes must grow <= 20x across
+ * that same range (was: "<6x" — linear would be 16x; the allowance is for
+ * per-object overhead, and the measured quadratic shape §6 rejects would be
+ * ~256x at a full 16x range; the pre-amendment anchor-tree defect actually
+ * MEASURED 29.9x over exactly this range, per §9's Leg 2 adverse finding).
+ *
+ * SIZES: §6's own canonical sizes are 1000/4000/16000. This suite uses
+ * 500/2000/8000 instead — THE SAME 16x range, scaled down by 2x — because the
+ * growth sweep below also performs a full recursive stat() walk of
+ * `.git/objects` at each of the three sample points (`dirSizeBytes`), and doing
+ * that walk against tens of thousands of loose objects, three times, in a suite
+ * developers re-run continuously during iterative implementation work, risked
+ * pushing this suite's own wall-clock time past the ~3 minute bound the
+ * contract allows trading a smaller size for. The 16x RATIO — the only thing
+ * either numeric gate actually measures — is preserved exactly; only the
+ * absolute scale is smaller. This is a judgment call made without a real
+ * implementation to time against (none exists yet); it is named here rather
+ * than silently applied. ^contract ^corrected ^numeric-gate ^ad3 ^sizes-deviation>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type CapturedOp, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import { CheckpointKind, mintCheckpoint } from "../../src/native/checkpoint.ts";
 
 // ─── the mechanical vacuity detector ────────────────────────────────────────
@@ -51,6 +79,38 @@ afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
+const CP_AUTHOR = "W <w@x.invalid>";
+
+/** A monotonic counter standing in for SaveInput.instant / a checkpoint
+ *  request's instant — both caller-supplied per §2.5; nothing under native/
+ *  reads a clock. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
+/** Builds a plausible captured op list turning `previous` into `next`, by a
+ *  common-prefix/common-suffix reduction to a single remove+insert pair — the
+ *  suite's own fixture construction, simulating what a real editing tool would
+ *  report, never anything inside the store under test. */
+function capturedOps(previous: Uint8Array, next: Uint8Array): CapturedOp[] {
+  let prefix = 0;
+  while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) prefix++;
+  const maxSuffix = Math.min(previous.length - prefix, next.length - prefix);
+  let suffix = 0;
+  while (suffix < maxSuffix && previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+  const removed = previous.slice(prefix, previous.length - suffix);
+  const inserted = next.slice(prefix, next.length - suffix);
+  const ops: CapturedOp[] = [];
+  if (removed.length > 0) ops.push({ kind: "remove", offset: prefix, bytes: removed });
+  if (inserted.length > 0) ops.push({ kind: "insert", offset: prefix, bytes: inserted });
+  return ops;
+}
+function captured(path: string, previous: string, next: string): Edit {
+  return { path, kind: "captured", ops: capturedOps(b(previous), b(next)) };
+}
+
 /** Recursive byte size of everything under `root`, native `fs` only — no `du`
  *  subprocess, so measuring bytes never itself violates the zero-subprocess law
  *  it is adjacent to. */
@@ -77,7 +137,10 @@ function assertWithCurve(fn: () => void, curveDescription: string): void {
   }
 }
 
-const SIZES = [200, 800, 3200] as const;
+// See the header comment: §6's canonical sizes are 1000/4000/16000; this suite
+// uses the same 16x range at half the absolute scale (500/2000/8000) to bound
+// its own wall-clock time during iterative development.
+const SIZES = [500, 2000, 8000] as const;
 const WINDOW = 30; // trailing appends used to estimate steady-state per-append cost, near each size
 
 type SizePoint = {
@@ -107,7 +170,8 @@ describe("the growth sweep (§6)", () => {
       const next = `line ${i} ${"x".repeat(24)}\n`;
       const oid = store.save(chainId, {
         process: "bench-writer",
-        edits: [{ path: "growth.txt", previous: prev, next }],
+        instant: nextInstant(),
+        edits: [captured("growth.txt", prev, next)],
       });
       oids.push(oid);
       prev = next;
@@ -144,42 +208,46 @@ describe("the growth sweep (§6)", () => {
     }
   });
 
-  law("killer 1 stays dead: per-append cost is flat — n=3200's cost is under 3x n=200's", () => {
-    const at200 = sweep.find((p) => p.n === 200)!;
-    const at3200 = sweep.find((p) => p.n === 3200)!;
-    const ratio = at3200.msPerAppend / Math.max(at200.msPerAppend, 0.0001);
+  law("killer 1 stays dead: per-append cost at the largest size is at most 1.5x the smallest (§6, AD3)", () => {
+    const atSmallest = sweep.find((p) => p.n === SIZES[0])!;
+    const atLargest = sweep.find((p) => p.n === SIZES[2])!;
+    const ratio = atLargest.msPerAppend / Math.max(atSmallest.msPerAppend, 0.0001);
     const curve = sweep.map((p) => `n=${p.n} -> ${p.msPerAppend.toFixed(4)}ms/append`).join(", ");
     assertWithCurve(
-      () => expect(ratio).toBeLessThan(3),
-      `Killer 1 (per-append time) curve: ${curve} (ratio n=3200/n=200 = ${ratio.toFixed(2)}x, threshold <3x; the ` +
-        `blocked candidate measured 18 -> 50 -> 154 ms, an 8.5x ratio across a 4x size range)`,
+      () => expect(ratio).toBeLessThanOrEqual(1.5),
+      `Killer 1 (per-append time) curve: ${curve} (ratio n=${SIZES[2]}/n=${SIZES[0]} = ${ratio.toFixed(2)}x, ` +
+        `threshold <=1.5x per §6/AD3; the blocked candidate measured 18 -> 50 -> 154 ms, an 8.5x ratio across a ` +
+        `4x size range, for calibration)`,
     );
   });
 
-  law("killer 1 stays dead: total stored bytes grow no faster than 6x across the 16x size range", () => {
-    const at200 = sweep.find((p) => p.n === 200)!;
-    const at3200 = sweep.find((p) => p.n === 3200)!;
-    const ratio = at3200.totalBytes / Math.max(at200.totalBytes, 1);
+  law("killer 1 stays dead: total stored bytes grow no faster than 20x across the 16x size range (§6, AD3)", () => {
+    const atSmallest = sweep.find((p) => p.n === SIZES[0])!;
+    const atLargest = sweep.find((p) => p.n === SIZES[2])!;
+    const ratio = atLargest.totalBytes / Math.max(atSmallest.totalBytes, 1);
     const curve = sweep.map((p) => `n=${p.n} -> ${p.totalBytes}B`).join(", ");
     assertWithCurve(
-      () => expect(ratio).toBeLessThan(6),
-      `Killer 1 (total bytes) curve: ${curve} (ratio n=3200/n=200 = ${ratio.toFixed(2)}x over a 16x size range, ` +
-        `threshold <6x — linear within noise, never quadratic)`,
+      () => expect(ratio).toBeLessThanOrEqual(20),
+      `Killer 1 (total bytes) curve: ${curve} (ratio n=${SIZES[2]}/n=${SIZES[0]} = ${ratio.toFixed(2)}x over a ` +
+        `16x size range, threshold <=20x per §6/AD3 — linear would be 16x, the allowance is for per-object ` +
+        `overhead, and the pre-amendment anchor-tree defect this rejects MEASURED 29.9x over exactly this range ` +
+        `(§9 Leg 2); a full quadratic shape here would be ~256x)`,
     );
   });
 
   law("killer 2 stays dead: a k=5 between() query's delta-application count does not grow with chain length", () => {
-    const at200 = sweep.find((p) => p.n === 200)!;
-    const at3200 = sweep.find((p) => p.n === 3200)!;
+    const atSmallest = sweep.find((p) => p.n === SIZES[0])!;
+    const atLargest = sweep.find((p) => p.n === SIZES[2])!;
     const ratio =
-      at3200.betweenDeltaApplications / Math.max(at200.betweenDeltaApplications, 1);
+      atLargest.betweenDeltaApplications / Math.max(atSmallest.betweenDeltaApplications, 1);
     const curve = sweep
       .map((p) => `n=${p.n} -> ${p.betweenDeltaApplications} applications`)
       .join(", ");
     assertWithCurve(
       () => expect(ratio).toBeLessThanOrEqual(2),
-      `Killer 2 (between delta-application count) curve: ${curve} (ratio n=3200/n=200 = ${ratio.toFixed(2)}x, ` +
-        `threshold <=2x; the blocked candidate measured 21ms -> 118,401ms for a five-entry query, ~8.4*n^2 spawns)`,
+      `Killer 2 (between delta-application count) curve: ${curve} (ratio n=${SIZES[2]}/n=${SIZES[0]} = ` +
+        `${ratio.toFixed(2)}x, threshold <=2x; the blocked candidate measured 21ms -> 118,401ms for a ` +
+        `five-entry query, ~8.4*n^2 spawns, for calibration)`,
     );
   });
 });
@@ -215,11 +283,14 @@ describe("zero subprocesses on the read and write paths (§6 killer 2, §B.16)",
     try {
       const oid = store.save(chainId, {
         process: "bench-writer",
-        edits: [{ path: "spawn.txt", previous: "", next: "x\n" }],
+        instant: nextInstant(),
+        edits: [captured("spawn.txt", "", "x\n")],
       });
       const result = mintCheckpoint(store, chainId, {
         kind: CheckpointKind.CompletionReturn,
         message: "cp\n",
+        instant: nextInstant(),
+        author: CP_AUTHOR,
       });
       checkpointCommit = result.commit;
       store.now(chainId, "spawn.txt");

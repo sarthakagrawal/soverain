@@ -13,6 +13,20 @@
  * an attributed correction delta, or a refusal that names the residual paths.
  * A suite whose edits are all tool-shaped cannot exercise the failure class the
  * invariant exists for. ^contract ^uncaptured>}
+ *
+ * {<CORRECTED (build contract §2.5, §3, §B.10/P2-a2): the withdrawn two-field
+ * `{path, previous, next}` Edit is replaced everywhere by the pinned three-way
+ * union — every `capturedWrite` below now goes through `kind:"captured"` with a
+ * REAL operation list, the tool-mediated entry point decision 2 requires so an
+ * implementation cannot satisfy this suite with a Myers diff inside `save`.
+ * `instant` is a required, caller-supplied field on every save and every
+ * checkpoint request — nothing here reads a clock except the two cases that
+ * deliberately stub `Date.now` to prove it is never consulted. Two new sections
+ * are ADDED: k4b (the checkpoint-time anchor that gives the correction delta,
+ * its process-writing, and the message-writing somewhere to be reachable FROM),
+ * and the message-writing's own role as the sole source of a checkpoint
+ * commit's author/committer/timestamp (BC5's determinism clause — without it
+ * the recovery law of §3 is false). ^contract ^corrected ^p2-a2 ^bc5>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -24,8 +38,9 @@ import {
   mintCheckpoint,
   type CheckpointResult,
 } from "../../src/native/checkpoint.ts";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
-import { decodeCommit } from "../../src/native/objects.ts";
+import { openStore, type CapturedOp, type Edit, type WritStore } from "../../src/native/anchor.ts";
+import { decodeCommit, decodeTree } from "../../src/native/objects.ts";
+import { decodeProcessWriting } from "../../src/native/identity.ts";
 
 const declared: string[] = [];
 const executed = new Set<string>();
@@ -55,6 +70,54 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
+// ─── byte / instant / tag helpers ────────────────────────────────────────────
+
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
+const AUTHOR = "W <w@x.invalid>";
+
+/** A monotonic counter standing in for SaveInput.instant / the checkpoint
+ *  request's instant — both are CALLER-supplied per §2.5; nothing under
+ *  native/ reads a clock (the two determinism cases below stub Date.now
+ *  specifically to prove that claim rather than merely assuming it). */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
+function tagOf(s: string): Uint8Array {
+  const body = new TextEncoder().encode(s);
+  const out = new Uint8Array(body.length + 1);
+  out.set(body, 0);
+  out[body.length] = 0x00;
+  return out;
+}
+const PROC_TAG = tagOf("writ-proc");
+const MSG_TAG = tagOf("writ-msg");
+function hasTag(payload: Uint8Array, tag: Uint8Array): boolean {
+  if (payload.length < tag.length) return false;
+  for (let i = 0; i < tag.length; i++) if (payload[i] !== tag[i]) return false;
+  return true;
+}
+
+/** Builds a plausible captured op list turning `previous` into `next` bytes, by
+ *  a common-prefix/common-suffix reduction to a single remove+insert pair. This
+ *  is the SUITE'S OWN fixture construction, simulating what a real editing tool
+ *  would report having done — decision 2 forbids a DERIVED diff only on writ's
+ *  own identity path (inside `save`), never in a test's stand-in for a tool. */
+function capturedOps(previous: Uint8Array, next: Uint8Array): CapturedOp[] {
+  let prefix = 0;
+  while (prefix < previous.length && prefix < next.length && previous[prefix] === next[prefix]) prefix++;
+  const maxSuffix = Math.min(previous.length - prefix, next.length - prefix);
+  let suffix = 0;
+  while (suffix < maxSuffix && previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+  const removed = previous.slice(prefix, previous.length - suffix);
+  const inserted = next.slice(prefix, next.length - suffix);
+  const ops: CapturedOp[] = [];
+  if (removed.length > 0) ops.push({ kind: "remove", offset: prefix, bytes: removed });
+  if (inserted.length > 0) ops.push({ kind: "insert", offset: prefix, bytes: inserted });
+  return ops;
+}
+
 /** A fresh session: its own workspace under the fixture repo, its own chain. */
 function session(name: string): { dir: string; store: WritStore; chainId: string } {
   const dir = join(repo, name);
@@ -63,7 +126,8 @@ function session(name: string): { dir: string; store: WritStore; chainId: string
   return { dir, store, chainId: store.beginChain(dir) };
 }
 
-/** A CAPTURED edit: the tool tells writ exactly what it did. */
+/** A CAPTURED edit (§2.5): the tool tells writ exactly what it did, as a real
+ *  operation list — never previous/next bytes for writ to diff internally. */
 function capturedWrite(
   s: ReturnType<typeof session>,
   rel: string,
@@ -78,13 +142,12 @@ function capturedWrite(
     /* creation */
   }
   writeFileSync(abs, next);
-  s.store.save(s.chainId, {
-    process: process_,
-    edits: [{ path: rel, previous: prev, next }],
-  });
+  const edit: Edit = { path: rel, kind: "captured", ops: capturedOps(b(prev), b(next)) };
+  s.store.save(s.chainId, { process: process_, instant: nextInstant(), edits: [edit] });
 }
 
-/** An UNCAPTURED edit: bytes change on disk and nothing tells writ. */
+/** An UNCAPTURED edit: bytes change on disk and nothing tells writ — there is
+ *  no Edit object for this at all, which is the point (§13's residual class). */
 function uncapturedWrite(s: ReturnType<typeof session>, rel: string, next: string): void {
   writeFileSync(join(s.dir, rel), next);
 }
@@ -99,6 +162,8 @@ describe("the checkpoint tree is minted from the working tree", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     const shown = execFileSync("git", ["-C", repo, "show", `${cp.commit}:a.txt`], {
       encoding: "utf8",
@@ -117,6 +182,8 @@ describe("the checkpoint tree is minted from the working tree", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     const shown = execFileSync("git", ["-C", repo, "show", `${cp.commit}:b.txt`], {
       encoding: "utf8",
@@ -132,6 +199,8 @@ describe("the checkpoint tree is minted from the working tree", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     const listed = execFileSync("git", ["-C", repo, "ls-tree", "-r", "--name-only", cp.commit], {
       encoding: "utf8",
@@ -151,6 +220,8 @@ describe("divergence at checkpoint time", () => {
     const cp: CheckpointResult = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(cp.divergence).toBeDefined();
     expect(cp.divergence!.paths).toContain("c.txt");
@@ -163,6 +234,8 @@ describe("divergence at checkpoint time", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(cp.divergence!.correction).toBeDefined();
     // R1: "a working-tree change no wrapped process accounts for is an
@@ -177,6 +250,8 @@ describe("divergence at checkpoint time", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(s.store.replayMatchesCheckpoint(s.chainId, cp.commit)).toBe(true);
   });
@@ -196,6 +271,8 @@ describe("divergence at checkpoint time", () => {
         mintCheckpoint(s.store, s.chainId, {
           kind: CheckpointKind.CompletionReturn,
           message: "return\n",
+          instant: nextInstant(),
+          author: AUTHOR,
         });
       } catch (e) {
         threw = e;
@@ -215,6 +292,8 @@ describe("divergence at checkpoint time", () => {
     mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(s.store.chainLength(s.chainId)).toBeGreaterThan(before);
   });
@@ -233,6 +312,8 @@ describe("checkpoint kinds (decision 5)", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.LookOrBranch,
       message: "look\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(cp.attestable).toBe(false);
     expect(cp.proposedAdvance).toBe(false);
@@ -244,6 +325,8 @@ describe("checkpoint kinds (decision 5)", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     expect(cp.attestable).toBe(true);
     expect(cp.proposedAdvance).toBe(true);
@@ -271,6 +354,8 @@ describe("the checkpoint commit is ordinary git", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     const raw = s.store.objects.read(cp.commit);
     const decoded = decodeCommit(raw.payload);
@@ -285,6 +370,8 @@ describe("the checkpoint commit is ordinary git", () => {
     const cp = mintCheckpoint(s.store, s.chainId, {
       kind: CheckpointKind.CompletionReturn,
       message: "return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
     });
     execFileSync("git", ["-C", repo, "update-ref", "refs/heads/exported", cp.commit], {
       env: GIT_ENV,
@@ -308,7 +395,138 @@ describe("the checkpoint commit is ordinary git", () => {
   });
 });
 
+// ─── k4b: checkpoint-time objects are anchored (§3, §B.3, §B.10, P2-a2) ─────
+
+describe("k4b: the checkpoint-time anchor covers the correction delta and the message-writing", () => {
+  law("after a checkpoint with a divergence, the message-writing and the correction delta are reachable from refs/writ/chains/<checkpoint-oid>", () => {
+    // §B.10's own hole, closed: "§B.3 gave the message-writing and the
+    // correction delta anchors that NO STEP established, since every anchor
+    // commit was minted by a save and neither of those objects is minted by
+    // one." k4b mints a FINAL anchor commit at checkpoint time naming both,
+    // and refs/writ/chains/<checkpoint-oid> is sealed AT that final anchor —
+    // so both must be findable by walking from the sealed ref, never from a
+    // save's own anchor.
+    const s = session("k4b-1");
+    capturedWrite(s, "m.txt", "captured\n", "editor-claude");
+    uncapturedWrite(s, "m.txt", "residual\n");
+    const cp = mintCheckpoint(s.store, s.chainId, {
+      kind: CheckpointKind.CompletionReturn,
+      message: "authored return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
+    });
+    expect(cp.divergence).toBeDefined();
+    const correctionOid = cp.divergence!.correction!.microCommit;
+    expect(correctionOid).toBeTruthy();
+
+    const sealedRef = `refs/writ/chains/${cp.commit}`;
+    const sealedAnchor = s.store.refs.read(sealedRef);
+    expect(sealedAnchor).not.toBeNull();
+    const commit = decodeCommit(s.store.objects.read(sealedAnchor!).payload);
+    const tree = decodeTree(s.store.objects.read(commit.tree).payload);
+    const treeOids = new Set(tree.map((e) => e.oid));
+
+    // The correction delta itself is named directly, by its own oid.
+    expect(treeOids.has(correctionOid)).toBe(true);
+
+    // Its process-writing, and the checkpoint's message-writing, are found by
+    // TAG rather than by a fixed entry position — this test must not assume a
+    // fixed anchor-tree layout, only that both classes are present.
+    let sawProcessWritingForCorrection = false;
+    let sawMessageWriting = false;
+    for (const entry of tree) {
+      const obj = s.store.objects.read(entry.oid);
+      if (obj.type !== "blob") continue;
+      if (hasTag(obj.payload, PROC_TAG)) {
+        const pw = decodeProcessWriting(obj.payload);
+        if (pw.microCommit === correctionOid) sawProcessWritingForCorrection = true;
+      }
+      if (hasTag(obj.payload, MSG_TAG)) sawMessageWriting = true;
+    }
+    expect(sawProcessWritingForCorrection).toBe(true);
+    expect(sawMessageWriting).toBe(true);
+  });
+
+  law("the message-writing and the correction delta survive a real `git gc --prune=now`", () => {
+    const s = session("k4b-2");
+    capturedWrite(s, "n.txt", "captured\n", "editor-claude");
+    uncapturedWrite(s, "n.txt", "residual\n");
+    const cp = mintCheckpoint(s.store, s.chainId, {
+      kind: CheckpointKind.CompletionReturn,
+      message: "authored return\n",
+      instant: nextInstant(),
+      author: AUTHOR,
+    });
+    const correctionOid = cp.divergence!.correction!.microCommit;
+    const sealedRef = `refs/writ/chains/${cp.commit}`;
+
+    execFileSync("git", ["-C", repo, "gc", "--prune=now", "-q"]);
+
+    const freshStore = openStore(join(repo, ".git"));
+    const survivingAnchor = freshStore.refs.read(sealedRef);
+    expect(survivingAnchor).not.toBeNull();
+    expect(freshStore.objects.read(correctionOid).type).toBe("blob");
+    const commit = decodeCommit(freshStore.objects.read(survivingAnchor!).payload);
+    const tree = decodeTree(freshStore.objects.read(commit.tree).payload);
+    const stillHasMessageWriting = tree.some((e) => {
+      const obj = freshStore.objects.read(e.oid);
+      return obj.type === "blob" && hasTag(obj.payload, MSG_TAG);
+    });
+    expect(stillHasMessageWriting).toBe(true);
+  });
+});
+
+// ─── the message-writing is the sole source of commit metadata (§3, BC5) ───
+
+describe("the message-writing carries the checkpoint's author, instant and message (§2.4, §B.5, §3, BC5)", () => {
+  law("the checkpoint commit's author and committer come from the message-writing's fields, never a wall clock", () => {
+    const s = session("msg-1");
+    capturedWrite(s, "o.txt", "x\n", "editor-claude");
+    const instant = 1_701_234_567;
+    const cp = mintCheckpoint(s.store, s.chainId, {
+      kind: CheckpointKind.CompletionReturn,
+      message: "authored return\n",
+      instant,
+      author: AUTHOR,
+    });
+    const decoded = decodeCommit(s.store.objects.read(cp.commit).payload);
+    expect(decoded.author).toContain(AUTHOR);
+    expect(decoded.author).toContain(String(instant));
+    expect(decoded.committer).toContain(AUTHOR);
+    expect(decoded.committer).toContain(String(instant));
+  });
+
+  law("two mints of one checkpoint under different wall clocks produce ONE commit id", () => {
+    // Without this, §3's recovery law is false: a crashed-and-retried k5
+    // would mint a different checkpoint commit every time it re-ran.
+    const originalNow = Date.now;
+    try {
+      const s = session("msg-2");
+      capturedWrite(s, "p.txt", "same content\n", "editor-claude");
+      const request = {
+        kind: CheckpointKind.CompletionReturn,
+        message: "det\n",
+        instant: 1_700_000_000,
+        author: AUTHOR,
+      };
+
+      Date.now = () => 1_000_000_000_000;
+      const cpA = mintCheckpoint(s.store, s.chainId, request);
+
+      // A second chain over the SAME, unchanged working tree, requesting the
+      // exact same checkpoint, minted under a wildly different wall clock.
+      const chainB = s.store.beginChain(s.dir);
+      Date.now = () => 1_900_000_000_000;
+      const cpB = mintCheckpoint(s.store, chainB, request);
+
+      expect(cpA.commit).toBe(cpB.commit);
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+});
+
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(13);
+  expect(declared.length).toBeGreaterThanOrEqual(18);
 });
