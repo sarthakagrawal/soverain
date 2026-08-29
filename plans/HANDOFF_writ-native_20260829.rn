@@ -1,0 +1,152 @@
+# Handoff — the writ-native one-shot, at its first safe stop
+
+## Status
+
+{<record: handoff
+schema: soverain/handoff@1
+authored: 2026-08-29, the Opus 5 orchestrator of
+  plans/PLAN_writ-native-oneshot_20260829.rn, at a phase boundary
+audience: whoever continues this build — a fresh orchestrator, or the same seat
+  in a later session
+state: Phase A is GATED BUT NOT CLOSED; Phase B is one module green out of
+  sixteen; Phases C, D and E are untouched except for the artifacts named below,
+  which were prepared early because they are inventory rather than construction
+branch: `writ/native-oneshot`; `main` carries the docs-only Phase A record at
+  ee20e74 and is GREEN
+^handoff ^writ-native ^safe-stop>}
+
+## 1 — Where the line is, in one paragraph
+
+{<The plan defines Phase A closure as the design gate returning U = 0, F = 0 over
+`vcs-design-logic-tests.rn` T1–T22. After three independent passes it has not:
+pass 1 F=2/U=3, pass 2 F=1/U=5, pass 3 F=2/U=3 with the disqualifying subset
+clean for the first time. A fourth amendment round is committed and A FOURTH
+GATE PASS IS OWED. Until it comes back clean, the only implementation the
+contract's own second-pass review cleared is `native/delta.ts`, and the rest of
+Phase B may not dispatch. That is the line, and this handoff exists so nobody
+has to reconstruct it. ^state ^line>}
+
+## 2 — What is done, with the runs
+
+- **`main` @ ee20e74 is GREEN and its delta against the A0 control is ZERO.**
+  Verified after the landing in a clean worktree: install exit 0, `tsc -b
+  --force` exit 0, **2210 pass / 12 skip / 1 fail / 16368 expect() calls, 2223
+  tests across 208 files in 166.23 s**. The one failure is the known first-run
+  doc-claims artifact, which passes on immediate re-run (1 pass / 0 fail). The
+  A0 control at 9b663de was 2210/12/1 with the same artifact. Warm on both
+  sides: 2211/0.
+- **ADR-0045 is amended four times and gated three times.** Every blocking
+  finding of the original verdict, both contract passes, and all three design
+  passes is taken. The ADR still reads **Proposed** and must, because its gate
+  is red.
+- **The build contract is authored and gated twice**, closing F4–F8 by name,
+  pinning the wire encodings, the ref layout, both procedures, the module map
+  inside the free paths, and — added under review — the normative module surface
+  (§2.5) and the SUBORDINATION CLAUSE (§5).
+- **Thirteen red suites exist**, corrected twice against the amended contract,
+  with negative probes beside every law and a mechanical vacuity detector per
+  file.
+- **One module is implemented and green.** `native/objects.ts`: **24 pass / 0
+  fail / 32 expect() calls**, cross-checked against real git as an oracle.
+- **A5 is measured**, with every command quoted, including one adverse result
+  and one honest failure (§6 below).
+
+## 3 — What to do next, in order
+
+1. **RUN THE FOURTH GATE PASS.** Commission an independent Fable seat over
+   `adr/0045-*.rn` at the branch tip, with
+   `reviews/adr-0045-amendment-gate-verdict-pass3.rn` as its checklist. The
+   pattern is `reviews/adr-0045-amendment-gate-prompt.rn`; the previous three
+   pass prompts are in this session's history and the verdicts are all on main.
+   The pass-3 reviewer's own advice is worth taking literally: it named a
+   QUANTIFIER SWEEP as the check that would have prevented a generation of
+   defects — after any amendment, re-read every standing sentence that quantifies
+   ("every", "all", "the only", "1 commit") and ask whether its range grew.
+2. **TAKE P6–P9**, the four contract advisories still owed (named in
+   `DECISIONS.rn`): P6's contested clause is struck already; P7 aligns §B.1's
+   wording with §2.1's completed canonical form; P8 adds a §B.0 authority row for
+   the divergence disposition; P9 gives `openStore` an index-root seam so a test
+   can point the derived index somewhere.
+3. **PIN THE FIVE API GAPS the suites had to choose for themselves**, into §2.5:
+   `SaveInput.resolution`, the event helpers' module home, the bench sizes, the
+   checkpoint request's `author` field, and `checkNoLostUpdate`'s N-ary
+   `inputLeaves`. Every one is currently pinned by a test and by nothing
+   normative, which is the inversion §5 exists to prevent.
+4. **THEN IMPLEMENT**, in dependency order: `delta.ts` (dispatched, not
+   returned), then `refs.ts`, `microcommit.ts`, `chain.ts`, `anchor.ts`, then
+   B3's `checkpoint.ts` and `reconstruct.ts`, then B4–B6, then Phase C.
+5. **CLOSE §7's THIRTEEN OWED ROWS.** Each names the file that must carry it.
+   Until each case exists and has been seen red, its row is a promise.
+
+## 4 — The three hazards that actually bit, so they are not rediscovered
+
+{<THE AUTHORITY CHECKOUT IS NOT YOURS. Mid-run, a concurrent session moved
+`/Users/atlantic-01/dev/soverain2` onto `track-l/agent-ledger` and
+`adr/0045-*.rn` vanished from its working tree. Work in your own worktree from
+the start; read a file that may have moved with `git show <commit>:<path>`; and
+never `git checkout` in the shared checkout. Every Fable seat handled this
+correctly on its own and recorded the provenance in its verdict — copy that
+discipline. ^hazard ^shared-checkout>}
+
+{<A RED SUITE OUTRANKS A CORRECTED CONTRACT. This is the finding that most
+changed how this run works. A suite is the dispatch payload, so a suite written
+before an amendment does not merely contain a mistake — it builds the abolished
+design, GREEN, and no gate downstream can tell. Four suites were in exactly that
+state and were caught only because a reviewer was asked to compare them against
+the text. §5's subordination clause is the rule; executing it is the work.
+^hazard ^subordination>}
+
+{<TWO IMPLEMENTATION DISPATCHES DIED ON AN OUTPUT-TOKEN LIMIT while READING. A
+Sonnet agent pointed at a large contract and told to "read the spec" burns its
+output budget on reading and never writes a line. The dispatch that worked wrote
+the entire specification INTO THE PROMPT and told the agent to read exactly one
+file — the frozen test suite. Do that. ^hazard ^dispatch-shape>}
+
+## 5 — What is prepared and deliberately not executed
+
+- `plans/writ-redesign-disposal-manifest_20260829.rn` — the blocked candidate's
+  bytes, with digests, an archive command that must run FIRST, file-by-file
+  deletes, and a separate restore list for tracked files. NOT RUN: every path is
+  untracked or uncommitted, so the delete is unrecoverable and belongs to a
+  human.
+- `fleet/type-change-proposals/writ-native.rn` — the ceremony proposal, written
+  from the protected-surface manifest BEFORE any payload byte exists so the
+  ledger can be checked against the implementation rather than generated from
+  it. NOT STAGEABLE: `src/native/` holds one module and the public surface does
+  not exist. Digests are owed at staging time, against a frozen candidate.
+- `design-questions/w3` and `w4` — left `status: open` with EMPTY answers. The
+  plan asked for "recorded verbatims" that do not exist anywhere in the tree.
+  Filling them from a paraphrase would manufacture a user ruling on the one
+  surface the program makes authoritative for rulings. Both defaults cost
+  nothing and this build honours them.
+
+## 6 — The measurement, and what it could not measure
+
+{<Full report and every command in the run's scratchpad `a5-measurement.md`.
+LEG 2 held: object count per save is FLAT at 3.06 across a 16× range (3150 /
+12330 / 49050 objects at 1000 / 4000 / 16000 saves), and `git log` traversal is
+flat at ~11–12 ms. Auto-gc arms at about 4000 saves against the default
+`gc.auto` of 6700 — an operational fact the design should own rather than
+discover. Naive mid-chain forward replay, the baseline jump-deltas must beat,
+took 11 / 46 / 370 ms at chain lengths 100 / 1000 / 10000. ^measurement>}
+
+{<ADVERSE, and it caught a real defect: loose-object BYTES grew 29.9× over a 16×
+save range, because the replay implemented the ORIGINAL "accumulated" anchor
+tree — the quadratic mechanism rediscovered inside the design built to kill it.
+`git gc` recovers nearly all of it, so the packed story stays linear, but the
+un-gc'd story does not. The AD2 amendment removes the mechanism; the measured
+numbers price the PRE-amendment design and a re-run is owed. ^measurement
+^adverse>}
+
+{<AND THE HONEST FAILURE: the delegation-return series COULD NOT BE MEASURED.
+The instrument is real — `AuditKind` carries "spawn", `SqliteAuditStore` exists —
+but no `audit.db` exists under any candidate `SOVERAIN_HOME`, and the harness
+actually driving this checkout references `SOVERAIN_HOME` nowhere. There is no
+corpus, not merely an unqueried one. R4's per-process write-set series, which
+plausibly dominates both named series, likewise has no instrument; a labelled
+proxy was reported and is not a substitute. ^measurement ^unmeasured>}
+
+## Changelog
+
+- 2026-08-29: written at the first safe stop of the one-shot, with Phase A
+  gated but not closed and one engine module green.
