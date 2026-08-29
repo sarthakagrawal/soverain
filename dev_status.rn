@@ -9,11 +9,41 @@ O6/O7)
 > Phase A of `plans/PLAN_writ-native-oneshot_20260829.rn` is **NOT CLOSED**, and
 > saying so is the point of this entry. That plan defines closure as the design
 > gate returning **U = 0, F = 0** over `vcs-design-logic-tests.rn` T1–T22, and
-> after three independent passes it has not. The work below is real and is
+> after FOUR independent passes it has not. The work below is real and is
 > gated; the finish line is not crossed.
 >
+> **RUN 2 (2026-08-29, second Opus 5 orchestrator) — where it actually stands.**
+> Gate pass 4 returned **F = 0, U = 3 (T7, T9, T11), PASS = 19**
+> (`reviews/adr-0045-amendment-gate-verdict-pass4.rn`), the FIRST ZERO-FAIL
+> vector in four runs, with T4 and T16 closed and staying closed and the
+> disqualifying subset entirely PASS. It graded UNCOMMITTED working-tree text and
+> said so, verifying the frozen sha256
+> `1e7e94c9…f966abdaa` (1628 lines) at both the start and the end of its review.
+> A sixth amendment round takes its P4-A1…P4-A3 and the P4-A4 bundle, plus three
+> items carried from the contract reviews; **a FIFTH gate pass is owed and has
+> not run**, so ADR-0045 stays **Proposed**.
+>
+> **PHASE A IS BLOCKED TWO WAYS, AND ONLY ONE OF THEM NEEDS A HUMAN.** The
+> design half is NOT discharged: round six answers pass 4's P4-A1, P4-A2 and
+> P4-A3, but only a fifth gate pass can certify that T7, T9 and T11 are actually
+> closed, and that pass needs no permission from anyone — it is owed work, not a
+> formality, and this entry must not be read as though the vector were already
+> zero. The other half does need a human. The fifth and sixth amendment rounds
+> are complete — round six frozen at `adr-0045-round6-frozen.rn`, sha256
+> `235802d4…16d90d7a8`, 1770 lines, which is the exact subject a fifth pass must
+> grade — and CANNOT BE COMMITTED:
+> `subagent/hooks/check-adr.ts` forbids in-place modification of any ADR body,
+> which is exactly what ADR-0044 §2 and the plan's §A1 require of a design under
+> a gate; run 1 cleared this with a recorded `--no-verify` bypass, and run 2's
+> permission layer denies both that bypass and the hook repair. Both denials were
+> accepted rather than worked around. The repair is specified and its red suite
+> is written (`subagent/test/check-adr-amendable.test.ts`, uncommitted, failing
+> on a missing export): a `Proposed` ADR's body may be amended, an `Accepted` or
+> `Superseded` one may not, and amendability is read from the COMMITTED status so
+> a same-commit Status flip cannot unlock a body. Clearing this is the user's.
+>
 > **Every completed gate pass, quoted, none omitted.** ADR-0045 has been amended
-> FOUR times and gated THREE times by an independent Fable seat that inherited no
+> SIX times and gated FOUR times by independent Fable seats that inherited no
 > PASS between runs:
 > pass 1 — **F = 2 (T1, T4), U = 3 (T3, T7, T9), PASS = 17**, five amendments
 > A1–A5 (`reviews/adr-0045-amendment-gate-verdict.rn`);
@@ -21,9 +51,14 @@ O6/O7)
 > amendments P2-A1…P2-A6 (`…-pass2.rn`);
 > pass 3 — **F = 2 (T4, T16), U = 3 (T7, T9, T11), PASS = 17**, five bounded
 > amendments P3-A1…P3-A5 plus an advisory bundle (`…-pass3.rn`), with the
-> DISQUALIFYING SUBSET {T1, T3, T6, T12, T17, T18} clean for the first time.
-> The fourth amendment round takes P3-A1…P3-A5; a fourth gate pass is owed and
-> has not run.
+> DISQUALIFYING SUBSET {T1, T3, T6, T12, T17, T18} clean for the first time;
+> pass 4 — **F = 0, U = 3 (T7, T9, T11), PASS = 19**, three amendments
+> P4-A1…P4-A3 plus an advisory bundle (`…-pass4.rn`). Pass 4 also answered the
+> generation question NO for the first time: round five minted no new machinery,
+> verified hunk by hunk against the diff, and what remained was a REMAINDER of
+> the fourth generation that round five's sweep — correctly aimed, too narrowly
+> scoped — had not cleared. The lesson it wrote: sweep the SECTIONS an amendment
+> lands in, not only the quantifiers it ranges over.
 >
 > **The build contract was gated twice** — 7 blocking / 8 advisory on pass 1,
 > then 5 blocking / 6 advisory on pass 2, which cleared `native/delta.ts` for
@@ -56,13 +91,38 @@ O6/O7)
 > `packages/writ-core/test/native/` — delta, objects, refs, microcommit, chain,
 > anchor, checkpoint, reconstruct, invariant, merge, identity, attr-index, bench
 > — with negative probes beside every law and a mechanical vacuity detector per
-> file. ONE module is implemented and GREEN: `native/objects.ts`, the native git
-> object layer, at **24 pass / 0 fail / 32 expect() calls**, verified against real
-> git as an oracle (its oids equal `git hash-object`'s, `git fsck` accepts what
-> it writes, it reads what git wrote including packed objects, and it spawns ZERO
-> subprocesses on any read or write path — the law that answers the measured
-> 24 ms-per-object cost). `native/delta.ts` is dispatched and not yet returned;
-> every other module is unbuilt.
+> file. TWO modules are implemented and GREEN. `native/objects.ts`, the native
+> git object layer, verified against real git as an oracle (its oids equal
+> `git hash-object`'s, `git fsck` accepts what it writes, it reads what git wrote
+> including packed objects, and it spawns ZERO subprocesses on any read or write
+> path — the law that answers the measured 24 ms-per-object cost); run 2 added
+> the two traceability rows that file had been cited for and did not contain, and
+> its suite now stands at **28 pass / 0 fail / 44 expect() calls**. The
+> host-format row is the one that mattered: every prior case ran against a
+> SHA-256 fixture, so a store that ignored its host repository's config and
+> hard-coded SHA-256 passed all twenty-four — and would then mint unreadable
+> objects in this very repository, which is SHA-1. And `native/delta.ts`, the
+> invertible delta algebra, returned and re-verified at **30 pass / 0 fail /
+> 1335 expect() calls**. Every other module is unbuilt.
+>
+> **The native tranche, quoted from the run** after run 2's five suite
+> corrections: **58 pass / 11 fail / 11 errors / 1379 expect() calls, 69 tests
+> across 13 files**. The eleven failures are the eleven unbuilt modules, and that
+> is the contract's own standard for a traceability row being coverage rather
+> than a promise — the case must EXIST and have been SEEN red. §7's thirteen OWED
+> rows are now **zero**; eleven of them turned out to have real laws once the
+> suites were read case by case instead of by citation, and the two genuinely
+> absent ones were written.
+>
+> **The suite correction that matters most**, because it is the arc's own hazard
+> caught in its strongest form: `attr-index.test.ts` held five laws EXERCISING
+> the event directory that amendment P3-A4 had withdrawn from the design — not
+> mistaken assertions but a faithful, well-written test of a structure that no
+> longer exists, which would have gone GREEN and told nobody. The block is
+> inverted to defend the structure's ABSENCE. The rule this produced, recorded in
+> DECISIONS: after every amendment, grep the suites for the structure the
+> amendment REMOVED, not only for the law it changed — a removal leaves no
+> failing test behind, which is exactly what makes it invisible.
 >
 > **The branch's own full-suite run, quoted.** At 8aed360 in a clean worktree:
 > **2210 pass / 12 skip / 10 fail / 16363 expect() calls, 2232 tests across 217
