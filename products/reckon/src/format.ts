@@ -7,6 +7,11 @@
  * column that means one thing in `reckon list` and another in the REPL is
  * worse than no column. The functions here are pure and hold no colour — the
  * REPL adds emphasis around them, never inside them. ^decision ^one-renderer>}
+ *
+ * {<One thing needs colour INSIDE a line — the `^kind` marker in a title — and
+ * the rule survives it because the colour is INJECTED: `LineOptions.emphasis`
+ * is a function the caller supplies and identity when nobody does. No escape
+ * code is written here. See the note on the field. ^consequence ^emphasis-is-injected>}
  */
 import {
   READY,
@@ -17,6 +22,7 @@ import {
   type Task,
   type Wait,
 } from "./model.js";
+import { kindMarks } from "./kinds.js";
 import type { Sort } from "./query.js";
 import { SLUG_BUDGET } from "./subject.js";
 
@@ -93,6 +99,37 @@ export interface LineOptions {
    * did — see `dueHeadings`.
    */
   readonly due?: boolean;
+  /**
+   * {<How a `^kind` marker inside the title is emphasised, INJECTED rather than
+   * imported, and identity by default. A coloured word inside a title is the
+   * first thing this module has ever needed colour for, and `^one-renderer`
+   * above is the reason it must not simply reach for an escape: both front ends
+   * share these functions and `reckon list | cat` must stay plain text. So the
+   * split is by question — `format.ts` decides WHAT is a kind and where it
+   * sits, `repl.ts` decides what a kind LOOKS like, and `cli.ts` says nothing
+   * and gets the same characters it got before.
+   * ^decision ^inject-the-emphasis-do-not-import-the-colour>}
+   */
+  readonly emphasis?: (text: string) => string;
+}
+
+/**
+ * {<The emphasis is applied over the marker's OFFSETS, never by finding the
+ * word again in the title. `^buy the thing people buy twice` has two `buy`s and
+ * only one of them was marked; a highlight on the wrong one is a lie about what
+ * the record says, and it is exactly the failure that keeping the caret in the
+ * sentence was meant to prevent. ^invariant ^emphasise-the-marker-not-the-word>}
+ */
+function emphasize(title: string, emphasis: (text: string) => string): string {
+  const marks = kindMarks(title);
+  if (marks.length === 0) return title;
+  let out = "";
+  let at = 0;
+  for (const mark of marks) {
+    out += title.slice(at, mark.start) + emphasis(title.slice(mark.start, mark.end));
+    at = mark.end;
+  }
+  return out + title.slice(at);
 }
 
 /**
@@ -198,7 +235,8 @@ export function taskLine(task: Task, options: LineOptions = {}): string {
   const kind = task.kind === "decision" ? "  [decision]" : "";
   const ruled = task.kind === "decision" && task.answer === null ? "  (unanswered)" : "";
   const id = options.id === true ? `${task.id.padEnd(28)} ` : "";
-  return `[${mark(task, wait)}] ${bangs(task.priority)} ${projectCell(task, options)}${id}${task.title}${kind}${ruled}${due}${waitNote(wait)}${contexts(task)}`;
+  const title = emphasize(task.title, options.emphasis ?? ((text) => text));
+  return `[${mark(task, wait)}] ${bangs(task.priority)} ${projectCell(task, options)}${id}${title}${kind}${ruled}${due}${waitNote(wait)}${contexts(task)}`;
 }
 
 /**

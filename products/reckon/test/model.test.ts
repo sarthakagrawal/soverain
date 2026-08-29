@@ -5,6 +5,7 @@ import {
   epochDayOf,
   escapeProse,
   isoDateOfEpochDay,
+  kindsOf,
   parseTask,
   scalarCompletion,
   serializeTask,
@@ -119,6 +120,76 @@ describe("dates become modifiers without drifting", () => {
 
   test("a malformed date is refused rather than encoded as nonsense", () => {
     expect(() => epochDayOf("Sept 1")).toThrow(ReckonError);
+  });
+});
+
+describe("a kind is a marker in the sentence, and two rags beside it", () => {
+  /**
+   * {<The caret stays IN the title, escaped on disk and restored on read, so
+   * the marker keeps its position — the whole reason a renderer can highlight
+   * the right `buy` in a sentence with two of them.
+   * ^regression ^the-marker-is-positional>}
+   */
+  test("the caret survives the record, escaped", () => {
+    const task = sample({ title: "^buy a kettlebell and a rack" });
+    const text = serializeTask(task);
+    expect(text).toContain("title: \\^buy a kettlebell and a rack");
+    expect(parseTask("tasks/pay-rent.rn", text).title).toBe("^buy a kettlebell and a rack");
+  });
+
+  /** {<Two rags, two questions: the bare name, and the facet. ^regression ^two-rags-two-questions>} */
+  test("each kind goes on the rag line twice, and onto the kinds header", () => {
+    const text = serializeTask(sample({ title: "^research then ^buy a kettlebell" }));
+    expect(text).toContain("kinds: research, buy");
+    expect(text).toContain("^research ^kind(research) ^buy ^kind(buy)");
+  });
+
+  test("a task naming no kind grows no kinds header", () => {
+    expect(serializeTask(sample({ title: "pay the rent" }))).not.toContain("kinds:");
+  });
+
+  /**
+   * {<The bare `^buy` beside `^kind(buy)` must not read back as a CONTEXT, or
+   * the round trip grows a context on every save and a task arrives at a dozen
+   * rags nobody typed. ^regression ^a-kind-rag-is-not-a-context>}
+   */
+  test("a kind rag does not come back as a context", () => {
+    const task = sample({ title: "^buy a kettlebell", tags: ["home"] });
+    const parsed = parseTask("tasks/pay-rent.rn", serializeTask(task));
+    expect(parsed.tags).toEqual(["home"]);
+    expect(kindsOf(parsed)).toEqual(["buy"]);
+  });
+
+  test("serializing twice is a fixed point", () => {
+    const task = sample({ title: "^buy a kettlebell and ^sell the old ^buy", tags: ["home"] });
+    const once = serializeTask(task);
+    expect(serializeTask(parseTask("tasks/pay-rent.rn", once))).toBe(once);
+  });
+
+  /**
+   * {<A word named as both a kind and a context is one rag on the record, and
+   * the kind reading survives. The alternative was `^buy ^buy` on the rag line,
+   * carried by the corpus forever. ^regression ^a-kind-and-a-context-are-one-rag>}
+   */
+  test("a word that is both a kind and a context is written once", () => {
+    const text = serializeTask(sample({ title: "^buy a kettlebell", tags: ["buy", "home"] }));
+    const rags = text.split("\n").find((line) => line.startsWith("^reckon")) ?? "";
+    expect(rags.split(" ").filter((rag) => rag === "^buy")).toHaveLength(1);
+    expect(parseTask("tasks/pay-rent.rn", text).tags).toEqual(["home"]);
+  });
+
+  /**
+   * {<The title is the authority and the header is a projection rewritten from
+   * it, exactly as `due:` and `^due<epochDay>` already are. A hand edit that
+   * disagreed with the title must not be able to invent a kind.
+   * ^regression ^the-title-is-the-authority>}
+   */
+  test("a kinds header that disagrees with the title does not win", () => {
+    const text = serializeTask(sample({ title: "^buy a kettlebell" })).replace(
+      "kinds: buy",
+      "kinds: buy, invented",
+    );
+    expect(kindsOf(parseTask("tasks/pay-rent.rn", text))).toEqual(["buy"]);
   });
 });
 

@@ -80,6 +80,7 @@ cell marked with the sigil it was typed with is a cell the *line* filled.
 | `!` `!!` `!!!` | a **priority** — 0.5, 0.8, 0.95, the same three runs the list draws back |
 | `!high` `!urgent` `!0.8` | the same, said in words or as a number |
 | `#juneau-apartment` | the **project** — one per task, hyphen-separated words |
+| `^buy` | a **kind** of work — the word stays in the sentence and is coloured; many per task |
 | `@^tom` | force the **context** reading of a word the date grammar would otherwise take |
 
 One `@`, two readings, and the text decides: `@` followed by something the date
@@ -88,6 +89,12 @@ sigil because priority is its own question — and `!!!` is both the value and
 the picture of it. `#` is the third and last: a **context** is a set a task can
 join several of, a **project** is the one thing it belongs to, and asking
 "which one" twice in a line is a complaint rather than a union.
+
+`^` is the odd one out, and deliberately so. `@fri` and `#deck` are facts
+*about* a task and belong in columns; `^buy` is a fact about a *word in* the
+task — the verb "buy" is itself the thing being assigned — so lifting it out
+would destroy the sentence it modifies. The caret stays where you typed it, on
+screen and on the record.
 
 Three things it deliberately will **not** do:
 
@@ -129,6 +136,76 @@ There is **one** date grammar: `due: next friday` typed in the rag and
 The same leniency works on the flags — `reckon add "…" --due fri --prio high` —
 and `reckon add "fix the sink @home !! @fri"` reads the line exactly as the
 REPL does.
+
+### `^kind` — assigning the work
+
+`^buy a kettlebell` marks `buy` as a **kind** of work. Many per task, anywhere
+in the title, and the word stays in the sentence:
+
+```
+   1. [ ] !!  wellness   ^buy a kettlebell  due 2026-09-04
+   2. [ ]     deck       sand the ^deck and then ^paint it
+```
+
+The first time reckon sees a kind it asks one question, once:
+
+```
+────────────────────────────────────────────────────────
+  new kind ^buy — what should be worked out for it?
+  (enter on an empty line leaves it a plain marker)
+✎ which kettlebell, what it costs, what it opens up
+```
+
+**Enter** with text writes `assignments/kind/buy.rn` and takes a Writ version of
+it; **Enter** on an empty line writes nothing and the caret stays a plain
+marker; **Esc** abandons the whole task. The ask fires on the *kind*, so the
+second `^buy` task never asks again — that is what makes the caret cheap enough
+to type.
+
+The brief is a renown document, not a JSON string, so `renown query '^buy'`
+reaches the task and the brief with one word:
+
+```
+{<record: assignment
+schema: soverain/reckon-assignment@1
+id: buy
+facet: kind
+runner: llm-cli
+agents: gemini, codex
+created: 2026-08-29
+
+^assignment ^kind(buy)>}
+
+{<which kettlebell, what it costs, what it opens up
+^brief ^kind(buy)>}
+```
+
+On the task's own record the caret is kept in the title, escaped, with the kinds
+projected onto a header and two rags — `^buy` for the corpus-wide question and
+`^kind(buy)` for "what is assigned":
+
+```
+title: \^buy a kettlebell
+kinds: buy
+...
+^reckon ^completion0 ^buy ^kind(buy) ^project(wellness)
+```
+
+**A caret means ASSIGNED, not "an LLM ran."** The document says `runner:`, never
+`model:`, because assignment could mean an email to a person, a message, a
+script, a purchase on a date — or another person using this same tool. Six
+runners are registered (`llm-cli`, `person`, `email`, `message`, `script`,
+`purchase`) and **all six are stubs**: each reports itself unavailable with a
+sentence saying why. **Nothing executes yet.** A kind is a marker with a brief
+behind it.
+
+`assignments/context/<name>.rn` and `assignments/project/<name>.rn` are read by
+the same loader and covered by the same tests, and nothing in the terminal app
+creates, shows or fires them yet.
+
+`design-assignment.rn` records why the caret stays in the sentence, why the
+kinds are derived from the title rather than stored beside it, and why a brief
+is resolved when a run is dispatched and never when it is queued.
 
 ### Long titles
 

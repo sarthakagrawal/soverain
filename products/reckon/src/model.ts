@@ -13,6 +13,7 @@
  * `soverain/design-question@1`, so a decision task and a design question are
  * the same sequence read two ways.
  */
+import { kindsIn } from "./kinds.js";
 import {
   isRagNameForVersion,
   markdownProfile,
@@ -88,7 +89,8 @@ export interface Task {
   readonly answer: string | null;
 }
 
-export type ReckonCode = "RK001" | "RK002" | "RK003" | "RK004";
+/** `RK005` is the assignment side: a runner that cannot act, or a brief that will not read. */
+export type ReckonCode = "RK001" | "RK002" | "RK003" | "RK004" | "RK005";
 
 export class ReckonError extends Error {
   readonly code: ReckonCode;
@@ -171,6 +173,22 @@ export function isDone(completion: Completion): boolean {
   return completionPoint(completion) >= 1;
 }
 
+// ─── kinds ───────────────────────────────────────────────────────────────────
+
+/**
+ * {<A task's kinds are DERIVED from its title and are not a field of their own.
+ * The caret stays in the sentence, so the sentence already holds the whole
+ * fact; a second copy on the record would be a second thing to keep in step,
+ * and the copy would win or lose an argument with the title that nobody
+ * intended to have. The `kinds:` header and the `^kind(...)` rags are
+ * projections rewritten from the title on every save — exactly what `due:` and
+ * `^due<epochDay>` already are to each other. The consequence, stated: retitle
+ * a task and its kinds move with the words. ^decision ^the-title-is-the-authority>}
+ */
+export function kindsOf(task: Task): readonly string[] {
+  return kindsIn(task.title);
+}
+
 // ─── waiting ─────────────────────────────────────────────────────────────────
 
 /**
@@ -249,6 +267,12 @@ export function serializeTask(task: Task): string {
   if (task.defer !== null) header += headerLine("defer", task.defer);
   if (task.after !== null) header += headerLine("after", task.after);
   if (task.project !== null) header += headerLine("project", task.project);
+  // The plural is the kinds of WORK the title marks with `^`; the singular
+  // `kind:` two lines up is `task` or `decision`. They are different questions
+  // and the header names are one letter apart, which is the price of using the
+  // word the request uses for both.
+  const kinds = kindsOf(task);
+  if (kinds.length > 0) header += headerLine("kinds", kinds.join(", "));
   if (task.kind === "decision") {
     if (task.question !== null) header += headerLine("question", task.question);
     if (task.options.length > 0) header += headerLine("options", task.options.join(" || "));
@@ -275,6 +299,13 @@ export function serializeTask(task: Task): string {
   // which is right: a project is a fact about this record and not something a
   // sequence beneath it inherits. ^decision ^project-is-a-meta-tag>}
   if (task.project !== null) rags.push(`^project(${task.project})`);
+  // {<Each kind goes on twice, and the two say different things. `^kind(buy)`
+  // is the meta-tag form `^project(name)` already uses, so a query can ask
+  // "what is assigned" without knowing the vocabulary of kinds; the bare `^buy`
+  // beside it is what makes `renown query '^buy'` reach across the whole corpus
+  // — the task and everything an assignment ever works out for it — with one
+  // word. ^decision ^two-rags-two-questions>}
+  for (const kind of kinds) rags.push(`^${kind}`, `^kind(${kind})`);
   if (task.kind === "decision") rags.push("^decision");
   // {<The serializer is the LAST gate before bytes, so a tag that is not a rag
   // name is refused here rather than written. The check is renown's own scanner
@@ -283,6 +314,12 @@ export function serializeTask(task: Task): string {
   // would eventually disagree with the reader and the disagreement would be a
   // file on disk. ^invariant ^never-write-what-we-cannot-read>}
   for (const tag of task.tags) {
+    // {<A word named as BOTH a kind and a context is one rag, written once, and
+    // the kind reading is the one that survives the round trip. `^buy a
+    // kettlebell @buy` is a person saying the same word twice, not two facts,
+    // and a rag line carrying `^buy ^buy` would be a record whose duplicate the
+    // corpus would carry forever. ^consequence ^a-kind-and-a-context-are-one-rag>}
+    if (kinds.includes(tag)) continue;
     if (!isRagNameForVersion(tag, "renown/1.0")) {
       throw new ReckonError("RK001", `\`${tag}\` is not a rag name — lowercase letters, digits and dashes`);
     }
@@ -304,7 +341,7 @@ interface ReadRags {
 }
 
 const STRUCTURAL = new Set([
-  "reckon", "completion", "prio", "due", "defer", "after", "project", "decision",
+  "reckon", "completion", "prio", "due", "defer", "after", "project", "decision", "kind",
 ]);
 
 function modifierDecimal(modifier: Modifier | null): string | null {
@@ -317,6 +354,7 @@ function readRags(graph: RenownGraph, seqId: SequenceId): ReadRags {
   let rungs: readonly string[] | null = null;
   let priority: string | null = null;
   let project: string | null = null;
+  const kinds = new Set<string>();
   const free: string[] = [];
 
   for (const pair of writtenTags(graph, seqId)) {
@@ -352,11 +390,21 @@ function readRags(graph: RenownGraph, seqId: SequenceId): ReadRags {
       project = metaTree(graph, pair.occurrence as RagId).children[0]?.name ?? null;
       continue;
     }
+    if (pair.name === "kind") {
+      const named = metaTree(graph, pair.occurrence as RagId).children[0]?.name;
+      if (named !== undefined) kinds.add(named);
+      continue;
+    }
     if (!STRUCTURAL.has(pair.name)) free.push(pair.name);
   }
 
   if (completion === null) throw new ReckonError("RK002", "the record carries no `^completion` rag");
-  return { completion, rungs, priority, project, free };
+  // {<The bare `^buy` beside `^kind(buy)` is the SAME fact said for a different
+  // query, so the reader drops it rather than handing it back as a context.
+  // Without this the round trip grows a context on every save — `^buy` written,
+  // read back as a free rag, written again beside the kind — and a task would
+  // arrive at a dozen contexts nobody typed. ^invariant ^a-kind-rag-is-not-a-context>}
+  return { completion, rungs, priority, project, free: free.filter((tag) => !kinds.has(tag)) };
 }
 
 /**
