@@ -33,11 +33,19 @@
  * in its hashed content — because a chain parent would surface anchor commits
  * in every external `git log` (decision 4, §B.3). ^contract ^sealing>}
  *
- * {<LOCK DISCIPLINE, CORRECTED (§B.9): no lock survives a crashed holder — one
+ * {<LOCK DISCIPLINE, CORRECTED TWICE (§B.9). First correction: any reading of
+ * "writ takes no lock files" is withdrawn as unsound. Second correction, from
+ * amendment P3-A3 and the reason this header changed again: the rule SPLITS BY
+ * WHICH REF. On a PER-CHAIN PENDING ref — which is the only kind this suite's
+ * save path touches — there is exactly one writer by construction, so a lock
  * left behind between `O_CREAT|O_EXCL` and the rename that would have released
- * it is broken by the next writer, which succeeds and records the break. This
- * replaces any reading of "writ takes no lock files", which is withdrawn as
- * unsound (refs.test.ts carries the full correction). ^contract ^lock-discipline>}
+ * it can only be an abandoned attempt of this session's own, and is broken
+ * automatically by the next writer, which succeeds. On the SHARED LINEAGE ref
+ * a stale lock is NEVER auto-broken; it is surfaced. This header previously
+ * stated the unified rule, which is now true only of the ref class below, and
+ * its "records the break" clause pointed at an event directory amendment P3-A4
+ * has removed from the design. refs.test.ts carries both halves.
+ * ^contract ^lock-discipline ^p3-a3 ^corrected>}
  *
  * {<COMMIT METADATA DETERMINISM (§3, BC5): anchor commits take the PINNED
  * identity `Writ <writ@soverain.invalid>` and timestamp `0 +0000` — never the
