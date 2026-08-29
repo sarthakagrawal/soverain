@@ -633,7 +633,10 @@ each chain of deltas [is] a commit". One writ-owned ref per live chain,
 `refs/writ/pending/<chain-id>`, pointing at an anchor commit. Each save mints
 the micro-commit blob, a tree naming ONLY THE OBJECTS THAT SAVE MINTED — each
 entry named by its own oid hex — and a new anchor commit whose parent is the
-prior anchor, then fast-forwards the ref. Earlier objects stay reachable through
+prior anchor, OR NO PARENT AT THE CHAIN'S FIRST SAVE, where the ref does not yet
+exist and the update CREATES it rather than fast-forwarding — the same creation
+case §B.5's anchor rule states, mirrored here because this sentence quantifies
+over saves and the first save is one. It then advances the ref. Earlier objects stay reachable through
 the parent anchor chain, and this is stated precisely because the alternative
 reading ("the chain's ACCUMULATED objects") would make every anchor tree the
 full member list plus one, which is the exact quadratic mechanism this design
@@ -672,7 +675,8 @@ so the save path has no shared mutable point at all, which is the same lesson
 the concurrency-lossy audit sink taught, applied to storage.
 (3) There is no window in which an object is written and unanchored across a
 collector run in a way that loses a fact: the anchor commit is written and its
-ref fast-forwarded in the same save, and a crash before the ref update leaves
+ref advanced in the same save — fast-forwarded, or CREATED at the chain's first
+save — and a crash before the ref update leaves
 only unreferenced objects that the SAME save re-mints identically on retry
 (§B.11).
 ^law ^r5-conditions>}
@@ -855,9 +859,11 @@ themselves (P3-A1).
   `1700000000 +0000` while the build contract §3 and `anchor.test.ts` both said
   `0 +0000` — the ADR was the outlier and is corrected to them. The choice is not
   merely majority: `1700000000` is a real instant in November 2023 and would
-  surface in `git log` as a PLAUSIBLE DATE on every anchor a tracking-record
-  branch names, which is the constant-metadata-passing-as-real hazard the third
-  gate pass raised; zero is unmistakably synthetic.)
+  surface in `git log` as a PLAUSIBLE DATE on every anchor a reader reaches under
+  `refs/writ/*` — anchors are reached there, while a tracking-record branch names
+  CHECKPOINTS, whose dates come from the message-writing and are real — which is
+  the constant-metadata-passing-as-real hazard the third gate pass raised; zero is
+  unmistakably synthetic.)
 - CHECKPOINT COMMITS (k5): author and committer identity, and both timestamps,
   come from the checkpoint's MESSAGE-WRITING; the message is that writing's raw
   message bytes verbatim. Nothing is read from the environment.
@@ -1137,7 +1143,15 @@ s1 read the operation's instant once and canonicalize the delta map. s2 write th
 micro-commit blob, the process-writing blob, and — for a resolving save — the
 resolution-writing blob. s3 write the anchor tree naming only this save's
 objects. s4 write the anchor commit. s5 update
-`refs/writ/pending/<chain-id>` under §B.9's protocol, expecting the prior anchor.
+`refs/writ/pending/<chain-id>` under §B.9's protocol, EXPECTING THE PRIOR ANCHOR
+AS THIS REQUEST FIRST OBSERVED IT — read once at s1 and reused verbatim on retry,
+the same request-scoping k4b's parent carries — or EXPECTING ABSENCE at the
+chain's first save, which is the expectation shape §B.9's CAS already legalizes
+and the k6 bullet already uses. Both halves are stated because s4's anchor takes
+that same value as its parent: an unscoped "prior tip" would make the anchor's
+identity depend on when a re-run happened, which is the defect the sixth gate
+pass closed on the CHECKPOINT path and the sixth pass then found still open in
+wording on the SAVE path.
 
 THE CHECKPOINT SEQUENCE: k1 read the working tree and read the checkpoint's
 instant once; k2 write blobs and trees for changed paths; k3 replay the chain and
@@ -1869,7 +1883,16 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   entry's elided "(§4)" is restored. §B.5's "every anchor a tracking-record branch
   names" is reworded to pass 3's careful form — anchors are reached under
   `refs/writ/*`, while a tracking-record branch names CHECKPOINTS, whose dates
-  come from the message-writing and are real. The command the stale-lineage-lock
+  come from the message-writing and are real. (THE HONEST CLAUSE THIS ENTRY OWES
+  ITSELF: when the seventh round wrote that sentence, the reword had landed on the
+  SIXTH entry's different and vaguer phrase, and §B.5's body still carried "on
+  every anchor a tracking-record branch names" verbatim — line-wrapped, which is
+  exactly why a careless string search missed it. The sixth gate pass caught the
+  false self-report and charged it at T22; the reword reached §B.5 in the EIGHTH
+  round. The claim above is now true, and it is left standing with this correction
+  beside it rather than quietly repaired, because a changelog may not overclaim
+  its own round — and this one did so inside the very paragraph correcting the
+  sixth round's overclaim, which is the same failure mode one generation later.) The command the stale-lineage-lock
   surfacing names is delegated beside the staleness bound in §B.9(c), with the
   reason stated: clause (b) may not promise a referent no document owns, which is
   the same defect as the withdrawn "holder's recorded process" caught once already
@@ -1891,3 +1914,43 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   because without the clause the id of the one chain that matters most at
   adoption time is a function of a value that does not exist. NO NEW MACHINERY IS
   MINTED BY THIS ROUND — no structure, no step, no object class, no ref.
+- 2026-08-29 (EIGHTH amendment round, same day): the sixth gate pass returned
+  **F = 0, U = 0, PASS = 22** — THE COMMISSIONED BAR, MET for the first time in
+  the arc (`reviews/adr-0045-amendment-gate-verdict-pass6.rn`), and met by
+  derivation rather than by rounding: T7's root case closed by a parent rule the
+  pass verified TOTAL at both boundary walks it ordered, T11's k7 motion closed by
+  a repair whose three interlocking sentences it checked against §B.5's residue
+  paragraph and §B.9's two laws and found to say one thing, and T9's delegated
+  clearing command verified SERVED by the contract rather than merely promised.
+  P5-A1 and P5-A2 MET; P5-A3 PARTIALLY MET, six items of seven. This round takes
+  the seventh. P6-A1, non-elective and the reason the sixth pass did not simply
+  say "proceed": THE SEVENTH ROUND'S CHANGELOG CLAIMED A REWORD IT HAD NOT MADE.
+  It said §B.5's "every anchor a tracking-record branch names" was corrected to
+  pass 3's careful form; the reword had actually landed on the SIXTH entry's
+  different, vaguer phrase, and §B.5's body still carried the original verbatim —
+  line-wrapped, which is why a string search missed it. The reword now lands where
+  it was prescribed, and the entry keeps its claim WITH an owned correction beside
+  it rather than a quiet repair. The shape is worth naming because it is the
+  arc's own disease one generation later: a false self-report, written inside the
+  paragraph that was correcting the previous round's false self-report.
+
+  P6-A2 AND P6-A3 ARE TAKEN THOUGH BOTH ARE ADVISORY, because both govern text an
+  implementer builds from and the sixth pass recommends the second before
+  implementation. The design was already TOTAL without them — §B.5's creation
+  clause governs — but three save-narrative sentences still WORDED themselves as
+  if every save had a prior anchor: §B.3's "whose parent is the prior anchor, then
+  fast-forwards the ref", R5 statement 3's "fast-forwarded in the same save", and
+  §B.10's s5 "expecting the prior anchor". Each now carries the first-save case
+  (no parent; the update CREATES the ref; the expectation is ABSENCE, the shape
+  §B.9's CAS already legalizes). And s5's expectation is now REQUEST-SCOPED —
+  read once at s1, reused verbatim on retry — which is the same scoping k4b's
+  parent already had: s4's anchor takes that value as its parent, so an unscoped
+  "prior tip" would make the anchor's identity depend on when a re-run happened.
+  That is exactly the defect round seven closed on the CHECKPOINT path, still
+  standing in wording on the SAVE path, which is the sixth pass's own finding that
+  the bidirectional sweep closed two INSTANCES and not the CLASS.
+
+  NO NEW MACHINERY. No structure, no step, no object class, no ref. The sixth
+  pass rules the text fit to move from Proposed to ACCEPTED after P6-A1, with no
+  eighth full gate pass required, since no graded cell reads either sentence — the
+  two sentences are owed an independent eye, not a re-run of the suite.
