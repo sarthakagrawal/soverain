@@ -139,6 +139,15 @@ type Session = { readonly store: SqliteAuditStore; readonly broker: LocalBroker 
  * The audit trail is resolved from `SOVERAIN_HOME` (§1.4 via
  * `resolveDatabasePath("hark", "audit.db", env)`), and a trail that cannot be
  * opened is exit 2: hark will not decide anything it cannot record.
+ *
+ * This is the one place hark chooses a concrete `AuditSink` (harkness-core's
+ * seam, §1.4/§2.3): `SqliteAuditStore` is the tested, on-main backend, chosen
+ * over a writ-backed alternative that was reviewed and blocked
+ * (writ-redesign-gate-review.rn M3 — it imported `@soverain/writ-core`
+ * directly into this package, against architecture.rn's injection-seam rule,
+ * and never proved itself at decision-grain volume). A future backend swap —
+ * writ-based or otherwise — replaces this one constructor call; nothing else
+ * in this file, or in harkness-core, needs to change to make that swap.
  */
 function openSession(): Session | number {
   try {
