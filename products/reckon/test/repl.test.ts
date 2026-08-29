@@ -1,16 +1,21 @@
 import { describe, expect, test } from "bun:test";
 
-import { EMPTY, applyKey, view, type Composer } from "../src/compose.ts";
+import { EMPTY, FILTER_SIGIL, applyKey, view, type Composer } from "../src/compose.ts";
 import {
   clip,
   decodeKeys,
+  inheritedFields,
   renderScreen,
+  rowsOf,
   visibleWidth,
+  withHeading,
   type ListRow,
+  type Row,
   type Screen,
 } from "../src/repl.ts";
-import { scalarCompletion, type Task } from "../src/model.ts";
-import { taskLine } from "../src/format.ts";
+import { scalarCompletion, type Task, type Wait } from "../src/model.ts";
+import { dueHeadings, taskLine } from "../src/format.ts";
+import type { Chosen } from "../src/filters.ts";
 
 const TODAY = "2026-08-29";
 
@@ -38,7 +43,7 @@ function task(overrides: Partial<Task> = {}): Task {
   };
 }
 
-function screen(composer: Composer, rows: readonly ListRow[] = [], over: Partial<Screen> = {}): Screen {
+function screen(composer: Composer, rows: readonly Row[] = [], over: Partial<Screen> = {}): Screen {
   return {
     rows,
     composer: view(composer, TODAY),
@@ -53,6 +58,7 @@ function screen(composer: Composer, rows: readonly ListRow[] = [], over: Partial
     asleep: 0,
     unreadable: 0,
     editing: null,
+    headed: false,
     ...over,
   };
 }
@@ -178,9 +184,9 @@ describe("the drawn block", () => {
   });
 
   test("rows are numbered so a command can name one", () => {
-    const rows: readonly ListRow[] = [
-      { index: 1, task: task() },
-      { index: 2, task: task({ id: "other", title: "other" }) },
+    const rows: readonly Row[] = [
+      { kind: "task", index: 1, task: task() },
+      { kind: "task", index: 2, task: task({ id: "other", title: "other" }) },
     ];
     const lines = renderScreen(screen(EMPTY, rows), 80, PLAIN);
     expect(lines.some((l) => l.startsWith("   1. "))).toBe(true);
@@ -194,7 +200,7 @@ describe("the drawn block", () => {
    * a fact the next column already stated. ^regression ^no-bar>}
    */
   test("no row draws a completion bar beside the completion", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const drawn = renderScreen(screen(EMPTY, rows), 120, PLAIN).join("\n");
     expect(drawn).not.toContain("----------");
     expect(drawn).toContain("get eye appointment");
@@ -207,7 +213,7 @@ describe("the drawn block", () => {
    * ^regression ^id-behind-a-flag>}
    */
   test("the id is off by default and on when asked for", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const off = renderScreen(screen(EMPTY, rows), 120, PLAIN).join("\n");
     expect(off).not.toContain("get-eye-appointment");
     const on = renderScreen(screen(EMPTY, rows, { showIds: true }), 120, PLAIN).join("\n");
@@ -215,9 +221,9 @@ describe("the drawn block", () => {
   });
 
   test("the list cursor marks exactly one row", () => {
-    const rows: readonly ListRow[] = [
-      { index: 1, task: task() },
-      { index: 2, task: task({ id: "other", title: "other" }) },
+    const rows: readonly Row[] = [
+      { kind: "task", index: 1, task: task() },
+      { kind: "task", index: 2, task: task({ id: "other", title: "other" }) },
     ];
     const lines = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 2 }), 80, PLAIN);
     expect(lines.filter((l) => l.startsWith("▸")).length).toBe(1);
@@ -225,7 +231,7 @@ describe("the drawn block", () => {
   });
 
   test("the hint line follows the mode", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     expect(renderScreen(screen(EMPTY, rows), 100, PLAIN).at(-1)).toContain("↑↓ list");
     const list = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 1 }), 100, PLAIN);
     expect(list.at(-1)).toContain("d drop");
@@ -248,7 +254,7 @@ describe("the drawn block", () => {
    * does not say why. ^invariant ^say-what-is-hiding-things>}
    */
   test("active filters are named under the list", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const drawn = renderScreen(screen(EMPTY, rows, { filters: ["^juneau", "overdue"], total: 9 }), 100, PLAIN);
     const count = drawn.find((l) => l.includes("shown of")) ?? "";
     expect(count).toContain("1 shown of 9");
@@ -262,13 +268,13 @@ describe("the drawn block", () => {
    * ^invariant ^say-what-is-hiding-things>}
    */
   test("unreadable records are counted under the list", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const drawn = renderScreen(screen(EMPTY, rows, { unreadable: 2 }), 100, PLAIN);
     expect(drawn.find((l) => l.includes("shown of")) ?? "").toContain("2 unreadable");
   });
 
   test("nothing is said about unreadable records when there are none", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const drawn = renderScreen(screen(EMPTY, rows), 100, PLAIN);
     expect(drawn.find((l) => l.includes("shown of")) ?? "").not.toContain("unreadable");
   });
@@ -305,7 +311,7 @@ describe("the block fits the terminal", () => {
   });
 
   test("no drawn line outruns the width, at any width", () => {
-    const rows: readonly ListRow[] = [
+    const rows: readonly Row[] = [
       { index: 1, task: wide },
       { index: 2, task: task({ tags: ["ally-home"] }) },
     ];
@@ -370,7 +376,20 @@ describe("the state box", () => {
   test("an interval reads as under way once its midpoint has moved", () => {
     const started = task({ completion: { kind: "interval", lower: "0.2", upper: "0.4", lowerClosed: true, upperClosed: false } });
     expect(taskLine(started)).toStartWith("[/]");
-    expect(taskLine(started)).toContain("[0.2,0.4)");
+  });
+
+  /**
+   * {<The completion number has left the line, and with it the line's ability
+   * to tell 0.25 from 0.75. That is the trade §6 asked for; what it does NOT
+   * permit is the value disappearing, so the two views that still carry it are
+   * pinned here. ^regression ^the-number-leaves-the-line>}
+   */
+  test("no row carries the completion number any more", () => {
+    const started = task({ completion: { kind: "interval", lower: "0.2", upper: "0.4", lowerClosed: true, upperClosed: false } });
+    expect(taskLine(started)).not.toContain("[0.2,0.4)");
+    expect(taskLine(task({ completion: scalarCompletion("0.75") }))).not.toContain("0.75");
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: started }];
+    expect(renderScreen(screen(EMPTY, rows), 120, PLAIN).join("\n")).not.toContain("0.2,0.4");
   });
 });
 
@@ -387,10 +406,201 @@ describe("reaching the filters", () => {
   });
 
   test("the list advertises it, and enter as the way to finish a task", () => {
-    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const rows: readonly Row[] = [{ kind: "task", index: 1, task: task() }];
     const hint = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 1 }), 100, PLAIN).at(-1) ?? "";
     expect(hint).toContain("^f filter");
     expect(hint).toContain("⏎ done");
     expect(hint).toContain("s show");
+  });
+});
+
+/**
+ * §1.3 — an inherited value is on screen BEFORE Enter, wearing a mark that
+ * says the filter put it there.
+ */
+describe("what the rag strip says about where a value came from", () => {
+  const stripOf = (composer: Composer, chosen: Chosen): string => {
+    const inherited = inheritedFields(chosen, composer, TODAY);
+    const drawn = renderScreen(
+      { ...screen(composer), composer: view(composer, TODAY, inherited) },
+      100,
+      PLAIN,
+    );
+    return drawn.find((line) => line.includes("project")) ?? "";
+  };
+
+  const typed = (text: string): Composer => {
+    let state = EMPTY;
+    for (const ch of text) state = applyKey(state, { kind: "char", text: ch });
+    return state;
+  };
+
+  test("a filtered project is pre-filled and marked as the filter's doing", () => {
+    const strip = stripOf(typed("sand it"), new Map([["project", ["deck"]]]));
+    expect(strip).toContain(`project ${FILTER_SIGIL}deck`);
+  });
+
+  /**
+   * {<An empty prompt is exactly when a person most needs to see what the
+   * filter will hand them. ^regression ^preview-an-empty-prompt>}
+   */
+  test("it is visible before a single character has been typed", () => {
+    expect(stripOf(EMPTY, new Map([["project", ["deck"]]]))).toContain(`project ${FILTER_SIGIL}deck`);
+  });
+
+  /**
+   * {<A title that names its own project opens that project's task, silently,
+   * and the strip must say so rather than showing the filter's.
+   * ^regression ^typed-beats-inherited-in-a-slot-not-in-a-set>}
+   */
+  test("a project typed in the title shows as typed, with no filter mark", () => {
+    const strip = stripOf(typed("sand it #kitchen"), new Map([["project", ["deck"]]]));
+    expect(strip).toContain("project #kitchen");
+    expect(strip).not.toContain(`${FILTER_SIGIL}deck`);
+  });
+
+  test("a context the filter adds joins the ones the title named", () => {
+    const inherited = inheritedFields(new Map([["context", ["garage"]]]), typed("sand it @errands"), TODAY);
+    expect(inherited.tag).toBe("errands, garage");
+  });
+
+  test("a due window and a priority floor put nothing in the strip", () => {
+    const chosen: Chosen = new Map([["due", ["week"]], ["priority", ["urgent"]]]);
+    expect(inheritedFields(chosen, typed("sand it"), TODAY)).toEqual({});
+  });
+});
+
+/** §5 — due dates become headings, and the list becomes rows and headings. */
+describe("due-date headings", () => {
+  const waits = new Map<string, Wait>();
+  const first = task({ id: "a", title: "call the plumber", due: "2026-08-29" });
+  const second = task({ id: "b", title: "sand the deck", due: "2026-08-29" });
+  const later = task({ id: "c", title: "prime it", due: "2026-09-02" });
+  const never = task({ id: "d", title: "buy a kettlebell", due: null });
+
+  test("they follow the sort, not the filter", () => {
+    expect(dueHeadings("due")).toBe(true);
+    expect(dueHeadings("due-then-priority")).toBe(true);
+    expect(dueHeadings("priority")).toBe(false);
+  });
+
+  test("one heading per run, and the numbering skips them", () => {
+    const rows = rowsOf([first, second, later, never], waits, true);
+    expect(rows.map((r) => (r.kind === "heading" ? r.label : `${String(r.index)}. ${r.task.title}`))).toEqual([
+      "due 2026-08-29",
+      "1. call the plumber",
+      "2. sand the deck",
+      "due 2026-09-02",
+      "3. prime it",
+      "no due date",
+      "4. buy a kettlebell",
+    ]);
+  });
+
+  /**
+   * {<A heading names the RUN beneath it, so a date that comes round again
+   * below the done tasks gets its own. ^regression ^a-heading-names-the-run-beneath-it>}
+   */
+  test("a date that recurs further down gets its own heading", () => {
+    const done = task({ id: "e", title: "old thing", due: "2026-08-29", completion: scalarCompletion("1") });
+    const rows = rowsOf([first, later, done], waits, true);
+    expect(rows.filter((r) => r.kind === "heading").map((r) => (r as { label: string }).label)).toEqual([
+      "due 2026-08-29",
+      "due 2026-09-02",
+      "due 2026-08-29",
+    ]);
+  });
+
+  test("no headings at all when the sort cannot support them", () => {
+    expect(rowsOf([first, later], waits, false).every((r) => r.kind === "task")).toBe(true);
+  });
+
+  /** {<The heading already said the date; the row must not repeat it. ^regression ^rows-and-headings>} */
+  test("the row drops its own due date once a heading carries it", () => {
+    const rows: readonly Row[] = [
+      { kind: "heading", label: "due 2026-09-01" },
+      { kind: "task", index: 1, task: task() },
+    ];
+    const drawn = renderScreen(screen(EMPTY, rows, { headed: true, total: 1 }), 100, PLAIN);
+    expect(drawn.some((l) => l.includes("due 2026-09-01") && !l.includes("get eye"))).toBe(true);
+    expect(drawn.find((l) => l.includes("get eye appointment"))).not.toContain("due 2026-09-01");
+    expect(drawn.some((l) => l.startsWith("   1. "))).toBe(true);
+  });
+
+  test("a heading is never the row the cursor is on", () => {
+    const rows: readonly Row[] = [
+      { kind: "heading", label: "due 2026-09-01" },
+      { kind: "task", index: 1, task: task() },
+      { kind: "task", index: 2, task: task({ id: "other", title: "other" }) },
+    ];
+    const drawn = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 1, headed: true }), 100, PLAIN);
+    expect(drawn.filter((l) => l.startsWith("▸")).length).toBe(1);
+    expect(drawn.some((l) => l.startsWith("▸  1. "))).toBe(true);
+  });
+});
+
+/** §7 — contexts are drawn in parentheses, and `^` is left to renown. */
+describe("how contexts are drawn", () => {
+  /**
+   * {<`^home` on a reckon line and `^home` in a renown document are not the
+   * same construct, and the line must stop implying they are.
+   * ^regression ^contexts-in-parentheses ^one-sigil-one-meaning>}
+   */
+  test("they are parenthesised, comma separated, and wear no caret", () => {
+    const drawn = taskLine(task({ tags: ["home", "eyes"] }));
+    expect(drawn).toContain("(home, eyes)");
+    expect(drawn).not.toContain("^home");
+    expect(drawn).not.toContain("^eyes");
+  });
+
+  test("a task with no contexts draws no parentheses", () => {
+    expect(taskLine(task())).not.toContain("(");
+  });
+});
+
+/**
+ * {<A heading is a label on the tasks, not one of them. ^regression ^a-heading-is-not-a-task>}
+ */
+describe("the count line under a headed list", () => {
+  test("it counts the tasks and not the headings", () => {
+    const rows: readonly Row[] = [
+      { kind: "heading", label: "due 2026-09-01" },
+      { kind: "task", index: 1, task: task() },
+      { kind: "heading", label: "no due date" },
+      { kind: "task", index: 2, task: task({ id: "other", title: "other", due: null }) },
+    ];
+    const drawn = renderScreen(screen(EMPTY, rows, { headed: true, total: 2 }), 100, PLAIN);
+    expect(drawn.find((l) => l.includes("shown of"))).toContain("2 shown of 2");
+  });
+});
+
+/**
+ * {<A headed row does not say its own date, so a window that opened inside a
+ * run would show undated rows. Scrolling must not delete a fact.
+ * ^regression ^a-heading-follows-its-run-down>}
+ */
+describe("scrolling a headed list", () => {
+  const waits = new Map<string, Wait>();
+  const many = Array.from({ length: 6 }, (_, i) =>
+    task({ id: `t${String(i)}`, title: `thing ${String(i)}`, due: "2026-09-02" }),
+  );
+
+  test("a window that opens mid-run carries the heading down with it", () => {
+    const rows = rowsOf(many, waits, true);
+    expect(rows[0]?.kind).toBe("heading");
+    const windowed = withHeading(rows, 3, 3);
+    expect(windowed[0]).toEqual({ kind: "heading", label: "due 2026-09-02" });
+    expect(windowed.length).toBe(3);
+    expect(windowed.filter((r) => r.kind === "task").map((r) => (r as ListRow).index)).toEqual([3, 4]);
+  });
+
+  test("a window already starting on its heading is left alone", () => {
+    const rows = rowsOf(many, waits, true);
+    expect(withHeading(rows, 0, 3)).toEqual(rows.slice(0, 3));
+  });
+
+  test("an unheaded list is windowed as it always was", () => {
+    const rows = rowsOf(many, waits, false);
+    expect(withHeading(rows, 2, 3)).toEqual(rows.slice(2, 5));
   });
 });
