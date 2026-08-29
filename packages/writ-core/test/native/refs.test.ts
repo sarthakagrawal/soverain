@@ -8,28 +8,53 @@
  * worktree-survival case below is the killing test: delete the anchoring logic
  * and it reproduces exactly that loss. ^invariant ^why>}
  *
- * {<§B.9: WRIT TAKES NO LOCK FILES, ANYWHERE — the only concurrency primitive is
- * git's own compare-and-swap ref update, at most 8 attempts with backoff at the
- * caller's layer, and a loser is told "expected X, found Y", never a bare
- * boolean. The stale-lock defect that bricked a desk permanently
- * (writ-redesign-gate-review.rn:83) has no mechanism here because there is no
- * lock to go stale — and that absence is a filesystem sweep below, not a
- * comment. ^contract ^no-locks>}
+ * {<§2.3/§B.9, CORRECTED (build contract §2.3, BC2): an earlier draft of this
+ * suite taught "WRIT TAKES NO LOCK FILES, ANYWHERE." That sentence is
+ * WITHDRAWN as unsound, not merely optimistic: there is no portable lockless
+ * value-compare-and-swap over file content on POSIX, and the lockless
+ * alternative — write a temp file and rename — is atomic REPLACEMENT, not
+ * comparison, so two racers can both "succeed" while one update silently
+ * vanishes (writ-redesign-gate-review.rn:85, the indistinguishable-loss
+ * disease this whole design exists to remove).
+ *
+ * The law that DOES hold, and that this suite now pins: an update takes
+ * `<ref>.lock` with `O_CREAT|O_EXCL`, verifies the expected old value UNDER the
+ * lock, and renames into place — git's own protocol, implemented natively, no
+ * subprocess. A LOCK IS NEVER PERSISTENT STATE: one left by a dead holder, or
+ * older than 30 seconds, is BROKEN by the next writer and the break is
+ * RECORDED, so no crash leaves a store a human must hand-clean (the fix for the
+ * stale-lock defect that bricked a desk permanently,
+ * writ-redesign-gate-review.rn:83). Failing to TAKE the lock is CONTENTION —
+ * retry, at most 8 attempts, exponential backoff from 5 ms; taking it and
+ * finding a value other than expected is a MISMATCH — reported
+ * `expected X, found Y` and never retried. These are different answers, and a
+ * suite that returns one indistinguishable answer for both reproduces the
+ * measured 6-of-100 defect (`:85`). ^contract ^lock-discipline
+ * ^withdrawn-and-corrected>}
  *
  * {<§B.16 / F8: writ speaks refs natively — loose files plus packed-refs READ
- * support — and spawns NO git subprocess on the read or write path. A git
- * binary appears only as an ORACLE in this suite's own fixtures (worktree,
- * pack-refs, clone-adjacent plumbing), never as writ's implementation.
- * ^contract ^native-io>}
+ * (and, per §2.3(d), REWRITE) support — and spawns NO git subprocess on the
+ * read or write path. A git binary appears only as an ORACLE in this suite's
+ * own fixtures (worktree, pack-refs, clone-adjacent plumbing), never as writ's
+ * implementation. ^contract ^native-io>}
  *
  * {<The vacuity detector at the end is mechanical: it compares the set of cases
  * that actually executed against the set declared. ^contract ^anti-vacuity>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { ObjectStore, hashObject } from "../../src/native/objects.ts";
 import { RefCasError, RefStore } from "../../src/native/refs.ts";
 
@@ -188,7 +213,8 @@ describe("compare-and-swap (§2.3, §B.9, decision 7)", () => {
     expect(threw).toBeInstanceOf(RefCasError);
     const err = threw as RefCasError;
     // Never a bare boolean/false: the failure names both values, on the error
-    // object AND in its message.
+    // object AND in its message. This is the MISMATCH answer — distinct from
+    // the CONTENTION answer tested below.
     expect(err.expected).toBe(OID_B);
     expect(err.found).toBe(OID_A);
     expect(err.message).toContain(OID_B);
@@ -232,35 +258,102 @@ describe("packed-refs read support (§2.3)", () => {
   });
 });
 
-// ─── §B.9: no lock files, anywhere ───────────────────────────────────────────
+// ─── §2.3(d): packed-refs REWRITE retires a ref (OWED) ──────────────────────
 
-describe("no lock files, anywhere (§B.9)", () => {
-  law("NEGATIVE: no *.lock file exists anywhere under the git dir after a create", () => {
+describe("packed-refs REWRITE retires a ref (§2.3(d), OWED)", () => {
+  law("after `git pack-refs --all`, retiring a pending ref makes it unresolvable — never resurrected from the packed file", () => {
     const store = new RefStore(gitDir);
-    const oid = hashObject("blob", b("no-lock-create"));
-    store.update("refs/writ/pending/no-lock-create", oid, null);
-    expect(findLockFiles(gitDir)).toEqual([]);
+    const ref = "refs/writ/pending/packed-retire";
+    const oid = hashObject("blob", b("packed-retire-content"));
+    new ObjectStore(gitDir).writeLoose("blob", b("packed-retire-content"));
+    store.update(ref, oid, null);
+
+    execFileSync("git", ["-C", repo, "pack-refs", "--all"]);
+    expect(existsSync(join(gitDir, ref))).toBe(false); // packed; the loose file is pruned
+
+    // Retiring by unlinking ONLY the (already-absent) loose file would do
+    // nothing here — the packed value would resurrect it on the next read,
+    // which is exactly the defect this row exists to kill. A correct
+    // retirement rewrites packed-refs itself. `update(name, null, expectedOld)`
+    // reuses read()'s existing null-means-absent convention rather than adding
+    // a second method name for the same concept.
+    store.update(ref, null, oid);
+
+    const storeAfter = new RefStore(gitDir);
+    expect(storeAfter.read(ref)).toBeNull();
+
+    // And it is truly gone from packed-refs, not merely shadowed by an absent
+    // loose file that a future `pack-refs` (or a naive reader) would un-shadow.
+    const packedRefsPath = join(gitDir, "packed-refs");
+    if (existsSync(packedRefsPath)) {
+      const contents = readFileSync(packedRefsPath, "utf8");
+      expect(contents).not.toContain(ref);
+    }
+  });
+});
+
+// ─── §2.3 / §B.9: lock discipline, corrected ─────────────────────────────────
+
+describe("lock discipline, corrected (§2.3, §B.9)", () => {
+  law("a successful update takes `<ref>.lock`, and none survives past the update (renamed into place)", () => {
+    // "A lock is never persistent state" — during the brief critical section a
+    // lock DOES exist; the law is that it never OUTLIVES the operation. This is
+    // the corrected replacement for the withdrawn "no lock file ever" claim.
+    const store = new RefStore(gitDir);
+    const ref = "refs/writ/pending/lock-cleanup";
+    const oid = hashObject("blob", b("lock-cleanup"));
+    store.update(ref, oid, null);
+    expect(existsSync(join(gitDir, ref) + ".lock")).toBe(false);
   });
 
-  law("NEGATIVE: no *.lock file exists anywhere under the git dir after a successful CAS update", () => {
+  law("NEGATIVE: a live holder's lock is respected — a concurrent update cannot proceed while it is held, and this is CONTENTION, not a value mismatch", () => {
     const store = new RefStore(gitDir);
-    const ref = "refs/writ/pending/no-lock-update";
-    const oidA = hashObject("blob", b("no-lock-update-a"));
-    const oidB = hashObject("blob", b("no-lock-update-b"));
+    const ref = "refs/writ/pending/lock-respected";
+    const oidA = hashObject("blob", b("lock-respected-a"));
     store.update(ref, oidA, null);
-    store.update(ref, oidB, oidA);
-    expect(findLockFiles(gitDir)).toEqual([]);
+
+    const lockPath = join(gitDir, ref) + ".lock";
+    mkdirSync(dirname(lockPath), { recursive: true });
+    writeFileSync(lockPath, ""); // a FRESH lock: mtime is now, well under the 30s staleness bound
+
+    const oidB = hashObject("blob", b("lock-respected-b"));
+    let threw: unknown;
+    try {
+      store.update(ref, oidB, oidA);
+    } catch (e) {
+      threw = e;
+    } finally {
+      rmSync(lockPath, { force: true }); // clean up so later cases are unaffected
+    }
+    expect(threw).toBeDefined();
+    // Contention (failing to TAKE the lock) is a DIFFERENT answer from a
+    // mismatch (taking it and finding the wrong value) — never the same
+    // indistinguishable failure.
+    expect(threw).not.toBeInstanceOf(RefCasError);
+    expect(store.read(ref)).toBe(oidA); // the update never went through
   });
 
-  law("NEGATIVE: no *.lock file exists anywhere under the git dir after a FAILED CAS update", () => {
+  law("a `<ref>.lock` left by a dead holder is broken by the next writer, and the break is recorded", () => {
     const store = new RefStore(gitDir);
-    const ref = "refs/writ/pending/no-lock-fail";
-    const oidA = hashObject("blob", b("no-lock-fail-a"));
-    const oidWrong = hashObject("blob", b("no-lock-fail-wrong"));
-    const oidNew = hashObject("blob", b("no-lock-fail-new"));
+    const ref = "refs/writ/pending/lock-stale";
+    const oidA = hashObject("blob", b("lock-stale-a"));
     store.update(ref, oidA, null);
-    expect(() => store.update(ref, oidNew, oidWrong)).toThrow();
-    expect(findLockFiles(gitDir)).toEqual([]);
+
+    const lockPath = join(gitDir, ref) + ".lock";
+    mkdirSync(dirname(lockPath), { recursive: true });
+    writeFileSync(lockPath, "");
+    const stale = new Date(Date.now() - 31_000); // 31s old: past the 30s staleness bound
+    utimesSync(lockPath, stale, stale);
+
+    const oidB = hashObject("blob", b("lock-stale-b"));
+    const result = store.update(ref, oidB, oidA);
+
+    expect(store.read(ref)).toBe(oidB); // the next writer succeeded
+    expect(existsSync(lockPath)).toBe(false); // the stale lock is gone
+    // The break is surfaced to the caller rather than silently absorbed — "no
+    // crash leaves a store a human must hand-clean" is a claim about what the
+    // NEXT WRITER can observe, not merely that recovery happened invisibly.
+    expect((result as { brokeStaleLock?: boolean } | undefined)?.brokeStaleLock).toBe(true);
   });
 });
 
@@ -322,5 +415,5 @@ describe("enumeration", () => {
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(15);
+  expect(declared.length).toBeGreaterThanOrEqual(18);
 });

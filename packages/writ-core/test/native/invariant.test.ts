@@ -10,6 +10,16 @@
  * the same commands the store sees, and NEVER consulting writ to decide what it
  * should hold. A model that asked the store what the answer was would be the
  * compositor checking itself. ^contract ^independent-model>}
+ *
+ * {<DELETE IS NOT TRUNCATION (e7/e10, §2.5): `Edit` is a three-way union —
+ * `kind:"captured"` (a real operation list), `kind:"boundary"` (previous/next
+ * bytes), `kind:"delete"` (previous bytes only, no next). A captured delete
+ * uses `kind:"delete"`; a captured truncation is a `kind:"boundary"` edit to
+ * empty bytes. An earlier draft of this suite's model runner encoded BOTH as
+ * "an edit whose next is empty", with no delete kind at all — the same
+ * conflation §2.5 names as a defect one level down, in microcommit.test.ts.
+ * The two must mint different micro-commit objects even from byte-identical
+ * predecessor content. ^contract ^delete-vs-truncation ^e7-e10>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -29,6 +39,17 @@ function law(name: string, fn: () => void): void {
   });
 }
 
+const b = (s: string): Uint8Array => new TextEncoder().encode(s);
+const eqBytes = (x: Uint8Array, y: Uint8Array): boolean =>
+  x.length === y.length && x.every((v, i) => v === y[i]);
+/** SaveInput.instant is a required, caller-supplied field (§2.5) — never a
+ * clock read inside the store. A monotonic counter is enough: nothing in this
+ * suite asserts on the instant's actual value. */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
+
 let repo: string;
 beforeAll(() => {
   repo = mkdtempSync(join(tmpdir(), "writ-invariant-"));
@@ -44,11 +65,15 @@ function rng(seed: number): () => number {
   };
 }
 
-/** THE COMMAND ALPHABET. The last four are the ones that matter: nothing in the
- *  capture pipeline produces them, and the invariant exists to catch them. */
+/** THE COMMAND ALPHABET. The last five are the ones that matter: nothing in
+ *  the capture pipeline produces them, and the invariant exists to catch them.
+ *  `capturedTruncate` sits with the CAPTURED half — a process-reported edit to
+ *  empty bytes, distinct in kind from `capturedDelete` even though both start
+ *  from the same predecessor content (e7 vs e10). */
 type Command =
   | { k: "capturedEdit"; path: string; body: string }
   | { k: "capturedCreate"; path: string; body: string }
+  | { k: "capturedTruncate"; path: string }
   | { k: "capturedDelete"; path: string }
   | { k: "uncapturedWrite"; path: string; body: string }      // a `sed` pass
   | { k: "uncapturedCreate"; path: string; body: string }     // a compiler's output
@@ -72,11 +97,12 @@ function generate(seed: number, n: number): Command[] {
       live.add(p);
       continue;
     }
-    if (roll < 0.35) out.push({ k: "capturedEdit", path: p, body });
-    else if (roll < 0.50) out.push({ k: "uncapturedWrite", path: p, body });
-    else if (roll < 0.58) out.push({ k: "uncapturedTruncate", path: p });
-    else if (roll < 0.64) { out.push({ k: "capturedDelete", path: p }); live.delete(p); }
-    else if (roll < 0.68) { out.push({ k: "uncapturedDelete", path: p }); live.delete(p); }
+    if (roll < 0.30) out.push({ k: "capturedEdit", path: p, body });
+    else if (roll < 0.38) out.push({ k: "capturedTruncate", path: p });
+    else if (roll < 0.52) out.push({ k: "uncapturedWrite", path: p, body });
+    else if (roll < 0.60) out.push({ k: "uncapturedTruncate", path: p });
+    else if (roll < 0.66) { out.push({ k: "capturedDelete", path: p }); live.delete(p); }
+    else if (roll < 0.70) { out.push({ k: "uncapturedDelete", path: p }); live.delete(p); }
     else out.push({ k: "checkpoint" });
   }
   out.push({ k: "checkpoint" });
@@ -103,18 +129,67 @@ function run(seed: number, n: number): {
     const abs = c.k === "checkpoint" ? "" : join(dir, c.path);
     if (abs) mkdirSync(join(abs, ".."), { recursive: true });
     switch (c.k) {
-      case "capturedCreate":
+      case "capturedCreate": {
+        // A boundary edit: nothing to remove, the whole new content inserted —
+        // R6's degenerate case, the pinned fallback rather than the captured
+        // op-stream entry point.
+        writeFileSync(abs, c.body);
+        store.save(chainId, {
+          process: "editor-claude",
+          instant: nextInstant(),
+          edits: [{ path: c.path, kind: "boundary", previous: new Uint8Array(0), next: b(c.body) }],
+        });
+        model.set(c.path, c.body);
+        break;
+      }
       case "capturedEdit": {
+        // Exercised through the CAPTURED entry point with a real operation
+        // list, so `kind:"captured"` is not merely declared somewhere but
+        // actually reached: a whole-content replace expressed as the process's
+        // own remove-then-insert op pair.
         const prev = model.get(c.path) ?? "";
         writeFileSync(abs, c.body);
-        store.save(chainId, { process: "editor-claude", edits: [{ path: c.path, previous: prev, next: c.body }] });
+        store.save(chainId, {
+          process: "editor-claude",
+          instant: nextInstant(),
+          edits: [
+            {
+              path: c.path,
+              kind: "captured",
+              ops: [
+                { kind: "remove", offset: 0, bytes: b(prev) },
+                { kind: "insert", offset: 0, bytes: b(c.body) },
+              ],
+            },
+          ],
+        });
         model.set(c.path, c.body);
+        break;
+      }
+      case "capturedTruncate": {
+        // A CAPTURED truncation: a boundary edit to empty bytes. This is e10
+        // when the process itself performed and reported the edit — distinct
+        // from capturedDelete's kind:"delete" below even though both start
+        // from the same predecessor content. Conflating the two is the named
+        // defect this file exists to catch.
+        const prev = model.get(c.path) ?? "";
+        writeFileSync(abs, "");
+        store.save(chainId, {
+          process: "editor-claude",
+          instant: nextInstant(),
+          edits: [{ path: c.path, kind: "boundary", previous: b(prev), next: new Uint8Array(0) }],
+        });
+        model.set(c.path, "");
         break;
       }
       case "capturedDelete": {
         const prev = model.get(c.path) ?? "";
         rmFile(abs, { force: true });
-        store.save(chainId, { process: "editor-claude", edits: [{ path: c.path, previous: prev, next: "" }] });
+        store.save(chainId, {
+          process: "editor-claude",
+          instant: nextInstant(),
+          edits: [{ path: c.path, kind: "delete", previous: b(prev) }],
+        });
         model.delete(c.path);
         break;
       }
@@ -144,13 +219,15 @@ function run(seed: number, n: number): {
 // ─── the invariant ──────────────────────────────────────────────────────────
 
 describe("the round-trip invariant", () => {
-  law("the alphabet actually generates uncaptured commands", () => {
-    // A generator that never emits the class the invariant exists for makes the
-    // whole suite vacuous. This case fails if a later edit narrows the alphabet.
+  law("the alphabet actually generates uncaptured commands, and a captured truncation distinct from delete", () => {
+    // A generator that never emits the classes the invariant exists for makes
+    // the whole suite vacuous. This case fails if a later edit narrows the
+    // alphabet.
     const kinds = new Set(generate(0x51ee, 400).map((c) => c.k));
     for (const k of [
       "capturedEdit",
       "capturedCreate",
+      "capturedTruncate",
       "capturedDelete",
       "uncapturedWrite",
       "uncapturedCreate",
@@ -215,7 +292,7 @@ describe("the round-trip invariant", () => {
     for (const c of generate(0x4444, 40)) {
       if (c.k === "capturedCreate" || c.k === "capturedEdit" || c.k === "uncapturedCreate" || c.k === "uncapturedWrite")
         fromCommands.set(c.path, c.body);
-      else if (c.k === "uncapturedTruncate") fromCommands.set(c.path, "");
+      else if (c.k === "capturedTruncate" || c.k === "uncapturedTruncate") fromCommands.set(c.path, "");
       else if (c.k === "capturedDelete" || c.k === "uncapturedDelete") fromCommands.delete(c.path);
     }
     expect([...r.model.entries()].sort()).toEqual([...fromCommands.entries()].sort());
@@ -243,7 +320,35 @@ describe("the round-trip invariant", () => {
   });
 });
 
+// ─── e7 vs e10: delete is not truncation ─────────────────────────────────────
+
+describe("delete is not truncation (e7 vs e10, §2.5)", () => {
+  law("a captured delete and a captured truncation of identical content mint DIFFERENT micro-commit objects", () => {
+    const dir = join(repo, "delete-vs-truncate");
+    mkdirSync(dir, { recursive: true });
+    const store = openStore(join(repo, ".git"));
+    const original = "same starting content";
+
+    const chainDelete = store.beginChain(dir);
+    const deleteOid = store.save(chainDelete, {
+      process: "editor-claude",
+      instant: nextInstant(),
+      edits: [{ path: "x.txt", kind: "delete", previous: b(original) }],
+    });
+
+    const chainTruncate = store.beginChain(dir);
+    const truncateOid = store.save(chainTruncate, {
+      process: "editor-claude",
+      instant: nextInstant(),
+      edits: [{ path: "x.txt", kind: "boundary", previous: b(original), next: new Uint8Array(0) }],
+    });
+
+    expect(deleteOid).not.toBe(truncateOid);
+    expect(eqBytes(store.objects.read(deleteOid).payload, store.objects.read(truncateOid).payload)).toBe(false);
+  });
+});
+
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(6);
+  expect(declared.length).toBeGreaterThanOrEqual(7);
 });

@@ -1,11 +1,20 @@
 /**
- * {<The anchor's red suite — ADR-0045 §B.3 (R5's construction). Each save mints
- * the micro-commit blob, a tree naming the chain's accumulated new objects by
- * their own hashes, and a new anchor commit whose parent is the prior anchor,
- * then fast-forwards `refs/writ/pending/<chain-id>`. "Three to five objects per
- * save" is the cost claim the whole design rests on (§1's F8, §6's killer 1) —
- * asserted here mechanically, by counting objects actually added to the store,
- * never by argument. ^invariant ^why>}
+ * {<The anchor's red suite — ADR-0045 §B.3 (R5's construction), AD2-corrected.
+ * Each save mints the micro-commit blob, a tree naming ONLY THE OBJECTS THAT
+ * SAVE MINTED — each entry named by its own oid hex — and a new anchor commit
+ * whose parent is the prior anchor, then fast-forwards
+ * `refs/writ/pending/<chain-id>`. Earlier objects stay reachable through the
+ * PARENT ANCHOR CHAIN, never through repetition inside each tree. AN EARLIER
+ * DRAFT of this suite taught the "accumulated" reading — every anchor tree
+ * listing the chain's full object history so far — which is WITHDRAWN: it is
+ * the exact O(chain²) mechanism this design exists to remove, rediscovered
+ * inside it, and a real replay measurement caught it as loose-object bytes
+ * growing 29.9× over a 16× save range before the build contract's AD2
+ * amendment corrected the text. "Three to five objects per save" is the cost
+ * claim the whole design rests on (§1's F8, §6's killer 1) — asserted here
+ * mechanically, by counting objects actually added to the store AND by the
+ * anchor tree's own entry count staying CONSTANT over a 2000-save chain, never
+ * by argument. ^invariant ^why ^ad2 ^withdrawn-and-corrected>}
  *
  * {<REACHABILITY is the killing test for A4/V2: a plain clone must NOT carry
  * `refs/writ/*` (R5 statement 1 — "a plain clone is not a backup"), and every
@@ -24,22 +33,35 @@
  * in its hashed content — because a chain parent would surface anchor commits
  * in every external `git log` (decision 4, §B.3). ^contract ^sealing>}
  *
+ * {<LOCK DISCIPLINE, CORRECTED (§B.9): no lock survives a crashed holder — one
+ * left behind between `O_CREAT|O_EXCL` and the rename that would have released
+ * it is broken by the next writer, which succeeds and records the break. This
+ * replaces any reading of "writ takes no lock files", which is withdrawn as
+ * unsound (refs.test.ts carries the full correction). ^contract ^lock-discipline>}
+ *
+ * {<COMMIT METADATA DETERMINISM (§3, BC5): anchor commits take the PINNED
+ * identity `Writ <writ@soverain.invalid>` and timestamp `0 +0000` — never the
+ * wall clock — so two mints of one save under different clocks produce ONE
+ * commit id. Without this the recovery law of §3 is false: a retried step would
+ * mint a different anchor id every time it re-ran. ^contract ^determinism ^bc5>}
+ *
  * {<The vacuity detector at the end is mechanical. ^contract ^anti-vacuity>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   decodeCommit,
+  decodeTree,
   encodeCommit,
   encodeTree,
   hashObject,
 } from "../../src/native/objects.ts";
 import { RefCasError } from "../../src/native/refs.ts";
 import { ZERO_OID, decodeMicroCommit } from "../../src/native/microcommit.ts";
-import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
 
 // ─── the mechanical vacuity detector ────────────────────────────────────────
 
@@ -56,7 +78,24 @@ function law(name: string, fn: () => void): void {
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 const b = (s: string): Uint8Array => new TextEncoder().encode(s);
-const edit = (path: string, previous: string, next: string) => ({ path, previous, next });
+/** A boundary edit — the direct analog of "previous bytes become next bytes"
+ * (§2.5's `kind:"boundary"`). This suite tests the anchor/sealing machinery,
+ * not the captured-op entry point, so boundary is the right, simple producer. */
+const edit = (path: string, previous: string, next: string): Edit => ({
+  path,
+  kind: "boundary",
+  previous: b(previous),
+  next: b(next),
+});
+/** SaveInput.instant is a required, caller-supplied field (§2.5) — never a
+ * clock read inside the store. A monotonic counter is enough for a suite that
+ * never asserts on the instant's actual value (the ONE test that does care
+ * about instant, commit-metadata determinism below, supplies its own fixed
+ * value instead of this counter). */
+let clock = 1_700_000_000;
+function nextInstant(): number {
+  return clock++;
+}
 const AUTHOR = "W <w@x.invalid> 1700000000 +0000";
 
 /** Counts LOOSE objects under `<gitDir>/objects/xx/*` — no packing happens
@@ -113,7 +152,7 @@ describe("object budget per save (§B.3, §B.4)", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
     const before = countLooseObjects(gitDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/a.ts", "", "hello")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/a.ts", "", "hello")] });
     const after = countLooseObjects(gitDir);
     const delta = after - before;
     expect(delta).toBeGreaterThanOrEqual(3);
@@ -123,8 +162,8 @@ describe("object budget per save (§B.3, §B.4)", () => {
   law("the anchor commit's parent is the prior anchor commit", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/b.ts", "", "one")] });
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/b.ts", "one", "two")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/b.ts", "", "one")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/b.ts", "one", "two")] });
     const anchors = store.anchorCommits(chainId);
     expect(anchors.length).toBe(2);
     const second = decodeCommit(store.objects.read(anchors[1]!).payload);
@@ -134,41 +173,44 @@ describe("object budget per save (§B.3, §B.4)", () => {
   law("the pending ref fast-forwards to the latest anchor commit after each save", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/c.ts", "", "one")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/c.ts", "", "one")] });
     const anchors1 = store.anchorCommits(chainId);
     expect(store.refs.read(`refs/writ/pending/${chainId}`)).toBe(anchors1[anchors1.length - 1]!);
 
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/c.ts", "one", "two")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/c.ts", "one", "two")] });
     const anchors2 = store.anchorCommits(chainId);
     expect(anchors2.length).toBe(2);
     expect(store.refs.read(`refs/writ/pending/${chainId}`)).toBe(anchors2[anchors2.length - 1]!);
   });
 });
 
-// ─── decision 1: the zero oid at chain genesis ───────────────────────────────
+// ─── decision 1: the zero oid / empty predecessor list at chain genesis ─────
 
-describe("chain genesis uses the zero oid (decision 1)", () => {
+describe("chain genesis (decision 1)", () => {
   law("beginChain with no explicit baseCheckpoint mints a first micro-commit whose baseCheckpoint is the zero oid", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    const mcOid = store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/d.ts", "", "content")] });
+    const mcOid = store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/d.ts", "", "content")] });
     const mc = decodeMicroCommit(store.objects.read(mcOid).payload);
     expect(mc.baseCheckpoint).toBe(ZERO_OID);
   });
 
-  law("a chain's first micro-commit has predecessor = the zero oid", () => {
+  law("a chain's first micro-commit has an EMPTY predecessor list, not a zero-oid entry", () => {
+    // §2.2/decision 1: predecessorCount is a COUNT followed by that many oids;
+    // a chain's first micro-commit has count ZERO. There is no longer a single
+    // fixed "predecessor" field that could hold a placeholder zero oid.
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    const mcOid = store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/e.ts", "", "content")] });
+    const mcOid = store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/e.ts", "", "content")] });
     const mc = decodeMicroCommit(store.objects.read(mcOid).payload);
-    expect(mc.predecessor).toBe(ZERO_OID);
+    expect(mc.predecessors).toEqual([]);
   });
 
   law("beginChain accepts an explicit baseCheckpoint, which becomes the first micro-commit's baseCheckpoint", () => {
     const store = openStore(gitDir);
     const { oid: checkpointOid } = mintCheckpoint(store, "fake checkpoint\n");
     const chainId = store.beginChain(workspaceDir, checkpointOid);
-    const mcOid = store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/f.ts", "", "content")] });
+    const mcOid = store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/f.ts", "", "content")] });
     const mc = decodeMicroCommit(store.objects.read(mcOid).payload);
     expect(mc.baseCheckpoint).toBe(checkpointOid);
   });
@@ -181,9 +223,9 @@ describe("reachability survives gc (§B.3, killing test for A4/V2)", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
     const oids = [
-      store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/gc.ts", "", "v1")] }),
-      store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/gc.ts", "v1", "v2")] }),
-      store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/gc.ts", "v2", "v3")] }),
+      store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/gc.ts", "", "v1")] }),
+      store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/gc.ts", "v1", "v2")] }),
+      store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/gc.ts", "v2", "v3")] }),
     ];
 
     execFileSync("git", ["-C", repo, "gc", "--prune=now", "-q"]);
@@ -204,7 +246,7 @@ describe("a plain clone omits refs/writ/*, the explicit refspec recovers it (R5 
   law("a plain `git clone` cannot resolve refs/writ/pending/<chain-id>", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/clone.ts", "", "v1")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/clone.ts", "", "v1")] });
     pendingRef = `refs/writ/pending/${chainId}`;
 
     // A plain clone needs at least one ordinary git ref to be non-degenerate.
@@ -242,9 +284,9 @@ describe("single writer (R5 statement 2, negative probe)", () => {
   law("NEGATIVE: a second writer's CAS on the pending ref fails and is surfaced with both ref values, and it is not retried", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/sw.ts", "", "v1")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/sw.ts", "", "v1")] });
     const afterFirst = store.anchorCommits(chainId);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/sw.ts", "v1", "v2")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/sw.ts", "v1", "v2")] });
     const afterSecond = store.anchorCommits(chainId);
 
     const staleAnchor = afterFirst[afterFirst.length - 1]!;
@@ -277,7 +319,7 @@ describe("sealing (§2.3, §B.3)", () => {
   law("sealing moves the chain under refs/writ/chains/<checkpoint-oid> and retires the pending ref", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/seal.ts", "", "v1")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/seal.ts", "", "v1")] });
     const anchors = store.anchorCommits(chainId);
     const finalAnchor = anchors[anchors.length - 1]!;
     const { oid: checkpointOid } = mintCheckpoint(store, "seal checkpoint\n");
@@ -291,7 +333,7 @@ describe("sealing (§2.3, §B.3)", () => {
   law("the sealed chain survives `git gc --prune=now`", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    const mcOid = store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/seal-gc.ts", "", "v1")] });
+    const mcOid = store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/seal-gc.ts", "", "v1")] });
     const { oid: checkpointOid } = mintCheckpoint(store, "seal-gc checkpoint\n");
     store.sealChain(chainId, checkpointOid);
 
@@ -305,7 +347,7 @@ describe("sealing (§2.3, §B.3)", () => {
   law("the checkpoint commit itself has no chain parent and no writ metadata in its hashed content", () => {
     const store = openStore(gitDir);
     const chainId = store.beginChain(workspaceDir);
-    store.save(chainId, { process: "TS-builder-bun", edits: [edit("src/seal-pure.ts", "", "v1")] });
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/seal-pure.ts", "", "v1")] });
     const { oid: checkpointOid, bytes: originalBytes } = mintCheckpoint(store, "pure checkpoint\n");
 
     store.sealChain(chainId, checkpointOid);
@@ -326,9 +368,114 @@ describe("sealing (§2.3, §B.3)", () => {
   });
 });
 
+// ─── AD2: the anchor tree names only THIS save's objects ────────────────────
+
+describe("the anchor tree names only this save's objects (§B.3, AD2 — killing the quadratic mechanism)", () => {
+  law("anchor tree entry count is CONSTANT across a 2000-save chain", () => {
+    const store = openStore(gitDir);
+    const chainId = store.beginChain(workspaceDir);
+    const checkAt = new Set([1, 2, 1000, 2000]);
+    const counts: number[] = [];
+
+    for (let i = 1; i <= 2000; i++) {
+      store.save(chainId, {
+        process: "TS-builder-bun",
+        instant: nextInstant(),
+        edits: [edit(`src/big-${i}.ts`, "", `v${i}`)],
+      });
+      if (checkAt.has(i)) {
+        const anchors = store.anchorCommits(chainId);
+        const latestAnchor = anchors[anchors.length - 1]!;
+        const commit = decodeCommit(store.objects.read(latestAnchor).payload);
+        const tree = decodeTree(store.objects.read(commit.tree).payload);
+        counts.push(tree.length);
+      }
+    }
+
+    // The ACCUMULATED (withdrawn) reading would show counts growing roughly
+    // linearly with save index — 2, 2, ~1000, ~2000 — which is the exact
+    // quadratic-bytes mechanism AD2 exists to kill. The pinned reading names
+    // only what THIS save minted, so every sampled count is the SAME value.
+    expect(counts.length).toBe(checkAt.size);
+    expect(new Set(counts).size).toBe(1);
+    expect(counts[0]!).toBeGreaterThan(0);
+    expect(counts[0]!).toBeLessThanOrEqual(5);
+  });
+});
+
+// ─── §B.9: no lock survives a crashed holder ─────────────────────────────────
+
+describe("no lock survives a crashed holder (§B.9, §B.10)", () => {
+  law("a `<ref>.lock` left mid-save (simulating a crash between O_EXCL and rename) is broken by the next writer, which succeeds", () => {
+    const store = openStore(gitDir);
+    const chainId = store.beginChain(workspaceDir);
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/crash.ts", "", "v1")] });
+    const pendingRef = `refs/writ/pending/${chainId}`;
+
+    // Simulate a writer that crashed AFTER taking the lock but BEFORE the
+    // rename that would have released it — the exact window §B.10 names. This
+    // is the ref-level analogue of refs.test.ts's own stale-lock case,
+    // exercised here through the chain-level save() path.
+    const lockPath = join(gitDir, pendingRef) + ".lock";
+    writeFileSync(lockPath, "");
+    const stale = new Date(Date.now() - 31_000);
+    utimesSync(lockPath, stale, stale);
+
+    const before = store.anchorCommits(chainId);
+    store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/crash.ts", "v1", "v2")] });
+    const after = store.anchorCommits(chainId);
+
+    expect(after.length).toBe(before.length + 1); // the next writer succeeded
+    expect(existsSync(lockPath)).toBe(false); // and left nothing for a human to clean
+  });
+});
+
+// ─── §3, BC5: commit metadata determinism ────────────────────────────────────
+
+describe("commit metadata determinism (§3, BC5)", () => {
+  law("two mints of one save under different wall clocks produce ONE commit id", () => {
+    const originalNow = Date.now;
+    const store = openStore(gitDir);
+    try {
+      // The SAME instant, process, and edits both times — the only thing that
+      // differs is Date.now(). Anchor commits take the PINNED identity and
+      // timestamp (§3), never the wall clock, so this must not matter.
+      Date.now = () => 1_000_000_000_000;
+      const chainA = store.beginChain(workspaceDir);
+      store.save(chainA, {
+        process: "clock-probe",
+        instant: 1700000000,
+        edits: [edit("src/det.ts", "", "same content")],
+      });
+      const anchorA = store.anchorCommits(chainA)[store.anchorCommits(chainA).length - 1]!;
+
+      Date.now = () => 1_900_000_000_000; // a wildly different wall clock
+      const chainB = store.beginChain(workspaceDir);
+      store.save(chainB, {
+        process: "clock-probe",
+        instant: 1700000000,
+        edits: [edit("src/det.ts", "", "same content")],
+      });
+      const anchorB = store.anchorCommits(chainB)[store.anchorCommits(chainB).length - 1]!;
+
+      // Chain id is not identity-bearing anywhere in §2.2's byte enumeration,
+      // so chainA's and chainB's first saves are logically the SAME
+      // micro-commit, process-writing, anchor tree and (with pinned metadata)
+      // anchor commit — independent of which wall clock minted them.
+      expect(anchorA).toBe(anchorB);
+
+      const decoded = decodeCommit(store.objects.read(anchorA).payload);
+      expect(decoded.author).toBe("Writ <writ@soverain.invalid> 0 +0000");
+      expect(decoded.committer).toBe("Writ <writ@soverain.invalid> 0 +0000");
+    } finally {
+      Date.now = originalNow;
+    }
+  });
+});
+
 // ─── the detector ────────────────────────────────────────────────────────────
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(13);
+  expect(declared.length).toBeGreaterThanOrEqual(17);
 });

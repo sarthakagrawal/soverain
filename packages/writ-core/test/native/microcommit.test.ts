@@ -5,13 +5,33 @@
  * producing edits to five files is ONE micro-commit with five keys ... not five
  * per-file nodes." The identity-bearing bytes are enumerated exhaustively in
  * §2.2 of the build contract and decision 1: magic, schema version, base
- * checkpoint oid, predecessor oid, then sorted path entries. NOTHING ELSE — in
+ * checkpoint oid, the PREDECESSOR LIST (a count followed by that many oids, the
+ * FIRST the designated parent), then sorted path entries. NOTHING ELSE — in
  * particular no clock, author, message, repository path, transport fact,
  * process name, scope name, run id, or session id, which is ADR-0039's
  * no-metadata law restated in force. Every case here pins one of those bytes or
  * one of those exclusions, with a NEGATIVE probe beside every happy path, per
  * the program's own measured disease (57 of 94 guard-removing mutations
  * survived on the blocked candidate). ^invariant ^why>}
+ *
+ * {<CORRECTED (build contract §2.2, P1/P2): an earlier draft of this suite
+ * pinned a single fixed-offset `predecessor` field, which could not express
+ * decision 3's designated-parent rule at all — a multi-predecessor node had
+ * nowhere to put its second and third parent. The wire form is now a COUNT
+ * followed by that many oids. The FIRST entry is the designated parent and it
+ * is the AUTHOR'S CHOICE, not a function of the oids — the memcmp-minimum
+ * reading this replaces is REJECTED because it would make a merge's base a
+ * function of which content happened to hash lower. Entries 1..n-1 are sorted
+ * by raw oid bytes ascending, and a decoder REFUSES an unsorted tail or a
+ * duplicate oid. ^contract ^designated-parent ^p1 ^p2>}
+ *
+ * {<OID WIDTH (§2.0) is a property of the HOST LIBRARY, not a field: 32 raw
+ * bytes in a SHA-256 library, 20 in a SHA-1 one. This suite is scoped to a
+ * SHA-256 fixture throughout — every byte-width assertion below is scoped to
+ * that fixture by name — mirroring objects.test.ts's own current scope; the
+ * dual-width law's killing test lives there (§7: "the same payload minted into
+ * a SHA-1 host and a SHA-256 host yields each host's own oid"), not here.
+ * ^contract ^oid-width ^sha-256-fixture>}
  *
  * {<Entry order is memcmp on raw path bytes, never any locale collation — "A
  * localeCompare sort is a mutation that must kill this suite" (build contract
@@ -20,6 +40,13 @@
  * must decode to text first cannot even tell them apart (they decode to the
  * identical replacement-character string), while memcmp orders them cleanly.
  * ^contract ^memcmp>}
+ *
+ * {<DELETE IS NOT TRUNCATION (e7/e8/e10, §2.1, §B.5): a delete mints mode 0
+ * with a whole-content removal; a truncation to empty mints the SAME hunk shape
+ * with mode UNCHANGED. The two must mint different micro-commit objects even
+ * from byte-identical deltas, or the trail cannot distinguish "the file is gone"
+ * from "the file is now empty" — a named defect, not a style question.
+ * ^contract ^delete-vs-truncation ^e7-e8-e10>}
  *
  * {<The vacuity detector at the end is mechanical: it compares the set of cases
  * that actually executed against the set declared, so a case whose subject
@@ -30,6 +57,7 @@ import {
   canonicalize,
   encodeDelta,
   identityDelta,
+  wholeContentReplace,
   type Delta,
   type Hunk,
 } from "../../src/native/delta.ts";
@@ -89,6 +117,12 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
   }
   return out;
 }
+/** Hex string -> raw bytes, the inverse of how oids are rendered in memory. */
+function oidBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
 
 /** A raw entry, hand-built without going through encodeMicroCommit's own validation. */
 function rawEntry(pathBytes: Uint8Array, mode: number, delta: Delta = identityDelta()): Uint8Array {
@@ -96,24 +130,39 @@ function rawEntry(pathBytes: Uint8Array, mode: number, delta: Delta = identityDe
 }
 /** A raw micro-commit payload, hand-built byte by byte — the tool for negative probes
  * that must exercise decodeMicroCommit directly rather than via encodeMicroCommit,
- * which is expected to refuse the very inputs these probes construct. */
-function rawMicroCommit(entries: Uint8Array[], schemaVersion = 1): Uint8Array {
+ * which is expected to refuse the very inputs these probes construct. Defaults to
+ * the SHA-256 fixture's 32-byte oid width and an empty predecessor list. */
+function rawMicroCommit(
+  entries: Uint8Array[],
+  opts: { schemaVersion?: number; baseCheckpoint?: Uint8Array; predecessors?: Uint8Array[] } = {},
+): Uint8Array {
+  const schemaVersion = opts.schemaVersion ?? 1;
+  const baseCheckpoint = opts.baseCheckpoint ?? new Uint8Array(32);
+  const predecessors = opts.predecessors ?? [];
   return concatBytes(
     MICROCOMMIT_MAGIC,
     u16(schemaVersion),
-    new Uint8Array(32), // baseCheckpoint = zero oid
-    new Uint8Array(32), // predecessor = zero oid
+    baseCheckpoint,
+    u16(predecessors.length),
+    ...predecessors,
     u32(entries.length),
     ...entries,
   );
 }
 
 const FAKE_OID = "ab".repeat(32); // 64 hex chars — NOT the zero oid, so raw-byte slicing is meaningful
+// Three distinct oids whose raw-byte ordering is obvious and self-evident
+// (0xaa < 0xbb < 0xcc) — used to prove the designated-parent rule without
+// depending on any real hash's byte pattern.
+const OID_A = "aa".repeat(32);
+const OID_B = "bb".repeat(32);
+const OID_C = "cc".repeat(32);
+
 function simpleEntry(path: string, mode = 0o100644): MicroCommitEntry {
   return { path: b(path), mode, delta: identityDelta() };
 }
 function simpleMC(overrides?: Partial<MicroCommit>): MicroCommit {
-  return { baseCheckpoint: ZERO_OID, predecessor: ZERO_OID, entries: [simpleEntry("a.txt")], ...overrides };
+  return { baseCheckpoint: ZERO_OID, predecessors: [], entries: [simpleEntry("a.txt")], ...overrides };
 }
 
 // two non-UTF-8 paths that decode (lossily) to the IDENTICAL replacement-char
@@ -138,32 +187,32 @@ describe("the wire encoding (§2.2)", () => {
     expect(view.getUint16(MICROCOMMIT_MAGIC.length, false)).toBe(1);
   });
 
-  law("baseCheckpoint and predecessor are each exactly 32 raw bytes, never hex text", () => {
-    const bytes = encodeMicroCommit(simpleMC({ baseCheckpoint: FAKE_OID, predecessor: FAKE_OID }));
+  law("baseCheckpoint is raw oid bytes, never hex text (SHA-256 fixture: 32 bytes)", () => {
+    const bytes = encodeMicroCommit(simpleMC({ baseCheckpoint: FAKE_OID }));
     const off = MICROCOMMIT_MAGIC.length + 2;
     const baseCheckpointBytes = bytes.slice(off, off + 32);
-    const predecessorBytes = bytes.slice(off + 32, off + 64);
-    // If oids were stored as 64 ASCII hex CHARACTERS instead of 32 raw bytes,
-    // this slice would be twice as long and would read as alternating 'a'/'b'
-    // (0x61/0x62) rather than the constant byte value 0xab.
+    // If the oid were stored as 64 ASCII hex CHARACTERS instead of 32 raw
+    // bytes, this slice would read as alternating 'a'/'b' (0x61/0x62) rather
+    // than the constant byte value 0xab.
     expect(baseCheckpointBytes.length).toBe(32);
-    expect(predecessorBytes.length).toBe(32);
     expect([...baseCheckpointBytes].every((byte) => byte === 0xab)).toBe(true);
-    expect([...predecessorBytes].every((byte) => byte === 0xab)).toBe(true);
   });
 
   law("entryCount is a big-endian u32 equal to the number of entries", () => {
-    const mc = simpleMC({ entries: [simpleEntry("a.txt"), simpleEntry("b.txt"), simpleEntry("c.txt")] });
+    const mc = simpleMC({
+      predecessors: [OID_A],
+      entries: [simpleEntry("a.txt"), simpleEntry("b.txt"), simpleEntry("c.txt")],
+    });
     const bytes = encodeMicroCommit(mc);
-    const off = MICROCOMMIT_MAGIC.length + 2 + 32 + 32;
+    const off = MICROCOMMIT_MAGIC.length + 2 + 32 + 2 + 32; // magic, schemaVersion, baseCheckpoint, predecessorCount, 1 predecessor
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     expect(view.getUint32(off, false)).toBe(3);
   });
 
-  law("decode(encode(m)) round-trips structurally", () => {
+  law("decode(encode(m)) round-trips structurally, including a multi-predecessor list", () => {
     const mc: MicroCommit = {
       baseCheckpoint: FAKE_OID,
-      predecessor: FAKE_OID,
+      predecessors: [FAKE_OID, OID_A],
       entries: [
         { path: b("a.txt"), mode: 0o100644, delta: identityDelta() },
         { path: b("b.txt"), mode: 0o100755, delta: canonicalize([hunk(0, "old", "new")]) },
@@ -171,7 +220,7 @@ describe("the wire encoding (§2.2)", () => {
     };
     const decoded = decodeMicroCommit(encodeMicroCommit(mc));
     expect(decoded.baseCheckpoint).toBe(mc.baseCheckpoint);
-    expect(decoded.predecessor).toBe(mc.predecessor);
+    expect(decoded.predecessors).toEqual(mc.predecessors);
     expect(decoded.entries.length).toBe(mc.entries.length);
     for (let i = 0; i < mc.entries.length; i++) {
       expect(eqBytes(decoded.entries[i]!.path, mc.entries[i]!.path)).toBe(true);
@@ -186,15 +235,6 @@ describe("the wire encoding (§2.2)", () => {
     expect(decoded.baseCheckpoint).toBe(ZERO_OID);
     const bytes = encodeMicroCommit(mc);
     const off = MICROCOMMIT_MAGIC.length + 2;
-    expect([...bytes.slice(off, off + 32)].every((byte) => byte === 0)).toBe(true);
-  });
-
-  law("the zero oid is legal for predecessor — a chain's first micro-commit", () => {
-    const mc = simpleMC({ predecessor: ZERO_OID });
-    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
-    expect(decoded.predecessor).toBe(ZERO_OID);
-    const bytes = encodeMicroCommit(mc);
-    const off = MICROCOMMIT_MAGIC.length + 2 + 32;
     expect([...bytes.slice(off, off + 32)].every((byte) => byte === 0)).toBe(true);
   });
 });
@@ -275,6 +315,83 @@ describe("entries sorted by raw path bytes, memcmp order (§2.2)", () => {
   });
 });
 
+// ─── §2.2, decision 3: predecessor list, first entry designated ─────────────
+
+describe("predecessor list, first entry designated (§2.2, decision 3)", () => {
+  law("predecessorCount is encoded as a big-endian u16 equal to the number of predecessors", () => {
+    const mc = simpleMC({ predecessors: [OID_A, OID_B, OID_C] });
+    const bytes = encodeMicroCommit(mc);
+    const off = MICROCOMMIT_MAGIC.length + 2 + 32;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getUint16(off, false)).toBe(3);
+  });
+
+  law("predecessorCount = 0 round-trips — a chain's first micro-commit", () => {
+    const mc = simpleMC({ predecessors: [] });
+    const bytes = encodeMicroCommit(mc);
+    const off = MICROCOMMIT_MAGIC.length + 2 + 32;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getUint16(off, false)).toBe(0);
+    expect(decodeMicroCommit(bytes).predecessors).toEqual([]);
+  });
+
+  law("predecessorCount = 1 round-trips — the overwhelmingly common case", () => {
+    const mc = simpleMC({ predecessors: [OID_A] });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.predecessors).toEqual([OID_A]);
+  });
+
+  law("predecessorCount = 3 round-trips — two lineages both touched the path", () => {
+    const mc = simpleMC({ predecessors: [OID_A, OID_B, OID_C] });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.predecessors).toEqual([OID_A, OID_B, OID_C]);
+  });
+
+  law("the designated parent is the FIRST entry, and it is the author's choice — not the memcmp-minimum", () => {
+    // OID_C is the LARGEST of the three in raw-byte order, yet it is legally
+    // first because the author named it first. The REJECTED memcmp-minimum
+    // reading (what chain.test.ts previously implemented) would instead force
+    // OID_A — the smallest — to the front regardless of what the author chose.
+    const mc = simpleMC({ predecessors: [OID_C, OID_A, OID_B] });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.predecessors[0]).toBe(OID_C);
+    expect(decoded.predecessors[0]).not.toBe([...mc.predecessors].sort()[0]);
+  });
+
+  law("the tail (positions 1..n-1) is sorted by raw oid bytes ascending", () => {
+    const mc = simpleMC({ predecessors: [OID_C, OID_A, OID_B] });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.predecessors.slice(1)).toEqual([OID_A, OID_B]); // aa < bb, ascending
+  });
+
+  law("NEGATIVE: encodeMicroCommit refuses a predecessor tail that is not sorted", () => {
+    const mc = simpleMC({ predecessors: [OID_C, OID_B, OID_A] }); // tail B,A is descending
+    expect(() => encodeMicroCommit(mc)).toThrow();
+  });
+
+  law("NEGATIVE: decodeMicroCommit refuses a hand-built payload with an unsorted predecessor tail", () => {
+    const raw = rawMicroCommit([rawEntry(b("a.txt"), 0o100644)], {
+      predecessors: [oidBytes(OID_C), oidBytes(OID_B), oidBytes(OID_A)],
+    });
+    expect(() => decodeMicroCommit(raw)).toThrow();
+  });
+
+  law("NEGATIVE: encodeMicroCommit refuses a duplicate oid even when the tail is validly sorted", () => {
+    // Tail [OID_A, OID_B] is validly ascending; the ONLY defect is that OID_A
+    // also equals the designated parent. This isolates the duplicate-oid clause
+    // from the sortedness clause.
+    const mc = simpleMC({ predecessors: [OID_A, OID_A, OID_B] });
+    expect(() => encodeMicroCommit(mc)).toThrow();
+  });
+
+  law("NEGATIVE: decodeMicroCommit refuses a hand-built payload with that same duplicate", () => {
+    const raw = rawMicroCommit([rawEntry(b("a.txt"), 0o100644)], {
+      predecessors: [oidBytes(OID_A), oidBytes(OID_A), oidBytes(OID_B)],
+    });
+    expect(() => decodeMicroCommit(raw)).toThrow();
+  });
+});
+
 // ─── ADR-0039's no-metadata law ──────────────────────────────────────────────
 
 describe("identity excludes every ambient field (ADR-0039 no-metadata law)", () => {
@@ -288,7 +405,7 @@ describe("identity excludes every ambient field (ADR-0039 no-metadata law)", () 
   law("the same logical micro-commit is byte-identical across five simulated machines", () => {
     const build = (): MicroCommit => ({
       baseCheckpoint: ZERO_OID,
-      predecessor: ZERO_OID,
+      predecessors: [],
       entries: [{ path: b("src/index.ts"), mode: 0o100644, delta: canonicalize([hunk(4, "old", "new")]) }],
     });
 
@@ -398,6 +515,65 @@ describe("non-UTF-8 payload fidelity", () => {
   });
 });
 
+// ─── e7/e8/e10: delete, re-creation and truncation are distinct events ──────
+
+describe("e7/e8/e10: delete, re-creation, and truncation are distinct (§2.1, §B.5)", () => {
+  law("e7: a delete mints mode 0 and a whole-content removal", () => {
+    const original = b("gone but not forgotten");
+    const mc = simpleMC({
+      entries: [{ path: b("f.txt"), mode: 0, delta: wholeContentReplace(original, new Uint8Array(0)) }],
+    });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.entries[0]!.mode).toBe(0);
+    expect(decoded.entries[0]!.delta.hunks.length).toBe(1);
+    expect(decoded.entries[0]!.delta.hunks[0]!.offset).toBe(0);
+    expect(eqBytes(decoded.entries[0]!.delta.hunks[0]!.removed, original)).toBe(true);
+    expect(decoded.entries[0]!.delta.hunks[0]!.inserted.length).toBe(0);
+  });
+
+  law("e10: truncation to empty mints mode UNCHANGED and the same whole-content-removal hunk shape", () => {
+    const original = b("shrink to nothing");
+    const mc = simpleMC({
+      entries: [{ path: b("f.txt"), mode: 0o100644, delta: wholeContentReplace(original, new Uint8Array(0)) }],
+    });
+    const decoded = decodeMicroCommit(encodeMicroCommit(mc));
+    expect(decoded.entries[0]!.mode).toBe(0o100644); // unchanged from the file's normal mode
+    expect(decoded.entries[0]!.delta.hunks[0]!.inserted.length).toBe(0);
+  });
+
+  law("NEGATIVE: e7 (delete) and e10 (truncation) of identical content mint DIFFERENT micro-commit objects", () => {
+    // Conflating deletion with truncation is a named defect. The two deltas
+    // are byte-identical; only the entry's mode differs — and that alone must
+    // be enough to change the micro-commit's own identity.
+    const original = b("same bytes either way");
+    const tombstone = simpleMC({
+      entries: [{ path: b("f.txt"), mode: 0, delta: wholeContentReplace(original, new Uint8Array(0)) }],
+    });
+    const truncated = simpleMC({
+      entries: [{ path: b("f.txt"), mode: 0o100644, delta: wholeContentReplace(original, new Uint8Array(0)) }],
+    });
+    expect(microCommitOid(tombstone)).not.toBe(microCommitOid(truncated));
+  });
+
+  law("e8: re-creation at a deleted path names the tombstone-minting micro-commit as predecessor", () => {
+    const original = b("first life");
+    const tombstoneMC = simpleMC({
+      entries: [{ path: b("f.txt"), mode: 0, delta: wholeContentReplace(original, new Uint8Array(0)) }],
+    });
+    const tombstoneOid = microCommitOid(tombstoneMC);
+    const recreated = b("second life");
+    const recreationMC: MicroCommit = {
+      baseCheckpoint: ZERO_OID,
+      predecessors: [tombstoneOid],
+      entries: [{ path: b("f.txt"), mode: 0o100644, delta: wholeContentReplace(new Uint8Array(0), recreated) }],
+    };
+    const decoded = decodeMicroCommit(encodeMicroCommit(recreationMC));
+    expect(decoded.predecessors).toEqual([tombstoneOid]);
+    expect(decoded.entries[0]!.delta.hunks[0]!.removed.length).toBe(0);
+    expect(eqBytes(decoded.entries[0]!.delta.hunks[0]!.inserted, recreated)).toBe(true);
+  });
+});
+
 // ─── malformed wire payloads: negative probes ───────────────────────────────
 
 describe("malformed wire payloads are refused (negative probes)", () => {
@@ -405,14 +581,6 @@ describe("malformed wire payloads are refused (negative probes)", () => {
     const bytes = encodeMicroCommit(simpleMC());
     const corrupted = bytes.slice();
     corrupted[0] = 0x58; // 'X' instead of 'w'
-    expect(() => decodeMicroCommit(corrupted)).toThrow();
-  });
-
-  law("NEGATIVE: decoding refuses an unknown schemaVersion", () => {
-    const bytes = encodeMicroCommit(simpleMC());
-    const corrupted = bytes.slice();
-    const view = new DataView(corrupted.buffer, corrupted.byteOffset, corrupted.byteLength);
-    view.setUint16(MICROCOMMIT_MAGIC.length, 2, false); // version 2 does not exist
     expect(() => decodeMicroCommit(corrupted)).toThrow();
   });
 
@@ -434,6 +602,30 @@ describe("malformed wire payloads are refused (negative probes)", () => {
   });
 });
 
+// ─── §2.2, AD5: schemaVersion forward rule ───────────────────────────────────
+
+describe("schemaVersion forward rule (§2.2, AD5)", () => {
+  law("NEGATIVE: decoding refuses an unknown schemaVersion, naming both versions, never best-effort", () => {
+    const bytes = encodeMicroCommit(simpleMC());
+    const corrupted = bytes.slice();
+    const view = new DataView(corrupted.buffer, corrupted.byteOffset, corrupted.byteLength);
+    view.setUint16(MICROCOMMIT_MAGIC.length, 2, false); // version 2 does not exist
+    let caught: unknown;
+    try {
+      decodeMicroCommit(corrupted);
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    const message = (caught as Error).message;
+    // "refuses LOUDLY, naming both versions" — the version found AND the
+    // version this reader supports must both be legible in the failure, never
+    // a lossy best-effort decode that silently drops what it does not recognise.
+    expect(message).toContain("2");
+    expect(message).toContain("1");
+  });
+});
+
 // ─── stored as a git blob (§B.3) ─────────────────────────────────────────────
 
 describe("stored as a git blob (§B.3)", () => {
@@ -451,5 +643,5 @@ describe("stored as a git blob (§B.3)", () => {
 
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
-  expect(declared.length).toBeGreaterThanOrEqual(20);
+  expect(declared.length).toBeGreaterThanOrEqual(37);
 });
