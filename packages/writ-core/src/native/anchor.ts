@@ -43,6 +43,7 @@ import {
   type MicroCommit,
   type MicroCommitEntry,
 } from "./microcommit.js";
+import { encodeProcessWriting, encodeResolutionWriting } from "./identity.js";
 
 // ─── the public edit / save surface ─────────────────────────────────────────
 
@@ -99,10 +100,6 @@ const ANCHOR_TREE_ENTRY_MODE = 0o100644;
 const REGULAR_FILE_MODE = 0o100644;
 /** Mode for a microcommit entry representing a delete — the tombstone (§2.5). */
 const TOMBSTONE_MODE = 0;
-
-const WRITING_SCHEMA_VERSION = 1;
-const PROCESS_WRITING_MAGIC = "writ-proc\x00";
-const RESOLUTION_WRITING_MAGIC = "writ-res\x00";
 
 const TEXT_ENCODER = new TextEncoder();
 const EMPTY_BYTES = new Uint8Array(0);
@@ -179,44 +176,12 @@ function buildEntries(edits: readonly Edit[]): MicroCommitEntry[] {
 
 // ─── process-writing / resolution-writing blobs ─────────────────────────────
 //
-// Neither wire format is pinned by any sibling module, and the frozen suite
-// never decodes one back — this ancillary codec is anchor.ts's own to
-// define. JSON keeps it simple and low-risk; the identity-bearing bytes
-// live in the micro-commit, never here.
+// The wire format for both is pinned by identity.ts (§2.4, §B.5) and
+// imported above — one encoding per writing class, decodable by identity.ts's
+// own decoders. anchor.ts only ever mints these blobs; it never decodes one
+// back. The identity-bearing bytes live in the micro-commit, never here.
 
 type CaptureFlag = "captured" | "fallback";
-
-function encodeProcessWriting(fields: {
-  process: string;
-  microCommit: string;
-  capture: CaptureFlag;
-  instant: number;
-}): Uint8Array {
-  const json = JSON.stringify({
-    schemaVersion: WRITING_SCHEMA_VERSION,
-    process: fields.process,
-    microCommit: fields.microCommit,
-    capture: fields.capture,
-    instant: fields.instant,
-  });
-  return TEXT_ENCODER.encode(PROCESS_WRITING_MAGIC + json);
-}
-
-function encodeResolutionWriting(fields: {
-  inputs: readonly string[];
-  rejected: readonly string[];
-  microCommit: string;
-  instant: number;
-}): Uint8Array {
-  const json = JSON.stringify({
-    schemaVersion: WRITING_SCHEMA_VERSION,
-    inputs: fields.inputs,
-    rejected: fields.rejected,
-    microCommit: fields.microCommit,
-    instant: fields.instant,
-  });
-  return TEXT_ENCODER.encode(RESOLUTION_WRITING_MAGIC + json);
-}
 
 // ─── per-chain state, held only in memory for the life of the store ────────
 //
@@ -323,7 +288,11 @@ export function openStore(
     if (input.resolution !== undefined) {
       resolutionOid = objects.writeLoose(
         "blob",
-        encodeResolutionWriting({ ...input.resolution, microCommit: mcOid, instant }),
+        encodeResolutionWriting({
+          inputs: input.resolution.inputs,
+          resolutionLeaf: mcOid,
+          rejected: input.resolution.rejected,
+        }),
       );
     }
 

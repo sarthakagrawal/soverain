@@ -55,6 +55,23 @@ import { hashObject } from "../../src/native/objects.ts";
 const declared: string[] = [];
 const executed = new Set<string>();
 function law(name: string, fn: () => void): void {
+  // The detector keys executed cases by NAME, so two laws sharing a name
+  // collapse into one Set entry and the count silently under-reports. That
+  // happened here: three independently-passing laws in three describe blocks
+  // were all called "the encoding is byte-identical on two independent
+  // evaluations of the same fields", so 29 declared laws produced 27 keys and
+  // NO implementation could pass the detector. The vacuity detector's own
+  // bookkeeping was the vacuous part.
+  //
+  // Refusing the duplicate AT REGISTRATION is the fix rather than scoping the
+  // key by describe block: a scoped key would have made the collision
+  // survivable and invisible, and this way the next collision is a loud,
+  // immediate failure naming the offending law.
+  if (declared.includes(name)) {
+    throw new Error(
+      `law("${name}") is declared twice — the vacuity detector keys by name, so a duplicate makes its count under-report. Rename one.`,
+    );
+  }
   declared.push(name);
   test(name, () => {
     executed.add(name);
@@ -196,7 +213,7 @@ describe("process-writing encoding (§2.4, §B.5)", () => {
     expect(decodeProcessWriting(encodeProcessWriting(w))).toEqual(w);
   });
 
-  law("the encoding is byte-identical on two independent evaluations of the same fields", () => {
+  law("a PROCESS-WRITING's encoding is byte-identical on two independent evaluations of the same fields", () => {
     // Stands in for two machines: same fields, same bytes, no ambient input —
     // exactly the determinism §B.5's "two machines, one id" law requires of
     // everything on the identity path, restated here for the auxiliary writing.
@@ -306,7 +323,7 @@ describe("message-writing encoding (§2.4, §B.5)", () => {
     expect(eqBytes(decoded.message, w.message)).toBe(true);
   });
 
-  law("the encoding is byte-identical on two independent evaluations of the same fields", () => {
+  law("a MESSAGE-WRITING's encoding is byte-identical on two independent evaluations of the same fields", () => {
     const w = { checkpoint: ZERO_OID, author: "W <w@x.invalid>", instant: 42, message: b("m\n") };
     expect(eqBytes(encodeMessageWriting(w), encodeMessageWriting(w))).toBe(true);
   });
@@ -368,7 +385,7 @@ describe("resolution-writing encoding (§2.4, §B.5, decision 8)", () => {
     expect(decodeResolutionWriting(encodeResolutionWriting(w)).rejected).toEqual([]);
   });
 
-  law("the encoding is byte-identical on two independent evaluations of the same fields", () => {
+  law("a RESOLUTION-WRITING's encoding is byte-identical on two independent evaluations of the same fields", () => {
     const w = { inputs: [OID_A, OID_B] as const, resolutionLeaf: OID_C, rejected: [OID_A] };
     expect(eqBytes(encodeResolutionWriting(w), encodeResolutionWriting(w))).toBe(true);
   });

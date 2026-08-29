@@ -518,6 +518,33 @@ names what it is about by oid.
   path (decision 2).
 ^encoding ^auxiliary ^p4>}
 
+{<THREE THINGS THE IMPLEMENTATION PINNED THAT THIS SECTION DID NOT, flagged by
+the `identity.ts` implementer and recorded here rather than left in a task
+report, BECAUSE THEY ARE DURABLE ON-DISK BYTES. §2.4 above says fields are
+"length-prefixed" and integers "big-endian and fixed-width" without saying WHICH
+widths — so a second implementation reading these words would produce different
+bytes for the same writing, and these objects outlive the process that wrote
+them. They are marked PINNED-BY-IMPLEMENTATION, AWAITING RATIFICATION at the
+contract's scheduled re-gate; the re-gate either adopts them as normative or
+names replacements, and until then they are what the tree actually contains.
+
+(a) FIELD WIDTHS: 4-byte big-endian length prefixes; a 1-byte capture enum; an
+    8-byte big-endian recorded instant.
+(b) OIDS travel as RAW length-prefixed bytes, not hex — matching §2.2's own
+    treatment of oids inside a micro-commit.
+(c) THE RESERVED-NAME ESCAPE. `processName` is `scope + "-" + runtime`, and the
+    frozen suite holds that formula over generated pairs WHILE ALSO requiring
+    that no ordinary `ProcessRef` can format to the reserved
+    `"unwrapped-process"` — including the adversarial `{scope: "unwrapped",
+    runtime: "process"}`. Those two laws are jointly satisfiable only by an
+    escape, and the implementation appends a trailing `"-"` in exactly the
+    colliding case. THE ESCAPE IS OBSERVABLE AND DURABLE: the escaped name is
+    what lands in a process-writing and is read back as an attribution, so it is
+    a wire fact and not a formatting detail. The design's requirement is that the
+    reserved literal be unforgeable by an ordinary process; the SPELLING of the
+    escape is this contract's to fix, and it is fixed here pending the re-gate.
+^encoding ^auxiliary ^pinned-by-implementation ^awaiting-ratification>}
+
 ### 2.5 — The module surface, pinned normatively
 
 {<P5, taken. Until now this surface was pinned by TESTS and by nothing else,
