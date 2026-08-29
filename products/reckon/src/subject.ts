@@ -109,6 +109,20 @@ export function setSubject(id: string, from: string, to: string, note = ""): str
   ]);
 }
 
+/**
+ * {<An assignment's subject names the FACET as well as the name — `reckon:
+ * assign kind/buy` — because `buy` the kind and `buy` the project are two
+ * assignable things that may both exist, and a history line that could not tell
+ * them apart would be a history of the wrong document. The widest frame this
+ * adds is `reckon: assign context/` at 23 characters, which is inside
+ * `WIDEST_FRAME` above, so `ID_BUDGET` does not move — checked rather than
+ * assumed, because a budget that quietly stopped holding is exactly what
+ * `^budget-not-guess` exists to prevent. ^decision ^an-assignment-names-its-facet>}
+ */
+export function assignSubject(facet: string, id: string): string {
+  return fit(id, [(shown) => `reckon: assign ${facet}/${shown}`]);
+}
+
 export function ruleSubject(id: string, verdict: string): string {
   return fit(id, [
     (shown) => `reckon: rule ${shown} — ${oneLine(verdict)}`,

@@ -196,13 +196,32 @@ function version(
   subject: string,
   aside: Readonly<Record<string, string>>,
 ): SaveOutcome {
-  const path = taskPath(store, id);
+  return commitFile(store, taskPath(store, id), subject, { ...aside, reckon: id });
+}
+
+/**
+ * {<Taking a version of ONE file, whatever kind of file it is. Tasks were the
+ * only thing reckon wrote until assignments arrived, so the routine that
+ * committed them named a task id and computed a task path; an assignment
+ * document versioned by a second, parallel routine would be the second quieter
+ * way for something to reach the history, and the two would drift on the first
+ * thing either learned. The Writ names stay behind `./writ.ts` either way.
+ * ^invariant ^one-way-to-take-a-version>}
+ */
+export function commitFile(
+  store: Store,
+  absolutePath: string,
+  subject: string,
+  meta: Readonly<Record<string, string>> = {},
+): SaveOutcome {
+  const path = absolutePath;
+  const repoRelative = relative(store.root, absolutePath).split("\\").join("/");
   const opened = openLibrary(store.root, systemGitRunner);
   if (!opened.ok) {
     return { path, version: null, committed: false, note: "not a Writ library — saved without a version" };
   }
-  const message: WritMessage = { verb: "track", subject, meta: { ...aside, reckon: id } };
-  const outcome = commitPaths(opened.library, [repoRelativeTaskPath(store, id)], message);
+  const message: WritMessage = { verb: "track", subject, meta: { ...meta } };
+  const outcome = commitPaths(opened.library, [repoRelative], message);
   if (!outcome.ok) {
     const first = outcome.errors[0];
     return {
