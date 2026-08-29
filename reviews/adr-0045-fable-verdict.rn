@@ -1,0 +1,622 @@
+Verdict: proceed-with-changes
+
+# ADR-0045 Fable design review — verdict
+
+## Status
+
+{<record: design-review-verdict
+schema: soverain/design-review-verdict@1
+subject: adr/0045-writ-micro-commits-over-git.rn (13 decisions) with companion
+  writ-micro-commit-reasoning.rn, against writ-git-native-redesign.rn as amended,
+  writ-git-native-review.rn, design-questions/w1-writ-redesign-merge-disposition.rn,
+  writ-delta-function-design-comparison.rn, adr/0039, adr/0040
+reviewer: Fable 5 (independent design seat, ADR-0044 §2; did not author the subject)
+method: paper re-derivation — every theorem application re-checked for side
+  conditions against writ's encodings per dossier §8's own admission that they were
+  not checked; every citation traced to its source document; no code run, nothing
+  implemented, nothing staged; two repository facts verified directly (the 857-commit
+  figure's provenance at writ-redesign-gate-review.rn:63; spawn observation living in
+  packages/harkness-run/src/spawn.ts and nowhere writ can see); a second pass the
+  same day re-derived the whole review from the seven commissioned documents BEFORE
+  reading the first pass's text, reproduced its repository verifications
+  independently, confirmed V1–V12 on the merits, and added V13–V14 — see changelog
+date: 2026-08-28
+verdict: proceed-with-changes — seven blocking findings, seven advisory; the
+  micro-commit direction survives, the text as written does not
+^verdict ^adr-0045 ^fable-review>}
+
+{<The direction is sound and correctly grounded: the captured-versus-derived
+distinction is real, the checkpoint-bounds-the-chain construction is real, and the
+reversal of writ-delta-function-design-comparison.rn is made on genuinely better
+grounds for the captured-edit class — the comparison itself planted the seed
+("the rejection … does not obviously apply to the first reading"), and the user's
+own counter-proposal supersedes the user's own earlier ruling. But the reversal is
+made on NO grounds for the edit class the comparison used as its load-bearing
+argument for full-content identity, and that class is where the first blocking
+finding lands. Nothing below refutes the direction w1 option D ratified; every
+blocking finding is an amendment the ADR can absorb. ^summary ^direction-holds>}
+
+## Blocking findings
+
+### V1 — BLOCKING — decisions 1 and 2 — identity is undefined for edits nobody captured
+
+{<Decision 2's ground is "deterministic when CAPTURED from the edit performed,
+and agents edit through tools that know what they inserted." That covers
+tool-mediated edits only. The base design's own §2 names the other class — "a
+paste, an external tool's output" — and under the ruled synthesis identity
+survived its absence because the captured operation was auxiliary: "nothing about
+identity, content, or reconstruction depends on it existing." ADR-0045 makes the
+delta identity-bearing for EVERY edit, and for the uncaptured class — external
+processes, sed, compiler output, binary payloads no textual tool mediates — there
+is no captured operation to hash. If an implementation falls back to a derived
+diff, two machines mint two ids for the same edit and D2's original non-uniqueness
+defect returns exactly as written; the ADR never says what the fallback is. This
+is also the precise point where the reversal of the delta-comparison's conclusion
+is later rather than better: the comparison's strongest argument for full-content
+identity was this class, and neither the ADR nor the dossier's §4 concessions
+answer it. Binary and non-UTF-8 payloads (dossier C3's second half) are a subcase:
+byte-level copy/insert is encoding-agnostic in principle, but capture is
+tool-mediated and tools are textual, so binary edits are almost never captured.
+^finding ^blocking ^c3 ^identity-gap>}
+
+{<Withdrawn if: the ADR pins one canonical, deterministic fallback encoding as
+part of the identity law — the obvious candidate is a single whole-content insert
+delta, which is deterministic, trivially closed under composition, and degrades
+storage but never identity — and states that a derived diff is never
+identity-bearing under any circumstance. ^withdrawal>}
+
+### V2 — BLOCKING — decisions 1, 4, 13 — the reachability law was dropped, and gc revives the prior review's F1
+
+{<The base design answered writ-git-native-review.rn F1's gc hazard with the
+per-desk pending ref: "one ref update and one small commit per save," anchoring
+every node-writing and blob minted since the last checkpoint. ADR-0045 replaces
+the fine-layer object and never restates anchoring. Unanchored micro-commits in a
+real git object database are unreachable and collectible — auto-gc arms on
+ordinary commands, prune takes them, a clone omits them — and under deltas the
+loss is strictly worse than under full content: collect one mid-chain object and
+everything after it to the next checkpoint is unreconstructible, not just one
+version. Dossier O8 admits crash-consistency is "worsened"; reachability is the
+same wound. Decision 13's invariant is unverifiable if gc can legitimately break
+it. And the omission falsifies consequence 3's accounting: if anchoring stays
+per-save, git commit count grows with SAVE rate exactly as before, and the
+headline claim that the unbounded quantity moved to spawn rate is wrong — or the
+anchoring design is batched differently and the ADR does not say so.
+^finding ^blocking ^c2 ^gc ^reachability>}
+
+{<Withdrawn if: the ADR states the reachability law for micro-commit objects
+(pending-ref anchor carried over, batched anchor, or per-save anchor with the
+cost owned), and consequence 3 is restated with the true governing quantity —
+max(spawn rate, save rate / anchor batch), not spawn rate alone.
+^withdrawal>}
+
+### V3 — BLOCKING — decision 8 — automatic same-path merge makes writ an author, and the alternative the author skipped is the coherent one
+
+{<Weighing C5's unweighed alternative now: it wins for the same-path case. An
+automatic merge at reconcile mints content NO run produced. The design's own
+review architecture then has nowhere to put it — a review-writing names "the run
+whose output it reviews," and a mechanically merged leaf has no producing run;
+under decision 7 attestations attach to completion checkpoints, but the merge is
+minted at advance time, AFTER the attested checkpoints it combines, so the bytes
+entering the caller's authoritative view are bytes no attestation covers. Writ is
+a recorder in every other sentence of this design; decision 8 quietly makes it an
+author. The properties themselves also do not carry the weight claimed:
+Weidner–Kleppmann maximal non-interleaving is defined over fine-grained sequence
+CRDT operations with causal metadata, writ's per-save copy/insert blocks are not
+that domain, and no mapping is exhibited — this is exactly a side condition
+dossier §8 admits was never checked, and it plausibly fails. No-lost-update fares
+no better as stated: "an upper bound of both inputs in the content lattice" names
+a lattice the ADR never constructs — arbitrary file bytes under arbitrary edits
+form no join-semilattice, and the one order writ does have, version-DAG ancestry,
+makes the property vacuous, since keep-one-side-and-cite-both-parents is an upper
+bound in it — the exact failure decision 8 rejects convergence for. Until the
+order is constructed (the patch-category route the dossier itself cites in §4, or
+an explicit edit-history-containment statement), the first property is not yet a
+property. And for code, the
+dominant payload, a merge satisfying both named properties is still routinely
+wrong (two agents each append a function; the non-interleaved union has a
+duplicate symbol and does not compile) — the program's own standing lesson says
+plausibility is no evidence, and here even the proof would not be evidence of
+"correctly." ^finding ^blocking ^c5 ^merge-authorship>}
+
+{<The amendment that keeps what is real: disjoint-PATH merges stay automatic —
+git's tree merge, trivially satisfying both properties, no authored content.
+Same-path concurrent divergence surfaces as an explicit resolution: a new leaf
+minted by an identified resolver run — agent, human, or a pinned merge spine in
+constraint position per the prior review's F2 vocabulary — which then passes the
+ordinary completion gate like any other work. Decision 8's two properties survive
+as the ACCEPTANCE CRITERIA a resolver is judged against, which is where a named
+property belongs; they stop being a license for silent merge. Withdrawn if: a
+mapping of writ's delta domain into the FugueMax setting is exhibited AND a
+ratified reason is given why automatically merged content is exempt from the
+review gate every other leaf faces. ^withdrawal ^amendment>}
+
+### V4 — BLOCKING — decision 10 — hash-agility dissolves the fine layer's choice, not F8's
+
+{<A git repository is mono-hash: SHA-1 or SHA-256 repo-wide, chosen at creation,
+with no per-object multihash anywhere in git's object format. Decision 4 makes
+real git commits and trees the sole content authority, so the coarse layer — the
+authority layer — cannot be hash-agile, and the prior review's F8 choice (a
+SHA-1 library is the interoperable choice and the weaker id; a SHA-256 library
+strains §6's whole interop story) remains forced, load-bearing, and unmade.
+Decision 10's "the SHA-256-versus-BLAKE3 choice … stops being load-bearing" is
+true only of writ-encoded micro-commit internals. The decision also mints a
+second id scheme — writ multihashes for fine-layer objects, git oids for the
+coarse layer — without stating which id cross-layer references use. The
+tree-mode-soundness half of the decision is correct and verified (git's
+type-and-length prefixing does meet the Bertoni et al. conditions; CVE-2012-2459
+is the right cautionary citation). ^finding ^blocking ^f8 ^mono-hash>}
+
+{<Withdrawn if: decision 10 is rescoped to the fine layer in its own text, and
+the ADR either chooses the library object format or explicitly defers it to the
+w1 build contract (where F4–F8 are already assigned) WITHOUT claiming the choice
+stopped mattering. ^withdrawal>}
+
+### V5 — BLOCKING — decision 7 — the decision-6 valve is a live counterexample, and the CALM corollary has an unchecked side condition
+
+{<C6 confirmed. A valve checkpoint forced mid-session after N edits is neither a
+spawn (no subscope begins) nor a completion (nothing finished, nothing is
+proposed). If it counts as a completion checkpoint, decision 7 makes half-done
+mid-session state an attestation target and a promotion candidate — wrong on its
+face. If it does not, there are three kinds of checkpoint and "D5 and D9 are one
+event seen from two sides" is false as stated. The fix is cheap and should be
+taken rather than argued: name the third kind — a BOUND checkpoint, an anchor
+only, never attestation-bearing, never selectable — and restate the unification
+as "completion checkpoints are proposed advances," which is weaker and true.
+Separately, the CALM sentence fails its side condition: what is monotone is the
+grow-only SET of leaves and proposals (dossier F1 is right about D2/D3). An
+ADVANCE — "becomes the caller's authoritative view" — is a selection among
+leaves, and selection is not monotone whether gated or not: two concurrent
+ungated advances against one selector still race. The design already knew this:
+its §2 exempts exactly one structure from the no-CAS claim — "unlike the single
+mutable head pointer a desk still needs" — and the ungated advance moves that
+pointer, so decision 7's corollary contradicts the design's own sentence. The
+honest statement is that
+accumulation is coordination-free by CALM, selection is not, and gating adds an
+attestation condition to an already-coordinated step. "Which is a corollary" must
+come out. ^finding ^blocking ^c6 ^calm-side-condition>}
+
+{<Withdrawn if: valve checkpoints are shown absorbable into the two named kinds
+with no gating consequence, and ungated advance is shown monotone under the
+actual selector semantics — I do not believe either is possible as specified.
+^withdrawal>}
+
+### V6 — BLOCKING — Status section — the supersession of ADR-0039/0040 is explicit but incomplete
+
+{<Two omissions, one per superseded ADR. (a) ADR-0040: the ADR supersedes it
+entirely, but 0040's load-bearing retained decisions — the standalone bin, the
+no-push/no-network boundary, the exit-code contract, the verb surface — survive
+only "by reference" in the base design's §10, and a design draft is not an ADR;
+after ratification they have no normative home. Worse, 0040's headline
+consequence, "a no-Git machine can track, keep, inspect, diff, and restore a
+folder," is genuinely reversed by the substrate — writ now presupposes git's
+object model (though not necessarily a git binary, per the prior review's
+native-IO law) — and the ADR never says so. (b) ADR-0039: the prior Fable review's
+recommended path step 3 gave the successor ADR two explicit obligations — frame
+the fine-layer object as ADR-0039's Writing relocated rather than abolished, and
+name "a primitive that can exist before Git" as the traded-away property in those
+words. ADR-0045 does neither. 0039's version-core boundary law (a no-IO package
+owning encoding and identity, importing nothing) also dies with no stated heir
+for the micro-commit encoding. Two further 0039 clauses vanish without
+disposition. Its compatibility section kept m4 §2–§5's behaviors as obligations
+at the Git bridge "until separately superseded" — under one store there is no
+bridge, so the ADR must either retire them in words or name §6's
+import/export/remote-helper surface as their transformed home. And its
+no-metadata identity law (no clock, author, message, or transport fact inside
+identity) is restated nowhere for the micro-commit encoding, whose decision 1
+says only "hashed at authoring": the prior review's F1 already gave the rule —
+the run reference lives beside the object, never inside it, so replay across
+machines mints identical ids — and the ADR must enumerate the identity-bearing
+bytes and carry that exclusion, or cross-machine identity silently gains a
+clock. ^finding ^blocking ^supersession-incomplete>}
+
+{<Withdrawn if: a carryover clause enumerates what of 0040 survives amended
+(verb surface per the design's §10 CLI implication, no-network boundary,
+exit-code contract, standalone bin), the "exists before Git" trade is named, the
+Writing-relocated framing is stated, an owner package for the micro-commit
+encoding is named or explicitly deferred, the m4 §2–§5 obligations are
+dispositioned, and decision 1 enumerates the micro-commit's identity-bearing
+bytes with 0039's no-metadata exclusion restated. ^withdrawal>}
+
+### V13 — BLOCKING — decision 13 — the invariant is circular unless the checkpoint is minted from an independent witness
+
+{<Decision 13 never says where a checkpoint's tree comes from, and the invariant
+only means something under one of the two possible answers. If the completion
+checkpoint is BUILT by composing the chain's deltas, then "every checkpoint is
+reconstructible from the micro-commits spanning it" is true by construction —
+the gate checks the compositor against itself and can never fire. The invariant
+has teeth only if the checkpoint tree is minted from the working tree — the
+agent's actual files, the one witness the capture pipeline does not produce —
+and compared against replay. Under that reading decision 13 becomes the system's
+only detector for capture failures, which V1 shows are an expected class
+(uninstrumented edits: sed, compilers, external tools), not an anomaly — so
+divergence at checkpoint time is a NORMAL event, needing V12's disposition rule
+plus a re-seal (a residual correction delta, canonically encoded per V1's
+fallback, so the chain closes over what capture missed). Consequence 5 claims
+D1's objection "becomes decision 13's invariant"; that is true only under
+independent minting — under replay-minting the checkpoint inherits every defect
+the invariant was supposed to catch, and the authority layer publishes bytes the
+agent never had on disk. The test has the same hole one level up: a model-based
+state-machine test generates tool-shaped commands, so every generated edit is
+captured by construction, and the suite cannot exercise the one failure class
+the invariant exists for unless its command alphabet includes uninstrumented
+external edits — the program's standing lesson (a continuously-green suite
+missed what mutation caught) applied prospectively rather than remembered.
+Minor, same decision: "run against both the TypeScript and Rust implementations"
+asserts a two-implementation program decision recorded in none of the documents
+under review; name its source or write "every implementation."
+^finding ^blocking ^d13 ^circularity ^independent-witness>}
+
+{<Withdrawn if: the ADR states that checkpoint trees are minted from the working
+tree (or an equivalent witness causally independent of the delta chain), states
+the divergence disposition and the residual re-seal rule, and requires the
+state-machine test's command alphabet to include uncaptured external edits.
+^withdrawal>}
+
+## Advisory findings
+
+### V7 — ADVISORY — decisions 5 and 6 — the guarantee structure is inverted (C1)
+
+{<Writ does not observe spawn. The only spawn-shaped event in this tree is
+superviseAgent in packages/harkness-run/src/spawn.ts — a wrapper-layer event,
+invisible to writ-core unless the orchestration layer calls in, and absent
+entirely for agents spawned outside harkness, which includes this program's own
+current harness sessions. So the lifecycle boundary is an optimization available
+where the integration exists, and the decision-6 valve — which is mandatory
+("is also forced"), and is why this is advisory rather than blocking — is the
+actual bound. The ADR's primary/secondary framing inverts that: decision 5
+"closes q2 by construction" only where spawn is observed; everywhere else the
+valve closes it. Restate the two decisions with the valve as the guarantee and
+the lifecycle as the meaning, and add the integration precondition (spawn
+checkpoints exist where the spawner calls writ) in decision 5's own text.
+^finding ^advisory ^c1 ^spawn-observability>}
+
+### V8 — ADVISORY — consequence 3 — both cited measurements are miscited, and one is disqualified evidence
+
+{<The "857-commit round-trip adoption benchmark" is not in the design's §2 and
+was never a benchmark: it lives at writ-redesign-gate-review.rn:63, inside a
+finding whose point is that the candidate's self-audit "is not evidence," and is
+there described as "a one-off with no durable test." The 227-second figure is the
+design's §1, not §2, and measures the PRIOR candidate's ~24 ms-per-object
+subprocess bridge — a cost class the git-native substrate abolishes, so it says
+nothing about git-native commit throughput. Consequence 3's restated adoption
+trigger is the right idea and should not lean on either number; cite them as
+what they are or drop them. This is dossier §8's own caveat ("every number quoted
+from §2 is the source design's own reported measurement of the PRIOR candidate")
+applied to the ADR that forgot it. ^finding ^advisory ^c2 ^citation>}
+
+### V9 — ADVISORY — the read-path law exists only in the dossier, which is not normative (C4 residue)
+
+{<Concessions (a) and (b) were checked independently and survive. (a): no
+between-checkpoint cross-agent content-identity need is named anywhere in the
+program's documents; retry idempotence holds (same captured edit, same
+predecessor, same hash); checkpoint-layer dedup via git trees is real. (b): the
+arithmetic checks — random access ≤ N delta applications per probe, sequential
+replay O(1) amortized — and the hot path survives because `now` is served by the
+working tree, not by reconstruction. But that last clause, and the whole
+replacement read-path law, appear only in dossier concession (b). The ADR
+supersedes D6's "reconstruction is O(1), nothing replayed" and the design's
+bounded-walk-of-full-nodes rule, and states no successor. Move the law into the
+ADR: sequential audit replay is O(1) amortized per version; random access is
+O(chain length ≤ N); current content is never served by reconstruction — the
+working tree and the checkpoint are the `now` authorities. ^finding ^advisory
+^c4 ^read-path>}
+
+### V10 — ADVISORY — decision 3 — the closure lemma needs its domain and its computational content stated, and the ADR's open list is missing renames
+
+{<Closure of copy/insert deltas is trivially true existentially — any target is
+expressible as pure inserts — so the lemma as worded proves nothing worth
+gating on. The load-bearing statements are: δ₂ ∘ δ₁ is COMPUTABLE from the two
+deltas without materializing the intermediate content, in work proportional to
+delta sizes; and composition is associative up to a canonical form. State those,
+or the discharged obligation will be vacuous. Second: the closure is per-path.
+A rename or move exits the domain entirely — in a path-keyed map it is a delete
+plus an add, the chain link severs, and the add side has no predecessor rule
+(C3 confirmed as a hazard, though deciding rename semantics exceeds this ADR's
+scope since the base design's §11 already holds it open). What is not acceptable
+is the ADR's "What this ADR does not decide" section omitting it while the
+dossier's O2 lists it: the ADR is the normative record, and a known hazard that
+attacks decision 1's own data structure must appear there with its consequence
+named — chain severance and full-content inflation at every rename until a rule
+exists. Third: composition through a multi-predecessor node is undefined as
+written — decision 1 gives each path's delta ONE predecessor, so a per-file
+merge node needs a designated-parent rule (which side the stored delta is
+against, the same first-parent asymmetry git commits already carry) before the
+lemma's chain-composition claim even parses across merges; V3's amendment
+reduces but does not remove the case, since the resolver's leaf still names two
+predecessors. ^finding ^advisory ^c3 ^closure-lemma ^rename>}
+
+### V11 — ADVISORY — decision 9 — the shard correction is verified sound, with one theorem side condition to soften
+
+{<The §5 correction was re-derived, not inherited, and it holds: the uniformity
+argument genuinely does not survive adversarial resampling (grinding samples H;
+collision and preimage resistance are irrelevant); keying genuinely fails under
+§10's direct-dependency composition because the agents hold the key; and
+splitting by successor id is lattice-safe — sub-shards union to the same
+grow-only set, no coordination, convergence proof untouched. The ledger-defence
+observation (ground candidates are visible, run-attributed writes) is correct
+and worth keeping in the ADR. One softening: Mirrokni–Thorup–Zadimoghaddam
+bounded-loads placement consults observed load at insertion; uncoordinated
+concurrent writers read stale load, so the (1+ε) bound holds approximately, not
+exactly. Acceptable for a derived, rebuildable index — but do not cite the bound
+as exact. ^finding ^advisory ^d3 ^verified>}
+
+### V12 — ADVISORY — the D1 correction is verified sound, but the reflog analogy overstates and the divergence disposition is unstated
+
+{<The REDUCED (c) concession holds on re-derivation: the D1 defect class — ref
+clobbering, decode failure, export corruption, re-adoption collisions — requires
+two stores with independent authority over one fact, and decision 4's authority
+hierarchy forecloses that. But the reflog analogy is loose in a way that hides
+an obligation: a reflog is derivable from observed ref motion; micro-commits are
+independently WRITTEN and cannot be regenerated from checkpoints — that
+information loss is their entire point. So when decision 13's invariant fails,
+the fine trail is detectable as wrong but not repairable, and the ADR should
+state the disposition: discard the trail between the adjacent checkpoints and
+record the discard as an event, or refuse and surface. Silence here is the same
+silence F1 was filed on, one layer up. (Also verified while here: decision 12's
+allocation rule is the correct Shapley value — for c(S) = F + Σ w_i the value is
+w_i + F/n — and refuse-by-default is the right posture; decision 11's read-set
+is right and its mint point should be named as superviseAgent per the prior
+review's F4/F5, wrapper-layer construction, not writ construction.)
+^finding ^advisory ^d1 ^verified ^divergence-disposition>}
+
+### V14 — ADVISORY — Context — the ruling the ADR stands on is not recorded on its own formal surface
+
+{<The ADR's first context sentence states "Design question w1 was answered D on
+2026-08-28." The w1 record — whose own recommendation field says "this record is
+the formal confirmation surface" — still reads status: open with an empty answer
+field. The user's ratifying sentence exists and is recorded verbatim elsewhere
+(ADR-0043 and the fleet plan, per that same recommendation field), so this is a
+surface defect, not a direction defect; but the program's question-triage
+discipline makes the design-questions viewer the only question surface, and an
+enabling ADR that cites an open question as answered is the exact drift that
+discipline exists to prevent. Fill w1's answer and status before ADR-0045's own
+status moves past Proposed; the supersession clause ("as w1 option D requires of
+its enabling ADR") should point at a filled field, not an empty one.
+^finding ^advisory ^w1 ^process>}
+
+## Disposition of the thirteen decisions
+
+{<Struck: none. Nothing is refuted at the level w1 option D ratified; decision 8
+comes closest and is replace-in-place, not strike. Amended: 1 (uncaptured-edit
+fallback per V1; rename hazard listed per V10; identity-bearing bytes enumerated
+with 0039's no-metadata exclusion per V6), 2 (identity law completed per
+V1), 3 (lemma domain and computational content per V10, including the
+designated-parent rule for merge nodes), 4 (divergence
+disposition per V12), 5 (integration precondition per V7), 6 (valve checkpoint
+named as the third kind and as the actual bound, per V5 and V7), 7 (unification
+rescoped to completion checkpoints; CALM sentence corrected, per V5), 8
+(replaced in place per V3: automatic merge only for disjoint paths; same-path
+divergence resolved explicitly by an identified resolver; the two properties —
+the first actually constructed first — become resolver acceptance criteria), 10
+(rescoped to the fine layer; library
+object format chosen or explicitly deferred to the build contract, per V4), 13
+(checkpoints minted from an independent witness with the divergence and re-seal
+rules stated and the test alphabet widened, per V13; plus V2's reachability
+precondition — without these its invariant is vacuous or unverifiable).
+Kept as written: 9, 11, 12. Deferred: nothing beyond what 12
+already defers of itself, which is correct. ^disposition>}
+
+## Supersession of ADR-0039/0040
+
+{<Explicit but incomplete (V6). ADR-0039's supersession is nearly complete —
+tuple, identity, order, and invariants all have stated or structural successors
+— except the unnamed "exists before Git" trade, the missing Writing-relocated
+framing both the prior review and the base design's own §2 asked for, the
+heirless version-core boundary law, the undispositioned m4 §2–§5 compatibility
+obligations, and the unrestated no-metadata identity law. ADR-0040's supersession is incomplete: its
+retained decisions have no ADR home after ratification and its no-Git-machine
+consequence is silently reversed. The carryover clause of V6 closes both.
+^supersession ^incomplete>}
+
+## The single measurement
+
+{<Record one representative working day's spawn-and-save event trace from the
+live fleet — superviseAgent invocations and editor/agent save events, timestamped,
+per session — and replay that trace as synthetic micro-commits, anchor commits,
+and checkpoints into a throwaway git library, measuring loose-object count,
+auto-gc trigger frequency, packfile growth, and log traversal time as the day
+replays. One trace prices the three largest open risks at once: it measures the
+spawn rate decision 5 bets on and the save rate V2 shows is still in the
+accounting (C2, the biggest unmeasured bet), it sizes decision 6's N and T from
+observed session shapes rather than guesses, and it prices whatever reachability
+law V2 forces the ADR to state. The spawn half needs no new instrumentation:
+AuditKind already includes "spawn" (harkness-core audit.ts:32) and superviseAgent
+already audits every allowed spawn through the broker (spawn.ts:318), so that
+series is a query over the existing SqliteAuditStore, runnable today. Until the
+measurement is taken, consequence 3 is a direction,
+not a trade. ^measurement ^c2>}
+
+## Post-verdict rulings (2026-08-28, user, in chat)
+
+{<Four rulings arrived after this verdict was filed, preserved verbatim in
+prompts/2026-08-28-1520-per-process-identity-and-checkpoint-semantics.md. They
+bear directly on the withdrawal paths of V1, V2, V5, V7 and V13 and on the
+single measurement, so they are recorded here for the author to cite as
+rulings; no finding text above is altered. ^post-verdict ^user-ruling>}
+
+{<R1 — edit identity is per PROCESS, under a scope. "What if we define identity
+for edits as per process, not by the particular AI agent — and if you use
+harkness scopes, then the scope is contained in the process, eg a compiler run
+by an 'TS-builder' scope would look like 'TS-builder-bun', while humans can
+also have defined scopes." This is V1's missing architecture: the capture unit
+becomes the process, so the "uncaptured edit" class dissolves — a compiler's
+writes are TS-builder-bun's edits, a human's saves are Paula's or John's, and
+every mutation has a process author. V1's determinism demand narrows rather
+than withdraws: a process that emits no operations still needs its boundary
+delta derived in ONE pinned canonical encoding (or the whole-content-insert
+fallback), and V13's divergence event sharpens usefully — a working-tree change
+no wrapped process accounts for is an UNWRAPPED PROCESS, a governance event,
+not a silent correction. The same turn states the principle and the hypothesis,
+both worth carrying into the ADR's context: "the soverain software stack does
+not start by reasoning about 'AI agents', it reasons about knowledge work from
+the perspective of individual agents and massive swarms of agents," and,
+explicitly flagged untested, that soverain primitives could manage thousands of
+human employees. The design already carries this latently — §9's run-writing
+fills the same shape for a human with model and cost fields absent, §8's human
+reviewer satisfies the same predicate shape — so the ruling promotes an
+accident of the design into its stated principle. ^ruling ^r1 ^v1 ^per-process>}
+
+{<R2 — checkpoints are minted on the git tree. "To clarify, checkpoints should
+be minted on the git tree, and versions track the progress of an individual
+agent working on something." Read against V13: the checkpoint's tree comes from
+the actual tree state, never from delta replay — V13's first withdrawal clause
+is satisfied in principle. The ADR amendment must still say it in its own text,
+with the divergence disposition and the widened test alphabet, before V13
+withdraws. ^ruling ^r2 ^v13>}
+
+{<R3 — a checkpoint is a deliverable, not a progress mark. Work checkpoints are
+"explicitly created by an agent that is looking at a set of work, or implictly
+requested when one agent (human or AI) asks another agent (human or AI) to
+complete something and return a deliverable," where the implicit one means "I
+have completed this task or set of tasks, and I am sending them back for
+review" — and "If no one else ever needs the work of that agent, the git
+checkpoint isn't necessary anyways." Three consequences. FIRST, decision 7's
+completion-checkpoint-as-proposed-advance is confirmed in the user's own words
+— the strongest support that decision has received. SECOND, V5's counterexample
+resolves by a cleaner route than the three-kind typing this verdict proposed:
+under this semantics the decision-6 valve should mint NO checkpoint at all —
+solo, undelegated work may run an unbounded chain, decision 6's own jump-delta
+fallback (not forced commits) bounds reconstruction, and commits exist only
+where work crosses an agent boundary. The valve dissolves instead of being
+named; decision 6 should be rewritten as a reconstruction bound, decision 5's
+checkpoint kinds reduce to look-or-branch and completion-return. THIRD, V2
+becomes MORE load-bearing, not less: unpromoted solo work now never reaches a
+commit, so the pending-ref anchor is its only reachability, and the
+reachability law the ADR must state is carrying the whole fine layer for every
+agent nobody asked. ^ruling ^r3 ^v5 ^v2 ^d6 ^d7>}
+
+{<R4 — the measurement, reviewed against R1–R3 as asked. The trace's checkpoint
+series re-keys from spawn events to DELEGATION-RETURNS plus explicit looks;
+the existing instrument survives, because every audited spawn that returns is a
+delegation-return, so rate still falls out of the SqliteAuditStore query. What
+R1 adds is a series the original measurement lacked and that plausibly
+DOMINATES: per-process write sets. If a TS-builder-bun run mints
+process-attributed edits for every file it writes, generated-file churn —
+hundreds of files per build, many builds a day — can exceed agent tool-edit
+volume by orders of magnitude, and nothing instruments it today. The cheap
+instrument lives exactly where the prior review's F4/F5 put run identity: the
+wrapper already brokering proc.exec diffs the workspace before and after each
+wrapped run. The measurement then ANSWERS the design question R1 raises rather
+than assuming it — whether derived outputs belong in the fine layer at all, or
+whether per-process identity needs a stated exclusion rule, the .gitignore
+analogue, in the ADR. For the untested hypothesis, the same day-trace scales
+linearly in headcount, so the thousands-of-employees projection is the same
+replay multiplied — with the caveat that its binding constraint is capture
+coverage of human work, not writ mechanics. ^ruling ^r4 ^measurement-revised>}
+
+{<R5 — the anchor for each chain of deltas is a commit (user, ~19:30, preserved
+in prompts/2026-08-28-1930-*.md): "does this work or not work?" IT WORKS, and it
+is strictly better than the design's own per-desk pending ref. Construction:
+one writ-owned ref per live chain (refs/writ/pending/<chain-id>) pointing at an
+anchor commit; each save mints the micro-commit blob plus a new anchor commit
+(parent: prior anchor; tree: the chain's accumulated objects, named by their
+own hashes) and fast-forwards the ref — three to five objects per save, the
+cost the design already priced. At the completion checkpoint the chain seals
+under a durable per-checkpoint ref (refs/writ/chains/<checkpoint-oid>); the
+checkpoint commit itself stays pure git — no chain parent, no metadata in its
+hashed content — because a chain parent would surface anchor commits in every
+external git log and break §3's zero-awareness interop, while a custom ref
+namespace is invisible to normal clones by git's own fetch defaults. Three
+statements the ADR must carry with it: (1) invisibility cuts both ways — a
+plain clone is not a backup; library replication must fetch refs/writ/*
+explicitly; (2) per-chain refs have exactly one writer (that session's
+supervising side, per the prior review's F4), so the save path's last shared
+mutable point disappears — the same lesson the concurrency-lossy audit sink
+taught, applied to storage; (3) consequence 3 restates as: object-database
+growth follows SAVE rate (anchors), visible-history growth follows
+DELEGATION-RETURN rate — both series already in R4's measurement. With those
+three written into the ADR, V2 withdraws. ^ruling ^r5 ^v2 ^chain-anchor>}
+
+{<R6 — commits anchor chains, never the reverse; chains span between commits;
+reconstruction starts at a commit and works backwards or forwards (user, same
+turn). CONFIRMED as the authority direction — it matches decision 4 and closes
+V4's two-vocabulary gap by collapse: a micro-commit names its base checkpoint
+oid and its predecessor micro-commit; a checkpoint's hashed content never names
+a chain (the seal lives in refs/writ); and once micro-commits are ordinary
+git-addressed blobs there is ONE id vocabulary, so decision 10's per-object
+multihash should be DROPPED, the library format chosen once — SHA-256, aligned
+with the stack's Sha256Hex, sprint digests, and ADR-0022 receipts — and F8's
+interop objection dissolves because §6's export is already a synthesis
+boundary: exported commits are re-minted in the target repository's format by
+the remote helper, so the library's format never crosses it. "A chain never has
+the whole file except before the first commit" also fixes V1's creation class
+by rule: a new file's first delta is a whole-content insert. The load-bearing
+consequence is "backwards": forward-only copy/insert deltas are NOT invertible
+— a delta does not record the bytes it removed, so stepping backward from the
+completion commit is impossible without replaying forward from the base, which
+makes undo O(chain length) — intolerable for the program's own undo/redo
+framing of versions. RECOMMENDATION (reviewer's, not yet ruled): amend decision
+2 so the captured, identity-bearing delta records BOTH inserted and removed
+bytes (the Darcs-hunk shape rather than VCDIFF's). Then backward is O(1) per
+step from either bounding commit, undo/redo is structural, inversion is
+definitional rather than derived, decision 3's closure extends to a groupoid
+(composites of invertible deltas are invertible), and decision 8's commutation
+algebra becomes statable at all — commutation is defined via inverses. Cost:
+removed bytes stored per edit, ≈ old+new only on whole-file rewrites, absorbed
+by packfile compression; decision 6's jump-deltas remain the O(log n)
+refinement for long solo chains. ^ruling ^r6 ^v4 ^invertible-deltas
+^single-id-vocabulary>}
+
+{<R7 — "I don't understand why checkpoint trees would not be minted from the
+working tree" (user, same turn): they SHOULD be — that instinct is V13's whole
+content. The finding exists because the ADR's text never says where a
+checkpoint's tree comes from, and decision 13's invariant makes the wrong
+implementation the path of least resistance: build the checkpoint BY composing
+the chain's deltas, and the invariant becomes true by construction, can never
+fire, and the authority layer publishes the capture stream's belief instead of
+the files' reality — every uncaptured edit silently vanishing from checkpoints.
+R2 already ruled the substance; V13 remains open only as a text obligation:
+write the working-tree rule into decision 13, state the divergence disposition
+(under R1, a residual at checkpoint time is an UNWRAPPED PROCESS — mint the
+residual as a correction delta attributed to it, or refuse and surface), and
+widen the model-test's command alphabet to include uncaptured edits so the gate
+can exercise the one failure class it exists for. ^ruling ^r7 ^v13
+^working-tree-mint>}
+
+## Changelog
+
+- 2026-08-28: authored as the independent Fable design review ADR-0044 §2
+  requires, against ADR-0045 and its dossier as of this date; six blocking and
+  six advisory findings; verdict proceed-with-changes; corrections go to the
+  author, this file edits nothing else.
+- 2026-08-28 (second pass, same day): the review re-derived independently from
+  the seven commissioned documents before the first pass's text was read, then
+  merged into this file. All twelve prior findings confirmed on the merits; the
+  first pass's repository verifications reproduced (857 at
+  writ-redesign-gate-review.rn:63 and writ-redesign-completion-audit.rn:49;
+  spawn auditing at spawn.ts:318 over AuditKind "spawn", audit.ts:32). Added
+  V13 (blocking: decision 13's invariant is circular without an independent
+  mint source; the state-machine test's alphabet must include uncaptured edits;
+  the Rust-implementation premise is unprovenanced) and V14 (advisory: the w1
+  record the ADR cites as answered still reads open with an empty answer
+  field). Strengthened V3 (no-lost-update's "content lattice" is never
+  constructed and is vacuous under the ancestry reading), V5 (the design's own
+  §2 already exempts the head pointer from its no-CAS claim), V6 (m4 §2–§5
+  disposition; 0039's no-metadata identity law restated for the micro-commit
+  encoding), V10 (designated-parent rule for merge nodes), and the single
+  measurement (the spawn series is already instrumented). Decision 13 moves
+  from kept-as-written to amended. Verdict unchanged: proceed-with-changes.
+- 2026-08-28 (post-verdict, ~15:20): four user rulings recorded in
+  §Post-verdict rulings, prompts preserved verbatim in prompts/ (a new
+  user-intent dataset, per the same turn's directive). R1 supplies V1's
+  architecture (per-process identity under scopes); R2 satisfies V13's
+  mint-source clause in principle; R3 confirms decision 7, dissolves V5's
+  counterexample by removing valve checkpoints, and re-weights V2; R4 revises
+  the single measurement as asked — checkpoint series re-keyed to
+  delegation-returns, and a per-process write-set series added as the plausibly
+  dominant unmeasured volume. No finding text altered; withdrawal paths
+  annotated in the new section only. Verdict unchanged: proceed-with-changes.
+- 2026-08-28 (post-verdict, ~19:30): three further user feedback items recorded
+  as R5–R7 (prompt preserved in prompts/2026-08-28-1930-*.md). R5: per-chain
+  commit anchors under refs/writ/* — works, strictly better than the per-desk
+  pending ref, three conditions stated; V2's withdrawal path now concrete. R6:
+  commits-anchor-chains direction confirmed; V4 resolves by collapse to one id
+  vocabulary (drop per-object multihash, choose SHA-256, export-as-synthesis);
+  reviewer recommendation added — invertible deltas (record removed bytes) to
+  deliver the ruled backward walk and O(1) undo. R7: working-tree minting
+  clarified as V13's content; V13 reduces to a text obligation. In parallel, an
+  Opus 5 subagent was commissioned (user directive, same prompt) to catalog
+  this repository's recorded git/writ/VCS failures and draft
+  vcs-design-logic-tests.rn — implementation-free logic tests for evaluating
+  version-control candidates — for Fable review and landing.
+  Verdict unchanged: proceed-with-changes.

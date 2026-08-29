@@ -1,0 +1,402 @@
+# writ, git-native — plan review
+
+## Status
+
+{<record: plan-review
+schema: soverain/plan-review@1
+subject: writ-git-native-redesign.rn, 2026-08-28 third revision — substrate and storage (§1–§6), renown composition (§7), review gating (§8), cost ledger (§9), carryover (§10), open questions (§11), confidence (§12), sequencing (§13)
+base: main @ 183648f; the working tree still carries the unmerged 2026-08-21 writ-redesign candidate the gate blocked, which this proposal partially supersedes
+reviewer: Fable 5 (approval seat, ADR-0038)
+method: paper review of an unimplemented draft — nothing exists to activate or measure, so the discipline inverts the gate review's: every checkable claim the proposal makes about this repository, about harkness, about the renown specs, about memore and sprint, and about git itself was verified against the tree and the normative documents rather than trusted; performance figures quoted here are writ-redesign-gate-review.rn's measurements, unchanged; no code was run and nothing was staged
+date: 2026-08-28
+verdict: endorse as w1's fourth option — with three design blockers the ADR must resolve, one factual correction to §9, and §8/§9 deferred exactly as §13 already proposes
+^plan-review ^writ ^git-native>}
+
+## Verdict
+
+{<ENDORSE THE DIRECTION; DO NOT RATIFY THE TEXT AS THE ADR. The substrate decision (§1) is the only
+disposition on the table that removes the gate's two measured killers — the O(n²) record desk and
+whole-history re-projection on read — by construction rather than by repair, and its one-store argument
+is validated by the gate evidence it cites: every git-bridge blocker the three independent reviews
+found (the re-adoption wedge, the detached-HEAD ref clobber, the non-UTF-8 throw, symlink and
+submodule corruption on export, the 24 ms-per-object subprocess cost) is a two-store drift defect, and
+none is constructible when there is one store. Nor is the design an architectural novelty for this
+program: README §Writ has said since before either redesign that "Under the hood, writ maintains a
+single 'library', which is in practice a single git monorepo for your entire computer" (README.md:235).
+The Version/Shelf candidate was the departure from the program's own stated architecture; this proposal
+is the return to it. ^verdict ^endorse ^evidence>}
+
+{<Endorsement is of the direction, not the letter. Three of the proposal's load-bearing sentences do
+not survive contact with its own document: the per-file chain is called derived while being the only
+record of what it records (F1); desk and review predicates are "plain function values" in a stack whose
+founding harkness law is that policy predicates be inspectable, canonical, and pinned (F2); and the
+README's audit loop — the one law the desk algebra, memore, sprint, and Print all read from — has no
+storage home anywhere in §1–§9 (F3). All three are answerable inside the design's own vocabulary, and
+one amendment (the node-writing, F1) resolves most of them at once; none survives being left to
+implementation. ^verdict ^blockers>}
+
+{<On sizing, §13 is honest and I agree with both halves: this is a fourth w1 option, not a variant of
+the filed three, and §8/§9 are separable construction to be judged after the storage model. What §13
+undersells is what replacement buys back: the working tree's heaviest unmerged edges — renown-identity
+rewritten onto the Shelf (writ-core and version-core imports undeclared in its package.json, a Lineage
+type its barrel never exports), harkness-run's VersionedAuditStore, memore's JSON store — are all built
+against a vocabulary this design deletes, so choosing it discards rather than repairs them, which
+un-commits exactly the three surfaces w2, w3, and w4 were filed to protect. ^verdict ^sequencing ^scope>}
+
+## Findings, most severe first
+
+### F1 — the chain's authority is unspecified: "derived" names an index nothing else can rebuild
+
+{<§2 stores a file's chain "entirely in a derived, rebuildable index," and §5 then requires the
+desk-attribute index be "rebuildable from the authoritative chains." Between checkpoints both sentences
+cannot hold at once: a blob is anonymous by §2's own words, a commit exists only at §4's deliberate
+checkpoints, so a chain node minted between checkpoints — which file, which predecessor, what order —
+is recorded nowhere except the index said to be derived from it. Derived-from-nothing is authority, and
+an index that is authoritative in fact must meet the durability, crash-safety, and multi-writer bar
+that "disposable" exists to disclaim — the exact authority-versus-index confusion Review 1 measured in
+FileShelf (a rebuild that re-throws with the object already landed; one bad head making the index
+permanently unrebuildable). Lose the index under this design as written and every between-checkpoint
+edit degrades to anonymous bytes; §8's attestation gates and §9's delta-to-run references dangle with
+them. ^finding ^blocker ^authority>}
+
+{<The same unanchored blobs are also collectible. Until a checkpoint commit references them they are
+unreachable objects in a real git repository, and real git collects those: auto-gc arms on ordinary
+commands once loose objects pass gc.auto (default 6700), prune takes unreachable objects past
+gc.pruneExpire (default two weeks), a clone carries only reachable objects. §4's "ordinary pre-gc state"
+sentence describes the survivable window, not a law. jj — §1's own precedent — does not run this risk,
+because it snapshots the working copy into real commits on effectively every command and keeps what it
+minted reachable through its own bookkeeping; the proposal cites jj's one-store principle and declines
+the part of jj's design that makes the one store safe. Disabling gc in the library is necessary but not
+sufficient: with collection off the blobs survive and remain anonymous — authority is still the
+question. ^finding ^blocker ^gc ^precedent>}
+
+{<Node identity inherits the gap. "(chain position, blob sha)" (§2) omits the chain itself — two files
+whose Nth version has identical bytes mint identical addresses — and "position" stops being a scalar at
+exactly §2's own merge case, where the chain is a DAG; any repaired address that adds the file to the
+pair then depends on file identity, which §11 leaves open under rename. ^finding ^blocker ^identity>}
+
+{<One amendment resolves all of this inside the design's own vocabulary: make the chain node a small
+durable object — an auxiliary writing whose content is its predecessor node ids and its blob sha,
+content-addressed like every other writing, with §9's run reference kept beside it rather than inside
+it so replay across machines mints identical node ids. Then the §2 indexes are genuinely derived
+(rebuildable by enumerating node writings), node identity is the node's own hash — well-defined in a
+DAG, file-independent, stable under whatever rename rule §11 later picks — and reachability becomes a
+statable law (nodes and their blobs anchored under a writ-owned ref, or jj-style per-save commits at
+O(path depth)+1 objects; either works, pick one and write it down). Worth noticing before ADR-0039 is
+superseded: this node IS ADR-0039's Writing restriction re-derived — antecedent(s) and a content value,
+minus the members slot and the bespoke store. The version primitive does not die under this proposal;
+correctly completed, it relocates to the chain node, and the successor ADR can say so as an amendment
+rather than an abolition. ^recommendation ^decision ^node-writing ^supersedes>}
+
+### F2 — plain-function predicates cannot be indexed, memoized, audited, or replayed — and the stack already has a law against them
+
+{<§5 requires desk evaluation to consult an index and be "memoized" where repeated; §7 and §8 then hand
+writ predicates as "a plain function value," three times. A closure has no identity, so there is no memo
+key: "this content parses as a sequence carrying rag X" is not a file-attribute lookup — it must run
+against bytes, and running it against every candidate's bytes is the deferred-but-unindexed scan §5's
+own constraint sequence forbids. Memoizing per (predicate, blob) is sound precisely because blobs are
+immutable — but only once the predicate has an id. ^finding ^blocker ^predicate-identity>}
+
+{<For §8 the gap is worse than performance: an advance gated on an anonymous closure is unauditable —
+§11's review-decision-audit question cannot even be asked, because "which predicate was used" names
+nothing — and unreplayable; and it breaks the stack's founding restriction, README §Harkness:
+"Enforceable scopes cannot contain arbitrary functions such as .narrow(), .filter(), or .pipe();
+authorization must remain inspectable and deterministic" (README.md:99). A review-acceptance predicate
+is policy in exactly that sense. ^finding ^blocker ^evidence ^harkness-law>}
+
+{<Amendment: desk definitions and acceptance predicates are writings — canonical bytes,
+content-addressed, chain-tracked like anything else — and the sanctioned predicate forms are
+declarative attribute expressions over the §5 index, or pinned evaluators: a sprint spine
+(content-addressed script or frozen model, sprint-core's shipped type), whose constraint position "may
+only deny" (README §Sprint) is precisely an acceptance predicate's shape. A plain closure stays legal
+as an unnamed one-shot query, never as a stored desk or a gate. This one change gives §5 its memo key,
+§8 its audit record, §11's review-decision-audit its answer, and chorus (below) its "named, versioned,
+sealed" reading. ^recommendation ^decision ^sprint ^pinned-evaluator>}
+
+### F3 — the decision channel has no home: the audit loop, desk({decisions}), desk(sprint), and Print all read from a record this design never stores
+
+{<README §Writ's audit loop promises every allows() decision recorded against the writing it concerned,
+and its one law — "desk(scraper) — everything a sprint has ever touched — is a decision filter"
+(README.md:385) — plus BuilderTouched/BuilderDenied, memore's ^memory(decision) entries, and Print's
+whole product ("actions logged into a database which can allow future agents to improve the underlying
+deterministic spine", soverain-build-spec.rn:24) all select over that record. §5's index domain is file
+attributes only; §9's run-writings are per-run, not per-decision; nothing in §1–§9 says where a decision
+lands. The blocked candidate at least had an answer — the shared record desk — and its answer is the
+measured O(n²) defect this proposal exists to remove; removing the answer without replacing it deletes
+the README's one law by omission. ^finding ^blocker ^decision-channel>}
+
+{<The amendment need not be heavy, but it must be in the ADR because the grain changes protected prose:
+either decisions are auxiliary writings (the cheap unconditional append §2 already is — per-allows()
+volume is what killed the record desk, so the write path must stay O(1) and index-free) with the §5
+index domain extended over them, or they stay in harkness-run's existing SqliteAuditStore with a
+checkpointed projection into writ — in which case the README's per-decision sentence needs the user's
+amendment. Both are defensible; silence is not. ^recommendation ^decision ^grain>}
+
+### F4 — the wall cannot grant the library: an enforced child has no path to a central store, by construction
+
+{<Under the landed W1–W4 wall, every path in a Landlock plan derives from the enforced workspace walk
+and nothing else: planFromUniverse consumes only universe entries (landlock-subset.ts:338), the universe
+walk emits workspace-relative paths and never follows symlinks (broker.ts:1037-1060),
+canonicalizeResource rejects absolute paths outright (ground.ts:402), and the launcher refuses any rule
+anchor resolving outside the workspace (launcher/src/launch.rs:106-112). SOVERAIN_HOME passes through
+the env allowlist to a child that has no Landlock right to write what it names. So §2's "every
+writ-level edit writes a new blob immediately" cannot mean the enforced child writes the library — there
+is no mechanism, and adding one would be a deliberate governance change to the wall contract, not a
+default. ^finding ^major ^wall ^evidence>}
+
+{<The resolution is a placement law the proposal should state rather than inherit by accident, and the
+README already names it: "Authority is exercised through the broker, and the broker writes home"
+(README.md:385). Enforced children write their workspaces and nothing else; the library's write path —
+blobs, chain nodes, decisions, run-writings, attestations — belongs to the supervising side. The same
+law fixes §9's mint point: a run-writing is minted where "an agent ran" already becomes an audited
+event, superviseAgent (spawn.ts:319), not at ground() — the pure core has no visibility into models or
+tokens and should gain none. ^recommendation ^placement ^broker-writes-home>}
+
+### F5 — §9's provenance analogy is false, and five of its seven run-writing fields exist nowhere in harkness
+
+{<§9 grounds its self-reporting posture in "exactly as the provenance fields (author, tool, source,
+createdAt) harkness's broker already checks are self-reported today." They are not self-reported:
+PROVENANCE_AUTHOR, PROVENANCE_TOOL, and PROVENANCE_CREATED_AT are pinned compile-time constants
+(harkness-core ground.ts:166-168), fixed deliberately so real time never enters the policy digest, and
+the broker only shape-checks them on re-decode. No caller supplies any of them; the analogy points at a
+mechanism with no caller-supplied input. The sentence should be corrected, not reinterpreted — §9's
+telemetry-not-evidence boundary is right and survives the correction intact. ^finding ^major
+^correction ^evidence>}
+
+{<Of the run-writing's seven fields, two exist today — the scope's noun (scope.ts:62, load-bearing all
+the way to the Definition id) and the injected clock's timestamp — and five exist nowhere in any
+harkness package: run id (nearest is groundingRevision, an in-memory per-broker Map that resets every
+process), session-lineage id (no such concept), kind production|review (AuditKind is mechanism
+vocabulary: grounding/decision/spawn), model (nearest is agentCommand, the literal "claude"), effort
+and token cost (spawnSync captures exit and output and parses nothing). §9 is therefore new
+construction in the wrapper layer — harkness-run and fleet work, not writ work — which is fine as a
+design, wrong as a projection of existing data, and one more reason §13's deferral of §8/§9 is
+correct. ^finding ^major ^evidence ^new-construction>}
+
+### F6 — ^resolves(w4) overclaims: the proposal removes the obstacle; only the promise's author can answer the question
+
+{<w4 is open and its answer field is empty; its own text says "Only the author of the promise can
+narrow it." What §7 actually achieves is real and worth exactly this much: under caller-supplied
+predicates, the whole-family reading of "Renown depends on nothing else in Soverain — no Harkness, no
+Writ, no AI anywhere in the loop" (README.md:501) becomes free — renown packages export pure
+predicates, the wiring lives outside renown, writ never imports renown — where under the blocked
+candidate the whole-family reading cost an adapter package and the brief ruled against it. The proposal
+converts w4's recommended option from expensive to free; it does not, and cannot, answer it. The rag
+should read ^unblocks(w4). ^finding ^major ^overclaim ^w4>}
+
+{<§7 also answers less of renown-identity than it implies: desk predicates answer which files, and the
+package's actual history need — binding resolution, blameLine, first-active attribution, the seam whose
+divergence on unmerged refs was a gate blocker — is not a desk predicate. Under this design those
+become chain walks needing a stated ref-and-lineage discipline (the candidate's was() walked every ref
+and lost to git on the 44 unmerged heads in this repository). The Lineage interface w4's recommendation
+describes — declared by renown-identity, implemented outside it — is still the needed shape; §7 should
+say so instead of leaving attribution unmentioned. ^finding ^major ^lineage ^attribution>}
+
+### F7 — the ".rnd roadmap" names no document, and the conditional is narrower than it reads
+
+{<No .rnd roadmap exists: the phrase occurs in this repository exactly once, in the proposal itself
+(writ-git-native-redesign.rn:64); readme-roadmap.rn is four empty headings. The property is real and
+normative where .rnd already governs — "A visible head contains exactly one top-level canonical
+sequence" (renown-vscode-v05-interfaces.rn:14; ADR-0019; enforced at renown-rnd/src/index.ts:481) —
+but today that covers one package: the nativeization census, forty sequences. The .rn prose corpus is
+multi-sequence per file by deliberate ADR-0030/0035 design, and no plan converts it. §7's honesty
+about being conditional stands; the condition is a sentence, not a plan. ^finding ^major ^evidence
+^rnd>}
+
+{<When that plan is written, one semantic law decides what "one sequence per file" may mean, and it is
+worth recording now: splitting a file at top-level sequence boundaries is lossless — top-level
+sequences are independent containment roots, and the .rnd document root is virtual, excluded from tag
+inheritance by renown-types-1.0.md:274-292 — while wrapping a file's many sequences under one new real
+root changes every query answer in the file, because rags propagate to real roots and G1's maximal
+matching ancestor collapses to the file. Split, never wrap. ^finding ^constraint ^semantics>}
+
+### F8 — identity is left to "git's own hash" without saying which, and export needs a determinism rule
+
+{<ADR-0039's identity law — BLAKE3 of a canonical tuple — dies with the tuple, and no successor law is
+stated. Git's object format is per-repository: SHA-1 (hardened, the interoperable default) or SHA-256
+(stronger, still-maturing ecosystem interop) — while the rest of the stack pins by SHA-256 (soverain-ir
+Sha256Hex, sprint spine digests, ADR-0022 receipts). The ADR must choose the library's object format
+and state the cross-machine identity law that replaces ADR-0039's, naming the trade either way: a SHA-1
+library is the compatible choice and the weaker id; a SHA-256 library strains §6's whole interop story.
+^finding ^major ^identity ^hash>}
+
+{<Two adjacent omissions for §11's list. Export determinism: a synthesized export commit's id includes
+author, committer, timestamp, and message, so stable OIDs across machines and re-exports need a stated
+rule mapping auxiliary writings to commit metadata — without one, every exporter mints different
+history and §6's append-only promise degrades. Hot-path IO: the 227-second adoption was ~24 ms of
+subprocess per object, so under one store the implementation law is "writ speaks the object format
+natively; a git binary appears only where the user's own git already lives (the remote helper)" —
+otherwise §1's cost citation returns as writ's own. ^finding ^major ^export ^subprocess>}
+
+### Minor
+
+- {<Store location is unstated: README puts the library under ~/.soverain (README.md:235); saying it in
+  the design resolves by construction the class w2 was filed on — save history at
+  .git/worktrees/<name>/renown/writ, deleted with its worktree. ^minor ^w2>}
+- {<Packfile delta efficiency (§2) arrives at repack, not at write — between repacks every save is a
+  full zlib'd blob, so repack cadence is an operational parameter of a continuously-saving editor
+  integration; one sentence. ^minor>}
+- {<§8's "the same shape of refusal git already makes for a non-fast-forward push" is exactly right and
+  should survive every rewrite as the teaching sentence. ^minor ^keep>}
+
+## Integration, by surface
+
+### With the harkness build
+
+{<The boundary claims verify. matches() is pure membership with no IO (scope.ts:320; pinned "pure
+membership, NO authority" at m3-interfaces.rn:126); ground() is "the one authority transition," in
+those words, in three places; nothing throws through the broker surface (broker.ts:871 — the sentence
+lives on LocalBroker in harkness-run and its §4.1 is authority-model §4 rule 1, a placement nuance
+only, since core's ground() independently converts broker throws to HK005 denials). One mild correction
+to §8's characterization: a ScopeTemplate does not speak only of operation and resource — it requires a
+noun and guidance (scope.ts:60-69) — and the vocabulary is narrower than "principal may perform": the
+principal is carried and recorded on every audit record but plays no part in the decision. Both cuts
+run in the proposal's favor. ^holds ^verified ^evidence>}
+
+{<The wall is untouched by §1–§7, as it was by the blocked candidate; F4's placement law is the one new
+obligation, and it lands on the TS orchestration side the wall has not nativized — the
+advisory-broker-to-native-launcher bridge remains an unnamed gap independent of this proposal.
+W5-native and W6 need no writ budget unless an enforced child were ever meant to reach the library,
+which F4 rules out. ^integration ^wall>}
+
+{<§8 and ADR-0022 complete each other, and the proposal treats the floor as absent when it is merely
+elsewhere: fleet/src/protected-change.ts already enforces implementer ≠ auditor
+(protected-change.ts:228) with an audit receipt whose outcome and dispositions are structurally §8's
+approve / approve-except verdict — a mandatory review floor for protected surfaces, answering the
+protected half of §11's review-floor question today, outside writ, exactly where §8 argues floors
+belong. In the other direction, ADR-0022's "distinct fresh-context auditor" is asserted prose the code
+cannot check — identity disjointness is verifiable, context freshness is not — and §8's session-lineage
+id is the first mechanism in this program that would make "fresh" checkable rather than claimed. The
+two documents should cite each other in the ADR. ^integration ^adr-0022 ^mutual-completion>}
+
+{<On sibling review, the program's own evidence supports the proposal's lowest confidence and sharpens
+the default. The W3 gate's two independent reviewers found different defects; R4's standing lesson is
+that independence of authorship beats model tier; the R1 campaign's is that judgment re-derivation
+loses to differential oracles. Together they say the recommended default should be a different scope, a
+human, or a mechanical spine — with same-context sibling judgment as tissue, never the check — which is
+sharper than §8's "someone other than the two runs already involved," and which F2's
+pinned-evaluator-as-predicate amendment makes expressible. ^integration ^evidence ^sibling-review>}
+
+### With the renown spec
+
+{<Beyond F6 and F7: the svrn correspondence survives the substrate change once F1's node-writing lands.
+A node is antecedent(s) plus a value — the shape the README's one rule demands of every sequence — and
+history-dependent node identity is not a break with renown but a match: renown's own occurrence ids are
+span-derived, positional by choice. What is genuinely traded away is ADR-0039's context sentence, "a
+primitive that can exist before Git": under this design writ's primitive presupposes git's object
+model. That is the actual trade being ratified, and the successor ADR should name it in those words
+rather than let it pass silently as storage detail. ^integration ^svrn ^trade>}
+
+{<Format conformance runs the right direction: this review, per ADR-0030/0035, is itself authored as
+renown; the proposal's own discipline (record header, stacked rags, interval confidence) is
+house-conformant, and its §12 is the best-calibrated part of the text — twice it rates its weakest
+claims lowest, and both times this review agrees with the rating and the reasons. ^integration
+^conformance>}
+
+### With memore
+
+{<The design serves the README's memore better than the blocked candidate did, on all three w3 axes.
+Representation: the record can be renown from the first version — a per-agent record as .rnd-style
+one-sequence part files makes each memory's history a file chain, §7's composition narrowed to the one
+corpus shape that already exists. Replay: the tide pins a chain node, and chain order is append order
+by construction, which removes the measured non-monotone-tide class (memories silently lost at later
+tides) rather than patching its symptom. Boundaries: m5's still-binding law that memore never imports
+writ-core (m5-interfaces.rn:47) becomes satisfiable for the first time under the predicate/adapter
+pattern — memore declares its store seam, the implementation lives upstream, the same shape §7 gives
+renown. The blocked candidate violated all three at once; w3's ruling stays the user's, and its
+recommended option gets structurally cheaper. ^integration ^memore ^w3 ^m5>}
+
+{<Chorus (chorus-proposal.rn, same day) is the first would-be consumer of this design's vocabulary, and
+it name-checks the dying one: ClaimId = VersionId, readings as "named, versioned, sealed" Writ desks,
+ids imported from @soverain/version-core. Under this proposal those retarget cleanly — a claim is a
+content-addressed sequence (a blob), a sealed reading is an extensional predicate plus a §5 lineage
+selector, compatibility judgments are pinned spines (chorus already requires "never a freehand LLM
+call") — but only if F2's predicate identity and F8's successor id vocabulary exist. Three in-flight
+designs (chorus, shore's soundings, memore) consume writ ids; the ADR should publish the id types once
+so they stop being invented per document. ^integration ^chorus ^id-vocabulary>}
+
+### With sprint
+
+{<Sprint is where §8 closes, and the proposal misses its own best ally. sprint-core already ships the
+pinned evaluator — Spine.digest is a sha256 content address, recordedJudge pins a promptDigest — and
+README §Sprint's law that a pinned artifact "composed as a constraint … may only deny; enacted as a
+spine, it acts" is a review-acceptance predicate's exact type. Making §8's predicate a
+sprint-in-constraint-position (F2's amendment) turns review from an anonymous closure into a
+content-addressed, replayable, deny-only check, and gives the review-writing a field naming which
+evaluator ruled. desk(sprint) — the README's provenance projection — waits on F3's decision channel, as
+does Print end to end: §9's ledger is Print's database in all but name, which is the nearest thing this
+proposal has to a real consumer demand and worth filing as one under fleet's capability-demand
+discipline rather than leaving implicit. ^integration ^sprint ^print ^demand>}
+
+## What holds, checked
+
+- {<One store kills the drift class: every bridge blocker in the gate review is a two-store
+  synchronization failure; none is constructible against a single store. ^holds ^evidence>}
+- {<The cost model is git's proven curve: O(path depth) objects per edit under real trees; full-snapshot
+  blobs plus packfile delta, rather than a pinned delta format, is the right identity call for exactly
+  the reason §2 gives — a diff is not unique; bytes are. ^holds>}
+- {<Desks-as-predicates matches README §Writ's own words ("a desk is a tag on all files in writ,
+  filtered based on user-defined conditions") better than either prior model, and removes the O(n²)
+  desk by construction — no accumulating structure exists to re-persist — conditional only on the index
+  staying genuinely derived (F1). ^holds ^evidence>}
+- {<§6 is the honest interop enumeration: three import cases where the candidate's adopt() threw on the
+  third; append-only watermarked export; and the remote helper as the interface — gitremote-helpers(7)
+  is real and production-proven by foreign-VCS bridges, and it is what makes "collaborators never need
+  to learn writ exists" true rather than aspirational. ^holds>}
+- {<§8 gates at selector advancement, never the write path, preserving §2's unconditional cheap writes;
+  optional, caller-chosen review with no writ-imposed floor is the same dependency discipline as §7 —
+  and the floor genuinely exists outside writ where §8 says it belongs (ADR-0022). ^holds>}
+- {<§9's accounting is right where it is novel: run-level attribution with nothing summed at the delta
+  level, and the merge rule keeping "what did this cost to produce" apart from "who is accountable for
+  this byte" — one field cannot answer both, and the index keeping them separate is correct. The
+  telemetry-not-evidence boundary against ADR-0022's receipt chain is honestly drawn. ^holds>}
+- {<§10's carryover is coherent (standalone bin; no metadata slot; desks never grant), and §13's
+  fourth-option framing with its own-ADR requirement is correct. ^holds>}
+
+## Recommended path
+
+1. {<Amend the design before any ADR: F1 (node-writings; a stated reachability law), F2 (predicates are
+   writings; sprint spines as gates; closures only as unnamed one-shot queries), F3 (the decision
+   channel, its index domain, and its grain), F4 (the placement law — enforced children never touch the
+   library; the broker writes home; run-writings mint at superviseAgent), F5 (correct the provenance
+   sentence), F8 (object format and successor identity law; export-metadata determinism; native object
+   IO on hot paths); fold F7's statement of what the .rnd conditional actually rests on, and the
+   store-location sentence, into §7 and §11. ^step>}
+2. {<File this design as option D on w1 — the record's three options predate it and its recommendation
+   (A) now competes against a design that fixes what A works around. The disposition is the user's and
+   the viewer is the surface; until ruled, w1's default stands — nothing merges, the tree stays as
+   found. ^step ^w1 ^owner(sarthak)>}
+3. {<If D is chosen: one ADR explicitly superseding 0039 and 0040 — framing the node-writing as
+   ADR-0039's Writing relocated and naming "exists before Git" as the traded-away property — with the
+   first ceremony scoped to §1–§7 storage only, and §8/§9 as a later ceremony per §13, preceded by the
+   harkness-side seam work F5 shows is missing (run identity at superviseAgent; an AuditSink-shaped
+   ledger seam), which is harkness-run and fleet construction, not writ construction, and should be
+   planned as such. ^step ^ceremony>}
+4. {<Nothing memore, chorus, or sprint lands in the first ceremony; F2 and F3's amendments exist to keep
+   their later integration cheap. w3's renown-from-first recommendation gets structurally cheaper under
+   this design; its ruling, like w1's and w4's, stays the user's. ^step>}
+
+## Confidence, by claim
+
+{<That F1 is a genuine contradiction and not a reading dispute: very high — §2 and §5 assign authority
+to each other, and between checkpoints nothing else exists to hold it. ^confidence[0.9,1]>} {<That
+node-writings resolve F1 without reintroducing a flat-list or per-edit-commit cost: high — one small
+object per save beside the blob, with reachability the only open choice. ^confidence[0.8,0.9]>} {<That
+predicate identity (F2) is required and cannot be recovered by caching tricks: high — memo keys need
+identity by definition; the harkness inspectability law is corroboration, not the argument.
+^confidence[0.85,0.95]>} {<That the decision channel (F3) belongs in the ADR rather than
+implementation: high — the README's one law and three named consumers read from it, and the grain
+choice changes protected prose. ^confidence[0.8,0.9]>} {<That F4's placement law is forced by the
+landed wall rather than optional: very high — verified at the plan derivation, the resource
+canonicalizer, and the launcher's anchor refusal. ^confidence[0.9,1]>} {<That §8/§9 deferral is right
+and the storage model can be judged alone: high — §13 argues it and nothing found here couples them
+tighter. ^confidence[0.8,0.9]>} {<That this design, amended, is the best available w1 disposition:
+high but unratified — it is materially more new construction than option A, and the bet that building
+under a sound model beats repairing under a refuted one is the program's precedent speaking, not a
+measurement. ^confidence[0.7,0.85] ^risk>}
+
+## Changelog
+
+- 2026-08-28: authored against the proposal's third same-day revision, on main @ 183648f; harkness,
+  renown, memore, and sprint claims verified against the tree; filed beside the proposal as the review
+  half of a would-be w1 option D.

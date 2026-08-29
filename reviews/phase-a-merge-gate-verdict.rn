@@ -1,0 +1,232 @@
+Verdict: approve-with-conditions
+
+# Phase A docs-only landing — merge gate verdict
+
+{<record: merge-gate-verdict
+schema: soverain/merge-gate-verdict@1
+reviewer: independent Fable merge gate (did not author the subject), ADR-0044 §2 seat
+subject: the proposed DOCS-ONLY landing onto main of the Phase A governance record,
+  34 paths taken from branch writ/native-oneshot at 5c8e293 (main at 0a524ae;
+  merge-base is 0a524ae exactly), with the thirteen red suites under
+  packages/writ-core/test/native/ deliberately excluded
+worktree: the writ-native gate worktree, clean at branch tip when this review began
+date: 2026-08-29
+result: 3 blocking conditions, 7 observations, 0 protected or governance hits,
+  main stays green — the landing may proceed ONLY after the three conditions are
+  taken into the landed byte-set
+^verdict ^merge-gate ^phase-a ^writ-native>}
+
+{<The one-sentence shape: the record is real — every vector recounted from its
+primary source matched, every refusal it claims it made it actually made, and the
+tree it lands into stays green — but its two summary surfaces overstate where the
+design gate stands, and one contested changelog clause the second-pass reviewer
+named is still standing unannotated. Those are corrections to sentences, not to
+acts, and they are required before the bytes land. ^summary>}
+
+---
+
+## 1 — Does main stay green? YES, verified by run and by inspection
+
+{<Three full-suite runs in this worktree, whose tracked prose corpus equals the
+proposed landing's exactly (the excluded thirteen files are .ts and cannot enter a
+prose walk): run 1 gave 2211 pass / 12 skip / 13 fail across 221 files, and all
+thirteen fails are the excluded native suites dying on module-not-found under
+src/native/ — zero failures anywhere else; run 3 gave 2235 pass / 12 skip / 12
+fail with every fail again a native module error and zero test-level failures.
+The non-native tree equals the recorded warm control (2211/0) exactly.
+^evidence ^numbers>}
+
+{<The recorded defect class — a landed file inverting a corpus-wide count pin —
+was hunted, not assumed. The live surfaces that walk this repository's corpus:
+(a) conformance/renown/roundtrip-corpus.test.ts walks every tracked .md/.rn via
+git ls-files and pins EXACTLY three known-divergence failures in both directions —
+it ran green three times with all ~40 landed prose files inside the walk, so every
+landed document parses and round-trips cleanly and the exact-3 pin holds; (b)
+fleet/test/goodwill-git-ledger.test.ts ingests this repo's design-questions/ and
+DECISIONS.rn live with an at-least-eleven floor — green with the new entries, and
+the empty answer fields in w3/w4 are non-events to its parser while w1's new
+well-formed answer only raises a floored count; (c) the authorship loop, recall,
+sprint, dualsearch, census, and desk-invariant suites are fixture-hermetic —
+confirmed by reading their corpus construction, not by trusting their headers.
+No landed file carries an rnd sequence fence (the one grep hit in DECISIONS.rn is
+the substring inside the word Consequence), so leaving .renown/sequences.json
+untouched is correct. No conformance file, no fixture corpus, and no
+renown-authority-named document is in the landing set — the authority record
+names only adr/0004 and adr/0021. ^evidence ^corpus ^defect-class>}
+
+{<Run-to-run noise, named so nobody re-derives it as alarm: total test counts grew
+across the three runs (2236 to 2259) because first-run artifacts register further
+doc-claims tests once built, and run 2 showed a single unnamed test-level failure
+absent in runs 1 and 3 — the documented first-run/order-dependency class in this
+suite, on paths the landing never touches. Not landing-caused. ^observation ^flake>}
+
+## 2 — The protected boundary: 0 hits, by the repo's own matcher
+
+{<All 34 landed paths were swept with fleet/src/protected.ts's own
+loadProtectedManifest, isProtectedPath (intrinsics included) and isGovernancePath:
+zero protected, zero governance. fleet/type-change-proposals/ is the manifest's
+proposalRoot and appears in no protected glob — confirmed by reading the manifest
+and by fleet/src/gate.ts line 113, which explicitly filters that subtree out of
+gate paths. Nothing landed sits on AGENTS.md's governance list (root README.md,
+AGENTS.md, specs/normative, authority-named documents, conformance/fixtures,
+package/product READMEs, the four end-user documents). ^evidence ^boundary>}
+
+## 3 — The record's honesty: spot-checks pass; two summary surfaces do not
+
+{<Six findings across the five landed verdicts were verified in the amended text
+rather than trusted as cited. (a) ADR-0045's changelog now reports the first-pass
+gate vector as F = 2 (T1, T4), U = 3 (T3, T7, T9), PASS = 17 with five amendments
+— recounted against reviews/adr-0045-amendment-gate-verdict.rn line 38 and its
+A1–A5, exact match — and the prior misreport is disclosed in place rather than
+silently fixed, which is the T22 discipline working. (b) The contract's §7 OWED
+paragraph names the owed rows file-by-file and states in its own words that a row
+without an existing case is a promise and not coverage. (c) w3 and w4 both read
+status: open with EMPTY answer fields, and the regenerated viewer.html embeds w3
+with an empty answer too — the run refused to manufacture a ruling and proceeds
+on the records' stated defaults, which this build does not touch. (d) w1's
+transcription (V14) carries two verbatim user rulings whose three citations all
+resolve at their cited lines — adr/0043 line 36, PLAN_fleet-under-the-wall line
+87, the commissioning prompt line 15 — and says of itself that the transcription
+records the ruling and does not make it. (e) R3's valve dissolution is real in
+decision 6's own title. (f) The headline counts of both first-pass verdicts
+(seven blocking / seven advisory; seven blocking / eight advisory) match what
+DECISIONS.rn and dev_status.rn claim of them. ^evidence ^spot-checks ^met>}
+
+{<CONDITION C1 — dev_status.rn's writ-native block, authored in the third-round
+commit 2872f00, misstates the state its own commit created. It headlines "Phase A
+is closed" while the plan's §3 titles Phase A "no implementation until A is
+green" and its A3 requires iterating until the gate returns U = 0, F = 0 — and
+the same commit's DECISIONS entry admits Phase A is not green. Its "Gate vectors"
+section reports only the favorable pass-1 vectors and then says "both gates
+re-run on the amended texts" without their results, though the second passes'
+vectors (design F = 1, U = 5; contract 5 blocking, 6 advisory) existed in the
+same commit. It says "amended twice and gated twice" inside the commit whose own
+message is "third amendment round". And "Nine red suites exist" is present-tense
+in a tree that lands thirteen. Withdrawal: restate the block truthfully — Phase A
+record complete and landing as a record; design gate iterating with each
+completed pass's vector quoted (the third pass, returned while this gate sat, is
+F = 2 (T4, T16), U = 3 (T7, T9, T11) — still short of the bar); ADR-0045 remains
+Proposed; thirteen red suites exist on the branch and none land here. The
+program's own rule at the bottom of the same file — quote the run, or do not
+quote a number — is the standard this block fails. ^blocking ^c1 ^dev-status>}
+
+{<CONDITION C2 — the B1-deviation entry in DECISIONS.rn justifies early dispatch
+with "the build contract through TWO [passes], with every finding of all four
+taken". False as quantified: the second-pass contract verdict's six advisories
+were not all taken — P6's contested clause stands verbatim (below), P7's one-
+clause alignment of ADR §B.1 with §2.1's canonical form is absent from §B.1, P8's
+divergence-event authority row exists in no table, and P9's index-root seam is
+absent from the pinned openStore signature (contract line 462). The entry's
+load-bearing half — decisions 2, 3, 10 with MET withdrawal clauses, T6/T7 PASS,
+the no-merge constraint — is true and is honored by this very landing's exclusion
+of everything under packages/. Withdrawal: correct the quantifier to what
+happened (every blocking finding taken; pass-2 advisories dispositioned
+separately) and record the P6–P11 dispositions or the debt, dated.
+^blocking ^c2 ^decisions>}
+
+{<CONDITION C3 — the contract's changelog still asserts "§2.1's canonical form
+already carried the removed-equals-inserted rule when the review ran", the exact
+clause the second-pass seat filed as P6: contradicted by the committed first-pass
+verdict's quotation of §2.1 and uncheckable because no pre-amendment bytes exist
+in history — an unevidenced correction of the review of record, the T22 shape.
+P6's own withdrawal offered two honest exits: strike the clause, or attach the
+draft bytes it describes. Neither was taken and no landed document records a
+disposition. Withdrawal: take one of P6's two exits in the changelog, error left
+visible in the house style the ADR's own changelog already models.
+^blocking ^c3 ^contract ^t22>}
+
+## 4 — The deviations: recorded, and adequately reasoned
+
+{<All four are in DECISIONS.rn as deviations, none hidden, each with the conflict
+named, the compensating control stated, and a reversal path. The no-verify
+commits: the append-only ADR hook genuinely contradicts ADR-0044 §2 and the
+plan's amend-in-place instruction for any ADR a gate sends back; the hook's own
+checks were run by hand and passed; the hook was left unpatched because patching
+it reaches every other session — adequate, and the entry names the real repair
+(a harness fix) as owed and not this run's. The Agent-tool dispatch: the house
+harness provisions worktrees inside the authority checkout another session holds
+— the C3 hazard pointed the other way — and the harness's two load-bearing
+disciplines (suite seen red first; implementer forbidden from editing tests) were
+enforced by the orchestrator; adequate. The worktree move: forced by the
+concurrent session, preservation verified, two foreign prompt files caught and
+removed before commit; adequate. The B1 early dispatch: the reasoning structure
+is adequate and its binding no-merge constraint is being honored — nothing under
+packages/ is proposed, and the implementation bytes now appearing in this
+worktree are uncommitted and outside the landing — but its one overclaiming
+sentence is C2, which is the line between a recorded deviation and a self-serving
+one. ^judgment ^deviations>}
+
+## 5 — What the landing leaves behind: prepared, and unmistakably so
+
+{<The disposal manifest opens with status PREPARED AND NOT EXECUTED — this run
+does not delete anything, puts the archive command first, writes the archive
+outside the repository, and carries an exclusion list protecting the user's own
+working-tree modifications, other sessions' pre-staged index entries, and the
+prompts dataset. The ceremony proposal opens with PREPARED, NOT STAGEABLE YET —
+no payload byte exists, and states it grants no permission to copy, commit, push,
+activate, promote, or deploy; no staging directory for writ-native exists
+anywhere in the landing set. Neither can be mistaken for an executed act, and the
+proposal cannot be mistaken for a stageable candidate. ^met ^disposal ^ceremony>}
+
+## 6 — The design gate's own vector: Proposed, and it says so
+
+{<ADR-0045's Status reads Proposed, names itself a DESIGN that may not be treated
+as accepted until an independent gate returns U = 0, F = 0, and no landed
+document claims acceptance. The gate history on the record: pass 1 F = 2, U = 3;
+pass 2 F = 1, U = 5; and pass 3 — returned into this worktree, uncommitted, while
+this gate sat — F = 2 (T4, T16), U = 3 (T7, T9, T11), bar still unmet, with a
+fourth amendment already in progress in the working tree. The drift this
+criterion exists to prevent — a document calling itself accepted while its gate
+is red — is absent from the ADR and present in miniature on the status surfaces,
+which is C1. The plan's A3 sentence "Merge the Phase A docs to main only after
+this gate" reads strictly as gate-clean-first; main's own tip 0a524ae already
+practiced interim record-landing before any gate pass completed, and landing an
+honestly-Proposed record with its red verdicts attached manufactures nothing —
+so this gate treats the early record-landing as acceptable IN PRINCIPLE, and
+makes its acceptability rest exactly on the status surfaces telling the truth,
+which is what C1 and C2 restore. ^judgment ^criterion-6>}
+
+## 7 — The exclusion of the thirteen suites: the right call
+
+{<Proven, not presumed: with the suites present this tree fails thirteen files on
+module-not-found because src/native/ is empty on the branch's committed state, so
+landing them would red main's suite by design. The exclusion is disclosed loudly
+in the landed record, the branch preserves the suites, and red-first is intact —
+the suites stay red where the implementation will happen, not on main. Nothing is
+hidden by the exclusion; what the excluded files would have hidden is the
+landing's honesty about them, and it does not. ^met ^exclusion>}
+
+## Observations, none blocking
+
+{<O1 — the §7 OWED paragraph headlines THIRTEEN rows and enumerates fourteen
+file-cases; its source finding P3 carries the same tension unless the BC5
+determinism row is counted at P4. The direction is over-disclosure; tidy the
+count at the next touch. O2 — adr/0039 and adr/0040 are cited by landed documents
+but exist only as untracked files failing the new-ADR hook check; DECISIONS
+discloses this and Part C carries their load-bearing decisions, so the citations
+are safe, but the human should know they point at uncommitted bytes. O3 — the
+landing carries seven review files (two commission prompts, five verdicts
+counting the original design review), not the six the commission stated. O4 —
+the landing commit that carries adr/0045 will trip the append-only hook again;
+the recorded hand-run-the-checks practice applies, and the real repair stays
+owed. O5 — the run-2 transient single failure is the known first-run order class,
+not landing-caused. O6 — test totals vary run to run via warm-up-registered
+doc-claims tests; the corpus checks were green in all three runs. O7 — the
+pass-3 verdict, the fourth ADR amendment, and src/native/objects.ts now exist in
+this worktree uncommitted and OUTSIDE the proposal; the cheapest honest path is
+to fold C1–C3 into the in-flight fourth round, commit, and re-cut the landing
+from that commit so the record lands current, pass-3 verdict included.
+^observations>}
+
+## Closing statement
+
+{<This docs-only landing MAY PROCEED onto main once, and only once, C1, C2 and
+C3 are taken into the landed byte-set: dev_status.rn's block restated to the true
+gate state, the B1 entry's quantifier corrected with the advisory dispositions
+recorded, and the P6-contested changelog clause struck or annotated. With those
+three sentences told straight, everything else holds: the tree stays green under
+the landing, no protected or governance byte moves, the prepared artifacts cannot
+be mistaken for acts, the ADR remains Proposed under a red gate and says so, and
+the record's refusals are real. Without them, the program would be landing a
+status surface that reports its gates the way it wishes they had gone — which is
+the one thing this record, at its best, refuses to do. ^closing ^conditions>}

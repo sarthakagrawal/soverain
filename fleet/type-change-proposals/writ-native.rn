@@ -1,0 +1,133 @@
+# Proposal: activate the git-native writ engine
+
+## Status
+
+{<record: type-change-proposal
+schema: soverain/type-change-proposal@1
+subject: the protected activation surface for the git-native writ engine built
+  under adr/0045-writ-micro-commits-over-git.rn and
+  plans/writ-native-build-contract_20260829.rn
+authored: 2026-08-29, Opus 5 orchestrator, under
+  plans/PLAN_writ-native-oneshot_20260829.rn §7 E3
+status: **PREPARED, NOT STAGEABLE YET — no payload byte exists.** This proposal
+  enumerates what the ceremony will require and fixes the shape of the
+  candidate; it does not stage bytes, because `packages/writ-core/src/native/`
+  is empty at the time of writing and a proposal whose payload digests name
+  files that do not exist is the exact overclaim class the 2026-08-21 gate
+  disqualified
+^type-change-proposal ^writ-native ^not-stageable>}
+
+{<This proposal is a proposal only. It grants no permission to copy bytes into
+protected paths, commit them, push them, activate them, promote them, or deploy
+them. The protected cutover requires the complete ADR-0022 receipt chain, whose
+every step — the manifest, the frozen candidate, the fresh-context audit under a
+distinct identity, the hardware-signed approval, and the controller's own commit
+— belongs to the human and to the controller, never to the agent that wrote the
+implementation. ^authorization-limit ^protected ^adr-0022>}
+
+## 1 — Why this exists before the payload does
+
+{<The prior candidate's proposal was written after its bytes and enumerated
+nineteen protected paths, of which the gate found at least five missing from the
+ledger and two wrong as staged. Writing the ENUMERATION first, from the design
+rather than from the implementation, is the correction: the list below is
+derivable from `fleet/config/protected-surface.manifest.json` and the build
+contract's §8 alone, so it can be checked against the payload rather than
+generated from it. A payload path that appears at ceremony time and is not on
+this list is a finding, not a detail. ^rationale ^ledger-first>}
+
+## 2 — The protected payload, enumerated from the manifest
+
+{<Each row names the path, the protecting glob, the operation, and what the byte
+must contain. Digests are OWED and are written at staging time, against a frozen
+candidate, per ADR-0022. No glob and no free-form command appears in the manifest
+this proposal feeds. ^constraint ^exact-paths>}
+
+| # | path | protected by | operation | content |
+|---|---|---|---|---|
+| 1 | `packages/writ-core/src/index.ts` | `packages/*/src/index.ts` | modify | adds the public export surface of the native engine, and NOTHING else — every existing export preserved byte-for-byte |
+| 2 | `packages/writ-core/package.json` | `packages/*/package.json` | modify | adds the `writ` bin wiring for the standalone utility (ADR-0040's carried decision, §C.1); adds no dependency, because the engine's import closure is `node:*` builtins only |
+| 3 | `conformance/writ/native-contract.test.ts` | `conformance/**` | add | the exact-export-set sweep over the new public surface, plus the round-trip receipts against a real external repository |
+| 4 | `specs/contracts/writ-native-interfaces.rn` | `specs/contracts/**` | add | the interface contract for the engine's public surface, IF the ceremony chooses to freeze one; omitted entirely otherwise |
+
+{<PROTECTED PATHS INTENTIONALLY UNTOUCHED, and this list is load-bearing because
+document approval never implies transitive scope: root `README.md`; every
+normative Renown authority document; `dependency-registry.json`;
+`packages/harkness-core/src/audit.ts`, `ground.ts` and `scope.ts`;
+`packages/writ-core/src/desk.ts`, `codegen.ts` and `cross-repo.ts` — the legacy
+desk implementation is NOT modified by this activation, and the engine's own desk
+module is `native/desks.ts`; every Renown-core and Renown-index public surface;
+every product index and product `package.json`; all governance controls; Fleet
+schemas; and the promotion controllers. ^constraint ^excluded>}
+
+## 3 — The free-path ledger the auditor must inspect
+
+{<These are not protected and the manifest grants them nothing, but they are the
+implementation the protected exports expose, so an auditor that reads only the
+four rows above has audited a barrel and not a system. ^constraint ^audit-scope>}
+
+- `packages/writ-core/src/native/**` — the engine: `delta.ts`, `objects.ts`,
+  `refs.ts`, `microcommit.ts`, `chain.ts`, `anchor.ts`, `checkpoint.ts`,
+  `reconstruct.ts`, `merge.ts`, `identity.ts`, `desks.ts`, `attr-index.ts`,
+  `cli.ts`, `interop.ts`, `advance.ts`, `runwriting.ts`.
+- `packages/writ-core/test/native/**` — the suites, which are the acceptance
+  evidence and must be read as such.
+- `packages/harkness-run/src/**` — the F5 instrumentation seam, if it lands.
+- `adr/0045-writ-micro-commits-over-git.rn`,
+  `plans/writ-native-build-contract_20260829.rn`, and every verdict under
+  `reviews/` — the design record and the four independent reviews that shaped it.
+
+## 4 — Gates
+
+{<Allowlisted gate identifiers, all drawn from the manifest's own
+`allowedGateIds`: `writ-contract`, `typescript-build`, `build-health`,
+`full-bun`, `renown-targeted`, `fleet-protected`, `fleet-stack`. The candidate
+must additionally exhibit, from a FRESH CLONE under a frozen install with nothing
+placed by hand: the full suite green with an explained-zero delta against a
+pristine-main control; the invariant suite and the bench passing as merge gates;
+and a mutation sweep over the guards §7 of the build contract names, with the
+surviving-mutant count reported rather than asserted to be zero.
+^constraint ^gates>}
+
+## 5 — Guarantees the candidate must make good
+
+1. {<Identity is deterministic and free of ambient input: for the same library
+   format and the same edit, every machine mints the same micro-commit id, and
+   the identity-bearing byte set contains no clock, author, message, path,
+   transport fact, process name, scope name, run id or session id.
+   ^guarantee ^determinism>}
+2. {<Reachability holds across collection: every object writ mints survives
+   `git gc --prune=now` through the anchor chain, and a plain clone omitting
+   `refs/writ/*` is a documented property with a named recovery refspec, not a
+   silent loss. ^guarantee ^reachability>}
+3. {<The two measured killers stay dead, by measurement and not by argument:
+   per-append cost flat in chain length and total bytes linear, at three sizes;
+   a bounded `between` flat in total history; and ZERO git subprocesses on any
+   read or write path. ^guarantee ^performance>}
+4. {<The checkpoint is minted from the working tree, divergence has a stated
+   disposition, and the model-based suite's command alphabet includes edits the
+   capture pipeline does not produce. ^guarantee ^independent-witness>}
+5. {<No authoritative fact lives where an ordinary git command destroys it, and
+   no write path follows a symlink or escapes its destination root.
+   ^guarantee ^survival ^safety>}
+6. {<The engine imports no renown package and no harkness package, declares
+   every edge it does have, and needs no manual step between a fresh clone and a
+   green build. ^guarantee ^boundary ^buildability>}
+
+## 6 — Reversal
+
+{<Reverting the activation removes the four protected rows and leaves
+`packages/writ-core/src/native/**` in place, unexported and unreferenced: the
+engine becomes inert code rather than a public surface. Reverting the DESIGN, as
+distinct from the activation, is ADR-0045's own reversal clause and costs what
+§B.12 of that document enumerates — the fine trail, the process attributions and
+the run and review writings are lost; every checkpoint commit and every content
+blob survives, because they are ordinary git objects in the user's own history
+and nothing about them names writ. ^reversal>}
+
+## Changelog
+
+- 2026-08-29: prepared by the Opus 5 orchestrator from the protected-surface
+  manifest and the build contract's §8, BEFORE any payload byte exists, so the
+  ledger can be checked against the implementation rather than generated from
+  it. Not stageable until the engine is built; digests owed at staging time.
