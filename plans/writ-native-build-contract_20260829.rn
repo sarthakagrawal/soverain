@@ -383,18 +383,45 @@ remove. The implementable law, in four clauses:
 (a) An update creates `<ref>.lock` with `O_CREAT|O_EXCL`, verifies the expected
 old value UNDER the lock, writes the new value, and renames into place. This is
 git's own protocol, implemented natively — no subprocess.
-(b) A LOCK IS NEVER PERSISTENT STATE. A lock file whose holder process is gone,
-or whose mtime is older than 30 seconds, is BROKEN by the next writer and the
-break is RECORDED as an event. No crash leaves a store a human must hand-clean —
-which is the actual content of the claim the withdrawn sentence was trying to
-make, and it is what kills the stale-lock defect
-(`writ-redesign-gate-review.rn:83`) rather than wishing it away.
+(b) A LOCK IS NEVER PERSISTENT STATE — AND THE RULE SPLITS BY WHICH REF, per
+ADR-0045's amendment P3-A3. This clause previously stated the unified rule ("a
+lock file whose holder process is gone, or whose mtime is older than 30 seconds,
+is BROKEN by the next writer and the break is RECORDED as an event; no crash
+leaves a store a human must hand-clean"), which was true of the twice-amended
+design and is now false in two ways: it would license auto-breaking a lock on the
+SHARED lineage ref, and its "recorded as an event" named the event directory that
+amendment P3-A4 removed from the design entirely. THE RULE AN IMPLEMENTER MUST
+BUILD:
+  - On a PER-CHAIN PENDING REF (`refs/writ/pending/*`), exactly one writer exists
+    by construction, so a lock whose holder is gone or whose mtime is older than
+    the staleness bound can only be this session's own abandoned attempt: it is
+    BROKEN AUTOMATICALLY by the next writer, which then succeeds.
+  - On the SHARED LINEAGE REF (`refs/writ/heads/*`), a stale lock is NEVER broken
+    automatically. It is SURFACED, naming THE LOCK'S AGE AND THE COMMAND THAT
+    CLEARS IT — and naming nothing else: an earlier form promised "the holder's
+    recorded process", which is a field no structure mints now that the holder
+    token is withdrawn, and a surfacing may not promise what nothing stores.
+  - Breaking every stale lock uniformly PASSES the pending-ref case and FAILS the
+    lineage case, which is why `refs.test.ts` carries both.
+  - NO CRASH LEAVES A STATE WITH NO STATED EXIT. That is the honest form of the
+    older sentence: the lineage lock's exit is an operator running the stated
+    command, an accepted bounded residue named rather than argued away, and it is
+    what kills the stale-lock defect (`writ-redesign-gate-review.rn:83`) — that
+    defect was never "a lock exists", nor even "a human must act", but "a lock
+    outlives its holder and nothing may break it and nothing says so".
+  - Operational events (breaks, surfacings) go to whatever channel the enclosing
+    layer already owns. Writ stores none of them and no decision reads them.
 (c) CONTENTION AND MISMATCH ARE DIFFERENT ANSWERS. Failing to take the lock is
 contention: retry, at most 8 attempts, exponential backoff from 5 ms. Taking the
 lock and finding a value other than the expected one is a MISMATCH: report
 `expected X, found Y` and never retry, because retrying a comparison against the
 same expectation can only fail again. Returning one indistinguishable answer for
-both is the measured 6-of-100 defect (`:85`).
+both is the measured 6-of-100 defect (`:85`). ONE NARROWING, so this clause and
+the recovery law of ADR-0045 §B.10 are one rule rather than two: a found value
+that EQUALS THIS REQUEST'S OWN TARGET is not a mismatch — it is the motion
+already taken by a previous attempt of the same request, and the caller proceeds.
+A mismatch is finding a THIRD value, neither the expectation nor the request's
+own target.
 (d) `packed-refs` REWRITE IS IN SCOPE, under its own transient
 `packed-refs.lock`. Read-only support is not enough: the user's blessed
 `git gc` runs `pack-refs --all --prune`, which packs `refs/writ/*` and unlinks
