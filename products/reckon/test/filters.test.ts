@@ -133,7 +133,7 @@ describe("the filter menu", () => {
       ["due", ["overdue"]],
     ]);
     expect(summary(chosen)).toContain("#deck");
-    expect(summary(chosen)).toContain("^home");
+    expect(summary(chosen)).toContain("(home)");
     expect(summary(chosen)).toContain("overdue");
     expect(summary(NOTHING_CHOSEN)).toEqual([]);
   });

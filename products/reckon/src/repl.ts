@@ -791,7 +791,7 @@ function baseFilter(showDone: boolean): Filter {
 /**
  * {<Two lists come out of one read: the BASE — everything the done switch
  * admits — and the narrowed list the filters leave. The menu counts against
- * the base, so `^juneau  3` keeps saying three while you toggle a due window
+ * the base, so `(juneau)  3` keeps saying three while you toggle a due window
  * on and off; counting against the narrowed list would make every option read
  * zero the moment any other option was picked, which is a menu that punishes
  * you for using it. ^invariant ^count-against-the-base>}

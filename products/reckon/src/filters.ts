@@ -166,13 +166,19 @@ const REGISTRY: Facet[] = [
     group: "context",
     cardinality: "many",
     fallback: null,
+    // {<The menu and the filter summary draw a context the way the LIST draws
+    // it — in parentheses, not behind a caret. `^one-sigil-one-meaning` is the
+    // whole reason §7 moved contexts out of `^`: a caret on a reckon screen now
+    // means an assigned kind. Leaving `^dc` in the menu while the row under it
+    // says `(dc)` would put both readings on screen at once, which is the exact
+    // confusion the move was for. ^invariant ^one-sigil-one-meaning>}
     offer: (tasks) => named([...new Set(tasks.flatMap((t) => t.tags))].sort()).map((o) => ({
       ...o,
-      label: `^${o.key}`,
+      label: `(${o.key})`,
     })),
     narrow: (key, into) => ({ ...into, tags: [...into.tags, key] }),
     counts: true,
-    say: (key) => `^${key}`,
+    say: (key) => `(${key})`,
     // {<A context is a SET, so an inherited one is unioned in rather than
     // yielding to what was typed. "Typed beats inherited" is a rule about a
     // slot that holds one answer — a title saying `#kitchen` under a `#deck`
