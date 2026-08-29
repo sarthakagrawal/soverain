@@ -129,9 +129,17 @@ to make a launch appear to succeed is the specific prohibited behaviour.
 
 {<Preflight is per-launch-batch, not per-agent: one canary answers for every
 agent sharing that credential and model, so the cost is one short call per
-batch rather than one per agent — measured at roughly 9,400 tokens and 2.4
-seconds. A batch spanning two model ids preflights each id, because the
-unknown-model shape is per-id. ^decision ^granularity>}
+batch rather than one per agent. A batch spanning two model ids preflights each
+id, because the unknown-model shape is per-id. ^decision ^granularity>}
+
+{<The cost, from repeated measurement rather than one reading: codex's own
+meter reports about 410 to 425 tokens per canary across four runs (411, 409,
+423, and one more in that band) in roughly 2.4 to 3.5 seconds wall. An earlier
+draft of this contract cited 9,373 tokens — that figure came from a single
+first-call-of-session run and does not reproduce; it is corrected here rather
+than left standing, because a governing document carrying a point value twenty
+times off its own tool's meter is worse than one carrying none.
+^evidence ^correction>}
 
 {<A launch-time check cannot see a session that expires mid-batch, which is
 the incident's own shape, so two things bound it. A staleness bound: re-canary
@@ -210,6 +218,7 @@ venues, and the ledger rows) is not built here and is not claimed to be.
 {<Measured for the capacity model while the smoke ran, and carried here as
 input rather than conclusion: a one-prompt `gpt-5.6-terra` run peaked at
 114,288 KB resident (about 112 MB) in 2.4 seconds wall. That is the thin-client
-idle shape the plan predicted at 150-400 MB, at the low end; it says nothing
+idle shape the plan predicted at 150-400 MB — in fact BELOW that band, not
+merely at its low end; it says nothing
 about the heavy moments (builds and tests) the semaphore exists to bound.
 ^evidence ^capacity>}

@@ -1,11 +1,17 @@
 /**
  * Red suite for the spawn driver's auth preflight.
  *
- * {<Contract: fleet/spawn/preflight-contract.rn. Written BEFORE the
- * implementation, against failure bytes measured on soverain-hetzner this
- * sitting rather than invented — each fixture below is a real `codex` 0.145.0
- * stderr, trimmed only of the two repeated `web_search_mode` warnings.
- * ^contract ^red-first ^evidence>}
+ * {<Contract: fleet/spawn/preflight-contract.rn. This suite was authored and
+ * run RED before the implementation existed; the implementation was then
+ * written while the design review of this same suite was still running, which
+ * is a recorded process deviation (see the landing commit), not the intended
+ * order. ^contract ^red-first ^deviation>}
+ *
+ * {<Fixture provenance, per shape rather than in one sweep: MISSING and
+ * UNKNOWN MODEL are captured `codex` 0.145.0 stderr; SUCCESS is captured with
+ * the streams separated, and its stderr half is trimmed as declared below;
+ * REVOKED is RECONSTRUCTED from terminal scrollback, because that credential
+ * state could not be reproduced after the re-login. ^evidence ^provenance>}
  *
  * {<The whole suite is pure: no network, no credential, no box. That is the
  * point of the classifier/port split — the half that decides can be exercised
@@ -14,7 +20,14 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { canaryPrompt, classifyPreflight, makeCanary, preflight, preflightGuidance } from "../preflight.ts";
+import {
+  PREFLIGHT_DEADLINE_MS,
+  canaryPrompt,
+  classifyPreflight,
+  makeCanary,
+  preflight,
+  preflightGuidance,
+} from "../preflight.ts";
 import type { PreflightObservation, PreflightRunner } from "../preflight.ts";
 
 /**
@@ -24,6 +37,12 @@ import type { PreflightObservation, PreflightRunner } from "../preflight.ts";
  * the echoed prompt go to stderr. An earlier fixture here put the whole
  * transcript in stdout; that was a `2>&1` terminal capture, not stdout, and it
  * would have made the line-alone answer check look untested.
+ *
+ * The stderr fixture below is TRIMMED, and says so: it carries the banner and
+ * the echoed prompt, and omits the real run's trailing `codex` / answer /
+ * `tokens used` section. Nothing consults stderr for the token, so the trim is
+ * behaviourally inert — but B2 was fixture fidelity, so the trim is declared
+ * rather than left for a reader to discover.
  */
 function success(token: string): PreflightObservation {
   return {
@@ -79,11 +98,25 @@ describe("SUCCESS is positive — the token must come back", () => {
     expect(classifyPreflight(success(token)).ok).toBe(true);
   });
 
-  test("exit 0 WITHOUT the canary fails — a silent empty run is not a pass", () => {
+  test("exit 0 with output but no answer fails as no-canary", () => {
     const token = makeCanary();
     const verdict = classifyPreflight({ ...success(token), stdout: "session id: x\n--------\nuser\nReply\ncodex\n" });
     expect(verdict.ok).toBe(false);
     if (!verdict.ok) expect(verdict.reason).toBe("no-canary");
+  });
+
+  test("the token as a PREFIX of a longer line is not an answer", () => {
+    const token = makeCanary();
+    const verdict = classifyPreflight({ ...success(token), stdout: `${token} — and here is some commentary\n` });
+    expect(verdict.ok).toBe(false);
+    if (!verdict.ok) expect(verdict.reason).toBe("no-canary");
+  });
+
+  test("a passing verdict names the model it was asked about", () => {
+    const token = makeCanary();
+    const verdict = classifyPreflight({ ...success(token), model: "gpt-5.6-sol" });
+    expect(verdict.ok).toBe(true);
+    expect(verdict.model).toBe("gpt-5.6-sol");
   });
 
   test("a DIFFERENT run's canary does not pass this one", () => {
@@ -235,12 +268,26 @@ describe("fail-closed on the unseen", () => {
     }
   });
 
-  test("a timeout-shaped null exit code fails", () => {
+  test("a timeout-shaped null exit code is no-response, NOT no-canary", () => {
+    // The distinction is the whole point: `no-canary` tells the operator to
+    // check stream capture, which is the wrong advice for a hang. A regression
+    // that collapses the two reclassifies every timeout into wrong guidance.
     const token = makeCanary();
     const verdict = classifyPreflight({
       model: "gpt-5.6-terra", expectedToken: token, exitCode: null, stdout: "", stderr: "",
     });
     expect(verdict.ok).toBe(false);
+    if (!verdict.ok) {
+      expect(verdict.reason).toBe("no-response");
+      expect(preflightGuidance(verdict.reason, verdict.model, "sol")).toContain("deadline");
+    }
+  });
+
+  test("the deadline is a pinned constant, not an incidental", () => {
+    // A preflight that can hang is the opposite of failing loudly, so the
+    // bound is part of the contract's pinned invocation rather than a value
+    // any later edit may quietly relax.
+    expect(PREFLIGHT_DEADLINE_MS).toBe(180_000);
   });
 });
 
