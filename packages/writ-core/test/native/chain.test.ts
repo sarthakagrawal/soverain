@@ -137,11 +137,23 @@ afterAll(() => {
   rmSync(parent, { recursive: true, force: true });
 });
 
+/** P9, taken: every store this suite opens gets its OWN fixture index root, so
+ *  the sharded reverse map — a derived structure by §B.2 — can never land in
+ *  the developer's real `$SOVERAIN_HOME`. Passing nothing would make the shard
+ *  cases below write outside the fixture, which is both a placement-law hole
+ *  and a way for one run to pollute the next. */
+let fixtureIndexSeq = 0;
+function openFixtureStore(options: { shardSplitThreshold?: number } = {}): WritStore {
+  const indexRoot = join(parent, "fixture-index", `s${fixtureIndexSeq++}`);
+  mkdirSync(indexRoot, { recursive: true });
+  return openStore(gitDir, { ...options, indexRoot });
+}
+
 // ─── bidirectional walk (decision 2/6, §B.4 read-path law) ──────────────────
 
 describe("bidirectional walk (decision 2/6, §B.4 read-path law)", () => {
   law("walking backward from the tip and forward from the base reach the same micro-commits, in reverse order of each other", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const oids = [
       store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/walk.ts", "", "v1")] }),
@@ -157,7 +169,7 @@ describe("bidirectional walk (decision 2/6, §B.4 read-path law)", () => {
   });
 
   law("walkForward accepts an explicit fromBase override matching the default", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const oids = [
       store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/fb.ts", "", "v1")] }),
@@ -170,7 +182,7 @@ describe("bidirectional walk (decision 2/6, §B.4 read-path law)", () => {
   });
 
   law("walkBack respects an optional limit", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const oids = [
       store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/lim.ts", "", "v1")] }),
@@ -200,7 +212,7 @@ describe("designated parent rule at multi-predecessor nodes (decision 3, CORRECT
   });
 
   law("designatedParent matches git's own first-parent convention on a real multi-parent checkpoint commit", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const { oid: parentA } = mintCheckpoint(store, "parent A\n");
     const { oid: parentB } = mintCheckpoint(store, "parent B\n");
     const emptyTreeOid = store.objects.writeLoose("tree", encodeTree([]));
@@ -246,7 +258,7 @@ describe("sharded reverse map, load-triggered splitting (decision 9, §B.2)", ()
   // the SET DIFFERENCE — proving exactly what that case added, independent of
   // what earlier cases left behind.
   law("successorsOf returns the exact set of successors sharing one predecessor", () => {
-    const store = openStore(gitDir, { shardSplitThreshold: 2 });
+    const store = openFixtureStore({ shardSplitThreshold: 2 });
     const before = new Set(successorsOf(store, ZERO_OID));
     const oids: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -265,7 +277,7 @@ describe("sharded reverse map, load-triggered splitting (decision 9, §B.2)", ()
   });
 
   law("shardStats shows more than one shard once the load threshold is exceeded", () => {
-    const store = openStore(gitDir, { shardSplitThreshold: 2 });
+    const store = openFixtureStore({ shardSplitThreshold: 2 });
     for (let i = 0; i < 4; i++) {
       const chainId = store.beginChain(workspaceDir);
       store.save(chainId, {
@@ -279,7 +291,7 @@ describe("sharded reverse map, load-triggered splitting (decision 9, §B.2)", ()
   });
 
   law("the union of sub-shards equals the pre-split set exactly (set equality, not size)", () => {
-    const store = openStore(gitDir, { shardSplitThreshold: 2 });
+    const store = openFixtureStore({ shardSplitThreshold: 2 });
     const before = new Set(successorsOf(store, ZERO_OID));
     const oids: string[] = [];
     for (let i = 0; i < 5; i++) {
@@ -301,7 +313,7 @@ describe("sharded reverse map, load-triggered splitting (decision 9, §B.2)", ()
   });
 
   law("successorsOf for an oid with no successors returns an empty array", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const neverReferenced = hashObject("blob", b("never-a-predecessor-of-anything"));
     expect(successorsOf(store, neverReferenced)).toEqual([]);
   });
@@ -311,7 +323,7 @@ describe("sharded reverse map, load-triggered splitting (decision 9, §B.2)", ()
 
 describe("validity laws are enforced at write time (§B.9), negative probe for the read-time-only defect", () => {
   law("a malformed save is refused before anything is written", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const before = store.chainLength(chainId);
     expect(() =>
@@ -325,7 +337,7 @@ describe("validity laws are enforced at write time (§B.9), negative probe for t
   });
 
   law("NEGATIVE: a read after a refused write still succeeds — the store is never wedged", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     try {
       store.save(chainId, {
@@ -351,7 +363,7 @@ describe("validity laws are enforced at write time (§B.9), negative probe for t
 
 describe("lineage scoping (§B.15)", () => {
   law("an unmerged git branch touching the same file changes no scoped answer", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const oid = store.save(chainId, {
       process: "TS-builder-bun",
@@ -381,7 +393,7 @@ describe("lineage scoping (§B.15)", () => {
 
 describe("a chain break is a queryable fact, not a throw (§B.2, negative probe for the read-time-only defect)", () => {
   law("walkBack completes without throwing when a predecessor no longer resolves, and stops at the break", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/break.ts", "", "v1")] });
     const mc2 = store.save(chainId, {
@@ -411,7 +423,7 @@ describe("a chain break is a queryable fact, not a throw (§B.2, negative probe 
   });
 
   law("chainBreaks reports the break as data", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/break2.ts", "", "v1")] });
     const mc2 = store.save(chainId, {
@@ -435,7 +447,7 @@ describe("a chain break is a queryable fact, not a throw (§B.2, negative probe 
   });
 
   law("chainBreaks on a healthy, unbroken chain returns an empty array", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     store.save(chainId, { process: "TS-builder-bun", instant: nextInstant(), edits: [edit("src/healthy.ts", "", "v1")] });
     store.save(chainId, {
@@ -451,7 +463,7 @@ describe("a chain break is a queryable fact, not a throw (§B.2, negative probe 
 
 describe("e11/e12: concurrent per-file branches, and returning content to prior bytes (§B.9, §B.5)", () => {
   law("e11: two writers on two chains naming one shared predecessor both succeed — both micro-commits exist, both are anchored, and each is told the other's tip", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainX = store.beginChain(workspaceDir);
     const chainY = store.beginChain(workspaceDir);
     // Both chains are fresh, so both share ZERO_OID as the predecessor of
@@ -489,7 +501,7 @@ describe("e11/e12: concurrent per-file branches, and returning content to prior 
   });
 
   law("e12: returning a file to bytes it already had leaves the content id unchanged and mints a new delta id", () => {
-    const store = openStore(gitDir);
+    const store = openFixtureStore();
     const chainId = store.beginChain(workspaceDir);
     const v1 = store.save(chainId, {
       process: "TS-builder-bun",
