@@ -102,15 +102,28 @@ engineered by sol on the box and reviewed by Fable here, per ADR-0033. They are
 not authored locally, and the anchor is materially larger and more delicate
 than the allowlist line. ^constraint ^adr-0033>}
 
-### 2.2 The twin
+### 2.2 The twin — divergence, chosen and recorded
 
-{<Taken from the review: the Rust `ENV_ALLOWLIST` has an advisory TS twin
-(`spawn.ts:71`), launch.rs:287 asserts the native child env is reconstructed
-from "exactly" those eight names, and a frozen test pins both membership and
-`length === 8`. So the allowlist change is NOT box-only: it carries a local TS
-leg and a test amendment, or a deliberately recorded twin-divergence with the
-launch.rs comment corrected. Silently changing one side falsifies a stated
-invariant. ^constraint ^twin ^correction>}
+{<The review found that the Rust `ENV_ALLOWLIST` has an advisory TS twin
+(`spawn.ts:71`), that launch.rs asserts the native child env is reconstructed
+from "exactly" those eight names, and that a frozen test pins both membership
+and `length === 8`. Following that thread further changes the answer: the eight
+names are pinned by a FROZEN CONTRACT — `specs/contracts/m3-interfaces.rn:405`
+states "exactly: PATH, HOME, LANG, LC_ALL, TERM, TMPDIR, SOVERAIN_HOME,
+HARK_SHADOW", and `m7-interfaces.rn:427` depends on that set. ^evidence
+^frozen-contract>}
+
+{<So the twins DIVERGE, deliberately, and the divergence is the cheaper and
+more honest change. `CODEX_HOME` is meaningful only on the native box path
+that launches codex; the advisory TS path launches `claude` on a developer's
+Mac and gains nothing from it. Widening a frozen m3 surface — and sweeping
+every sibling suite that asserts the old set — to serve a box-only need would
+be a large, contract-amending change bought for no advisory benefit. The native
+allowlist becomes nine; the advisory twin stays eight per m3 §2.4; and
+launch.rs's "exactly the advisory twin's eight names" comment is corrected to
+state the divergence and its reason, so the invariant is repaired by making the
+comment true rather than by making the code match a stale sentence.
+^decision ^divergence ^why>}
 
 ### 2.3 The exfiltration risk, and a correction to the review's mitigation
 
