@@ -20,6 +20,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { basename, dirname, join } from "node:path";
 import {
   ObjectStore,
   decodeCommit,
@@ -77,6 +78,10 @@ export type SaveRecord = {
 export interface WritStore {
   readonly objects: ObjectStore;
   readonly refs: RefStore;
+  /** The split threshold `chain.ts`'s sharded reverse map honours. */
+  readonly shardSplitThreshold: number;
+  /** Where derived structures live — ALWAYS outside the object database. */
+  readonly indexRoot: string;
   beginChain(workspaceDir: string, base?: string): string;
   save(chainId: string, input: SaveInput): string;
   chainLength(chainId: string): number;
@@ -91,6 +96,22 @@ export interface WritStore {
 }
 
 // ─── pinned identity (§3 / BC5: never the wall clock) ───────────────────────
+
+/** Default when a caller configures none; `chain.ts` carries the same fallback. */
+const DEFAULT_SHARD_SPLIT_THRESHOLD = 3;
+
+/**
+ * Where derived structures go when a caller names no root. NEVER inside the
+ * object database — the placement law of §2.0 is that the derived index lives
+ * outside it, and a default that violated that law would make every
+ * unconfigured store a placement bug.
+ */
+function defaultIndexRoot(commonGitDir: string): string {
+  const home = process.env["SOVERAIN_HOME"];
+  const libraryId = basename(commonGitDir) === ".git" ? basename(dirname(commonGitDir)) : basename(commonGitDir);
+  if (home !== undefined && home !== "") return join(home, "writ", "index", libraryId);
+  return join(dirname(commonGitDir), ".writ-index", libraryId);
+}
 
 const PINNED_IDENTITY = "Writ <writ@soverain.invalid> 0 +0000";
 const ANCHOR_MESSAGE = "writ-anchor\n";
@@ -227,14 +248,23 @@ function lookupPathInTree(store: ObjectStore, treeOid: string, pathBytes: Uint8A
 
 export function openStore(
   gitDir: string,
-  // Accepted for interface fidelity; this module's save path needs neither
-  // — sharding and secondary indexes are a different module's concern.
   options?: { shardSplitThreshold?: number; indexRoot?: string },
 ): WritStore {
   const objects = new ObjectStore(gitDir);
   const refs = new RefStore(gitDir);
   const chains = new Map<string, ChainState>();
-  void options;
+
+  // {<The save path needs neither of these — sharding and the derived index are
+  //  other modules' concerns — but DISCARDING them was wrong: `openStore` is the
+  //  only place a caller can configure them, so a store that swallowed them left
+  //  the configured threshold unreadable and the index root unknowable, and
+  //  `chain.ts` had to fall back to an internal default while `reconstruct.ts`
+  //  would have had nowhere stated to put its ladder. They are held and SURFACED
+  //  here, and consumed by the modules that own those structures. The index root
+  //  defaults to the placement law's location, never to anything inside `.git`.
+  //  ^why ^configuration ^placement>}
+  const shardSplitThreshold = options?.shardSplitThreshold ?? DEFAULT_SHARD_SPLIT_THRESHOLD;
+  const indexRoot = options?.indexRoot ?? defaultIndexRoot(refs.commonGitDir);
 
   function requireChain(chainId: string): ChainState {
     const chain = chains.get(chainId);
@@ -423,6 +453,8 @@ export function openStore(
   return {
     objects,
     refs,
+    shardSplitThreshold,
+    indexRoot,
     beginChain,
     save,
     chainLength,
