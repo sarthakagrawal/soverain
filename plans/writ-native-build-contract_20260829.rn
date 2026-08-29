@@ -252,6 +252,21 @@ PREDECESSOR content. Canonicalization iterates to a fixed point and is total and
 idempotent: `canon(canon(d)) = canon(d)` for every d, which is a property test.
 ^encoding ^canonical>}
 
+{<AND THIS FORM COMPLETES ADR §B.1'S, NORMATIVELY — P7, taken on the contract
+side because the verdict offers either side and only this one is amendable
+today. §B.1 states the canonical form WITHOUT the removed-equals-inserted rule,
+so read alone it makes the ADR's own decision 3(c) obligation — that `inv(d) ∘ d`
+canonicalizes to the identity — unsatisfiable, since an X-for-X hunk survives
+canonicalization under §B.1's list and the composition reduces to a chain of
+replacements rather than to hunkCount = 0. The rule above IS §B.1's form plus the
+one clause that makes §B.1's own obligation true; where the two texts differ, THE
+FORM ABOVE IS THE IDENTITY-BEARING ONE and §B.1 is read as completed by it. This
+is a completion, not a disagreement, and it is stated here rather than argued:
+the delta's identity bytes are what §2.1 says they are. THE ADR-SIDE HALF IS
+OWED — one clause in §B.1 carrying this rule — and is queued for the next
+amendment round rather than silently assumed; until it lands, this sentence is
+the authority a reviewer should grade against. ^law ^p7 ^completes-b1 ^owed>}
+
 - **Identity delta**: hunkCount = 0.
 - **Whole-content replace** (the pinned fallback of decision 2b): exactly one
   hunk, offset 0, removed = the entire predecessor content, inserted = the
@@ -454,12 +469,25 @@ type Edit =
   | { path: string; kind: "captured"; ops: readonly CapturedOp[] }
   | { path: string; kind: "boundary"; previous: Uint8Array; next: Uint8Array }
   | { path: string; kind: "delete"; previous: Uint8Array };
-type SaveInput = { process: string; instant: number; edits: readonly Edit[] };
+type SaveInput = { process: string; instant: number; edits: readonly Edit[];
+                   resolution?: ResolutionInput };
+type ResolutionInput = { inputLeaves: readonly Oid[];   // N-ary, see below
+                         rejected: readonly Oid[] };    // decision 8's R
+type CheckpointRequest = { kind: "look-or-branch" | "completion-return";
+                           message: string; author: string; instant: number };
 interface WritStore { objects; refs; beginChain(workspaceDir, base?); save(chainId, input);
                       chainLength; anchorCommits; checkpointCount;
                       replayMatchesCheckpoint; sealChain; now; between;
                       deltaApplicationCount; divergenceEvents }
-openStore(gitDir, options?: { shardSplitThreshold?: number }): WritStore
+openStore(gitDir, options?: { shardSplitThreshold?: number;
+                              indexRoot?: string }): WritStore
+
+// native/merge.ts
+checkNoLostUpdate(inputLeaves: readonly Oid[], resolutionLeaf: Oid,
+                  rejected: readonly Oid[]): boolean       // N-ary, never binary
+
+// native/events.ts — the module home for every operational event helper
+divergenceEvents(store, chainId): readonly DivergenceEvent[]
 ```
 
 {<THE FIRST CLOSED CHOICE: A CAPTURED OPERATION STREAM HAS AN ENTRY POINT.
@@ -484,6 +512,85 @@ checkpoint request's instant are supplied by the caller and recorded once
 (§3's commit-metadata clause). No function under `native/` reads a clock. That
 is what makes a crash retry re-mint byte-identical objects, and it is a one-line
 grep to check. ^law ^no-clock>}
+
+{<THE FIVE REMAINING CHOICES THE SUITES HAD MADE FOR THEMSELVES, pinned here so
+the inversion §5 exists to prevent does not survive in five smaller places. Each
+was, until this subsection, stated by a test and by nothing normative.
+
+1. `SaveInput.resolution` IS THE RESOLVING SAVE'S ENTRY POINT. A save carrying it
+   is a resolving save: it mints the resolution-writing of §2.4 and takes the
+   §3 s2 blob list's third entry. A save without it never mints one. `rejected`
+   is decision 8's R and is REQUIRED to be complete — a resolution that drops a
+   delta without naming it there is refused, which is the D8 row of §7 and the
+   one clause that makes the containment order evaluable.
+2. `checkNoLostUpdate` IS N-ARY, NEVER BINARY. Its first parameter is a LIST of
+   input leaves, because decision 8's order is containment of `H(·) ∪ R(·)` over
+   SETS and a merge of three leaves is not two merges of two — a binary signature
+   would silently make the property associative, which it is not required to be,
+   and would let a three-way resolution pass by discarding one leaf's history
+   through a pair that never names it. A test that calls it with three leaves is
+   part of the merge suite, and a binary-only implementation cannot compile
+   against this signature, which is the point of pinning it here.
+3. THE CHECKPOINT REQUEST CARRIES `author`. §B.5's message-writing enumerates the
+   AUTHOR IDENTITY as one of its three metadata facts, and §3's k5 rule mints the
+   checkpoint commit's author and committer FROM that writing; neither is
+   satisfiable if the request has no field to carry it. It is a caller input for
+   the same reason the instant is: a function under `native/` that resolved an
+   author from the environment would break cross-machine determinism (T7) in a
+   way no test of the store alone could see.
+4. THE EVENT HELPERS LIVE IN `native/events.ts`. `divergenceEvents` is exported
+   from there and re-exported through the store interface; no event helper lives
+   in `checkpoint.ts` or `chain.ts`, so the query surface has ONE home and a
+   reader looking for "where do events come from" has one answer. Note the
+   standing ADR-side gap this does NOT close: §B.0 assigns a divergence event NO
+   authority row, which is P8 and is owed to the next amendment round — this
+   sentence pins the MODULE, not the fact's holder, and an implementer must not
+   read it as licence to invent a durable structure. Until P8 lands, a divergence
+   event's durable carrier is the correction delta and its attributed
+   process-writing, which §B.0 already holds rows for.
+5. THE BENCH SIZES ARE 1 000 / 4 000 / 16 000 SAVES, the three points §6's gate
+   is measured at, chosen because the A5 replay already measured the substrate at
+   exactly those three and a bench that moves its own x-axis between runs cannot
+   show a regression. The 16× span is what makes a quadratic term visible: a
+   linear series stays flat per save across it and the measured pre-amendment
+   defect grew 29.9× over the same span.
+^law ^api ^five-gaps ^p5-residue>}
+
+{<AND `openStore` TAKES AN EXPLICIT INDEX ROOT — P9, taken. Without it the
+placement law of §2.0 (jump-deltas, the reverse map and the shards live OUTSIDE
+the object database) is asserted by no test that can fail: every suite would
+either write into the developer's real `$SOVERAIN_HOME` or silently accept an
+implementation that kept its index inside `.git`, which is the exact shape of a
+law with no teeth. `indexRoot` defaults to `$SOVERAIN_HOME/writ/index/<library-id>`
+and EVERY suite passes a fixture path. One case in the chain suite sweeps the
+fixture's `.git` after a run that builds jump-deltas and a shard split, and fails
+if any index artifact is found there — that case is what converts §2.0's
+placement sentence from a claim into a check. ^law ^p9 ^index-root>}
+
+{<AND THE THREE SMALLER RESIDUES OF P5, closed in one paragraph because each is
+one sentence. HOST WIDTH reaches the pure functions as an ARGUMENT, never as
+ambient state: `ObjectStore.format` is read once at open from the library's own
+config, and every call into `hashObject` passes it explicitly — the pure
+functions stay pure and arity-1-plus-format, and no module-level variable holds a
+format, because a process that opened two libraries of different formats would
+otherwise mint one of them wrong with nothing to catch it. THE UNWRAPPED
+PROCESS'S NAME IS THE LITERAL `"unwrapped-process"`, a scope-qualified process
+name like any other and reserved: a save whose caller supplies it is refused, so
+the only writer that can mint it is the checkpoint's own correction path (§3 k4)
+and an attribution to it always means what decision 13 says it means. AND
+`beginChain(workspaceDir, base?)`'s BINDING IS NOT DURABLE AND MINTS NOTHING: the
+workspace association lives in the returned handle for the life of the store
+object and is gone when the process is. This is a deliberate refusal, not an
+omission. The alternative — a stored chain↔workspace record — would be a new
+object class with no row in §B.0's authority table, and this arc has now spent
+three gate passes on exactly that shape: machinery whose own sentences are
+complete while the standing laws that quantify over it go stale. Nothing in the
+design reads such a binding: a chain is reached by its id, its tip by
+`refs/writ/pending/<chain-id>`, and its base by the id's own derivation from
+(base checkpoint oid, per-process nonce). If a durable binding is ever genuinely
+needed, it arrives as an amendment with an authority row, not as an
+implementation detail. ^law ^p5-residue ^host-width ^unwrapped-process
+^chain-binding ^mints-nothing>}
 
 ---
 
@@ -981,3 +1088,37 @@ as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
   again before dispatch. §9 is filled from the A5 measurement, including its one
   adverse result — the pre-amendment anchor tree's super-linear byte growth,
   measured at 29.9× over a 16× save range, which the AD2 amendment removes.
+- 2026-08-29 (run 2 of the one-shot, third contract pass): the four advisories
+  the second review left owed are closed, and with them the five API choices the
+  suites had been making for themselves. P6 was already struck by the merge
+  gate's C3 and is verified struck here rather than re-taken. P7 is taken ON THE
+  CONTRACT SIDE, which is the half the verdict offers and the only half amendable
+  today: §2.1 now states that its canonical form COMPLETES ADR §B.1's, that the
+  completion is normative, and that the delta's identity bytes are what §2.1 says
+  — with the ADR-side clause named as OWED to the next amendment round rather
+  than assumed. P9 is taken in full: `openStore` admits an explicit `indexRoot`,
+  every suite passes a fixture path, and one chain-suite case sweeps the
+  fixture's `.git` for index artifacts, which is what turns §2.0's placement
+  sentence from a claim into a check — the law had, until now, no test that could
+  fail. P8 is NOT closed here and is deliberately not faked: a divergence event's
+  authority row lives in the ADR's §B.0 table, the ADR is under its gate and
+  cannot be amended in this session, so §2.5 pins the event helpers' MODULE while
+  saying plainly that it does not pin the fact's holder, and names the correction
+  delta plus its attributed process-writing as the durable carrier until the row
+  lands. THE FIVE API GAPS ARE PINNED: `SaveInput.resolution` as the resolving
+  save's entry point with a complete rejection set; `checkNoLostUpdate` as N-ARY,
+  because decision 8's order is containment over SETS and a binary signature
+  would let a three-way resolution pass by discarding a leaf no pair names; the
+  checkpoint request's `author`, without which §B.5's message-writing and §3's k5
+  rule are both unsatisfiable; `native/events.ts` as the one home for event
+  helpers; and the bench's three sizes fixed at 1 000 / 4 000 / 16 000, because a
+  bench that moves its own x-axis cannot show a regression and the A5 replay
+  already measured the substrate at those points. P5's three smaller residues go
+  with them: host width travels as an ARGUMENT and never as module state, so a
+  process holding two libraries of different formats cannot mint one of them
+  wrong; `"unwrapped-process"` is a RESERVED literal a caller may not supply, so
+  an attribution to it always means what decision 13 says; and `beginChain`'s
+  workspace binding is explicitly NOT DURABLE and mints nothing — a refusal
+  rather than an omission, taken because a stored binding would be a new object
+  class with no row in §B.0, which is the precise shape three design-gate passes
+  have now charged. Nothing in this pass adds an object class, a ref, or a step.
