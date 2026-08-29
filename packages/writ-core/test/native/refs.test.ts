@@ -406,7 +406,15 @@ describe("lock discipline, corrected (§2.3, §B.9)", () => {
     // to clear it — "an operator must act, and in exchange no concurrent
     // advance can ever be silently lost."
     expect(store.read(ref)).toBe(oidA);
-    expect(String((threw as Error).message)).toContain(ref);
+    const surfaced = String((threw as Error).message);
+    expect(surfaced).toContain(ref);
+    // The contract (§2.3(b), taking ADR §B.9(c)'s delegation) fixes the command
+    // the surfacing names. An operator who is told a lock blocks them and NOT
+    // how to clear it has been handed the stale-lock defect with extra steps.
+    expect(surfaced).toContain("writ unlock");
+    // NEGATIVE: it must NOT name the holder's process — that field was withdrawn
+    // with the holder token, and a surfacing may not name what nothing stores.
+    expect(surfaced.toLowerCase()).not.toContain("holder process");
   });
 });
 
