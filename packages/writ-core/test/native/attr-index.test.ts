@@ -28,19 +28,14 @@
  * stated once", so one thorough instance discharges the shared law (reconstruct.ts
  * and chain.ts carry the jump-delta and reverse-map instances of the same law).
  *
- * A NEW structure is added beside it, by deliberate contrast: the EVENT
- * DIRECTORY under `$SOVERAIN_HOME/writ/events/<library-id>/` (§B.0, §B.9),
- * which is NOT derived and NOT rebuildable — its loss costs the record of an
- * event, never a content fact, and it is written one new file per event,
- * never appended to. It is tested HERE, beside the derived index whose
- * placement law this suite already owns (`indexRootFor`), precisely to make
- * the derived/non-derived contrast checkable in one place. Its read/write
- * functions (`eventDirectoryFor`, `recordEvent`) are modelled as living in
- * `native/attr-index.ts` alongside `indexRootFor` — the module map does not
- * name an owner for the event directory, and this is the closest existing
- * thematic home ("$SOVERAIN_HOME placement laws"); flagged here as a judgment
- * call, not a pinned choice. ^contract ^corrected ^four-structures ^event-dir
- * ^judgment-call>}
+ * AND THE EVENT DIRECTORY THIS SUITE ONCE TESTED IS GONE. An earlier version
+ * exercised a non-derived event directory under
+ * `$SOVERAIN_HOME/writ/events/<library-id>/` as a deliberate contrast to the
+ * derived index. The third design-gate pass charged that structure as a T16
+ * FAIL and amendment P3-A4 withdrew it from the design entirely. The block at
+ * the foot of this file now defends its ABSENCE instead, which is the only
+ * honest shape for a suite whose subject was abolished. ^contract ^corrected
+ * ^four-structures ^p3-a4>}
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -55,7 +50,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
-import { AttrIndex, eventDirectoryFor, indexRootFor, recordEvent } from "../../src/native/attr-index.ts";
+import { AttrIndex, indexRootFor } from "../../src/native/attr-index.ts";
 import { evaluate, predicateDigest, type Predicate } from "../../src/native/desks.ts";
 import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
 import { CheckpointKind, mintCheckpoint } from "../../src/native/checkpoint.ts";
@@ -439,80 +434,54 @@ describe("index placement is outside the repository (§B.2, §B.15)", () => {
   });
 });
 
-// ─── the event directory is NOT derived, and is NOT rebuildable (§B.0) ─────
+// ─── the event directory DOES NOT EXIST, and this suite defends its absence ──
 
-describe("the event directory is NOT derived, and is NOT rebuildable (§B.0, §B.9, §B.10)", () => {
-  law("the event directory sits under $SOVERAIN_HOME/writ/events/<library-id>/, distinct from the index root", () => {
-    const dir = eventDirectoryFor("some-library", "/some/home");
-    expect(dir.startsWith("/some/home")).toBe(true);
-    expect(dir).toContain(`${sep}writ${sep}events${sep}`);
-    expect(dir).not.toBe(indexRootFor("some-library", "/some/home"));
-  });
-
-  law("recording an event writes exactly one new file under the event directory", () => {
-    const libraryId = `lib-evt-${uniq++}`;
-    const dir = eventDirectoryFor(libraryId, home);
-    const before = existsSync(dir) ? listAll(dir).length : 0;
-    recordEvent(libraryId, home, { kind: "lock-break", ref: "refs/writ/pending/x" });
-    const after = listAll(dir).length;
-    expect(after).toBe(before + 1);
-  });
-
-  law("recording a second event mints a DISTINCT new file — no existing file is ever appended to", () => {
-    const libraryId = `lib-evt-${uniq++}`;
-    const dir = eventDirectoryFor(libraryId, home);
-    recordEvent(libraryId, home, { kind: "lock-break", ref: "a" });
-    const firstGeneration = listAll(dir).filter((rel) => statSync(join(dir, rel)).isFile());
-    const sizesBefore = new Map(firstGeneration.map((rel) => [rel, statSync(join(dir, rel)).size]));
-
-    recordEvent(libraryId, home, { kind: "lock-break", ref: "b" });
-    const secondGeneration = listAll(dir).filter((rel) => statSync(join(dir, rel)).isFile());
-
-    expect(secondGeneration.length).toBe(firstGeneration.length + 1);
-    // NEGATIVE: no file that already existed changed size — an append would
-    // grow an existing file in place rather than mint a new one.
-    for (const rel of firstGeneration) {
-      expect(statSync(join(dir, rel)).size).toBe(sizesBefore.get(rel));
+/*
+ * {<CORRECTED under §5's subordination clause, and this is the clearest
+ *  instance of the hazard that clause exists for. An earlier version of this
+ *  block contained five laws EXERCISING an event directory under
+ *  `$SOVERAIN_HOME/writ/events/<library-id>/` — writing it, proving one file
+ *  per event, proving no append, proving its loss costs no content fact. Every
+ *  one of those laws would have gone GREEN against a structure the design no
+ *  longer has: the third design-gate pass charged the directory as a T16 FAIL
+ *  (a §B.0 sole authority carried by no exportable artifact and denied by
+ *  §B.12's own O2 sentence) and amendment P3-A4 WITHDREW IT ENTIRELY —
+ *  operational events are written to whatever channel the enclosing layer
+ *  already owns, and no decision in this design reads them.
+ *
+ *  A suite is the dispatch payload, so a suite written before an amendment does
+ *  not merely contain a mistake: it builds the abolished design, green, and no
+ *  gate downstream can tell. The block is therefore INVERTED rather than
+ *  deleted — the removal is itself a law now, so that an implementer who
+ *  "helpfully" reintroduces the directory fails a test instead of passing one.
+ *  ^contract ^corrected ^subordination ^p3-a4 ^abolished-structure>}
+ */
+describe("the event directory was WITHDRAWN by P3-A4, and writ mints no such structure", () => {
+  law("native/attr-index.ts exports no event-directory writer of any name", async () => {
+    const mod = await import("../../src/native/attr-index.ts");
+    for (const forbidden of ["eventDirectoryFor", "recordEvent", "readEvents", "eventsFor"]) {
+      expect(Object.keys(mod)).not.toContain(forbidden);
     }
   });
 
-  law("NEGATIVE: deleting the event directory loses the record of the event, and NO content fact", () => {
-    const libraryId = `lib-evt-${uniq++}`;
-    trackOneFile(`evtloss-${libraryId}`, "evtloss/a.ts", "kept\n");
-    recordEvent(libraryId, home, { kind: "lock-break", ref: "gone" });
-    const dir = eventDirectoryFor(libraryId, home);
-    expect(existsSync(dir)).toBe(true);
-    expect(listAll(dir).length).toBeGreaterThan(0);
-
-    rmSync(dir, { recursive: true, force: true });
-    expect(existsSync(dir)).toBe(false);
-
-    // The tracked CONTENT fact is untouched: it lives in the git object
-    // database, which recordEvent/eventDirectoryFor never touch, and a fresh
-    // index rebuild from that authority still finds it.
+  law("NEGATIVE: a full save-and-rebuild cycle creates nothing under $SOVERAIN_HOME/writ/events", () => {
+    const eventsRoot = join(home, "writ", "events");
+    trackOneFile(`noevt-${uniq++}`, "noevt/a.ts", "kept\n");
     const root = freshIndexRoot();
     const index = new AttrIndex(root, store);
     index.rebuild();
-    expect(index.query(tsExtensionQuery())).toContain("evtloss/a.ts");
+    expect(index.query(tsExtensionQuery())).toContain("noevt/a.ts");
 
-    // And nothing rebuilds the event directory on its own — it stays gone
-    // until the NEXT event, which is the whole point of "not derived".
-    expect(existsSync(dir)).toBe(false);
+    // The whole point of the withdrawal: the ordinary path mints no event
+    // structure at all. If this directory ever appears, some module has
+    // reintroduced a §B.0 authority the design deleted.
+    expect(existsSync(eventsRoot)).toBe(false);
   });
 
-  law("NEGATIVE: an index rebuild never reads the event directory as an authority", () => {
-    const libraryId = `lib-evt-${uniq++}`;
-    trackOneFile(`evtauth-${libraryId}`, "evtauth/a.ts", "x\n");
-    recordEvent(libraryId, home, { kind: "lock-break", ref: "irrelevant" });
-    const dir = eventDirectoryFor(libraryId, home);
-    for (const rel of listAll(dir)) {
-      const abs = join(dir, rel);
-      if (statSync(abs).isFile()) writeFileSync(abs, "GARBAGE-NOT-A-VALID-EVENT");
-    }
-    const root = freshIndexRoot();
-    const index = new AttrIndex(root, store);
-    expect(() => index.rebuild()).not.toThrow();
-    expect(index.query(tsExtensionQuery())).toContain("evtauth/a.ts");
+  law("the index root is still placed under the home, and is not an events path", () => {
+    const root = indexRootFor("some-library", "/some/home");
+    expect(root.startsWith("/some/home")).toBe(true);
+    expect(root).not.toContain(`${sep}events${sep}`);
   });
 });
 

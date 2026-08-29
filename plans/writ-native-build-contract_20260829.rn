@@ -483,8 +483,10 @@ openStore(gitDir, options?: { shardSplitThreshold?: number;
                               indexRoot?: string }): WritStore
 
 // native/merge.ts
-checkNoLostUpdate(inputLeaves: readonly Oid[], resolutionLeaf: Oid,
-                  rejected: readonly Oid[]): boolean       // N-ary, never binary
+checkNoLostUpdate(store, baseCommit: Oid, inputLeaves: readonly Oid[],
+                  resolutionLeaf: Oid): { satisfied: boolean; missing: readonly Oid[] }
+                  // inputLeaves is N-ARY, never a pair; `missing` NAMES what was dropped
+mergeLeaves(...)  // the exact export set of merge.ts is these two and nothing else
 
 // native/events.ts — the module home for every operational event helper
 divergenceEvents(store, chainId): readonly DivergenceEvent[]
@@ -523,14 +525,22 @@ was, until this subsection, stated by a test and by nothing normative.
    is decision 8's R and is REQUIRED to be complete — a resolution that drops a
    delta without naming it there is refused, which is the D8 row of §7 and the
    one clause that makes the containment order evaluable.
-2. `checkNoLostUpdate` IS N-ARY, NEVER BINARY. Its first parameter is a LIST of
-   input leaves, because decision 8's order is containment of `H(·) ∪ R(·)` over
-   SETS and a merge of three leaves is not two merges of two — a binary signature
-   would silently make the property associative, which it is not required to be,
-   and would let a three-way resolution pass by discarding one leaf's history
-   through a pair that never names it. A test that calls it with three leaves is
-   part of the merge suite, and a binary-only implementation cannot compile
-   against this signature, which is the point of pinning it here.
+2. `checkNoLostUpdate` TAKES AN N-ARY LEAF LIST, NEVER A PAIR, and returns the
+   dropped ids rather than a bare boolean. Decision 8's order is containment of
+   `H(·) ∪ R(·)` over SETS, and a merge of three leaves is not two merges of
+   two: a binary signature would silently make the property associative, which
+   it is not required to be, and would let a three-way resolution pass by
+   discarding one leaf's history through a pair that never names it. The merge
+   suite calls it with three leaves for exactly that reason. It reads the
+   rejection sets from the STORE rather than from an argument, because R has a
+   stored home (§2.4's resolution-writing) and a checker handed its own answer
+   checks nothing — this is the difference between auditing the record and
+   trusting the caller. `missing` names what was dropped, so a refusal is
+   actionable instead of merely negative. (An earlier draft of this subsection
+   pinned a three-argument boolean form that took `rejected` as a parameter;
+   the merge suite already encoded the better shape, and the contract is
+   corrected TO the suite here rather than the suite broken to the contract —
+   §5 makes §2 win a conflict, not win an argument.)
 3. THE CHECKPOINT REQUEST CARRIES `author`. §B.5's message-writing enumerates the
    AUTHOR IDENTITY as one of its three metadata facts, and §3's k5 rule mints the
    checkpoint commit's author and committer FROM that writing; neither is
