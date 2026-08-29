@@ -30,30 +30,54 @@ export const AGENT_TIMEOUT_MS = 15 * 60_000;
 interface Agent {
   readonly name: string;
   readonly bin: string;
-  /** Argv after the binary. The brief always arrives on STDIN. */
-  readonly argv: readonly string[];
+  /**
+   * The flags RECKON chooses. Guarded against credentials — unlike the brief,
+   * which is the person's own words and is never inspected for key shapes.
+   */
+  readonly flags: readonly string[];
+  /** How the brief reaches this agent. Verified per CLI, not assumed. */
+  readonly deliver: "stdin" | "argv";
+  /** The flag the brief follows, when it is delivered in argv. */
+  readonly promptFlag?: string;
 }
 
 /**
- * {<Both agents are handed the brief on STDIN rather than in argv. A brief
- * carries a task title a person typed, so it can hold quotes, newlines and
- * anything else; argv is where that becomes a quoting bug, and on a long brief
- * an argv-length limit besides. It also keeps the command line short enough to
- * be read in a refusal. ^decision ^the-brief-goes-on-stdin>}
- */
-/**
- * {<`codex` gets `--skip-git-repo-check` and `--sandbox read-only`, and both
- * follow from the temp-directory rule above rather than softening it. Codex
- * refuses to start outside a git repository unless told the absence is
- * deliberate — it is: reckon deliberately started it somewhere it can do no
- * harm. And read-only is the sandbox that matches what was asked for, since
- * this run answers a question and has nothing to write. The two flags say to
- * the tool what the cwd already says to the filesystem.
- * ^decision ^an-agent-answering-a-question-gets-no-repo>}
+ * {<STDIN is PREFERRED for the brief, and it is not always available. A brief
+ * carries a title a person typed, so it holds quotes, newlines and anything
+ * else; argv is where that becomes a quoting bug, and on a long brief an
+ * argv-length limit besides. `codex exec -` reads stdin and gets it. `agy`
+ * does NOT — verified by running it rather than assumed: handed the brief on
+ * stdin it answers "I'm ready, how can I help", which is a CLI that read no
+ * prompt at all and would have filed a note full of nothing. So delivery is a
+ * property of the agent, not a rule of the runner.
+ * ^decision ^stdin-where-it-is-read-argv-where-it-is-not>}
+ *
+ * {<`agy` is Antigravity, and it replaced the Gemini CLI here for a reason
+ * worth recording: `gemini` began refusing with `IneligibleTierError` — Google
+ * retired individual Code Assist for that client and asked users to migrate.
+ * The subscription is the same person's; only the door changed.
+ * ^decision ^agy-not-gemini-cli>}
+ *
+ * {<Both get a SANDBOX flag, and both follow from the temp-directory rule
+ * rather than softening it. Codex additionally refuses to start outside a git
+ * repository unless told the absence is deliberate — it is: reckon started it
+ * somewhere it can do no harm. The flags say to the tool what the cwd already
+ * says to the filesystem. ^decision ^an-agent-answering-a-question-gets-no-repo>}
  */
 const AGENTS: readonly Agent[] = [
-  { name: "gemini", bin: "gemini", argv: ["-p", "Answer the brief supplied on stdin."] },
-  { name: "codex", bin: "codex", argv: ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"] },
+  {
+    name: "agy",
+    bin: "agy",
+    flags: ["--sandbox", "--print-timeout", "10m"],
+    deliver: "argv",
+    promptFlag: "-p",
+  },
+  {
+    name: "codex",
+    bin: "codex",
+    flags: ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"],
+    deliver: "stdin",
+  },
 ];
 
 async function onPath(bin: string): Promise<boolean> {
@@ -119,16 +143,23 @@ interface Ran {
  * asked about. ^invariant ^an-agent-answering-a-question-gets-no-repo>}
  */
 async function runAgent(agent: Agent, prompt: string): Promise<Ran> {
-  const argv = [agent.bin, ...agent.argv];
-  assertNoCredentialFlags(argv);
+  // {<Only the FLAGS are guarded, never the brief. The flags are reckon's own,
+  //  and a credential in one would be reckon spending the wrong purse; the
+  //  brief is the person's words, and refusing a task because its title says
+  //  `sk-` would be a guard that punishes writing about credentials.
+  //  ^invariant ^guard-the-flags-not-the-prose>}
+  assertNoCredentialFlags([agent.bin, ...agent.flags]);
 
   const env = subscriptionEnv(process.env);
   assertSubscriptionOnly(env);
 
+  const argv = agent.deliver === "argv"
+    ? [...agent.flags, agent.promptFlag ?? "-p", prompt]
+    : [...agent.flags];
   const cwd = mkdtempSync(join(tmpdir(), `reckon-${agent.name}-`));
 
   return new Promise<Ran>((resolve, reject) => {
-    const child = spawn(agent.bin, [...agent.argv], { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(agent.bin, argv, { cwd, env, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); }, AGENT_TIMEOUT_MS);
@@ -147,7 +178,7 @@ async function runAgent(agent: Agent, prompt: string): Promise<Ran> {
     });
 
     child.stdin.on("error", () => undefined);
-    child.stdin.end(prompt, "utf8");
+    child.stdin.end(agent.deliver === "stdin" ? prompt : "", "utf8");
   });
 }
 

@@ -28,7 +28,7 @@ export const DEFAULT_RUNNER = "llm-cli";
  * The agents `llm-cli` dispatches to. Both always fire, because comparing two
  * answers to one brief over time is the stated point of having a brief.
  */
-export const DEFAULT_AGENTS: readonly string[] = ["gemini", "codex"];
+export const DEFAULT_AGENTS: readonly string[] = ["agy", "codex"];
 
 /**
  * {<Whether a runner can act is a QUESTION WITH A SENTENCE in it, not a

@@ -403,13 +403,13 @@ and versioned first; the run is a separate thing that happens to a record that
 already exists, so a refusal or a model that never answers costs the run and
 never the task.
 
-Both CLIs answer, one after the other, and each answer is filed as its own
-renown document under `notes/<task-id>/`:
+Both CLIs answer — `agy` (Antigravity) and `codex` — one after the other, and
+each answer is filed as its own renown document under `notes/<task-id>/`:
 
 ```
   ⋯ ^buy queued
   → 2 notes  buy an adjustable kettlebell
-      gemini: 4 rags — notes/buy-an-adjustable-kettlebell/…-gemini.rn
+      agy: 5 rags, 1 novel — notes/buy-an-adjustable-kettlebell/…-agy.rn
       codex: 3 rags — notes/buy-an-adjustable-kettlebell/…-codex.rn
 ```
 

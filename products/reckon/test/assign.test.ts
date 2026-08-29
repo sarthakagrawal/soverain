@@ -90,7 +90,7 @@ describe("the prompt is a renown document", () => {
   test("the transport is `runner` and the assignees are `agents`", () => {
     const text = serializeAssignment(newAssignment("buy", "kind", "which one", TODAY));
     expect(text).toContain("runner: llm-cli");
-    expect(text).toContain("agents: gemini, codex");
+    expect(text).toContain("agents: agy, codex");
     expect(text).not.toContain("model:");
   });
 
