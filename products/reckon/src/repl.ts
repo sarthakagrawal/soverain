@@ -242,6 +242,33 @@ export interface HeadingRow {
 export type Row = ListRow | HeadingRow;
 
 /**
+ * The `room`-tall window over `rows` starting at `from`, carrying the heading
+ * its first row belongs under.
+ *
+ * {<A window that opens in the MIDDLE of a run would show rows whose date is
+ * on a heading that has scrolled off — and since a headed row no longer says
+ * its own date, those rows would be undated on screen entirely. Scrolling must
+ * not be able to delete a fact. The heading is carried down at the cost of the
+ * window's last row, because the alternative is a block one line taller than
+ * `eraseBlock` was told about. ^invariant ^a-heading-follows-its-run-down>}
+ */
+export function withHeading(
+  rows: readonly Row[],
+  from: number,
+  room: number,
+): readonly Row[] {
+  const first = rows[from];
+  if (from === 0 || room <= 1 || first === undefined || first.kind !== "task") {
+    return rows.slice(from, from + room);
+  }
+  for (let at = from - 1; at >= 0; at -= 1) {
+    const row = rows[at];
+    if (row?.kind === "heading") return [row, ...rows.slice(from, from + room - 1)];
+  }
+  return rows.slice(from, from + room);
+}
+
+/**
  * Interleave due-date headings into a sorted list.
  *
  * {<A heading is emitted whenever the date CHANGES from the row above, which
@@ -1103,7 +1130,7 @@ export function runRepl(options: ReplOptions): Promise<number> {
     const rows = rowsOf(listed, tasks.waits, headed);
     const cursorAt = rows.findIndex((row) => row.kind === "task" && row.index === state.selected);
     const from = windowAt(rows.length, Math.max(0, cursorAt), listRoom);
-    state.rows = rows.slice(from, from + listRoom);
+    state.rows = withHeading(rows, from, listRoom);
 
     let menu: MenuView | null = null;
     if (items.length > 0) {

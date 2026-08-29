@@ -8,6 +8,7 @@ import {
   renderScreen,
   rowsOf,
   visibleWidth,
+  withHeading,
   type ListRow,
   type Row,
   type Screen,
@@ -570,5 +571,36 @@ describe("the count line under a headed list", () => {
     ];
     const drawn = renderScreen(screen(EMPTY, rows, { headed: true, total: 2 }), 100, PLAIN);
     expect(drawn.find((l) => l.includes("shown of"))).toContain("2 shown of 2");
+  });
+});
+
+/**
+ * {<A headed row does not say its own date, so a window that opened inside a
+ * run would show undated rows. Scrolling must not delete a fact.
+ * ^regression ^a-heading-follows-its-run-down>}
+ */
+describe("scrolling a headed list", () => {
+  const waits = new Map<string, Wait>();
+  const many = Array.from({ length: 6 }, (_, i) =>
+    task({ id: `t${String(i)}`, title: `thing ${String(i)}`, due: "2026-09-02" }),
+  );
+
+  test("a window that opens mid-run carries the heading down with it", () => {
+    const rows = rowsOf(many, waits, true);
+    expect(rows[0]?.kind).toBe("heading");
+    const windowed = withHeading(rows, 3, 3);
+    expect(windowed[0]).toEqual({ kind: "heading", label: "due 2026-09-02" });
+    expect(windowed.length).toBe(3);
+    expect(windowed.filter((r) => r.kind === "task").map((r) => (r as ListRow).index)).toEqual([3, 4]);
+  });
+
+  test("a window already starting on its heading is left alone", () => {
+    const rows = rowsOf(many, waits, true);
+    expect(withHeading(rows, 0, 3)).toEqual(rows.slice(0, 3));
+  });
+
+  test("an unheaded list is windowed as it always was", () => {
+    const rows = rowsOf(many, waits, false);
+    expect(withHeading(rows, 2, 3)).toEqual(rows.slice(2, 5));
   });
 });
