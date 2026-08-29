@@ -1,0 +1,206 @@
+# Disposal manifest — the blocked Version/Shelf writ candidate
+
+## Status
+
+{<record: disposal-manifest
+schema: soverain/disposal-manifest@1
+authored: 2026-08-29, Opus 5 orchestrator, under
+  plans/PLAN_writ-native-oneshot_20260829.rn §7 E4
+subject: the bytes of the writ-redesign candidate blocked at the 2026-08-21
+  merge gate (writ-redesign-gate-review.rn), which w1 option D disposes of by
+  DISCARD rather than repair
+status: PREPARED AND NOT EXECUTED — this run does not delete anything
+^disposal-manifest ^writ-redesign ^not-executed>}
+
+{<WHY THIS IS PREPARED AND NOT RUN. w1-D says the candidate's bytes are
+discarded, and the physical delete is nonetheless withheld from this run on
+purpose: every path below is UNTRACKED or an uncommitted working-tree
+modification, so deleting it is unrecoverable — there is no git object behind
+it to restore from. An agent that is wrong about one line of this inventory
+destroys work no reflog can return. The delete is therefore the human's act,
+taken against this list, after the archive below is confirmed to exist.
+^constraint ^hazard ^irreversible>}
+
+{<WHAT IS NOT IN THIS MANIFEST, and must never be swept with it: the user's own
+working-tree modifications to root `README.md`,
+`products/renown-vscode/renown-vscode.vsix`, and the untracked
+`.cowork-snapshot.tar.gz` (a sandbox cache tarball that is not the user's work
+and must never be committed either); the three PRE-STAGED index entries from
+other sessions
+(`fleet/type-change-proposals/agent-authored-protected-change-workflow.rn`,
+`fleet/type-change-proposals/renown-workbench-boundary.rn`,
+`products/renown-vscode/test/workbench-document.test.ts`); every file under
+`packages/writ-core/test/native/` and `packages/writ-core/src/native/`, which is
+THIS run's work and not the candidate's; `prompts/**`, which is the user's
+append-only intent dataset. ^constraint ^preservation ^exclusions>}
+
+## 1 — The archive command, to be run FIRST
+
+{<Nothing below is deleted until this archive exists and lists what it should.
+The archive is written OUTSIDE the repository so that a later `git clean` cannot
+take it too. ^procedure ^first>}
+
+```sh
+cd /Users/atlantic-01/dev/soverain2
+tar --create --gzip \
+  --file "$HOME/writ-redesign-candidate-$(date +%Y%m%d-%H%M%S).tar.gz" \
+  fleet/type-change-candidates/staging/writ-redesign \
+  fleet/type-change-proposals/writ-redesign.rn \
+  packages/version-core packages/memore packages/writ \
+  packages/renown-rnd/src/version-store.ts packages/renown-rnd/test \
+  packages/harkness-run/src/record-audit-store.ts \
+  packages/harkness-run/test/record-audit-store.test.ts \
+  packages/writ-core/src/git-bridge.ts packages/writ-core/src/git-export.ts \
+  packages/writ-core/src/git-lineage.ts packages/writ-core/src/git-shelf.ts \
+  packages/writ-core/src/json.ts packages/writ-core/src/record.ts \
+  packages/writ-core/src/shelf.ts packages/writ-core/src/vnext.ts \
+  packages/writ-core/src/workspace.ts \
+  packages/writ-core/test/git-bridge.test.ts packages/writ-core/test/git-export.test.ts \
+  packages/writ-core/test/git-lineage.test.ts packages/writ-core/test/git-shelf.test.ts \
+  packages/writ-core/test/json.test.ts packages/writ-core/test/shelf-contract.test.ts \
+  packages/writ-core/test/shelf.test.ts packages/writ-core/test/workspace.test.ts
+```
+
+{<Then, before deleting anything, diff the archive's member list against §2 and
+§3 of this manifest. A member in the archive that is not in this manifest is a
+mistake in the archive; a path in this manifest that is not in the archive is a
+mistake in the delete. ^procedure ^verify>}
+
+## 2 — Untracked bytes: the staged protected candidate
+
+{<Twenty-eight files under `fleet/type-change-candidates/staging/writ-redesign/`,
+staged inert for the ceremony that ADR-0022 requires and that w1-D cancels. Their
+SHA-256 digests as of 2026-08-29 are recorded so a later reader can prove nothing
+changed between this manifest and the delete. ^inventory ^staged>}
+
+| digest (sha256, first 16) | path under `fleet/type-change-candidates/staging/writ-redesign/` |
+|---|---|
+| `81958a4d0079f156` | `conformance/renown-e2e/vscode-doc-claims.ts` |
+| `dc239ecdc31a7911` | `conformance/writ/version.test.ts` |
+| `d0f076ba8498e064` | `packages/harkness-run/package.json` |
+| `30fcc033f3cca606` | `packages/harkness-run/src/index.ts` |
+| `20928bdd37d58af9` | `packages/memore/package.json` |
+| `49001d79c8c023af` | `packages/memore/src/index.ts` |
+| `e8fb4b6a5e452579` | `packages/renown-identity/package.json` |
+| `1e3dfbebd2601031` | `packages/renown-identity/src/index.ts` |
+| `f225a95eabf364e2` | `packages/renown-rnd/package.json` |
+| `0954b546cc3fe056` | `packages/renown-rnd/src/index.ts` |
+| `41d4b819cf02232a` | `packages/version-core/package.json` |
+| `3cb641d4da631ab6` | `packages/version-core/src/index.ts` |
+| `a3eed14cfb9c5457` | `packages/writ-core/package.json` |
+| `4aa11e0fc049d6bc` | `packages/writ-core/src/desk.ts` |
+| `b087173686e5d574` | `packages/writ-core/src/index.ts` |
+| `81f26f91056e791d` | `packages/writ/package.json` |
+| `433a154b83c94630` | `packages/writ/src/index.ts` |
+| `46fda624d36f3ffc` | `products/renown-vscode/package.json` |
+| `a6e15ba9a3df5125` | `protected-paths.json` |
+| `b069290726f8d371` | `specs/contracts/v-interfaces.rn` |
+| `146e356f2474a4b5` | `staging.test.ts` |
+| `ae47e9b2894ce8c2` | `tsconfig.harkness-run.json` |
+| `a523180383a8277b` | `tsconfig.memore.json` |
+| `b7fd2442b1f7b9b5` | `tsconfig.renown-identity.json` |
+| `8e78947d8c296960` | `tsconfig.renown-rnd.json` |
+| `f83c3d22d04ab759` | `tsconfig.version-core.json` |
+| `066c8af316410714` | `tsconfig.writ-core.json` |
+| `c2f2f4d590945ba5` | `tsconfig.writ.json` |
+
+Plus the proposal that describes them: `fleet/type-change-proposals/writ-redesign.rn`.
+
+## 3 — Untracked bytes: the free implementation
+
+{<Whole packages, none of which exists on `main`: `packages/version-core/`
+(196 K), `packages/memore/` (188 K), `packages/writ/` (176 K). Plus the
+candidate's files added to packages that DO exist on main, which must be deleted
+file by file rather than by directory. ^inventory ^free>}
+
+- `packages/version-core/` — entire directory (`src/blake3.ts`, `src/version.ts`,
+  `src/testing.ts`, `test/version.test.ts`, `tsconfig.json`).
+- `packages/memore/` — entire directory (`src/cli.ts`, `src/memore.ts`,
+  `test/memore.test.ts`, `tsconfig.json`).
+- `packages/writ/` — entire directory (`src/cli.ts`, `test/cli.test.ts`,
+  `test/node-bin.test.ts`, `tsconfig.json`).
+- `packages/renown-rnd/src/version-store.ts`, `packages/renown-rnd/test/`.
+- `packages/harkness-run/src/record-audit-store.ts`,
+  `packages/harkness-run/test/record-audit-store.test.ts` — left in place by the
+  F3 revert as "unreferenced by anything … unreviewed cleanup for later"
+  (writ-git-native-redesign.rn changelog); this manifest is that later.
+- `packages/writ-core/src/`: `git-bridge.ts`, `git-export.ts`, `git-lineage.ts`,
+  `git-shelf.ts`, `json.ts`, `record.ts`, `shelf.ts`, `vnext.ts`, `workspace.ts`.
+- `packages/writ-core/test/`: `git-bridge.test.ts`, `git-export.test.ts`,
+  `git-lineage.test.ts`, `git-shelf.test.ts`, `json.test.ts`,
+  `shelf-contract.test.ts`, `shelf.test.ts`, `workspace.test.ts`.
+
+{<NOT `packages/writ-core/src/native/` or `packages/writ-core/test/native/` —
+those are the git-native engine this run builds. A directory-level sweep of
+`packages/writ-core` would take them; the delete must be file-by-file.
+^hazard ^do-not-sweep>}
+
+## 4 — Modified tracked files: RESTORE, do not delete
+
+{<These files exist on `main` and carry uncommitted candidate edits. Disposal
+here means `git checkout --` (restore the committed bytes), never `rm`. Each is
+listed with what the candidate did to it. ^inventory ^restore>}
+
+- `packages/writ-core/tsconfig.json` — adds references to `../soverain-sqlite`
+  and `../version-core`, neither of which exists on main. Restoring this is what
+  makes a clean build of writ-core possible without the deleted packages.
+- `packages/writ-core/src/git.ts`, `packages/writ-core/src/history.ts`,
+  `packages/writ-core/test/read-history.test.ts`.
+- `packages/renown-identity/src/binding.ts`, `src/cli.ts`, `src/edits.ts`,
+  `src/expand.ts`, `test/binding.test.ts`, `tsconfig.json` — the undeclared
+  `@soverain/version-core` and `@soverain/writ-core` imports the gate verified
+  directly (`binding.ts:23`, `:30`).
+- `products/renown-vscode/src/save-commits.ts`, `test/save-commits.test.ts`,
+  `README.md`, `docs/user-guide.md`.
+- `adr/0019-git-pinned-rnd-projections.rn`, `fleet/src/capabilities.ts`,
+  root `package.json`, root `tsconfig.json`.
+
+```sh
+# Restore, one path at a time, after the archive exists. NOT `git checkout -- .`
+git checkout -- packages/writ-core/tsconfig.json
+git checkout -- packages/writ-core/src/git.ts packages/writ-core/src/history.ts
+git checkout -- packages/writ-core/test/read-history.test.ts
+git checkout -- packages/renown-identity/src/binding.ts packages/renown-identity/src/cli.ts
+git checkout -- packages/renown-identity/src/edits.ts packages/renown-identity/src/expand.ts
+git checkout -- packages/renown-identity/test/binding.test.ts packages/renown-identity/tsconfig.json
+git checkout -- products/renown-vscode/src/save-commits.ts products/renown-vscode/test/save-commits.test.ts
+git checkout -- products/renown-vscode/README.md products/renown-vscode/docs/user-guide.md
+git checkout -- adr/0019-git-pinned-rnd-projections.rn fleet/src/capabilities.ts
+git checkout -- package.json tsconfig.json
+```
+
+{<`adr/0022-receipt-gated-protected-changes.rn` and
+`adr/0033-sol-engineers-linux-fable-reviews.rn` are also modified in the working
+tree and are NOT listed above, because this run did not establish that their
+edits belong to this candidate. Verify their diffs before touching them; when in
+doubt, leave them. Root `README.md` is the user's and is excluded by §Status.
+^constraint ^uncertain>}
+
+## 5 — The delete commands, to be run by a human, after §1
+
+```sh
+cd /Users/atlantic-01/dev/soverain2
+rm -rf fleet/type-change-candidates/staging/writ-redesign
+rm -f  fleet/type-change-proposals/writ-redesign.rn
+rm -rf packages/version-core packages/memore packages/writ
+rm -f  packages/renown-rnd/src/version-store.ts
+rm -rf packages/renown-rnd/test
+rm -f  packages/harkness-run/src/record-audit-store.ts \
+       packages/harkness-run/test/record-audit-store.test.ts
+rm -f  packages/writ-core/src/{git-bridge,git-export,git-lineage,git-shelf,json,record,shelf,vnext,workspace}.ts
+rm -f  packages/writ-core/test/{git-bridge,git-export,git-lineage,git-shelf,json,shelf-contract,shelf,workspace}.test.ts
+# then the §4 restores
+```
+
+{<After the delete and the restores, the acceptance check is a full suite run in
+a CLEAN worktree cut from `main` compared against the dirty checkout: the two
+should agree except for this run's own `native/` additions. A delete that
+changes a test count anywhere else took something it should not have.
+^procedure ^acceptance>}
+
+## Changelog
+
+- 2026-08-29: prepared by the Opus 5 orchestrator from the working tree as found
+  at commit 9b663de, with digests taken the same day. NOT executed: every path
+  here is untracked or uncommitted, so the delete is unrecoverable and is the
+  human's act.

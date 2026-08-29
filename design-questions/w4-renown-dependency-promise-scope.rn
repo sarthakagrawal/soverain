@@ -1,0 +1,15 @@
+{<record: design-question
+schema: soverain/design-question@1
+id: w4-renown-dependency-promise-scope
+kind: question
+status: open
+phase: Writ redesign — V0–V5 merge gate (2026-08-21)
+title: What "Renown depends on nothing else" covers
+question: README §Renown promises Renown depends on nothing else in Soverain. The brief rules that this covers only renown-core and renown-index, and the redesign has renown-identity and renown-rnd import @soverain/writ-core and @soverain/version-core directly — so renown-lsp, renown-mcp, the VS Code extension (both bundles), shore, darksight and renown-workbench now carry writ-core, version-core, soverain-kernel and soverain-sqlite transitively. Is the promise scoped to the compiler and index only, or to the whole renown family?
+whyFundamental: It is the README's own promise and it fixes the package graph of your primary surface; the alternative (renown-identity declares the Lineage interface and writ-core implements it upstream, so no renown package imports writ) keeps the promise whole at the cost of one adapter package. Only the author of the promise can narrow it.
+options: Compiler and index only — accept the brief's ruling; renown-identity and renown-rnd may import writ-core and version-core || Whole family — renown-identity keeps only the Lineage interface; the Git- and Writ-backed implementations live outside renown (writ-core or an adapter package) and are injected; renown-rnd's Version-pinned store likewise moves out || Whole family except renown-rnd — the .rnd engine is already host-neutral plumbing and may depend on writ; identity stays interface-only
+recommendation: Whole family — architecture.rn's rule is that injection seams are interfaces declared by the consumer and implemented upstream, and the redesign's own Lineage type is exactly such a seam; the interface-only shape also removes the 227-second whole-repository adoption from every renown CLI call by construction, and the adoption-based Lineage as built already disagrees with Git on attribution whenever an unmerged branch or tag touches a card (44 such heads exist here).
+defaultIfUnanswered: No renown package gains a writ or version import — the renown-identity and renown-rnd changes are excluded from the first ceremony; cheapest to reverse because the edge can be added later and cannot be cheaply removed once protected barrels carry it.
+unblocks: The shape of the renown-identity, renown-rnd, and renown-vscode halves of the redesign, and whether the README sentence needs an amendment.
+answer:
+^design-question>}
