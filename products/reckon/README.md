@@ -394,6 +394,91 @@ stays in your scrollback.
 2026-08-29T01:42:08-04:00  0.5  63c79cc75c  reckon: pay-september-rent 0 -> 0.5 (transfer scheduled)
 ```
 
+## Assigned work: what a caret actually does
+
+A `^kind` with a brief behind it **fires when you press Enter**. The run is
+detached — the prompt comes straight back, because a to-do prompt that blocks
+thirty seconds on a model is a prompt you stop typing into. The task is saved
+and versioned first; the run is a separate thing that happens to a record that
+already exists, so a refusal or a model that never answers costs the run and
+never the task.
+
+Both CLIs answer, one after the other, and each answer is filed as its own
+renown document under `notes/<task-id>/`:
+
+```
+  ⋯ ^buy queued
+  → 2 notes  buy an adjustable kettlebell
+      gemini: 4 rags — notes/buy-an-adjustable-kettlebell/…-gemini.rn
+      codex: 3 rags — notes/buy-an-adjustable-kettlebell/…-codex.rn
+```
+
+The count line says how many runs are in flight (`2 queued`), and a finished
+run announces itself on one line above the block — the same surface a deferred
+task uses when it wakes. No bell. `/work <ref>` re-runs a kind whose brief has
+changed, or one for a task opened before its kind had a brief.
+
+### It spends a subscription, never API credit
+
+This is pinned, and the pin is a literal in [`src/billing.ts`](src/billing.ts):
+
+```ts
+export const BILLING: "subscription" = "subscription";
+```
+
+Deliberately **not** an environment variable, a flag, or a config file — every
+one of those can be set by a process, which means every one of them can be set
+by an agent, and spending real credit should be a decision a person makes in a
+diff another person can read. Flipping it turns `test/billing.test.ts` red on
+purpose: that test is not checking the constant, it is making the flip
+impossible to do quietly.
+
+Underneath the pin, three things enforce it rather than merely intending it:
+
+- every credential-shaped variable is **stripped** from the agent's
+  environment — the named ones, plus anything matching `*_API_KEY`, `*_SECRET`,
+  `*_CREDENTIALS`, and the Vertex path (`GOOGLE_GENAI_USE_VERTEXAI`,
+  `GOOGLE_CLOUD_PROJECT`), which bills a cloud project rather than a key;
+- the check runs on the environment **about to be handed over**, not on the
+  intention to scrub it, because the scrub and the spawn are two lines of code
+  and the failure mode is a third line appearing between them;
+- the command line is checked too, since `--api-key` reaches the same paid
+  endpoint with a perfectly clean environment.
+
+Each note records which variables were stripped, by name and never by value.
+
+### The queue compounds
+
+Runs queue **per runner**, and not to control cost. The runners are often
+building the system they run inside, so a run that starts after another has
+finished can read what that one wrote. That makes one law load-bearing, and it
+is the thing a naive queue gets wrong: a queued run resolves its brief, its
+vocabulary and its corpus context **at dispatch, never at enqueue**.
+Snapshotting the inputs when the task was opened would preserve the ordering
+and throw the benefit away — every run would go out with identical context and
+the queue would be pure latency.
+
+Each note therefore carries a `saw:` line naming the notes that already existed
+when it ran. Two answers to one brief with identical `saw:` lines changed their
+minds; a longer `saw:` line was told more.
+
+### Nothing unparseable enters the corpus
+
+Output is parsed before it is filed. A body that is not renown is written
+beside the note as `.raw` — the bytes are never thrown away — and the note says
+why, ragged `^quarantined`. A note also inherits the task's project and
+contexts, so a query for `#wellness` finds the research and the task together.
+
+The rags an agent is asked to use live in `assignments/vocabulary.rn`, injected
+into every brief and **checked, never enforced**: a rag the agent invented is
+kept and flagged `^novel-rag`, because a novel rag is the signal that the
+vocabulary needs a word.
+
+Agents run with their working directory in a **fresh temp directory**, not in
+the corpus. Both of these CLIs will happily edit the tree they are started in,
+and the tree they could damage is the one holding the very task records they
+were asked about.
+
 ## Completion is a number, not a status
 
 `0` is not started, `1` is done, and anything between is exactly what it looks

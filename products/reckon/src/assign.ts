@@ -35,6 +35,7 @@ import { assignSubject } from "./subject.js";
 import { commitFile, readTask, type SaveOutcome, type Store } from "./store.js";
 
 export const ASSIGNMENTS_DIR = "assignments";
+export const VOCABULARY_PATH = `${ASSIGNMENTS_DIR}/vocabulary.rn`;
 export const ASSIGNMENT_SCHEMA = "soverain/reckon-assignment@1";
 
 /**
@@ -230,6 +231,59 @@ export function parseAssignment(path: string, source: string): Assignment {
 
 // ─── the store side ──────────────────────────────────────────────────────────
 
+/**
+ * {<The rag vocabulary is a DOCUMENT, not a constant in this file, because a
+ * vocabulary the agent is merely told is a vocabulary that drifts. It is
+ * loaded, injected into every brief, and then CHECKED against what came back —
+ * see `src/note.ts`. Its seed lives here only so a fresh corpus has one; from
+ * the first edit onward the file on disk is the authority.
+ * ^decision ^the-vocabulary-is-a-document>}
+ */
+export const VOCABULARY_SEED = `{<record: vocabulary
+schema: soverain/reckon-vocabulary@1
+subject: the rags an assigned agent is asked to use, so that what it writes is
+  findable by the same corpus query as everything else
+^vocabulary ^reckon>}
+
+{<Rag every claim you make. A rag is \`^name\` written inline in the sentence it
+describes. Use these where they fit, and INVENT one where none does — a novel
+rag is a signal that this list needs a word, not an error. ^instruction>}
+
+- \`^purchase-type\` — a way of buying: new, used, rental, subscription, build.
+- \`^cost\` — a price, a range, or what a tier buys over the one below it.
+- \`^tradeoff\` — a thing gained against a thing given up, both named.
+- \`^regret\` — what people who did this wish they had known.
+- \`^prerequisite\` — what must be true or owned before this is possible.
+- \`^opens-up\` — what becomes possible afterwards that is not possible now.
+- \`^biohacking\` — a protocol or intervention aimed at the body's performance.
+- \`^cost-saving\` — a way to spend less for the same or a better outcome.
+- \`^vendor\` — a named supplier, shop or service.
+- \`^risk\` — a way this goes wrong, with the condition that triggers it.
+- \`^spec\` — a measurable property: a weight, a size, a material, a rating.
+- \`^alternative\` — a different way to reach the same end.
+
+{<Structure the answer as renown sequences — \`{< … ^rag>}\` — one per claim, so
+each claim carries its own rags rather than a block carrying a list of them.
+^instruction ^one-claim-one-sequence>}
+`;
+
+export function vocabularyPath(store: Store): string {
+  return join(store.root, VOCABULARY_PATH);
+}
+
+export function readVocabulary(store: Store): string | null {
+  const path = vocabularyPath(store);
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+/** Write the seed vocabulary if the corpus has none. Idempotent. */
+export function seedVocabulary(store: Store): SaveOutcome | null {
+  if (readVocabulary(store) !== null) return null;
+  mkdirSync(join(store.root, ASSIGNMENTS_DIR), { recursive: true });
+  writeFileSync(vocabularyPath(store), VOCABULARY_SEED, "utf8");
+  return commitFile(store, vocabularyPath(store), "reckon: seed the rag vocabulary");
+}
+
 export function hasAssignment(store: Store, facet: Facet, id: string): boolean {
   return existsSync(assignmentPath(store, facet, id));
 }
@@ -310,10 +364,9 @@ export function resolveBrief(store: Store, dispatch: Dispatch, at: string, revis
   return {
     assignment,
     task: readTask(store, dispatch.taskId),
-    // §4.1's `assignments/vocabulary.rn` attaches here, resolved at dispatch
-    // like everything else, so a rag added to the vocabulary reaches the very
-    // next run rather than the next session.
-    vocabulary: null,
+    // Resolved at dispatch like everything else, so a rag added to the
+    // vocabulary reaches the very next run rather than the next session.
+    vocabulary: readVocabulary(store),
     revision,
     resolvedAt: at,
   };

@@ -10,7 +10,7 @@
  * first version of the schema rather than as a migration later.
  * ^decision ^the-assignee-is-pluggable>}
  *
- * {<Every runner here is a STUB, `llm-cli` included, because Phase B executes
+ * {<Every runner here except `llm-cli` is a STUB, because Phase B named the
  * nothing: a caret parses, renders, reaches the record, asks its question once
  * and writes a brief. Shipping the registry with six named members whose
  * refusals are asserted is what stops it being a registry that has never been
@@ -19,6 +19,7 @@
  */
 import { ReckonError, type Task } from "./model.js";
 import type { Assignment } from "./assign.js";
+import { LLM_CLI } from "./llm-cli.js";
 
 /** The runner an assignment gets when nobody says otherwise. */
 export const DEFAULT_RUNNER = "llm-cli";
@@ -134,16 +135,22 @@ function stub(name: string, what: string, why: string): Runner {
 }
 
 /**
- * The registry at v1. `llm-cli` is the one that will be implemented first and
- * is a stub here like the rest, because Phase B assigns and does not execute.
+ * The registry at v1. `llm-cli` is IMPLEMENTED (Phase C, `src/llm-cli.ts`); the
+ * other five are named, specified, and refuse.
  */
-export const RUNNERS: ReadonlyMap<string, Runner> = new Map(
+// {<The registry is built LAZILY, on first read, because `llm-cli.ts` imports
+//  the types and the `refuse` helper from this module and this module holds the
+//  registry it belongs in — a cycle. Built at module scope, the import that
+//  loses the race contributes `undefined`; built on first call, both modules
+//  have finished evaluating and the cycle is harmless. The alternative, a third
+//  module that imports both, buys nothing but a file.
+//  ^decision ^the-registry-is-built-on-first-read>}
+let built: Map<string, Runner> | null = null;
+
+function build(): Map<string, Runner> {
+  return new Map(
   [
-    stub(
-      DEFAULT_RUNNER,
-      "hand the brief to a model on the command line, and file each answer as its own note",
-      "Phase B assigns and does not execute — no agent is launched until the runner is implemented",
-    ),
+    LLM_CLI,
     stub(
       "person",
       "assign to a human — today a note they are asked for, later another reckon corpus",
@@ -170,7 +177,27 @@ export const RUNNERS: ReadonlyMap<string, Runner> = new Map(
       "acting in the world with money needs the governance a Phase D runner has to earn first",
     ),
   ].map((runner) => [runner.name, runner]),
-);
+  );
+}
+
+export function allRunners(): ReadonlyMap<string, Runner> {
+  built ??= build();
+  return built;
+}
+
+/** The registry, as a map. Reads build it on first use. */
+export const RUNNERS: ReadonlyMap<string, Runner> = {
+  get size() { return allRunners().size; },
+  has: (k: string) => allRunners().has(k),
+  get: (k: string) => allRunners().get(k),
+  keys: () => allRunners().keys(),
+  values: () => allRunners().values(),
+  entries: () => allRunners().entries(),
+  forEach: (fn: Parameters<ReadonlyMap<string, Runner>["forEach"]>[0], thisArg?: unknown) =>
+    allRunners().forEach(fn, thisArg),
+  [Symbol.iterator]: () => allRunners()[Symbol.iterator](),
+  [Symbol.toStringTag]: "Map",
+} as ReadonlyMap<string, Runner>;
 
 /**
  * {<A runner named on a document that the registry does not hold is an error
@@ -179,7 +206,7 @@ export const RUNNERS: ReadonlyMap<string, Runner> = new Map(
  * seeing the six names. ^decision ^name-the-registry-when-you-refuse>}
  */
 export function runnerNamed(name: string): Runner {
-  const found = RUNNERS.get(name);
+  const found = allRunners().get(name);
   if (found === undefined) {
     throw new ReckonError(
       "RK005",

@@ -210,18 +210,23 @@ function version(
  */
 export function commitFile(
   store: Store,
-  absolutePath: string,
+  absolutePath: string | readonly string[],
   subject: string,
   meta: Readonly<Record<string, string>> = {},
 ): SaveOutcome {
-  const path = absolutePath;
-  const repoRelative = relative(store.root, absolutePath).split("\\").join("/");
+  // {<More than one path per call, because some acts touch two files and are
+  //  ONE act: a quarantined note and the raw bytes beside it are evidence and
+  //  explanation of the same run, and splitting them across two versions would
+  //  let a reader find either one without the other. ^decision ^one-act-one-version>}
+  const all = typeof absolutePath === "string" ? [absolutePath] : [...absolutePath];
+  const path = all[0] ?? "";
+  const repoRelative = all.map((p) => relative(store.root, p).split("\\").join("/"));
   const opened = openLibrary(store.root, systemGitRunner);
   if (!opened.ok) {
     return { path, version: null, committed: false, note: "not a Writ library — saved without a version" };
   }
   const message: WritMessage = { verb: "track", subject, meta: { ...meta } };
-  const outcome = commitPaths(opened.library, [repoRelative], message);
+  const outcome = commitPaths(opened.library, repoRelative, message);
   if (!outcome.ok) {
     const first = outcome.errors[0];
     return {

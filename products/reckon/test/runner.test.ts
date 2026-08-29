@@ -67,8 +67,18 @@ describe("every runner in the registry is named and specified", () => {
   });
 });
 
-describe("Phase B executes nothing, and says so one runner at a time", () => {
-  for (const name of NAMED) {
+/**
+ * {<`llm-cli` is IMPLEMENTED as of Phase C and is excluded from the stub sweep.
+ * Nothing here calls its `run`: doing so would launch the real CLIs and spend
+ * the user's subscription to satisfy a unit test, which is a cost a suite must
+ * never impose. Its behaviour is covered where it can be checked without
+ * spending — the prompt it builds, the environment it would hand over, and the
+ * refusal it gives when a credential survives. ^constraint ^a-test-never-spends>}
+ */
+const STUBBED = NAMED.filter((name) => name !== "llm-cli");
+
+describe("the five unbuilt runners say so one at a time", () => {
+  for (const name of STUBBED) {
     test(`${name} reports itself unavailable, with a reason`, async () => {
       const availability = await runnerNamed(name).available();
       expect(availability.ready).toBe(false);
@@ -85,6 +95,11 @@ describe("Phase B executes nothing, and says so one runner at a time", () => {
       await expect(runnerNamed(name).run(brief(), task())).rejects.toThrow(ReckonError);
     });
   }
+
+  test("llm-cli is the one that acts, and is still in the registry", () => {
+    expect(RUNNERS.has("llm-cli")).toBe(true);
+    expect(runnerNamed("llm-cli").what).toContain("subscription");
+  });
 
   test("each refusal is a different sentence where the reason differs", () => {
     const reasons = new Set(NAMED.map((name) => runnerNamed(name).what));

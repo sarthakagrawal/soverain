@@ -56,6 +56,7 @@ function screen(composer: Composer, rows: readonly Row[] = [], over: Partial<Scr
     menu: null,
     filters: [],
     asleep: 0,
+    queued: 0,
     unreadable: 0,
     editing: null,
     headed: false,

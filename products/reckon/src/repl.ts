@@ -62,7 +62,15 @@ import {
   todayIso,
 } from "./format.js";
 import { kindsIn } from "./kinds.js";
-import { assignmentRelativePath, newAssignment, saveAssignment, unassigned } from "./assign.js";
+import {
+  assignmentRelativePath,
+  hasAssignment,
+  newAssignment,
+  saveAssignment,
+  seedVocabulary,
+  unassigned,
+} from "./assign.js";
+import { DEFAULT_RUNNER } from "./runner.js";
 import {
   NOTHING_CHOSEN,
   anyChosen,
@@ -79,6 +87,7 @@ import {
   type MenuItem,
 } from "./filters.js";
 import { completionHistory } from "./history.js";
+import { RunQueue, outcomeLines } from "./queue.js";
 import { doneSubject, editSubject, openSubject, ruleSubject, setSubject } from "./subject.js";
 import { NO_FILTER, select, type Filter } from "./query.js";
 import {
@@ -361,6 +370,13 @@ export interface Screen {
   readonly filters: readonly string[];
   /** How many tasks the wait filter is holding back. */
   readonly asleep: number;
+  /**
+   * {<Runs in flight, said out loud. A queue you cannot see is
+   * indistinguishable from a tool that ignored you — and since a run is
+   * detached and can take minutes, the count line is the only place the
+   * session says work is happening. ^invariant ^say-what-is-hiding-things>}
+   */
+  readonly queued: number;
   /** How many records on disk the reader could not read — never a silent omission. */
   readonly unreadable: number;
   /** The id being re-edited, when the composer holds an existing record. */
@@ -622,6 +638,7 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
     `${String(shownCount)} shown of ${String(screen.total)}`,
     ...screen.filters,
     ...(screen.asleep === 0 ? [] : [`${String(screen.asleep)} waiting`]),
+    ...(screen.queued === 0 ? [] : [`${String(screen.queued)} queued`]),
     ...(screen.unreadable === 0 ? [] : [`${String(screen.unreadable)} unreadable`]),
     ...(screen.showDone ? [] : ["done hidden"]),
     "/help",
@@ -714,6 +731,7 @@ const HELP = [
   "    /done <ref>                       /set <ref> <0..1 | [lo,hi]>",
   "    /edit <ref>                       /drop <ref>      /filter  (or ^f)",
   "    /rule <ref> yes|no|<words>        /ids             /help      /quit",
+  "    /work <ref>                       re-run a kind whose brief has changed",
   "",
   "  the box says the state: [ ] not started · [/] under way · [x] done",
   "                          [~] asleep until a date · [>] waiting on the one in front",
@@ -733,6 +751,16 @@ const HELP = [
   "    /chain buy paint @mon || sand it @wed || paint it @fri",
   "      one task per link, each waiting on the one before, each with its own due date",
   "    a task that wakes up says so on its own line, once — nothing beeps",
+  "",
+  "  assigned work:",
+  "    a ^kind with a brief FIRES when you press enter — detached, so the prompt",
+  "    comes straight back. Both CLIs answer, one after the other, and each",
+  "    answer is filed as its own renown note under notes/<task>/.",
+  "    the count line says how many runs are in flight; a finished run says so",
+  "    on one line above the block, like a task waking up.",
+  "    reckon spends your gemini and codex SUBSCRIPTIONS and never API credit —",
+  "    every credential is stripped from the agent's environment, and the pin is",
+  "    a literal in src/billing.ts that only a human can change.",
 ];
 
 /** A destructive act that has been asked for but not yet confirmed. */
@@ -756,6 +784,8 @@ interface SessionState {
   /** The id the composer is re-editing, when it holds an existing record. */
   editing: string | null;
   confirm: Pending | null;
+  /** Set once the session is up; `runCommand` dispatches through it. */
+  queue: RunQueue;
   /** The kinds still to be asked about, and the answer being typed for the first. */
   asking: Asking | null;
   /**
@@ -1043,6 +1073,17 @@ function runCommand(store: Store, state: SessionState, input: string): readonly 
       return [`  editing ${task.id} — enter saves a new version, esc abandons it`];
     }
 
+    // {<`/work` exists even though a kind fires on Enter, for the two cases the
+    //  automatic path cannot serve: a brief that has since been written or
+    //  rewritten, and a task opened before its kind had one. Re-running is
+    //  cheap to ask for and impossible to get otherwise. ^decision ^work-is-the-re-run>}
+    case "work": {
+      const id = refTo(state, store, arg);
+      const task = readTask(store, id);
+      const lines = dispatchFor(store, task, state.queue);
+      return lines.length > 0 ? lines : [`  no kind on \`${id}\` has a brief — nothing to run`];
+    }
+
     case "drop": {
       const id = refTo(state, store, arg);
       const outcome = deleteTask(store, id);
@@ -1108,7 +1149,13 @@ function versionNote(version: string | null, note: string | null): string {
  * not a library the save still happens and the note says so — never a silent
  * unversioned write. ^invariant ^say-the-version>}
  */
-function openTask(store: Store, state: SessionState): readonly string[] {
+interface Opened {
+  readonly lines: readonly string[];
+  /** The task just opened, when one was — an edit opens nothing. */
+  readonly task: Task | null;
+}
+
+function openTask(store: Store, state: SessionState): Opened {
   const today = todayIso();
   const problems = errors(state.composer, today);
   const first = problems[0];
@@ -1121,9 +1168,12 @@ function openTask(store: Store, state: SessionState): readonly string[] {
     const previous = readTask(store, state.editing);
     const next = edited(previous, state.composer, today);
     const said = changes(previous, next);
-    if (said.length === 0) return ["  nothing changed — no version taken"];
+    if (said.length === 0) return { lines: ["  nothing changed — no version taken"], task: null };
     const outcome = saveTask(store, next, editSubject(next.id, said));
-    return [`  ${taskLine(next, { id: true })}`, `  ${versionNote(outcome.version, outcome.note)}`];
+    return {
+      lines: [`  ${taskLine(next, { id: true })}`, `  ${versionNote(outcome.version, outcome.note)}`],
+      task: null,
+    };
   }
 
   const id = uniqueId(store, slugify(parseInline(state.composer.title, today).title));
@@ -1136,7 +1186,29 @@ function openTask(store: Store, state: SessionState): readonly string[] {
   // would stamp it with a context it never had. ^invariant ^inheritance-is-one-fold>}
   const task = imprint(state.chosen, draft(state.composer, id, today));
   const outcome = saveTask(store, task, openSubject(id));
-  return [`  ${taskLine(task, { id: true })}`, `  ${versionNote(outcome.version, outcome.note)}`];
+  return {
+    lines: [`  ${taskLine(task, { id: true })}`, `  ${versionNote(outcome.version, outcome.note)}`],
+    task,
+  };
+}
+
+/**
+ * {<Every kind on a task that HAS a brief is dispatched, and the task is saved
+ * and versioned FIRST. The run is a separate thing that happens to a record
+ * that already exists — so a crash, a refusal or a model that never answers
+ * costs the run and never the task. ^invariant ^the-task-lands-before-the-run>}
+ */
+function dispatchFor(store: Store, task: Task, queue: RunQueue): readonly string[] {
+  const kinds = kindsIn(task.title);
+  const briefed = kinds.filter((kind) => hasAssignment(store, "kind", kind));
+  for (const kind of briefed) {
+    queue.enqueue({ runner: DEFAULT_RUNNER, facet: "kind", id: kind, taskId: task.id });
+  }
+  if (briefed.length === 0) return [];
+  const depth = queue.depth();
+  return [
+    `  ⋯ ${briefed.map((k) => `^${k}`).join(" ")} queued${depth > 1 ? ` — ${String(depth)} in line` : ""}`,
+  ];
 }
 
 export interface ReplOptions {
@@ -1165,6 +1237,8 @@ export function runRepl(options: ReplOptions): Promise<number> {
 
   const store = openStore(options.root);
   const paint = options.colour ? COLOUR : PLAIN;
+  let drawnHeight = 0;
+
   const state: SessionState = {
     composer: EMPTY,
     rows: [],
@@ -1179,9 +1253,14 @@ export function runRepl(options: ReplOptions): Promise<number> {
     confirm: null,
     asking: null,
     declined: new Set<string>(),
+    queue: null as unknown as RunQueue,
   };
 
-  let drawnHeight = 0;
+  // {<The vocabulary is seeded on the first session that has none, so a corpus
+  //  that has never assigned anything still hands its first agent a rag list.
+  //  Idempotent: a corpus that has one is left alone, including one the person
+  //  has edited. ^decision ^seed-once-never-overwrite>}
+  seedVocabulary(store);
   /** The filtered list as of the last build — what the cursor and the keys act on. */
   let listed: readonly Task[] = [];
   /** The full menu as of the last build; `state.menuAt` indexes into this. */
@@ -1194,6 +1273,29 @@ export function runRepl(options: ReplOptions): Promise<number> {
   const write = (text: string): void => {
     stdout.write(text);
   };
+
+  /**
+   * {<A finished run announces itself the way a woken task does — one line
+   * above the block, in the transcript, no bell. Enter returned long ago; this
+   * is the same "something changed while you were typing" surface the deferred
+   * tasks already use, and having two would be two things to learn.
+   * ^decision ^a-notice-is-one-line>}
+   */
+  const queue = new RunQueue(store, {
+    onDone: (outcome) => {
+      if (finished) return;
+      let title = outcome.dispatch.taskId;
+      try { title = readTask(store, outcome.dispatch.taskId).title; } catch { /* dropped meanwhile */ }
+      const lines = outcomeLines(outcome, title).map((line) =>
+        outcome.failed === null ? paint.cyan(line) : paint.red(line),
+      );
+      write(eraseBlock(drawnHeight));
+      drawnHeight = 0;
+      write(`${lines.join("\n")}\n`);
+      draw();
+    },
+  });
+  state.queue = queue;
 
   /** The first row of a `room`-tall window over `count` rows that holds `at`. */
   const windowAt = (count: number, at: number, room: number): number => {
@@ -1265,6 +1367,7 @@ export function runRepl(options: ReplOptions): Promise<number> {
         menu,
         filters: summary(state.chosen),
         asleep: tasks.asleep,
+        queued: queue.depth(),
         unreadable: tasks.broken.length,
         editing: state.editing,
         headed,
@@ -1408,7 +1511,11 @@ export function runRepl(options: ReplOptions): Promise<number> {
       const out = openTask(store, state);
       state.composer = EMPTY;
       state.editing = null;
-      emit([...said, ...out]);
+      emit([
+        ...said,
+        ...out.lines,
+        ...(out.task === null ? [] : dispatchFor(store, out.task, queue)),
+      ]);
     } catch (thrown) {
       complain(thrown);
     }
