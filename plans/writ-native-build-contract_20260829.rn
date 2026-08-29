@@ -839,16 +839,22 @@ which this build touches. No module under `native/` is named `encode.ts`,
 one. Tests import by RELATIVE PATH; nothing exports through the public index
 until the ceremony (§8). ^placement ^free-paths ^binding>}
 
-{<AND THE IMPORT SPECIFIER CONVENTION, stated because `microcommit.ts` was the
-first module under `native/` to import a SIBLING and the convention was written
-nowhere. A module under `src/native/` imports a sibling with a `.js` specifier —
-`from "./delta.js"` — which is what this repo's NodeNext resolution requires;
-`.ts` specifiers fail the build with TS5097 unless `allowImportingTsExtensions`
-is set, and it is not. TESTS are the other way round: they import the source by
-relative path WITH the `.ts` extension (`"../../src/native/delta.ts"`), which is
-why the first four suites gave no warning of this. Every module after the first
-inherits the rule from here instead of rediscovering it against a failing build.
-^constraint ^import-specifier ^nodenext>}
+{<IMPORT SPECIFIERS — THE RULE, and it is a rule rather than a lesson because
+the next implementer should READ it, not rediscover it against a failing build.
+
+- A module under `src/native/` imports a SIBLING with a `.js` specifier:
+  `import { encodeDelta } from "./delta.js";`
+- A TEST imports the source by relative path WITH the `.ts` extension:
+  `import { encodeDelta } from "../../src/native/delta.ts";`
+
+Both halves are normative and the asymmetry is deliberate, not a mistake to be
+tidied: `src/` resolves under NodeNext, where a `.ts` specifier fails the build
+with TS5097 unless `allowImportingTsExtensions` is set — and it is not — while
+the test runner resolves the real files directly. WHY IT IS WRITTEN HERE: the
+first four modules under `native/` imported no sibling at all, so four green
+suites and four clean builds gave no warning, and the fifth (`microcommit.ts`)
+met it as a build failure with nothing in this contract to consult.
+^constraint ^import-specifier ^nodenext ^rule>}
 
 | module | phase | what it owns |
 |---|---|---|
