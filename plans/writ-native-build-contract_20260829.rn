@@ -299,6 +299,30 @@ entry        := u32 pathLen, pathBytes, u32 mode, delta
 open, so two machines operating on one library agree by construction; it is not
 a field, because a field would be a second vocabulary. ^encoding ^oid-width>}
 
+{<AND HOW THE ENCODER LEARNS THAT WIDTH, which the clause above leaves to
+inference and the frozen suite settles: `encodeMicroCommit` and `microCommitOid`
+are pinned to ARITY ONE (the suite asserts `.length === 1`), so the width may not
+arrive as a second parameter. It is DERIVED FROM THE RECORD ITSELF — the hex
+length of `baseCheckpoint`, which every micro-commit carries and which is the
+zero oid at the width of its own library when the chain precedes any commit. The
+caller therefore "tells" the width by construction rather than by argument, which
+is what makes the no-second-vocabulary rule implementable instead of merely
+stated. A decoder may take an explicit format parameter, since no test constrains
+its arity. ^encoding ^oid-width ^arity-one>}
+
+{<AN ENTRY'S DELTA IS SELF-DELIMITING AND CARRIES NO LENGTH PREFIX, which is a
+real obligation on the decoder and was implicit until the first implementer hit
+it. `entry := u32 pathLen, pathBytes, u32 mode, delta` puts the delta last with
+no framing, while `decodeDelta` REFUSES trailing bytes in whatever slice it is
+given — so a decoder cannot simply hand it the rest of the buffer. It must first
+locate the delta's boundary by walking the delta's own structure (hunk count,
+then each hunk's offset and removed/inserted lengths) and slice exactly. That
+scan is a BOUNDARY FINDER and not a second decoder: it validates nothing, copies
+nothing, and duplicates none of `decodeDelta`'s canonical-form checks, which stay
+the single authority on whether a delta is well formed. Stated here so every
+later module that decodes an entry does the same thing for the same reason.
+^encoding ^delta-framing ^self-delimiting>}
+
 {<PREDECESSORS (BC4, taken; the rule PINNED here per P2, which found three
 inconsistent readings of it across the contract, the ADR and `chain.test.ts`).
 The prior encoding held exactly one predecessor oid and therefore could not
@@ -814,6 +838,17 @@ which this build touches. No module under `native/` is named `encode.ts`,
 `packages/*/src/<name>.ts` and a future flattening must not silently capture
 one. Tests import by RELATIVE PATH; nothing exports through the public index
 until the ceremony (§8). ^placement ^free-paths ^binding>}
+
+{<AND THE IMPORT SPECIFIER CONVENTION, stated because `microcommit.ts` was the
+first module under `native/` to import a SIBLING and the convention was written
+nowhere. A module under `src/native/` imports a sibling with a `.js` specifier —
+`from "./delta.js"` — which is what this repo's NodeNext resolution requires;
+`.ts` specifiers fail the build with TS5097 unless `allowImportingTsExtensions`
+is set, and it is not. TESTS are the other way round: they import the source by
+relative path WITH the `.ts` extension (`"../../src/native/delta.ts"`), which is
+why the first four suites gave no warning of this. Every module after the first
+inherits the rule from here instead of rediscovering it against a failing build.
+^constraint ^import-specifier ^nodenext>}
 
 | module | phase | what it owns |
 |---|---|---|
