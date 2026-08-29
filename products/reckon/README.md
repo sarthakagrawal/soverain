@@ -479,6 +479,22 @@ the corpus. Both of these CLIs will happily edit the tree they are started in,
 and the tree they could damage is the one holding the very task records they
 were asked about.
 
+## reckon declares no public API
+
+reckon is consumed as a **bin** — `bun run reckon`, and the REPL inside it.
+There is no `src/index.ts` and `package.json` names no `exports`.
+
+That is a decision, not an omission, and it is [ADR-0046](../../adr/0046-reckon-is-a-strict-consumer-with-no-public-api.rn).
+ADR-0003 makes every package public entry an ADR-bearing surface, because
+declaring a public API is meant to be deliberate. Nothing in the repository
+imports `@soverain/reckon`, so the most deliberate thing available is to
+decline a surface no consumer has asked for. The modules are ordinary ESM and
+deep-import fine from a test or a sibling meanwhile.
+
+When something does want to import reckon, that consumer is the concrete
+question an ADR can answer — which modules, at what stability, for whom — and
+the barrel comes back under it.
+
 ## Completion is a number, not a status
 
 `0` is not started, `1` is done, and anything between is exactly what it looks
