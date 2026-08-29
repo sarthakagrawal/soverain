@@ -284,15 +284,31 @@ entry        := u32 pathLen, pathBytes, u32 mode, delta
 open, so two machines operating on one library agree by construction; it is not
 a field, because a field would be a second vocabulary. ^encoding ^oid-width>}
 
-{<PREDECESSORS (BC4, taken). The prior encoding held exactly one predecessor oid
-and therefore could not express decision 3's designated-parent rule at all — the
-matrix row for it could not have died. `predecessorCount` is 0 for a chain's
-first micro-commit, 1 in the overwhelmingly common case, and >1 exactly where two
-lineages both touched the path. The FIRST oid is the DESIGNATED PARENT: the
-stored delta is against it, and the others are recorded for lineage and carry no
-delta. A decoder REFUSES a micro-commit whose predecessor list is unsorted after
-the first entry, so the encoding admits exactly one form per logical node.
-^encoding ^designated-parent ^bc4>}
+{<PREDECESSORS (BC4, taken; the rule PINNED here per P2, which found three
+inconsistent readings of it across the contract, the ADR and `chain.test.ts`).
+The prior encoding held exactly one predecessor oid and therefore could not
+express decision 3's designated-parent rule at all — the matrix row for it could
+not have died. `predecessorCount` is 0 for a chain's first micro-commit, 1 in the
+overwhelmingly common case, and >1 exactly where two lineages both touched the
+path.
+
+THE DESIGNATED PARENT IS THE FIRST ENTRY OF THE ENCODED LIST, AND IT IS THE
+AUTHOR'S CHOICE — not a function of the oids. The stored delta is against it; the
+remaining entries are recorded for lineage and carry no delta. This is git's own
+first-parent asymmetry reused rather than reinvented, and it is why the parent is
+CHOSEN: a merge's first parent names the lineage the merge continues, which no
+sort over content hashes can know. The remaining entries, positions 1..n-1, are
+sorted by raw oid bytes ascending, so the encoding still admits exactly one form
+per logical node; a decoder REFUSES a list whose tail is unsorted, and refuses a
+list containing a duplicate oid.
+
+The reading this REPLACES, and which `chain.test.ts` currently implements, is
+"the memcmp-minimum of the predecessor set". That reading is rejected: it would
+make the delta's base a function of which content happened to hash lower, so two
+merges of the same two lineages in opposite conceptual directions would be
+indistinguishable, and the lineage a merge continues would be decided by a
+coin-flip over hashes. The suite is corrected to the pinned rule before it is
+dispatched (§5's subordination clause). ^encoding ^designated-parent ^bc4 ^p2>}
 
 {<SCHEMA VERSION, forward rule (AD5, taken): a reader that meets a
 `schemaVersion` greater than its own REFUSES, loudly, naming both versions. It
@@ -392,9 +408,82 @@ names what it is about by oid.
   write-set, read-set (with a completeness flag, per F5).
 - `writ-rev\x00` — review-writing: the run reviewed, the reviewing run, a
   verdict of approve or approve-except an enumerated leaf set, a timestamp.
+- `writ-msg\x00` — MESSAGE-WRITING: the checkpoint oid it describes, the author
+  identity string, the RECORDED INSTANT (an ordinary field here precisely
+  because it is not in any content identity — this is where the clock lives so
+  it never enters content id), and the raw message bytes verbatim, CR included.
+  §3's checkpoint commits and §B.8's export-determinism rule both read this
+  object; it was omitted from the first draft and two matrix rows tested a
+  carrier that did not exist (P4).
+- `writ-res\x00` — RESOLUTION-WRITING: the two input leaf oids in sorted order,
+  the resolution's own leaf oid, and the sorted rejected delta ids. This is the
+  home of decision 8's rejection set R, without which the no-lost-update
+  criterion names a quantity nothing stores.
 - `writ-edit\x00` — semantic edit description, optional, never on the identity
   path (decision 2).
-^encoding ^auxiliary>}
+^encoding ^auxiliary ^p4>}
+
+### 2.5 — The module surface, pinned normatively
+
+{<P5, taken. Until now this surface was pinned by TESTS and by nothing else,
+which inverts the contract's own job: a suite is evidence that a law holds, not
+the place a law is stated. Two of the choices left open were not cosmetic, and
+both are closed here. ^law ^api ^p5>}
+
+```ts
+// native/objects.ts
+type Oid = string;                       // lowercase hex, 40 or 64 per §2.0
+type ObjectFormat = "sha1" | "sha256";
+type GitObjectType = "blob" | "tree" | "commit" | "tag";
+hashObject(type, payload, format?: ObjectFormat): Oid    // format defaults to "sha256"
+serializeObject(type, payload): Uint8Array
+encodeTree(entries) / decodeTree(bytes)                  // implicit-slash ordering
+encodeCommit(fields) / decodeCommit(bytes)
+class ObjectStore { constructor(gitDir); readonly format: ObjectFormat;
+                    writeLoose(type, payload): Oid; read(oid); has(oid) }
+
+// native/refs.ts
+class RefStore { constructor(gitDir); readonly commonGitDir: string;
+                 read(name); update(name, next, expectedOld); list(prefix) }
+class RefCasError extends Error { ref; expected; found }
+
+// native/anchor.ts
+type CapturedOp = { kind: "insert"; offset: number; bytes: Uint8Array }
+               | { kind: "remove"; offset: number; bytes: Uint8Array };
+type Edit =
+  | { path: string; kind: "captured"; ops: readonly CapturedOp[] }
+  | { path: string; kind: "boundary"; previous: Uint8Array; next: Uint8Array }
+  | { path: string; kind: "delete"; previous: Uint8Array };
+type SaveInput = { process: string; instant: number; edits: readonly Edit[] };
+interface WritStore { objects; refs; beginChain(workspaceDir, base?); save(chainId, input);
+                      chainLength; anchorCommits; checkpointCount;
+                      replayMatchesCheckpoint; sealChain; now; between;
+                      deltaApplicationCount; divergenceEvents }
+openStore(gitDir, options?: { shardSplitThreshold?: number }): WritStore
+```
+
+{<THE FIRST CLOSED CHOICE: A CAPTURED OPERATION STREAM HAS AN ENTRY POINT.
+`Edit` is a three-way union, and `kind: "captured"` is the one that carries the
+process's own operations. Without it, every caller would have to pass previous
+and next bytes and the store would have to DERIVE the hunks — a diff, inside
+`save`, on the identity path, which decision 2 forbids "under any circumstance"
+and which no suite as written could have detected. `kind: "boundary"` is the
+PINNED FALLBACK of decision 2b and is the only other legal producer;
+`canonicalize` is applied to both, so both reach one canonical form.
+^law ^captured-entry-point ^d2>}
+
+{<THE SECOND CLOSED CHOICE: DELETION IS EXPRESSIBLE AND IS NOT TRUNCATION.
+`kind: "delete"` mints the tombstone of §2.1 — mode 0, one hunk removing the
+whole content — and a truncation-to-empty mints mode UNCHANGED with an empty
+insert. They are different events with different identity bytes, and a store
+whose only shape is previous-and-next bytes conflates them, which the invariant
+suite as first authored already did. ^law ^delete ^e7-e10>}
+
+{<AND THE INSTANT IS AN INPUT, NEVER A READING. `SaveInput.instant` and the
+checkpoint request's instant are supplied by the caller and recorded once
+(§3's commit-metadata clause). No function under `native/` reads a clock. That
+is what makes a crash retry re-mint byte-identical objects, and it is a one-line
+grep to check. ^law ^no-clock>}
 
 ---
 
@@ -428,17 +517,43 @@ residual paths named; k5 write the checkpoint commit — pure git, no chain
 parent, no writ metadata in its hashed content; k6 CAS the lineage ref;
 k7 write `refs/writ/chains/<checkpoint-oid>`; k8 retire the pending ref.
 
+{<COMMIT METADATA IS PINNED, AND WITHOUT THIS CLAUSE THE RECOVERY LAW BELOW IS
+FALSE (BC5, taken — the first attempt at this amendment was lost between an
+edit and a commit, the second-pass review caught the gap as P4, and it is
+written out here rather than claimed in a changelog). A git commit hashes its
+author, its committer and two timestamps, so a commit that reads the wall clock
+mints a DIFFERENT id on every retry, and `refs/writ/chains/<checkpoint-oid>`
+would key on an oid that varies by retry instant. The rule, exhaustive over the
+commits writ mints:
+
+- ANCHOR COMMITS (s4) and the desk/tracking WRAPPER COMMITS take the pinned
+  identity `Writ <writ@soverain.invalid>` for both author and committer, and the
+  timestamp `0 +0000` for both. An anchor is plumbing; its instant carries no
+  information, and the real instant lives beside it in the process-writing.
+- CHECKPOINT COMMITS (k5) take their author and committer identity and their
+  timestamp from the checkpoint's own MESSAGE-WRITING (§2.4), whose instant is
+  recorded ONCE at k1 and passed in — never read from a clock inside the mint.
+  A retry with the same request re-mints a byte-identical commit.
+- No other commit class exists. If one is added, this clause is amended before
+  it is written, not after.
+
+The §7 row that kills this: two mints of one save, and of one checkpoint, under
+different wall clocks, yielding one commit id each. ^law ^commit-metadata
+^determinism ^bc5 ^p4>}
+
 {<RECOVERY, one rule for every step: each step before its ref update writes only
-content-addressed objects, so re-running the operation after a crash re-mints
-byte-identical objects and completes. Recovery IS re-running the operation; it
-is idempotent; and THERE IS NO RECOVERY MARKER ANYWHERE, therefore no marker
-that can block its own retry — which is the exact mechanism that left a corpus
-that "neither opens nor resumes" (`writ-redesign-gate-review.rn:101`). Objects
-orphaned by a crashed attempt are unreferenced git objects and git's own
-collector is their stated collector. The durability primitive is git's own:
-RENAME ATOMICITY. Writ never appends to an object file and never appends to any
-structure, so it assumes nothing stronger than its substrate. ^procedure
-^recovery ^durability>}
+content-addressed objects whose metadata is pinned by the clause above, so
+re-running the operation after a crash re-mints byte-identical objects and
+completes. Recovery IS re-running the operation; it is idempotent; and THERE IS
+NO RECOVERY MARKER ANYWHERE — no marker at all, not merely no marker that
+blocks, which is the exact mechanism that left a corpus that "neither opens nor
+resumes" (`writ-redesign-gate-review.rn:101`). The ONLY transient file writ ever
+creates is §2.3's `<ref>.lock`, which is broken by the next writer when its
+holder is gone and is therefore not state. Objects orphaned by a crashed attempt
+are unreferenced git objects and git's own collector is their stated collector.
+The durability primitive is git's own: RENAME ATOMICITY. Writ never appends to an
+object file and never appends to any structure, so it assumes nothing stronger
+than its substrate. ^procedure ^recovery ^durability>}
 
 ---
 
@@ -523,6 +638,16 @@ RUN, and SEEN RED — with the run output recorded — BEFORE its implementation
 task dispatches. The dispatch harness's mandatory `test_content` is exactly that
 suite. A suite that has never been observed failing has not been shown to test
 anything. ^tdd ^red-first>}
+
+{<AND THE SUBORDINATION CLAUSE, which the second-pass review named as the single
+most risk-reducing sentence this contract could add. A red suite is the dispatch
+PAYLOAD, so a suite that disagrees with §2 does not merely contain a mistake — it
+OUTRANKS the corrected text at dispatch time and builds the abolished design,
+green. Therefore: WHERE A SUITE AND §2 DISAGREE, §2 WINS. The suite is corrected
+and SEEN RED AGAIN before any implementation task is dispatched against it, and
+the correction is recorded. No suite is ever edited to match an implementation;
+it is edited only to match this contract, and only before the implementer sees
+it. ^tdd ^subordination ^binding>}
 
 {<EVERY suite ships NEGATIVE PROBES: at least one test per named law that
 asserts the law is VIOLATED by a deliberately wrong input, so the assertion
@@ -660,6 +785,26 @@ with no killing test is an incomplete contract, not an acceptable gap.
 | §6 killer 1 stays dead | `test/native/bench.test.ts` — flat per-append at 1000/4000/16000 |
 | §6 killer 2 stays dead | `bench.test.ts` — flat `between` at three chain lengths; zero subprocesses |
 
+{<WHICH ROWS ARE OWED, stated because the second-pass review found the opposite
+failure to a missing row and it is worse: THIRTEEN ROWS CITE A FILE FOR A CASE
+THAT FILE DOES NOT CONTAIN (P3). Coverage by citation is the checkbox illusion
+one level up from the vacuous test, and it is recorded here rather than quietly
+fixed, because the fix is work and the claim was made before the work.
+
+OWED, each naming the file that must carry it: the host-format row and D2b's
+two-machine fallback row (`objects.test.ts`); the predecessor-list row, the
+schemaVersion row, and e7/e8/e10 (`microcommit.test.ts`); both lock rows and the
+packed-refs retirement row (`refs.test.ts`); the anchor-tree-constant row and the
+commit-metadata determinism row (`anchor.test.ts`); e11 and e12 (`chain.test.ts`).
+Until each case EXISTS and has been seen red, its row is a promise and not
+coverage, and this section says so in its own text.
+
+TWO SUITE HEADERS ALSO STILL TEACH WITHDRAWN LAWS — `refs.test.ts` and
+`anchor.test.ts` carry the no-lock sentence and the "accumulated" anchor tree —
+and are corrected under §5's subordination clause before dispatch, along with
+`microcommit.test.ts`'s single-predecessor encoding and `chain.test.ts`'s
+memcmp-minimum designated parent. ^traceability ^owed ^p3 ^honesty>}
+
 {<AND THE RECORDED FAILURES THIS SUITE MUST RETRODICT. Each is a measured
 defect from Part I of `vcs-design-logic-tests.rn`; each maps to a test above
 that would have caught it. B5/B6 (quadratic record desk) → `bench.test.ts`.
@@ -698,12 +843,78 @@ candidate for the human's ADR-0022 ceremony and are never written by this build.
 
 ## 9 — Measurement (A5/D2)
 
-{<This section is filled from the run, with the commands quoted, per the
-program's standing rule that a number without its run is worse than no number.
-The two series ADR-0045 names as governing — object-database growth follows SAVE
-RATE through anchors, visible-history growth follows DELEGATION-RETURN RATE
-through checkpoints — are priced here, and R4's per-process write-set series is
-reported as measured or as unmeasured with the reason. ^measurement ^placeholder>}
+{<Taken 2026-08-29. The full report, with every command and its raw output, is
+`a5-measurement.md` in this run's scratchpad (802 lines); the numbers below are
+its headlines and none is quoted without its run being available there. The
+program's standing rule applies: a number without its run is worse than no
+number. ^measurement ^provenance>}
+
+{<LEG 1 — THE DELEGATION-RETURN SERIES COULD NOT BE MEASURED, AND THE REASON IS
+ITSELF THE FINDING. The instrument is real and correctly built — `AuditKind`
+carries "spawn" at `packages/harkness-core/src/audit.ts:32`, and
+`SqliteAuditStore` exists at `packages/harkness-run/src/audit-store.ts` — but NO
+`audit.db` EXISTS ON THIS MACHINE under any of the three candidate
+`SOVERAIN_HOME` resolutions checked (`~/.hark`, `~/.soverain`, and the project's
+own `.soverain-dev/hark`); `sqlite3` failed to open all three. A grep of
+`subagent/` — the harness actually driving this checkout's live worktrees — found
+ZERO `SOVERAIN_HOME` references. So there is no corpus to query, not merely an
+unqueried one, and the Fable verdict's V7 finding is confirmed from the other
+side: writ does not observe spawn, and neither, today, does the audit trail that
+was supposed to make the series free. A second gap found while there: the schema
+has no `session` column, so "spawns per session" needs `principal` as a weaker
+proxy even once data exists. ^measurement ^unmeasured ^v7>}
+
+{<LEG 2 — THE REPLAY, three sizes, three trials each, real git plumbing into a
+throwaway SHA-256 repository, one checkpoint per 50 saves (a stated assumption,
+not an observation):
+
+| | N=1000 | N=4000 | N=16000 |
+|---|---|---|---|
+| replay wall-clock, median | 11.2 s | 48.8 s | 174.9 s |
+| loose objects | 3150 | 12330 | 49050 |
+| loose size, pre-gc | 13.4 MB | 60.6 MB | ~391 MB |
+| auto-gc arms (default `gc.auto` 6700)? | no | YES | yes, 7.3× over |
+| `git gc` time → packfile | 0.60 s → 1.47 MB | 2.80 s → 5.8 MB | 11.8 s → 22.6 MB |
+| `git log` traversal, pending chain and desk | ~11 ms | ~12 ms | ~12 ms |
+
+OBJECT COUNT IS LINEAR — 3150 / 12330 / 49050 across a 16× range is 3.06 objects
+per save, flat, which is §B.3's "three to five objects per save" confirmed rather
+than assumed. TRAVERSAL IS FLAT. And auto-gc arms at N≈4000, which is an
+operational fact the design should own rather than discover: a busy day crosses
+the default threshold. ^measurement ^leg2>}
+
+{<LEG 2's ONE ADVERSE FINDING, and it is the reason AD2's amendment exists.
+LOOSE-OBJECT BYTES GREW SUPER-LINEARLY — 29.9× for a 16× save increase — because
+the replay implemented the ORIGINAL reading of §B.3, in which each anchor tree
+relists every object minted so far in the chain, giving O(chain²) bytes within a
+50-save chain. `git gc` recovers nearly all of it (the compression ratio climbs
+from 9.1× to 17.2× with scale), so the packed story stays linear, but the
+un-gc'd disk story does not. THIS IS THE MEASUREMENT CATCHING THE DEFECT THE
+CONTRACT'S AD2 AMENDMENT ALSO CAUGHT BY READING: the anchor tree now names ONLY
+its own save's objects, and the §7 row "anchor tree entry count is constant
+across a 2000-save chain" is what keeps it that way. The measured numbers above
+therefore price the PRE-AMENDMENT design; they are reported as such, and the
+post-amendment byte curve is owed from a re-run. ^measurement ^adverse ^ad2>}
+
+{<LEG 2's RECONSTRUCTION LEG, naive forward replay with no jump-deltas, over a
+10 000-link chain of real git blobs — midpoint reconstruction at chain lengths
+100 / 1000 / 10000 took 11 ms / 46 ms / 370 ms, growth linear in objects read.
+This is the O(c) baseline decision 6's jump-deltas exist to turn into O(log c);
+it is the control the ladder must beat, and it is now measured rather than
+asserted. ^measurement ^baseline>}
+
+{<LEG 3 — R4's PER-PROCESS WRITE-SET SERIES IS STILL UNMEASURED, and no proxy is
+allowed to stand in for it. The instrument D1 specifies — the brokered
+`proc.exec` wrapper diffing the workspace around each wrapped run — is unbuilt.
+What was measured instead, and is labelled a proxy throughout: 22 `dist/`
+directories holding 505 build outputs against 204 source files, with the busiest
+day in the mtime record touching 386 files. That is the same order of magnitude
+as the low end of Leg 2's save range, through a channel known to UNDERCOUNT the
+true series. R4's hypothesis — that per-process write sets plausibly DOMINATE
+both named series — is therefore neither confirmed nor refuted, and the design
+question it raises (whether derived outputs belong in the fine layer at all, or
+need a stated `.gitignore`-analogue exclusion) stays open on the data, exactly
+as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
 
 ## Changelog
 
@@ -739,3 +950,28 @@ reported as measured or as unmeasured with the reason. ^measurement ^placeholder
   with the derived index. AD8 (process observation) is answered in the ADR's own
   changelog: the two suites authored before this gate returned are re-read
   against this amended text and are not treated as pinned ground truth.
+- 2026-08-29 (second review pass, same day): the same independent seat re-ran
+  over the amended text and returned proceed-with-changes with five blocking and
+  six advisory findings, clearing `native/delta.ts` for implementation and
+  BLOCKING every other dispatch. Its central finding is one this contract had
+  not seen: four suites, updated in the same commit as the amendments, still pin
+  the PRE-AMENDMENT laws, and because §5 makes a suite the dispatch payload, the
+  executable spec outranked the corrected text — dispatched as they stood, they
+  would have built the abolished encoding, green. All five blocking findings are
+  taken. P1/P2 → §2.2's designated-parent rule is PINNED as the author-chosen
+  first entry with a sorted tail, and the memcmp-minimum reading the suite
+  implements is rejected in the text with its reason. P3 → §7 names the thirteen
+  rows that are OWED rather than covered, and the two suite headers still
+  teaching withdrawn laws. P4 → §3's commit-metadata clause, which the first
+  amendment pass lost between an edit and a commit and whose absence made the
+  recovery law false, is written out, and §2.4 gains the `writ-msg` and
+  `writ-res` carriers two matrix rows were testing against nothing. P5 → §2.5
+  pins the module surface normatively and closes the two choices that mattered:
+  a captured operation stream now HAS an entry point (without it a Myers diff
+  inside `save` would have satisfied every suite while violating decision 2),
+  and deletion is expressible and distinct from truncation. And §5 gains the
+  SUBORDINATION CLAUSE the review named as the single highest-leverage sentence:
+  where a suite and §2 disagree, §2 wins, and the suite is corrected and seen red
+  again before dispatch. §9 is filled from the A5 measurement, including its one
+  adverse result — the pre-amendment anchor tree's super-linear byte growth,
+  measured at 29.9× over a 16× save range, which the AD2 amendment removes.
