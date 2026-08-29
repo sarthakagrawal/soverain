@@ -20,11 +20,23 @@
  * The law that DOES hold, and that this suite now pins: an update takes
  * `<ref>.lock` with `O_CREAT|O_EXCL`, verifies the expected old value UNDER the
  * lock, and renames into place — git's own protocol, implemented natively, no
- * subprocess. A LOCK IS NEVER PERSISTENT STATE: one left by a dead holder, or
- * older than 30 seconds, is BROKEN by the next writer and the break is
- * RECORDED, so no crash leaves a store a human must hand-clean (the fix for the
- * stale-lock defect that bricked a desk permanently,
- * writ-redesign-gate-review.rn:83). Failing to TAKE the lock is CONTENTION —
+ * subprocess. A LOCK IS NEVER PERSISTENT STATE, and since amendment P3-A3 that
+ * law SPLITS BY WHICH REF, because the split follows an invariant the design
+ * already has. On a PER-CHAIN PENDING REF (`refs/writ/pending/*`) there is
+ * exactly one writer by construction, so a stale lock there can only be an
+ * abandoned attempt of this session's own and is BROKEN AUTOMATICALLY by the
+ * next writer — there is no second writer to race, which is why breaking is
+ * safe. On the SHARED LINEAGE REF (`refs/writ/heads/*`) a stale lock is NEVER
+ * broken automatically: it is SURFACED, naming the holder and the command that
+ * clears it. That is the accepted, bounded residue the design names rather than
+ * argues away, and it is strictly better than the measured defect it replaces
+ * (writ-redesign-gate-review.rn:83) — that one required a human too, and did
+ * not say so. An earlier version of this header stated the unified rule ("one
+ * left by a dead holder is BROKEN by the next writer and the break is
+ * RECORDED"), which was true of the twice-amended design and would now let a
+ * lineage-ref auto-break pass as lawful; the "recorded" half pointed at an
+ * event directory amendment P3-A4 has since removed from the design entirely.
+ * Failing to TAKE the lock is CONTENTION —
  * retry, at most 8 attempts, exponential backoff from 5 ms; taking it and
  * finding a value other than expected is a MISMATCH — reported
  * `expected X, found Y` and never retried. These are different answers, and a
@@ -354,6 +366,47 @@ describe("lock discipline, corrected (§2.3, §B.9)", () => {
     // crash leaves a store a human must hand-clean" is a claim about what the
     // NEXT WRITER can observe, not merely that recovery happened invisibly.
     expect((result as { brokeStaleLock?: boolean } | undefined)?.brokeStaleLock).toBe(true);
+  });
+
+  law("NEGATIVE: a stale lock on the SHARED LINEAGE ref is NEVER broken automatically — it is surfaced (P3-A3)", () => {
+    // The case above is a PER-CHAIN PENDING ref, where exactly one writer
+    // exists by construction and breaking is therefore safe. This is the other
+    // half of the split rule, and it is the half a naive implementation gets
+    // wrong: on refs/writ/heads/* a second writer genuinely can exist, so
+    // breaking a live-but-slow holder's lock is the indistinguishable-loss
+    // disease (writ-redesign-gate-review.rn:85) re-entering through the door
+    // built to keep it out. An implementation that breaks every stale lock
+    // uniformly passes the pending-ref case above and fails here, which is
+    // exactly what this law is for.
+    const store = new RefStore(gitDir);
+    const ref = "refs/writ/heads/desk-stale/lineage-stale";
+    const oidA = hashObject("blob", b("lineage-stale-a"));
+    store.update(ref, oidA, null);
+
+    const lockPath = join(gitDir, ref) + ".lock";
+    mkdirSync(dirname(lockPath), { recursive: true });
+    writeFileSync(lockPath, "");
+    const stale = new Date(Date.now() - 31_000); // past the same 30s bound
+    utimesSync(lockPath, stale, stale);
+
+    const oidB = hashObject("blob", b("lineage-stale-b"));
+    let threw: unknown;
+    try {
+      store.update(ref, oidB, oidA);
+    } catch (e) {
+      threw = e;
+    } finally {
+      rmSync(lockPath, { force: true });
+    }
+
+    // It must FAIL, and fail as contention rather than as a value mismatch.
+    expect(threw).toBeDefined();
+    expect(threw).not.toBeInstanceOf(RefCasError);
+    // The advance did not land, and the operator is told what holds it and how
+    // to clear it — "an operator must act, and in exchange no concurrent
+    // advance can ever be silently lost."
+    expect(store.read(ref)).toBe(oidA);
+    expect(String((threw as Error).message)).toContain(ref);
   });
 });
 
