@@ -1,0 +1,396 @@
+import { describe, expect, test } from "bun:test";
+
+import { EMPTY, applyKey, view, type Composer } from "../src/compose.ts";
+import {
+  clip,
+  decodeKeys,
+  renderScreen,
+  visibleWidth,
+  type ListRow,
+  type Screen,
+} from "../src/repl.ts";
+import { scalarCompletion, type Task } from "../src/model.ts";
+import { taskLine } from "../src/format.ts";
+
+const TODAY = "2026-08-29";
+
+function task(overrides: Partial<Task> = {}): Task {
+  return {
+    id: "get-eye-appointment",
+    title: "get eye appointment",
+    kind: "task",
+    created: TODAY,
+    due: "2026-09-01",
+    defer: null,
+    after: null,
+    project: null,
+    completion: scalarCompletion("0"),
+    rungs: null,
+    priority: null,
+    tags: [],
+    body: "",
+    question: null,
+    options: [],
+    recommendation: null,
+    defaultIfUnanswered: null,
+    answer: null,
+    ...overrides,
+  };
+}
+
+function screen(composer: Composer, rows: readonly ListRow[] = [], over: Partial<Screen> = {}): Screen {
+  return {
+    rows,
+    composer: view(composer, TODAY),
+    message: null,
+    showDone: false,
+    showIds: false,
+    total: rows.length,
+    mode: "compose",
+    selected: null,
+    menu: null,
+    filters: [],
+    asleep: 0,
+    unreadable: 0,
+    editing: null,
+    ...over,
+  };
+}
+
+/** Rendering without colour is exactly the text, which is what these assert on. */
+const PLAIN = {
+  dim: (t: string) => t,
+  bold: (t: string) => t,
+  reverse: (t: string) => `<${t}>`,
+  red: (t: string) => t,
+  green: (t: string) => t,
+  cyan: (t: string) => t,
+};
+
+/** A caret marker one cell wide, matching what reverse video actually costs. */
+const CARET = { ...PLAIN, reverse: () => "▮" };
+
+describe("decoding keystrokes", () => {
+  test("printable text becomes one char key per code point", () => {
+    expect(decodeKeys("hi")).toEqual([
+      { kind: "char", text: "h" },
+      { kind: "char", text: "i" },
+    ]);
+  });
+
+  test("tab and shift-tab are distinguished", () => {
+    expect(decodeKeys("\t")).toEqual([{ kind: "tab" }]);
+    expect(decodeKeys("\x1b[Z")).toEqual([{ kind: "shift-tab" }]);
+  });
+
+  test("both carriage return and newline submit", () => {
+    expect(decodeKeys("\r")).toEqual([{ kind: "enter" }]);
+    expect(decodeKeys("\n")).toEqual([{ kind: "enter" }]);
+  });
+
+  test("arrows, home, end and delete decode", () => {
+    expect(decodeKeys("\x1b[A")).toEqual([{ kind: "up" }]);
+    expect(decodeKeys("\x1b[B")).toEqual([{ kind: "down" }]);
+    expect(decodeKeys("\x1b[C")).toEqual([{ kind: "right" }]);
+    expect(decodeKeys("\x1b[D")).toEqual([{ kind: "left" }]);
+    expect(decodeKeys("\x1b[H")).toEqual([{ kind: "home" }]);
+    expect(decodeKeys("\x1b[F")).toEqual([{ kind: "end" }]);
+    expect(decodeKeys("\x1b[3~")).toEqual([{ kind: "delete" }]);
+  });
+
+  test("control keys decode to their editing verbs", () => {
+    expect(decodeKeys("\x7f")).toEqual([{ kind: "backspace" }]);
+    expect(decodeKeys("\x03")).toEqual([{ kind: "interrupt" }]);
+    expect(decodeKeys("\x04")).toEqual([{ kind: "eof" }]);
+    expect(decodeKeys("\x15")).toEqual([{ kind: "kill-line" }]);
+    expect(decodeKeys("\x17")).toEqual([{ kind: "kill-word" }]);
+    expect(decodeKeys("\x01")).toEqual([{ kind: "home" }]);
+    expect(decodeKeys("\x05")).toEqual([{ kind: "end" }]);
+  });
+
+  test("a bare escape is escape, and never leaks its bracket into the buffer", () => {
+    expect(decodeKeys("\x1b")).toEqual([{ kind: "escape" }]);
+    const stray = decodeKeys("\x1bq");
+    expect(stray.some((k) => k.kind === "char" && k.text === "[")).toBe(false);
+  });
+
+  test("a paste arrives as one chunk and every character survives", () => {
+    const keys = decodeKeys("get eye appointment\r");
+    expect(keys.filter((k) => k.kind === "char").length).toBe(19);
+    expect(keys.at(-1)).toEqual({ kind: "enter" });
+  });
+
+  test("a chunk carrying several keys decodes in order", () => {
+    expect(decodeKeys("a\t\x1b[Zb")).toEqual([
+      { kind: "char", text: "a" },
+      { kind: "tab" },
+      { kind: "shift-tab" },
+      { kind: "char", text: "b" },
+    ]);
+  });
+
+  test("multi-byte characters decode as single keys", () => {
+    expect(decodeKeys("café")).toEqual([
+      { kind: "char", text: "c" },
+      { kind: "char", text: "a" },
+      { kind: "char", text: "f" },
+      { kind: "char", text: "é" },
+    ]);
+  });
+});
+
+describe("the drawn block", () => {
+  test("an empty store still draws a prompt and a rag strip", () => {
+    const lines = renderScreen(screen(EMPTY), 80, PLAIN);
+    expect(lines.join("\n")).toContain("nothing open");
+    expect(lines.some((l) => l.startsWith("▸"))).toBe(true);
+    expect(lines.join("\n")).toContain("due ·");
+  });
+
+  test("the caret is drawn inside the title", () => {
+    const composer = applyKey(applyKey(EMPTY, { kind: "char", text: "a" }), { kind: "left" });
+    const prompt = renderScreen(screen(composer), 80, PLAIN).find((l) => l.startsWith("▸"));
+    expect(prompt).toBe("▸ <a>");
+  });
+
+  test("with focus on a rag field the caret leaves the title", () => {
+    const composer = applyKey(applyKey(EMPTY, { kind: "char", text: "a" }), { kind: "tab" });
+    const lines = renderScreen(screen(composer), 80, PLAIN);
+    expect(lines.find((l) => l.startsWith("▸"))).toBe("▸ a");
+    expect(lines.join("\n")).toContain("due < >");
+  });
+
+  test("the footer coaches the focused field", () => {
+    const idle = renderScreen(screen(EMPTY), 80, PLAIN).at(-1) ?? "";
+    expect(idle).toContain("@tomorrow");
+    expect(idle).toContain("!! priority");
+    expect(idle).toContain("⇥ rags");
+    expect(idle).toContain("↑↓ list");
+    expect(idle).toContain("^f filter");
+    const onDue = renderScreen(screen(applyKey(EMPTY, { kind: "tab" })), 80, PLAIN).at(-1) ?? "";
+    expect(onDue).toContain("tomorrow");
+  });
+
+  test("the footer stops promising that enter opens the task once a rag holds focus", () => {
+    const onDue = renderScreen(screen(applyKey(EMPTY, { kind: "tab" })), 80, PLAIN).at(-1) ?? "";
+    expect(onDue).toContain("back to title");
+    expect(onDue).not.toContain("open the task");
+  });
+
+  test("rows are numbered so a command can name one", () => {
+    const rows: readonly ListRow[] = [
+      { index: 1, task: task() },
+      { index: 2, task: task({ id: "other", title: "other" }) },
+    ];
+    const lines = renderScreen(screen(EMPTY, rows), 80, PLAIN);
+    expect(lines.some((l) => l.startsWith("   1. "))).toBe(true);
+    expect(lines.some((l) => l.startsWith("   2. "))).toBe(true);
+    expect(lines.join("\n")).toContain("2 shown of 2");
+  });
+
+  /**
+   * {<The list line carries the completion ONCE. A ten-cell bar drawn from the
+   * same number said `---------- 0` on every open task — a column of noise for
+   * a fact the next column already stated. ^regression ^no-bar>}
+   */
+  test("no row draws a completion bar beside the completion", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const drawn = renderScreen(screen(EMPTY, rows), 120, PLAIN).join("\n");
+    expect(drawn).not.toContain("----------");
+    expect(drawn).toContain("get eye appointment");
+  });
+
+  /**
+   * {<`slugify` derives the id from the title, so a list drawing both prints
+   * the same words twice on every short task — `call-ma  call ma` — and the
+   * eye has to check each pair before believing it is one row.
+   * ^regression ^id-behind-a-flag>}
+   */
+  test("the id is off by default and on when asked for", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const off = renderScreen(screen(EMPTY, rows), 120, PLAIN).join("\n");
+    expect(off).not.toContain("get-eye-appointment");
+    const on = renderScreen(screen(EMPTY, rows, { showIds: true }), 120, PLAIN).join("\n");
+    expect(on).toContain("get-eye-appointment");
+  });
+
+  test("the list cursor marks exactly one row", () => {
+    const rows: readonly ListRow[] = [
+      { index: 1, task: task() },
+      { index: 2, task: task({ id: "other", title: "other" }) },
+    ];
+    const lines = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 2 }), 80, PLAIN);
+    expect(lines.filter((l) => l.startsWith("▸")).length).toBe(1);
+    expect(lines.some((l) => l.startsWith("▸  2. "))).toBe(true);
+  });
+
+  test("the hint line follows the mode", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    expect(renderScreen(screen(EMPTY, rows), 100, PLAIN).at(-1)).toContain("↑↓ list");
+    const list = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 1 }), 100, PLAIN);
+    expect(list.at(-1)).toContain("d drop");
+    expect(list.at(-1)).toContain("⏎ done");
+    const menu = renderScreen(
+      screen(EMPTY, rows, {
+        mode: "filter",
+        selected: 1,
+        menu: { items: [{ kind: "option", group: "due", key: "week", label: "due within 7 days", active: true, count: 3 }], at: 0, above: false, below: false },
+      }),
+      100,
+      PLAIN,
+    );
+    expect(menu.at(-1)).toContain("toggle");
+    expect(menu.join("\n")).toContain("due within 7 days");
+  });
+
+  /**
+   * {<A narrowed list must never read as a short one: `6 shown of 24` alone
+   * does not say why. ^invariant ^say-what-is-hiding-things>}
+   */
+  test("active filters are named under the list", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const drawn = renderScreen(screen(EMPTY, rows, { filters: ["^juneau", "overdue"], total: 9 }), 100, PLAIN);
+    const count = drawn.find((l) => l.includes("shown of")) ?? "";
+    expect(count).toContain("1 shown of 9");
+    expect(count).toContain("^juneau");
+    expect(count).toContain("overdue");
+  });
+
+  /**
+   * {<A record that could not be read is a task that is not on the list. The
+   * count line is where the list admits what it is not showing.
+   * ^invariant ^say-what-is-hiding-things>}
+   */
+  test("unreadable records are counted under the list", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const drawn = renderScreen(screen(EMPTY, rows, { unreadable: 2 }), 100, PLAIN);
+    expect(drawn.find((l) => l.includes("shown of")) ?? "").toContain("2 unreadable");
+  });
+
+  test("nothing is said about unreadable records when there are none", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const drawn = renderScreen(screen(EMPTY, rows), 100, PLAIN);
+    expect(drawn.find((l) => l.includes("shown of")) ?? "").not.toContain("unreadable");
+  });
+
+  test("a broken field is still rendered, with its value intact", () => {
+    let composer = applyKey(EMPTY, { kind: "char", text: "t" });
+    composer = applyKey(composer, { kind: "tab" });
+    for (const ch of "someday") composer = applyKey(composer, { kind: "char", text: ch });
+    const drawn = renderScreen(screen(composer), 80, PLAIN).join("\n");
+    expect(drawn).toContain("someday");
+  });
+
+  test("the block never renders a trailing newline of its own", () => {
+    for (const line of renderScreen(screen(EMPTY), 80, PLAIN)) {
+      expect(line).not.toContain("\n");
+    }
+  });
+});
+
+/**
+ * {<These are the regression the duplicate rows were: a task whose id, title,
+ * due date and rags together outrun the terminal wrapped onto a second
+ * physical row, `eraseBlock` walked up one row per LINE, and the row it could
+ * not reach survived every redraw — one fresh copy of the list per keystroke.
+ * The assertion that fixes it is the flat one: no line the block draws is ever
+ * wider than the terminal. ^regression ^clip-to-width>}
+ */
+describe("the block fits the terminal", () => {
+  const wide = task({
+    id: "get-eye-appointment-and-photo-sensitive-lens-tint-glasses",
+    title: "get eye appointment and photo-sensitive lens tint glasses",
+    due: "2026-09-01",
+    tags: ["ally-home", "eyes", "health"],
+  });
+
+  test("no drawn line outruns the width, at any width", () => {
+    const rows: readonly ListRow[] = [
+      { index: 1, task: wide },
+      { index: 2, task: task({ tags: ["ally-home"] }) },
+    ];
+    for (const width of [20, 40, 80, 100, 108, 200]) {
+      for (const line of renderScreen(screen(EMPTY, rows), width, PLAIN)) {
+        expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
+  test("a title longer than the terminal keeps the caret on screen", () => {
+    let composer = EMPTY;
+    for (const ch of "a very long title that runs well past the right hand edge of a narrow terminal") {
+      composer = applyKey(composer, { kind: "char", text: ch });
+    }
+    // CARET models the real caret's width: reverse video paints one cell, so
+    // the marker must occupy one cell too or the assertion measures the test.
+    const prompt = renderScreen(screen(composer), 40, CARET).find((l) => l.startsWith("▸")) ?? "";
+    expect(visibleWidth(prompt)).toBe(40);
+    expect(prompt).toContain("terminal");
+    expect(prompt.endsWith("▮")).toBe(true);
+  });
+
+  test("a narrow strip still shows the field that holds focus", () => {
+    let composer = applyKey(EMPTY, { kind: "char", text: "t" });
+    // Eight tabs from the title lands on `rungs`, the eighth rag.
+    for (let step = 0; step < 8; step += 1) composer = applyKey(composer, { kind: "tab" });
+    const strip = renderScreen(screen(composer), 34, PLAIN).find((l) => l.includes("rungs")) ?? "";
+    expect(strip).toContain("rungs < >");
+    expect(strip).toContain("…");
+    expect(visibleWidth(strip)).toBeLessThanOrEqual(34);
+  });
+
+  test("clipping counts colour as nothing and never leaves a style open", () => {
+    const painted = `\x1b[36m${"x".repeat(30)}\x1b[39m`;
+    expect(visibleWidth(painted)).toBe(30);
+    const cut = clip(painted, 10);
+    expect(visibleWidth(cut)).toBe(10);
+    expect(cut.endsWith("\x1b[0m…")).toBe(true);
+  });
+
+  test("clipping leaves a line that already fits exactly as it was", () => {
+    expect(clip("short", 80)).toBe("short");
+    expect(clip("exact", 5)).toBe("exact");
+  });
+});
+
+/**
+ * {<Enter is the key you press without looking, so what it means has to be read
+ * off the record rather than off a mode. ^regression ^enter-advances-the-task>}
+ */
+describe("the state box", () => {
+  test("it has a reading for every state a task can be in", () => {
+    expect(taskLine(task({ completion: scalarCompletion("0") }))).toStartWith("[ ]");
+    expect(taskLine(task({ completion: scalarCompletion("0.5") }))).toStartWith("[/]");
+    expect(taskLine(task({ completion: scalarCompletion("1") }))).toStartWith("[x]");
+    expect(taskLine(task(), { wait: { kind: "deferred", until: "2026-09-05" } })).toStartWith("[~]");
+    expect(taskLine(task(), { wait: { kind: "after", id: "a", title: "a" } })).toStartWith("[>]");
+  });
+
+  /** An interval that has left zero is under way, like any other claim above it. */
+  test("an interval reads as under way once its midpoint has moved", () => {
+    const started = task({ completion: { kind: "interval", lower: "0.2", upper: "0.4", lowerClosed: true, upperClosed: false } });
+    expect(taskLine(started)).toStartWith("[/]");
+    expect(taskLine(started)).toContain("[0.2,0.4)");
+  });
+});
+
+describe("reaching the filters", () => {
+  /** {<^f is the one chord that can mean "filters" while `f` still types an f. */
+  test("ctrl-f decodes to its own key, in any mode", () => {
+    expect(decodeKeys("\x06")).toEqual([{ kind: "filter" }]);
+    expect(decodeKeys("f")).toEqual([{ kind: "char", text: "f" }]);
+  });
+
+  test("the prompt advertises it", () => {
+    const idle = renderScreen(screen(EMPTY), 100, PLAIN).at(-1) ?? "";
+    expect(idle).toContain("^f filter");
+  });
+
+  test("the list advertises it, and enter as the way to finish a task", () => {
+    const rows: readonly ListRow[] = [{ index: 1, task: task() }];
+    const hint = renderScreen(screen(EMPTY, rows, { mode: "list", selected: 1 }), 100, PLAIN).at(-1) ?? "";
+    expect(hint).toContain("^f filter");
+    expect(hint).toContain("⏎ done");
+    expect(hint).toContain("s show");
+  });
+});

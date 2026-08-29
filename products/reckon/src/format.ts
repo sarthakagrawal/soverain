@@ -1,0 +1,153 @@
+/**
+ * `@soverain/reckon` — how a task looks, in one place.
+ *
+ * {<Both front ends render the same task the same way, because they are the
+ * same product seen twice. `src/cli.ts` and `src/repl.ts` each used to own a
+ * private `line` of their own; one of them would eventually drift, and a
+ * column that means one thing in `reckon list` and another in the REPL is
+ * worse than no column. The functions here are pure and hold no colour — the
+ * REPL adds emphasis around them, never inside them. ^decision ^one-renderer>}
+ */
+import {
+  READY,
+  completionPoint,
+  isDone,
+  scalarCompletion,
+  type Completion,
+  type Task,
+  type Wait,
+} from "./model.js";
+import { SLUG_BUDGET } from "./subject.js";
+
+/** Today, ISO, UTC — the date every record is stamped and every shorthand resolves against. */
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function renderCompletion(completion: Completion): string {
+  if (completion.kind === "scalar") return completion.value;
+  const open = completion.lowerClosed ? "[" : "(";
+  const close = completion.upperClosed ? "]" : ")";
+  return `${open}${completion.lower},${completion.upper}${close}`;
+}
+
+/**
+ * {<An interval is written the way it was typed — `[0,0.5)` — and never
+ * collapsed to its midpoint for display. The claim is the record, so the claim
+ * is what a list shows. There is no second, pictorial rendering of the same
+ * number beside it: a ten-cell bar drawn from the midpoint said `----------`
+ * next to `0` on every open task, which is one column of noise per row for a
+ * fact the row already stated. ^invariant ^interval-shown-whole ^no-bar>}
+ */
+export function parseCompletion(raw: string): Completion {
+  const trimmed = raw.trim();
+  const interval = /^([[(])\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*([\])])$/.exec(trimmed);
+  if (interval !== null) {
+    const [, open, lower, upper, close] = interval;
+    return {
+      kind: "interval",
+      lower: lower ?? "0",
+      upper: upper ?? "1",
+      lowerClosed: open === "[",
+      upperClosed: close === "]",
+    };
+  }
+  return scalarCompletion(trimmed);
+}
+
+/**
+ * {<Priority is shown as a bang run, not a number: `!!!` for urgent down to a
+ * blank for unset. A list is scanned, not read, and three glyphs in a fixed
+ * column sort themselves by eye where `0.95` and `0.8` do not. The record
+ * keeps the decimal — this is the reading, not the value. ^decision ^prio-as-bangs>}
+ */
+function bangs(priority: string | null): string {
+  if (priority === null) return "   ";
+  const value = Number(priority);
+  if (!Number.isFinite(value)) return "   ";
+  if (value >= 0.9) return "!!!";
+  if (value >= 0.7) return "!! ";
+  if (value >= 0.4) return "!  ";
+  return "   ";
+}
+
+export interface LineOptions {
+  /** Show the id column. Off in lists, on wherever one record is the subject. */
+  readonly id?: boolean;
+  /** What the task is waiting for, when the caller has worked it out. */
+  readonly wait?: Wait;
+}
+
+/**
+ * {<Every state a task can be in is one glyph in the box that already exists,
+ * not a new column: `[ ]` untouched, `[/]` under way, `[x]` done, `[~]` asleep
+ * until a date, `[>]` waiting on the task in front of it. The box is the first
+ * thing the eye lands on and it is already the answer to "what is the state of
+ * this" — a second state column beside it would be a second place to look for
+ * one fact. Every glyph is one cell wide, which is what `clip` and
+ * `eraseBlock` are built on. ^decision ^the-box-holds-the-state>}
+ *
+ * {<`[/]` is what makes Enter legible on a laddered task: pressing it moves
+ * something visible on the very first rung, where a box that stayed `[ ]` until
+ * the task was finished would read as a key that did nothing.
+ * ^consequence ^enter-advances-the-task>}
+ */
+function mark(task: Task, wait: Wait): string {
+  if (isDone(task.completion)) return "x";
+  if (wait.kind === "deferred") return "~";
+  if (wait.kind === "after") return ">";
+  return completionPoint(task.completion) > 0 ? "/" : " ";
+}
+
+/** What the task is waiting for, said in the fewest words that name it. */
+function waitNote(wait: Wait): string {
+  if (wait.kind === "deferred") return `  until ${wait.until}`;
+  if (wait.kind === "after") return `  after ${wait.id}`;
+  return "";
+}
+
+/**
+ * {<The id is OFF by default, because it is a lookup key and not reading
+ * material. `slugify` derives it from the title, so a list that prints both
+ * prints `call-ma   call ma` on every short task — the same words twice, and
+ * the eye has to check each pair before believing they are one row and not
+ * two. A list already names its rows by number; the id belongs where a single
+ * record is the subject (`show`, and the confirmation after a write) or where
+ * it was asked for (`reckon list --ids`, `/ids`). ^decision ^id-behind-a-flag>}
+ */
+export function taskLine(task: Task, options: LineOptions = {}): string {
+  const wait = options.wait ?? READY;
+  const due = task.due === null ? "" : `  due ${task.due}`;
+  const kind = task.kind === "decision" ? "  [decision]" : "";
+  const ruled = task.kind === "decision" && task.answer === null ? "  (unanswered)" : "";
+  const project = task.project === null ? "" : `  #${task.project}`;
+  const tags = task.tags.length === 0 ? "" : `  ${task.tags.map((t) => `^${t}`).join(" ")}`;
+  const id = options.id === true ? `${task.id.padEnd(28)} ` : "";
+  return `[${mark(task, wait)}] ${bangs(task.priority)} ${renderCompletion(task.completion).padEnd(9)} ${id}${task.title}${kind}${ruled}${due}${waitNote(wait)}${project}${tags}`;
+}
+
+/**
+ * The id a title becomes: the slug, which is also what `renown query` will name.
+ *
+ * {<The slug is cut at a WORD boundary, not at the budget's exact character.
+ * `get-eye-appointment-and-photo-sensitive` is a name; `get-eye-appointment-and-photo-sensiti`
+ * is a typo that will be read as one for as long as the record exists. The
+ * hard cut is kept only for the case where honouring the boundary would throw
+ * away more than half the name. ^decision ^cut-the-slug-on-a-word>}
+ *
+ * {<The budget is `SLUG_BUDGET`, which `src/subject.ts` DERIVES from Writ's
+ * 72-character subject pin. The title itself is never truncated — it goes onto
+ * the record whole. It is the id, and only the id, that a commit subject has
+ * to carry. ^invariant ^cap-the-id-not-the-title>}
+ */
+export function slugify(title: string, budget: number = SLUG_BUDGET): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (slug === "") return `task-${String(Date.now())}`;
+  if (slug.length <= budget) return slug;
+  const boundary = slug.slice(0, budget + 1).lastIndexOf("-");
+  const cut = boundary >= Math.floor(budget / 2) ? slug.slice(0, boundary) : slug.slice(0, budget);
+  return cut.replace(/-+$/, "");
+}

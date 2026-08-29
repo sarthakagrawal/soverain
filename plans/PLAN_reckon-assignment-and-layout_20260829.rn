@@ -1,0 +1,525 @@
+# Plan — filter inheritance, assignment by caret, and the line's second layout
+
+## Status
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-08-29, Opus 5, from eight numbered requests in session
+subject: how reckon gets (a) tasks that inherit the filter they were born in,
+  (b) `^kind` as an ASSIGNMENT sigil with pluggable assignees, of which LLM
+  CLIs are the first, (c) all agent work stored as ragged renown, and (d) a
+  second pass over the list's layout — due-date headings, a project column,
+  parenthesised contexts
+governs: products/reckon only; no other package is touched
+status: all questions RULED 2026-08-29 — §10 Q2 headings-follow-the-sort, Q3
+  fire-on-enter, Q4 queue-per-runner; there is no item 8
+^plan ^reckon ^assignment>}
+
+{<Nothing here is built yet. The plan is written so that §1, §5–§7 can land
+without §2–§4 existing, and so that §2–§4 can stop after any of their three
+phases with a working tool. ^scope ^phased>}
+
+---
+
+## 0 — The sigil system these requests complete
+
+{<Four of the eight requests are the same request seen from different sides:
+reckon's sigils are becoming a closed system, and two of them are currently
+saying the wrong thing. Settling the whole system first is what stops §2, §6
+and §7 from being three unrelated edits that fight each other later.
+^rationale ^one-system>}
+
+| sigil | question it answers | how many | lifted from the title? |
+|---|---|---|---|
+| `@` | WHEN, or WHERE | one date, many contexts | yes |
+| `#` | WHICH ONE | exactly one project | yes |
+| `!` | HOW MUCH | one priority | yes |
+| `^` | ASSIGNED TO WHOM | many kinds | **no — it stays in the sentence** |
+
+{<`^` is the odd one and deliberately so. `@fri` and `#deck` are facts ABOUT a
+task and belong in columns; `^buy` is a fact about a WORD IN the task — the
+verb "buy" is itself the thing being assigned — so lifting it out would destroy
+the sentence it modifies. This is why the request asks for it to stay visible
+in the text and be coloured: the marker is positional. ^decision ^caret-stays-in-the-sentence>}
+
+{<And the display side of the same system: `^` must STOP being how contexts are
+drawn (§7), because it is now spoken for, and because in renown `^` already
+means "a rag follows" — a reader seeing `^home` on a reckon line and `^home` in
+a renown document is entitled to think they are the same construct, and after
+this plan they are not. ^consequence ^one-sigil-one-meaning>}
+
+Resulting line, after §6 and §7:
+
+```
+▸  1. [/] !!  deck        sand the ^deck  due 2026-09-02  (garage, weekend)
+   2. [ ]     wellness    ^buy a kettlebell
+   3. [~]     admin       renew passport  until 2026-12-01
+```
+
+---
+
+## 1 — A task inherits the filter it was born in
+
+**The request.** A task opened while a filter is active should carry whatever
+makes it a member of that filtered set — generalizably, so that a filter
+dimension added next year participates without anyone remembering to wire it.
+
+{<The generalization is to stop treating the filter as a RECORD OF FIELDS that
+`filterOf` reads field by field, and start treating it as a SET OF FACETS, each
+of which knows two things about itself: how it narrows a list, and whether it
+can be imprinted on a new task. Today `Chosen` is `{tags, project, due,
+priority, asleep, sort}` and `filterOf` is a hand-written fold over those six
+names; every new dimension means editing `filterOf`, `summary`, `anyChosen`,
+`toggle` and now the inheritance too — five places that can disagree.
+^decision ^filters-are-facets>}
+
+### 1.1 The facet
+
+`src/filters.ts` grows one type and one registry:
+
+```ts
+interface Facet<T> {
+  readonly group: string;                       // the menu heading
+  readonly key: (value: T) => string;           // stable id for the menu
+  readonly label: (value: T) => string;
+  readonly cardinality: "one" | "many";         // radio, or accumulating
+  /** What this facet offers, given the tasks on hand. */
+  readonly offer: (tasks: readonly Task[]) => readonly T[];
+  /** How it narrows. Folded to build the Filter. */
+  readonly narrow: (value: T, today: string) => Partial<Filter>;
+  /**
+   * How it IMPRINTS on a new task — or null when it cannot.
+   * `null` is a first-class answer, not a gap.
+   */
+  readonly imprint: ((value: T, task: Task) => Task) | null;
+}
+```
+
+`Chosen` becomes `ReadonlyMap<groupName, readonly string[]>` — the facet group
+to the selected keys — and the four functions that read it become one fold each
+over `FACETS`. `menuItems`, `toggle`, `summary`, `anyChosen` and `filterOf` all
+lose their per-dimension branches.
+
+### 1.2 Which facets imprint, and which honestly cannot
+
+| facet | imprints | why |
+|---|---|---|
+| context | yes — adds the rag | membership IS carrying the rag |
+| project | yes — sets `project` | same |
+| kind (§2) | yes — adds the kind | same |
+| due window | **no** | "overdue" is not a property a new task can be given; a *date* is, and the window is not a date |
+| priority floor | **no** | `!!` and up is a band; imprinting its floor would invent a claim |
+| waiting | **no** | it is a view switch, not a property |
+| sort | **no** | not a filter at all |
+
+{<A facet that returns `null` for `imprint` is DECLARING that membership in it
+is not a fact about a task, and that declaration is the useful part. The
+alternative — imprinting a due date of "today+7" because the filter said "due
+within 7 days" — puts a date on the record that nobody claimed, which is the
+same failure `^unset-priority-is-not-a-priority` already names in
+`src/query.ts`. ^invariant ^imprint-or-say-you-cannot>}
+
+### 1.3 What the person sees, and who wins
+
+{<Inherited values arrive in the rag strip PRE-FILLED and marked with their
+provenance, reusing `FieldView.sigil`, which already exists to say "the title
+supplied this". A third provenance — the filter supplied this — makes the
+inheritance visible before Enter rather than surprising on the confirmation
+line. ^decision ^inheritance-is-visible-before-enter>}
+
+Precedence, stated once: **what you typed beats what you inherited.** A title
+saying `#kitchen` under a `#deck` filter opens a kitchen task, silently — the
+typing is the more recent and more specific act. Only the *absence* of an
+explicit value is filled in.
+
+### 1.4 Tests that must fail without it
+
+- a task opened under `^garage` + `#deck` carries both, and under a due window
+  carries no date it was not given;
+- the same task typed with `#kitchen` under a `#deck` filter is a kitchen task;
+- a facet added to `FACETS` with `imprint` non-null is inherited **without any
+  edit to `openTask`** — the regression that makes "generalizes" checkable.
+
+---
+
+## 2 — `^kind` is an assignment, and the caret is its sigil
+
+**The request.** `^buy` in a title marks `buy` as a KIND of work; the word stays
+in the sentence and is coloured. A kind seen for the first time asks what work
+should be done for it. Answering nothing leaves it a marker; answering makes it
+a standing prompt. Contexts and projects can carry the same thing — built, but
+not surfaced in the TUI yet.
+
+### 2.1 Syntax and the record
+
+`^word` anywhere in a title, where `word` matches the existing rag-name shape.
+Many per task. `parseInline` already leaves `^buy` untouched (verified), so the
+change is to RECOGNISE it, not to stop mangling it.
+
+On the record:
+
+```
+title: \^buy a kettlebell        ← caret kept, escaped by escapeProse, round-trips
+kinds: buy
+...
+^reckon ^completion0 ^buy ^kind(buy) ^project(wellness) ^wellness
+```
+
+{<The caret is kept IN the title rather than stripped and re-highlighted by
+searching for the word later. A word can appear twice in a sentence, and a
+renderer that highlights the wrong "buy" is worse than one that highlights
+none. `escapeProse`/`unescapeProse` already round-trip `^` — this costs
+nothing. ^decision ^the-marker-is-positional>}
+
+{<`^kind(buy)` is the meta-tag form `^project(name)` already uses, so a query
+can ask "what is assigned" without knowing the vocabulary of kinds; the bare
+`^buy` alongside it is what makes `renown query '^buy'` work across the whole
+corpus, tasks and agent output together. ^decision ^two-rags-two-questions>}
+
+### 2.2 Rendering a coloured word inside a pure renderer
+
+{<`src/format.ts` holds a hard rule: the functions there are pure and hold NO
+colour, because both front ends share them (`^one-renderer`). Highlighting a
+word inside the title is the first thing that needs colour INSIDE a line, so
+the rule has to be resolved rather than quietly broken. The resolution is to
+INJECT the emphasis: `LineOptions.emphasis?: (text: string) => string`,
+defaulting to identity. `format.ts` still decides WHAT is a kind and where it
+sits; `repl.ts` decides what a kind LOOKS like; `cli.ts` passes identity.
+^decision ^inject-the-emphasis-do-not-import-the-colour>}
+
+`clip` and `visibleWidth` already strip SGR escapes when measuring, so a
+coloured span inside a title cannot break the block's width invariant. This is
+existing machinery and needs no change — but it needs a test that says so.
+
+### 2.3 The assignment document
+
+One renown document per assignable name, under `assignments/`:
+
+```
+assignments/kind/buy.rn
+assignments/context/dc.rn          ← built, not surfaced (§2.6)
+assignments/project/wellness.rn    ← built, not surfaced
+```
+
+```
+{<record: assignment
+schema: soverain/reckon-assignment@1
+id: buy
+facet: kind
+runner: llm-cli
+runners: gemini, codex
+created: 2026-08-29
+^assignment ^kind(buy)>}
+
+{<Answer, for the thing being bought: which variants exist and how they
+differ; what it costs at each level and what the extra buys; what it opens up
+that I cannot do now; what people regret buying; what to check before ordering.
+^brief ^purchase>}
+
+{<Rag every claim you make. Use ^purchase-type, ^cost, ^tradeoff, ^regret,
+^prerequisite from the vocabulary; add your own where none fits and say so.
+^instruction ^rag-your-output>}
+```
+
+{<The prompt IS the document, in renown, with rags — not a JSON field holding a
+string. That is request 4 applied to reckon's own configuration, and it means
+the prompt is searchable by the same corpus query as everything the prompt
+produces. ^invariant ^prompts-are-renown>}
+
+### 2.4 The ask, when a kind is new
+
+A fourth REPL mode, `assign`, entered ONLY when a title names a kind with no
+`assignments/kind/<name>.rn` behind it:
+
+```
+────────────────────────────────────────────────────────
+  new kind ^buy — what should be worked out for it?
+  (enter on an empty line leaves it a plain marker)
+✎ which kettlebell, what it costs, what it opens up
+```
+
+Enter on an empty line writes nothing and the kind is a marker. Enter with text
+writes the assignment document and takes a Writ version of it. Esc abandons the
+whole task, not just the ask.
+
+{<The ask fires on the KIND, once, not on the task — the second `^buy` task
+never asks again. That is what makes the caret cheap enough to type: the cost
+is paid the first time and the standing prompt is the payoff.
+^decision ^ask-once-per-kind>}
+
+### 2.5 Where the work lands
+
+```
+notes/<task-id>/2026-08-29T14-02-11Z-gemini.rn
+notes/<task-id>/2026-08-29T14-02-11Z-codex.rn
+```
+
+{<Agent output is a SEPARATE renown document, not the task's body. Two runners
+answering the same brief is the point (comparison over time), a body can hold
+one of them, and a task record that grows a thousand lines of research stops
+being a to-do record. The task links them with `^notes<count>` and a `notes:`
+header; `reckon show` lists them; `s` in the list opens them.
+^decision ^notes-are-their-own-records>}
+
+Both runners are launched against the same brief document, and the run is
+recorded even when it fails — an empty note saying which runner, which
+brief version, and what the exit code was. A silent failure would make the
+comparison a lie.
+
+### 2.6 Contexts and projects: built, dark
+
+{<`assignments/context/` and `assignments/project/` are read by the same loader,
+resolve through the same runner registry, and are covered by the same tests —
+and NOTHING in the TUI creates, shows or fires them. The request is explicit:
+the infrastructure exists so it can be turned on later. The only thing gating
+them is that the `assign` mode is entered for kinds and not for the other two,
+which is one condition, in one place. ^scope ^built-dark>}
+
+---
+
+## 3 — A caret means ASSIGNED, not "an LLM ran"
+
+**The request.** Assignment must not be hardwired to models. It could mean an
+email to a person, a message, a script, a purchase — and one day another person
+using this same tool.
+
+{<The runner is an interface with a registry, and `llm-cli` is one
+implementation that happens to be first. The name in the assignment document is
+`runner:`, never `model:`; the note's header says `runner: llm-cli` and
+`agent: gemini`, so the transport and the assignee are two different facts from
+the first version of the schema rather than a migration later.
+^decision ^the-assignee-is-pluggable>}
+
+```ts
+interface Runner {
+  readonly name: string;
+  /** Can this runner act right now — binaries present, credentials, network? */
+  readonly available: () => Promise<Availability>;
+  /** Do the work. Returns renown documents to be filed under notes/. */
+  readonly run: (brief: Brief, task: Task) => Promise<readonly Note[]>;
+}
+```
+
+Registered at v1: `llm-cli` (gemini, codex). **Named, specified, and
+unimplemented** — each a stub that reports itself unavailable with a sentence
+saying so:
+
+| runner | means |
+|---|---|
+| `person` | assign to a human — today a note, later another reckon corpus |
+| `email` | send deterministically, record what was sent |
+| `message` | the same over another transport |
+| `script` | run a named script, file its output as a note |
+| `purchase` | act in the world on a schedule — the flowers-on-a-date case |
+
+{<Every stub ships with its `available()` returning a refusal and a test that
+asserts the refusal, so the registry's shape is exercised by more than its one
+real member. A registry with a single implementation is a registry that has
+never been tested as one. ^constraint ^more-than-one-member>}
+
+---
+
+## 4 — Everything an agent writes is ragged renown
+
+**The request.** Prompts in renown; output in renown; rags chosen to make
+structural search of the whole corpus work — purchase kinds, biohacking
+strategies, cost-saving strategies, and so on.
+
+### 4.1 The vocabulary is a document, not a convention
+
+`assignments/vocabulary.rn` — a renown document declaring the semantic rags an
+agent is asked to use, each with a sentence saying what it means and an example.
+It is injected into every brief.
+
+{<A vocabulary the agent is TOLD is a vocabulary that drifts. This one is
+loaded, injected, and then CHECKED: the note is parsed with renown-core after
+the run, its written rags are read with `writtenTags`, and any rag outside the
+vocabulary is kept — never discarded — and reported on the note's own record as
+`^novel-rag`. Novel rags are the signal that the vocabulary needs a word, which
+is a thing to review rather than an error. ^decision ^check-do-not-constrain>}
+
+Seed vocabulary, from the request's own examples: `^purchase-type`, `^cost`,
+`^tradeoff`, `^regret`, `^prerequisite`, `^biohacking`, `^cost-saving`,
+`^vendor`, `^risk`, `^opens-up`, `^spec`, `^alternative`.
+
+### 4.2 The note carries the task's own rags too
+
+{<A note inherits the task's project, contexts and kinds, so that a query for
+`#wellness` finds both the task and everything worked out for it. Without that
+the corpus has two disconnected halves and the structural search the request
+asks for stops at the task boundary. ^invariant ^the-note-is-in-the-corpus>}
+
+### 4.3 A note that does not parse is quarantined, not written
+
+Parse before filing. A model that emits broken renown gets its raw output
+filed as `notes/<id>/<stamp>-<runner>.raw` alongside a note that says the
+parse failed and why. Nothing unparseable enters the corpus as if it were
+renown.
+
+---
+
+## 5 — Due dates become headings
+
+**The request.** When sorting by due date, the date is a heading and the tasks
+sit under it, rather than the date repeating on every row.
+
+```
+  due 2026-08-29
+   1. [ ] !!! wellness   call the plumber
+   2. [/]     deck       sand the ^deck
+  due 2026-09-02
+   3. [ ]     deck       prime it
+  no due date
+   4. [ ]     admin      ^buy a kettlebell
+```
+
+{<The list stops being a list of rows and becomes a list of ROWS AND HEADINGS,
+which touches four things that currently assume one row is one task: the
+numbering (a heading takes no number), the window arithmetic in `build`, the
+cursor's up/down (a heading is skipped, exactly as `step` already skips a menu
+group), and `refTo`. The menu solved this same problem already — reuse its
+shape rather than inventing a second one. ^constraint ^rows-and-headings>}
+
+```ts
+type Row =
+  | { readonly kind: "heading"; readonly label: string }
+  | { readonly kind: "task"; readonly index: number; readonly task: Task; readonly wait: Wait };
+```
+
+{<RULED 2026-08-29 (user): headings follow the SORT, not the filter. They appear
+when the sort's primary key is the due date — `due` and the default
+`due-then-priority` — and not under `priority`, where the groups would
+interleave with the priority order and stop being contiguous. Since
+due-then-priority is the default, this is the everyday view.
+^ruling ^headings-follow-the-sort>}
+
+When they appear, the per-row `due …` is dropped, because the heading already
+said it. Undated tasks group under a final `no due date` heading rather than
+being left unlabelled at the bottom.
+
+---
+
+## 6 — The line's second layout: the project takes the middle
+
+**The request.** The completion number is not worth its column; the box already
+says the state. Put the project where the number was.
+
+Before / after:
+
+```
+[ ]     0         buy a kettlebell  due 2026-09-04  #wellness  ^garage
+[ ]     wellness  ^buy a kettlebell  due 2026-09-04  (garage)
+```
+
+- the number leaves the line entirely — it stays on the record, in `reckon
+  show`, in `reckon log`, and in `--json`, exactly as the bar did;
+- the project moves into that column, unprefixed, since a column needs no sigil
+  to say what it is;
+- the column is padded to the widest project **on screen**, computed by the
+  caller and passed as `LineOptions.projectWidth`, the way the menu's count
+  column already works — `taskLine` stays pure and per-task.
+
+{<The cost, stated rather than discovered: a laddered task at 0.25 and one at
+0.75 both draw `[/]`, and the line no longer distinguishes them. That is the
+request, and it is defensible — the rung is a number you check, not a number
+you scan — but `s` on the row and `reckon show` are now the only places the
+value appears, so they must both keep it. ^consequence ^the-number-leaves-the-line>}
+
+---
+
+## 7 — Contexts move into parentheses
+
+**The request.** `^home` reads as a renown rag, and context has a special
+meaning in this app. Parentheses are what English already uses for information
+that modifies without being the thing.
+
+```
+  ^home ^eyes        →   (home, eyes)
+```
+
+Display only: `@home` stays the way a context is TYPED, and the record keeps
+plain rags. This is `taskLine` and the `s` view, nothing deeper.
+
+{<Freeing `^` on the line is not cosmetic — it is what makes §2 legible. With
+contexts drawn as `^home`, a coloured `^buy` inside a title would be the third
+different thing a caret meant on one screen. ^rationale ^one-sigil-one-meaning>}
+
+---
+
+## 8 — (there is no 8)
+
+{<The request's list stopped at seven; the trailing `8.` was a numbering
+artefact. Confirmed by the author 2026-08-29. ^closed ^no-item-8>}
+
+---
+
+## 9 — Phases, and what each one leaves working
+
+**Phase A — layout and inheritance.** §1, §5, §6, §7. No new concepts; the tool
+is better the day it lands and nothing is half-built. Independently testable.
+
+**Phase B — the caret, dark.** §2.1–§2.4 and §3's registry with every runner
+stubbed. `^buy` parses, renders coloured, reaches the record, asks its question
+once, and writes `assignments/kind/buy.rn`. **Nothing executes.** The tool is
+complete and honest: a kind is a marker with a brief behind it.
+
+**Phase C — one runner, firing on Enter.** §2.5, §4. `llm-cli` implemented
+against Gemini and Codex. Both fire the moment a task naming a kind with a
+brief is opened. Notes are parsed, ragged, checked against the vocabulary,
+quarantined when broken.
+
+{<RULED 2026-08-29 (user): a kind fires AUTOMATICALLY on Enter. Five
+consequences follow, and they are Phase C's real work — named here so they are
+built rather than discovered. The run is DETACHED: Enter returns immediately
+and the block redraws, because a to-do prompt that blocks for thirty seconds on
+a model is a prompt you stop typing into; the task is opened and versioned
+first, and the run is a separate thing that happens to it. Arrival reuses the
+wake-notice mechanism deferred tasks already have (`^a-notice-is-one-line`) —
+`→ 2 notes  buy a kettlebell  (gemini, codex)` on one line above the block, no
+bell. A run outliving the session is neither killed nor lost: it is reaped on
+next start by comparing `notes/` against the runs recorded on the task. Both
+runners always fire, since comparing them over time is the stated point. And
+`/work <ref>` still exists, for re-running a kind whose brief has changed and
+for a task that predates its kind having one.
+^ruling ^fire-on-enter ^detached>}
+
+{<The queue is per RUNNER, not per task and not global: `gemini` works through
+its line while `codex` works through its own, so the two stay comparable —
+comparing them is the point — while neither races itself. A run is dispatched
+only when the one before it on the same line has been filed, which is what lets
+run n read the notes of runs 1..n-1. Depth is unbounded and VISIBLE: the count
+line says `2 queued` the way it says `2 waiting`, because a queue you cannot see
+is indistinguishable from a tool that ignored you.
+^decision ^queue-per-runner ^say-what-is-hiding-things>}
+
+{<A consequence worth naming before it is discovered: because a queued run reads
+the corpus at dispatch, two runs of the SAME brief can legitimately produce
+different notes, and that is not a bug to be normalized away. The note records
+the corpus revision it ran against — the Writ version at dispatch — so a later
+comparison can tell "the model changed its mind" from "the model was told more".
+^consequence ^notes-record-what-they-saw>}
+
+**Phase D — the rest of the registry.** A second runner past `llm-cli`, and the
+governance a `purchase` or `email` runner needs before it may act in the world.
+
+---
+
+## 10 — Questions, all closed
+
+{<Q1 — CLOSED 2026-08-29: there is no item 8. See §8. ^closed>}
+
+{<Q2 — CLOSED 2026-08-29: headings follow the sort. See §5. ^closed>}
+
+{<Q3 — CLOSED 2026-08-29: the caret fires on Enter, detached. See §9 Phase C. ^closed>}
+
+{<Q4 — CLOSED 2026-08-29: runs QUEUE PER RUNNER rather than fanning out, and the
+reason is not cost control. The author's reason is that the runners will often
+be building the very system they run inside, so a run that starts after another
+has finished can READ WHAT THAT ONE WROTE. Sequence is not a concession to rate
+limits; it is the mechanism by which the corpus compounds. The implementation
+consequence is sharp enough to state as a law, because it is the thing a naive
+queue gets wrong: a queued run resolves its brief, its vocabulary and its
+corpus context AT DISPATCH, never at enqueue. Snapshotting the inputs when the
+task was opened would preserve the ordering and throw away the entire benefit
+of it — five runs would go out with identical context and the queue would be
+pure latency. ^closed ^queue-per-runner ^resolve-at-dispatch>}
