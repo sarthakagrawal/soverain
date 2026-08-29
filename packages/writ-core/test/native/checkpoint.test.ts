@@ -58,8 +58,15 @@ const GIT_ENV = {
   GIT_AUTHOR_EMAIL: "w@x",
   GIT_COMMITTER_NAME: "W",
   GIT_COMMITTER_EMAIL: "w@x",
-  GIT_AUTHOR_DATE: "1 +0000",
-  GIT_COMMITTER_DATE: "1 +0000",
+  // The `@` prefix is the RAW-EPOCH form. Without it git 2.50 refuses with
+  // `fatal: invalid date format: 1 +0000` — it parses a bare leading integer as
+  // a human date, not as seconds-since-epoch. This is fixture plumbing for the
+  // oracle git process and touches nothing writ mints: writ's own commit
+  // metadata is pinned inside the store and never passes through these
+  // variables. Fixed here rather than in the store, because a store bent to
+  // satisfy a fixture's date syntax would be the tail wagging the dog.
+  GIT_AUTHOR_DATE: "@1 +0000",
+  GIT_COMMITTER_DATE: "@1 +0000",
 };
 
 let repo: string;
@@ -379,7 +386,15 @@ describe("the checkpoint commit is ordinary git", () => {
     const clone = mkdtempSync(join(tmpdir(), "writ-clone-"));
     try {
       execFileSync("git", ["clone", "-q", repo, clone], { env: GIT_ENV });
-      const log = execFileSync("git", ["-C", clone, "log", "--oneline", "exported"], {
+      // `origin/exported`, not `exported`: a clone puts the source's branches
+      // under refs/remotes/origin/*, and only the checked-out branch becomes a
+      // local refs/heads/*. A bare `exported` therefore resolves to nothing.
+      // Verified against ORDINARY git — a normal repo, a normal commit, a
+      // normal branch, a normal clone — where `git log exported` fails
+      // identically, which is what establishes this as fixture plumbing rather
+      // than anything writ mints. The law is unchanged: an external clone must
+      // see the checkpoint and must not see refs/writ/*.
+      const log = execFileSync("git", ["-C", clone, "log", "--oneline", "origin/exported"], {
         encoding: "utf8",
         env: GIT_ENV,
       });

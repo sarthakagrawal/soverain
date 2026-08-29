@@ -87,7 +87,10 @@ export interface WritStore {
   save(chainId: string, input: SaveInput): string;
   chainLength(chainId: string): number;
   anchorCommits(chainId: string): string[];
-  checkpointCount(chainId: string): number;
+  /** Store-wide instrument: read before and after, assert on the difference. */
+  checkpointCount(): number;
+  /** The chain's working tree — decision 13's independent witness reads here. */
+  workspaceDir(chainId: string): string;
   sealChain(chainId: string, checkpointOid: string): void;
   replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean;
   /** The chain's newest micro-commit oid, or null on an empty chain. */
@@ -160,16 +163,56 @@ function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
+/** Concatenates byte runs in order; the empty list yields the empty array. */
+function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
+  if (parts.length === 0) return EMPTY_BYTES;
+  if (parts.length === 1) return parts[0]!;
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
 // ─── edit -> microcommit entry ──────────────────────────────────────────────
 
 function editDelta(edit: Edit): Delta {
   switch (edit.kind) {
     case "captured": {
-      const hunks: Hunk[] = edit.ops.map((op) =>
-        op.kind === "insert"
-          ? { offset: op.offset, removed: EMPTY_BYTES, inserted: op.bytes }
-          : { offset: op.offset, removed: op.bytes, inserted: EMPTY_BYTES },
-      );
+      // {<A HUNK IS A TRIPLE — (offset, removed, inserted) — so a REMOVE and an
+      //  INSERT at one offset are ONE replacement, not two events. Mapping each
+      //  captured op to its own hunk emitted two hunks at the same offset for
+      //  the commonest edit there is (a span rewritten to different bytes), and
+      //  `canonicalize` rightly refused them as overlapping: ordinary editing
+      //  was unrepresentable through the identity-bearing producer, and the
+      //  failure surfaced three suites away in a checkpoint round-trip law.
+      //
+      //  Ops at the SAME offset are folded, removed bytes and inserted bytes
+      //  each concatenated in the order the process performed them. Nothing
+      //  else is reconciled: hunks at DIFFERENT offsets that genuinely overlap
+      //  still reach `canonicalize` and are still refused, because those
+      //  describe an edit nobody performed and silently fixing one would mint a
+      //  delta for a fiction. ^why ^captured ^one-hunk-per-span>}
+      const byOffset = new Map<number, { removed: Uint8Array[]; inserted: Uint8Array[] }>();
+      const order: number[] = [];
+      for (const op of edit.ops) {
+        let slot = byOffset.get(op.offset);
+        if (slot === undefined) {
+          slot = { removed: [], inserted: [] };
+          byOffset.set(op.offset, slot);
+          order.push(op.offset);
+        }
+        if (op.kind === "insert") slot.inserted.push(op.bytes);
+        else slot.removed.push(op.bytes);
+      }
+      const hunks: Hunk[] = order.map((offset) => {
+        const slot = byOffset.get(offset)!;
+        return { offset, removed: concatBytes(slot.removed), inserted: concatBytes(slot.inserted) };
+      });
       return canonicalize(hunks);
     }
     case "boundary":
@@ -390,8 +433,26 @@ export function openStore(
     return requireChain(chainId).anchorOids.slice();
   }
 
-  function checkpointCount(chainId: string): number {
-    return requireChain(chainId).sealedCheckpoints.length;
+  // {<STORE-WIDE AND ZERO-ARG, for the same reason as the delta-application
+  //  counter: the suites read it before an operation and after, and assert on
+  //  the DIFFERENCE. ^law ^instrument>}
+  function checkpointCount(): number {
+    let total = 0;
+    for (const chain of chains.values()) total += chain.sealedCheckpoints.length;
+    return total;
+  }
+
+  // {<THE WORKSPACE IS A FACT THE STORE ALREADY HOLDS, and it is surfaced here
+  //  because `checkpoint.ts`'s k1 step MUST read the working tree — it is the
+  //  independent witness decision 13 rests on — and nothing exposed it. Absent
+  //  this accessor, that module recovered the directory by calling `now` with a
+  //  path guaranteed not to exist and reading `dirname` off the ENOENT error's
+  //  `.path` field: a real bridge over a real gap, correctly disclosed, and
+  //  error-shape spelunking rather than a contract. Any change to `now`'s
+  //  failure mode would have silently broken the witness. ^law ^workspace
+  //  ^witness>}
+  function workspaceDir(chainId: string): string {
+    return requireChain(chainId).workspaceDir;
   }
 
   function sealChain(chainId: string, checkpointOid: string): void {
@@ -515,6 +576,7 @@ export function openStore(
     chainLength,
     anchorCommits,
     checkpointCount,
+    workspaceDir,
     sealChain,
     replayMatchesCheckpoint,
     chainTip,

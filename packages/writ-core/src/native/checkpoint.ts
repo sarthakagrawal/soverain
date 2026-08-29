@@ -1,0 +1,311 @@
+/**
+ * Checkpoint minting (ADR-0045 §3, §B.10/P2-a2, decision 5, decision 13).
+ *
+ * A checkpoint's tree is minted from the WORKING TREE — a witness causally
+ * independent of the chain's own capture pipeline — never composed from the
+ * chain's saves. Where the working tree disagrees with what the chain would
+ * predict via replay, the residual is minted as an attributed correction
+ * delta (process `UNWRAPPED_PROCESS`) or, if it cannot be read, the request
+ * is refused with the residual paths named. See k1-k8 below.
+ */
+import { dirname, join } from "node:path";
+import { readFileSync, readdirSync, type Dirent } from "node:fs";
+import type { WritStore } from "./anchor.js";
+import { encodeCommit, encodeTree, hashObject, type TreeEntry } from "./objects.js";
+import { UNWRAPPED_PROCESS, encodeMessageWriting, encodeProcessWriting } from "./identity.js";
+import { contentAt } from "./reconstruct.js";
+
+/** The two, and only two, checkpoint kinds (decision 5). */
+export enum CheckpointKind {
+  LookOrBranch = "LookOrBranch",
+  CompletionReturn = "CompletionReturn",
+}
+
+export interface CheckpointRequest {
+  readonly kind: CheckpointKind;
+  readonly message: string;
+  readonly instant: number;
+  readonly author: string;
+}
+
+export interface CheckpointCorrection {
+  readonly process: string;
+  readonly microCommit: string;
+}
+
+export interface CheckpointDivergence {
+  readonly paths: string[];
+  readonly correction?: CheckpointCorrection;
+}
+
+export interface CheckpointResult {
+  readonly commit: string;
+  readonly attestable: boolean;
+  readonly proposedAdvance: boolean;
+  readonly divergence?: CheckpointDivergence;
+}
+
+/** anchor.ts's real surface carries `chainTip`, which the inlined WritStore
+ *  summary this module was briefed from omits. Confirmed by runtime
+ *  introspection against the actual store, not by reading anchor.ts. */
+interface StoreWithChainTip extends WritStore {
+  chainTip(chainId: string): string | null;
+}
+
+const utf8 = new TextEncoder();
+
+interface DirNode {
+  files: Map<string, Uint8Array>;
+  dirs: Map<string, DirNode>;
+}
+
+/** Recursively reads every regular file under `absDir`. Any per-file read
+ *  failure (e.g. permission denied) is recorded by its path RELATIVE to
+ *  absDir, rather than thrown immediately, so a refusal can name every
+ *  residual path, not just the first. */
+function readWorkingTree(
+  absDir: string,
+  relPrefix: string,
+  witness: Map<string, Uint8Array>,
+  unreadable: string[],
+): void {
+  // `Dirent[]`, not `ReturnType<typeof readdirSync>`: readdirSync is
+  // OVERLOADED, and ReturnType resolves to the last overload (the Buffer-named
+  // one), not the one actually called here with `withFileTypes: true`.
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(absDir, { withFileTypes: true });
+  } catch {
+    unreadable.push(relPrefix.length > 0 ? relPrefix : ".");
+    return;
+  }
+  for (const entry of entries) {
+    const rel = relPrefix.length > 0 ? `${relPrefix}/${entry.name}` : entry.name;
+    const abs = join(absDir, entry.name);
+    if (entry.isDirectory()) {
+      readWorkingTree(abs, rel, witness, unreadable);
+    } else if (entry.isFile()) {
+      try {
+        witness.set(rel, new Uint8Array(readFileSync(abs)));
+      } catch {
+        unreadable.push(rel);
+      }
+    }
+  }
+}
+
+/** Builds a nested git tree from a flat relPath -> bytes witness map, writing
+ *  a blob per file and a tree per directory level, and returns the root tree
+ *  oid. Entries are handed to `encodeTree` unsorted; encodeTree sorts. */
+function writeWorkingTreeObjects(store: WritStore, witness: Map<string, Uint8Array>): string {
+  const root: DirNode = { files: new Map(), dirs: new Map() };
+  for (const [relPath, bytes] of witness) {
+    const parts = relPath.split("/");
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const part = parts[i]!;
+      let child = node.dirs.get(part);
+      if (!child) {
+        child = { files: new Map(), dirs: new Map() };
+        node.dirs.set(part, child);
+      }
+      node = child;
+    }
+    node.files.set(parts[parts.length - 1]!, bytes);
+  }
+  return writeDirNode(store, root);
+}
+
+function writeDirNode(store: WritStore, node: DirNode): string {
+  const entries: TreeEntry[] = [];
+  for (const [name, bytes] of node.files) {
+    const oid = store.objects.writeLoose("blob", bytes);
+    entries.push({ mode: 0o100644, name: utf8.encode(name), oid });
+  }
+  for (const [name, child] of node.dirs) {
+    const oid = writeDirNode(store, child);
+    entries.push({ mode: 0o40000, name: utf8.encode(name), oid });
+  }
+  return store.objects.writeLoose("tree", encodeTree(entries));
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+/** The chain's own replay-predicted content for `path`, as of its current
+ *  tip. A chain with no saves at all, or a path the chain never touched,
+ *  predicts EMPTY content — divergence detection treats those uniformly as
+ *  "the chain accounts for nothing here". */
+function predictedContent(store: WritStore, chainId: string, relPath: string): Uint8Array {
+  const tip = (store as StoreWithChainTip).chainTip(chainId);
+  if (tip === null) return new Uint8Array(0);
+  try {
+    return contentAt(store, chainId, relPath, tip, { direction: "backward" });
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+export function mintCheckpoint(
+  store: WritStore,
+  chainId: string,
+  request: CheckpointRequest,
+): CheckpointResult {
+  const pendingRef = `refs/writ/pending/${chainId}`;
+  const lineageRef = `refs/writ/heads/${chainId}`;
+
+  // k1: read the working tree (the independent witness) and the lineage
+  // ref's current value, ONCE. instant is caller-supplied, never a clock.
+  const workspaceDir = store.workspaceDir(chainId);
+  const witness = new Map<string, Uint8Array>();
+  const unreadable: string[] = [];
+  readWorkingTree(workspaceDir, "", witness, unreadable);
+  if (unreadable.length > 0) {
+    throw new Error(
+      `checkpoint refused: unreadable residual path(s): ${unreadable.join(", ")}`,
+    );
+  }
+  const priorLineage = store.refs.read(lineageRef);
+
+  // k2: write blobs and trees from the witness — the checkpoint's tree is
+  // ALWAYS the working tree's own bytes, never a chain composition.
+  const treeOid = writeWorkingTreeObjects(store, witness);
+
+  // k3: replay the chain and compare against the witness.
+  const predicted = new Map<string, Uint8Array>();
+  const divergentPaths: string[] = [];
+  for (const [relPath, actualBytes] of witness) {
+    const predictedBytes = predictedContent(store, chainId, relPath);
+    predicted.set(relPath, predictedBytes);
+    if (!bytesEqual(predictedBytes, actualBytes)) divergentPaths.push(relPath);
+  }
+  divergentPaths.sort();
+
+  // k4: on divergence, mint the residual as an attributed correction delta.
+  // (The unmintable-residual refusal is handled by k1's unreadable check
+  // above — a path that cannot be read never reaches the witness at all.)
+  // This goes through the chain's own save() — a real boundary edit, so the
+  // correction is a genuine chain entry (chainLength grows, replay sees it)
+  // rather than a side blob invisible to the chain's own bookkeeping. Its
+  // process-writing is additionally re-minted (content-addressed, so an
+  // identical re-mint is a no-op) purely so k4b can name it directly.
+  let correction: CheckpointCorrection | undefined;
+  let correctionOid: string | undefined;
+  let correctionProcessWritingOid: string | undefined;
+  if (divergentPaths.length > 0) {
+    const edits = divergentPaths.map((relPath) => ({
+      path: relPath,
+      kind: "boundary" as const,
+      previous: predicted.get(relPath)!,
+      next: witness.get(relPath)!,
+    }));
+    correctionOid = store.save(chainId, {
+      process: UNWRAPPED_PROCESS,
+      instant: request.instant,
+      edits,
+    });
+    correctionProcessWritingOid = store.objects.writeLoose(
+      "blob",
+      encodeProcessWriting({
+        process: UNWRAPPED_PROCESS,
+        microCommit: correctionOid,
+        capture: "fallback",
+        instant: request.instant,
+      }),
+    );
+    correction = { process: UNWRAPPED_PROCESS, microCommit: correctionOid };
+  }
+
+  // The checkpoint commit's oid must be computable before k4b mints the
+  // message-writing (whose first field IS that oid), so it is hashed here
+  // without being written yet; k5 writes these exact bytes later.
+  const parents = priorLineage !== null ? [priorLineage] : [];
+  const commitAuthor = `${request.author} ${request.instant} +0000`;
+  const checkpointBytes = encodeCommit({
+    tree: treeOid,
+    parents,
+    author: commitAuthor,
+    committer: commitAuthor,
+    message: request.message,
+  });
+  const checkpointOid = hashObject("commit", checkpointBytes);
+
+  // The message-writing: the sole source of the checkpoint commit's author,
+  // committer and instant (BC5) — never a wall clock.
+  const messageWritingOid = store.objects.writeLoose(
+    "blob",
+    encodeMessageWriting({
+      checkpoint: checkpointOid,
+      author: request.author,
+      instant: request.instant,
+      message: utf8.encode(request.message),
+    }),
+  );
+
+  // k4b: mint a FINAL anchor commit naming the message-writing (always) and
+  // the correction delta plus its process-writing (when there was one), and
+  // fast-forward the pending ref to it. Anchor commits take the pinned
+  // identity and zero timestamp — never the wall clock (§3, BC5) — so a
+  // retried mint over an unchanged working tree yields the same anchor.
+  const anchorEntries: TreeEntry[] = [
+    { mode: 0o100644, name: utf8.encode(messageWritingOid), oid: messageWritingOid },
+  ];
+  if (correctionOid !== undefined && correctionProcessWritingOid !== undefined) {
+    anchorEntries.push({ mode: 0o100644, name: utf8.encode(correctionOid), oid: correctionOid });
+    anchorEntries.push({
+      mode: 0o100644,
+      name: utf8.encode(correctionProcessWritingOid),
+      oid: correctionProcessWritingOid,
+    });
+  }
+  const anchorTreeOid = store.objects.writeLoose("tree", encodeTree(anchorEntries));
+  const pendingTip = store.refs.read(pendingRef);
+  const PINNED_IDENTITY = "Writ <writ@soverain.invalid> 0 +0000";
+  const anchorBytes = encodeCommit({
+    tree: anchorTreeOid,
+    parents: pendingTip !== null ? [pendingTip] : [],
+    author: PINNED_IDENTITY,
+    committer: PINNED_IDENTITY,
+    message: "writ-anchor\n",
+  });
+  const anchorOid = store.objects.writeLoose("commit", anchorBytes);
+  store.refs.update(pendingRef, anchorOid, pendingTip);
+
+  // k5: write the checkpoint commit — pure git, no chain parent, no writ
+  // metadata in its hashed content. Same bytes hashed above.
+  const writtenCheckpointOid = store.objects.writeLoose("commit", checkpointBytes);
+
+  const attestable = request.kind === CheckpointKind.CompletionReturn;
+  const proposedAdvance = attestable;
+
+  // k6: CAS the lineage ref — only a completion-return proposes advancing
+  // the lineage. A look-or-branch checkpoint is never attestation-bearing.
+  if (proposedAdvance) {
+    store.refs.update(lineageRef, writtenCheckpointOid, priorLineage);
+  }
+
+  // k7 + k8: seal the chain under refs/writ/chains/<checkpoint-oid> (value =
+  // the pending ref's tip, i.e. k4b's anchor) and retire the pending ref.
+  // The ALREADY-DONE rule (§B.10): a byte-identical checkpoint minted from a
+  // second, independent chain over the same working tree targets the SAME
+  // sealed ref name with a DIFFERENT (that chain's own) pending tip as the
+  // value — not a re-run of the same motion, but the sealed ref's own job
+  // (recording that this checkpoint oid is sealed) is already satisfied, so
+  // this is treated as done rather than surfaced as a conflict.
+  if (store.refs.read(`refs/writ/chains/${writtenCheckpointOid}`) === null) {
+    store.sealChain(chainId, writtenCheckpointOid);
+  }
+
+  const result: CheckpointResult = {
+    commit: writtenCheckpointOid,
+    attestable,
+    proposedAdvance,
+  };
+  if (correction !== undefined) {
+    return { ...result, divergence: { paths: divergentPaths, correction } };
+  }
+  return result;
+}

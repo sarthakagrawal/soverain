@@ -69,7 +69,7 @@ import {
 } from "../../src/native/objects.ts";
 import { RefCasError } from "../../src/native/refs.ts";
 import { ZERO_OID, decodeMicroCommit } from "../../src/native/microcommit.ts";
-import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
+import { openStore, type CapturedOp, type Edit, type WritStore } from "../../src/native/anchor.ts";
 
 // ─── the mechanical vacuity detector ────────────────────────────────────────
 
@@ -478,6 +478,74 @@ describe("commit metadata determinism (§3, BC5)", () => {
     } finally {
       Date.now = originalNow;
     }
+  });
+});
+
+// ─── captured ops become ONE hunk per replaced span (§2.1, decision 2) ──────
+
+/*
+ * {<This block exists because `editDelta`'s captured branch — which THIS module
+ *  owns — had no case in this suite at all: the header above says the suite
+ *  tests anchor/sealing and uses boundary edits as its producer, so the captured
+ *  entry point was exercised only indirectly by downstream suites. The defect
+ *  that found the gap: a captured full rewrite emits a REMOVE and an INSERT at
+ *  the same offset, and mapping each op to its own hunk produced two hunks at
+ *  offset 0, which `canonicalize` correctly refused as overlapping. Ordinary
+ *  editing — "one\n" becoming "two\n" — was therefore unrepresentable through
+ *  the identity-bearing producer, and the failure surfaced three suites away in
+ *  a checkpoint round-trip law.
+ *
+ *  The hunk model is a TRIPLE, (offset, removed, inserted): a remove and an
+ *  insert at one offset are one replacement, not two events. delta.ts is right
+ *  to refuse the overlap; the conversion was wrong. ^contract ^captured
+ *  ^regression>}
+ */
+describe("captured ops convert to canonical hunks (§2.1, decision 2)", () => {
+  const cap = (path: string, ops: CapturedOp[]): Edit => ({ path, kind: "captured", ops });
+
+  law("two adjacent full rewrites sharing no common prefix each mint a micro-commit", () => {
+    const store = openStore(gitDir);
+    const chainId = store.beginChain(workspaceDir);
+    // "one\n" → "two\n": remove the whole span, insert the replacement, both at 0.
+    const first = store.save(chainId, {
+      process: "TS-builder-bun",
+      instant: nextInstant(),
+      edits: [cap("rewrite.txt", [{ kind: "insert", offset: 0, bytes: b("one\n") }])],
+    });
+    const second = store.save(chainId, {
+      process: "TS-builder-bun",
+      instant: nextInstant(),
+      edits: [
+        cap("rewrite.txt", [
+          { kind: "remove", offset: 0, bytes: b("one\n") },
+          { kind: "insert", offset: 0, bytes: b("two\n") },
+        ]),
+      ],
+    });
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(second).toMatch(/^[0-9a-f]{64}$/);
+    expect(second).not.toBe(first);
+    expect(store.chainLength(chainId)).toBe(2);
+  });
+
+  law("NEGATIVE: a genuinely overlapping captured stream is still REFUSED", () => {
+    // The fix must not become "merge anything that collides". Two removes whose
+    // spans overlap describe an edit nobody performed, and silently
+    // reconciling them would mint a delta for a fiction.
+    const store = openStore(gitDir);
+    const chainId = store.beginChain(workspaceDir);
+    expect(() =>
+      store.save(chainId, {
+        process: "TS-builder-bun",
+        instant: nextInstant(),
+        edits: [
+          cap("bad.txt", [
+            { kind: "remove", offset: 0, bytes: b("abcd") },
+            { kind: "remove", offset: 2, bytes: b("cdef") },
+          ]),
+        ],
+      }),
+    ).toThrow();
   });
 });
 
