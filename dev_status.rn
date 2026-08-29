@@ -6,69 +6,85 @@ M5–M17 graph · **Dogfood level:** D1 (D2–D5 anchors displaced, re-anchor at
 O6/O7)
 
 > **WRIT-NATIVE ONE-SHOT, 2026-08-29 (Opus 5 orchestrator, ADR-0044 shape):**
-> Phase A of `plans/PLAN_writ-native-oneshot_20260829.rn` is closed on branch
-> `writ/native-oneshot`. **ADR-0045 was amended twice and gated twice**, by two
-> independent Fable seats that converged on the same two defects without seeing
-> each other's work: the ADR pinned the library at SHA-256 while also placing
-> writ's objects in the tracked repository's common git directory — impossible,
-> because a git repository is mono-hash and `git rev-parse
-> --show-object-format` reports **`sha1`** here — and it claimed "WRIT TAKES NO
-> LOCK FILES. Anywhere.", which is unsound because git's own reference
-> compare-and-swap IS an `O_EXCL` `.lock` protocol and the lockless alternative
-> is atomic REPLACEMENT rather than comparison. Both are corrected: the library
-> ADOPTS ITS HOST'S FORMAT, and the transient ref lock is adopted with the law
-> that actually holds — a lock never outlives its holder, it is broken by the
-> next writer, and the break is recorded.
+> Phase A of `plans/PLAN_writ-native-oneshot_20260829.rn` is **NOT CLOSED**, and
+> saying so is the point of this entry. That plan defines closure as the design
+> gate returning **U = 0, F = 0** over `vcs-design-logic-tests.rn` T1–T22, and
+> after three independent passes it has not. The work below is real and is
+> gated; the finish line is not crossed.
 >
-> **Gate vectors, with the runs behind them.** Design gate pass 1 over
-> ADR-0045-as-amended, run through `vcs-design-logic-tests.rn` T1–T22:
-> **F = 2, U = 3, PASS = 17** (`reviews/adr-0045-amendment-gate-verdict.rn`,
-> 933 lines, every verdict carrying the design sentence that determined it);
-> all seven blocking withdrawal clauses of the original verdict MET, all seven
-> advisories folded, R1–R7 carried, the ADR-0039/0040 supersession complete.
-> Build-contract gate pass 1: **7 blocking, 8 advisory**
-> (`reviews/writ-native-build-contract-verdict.rn`). All amendments taken; both
-> gates re-run on the amended texts.
+> **Every completed gate pass, quoted, none omitted.** ADR-0045 has been amended
+> FOUR times and gated THREE times by an independent Fable seat that inherited no
+> PASS between runs:
+> pass 1 — **F = 2 (T1, T4), U = 3 (T3, T7, T9), PASS = 17**, five amendments
+> A1–A5 (`reviews/adr-0045-amendment-gate-verdict.rn`);
+> pass 2 — **F = 1 (T22), U = 5 (T1, T3, T7, T9, T16), PASS = 16**, six
+> amendments P2-A1…P2-A6 (`…-pass2.rn`);
+> pass 3 — **F = 2 (T4, T16), U = 3 (T7, T9, T11), PASS = 17**, five bounded
+> amendments P3-A1…P3-A5 plus an advisory bundle (`…-pass3.rn`), with the
+> DISQUALIFYING SUBSET {T1, T3, T6, T12, T17, T18} clean for the first time.
+> The fourth amendment round takes P3-A1…P3-A5; a fourth gate pass is owed and
+> has not run.
+>
+> **The build contract was gated twice** — 7 blocking / 8 advisory on pass 1,
+> then 5 blocking / 6 advisory on pass 2, which cleared `native/delta.ts` for
+> implementation and BLOCKED every other dispatch. Its central finding is the
+> lesson of this arc: four suites, updated in the same commit as the amendments,
+> still pinned the PRE-amendment laws, and because a red suite is the dispatch
+> payload the executable spec outranked the corrected text. The contract now
+> carries a SUBORDINATION CLAUSE — where a suite and §2 disagree, §2 wins.
+>
+> **What the three gates converged on, without seeing each other's work:** the
+> ADR pinned the library at SHA-256 while also placing writ's objects in the
+> tracked repository's common git directory — impossible, since a git repository
+> is mono-hash and `git rev-parse --show-object-format` reports **`sha1`**
+> here — and it claimed "WRIT TAKES NO LOCK FILES. Anywhere.", which is unsound
+> because git's own reference compare-and-swap IS an `O_EXCL` `.lock`
+> protocol. Both corrected: the library ADOPTS ITS HOST'S FORMAT, and the
+> transient lock is adopted with a break rule split by which ref — automatic on a
+> single-writer pending ref, SURFACED and never auto-broken on the shared lineage
+> ref, an accepted bounded residue named rather than argued away.
 >
 > **A0 baseline, quoted.** Control worktree at 9b663de, `bun install
 > --frozen-lockfile` exit 0, ten delegation symlinks copied, `bunx tsc -b
 > --force` exit 0: **2210 pass / 12 skip / 1 fail / 16334 expect() calls across
-> 208 files in 181.74 s**. The single failure is the known first-run artifact
-> (VS Code doc-claims needs the gitignored `dist/extension.js` the first run
+> 208 files in 181.74 s**. The single failure is the known first-run artifact (VS
+> Code doc-claims needs the gitignored `dist/extension.js` the first run
 > builds); immediate re-run in the same worktree: **1 pass / 0 fail**. The warm
-> control is therefore **2211/0** and every later delta is measured against it.
+> control is **2211/0**.
+>
+> **Where the build stands.** THIRTEEN red suites exist under
+> `packages/writ-core/test/native/` — delta, objects, refs, microcommit, chain,
+> anchor, checkpoint, reconstruct, invariant, merge, identity, attr-index, bench
+> — with negative probes beside every law and a mechanical vacuity detector per
+> file. ONE module is implemented and GREEN: `native/objects.ts`, the native git
+> object layer, at **24 pass / 0 fail / 32 expect() calls**, verified against real
+> git as an oracle (its oids equal `git hash-object`'s, `git fsck` accepts what
+> it writes, it reads what git wrote including packed objects, and it spawns ZERO
+> subprocesses on any read or write path — the law that answers the measured
+> 24 ms-per-object cost). `native/delta.ts` is dispatched and not yet returned;
+> every other module is unbuilt.
 >
 > **The branch's own full-suite run, quoted.** At 8aed360 in a clean worktree:
 > **2210 pass / 12 skip / 10 fail / 16363 expect() calls, 2232 tests across 217
-> files in 173.27 s**. The delta against the warm control (2211/0) is exactly
-> ten and exactly explained: nine intentional red native suites, plus the same
-> first-run doc-claims artifact the control shows on its own first run. Nothing
-> else moved.
+> files in 173.27 s**. The delta against the warm control was exactly ten and
+> exactly explained: nine intentional red suites plus the same first-run
+> doc-claims artifact. Nothing else moved.
 >
-> **Nine red suites exist and `src/native/` is empty** — delta, objects, refs,
-> microcommit, chain, anchor, checkpoint, reconstruct, invariant, over 100
-> cases, each with negative probes beside every law and a mechanical vacuity
-> detector that fails when a declared case did not execute. All nine seen red
-> for the right reason (module-not-found, no syntax errors). No engine byte
-> exists, and none may until the re-run gate is clean.
->
-> **Two things this run refused to do, both recorded in DECISIONS.rn.** It did
-> not fill w3's and w4's `answer:` fields: the plan asked for "recorded
-> verbatims" that do not exist anywhere in the tree, and filling them from a
-> paraphrase would manufacture a user ruling on the one surface the program
-> makes authoritative for rulings. Both stay open and the build proceeds on
-> their defaults, which cost nothing. And it did not delete the blocked
-> candidate's bytes: every path is untracked or uncommitted, so the delete is
-> unrecoverable — it is prepared instead as
-> `plans/writ-redesign-disposal-manifest_20260829.rn`, with digests, an archive
-> command, and file-by-file deletes, for a human to run.
+> **Two things this run refused to do, both in DECISIONS.rn.** It did not fill
+> w3's and w4's `answer:` fields — the plan asked for "recorded verbatims" that
+> do not exist anywhere in the tree, and filling them from a paraphrase would
+> manufacture a user ruling on the one surface the program makes authoritative
+> for rulings. And it did not delete the blocked candidate's bytes: every path is
+> untracked or uncommitted, so the delete is unrecoverable. It is prepared
+> instead as `plans/writ-redesign-disposal-manifest_20260829.rn`, with digests,
+> an archive command and file-by-file deletes, for a human to run.
 >
 > **Standing hazard, live:** a concurrent session took the authority checkout
-> onto `track-l/agent-ledger` mid-run, and `adr/0045-*.rn` vanished from its
-> working tree (it is committed on `main` at 0a524ae). Both Fable seats handled
-> it by reading the blob from the commit and recording the provenance. This run
-> moved to its own worktree and left the authority checkout byte-for-byte as
-> found, its three pre-staged index entries verified intact after every commit.
+> onto `track-l/agent-ledger` mid-run and `adr/0045-*.rn` vanished from its
+> working tree (it is committed on `main`). Every Fable seat handled it by
+> reading the blob from the commit and recording the provenance. This run moved
+> to its own worktree and left the authority checkout byte-for-byte as found, its
+> three pre-staged index entries verified intact after every commit.
 
 > **R0 EXECUTED 2026-08-19:** gate MERGE APPROVED (1610/0 re-derived, census
 > digest chain verified, 0 governance hits, 4 protected paths under direct

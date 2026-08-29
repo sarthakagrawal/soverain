@@ -206,8 +206,8 @@ describe("commits", () => {
     const payload = encodeCommit({
       tree,
       parents: [],
-      author: "W <w@x> 1 +0000",
-      committer: "W <w@x> 1 +0000",
+      author: "W <w@x> 1700000000 +0000",
+      committer: "W <w@x> 1700000000 +0000",
       message,
     });
     expect(decodeCommit(payload).message).toBe(message);
@@ -220,8 +220,8 @@ describe("commits", () => {
     const payload = encodeCommit({
       tree,
       parents: [p1, p2],
-      author: "W <w@x> 1 +0000",
-      committer: "W <w@x> 1 +0000",
+      author: "W <w@x> 1700000000 +0000",
+      committer: "W <w@x> 1700000000 +0000",
       message: "merge\n",
     });
     expect(decodeCommit(payload).parents).toEqual([p1, p2]);
@@ -250,8 +250,8 @@ describe("the object store", () => {
       encodeCommit({
         tree,
         parents: [],
-        author: "W <w@x> 1 +0000",
-        committer: "W <w@x> 1 +0000",
+        author: "W <w@x> 1700000000 +0000",
+        committer: "W <w@x> 1700000000 +0000",
         message: "c\n",
       }),
     );
@@ -285,8 +285,8 @@ describe("the object store", () => {
       GIT_AUTHOR_EMAIL: "w@x",
       GIT_COMMITTER_NAME: "W",
       GIT_COMMITTER_EMAIL: "w@x",
-      GIT_AUTHOR_DATE: "1 +0000",
-      GIT_COMMITTER_DATE: "1 +0000",
+      GIT_AUTHOR_DATE: "1700000000 +0000",
+      GIT_COMMITTER_DATE: "1700000000 +0000",
     };
     execFileSync("git", ["-C", repo, "add", "packed.txt"], { env });
     execFileSync("git", ["-C", repo, "commit", "-q", "-m", "packed"], { env });
