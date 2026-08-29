@@ -24,24 +24,49 @@ bun run reckon
 
 ```
 ────────────────────────────────────────────────────────────────────────────
-   1. [/] !!  0.3   port the parser  due 2026-09-04  #compiler  ^work
-   2. [ ]     0     pay September rent  due 2026-09-01
-   3. [>]     0     prime it  due 2026-09-04  after sand-the-deck
-   4. [~]     0     renew passport  until 2026-12-01
+  due 2026-09-01
+   1. [ ]     rent      pay September rent
+  due 2026-09-04
+   2. [/] !!  compiler  port the parser  (work)
+   3. [>]     deck      prime it  after sand-the-deck
+  no due date
+   4. [~]     admin     renew passport  until 2026-12-01
   2 shown of 4 · 2 waiting · done hidden · /help
 ▸ get eye appointment @health !! @in 2 weeks
   due @2026-09-12 │ prio !0.8 │ project · │ context @health │ until · │ after ·
   @home · @tomorrow · #project · !! priority   ⇥ rags   ↑↓ list   ^f filter
 ```
 
+The line reads `[state] priority  project  title  due  (contexts)`.
+
 The box is the state, and every state a task can be in is one glyph in it:
 `[ ]` not started, `[/]` under way, `[x]` done, `[~]` asleep until a date, `[>]`
-waiting on the task in front of it. The completion
-is written once, as the number or the interval that was claimed — there is no
-second, pictorial rendering of it beside the text. The **id** is off by
-default, because `slugify` derives it from the title and a list drawing both
-prints the same words twice on every short task; `/ids`, or `reckon list
---ids`, turns the column on.
+waiting on the task in front of it.
+
+The **project** stands in its own column, unprefixed — a column needs no sigil
+to say what it is — padded to the widest project on screen. The **contexts**
+sit in parentheses rather than wearing `^`, because in renown `^name` means a
+rag follows, and a reader who sees `^garage` on a reckon line and `^garage` in
+a renown document is entitled to think they are the same construct. `@garage`
+is still how you type one, and the record still keeps plain rags: this is a
+reading, not a re-encoding.
+
+The **completion number is not on the line**. The box beside it already answers
+"what state is this in", which is the only thing the number was scanned for. A
+laddered task at 0.25 and one at 0.75 both draw `[/]`, so the rung is now a
+number you *check* rather than one you scan: `s` on the row and `reckon show`
+both name it in full, and it is on the record, in `reckon log` and in `--json`
+exactly as before.
+
+When the list is sorted by a **due date** — `due`, and the default
+`due-then-priority` — the date becomes a heading and leaves the rows it was
+repeated on; undated tasks group under a final `no due date`. Sorted by
+priority the dates interleave, so a heading could not be true of the run
+beneath it, and the date stays on each row.
+
+The **id** is off by default, because `slugify` derives it from the title and a
+list drawing both prints the same words twice on every short task; `/ids`, or
+`reckon list --ids`, turns the column on.
 
 ### Saying it in the line
 
@@ -147,15 +172,17 @@ task flips `[ ]` ⇄ `[x]`. A task with `rungs` climbs to its next rung, shows i
 as `[/]`, and wraps round to the bottom past the top:
 
 ```
-[ ]     0     draft the ADR          ⏎
-[/]     0.25  draft the ADR          ⏎
-[/]     0.5   draft the ADR          ⏎
-[x]     1     draft the ADR          ⏎
-[ ]     0     draft the ADR
+[ ]     draft the ADR          ⏎     (0)
+[/]     draft the ADR          ⏎     (0.25)
+[/]     draft the ADR          ⏎     (0.5)
+[x]     draft the ADR          ⏎     (1)
+[ ]     draft the ADR                (0)
 ```
 
 That is what `[/]` is for: on a laddered task, a box that stayed `[ ]` until the
-work was finished would read as a key that did nothing.
+work was finished would read as a key that did nothing. The rung itself is in
+brackets here for the sake of the example — the line does not carry it. `s`
+does, and so does `reckon show`.
 
 ### Filters, and the order
 
@@ -199,6 +226,41 @@ bottom — "sort by priority" must not mean "hide everything untriaged".
 
 Whatever is active is named on the line under the list, so a narrowed list is
 never mistaken for a short one.
+
+### A task inherits the filter it was born in
+
+Open a task while a filter is active and it carries whatever makes it a member
+of that set. Under `#deck` and `^garage`, `sand it` opens as a deck task tagged
+garage — no retyping, and nothing that leaves the list it was born in the
+moment it is written.
+
+You can see it before you press Enter. The rag strip pre-fills the inherited
+cells and marks them `+`, which is a third provenance beside the two it already
+had: `project #deck` is a project you typed into the title, `project deck` is
+one you typed into the cell, and **`project +deck` is one the filter gave you**.
+
+```
+  due · │ prio · │ project +deck │ context +garage │ until · │ after · │ …
+```
+
+**What you typed beats what you inherited**, in a slot that holds one answer.
+`sand it #kitchen` under a `#deck` filter opens a kitchen task, silently — the
+typing is the more recent and more specific act. A *set* unions instead:
+`sand it @errands` under `^garage` carries both, because a second context is
+not a correction of the first.
+
+And a filter that cannot honestly claim anything **says so** rather than
+guessing. A due window inherits no date: "due within 7 days" is a window and a
+task needs a date, and stamping `today + 7` would put on the record a promise
+nobody made. A priority floor inherits no priority, for the same reason — `!!`
+and up is a band. So do `waiting` and `sort`, which are a view switch and an
+order, not facts about a task at all.
+
+This is a property of the filter *mechanism*, not a list of special cases.
+Every dimension of the filter — context, project, due window, priority floor,
+waiting, sort — is a **facet** that declares how it narrows a list and whether
+it can imprint on a new task; a facet added later participates in the
+inheritance without anyone remembering to wire it up.
 
 ### Deferring, and chains
 
@@ -267,6 +329,16 @@ bun run reckon set port-the-parser --completion '[0.3,0.5]'
 
 # a ladder that belongs to this task alone
 bun run reckon add "Draft the ADR" --rungs 0,0.25,0.5,1
+```
+
+The number does not appear on the list line — `[/]` says a laddered task has
+moved, not how far. It is still the record, so it is still everywhere a record
+is read in full:
+
+```bash
+bun run reckon show draft-the-adr            # `complete  0.25`, and `s` in the REPL
+bun run reckon log draft-the-adr             # every rung it has stood on
+bun run reckon list --json                   # `completion` on every task
 ```
 
 ## Two questions, two mechanisms
