@@ -17,6 +17,7 @@ import {
   type Task,
   type Wait,
 } from "./model.js";
+import type { Sort } from "./query.js";
 import { SLUG_BUDGET } from "./subject.js";
 
 /** Today, ISO, UTC — the date every record is stamped and every shorthand resolves against. */
@@ -76,6 +77,22 @@ export interface LineOptions {
   readonly id?: boolean;
   /** What the task is waiting for, when the caller has worked it out. */
   readonly wait?: Wait;
+  /**
+   * {<The project column is padded to the widest project ON SCREEN, and that
+   * width is the CALLER's to work out, exactly as the filter menu's count
+   * column already is. `taskLine` sees one task and cannot know how wide the
+   * column has to be; a renderer that read the whole list to draw one row
+   * would need the list passed to it on every call and would be pure in name
+   * only. Absent, the cell is its own width — which is what a single-record
+   * view (`show`, a confirmation line) actually wants.
+   * ^decision ^the-caller-owns-the-column-width>}
+   */
+  readonly projectWidth?: number;
+  /**
+   * Whether the row says its own due date. Off when a heading above it already
+   * did — see `dueHeadings`.
+   */
+  readonly due?: boolean;
 }
 
 /**
@@ -107,6 +124,66 @@ function waitNote(wait: Wait): string {
 }
 
 /**
+ * {<The COMPLETION NUMBER has left the line, and the project stands in its
+ * column. The box beside it already answers "what state is this in", which is
+ * the only thing the number was being scanned for; the project answers "which
+ * of my things is this", which nothing on the line answered at all — it was a
+ * `#tail` competing with the due date for the eye at the far right. A column
+ * needs no sigil to say what it is, so the hash goes with the number.
+ * ^decision ^the-project-takes-the-middle>}
+ *
+ * {<The cost, stated rather than discovered: a laddered task at 0.25 and one
+ * at 0.75 both draw `[/]`, and the line no longer tells them apart. The value
+ * is still ON the record, in `reckon show`, in `s` on a row, in `reckon log`
+ * and in `--json` — but a person who wants the rung now has to ask for it. That
+ * is the trade: the rung is a number you check, not a number you scan.
+ * ^consequence ^the-number-leaves-the-line>}
+ */
+function projectCell(task: Task, options: LineOptions): string {
+  const name = task.project ?? "";
+  const width = options.projectWidth ?? [...name].length;
+  return width === 0 ? "" : `${name.padEnd(width)} `;
+}
+
+/**
+ * {<Contexts are drawn in PARENTHESES — `(garage, weekend)` — and not as
+ * `^garage ^weekend`. Two reasons, and the second is the load-bearing one.
+ * English already spends parentheses on exactly this: information that
+ * modifies the sentence without being the thing the sentence is about. And in
+ * renown, `^name` means "a rag follows"; a reader who sees `^garage` on a
+ * reckon line and `^garage` in a renown document is entitled to think they are
+ * the same construct — which is a claim reckon is about to stop being able to
+ * honour. `@garage` remains the way a context is TYPED and the record keeps
+ * plain rags: this is a reading, not a re-encoding.
+ * ^decision ^contexts-in-parentheses ^one-sigil-one-meaning>}
+ */
+function contexts(task: Task): string {
+  return task.tags.length === 0 ? "" : `  (${task.tags.join(", ")})`;
+}
+
+/**
+ * {<Due-date headings follow the SORT, never the filter. Under `due` and the
+ * default `due-then-priority` the date is the primary key, so every run of
+ * rows sharing a date is contiguous and a heading over it is true. Under
+ * `priority` it is not: the dates interleave, and a heading would either
+ * repeat every second row or lie about what sits beneath it. A heading is a
+ * claim that the rows below it share something, and only the sort can make
+ * that claim good. ^ruling ^headings-follow-the-sort>}
+ */
+export function dueHeadings(sort: Sort): boolean {
+  return sort === "due" || sort === "due-then-priority";
+}
+
+/**
+ * The heading a task belongs under. Undated tasks get a named group of their
+ * own rather than being left unlabelled at the bottom — an unlabelled run
+ * under a dated heading reads as belonging to it.
+ */
+export function dueHeading(task: Task): string {
+  return task.due === null ? "no due date" : `due ${task.due}`;
+}
+
+/**
  * {<The id is OFF by default, because it is a lookup key and not reading
  * material. `slugify` derives it from the title, so a list that prints both
  * prints `call-ma   call ma` on every short task — the same words twice, and
@@ -117,13 +194,11 @@ function waitNote(wait: Wait): string {
  */
 export function taskLine(task: Task, options: LineOptions = {}): string {
   const wait = options.wait ?? READY;
-  const due = task.due === null ? "" : `  due ${task.due}`;
+  const due = task.due === null || options.due === false ? "" : `  due ${task.due}`;
   const kind = task.kind === "decision" ? "  [decision]" : "";
   const ruled = task.kind === "decision" && task.answer === null ? "  (unanswered)" : "";
-  const project = task.project === null ? "" : `  #${task.project}`;
-  const tags = task.tags.length === 0 ? "" : `  ${task.tags.map((t) => `^${t}`).join(" ")}`;
   const id = options.id === true ? `${task.id.padEnd(28)} ` : "";
-  return `[${mark(task, wait)}] ${bangs(task.priority)} ${renderCompletion(task.completion).padEnd(9)} ${id}${task.title}${kind}${ruled}${due}${waitNote(wait)}${project}${tags}`;
+  return `[${mark(task, wait)}] ${bangs(task.priority)} ${projectCell(task, options)}${id}${task.title}${kind}${ruled}${due}${waitNote(wait)}${contexts(task)}`;
 }
 
 /**

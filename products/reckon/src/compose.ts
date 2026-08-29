@@ -770,7 +770,68 @@ export function draft(state: Composer, id: string, today: string): Task {
   };
 }
 
+/**
+ * The composer fields a task's own values fill — the inverse of `draft`, over
+ * exactly the fields the prompt owns.
+ *
+ * {<One function answers "which cell does this fact live in", and both callers
+ * use it: loading a record back for an edit, and working out what a filter
+ * added to a task that has not been written yet. Two hand-written copies of
+ * this mapping would disagree the first time a field was added, and the
+ * disagreement would be a rag strip that did not describe the record it was
+ * about to mint. ^invariant ^one-mapping-from-record-to-cells>}
+ */
+export function fieldsOf(task: Task): Readonly<Partial<Record<FieldKey, string>>> {
+  const values: Partial<Record<FieldKey, string>> = {};
+  if (task.due !== null) values.due = task.due;
+  if (task.defer !== null) values.defer = task.defer;
+  if (task.after !== null) values.after = task.after;
+  if (task.project !== null) values.project = task.project;
+  if (task.priority !== null) values.prio = task.priority;
+  if (task.kind === "decision") values.kind = "decision";
+  if (task.tags.length > 0) values.tag = task.tags.join(", ");
+  if (task.rungs !== null) values.rungs = task.rungs.join(", ");
+  if (task.body !== "") values.body = task.body;
+  return values;
+}
+
+/** The id a preview draft carries. It is never written; nothing may read it. */
+const PREVIEW_ID = "preview";
+
+/**
+ * The task the composer would produce if Enter were pressed now, or `null`
+ * while what has been typed cannot be read as one.
+ *
+ * {<A preview stands in a title when none has been typed, because an empty
+ * prompt is exactly when a person most needs to see what the filter is about
+ * to hand them — they have just narrowed the list and are deciding what to
+ * type. Refusing to preview an untitled draft would make the inheritance
+ * appear only after the first character, which reads as the tool changing its
+ * mind. The stand-in never reaches disk: `openTask` drafts again, with the
+ * real title and the real id. ^decision ^preview-an-empty-prompt>}
+ */
+export function preview(state: Composer, today: string): Task | null {
+  const inline = parseInline(state.title, today);
+  const titled = inline.title === "" ? { ...state, title: `${state.title} task`.trim() } : state;
+  try {
+    return draft(titled, PREVIEW_ID, today);
+  } catch {
+    return null;
+  }
+}
+
 // ─── the view ────────────────────────────────────────────────────────────────
+
+/**
+ * The mark a cell wears when the ACTIVE FILTER supplied its value.
+ *
+ * {<`+` and not `@`, `!`, `#` or `^`, because every one of those is a
+ * character a person types and this is the one provenance nobody typed. It
+ * reads as what it is — something added — and it is one cell wide, which is
+ * what the strip's width arithmetic is built on.
+ * ^decision ^the-filter-wears-a-mark-of-its-own>}
+ */
+export const FILTER_SIGIL = "+";
 
 export interface FieldView {
   readonly key: FieldKey;
@@ -781,8 +842,14 @@ export interface FieldView {
   readonly filled: boolean;
   readonly error: string | null;
   /**
-   * The sigil this cell was typed with when the TITLE supplied its value —
-   * `@` or `!` — and `null` when the value is the field's own.
+   * Where this cell's value came from, when it did not come from the cell:
+   * the sigil the TITLE supplied it with (`@` or `!`), or `FILTER_SIGIL` when
+   * the active filter did. `null` when the value is the field's own.
+   *
+   * {<A third provenance, not a second meaning for the first two. An inherited
+   * value that wore `@` would claim to have been typed, and the one thing a
+   * person has to be able to tell about a rag they did not put there is that
+   * they did not put it there. ^invariant ^inheritance-is-visible-before-enter>}
    */
   readonly sigil: string | null;
 }
@@ -803,7 +870,11 @@ export interface ComposerView {
  * composer testable without a terminal, and it is why `error` is a sentence
  * rather than a colour. ^constraint ^view-is-data>}
  */
-export function view(state: Composer, today: string): ComposerView {
+export function view(
+  state: Composer,
+  today: string,
+  inherited: Readonly<Partial<Record<FieldKey, string>>> = {},
+): ComposerView {
   const inline = parseInline(state.title, today);
   const fields = FIELDS.map((field, index) => {
     const raw = state.values[field.key] ?? "";
@@ -815,16 +886,32 @@ export function view(state: Composer, today: string): ComposerView {
     // due date you then Tab into is still the one you can edit.
     // ^invariant ^focused-cell-shows-the-buffer>}
     const empty = raw.trim() === "";
+    // {<The PROJECT joined the three that report their provenance, because
+    // §1's inheritance made its absence a lie: under a `#deck` filter the
+    // cell said `+deck` until `#kitchen` was typed and then said nothing at
+    // all, so the one keystroke that overrides an inherited value looked like
+    // the keystroke that cleared it. A cell that shows what the record will
+    // get has to show it however it was said. ^decision ^every-lifted-value-reports-itself>}
     const fromLine = focused
       ? null
       : field.key === "due" && empty
         ? inline.due
         : field.key === "prio" && empty
           ? inline.priority
-          : field.key === "tag" && inline.tags.length > 0
-            ? mergedTags(inline, raw).join(", ")
-            : null;
-    const value = fromLine ?? raw;
+          : field.key === "project" && empty
+            ? inline.project
+            : field.key === "tag" && inline.tags.length > 0
+              ? mergedTags(inline, raw).join(", ")
+              : null;
+    // {<What the FILTER supplied outranks what the title supplied in the cell,
+    // not on the record: `inherited` is already the difference the imprint
+    // makes to this exact draft, so it has taken the title's value into
+    // account and any cell it names is a cell the filter is about to change.
+    // Where both contributed — a context typed and a context inherited land in
+    // the same cell — the filter's mark is the one to show, because it is the
+    // one nobody typed. ^decision ^show-the-provenance-nobody-typed>}
+    const fromFilter = focused ? undefined : inherited[field.key];
+    const value = fromFilter ?? fromLine ?? raw;
     return {
       key: field.key,
       label: field.label,
@@ -833,7 +920,16 @@ export function view(state: Composer, today: string): ComposerView {
       focused,
       filled: value.trim() !== "",
       error: fieldError(field.key, raw, today),
-      sigil: fromLine === null ? null : field.key === "prio" ? "!" : "@",
+      sigil:
+        fromFilter !== undefined
+          ? FILTER_SIGIL
+          : fromLine === null
+            ? null
+            : field.key === "prio"
+              ? "!"
+              : field.key === "project"
+                ? "#"
+                : "@",
     };
   });
   const focused = state.focus === TITLE_FOCUS ? undefined : FIELDS[state.focus];

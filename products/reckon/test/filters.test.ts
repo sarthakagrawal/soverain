@@ -1,15 +1,21 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  FACETS,
   NOTHING_CHOSEN,
   anyChosen,
   filterOf,
   firstOption,
+  imprint,
   menuItems,
+  registerFacet,
+  showsWaiting,
+  sortOf,
   step,
   summary,
   toggle,
   type Chosen,
+  type Facet,
 } from "../src/filters.ts";
 import { NO_FILTER, matches, order, select } from "../src/query.ts";
 import { READY, scalarCompletion, waitStates, waitingOn, type Task } from "../src/model.ts";
@@ -68,7 +74,7 @@ describe("the filter menu", () => {
    * to zero the moment another option is picked. ^regression ^count-the-option-alone>}
    */
   test("counts do not move when an unrelated filter is on", () => {
-    const narrowed: Chosen = { ...NOTHING_CHOSEN, due: "overdue" };
+    const narrowed: Chosen = new Map([["due", ["overdue"]]]);
     expect(option(menuItems(corpus, narrowed, TODAY), "home").count).toBe(2);
   });
 
@@ -82,24 +88,27 @@ describe("the filter menu", () => {
   test("toggling a radio twice turns it off", () => {
     const items = menuItems(corpus, NOTHING_CHOSEN, TODAY);
     const on = toggle(NOTHING_CHOSEN, option(items, "week"));
-    expect(on.due).toBe("week");
-    expect(toggle(on, option(items, "week")).due).toBeNull();
+    expect(on.get("due")).toEqual(["week"]);
+    expect(toggle(on, option(items, "week")).get("due")).toBeUndefined();
   });
 
   test("contexts accumulate; a project replaces", () => {
     const items = menuItems(corpus, NOTHING_CHOSEN, TODAY);
     let chosen = toggle(NOTHING_CHOSEN, option(items, "home"));
     chosen = toggle(chosen, option(items, "errands"));
-    expect([...chosen.tags].sort()).toEqual(["errands", "home"]);
-    expect(toggle(chosen, option(items, "deck")).project).toBe("deck");
+    expect([...(chosen.get("context") ?? [])].sort()).toEqual(["errands", "home"]);
+    expect(toggle(chosen, option(items, "deck")).get("project")).toEqual(["deck"]);
   });
 
   /** {<A list is always in some order. ^regression ^a-list-is-always-ordered>} */
   test("the sort radio cannot be turned off", () => {
     const items = menuItems(corpus, NOTHING_CHOSEN, TODAY);
     const chosen = toggle(NOTHING_CHOSEN, option(items, "priority"));
-    expect(chosen.sort).toBe("priority");
-    expect(toggle(chosen, option(items, "priority")).sort).toBe("priority");
+    expect(sortOf(chosen)).toBe("priority");
+    expect(sortOf(toggle(chosen, option(items, "priority")))).toBe("priority");
+    // Nothing picked still reads as the default, and the menu ticks it.
+    expect(sortOf(NOTHING_CHOSEN)).toBe("due-then-priority");
+    expect(option(menuItems(corpus, NOTHING_CHOSEN, TODAY), "due-then-priority").active).toBe(true);
   });
 
   test("clear puts every pick back", () => {
@@ -112,13 +121,17 @@ describe("the filter menu", () => {
   });
 
   test("the picks narrow the list they describe", () => {
-    const chosen: Chosen = { ...NOTHING_CHOSEN, project: "deck" };
+    const chosen: Chosen = new Map([["project", ["deck"]]]);
     const kept = select(corpus, filterOf(NO_FILTER, chosen, TODAY));
     expect(kept.map((t) => t.id)).toEqual(["one", "three"]);
   });
 
   test("active picks are named so a short list is never mistaken for a whole one", () => {
-    const chosen: Chosen = { ...NOTHING_CHOSEN, project: "deck", tags: ["home"], due: "overdue" };
+    const chosen: Chosen = new Map([
+      ["project", ["deck"]],
+      ["context", ["home"]],
+      ["due", ["overdue"]],
+    ]);
     expect(summary(chosen)).toContain("#deck");
     expect(summary(chosen)).toContain("^home");
     expect(summary(chosen)).toContain("overdue");
@@ -218,7 +231,137 @@ describe("the project rag", () => {
     expect(matches(task(), { ...NO_FILTER, project: "deck" })).toBe(false);
   });
 
-  test("it is drawn with its hash", () => {
-    expect(taskLine(task({ project: "juneau-apartment" }))).toContain("#juneau-apartment");
+  /**
+   * {<The project stands in the column the completion number vacated, and a
+   * column needs no sigil to say what it is. ^regression ^the-project-takes-the-middle>}
+   */
+  test("it stands unprefixed in its own column", () => {
+    const drawn = taskLine(task({ project: "juneau-apartment", title: "call the office" }));
+    expect(drawn).toContain("juneau-apartment call the office");
+    expect(drawn).not.toContain("#juneau-apartment");
+  });
+
+  /**
+   * {<A column is only a column if it lines up, and only the caller can see
+   * how wide it has to be. ^regression ^the-caller-owns-the-column-width>}
+   */
+  test("the caller pads it to the widest project on screen", () => {
+    const wide = taskLine(task({ project: "deck", title: "sand it" }), { projectWidth: 10 });
+    expect(wide).toContain("deck       sand it");
+    expect(taskLine(task({ project: "deck", title: "sand it" }))).toContain("deck sand it");
+    // A task with no project still holds the column open for the ones that do.
+    expect(taskLine(task({ title: "sand it" }), { projectWidth: 4 })).toContain("     sand it");
+  });
+});
+
+/**
+ * §1 — a task inherits the filter it was born in, and the registry is what
+ * makes that generalize.
+ */
+describe("what a filter imprints on a new task", () => {
+  const corpus = [task({ id: "one", tags: ["home"], project: "deck" }), task({ id: "two" })];
+  const born = (chosen: Chosen, over: Partial<Task> = {}): Task => imprint(chosen, task(over));
+
+  test("a context and a project both come with the task", () => {
+    const chosen: Chosen = new Map([
+      ["context", ["garage"]],
+      ["project", ["deck"]],
+    ]);
+    const made = born(chosen);
+    expect(made.tags).toEqual(["garage"]);
+    expect(made.project).toBe("deck");
+  });
+
+  /**
+   * {<A window is not a date and a band is not a priority. Stamping either
+   * would put on the record a claim nobody made — the failure
+   * `^unset-priority-is-not-a-priority` already names in `query.ts`.
+   * ^regression ^imprint-or-say-you-cannot>}
+   */
+  test("a due window, a priority floor, waiting and sort imprint nothing", () => {
+    const chosen: Chosen = new Map([
+      ["due", ["week"]],
+      ["priority", ["urgent"]],
+      ["waiting", ["asleep"]],
+      ["sort", ["priority"]],
+    ]);
+    const made = born(chosen);
+    expect(made.due).toBeNull();
+    expect(made.priority).toBeNull();
+    expect(made).toEqual(task());
+    for (const facet of FACETS) {
+      if (["due", "priority", "waiting", "sort"].includes(facet.group)) {
+        expect(facet.imprint).toBeNull();
+      }
+    }
+  });
+
+  /**
+   * {<What you TYPED beats what you inherited, in a slot that holds one
+   * answer. ^regression ^typed-beats-inherited-in-a-slot-not-in-a-set>}
+   */
+  test("a project typed in the title wins over the project filtered on", () => {
+    const chosen: Chosen = new Map([["project", ["deck"]]]);
+    expect(born(chosen, { project: "kitchen" }).project).toBe("kitchen");
+  });
+
+  test("a context typed in the title is joined by the one filtered on, not replaced", () => {
+    const chosen: Chosen = new Map([["context", ["garage"]]]);
+    expect(born(chosen, { tags: ["errands"] }).tags).toEqual(["errands", "garage"]);
+    // And a context already on the task is not doubled.
+    expect(born(chosen, { tags: ["garage"] }).tags).toEqual(["garage"]);
+  });
+
+  /**
+   * {<The regression that makes "this generalizes" checkable rather than
+   * claimed: a facet is REGISTERED and nothing else is edited — not
+   * `openTask`, which folds nothing and names no dimension, and not
+   * `menuItems`, `toggle`, `filterOf` or `summary`, which are one loop each
+   * over the same registry. ^regression ^inheritance-is-one-fold ^filters-are-facets>}
+   */
+  test("a facet added to the registry is offered, narrows and imprints, with no edit anywhere else", () => {
+    const colour: Facet = {
+      group: "colour",
+      cardinality: "one",
+      fallback: null,
+      offer: () => [{ key: "red", label: "red things" }],
+      // It narrows by the rag it also imprints, so the two stay one claim.
+      narrow: (key, into) => ({ ...into, tags: [...into.tags, `colour-${key}`] }),
+      counts: true,
+      say: (key) => `colour ${key}`,
+      imprint: (key, t) => (t.tags.includes(`colour-${key}`) ? t : { ...t, tags: [...t.tags, `colour-${key}`] }),
+    };
+    const unregister = registerFacet(colour);
+    try {
+      const items = menuItems(corpus, NOTHING_CHOSEN, TODAY);
+      expect(option(items, "red").label).toBe("red things");
+      expect(option(items, "red").count).toBe(0);
+
+      const chosen = toggle(NOTHING_CHOSEN, option(items, "red"));
+      expect(anyChosen(chosen)).toBe(true);
+      expect(summary(chosen)).toContain("colour red");
+      expect(filterOf(NO_FILTER, chosen, TODAY).tags).toContain("colour-red");
+      // The point of the whole exercise: it reaches a new task by itself.
+      expect(imprint(chosen, task()).tags).toEqual(["colour-red"]);
+    } finally {
+      unregister();
+    }
+    expect(FACETS.some((f) => f.group === "colour")).toBe(false);
+  });
+});
+
+describe("the picks a facet-shaped filter still has to answer", () => {
+  test("the sort and the wait switch are read off the map, not off a field", () => {
+    expect(sortOf(NOTHING_CHOSEN)).toBe("due-then-priority");
+    expect(showsWaiting(NOTHING_CHOSEN)).toBe(false);
+    const chosen: Chosen = new Map([["waiting", ["asleep"]], ["sort", ["due"]]]);
+    expect(showsWaiting(chosen)).toBe(true);
+    expect(sortOf(chosen)).toBe("due");
+  });
+
+  test("the default sort is not said out loud, and any other one is", () => {
+    expect(summary(new Map([["sort", ["due-then-priority"]]]))).toEqual([]);
+    expect(anyChosen(new Map([["sort", ["due-then-priority"]]]))).toBe(false);
+    expect(summary(new Map([["sort", ["priority"]]]))).toEqual(["by priority"]);
   });
 });

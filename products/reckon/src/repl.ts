@@ -42,7 +42,9 @@ import {
   applyKey,
   draft,
   errors,
+  fieldsOf,
   parseInline,
+  preview,
   view,
   type Composer,
   type ComposerView,
@@ -50,13 +52,24 @@ import {
   type FieldView,
   type Key,
 } from "./compose.js";
-import { parseCompletion, renderCompletion, slugify, taskLine, todayIso } from "./format.js";
+import {
+  dueHeading,
+  dueHeadings,
+  parseCompletion,
+  renderCompletion,
+  slugify,
+  taskLine,
+  todayIso,
+} from "./format.js";
 import {
   NOTHING_CHOSEN,
   anyChosen,
   filterOf,
   firstOption,
+  imprint,
   menuItems,
+  showsWaiting,
+  sortOf,
   step,
   summary,
   toggle,
@@ -198,10 +211,65 @@ export function decodeKeys(chunk: string): readonly ReplKey[] {
 // ─── the drawn block ─────────────────────────────────────────────────────────
 
 export interface ListRow {
+  readonly kind: "task";
+  /** The printed row number. Headings take none — see `^rows-and-headings`. */
   readonly index: number;
   readonly task: Task;
   /** What the task is waiting for; absent reads as ready. */
   readonly wait?: Wait;
+}
+
+/** A due-date heading. It names the run of rows beneath it and nothing else. */
+export interface HeadingRow {
+  readonly kind: "heading";
+  readonly label: string;
+}
+
+/**
+ * {<The list is a list of ROWS AND HEADINGS, and it wears the same shape the
+ * filter menu already wears: a `kind` discriminant, group rows that hold no
+ * selection, and one `windowAt` over the whole sequence. Inventing a second
+ * heading mechanism beside `MenuItem`'s would mean two answers to "what is a
+ * row that cannot be selected", and the second one would be the one that
+ * forgot about the window arithmetic. ^constraint ^rows-and-headings>}
+ *
+ * {<The cursor is unaffected, and deliberately so: `selected` counts TASKS,
+ * not rows, so stepping over it skips headings by construction. The menu needs
+ * `step()` because its cursor IS a row index; here the number the person reads
+ * off the line is the ordinal the keys move through, and there is no ordinal
+ * for a heading to occupy. ^decision ^the-cursor-counts-tasks-not-rows>}
+ */
+export type Row = ListRow | HeadingRow;
+
+/**
+ * Interleave due-date headings into a sorted list.
+ *
+ * {<A heading is emitted whenever the date CHANGES from the row above, which
+ * is a claim about a contiguous run and never about the whole list. It has to
+ * be the run and not the date, because `^done-sinks-in-every-order` can put a
+ * finished task with an old date below a later one: two runs, two headings,
+ * both true. A heading keyed on the date alone would either lie about what
+ * sits under it or silently drop the second run's label.
+ * ^invariant ^a-heading-names-the-run-beneath-it>}
+ */
+export function rowsOf(
+  tasks: readonly Task[],
+  waits: ReadonlyMap<string, Wait>,
+  headed: boolean,
+): readonly Row[] {
+  const rows: Row[] = [];
+  let heading: string | null = null;
+  tasks.forEach((task, index) => {
+    if (headed) {
+      const label = dueHeading(task);
+      if (label !== heading) {
+        rows.push({ kind: "heading", label });
+        heading = label;
+      }
+    }
+    rows.push({ kind: "task", index: index + 1, task, wait: waits.get(task.id) ?? READY });
+  });
+  return rows;
 }
 
 /**
@@ -223,7 +291,7 @@ export interface MenuView {
 }
 
 export interface Screen {
-  readonly rows: readonly ListRow[];
+  readonly rows: readonly Row[];
   readonly composer: ComposerView;
   readonly message: string | null;
   readonly showDone: boolean;
@@ -241,6 +309,8 @@ export interface Screen {
   readonly unreadable: number;
   /** The id being re-edited, when the composer holds an existing record. */
   readonly editing: string | null;
+  /** Whether the rows carry due-date headings — the sort decides, not the filter. */
+  readonly headed: boolean;
 }
 
 const RULE = "─";
@@ -420,9 +490,29 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
       ),
     );
   } else {
+    // {<The project column is padded to the widest project ON SCREEN, and the
+    // caller is the only one who can see the screen. `taskLine` renders one
+    // task and stays pure; this is the same division the menu's count column
+    // already makes. ^decision ^the-caller-owns-the-column-width>}
+    const projectWidth = screen.rows.reduce(
+      (widest, row) => (row.kind === "task" ? Math.max(widest, [...(row.task.project ?? "")].length) : widest),
+      0,
+    );
     for (const row of screen.rows) {
+      if (row.kind === "heading") {
+        lines.push(paint.dim(`  ${row.label}`));
+        continue;
+      }
       const here = row.index === screen.selected;
-      const text = `${here ? "▸" : " "} ${String(row.index).padStart(2)}. ${taskLine(row.task, { id: screen.showIds, wait: row.wait ?? READY })}`;
+      // A heading above already said the date; saying it again on every row
+      // under it is the repetition the heading exists to remove.
+      const drawn = taskLine(row.task, {
+        id: screen.showIds,
+        wait: row.wait ?? READY,
+        projectWidth,
+        due: !screen.headed,
+      });
+      const text = `${here ? "▸" : " "} ${String(row.index).padStart(2)}. ${drawn}`;
       lines.push(here ? paint.bold(text) : isDone(row.task.completion) ? paint.dim(text) : text);
     }
   }
@@ -433,8 +523,13 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
   // open, because a list that is narrower than the store must never look like
   // a list that is short. `6 shown of 24` alone does not say why.
   // ^invariant ^say-what-is-hiding-things>}
+  // {<`shown` counts TASKS and not rows, because a heading is not a thing that
+  // was shown to you — it is a label on the things that were. Counting rows
+  // made a headed list claim eight of five, which is the count line failing at
+  // the one job it has. ^invariant ^a-heading-is-not-a-task>}
+  const shownCount = screen.rows.filter((row) => row.kind === "task").length;
   const said = [
-    `${String(screen.rows.length)} shown of ${String(screen.total)}`,
+    `${String(shownCount)} shown of ${String(screen.total)}`,
     ...screen.filters,
     ...(screen.asleep === 0 ? [] : [`${String(screen.asleep)} waiting`]),
     ...(screen.unreadable === 0 ? [] : [`${String(screen.unreadable)} unreadable`]),
@@ -525,7 +620,7 @@ interface Pending {
 
 interface SessionState {
   composer: Composer;
-  rows: readonly ListRow[];
+  rows: readonly Row[];
   message: string | null;
   showDone: boolean;
   showIds: boolean;
@@ -572,32 +667,59 @@ function visibleTasks(store: Store, state: SessionState, today: string): Listing
   // waiting on one that a filter happens to hide is still waiting on it.
   const waits = waitStates(all, today);
   const awake = (task: Task): boolean =>
-    state.chosen.asleep || (waits.get(task.id) ?? READY).kind === "ready";
+    showsWaiting(state.chosen) || (waits.get(task.id) ?? READY).kind === "ready";
 
   // {<The menu counts against the tasks the WAIT FILTER HAS NOT SEEN, because
   // that filter is itself one of the menu's options: counting after it ran
   // would make every project and context number jump the moment you toggled
   // "show deferred", which reads as the corpus changing under you.
   // ^invariant ^count-against-the-base>}
-  const menuBase = select(all, baseFilter(state.showDone), state.chosen.sort);
+  const sort = sortOf(state.chosen);
+  const menuBase = select(all, baseFilter(state.showDone), sort);
   const base = menuBase.filter(awake);
-  const shown = select(base, filterOf(NO_FILTER, state.chosen, today), state.chosen.sort);
+  const shown = select(base, filterOf(NO_FILTER, state.chosen, today), sort);
   return { menuBase, base, shown, waits, asleep: menuBase.length - base.length, broken: read.broken };
 }
 
 /** Load an existing record back into the composer, rags and all. */
 function composerOf(task: Task): Composer {
-  const values: Partial<Record<FieldKey, string>> = {};
-  if (task.due !== null) values.due = task.due;
-  if (task.defer !== null) values.defer = task.defer;
-  if (task.after !== null) values.after = task.after;
-  if (task.project !== null) values.project = task.project;
-  if (task.priority !== null) values.prio = task.priority;
-  if (task.kind === "decision") values.kind = "decision";
-  if (task.tags.length > 0) values.tag = task.tags.join(", ");
-  if (task.rungs !== null) values.rungs = task.rungs.join(", ");
-  if (task.body !== "") values.body = task.body;
-  return { title: task.title, caret: [...task.title].length, focus: TITLE_FOCUS, values };
+  return {
+    title: task.title,
+    caret: [...task.title].length,
+    focus: TITLE_FOCUS,
+    values: fieldsOf(task),
+  };
+}
+
+/**
+ * What the active filter would ADD to the task the composer is holding, said in
+ * the cells the rag strip draws.
+ *
+ * {<The difference is taken over the REAL imprint applied to the REAL draft,
+ * not guessed from what is picked, which is what makes the strip incapable of
+ * lying: a facet whose `imprint` declines — because the title already typed
+ * `#kitchen` under a `#deck` filter — produces no difference and therefore no
+ * mark, with no second copy of the precedence rule living here to disagree
+ * with the one in `filters.ts`. And because the diff is over every cell
+ * `fieldsOf` knows, a facet registered next year that imprints some other
+ * field shows up in the strip with nothing edited here either.
+ * ^invariant ^the-strip-shows-the-imprint-itself>}
+ */
+export function inheritedFields(
+  chosen: Chosen,
+  composer: Composer,
+  today: string,
+): Readonly<Partial<Record<FieldKey, string>>> {
+  const bare = preview(composer, today);
+  if (bare === null) return {};
+  const before = fieldsOf(bare);
+  const after = fieldsOf(imprint(chosen, bare));
+  const added: Partial<Record<FieldKey, string>> = {};
+  for (const key of Object.keys(after) as FieldKey[]) {
+    const value = after[key];
+    if (value !== undefined && value !== before[key]) added[key] = value;
+  }
+  return added;
 }
 
 /**
@@ -644,7 +766,7 @@ function changes(before: Task, after: Task): readonly string[] {
 function refTo(state: SessionState, store: Store, ref: string): string {
   const asIndex = /^\d+$/.test(ref) ? Number(ref) : null;
   if (asIndex !== null) {
-    const row = state.rows.find((r) => r.index === asIndex);
+    const row = state.rows.find((r): r is ListRow => r.kind === "task" && r.index === asIndex);
     if (row === undefined) throw new ReckonError("RK004", `no line ${ref} on screen`);
     return row.task.id;
   }
@@ -681,9 +803,10 @@ function runCommand(store: Store, state: SessionState, input: string): readonly 
         kind: which === "decisions" ? ("decision" as const) : null,
       };
       const tasks = select(readAllTasks(store), filter);
+      const projectWidth = tasks.reduce((w, t) => Math.max(w, [...(t.project ?? "")].length), 0);
       return tasks.length === 0
         ? ["  (nothing matches)"]
-        : tasks.map((t) => `  ${taskLine(t, { id: state.showIds })}`);
+        : tasks.map((t) => `  ${taskLine(t, { id: state.showIds, projectWidth })}`);
     }
 
     case "ids": {
@@ -698,9 +821,14 @@ function runCommand(store: Store, state: SessionState, input: string): readonly 
 
     case "show": {
       const task = readTask(store, refTo(state, store, arg));
+      // {<`show` names the completion in full, because the line no longer
+      // does: `[/]` says a laddered task has moved and not how far. This view
+      // and `reckon show` are the two places the number survives, so neither
+      // of them may drop it. ^invariant ^the-number-leaves-the-line>}
       const out = [
         `  ${taskLine(task, { id: true })}`,
         `  created  ${task.created}`,
+        `  complete ${renderCompletion(task.completion)}`,
         `  rungs    ${task.rungs === null ? "(continuous)" : task.rungs.join(", ")}`,
       ];
       if (task.kind === "decision") {
@@ -850,7 +978,14 @@ function openTask(store: Store, state: SessionState): readonly string[] {
   }
 
   const id = uniqueId(store, slugify(parseInline(state.composer.title, today).title));
-  const task = draft(state.composer, id, today);
+  // {<One call, no fold, no dimension named: a task carries whatever makes it a
+  // member of the filtered set it was born in, and which facets can honestly
+  // claim that is `filters.ts`'s business alone. This line is what §1 means by
+  // "generalizably" — a facet registered with a non-null `imprint` is
+  // inherited without an edit here. Note where it is NOT: the edit path above
+  // returned already, because re-saving an old record under today's filter
+  // would stamp it with a context it never had. ^invariant ^inheritance-is-one-fold>}
+  const task = imprint(state.chosen, draft(state.composer, id, today));
   const outcome = saveTask(store, task, openSubject(id));
   return [`  ${taskLine(task, { id: true })}`, `  ${versionNote(outcome.version, outcome.note)}`];
 }
@@ -942,10 +1077,17 @@ export function runRepl(options: ReplOptions): Promise<number> {
     const menuRoom = items.length === 0 ? 0 : Math.min(items.length, Math.max(3, Math.floor(available / 2)));
     const listRoom = Math.max(1, available - menuRoom);
 
-    const from = windowAt(listed.length, state.selected - 1, listRoom);
-    state.rows = listed
-      .slice(from, from + listRoom)
-      .map((task, index) => ({ index: from + index + 1, task, wait: tasks.waits.get(task.id) ?? READY }));
+    // {<The window is taken over ROWS, and the cursor is found among them
+    // rather than assumed to sit at `selected - 1`. Once a heading occupies a
+    // line without taking a number, the row a task sits on and the number
+    // printed beside it are two different counts, and a window computed from
+    // the number scrolls the list adrift by one line per heading above it.
+    // ^invariant ^the-window-counts-rows>}
+    const headed = dueHeadings(sortOf(state.chosen));
+    const rows = rowsOf(listed, tasks.waits, headed);
+    const cursorAt = rows.findIndex((row) => row.kind === "task" && row.index === state.selected);
+    const from = windowAt(rows.length, Math.max(0, cursorAt), listRoom);
+    state.rows = rows.slice(from, from + listRoom);
 
     let menu: MenuView | null = null;
     if (items.length > 0) {
@@ -961,7 +1103,7 @@ export function runRepl(options: ReplOptions): Promise<number> {
     return renderScreen(
       {
         rows: state.rows,
-        composer: view(state.composer, today),
+        composer: view(state.composer, today, inheritedFields(state.chosen, state.composer, today)),
         message: state.message,
         showDone: state.showDone,
         showIds: state.showIds,
@@ -973,6 +1115,7 @@ export function runRepl(options: ReplOptions): Promise<number> {
         asleep: tasks.asleep,
         unreadable: tasks.broken.length,
         editing: state.editing,
+        headed,
       },
       stdout.columns || 80,
       paint,

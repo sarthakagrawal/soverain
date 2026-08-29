@@ -236,7 +236,10 @@ function verbList(store: Store, options: Options, argv: readonly string[]): numb
   };
 
   const tasks = select(all.filter(wanted), filter, sortRaw as Sort);
-  const shape = { id: values.ids === true };
+  // The project column is padded to the widest project IN THIS OUTPUT, which
+  // only the caller can see — `^the-caller-owns-the-column-width`.
+  const projectWidth = tasks.reduce((widest, t) => Math.max(widest, [...(t.project ?? "")].length), 0);
+  const shape = { id: values.ids === true, projectWidth };
   emit(
     options,
     tasks.length === 0 ? "(nothing matches)" : tasks.map((t) => line(t, { ...shape, wait: waitOf(t) })).join("\n"),
@@ -318,7 +321,13 @@ function verbShow(store: Store, options: Options, argv: readonly string[]): numb
     line(task, { id: true, wait }),
     "",
     `created  ${task.created}`,
+    // {<The completion is named here in full, because the line no longer
+    // carries it: `[/]` says a laddered task has moved, not how far. `reckon
+    // show` and `s` on a row are the two places the number survives, so
+    // neither may drop it. ^invariant ^the-number-leaves-the-line>}
+    `complete ${renderCompletion(task.completion)}`,
     `project  ${task.project ?? "(none)"}`,
+    `contexts ${task.tags.length === 0 ? "(none)" : task.tags.join(", ")}`,
     `waiting  ${wait.kind === "ready" ? "no — ready" : wait.kind === "deferred" ? `until ${wait.until}` : `on ${wait.id}`}`,
     `rungs    ${task.rungs === null ? "(continuous)" : task.rungs.join(", ")}`,
   ];
