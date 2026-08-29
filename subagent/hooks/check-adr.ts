@@ -67,6 +67,40 @@ export function validateNewAdr(content: string, filename: string): AdrValidation
 const STATUS_VERDICT = /\b(Proposed|Accepted|Superseded|Deprecated|Rejected)\b/i;
 
 /**
+ * The verdict in an ADR's `## Status` section, or `null` when it has no Status
+ * section or names no verdict.
+ *
+ * {<ONE reader, because there are two questions and they must never disagree.
+ * "May this body be amended" (Proposed) and "may this be referenced" (Accepted)
+ * are the same lookup asked twice, and two implementations of it would drift
+ * into a state that is amendable AND referenceable — a document that can be
+ * rewritten under the commits that cite it. ^decision ^one-reader-two-questions>}
+ */
+export function adrStatusVerdict(content: string): string | null {
+  const opened = content.search(/^## Status\s*$/m);
+  if (opened === -1) return null;
+  const rest = content.slice(opened + "## Status".length);
+  const closed = rest.search(/^## /m);
+  const section = closed === -1 ? rest : rest.slice(0, closed);
+  const verdict = STATUS_VERDICT.exec(section);
+  return verdict === null ? null : (verdict[1] ?? "").toLowerCase();
+}
+
+/**
+ * Whether an ADR may be REFERENCED by a commit touching a guarded surface.
+ *
+ * {<This replaces a `grep -qi accepted` over the WHOLE FILE, which any ADR
+ * whose prose merely contains the word satisfied. ADR-0046 would have passed it
+ * while still marked Proposed, because its Context says "an accepted ADR
+ * reference" — a document citing the rule it was written to answer would have
+ * unlocked itself by describing it. Same defect as the amendability read, one
+ * check over. ^regression ^the-verdict-is-the-first-word>}
+ */
+export function adrStatusIsAccepted(content: string): boolean {
+  return adrStatusVerdict(content) === "accepted";
+}
+
+/**
  * Whether an ADR's `## Status` section VERDICT is Proposed — the one state in
  * which its body may still be amended in place.
  */
@@ -79,13 +113,7 @@ const STATUS_VERDICT = /\b(Proposed|Accepted|Superseded|Deprecated|Rejected)\b/i
 //  is the verdict and the rest is prose about it.
 //  ^invariant ^the-verdict-is-the-first-word>}
 export function adrStatusIsProposed(content: string): boolean {
-  const opened = content.search(/^## Status\s*$/m);
-  if (opened === -1) return false;
-  const rest = content.slice(opened + "## Status".length);
-  const closed = rest.search(/^## /m);
-  const section = closed === -1 ? rest : rest.slice(0, closed);
-  const verdict = STATUS_VERDICT.exec(section);
-  return verdict !== null && verdict[1]?.toLowerCase() === "proposed";
+  return adrStatusVerdict(content) === "proposed";
 }
 
 export interface AdrDiffOptions {
@@ -136,6 +164,22 @@ export function validateAdrDiff(diff: string, options: AdrDiffOptions = {}): Adr
 // ─── CLI entry point ─────────────────────────────────────────────────────────
 
 if (import.meta.main) {
+  // {<`--verdict <file>` exists so `commit-msg` can ask THIS module rather than
+  //  grep for a word. A shell hook cannot import TypeScript, and the answer has
+  //  to come from the one reader or the two questions drift apart.
+  //  ^decision ^one-reader-two-questions>}
+  const asked = process.argv.indexOf("--verdict");
+  if (asked !== -1) {
+    const file = process.argv[asked + 1];
+    if (file === undefined) {
+      console.error("check-adr: --verdict needs a path");
+      process.exit(2);
+    }
+    const content = await Bun.file(file).text().catch(() => "");
+    console.log(adrStatusVerdict(content) ?? "none");
+    process.exit(0);
+  }
+
   const repoRoot = new TextDecoder().decode(
     Bun.spawnSync(["git", "rev-parse", "--show-toplevel"]).stdout,
   ).trim();

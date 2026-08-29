@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { adrStatusIsProposed, validateAdrDiff } from "../hooks/check-adr";
+import {
+  adrStatusIsAccepted,
+  adrStatusIsProposed,
+  adrStatusVerdict,
+  validateAdrDiff,
+} from "../hooks/check-adr";
 
 // {<The append-only rule exists to keep a RATIFIED decision from being rewritten
 //  under a reader's feet. It was never meant to reach a document that is still
@@ -123,5 +128,54 @@ describe("the hazard: amendability is decided by the COMMITTED status, never the
 
     const result = validateAdrDiff(BODY_MODIFYING_DIFF, { amendable: headSaysAccepted });
     expect(result.valid).toBe(false);
+  });
+});
+
+/**
+ * {<The acceptance check used to be `grep -qi accepted` over the WHOLE ADR file,
+ * which any document whose prose contains the word satisfied. ADR-0046 would
+ * have passed it while still marked Proposed, because its own Context says "an
+ * accepted ADR reference" — a document citing the rule it was written to answer
+ * would have unlocked itself by describing it. These pin the narrowed read, and
+ * pin the thing that must stay impossible: a document that is BOTH amendable
+ * and referenceable. ^regression ^one-reader-two-questions>}
+ */
+describe("adrStatusIsAccepted — the same reader, the other question", () => {
+  test("an Accepted ADR may be referenced", () => {
+    expect(adrStatusIsAccepted(ACCEPTED_ADR)).toBe(true);
+  });
+
+  test("a Proposed ADR may NOT be referenced, however much prose says 'accepted'", () => {
+    const proseSaysAccepted = `# ADR-9006\n\n## Status\n\nProposed, awaiting the gate.\n\n## Context\n\nADR-0003 requires an accepted ADR reference on any commit touching a guarded surface.\n`;
+    expect(proseSaysAccepted).toContain("accepted");
+    expect(adrStatusIsAccepted(proseSaysAccepted)).toBe(false);
+    expect(adrStatusIsProposed(proseSaysAccepted)).toBe(true);
+  });
+
+  test("a Superseded ADR may not be referenced either", () => {
+    expect(adrStatusIsAccepted(SUPERSEDED_ADR)).toBe(false);
+  });
+
+  test("a document with no Status section may not be referenced", () => {
+    expect(adrStatusIsAccepted("# ADR-9007\n\nAccepted, obviously.\n")).toBe(false);
+  });
+
+  /**
+   * {<The load-bearing one: amendable and referenceable must be MUTUALLY
+   * EXCLUSIVE. A document that were both could be rewritten under the commits
+   * that cite it, which is the guarantee the append-only rule exists to give.
+   * ^invariant ^never-both>}
+   */
+  test("no document is ever both amendable and referenceable", () => {
+    for (const adr of [PROPOSED_ADR, ACCEPTED_ADR, SUPERSEDED_ADR, "# x\n\nno status\n"]) {
+      expect(adrStatusIsProposed(adr) && adrStatusIsAccepted(adr)).toBe(false);
+    }
+  });
+
+  test("the verdict is one word, and it is the Status section's first", () => {
+    expect(adrStatusVerdict(PROPOSED_ADR)).toBe("proposed");
+    expect(adrStatusVerdict(ACCEPTED_ADR)).toBe("accepted");
+    expect(adrStatusVerdict(SUPERSEDED_ADR)).toBe("superseded");
+    expect(adrStatusVerdict("# x\n\nno status section\n")).toBeNull();
   });
 });

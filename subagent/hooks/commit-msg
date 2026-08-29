@@ -20,6 +20,16 @@ if echo "$FIRST_LINE" | grep -qE '^find-tradeoffs: '; then
   exit 0
 fi
 
+# Allow Writ protocol commits. `writ(<verb>): <subject>` is a PINNED byte format
+# (packages/writ-core/src/track.ts:296) whose exact inverse is `parseMessage`
+# (track.ts:299): Writ reads its own version history back out of these bytes, so
+# the shape cannot be bent into a conventional type without breaking every
+# consumer that reads a desk's history. The verb set is closed — track and
+# desk-commit (track.ts:252) — so this exemption cannot widen on its own.
+if echo "$FIRST_LINE" | grep -qE '^writ\((track|desk-commit)\): .+'; then
+  exit 0
+fi
+
 if ! echo "$FIRST_LINE" | grep -qE '^(feat|fix|test|refactor|docs|chore|perf|ci|build|style)(\(.+\))?: .+'; then
   echo "══════════════════════════════════════════════════════"
   echo "  COMMIT MESSAGE REJECTED"
@@ -87,10 +97,28 @@ if [ -f "$ADR_CONFIG" ]; then
       exit 1
     fi
 
-    if ! grep -qE '^## Status' "$ADR_FILE" || ! grep -qi 'accepted' "$ADR_FILE"; then
+    # The verdict is read from the ADR's `## Status` SECTION by check-adr.ts,
+    # never grepped for over the whole file. `grep -qi accepted` was satisfied by
+    # any ADR whose prose merely contains the word: ADR-0046 would have passed it
+    # while still marked Proposed, because its Context says "an accepted ADR
+    # reference" — a document citing the rule it answers would have unlocked
+    # itself by describing it.
+    #
+    # check-adr.ts is taken from THIS script's own directory rather than from
+    # REPO_ROOT, so the two halves of the repair travel together: core.hooksPath
+    # decides which commit-msg runs, and a worktree on an older branch must not
+    # be able to supply an older reader to a newer hook.
+    HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+    CHECK_ADR="$HOOK_DIR/check-adr.ts"
+    [ -f "$CHECK_ADR" ] || CHECK_ADR="$REPO_ROOT/subagent/hooks/check-adr.ts"
+
+    VERDICT="$(bun "$CHECK_ADR" --verdict "$ADR_FILE" 2>/dev/null || echo unreadable)"
+    if [ "$VERDICT" != "accepted" ]; then
       echo "══════════════════════════════════════════════════════"
       echo "  ADR NOT ACCEPTED: $ADR_NUM"
-      echo "  ADR must have Status: accepted before referencing."
+      echo ""
+      echo "  Its ## Status section reads: $VERDICT"
+      echo "  An ADR must be Accepted before a commit may reference it."
       echo "══════════════════════════════════════════════════════"
       exit 1
     fi
