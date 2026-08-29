@@ -449,7 +449,20 @@ RESURRECT the packed value and a sealed chain's pending ref would never die.
 `git rev-parse --git-common-dir` — NEVER in a linked worktree's private git
 directory. This is the store-location law of ADR-0045 §B.15, and it is what
 makes `git worktree remove` unable to destroy a save history. It is a test, not
-a comment (§7, T19 row). ^law ^store-location>}
+a comment (§7, T19 row).
+
+RESOLVING IT WITHOUT A SUBPROCESS TAKES TWO STEPS, NOT ONE, and this clause used
+to state only the second — a gap the `refs.ts` implementer hit and reported.
+(1) DEREFERENCE THE POINTER FILE: in a linked worktree, `<worktree>/.git` is a
+FILE containing `gitdir: <path>`, not a directory, and every caller in the frozen
+suites constructs its store as `new RefStore(join(worktreePath, ".git"))`. If the
+constructor's argument is a file, read it, take the path after `gitdir:`, and use
+that directory. (2) THEN FIND THE COMMON DIR: if `<dir>/commondir` exists, its
+trimmed contents — resolved relative to `<dir>` — are the common git directory;
+otherwise `<dir>` is itself the common dir. Step (1) is what makes the two
+worktree-survival cases pass, and those cases are the KILLING TEST for this law;
+without it the law is unimplementable from this document and an implementer
+either invents the step or fails the suite. ^law ^store-location ^two-step>}
 
 ### 2.4 — Auxiliary writings
 
@@ -502,7 +515,15 @@ class ObjectStore { constructor(gitDir); readonly format: ObjectFormat;
 
 // native/refs.ts
 class RefStore { constructor(gitDir); readonly commonGitDir: string;
-                 read(name); update(name, next, expectedOld); list(prefix) }
+                 read(name): string | null;
+                 update(name, next, expectedOld): { brokeStaleLock?: boolean } | undefined;
+                 list(prefix): Array<{ name: string; oid: string }> }
+                 // list returns NAME AND OID, not bare names — the frozen suite
+                 // reads `e.name` and `[e.name, e.oid]`, and a caller listing
+                 // refs almost always wants the values it is listing. An earlier
+                 // form of this line said `string[]`; the implementer hit the
+                 // conflict and resolved it to the suite, which is what §5 means
+                 // by a suite outranking a wrong pin.
 class RefCasError extends Error { ref; expected; found }
 
 // native/anchor.ts

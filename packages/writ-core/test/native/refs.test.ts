@@ -416,6 +416,43 @@ describe("lock discipline, corrected (§2.3, §B.9)", () => {
     // with the holder token, and a surfacing may not name what nothing stores.
     expect(surfaced.toLowerCase()).not.toContain("holder process");
   });
+
+  law("the ALREADY-DONE narrowing: finding the ref already at THIS request's own target is success, not a mismatch", () => {
+    // ADR §B.9's CAS law as narrowed in round six, and §B.10's recovery law
+    // depends on it: a re-run of the same request whose motion already landed
+    // must PROCEED, not fail forever against its own completed work. Written
+    // because the implementer reported this clause had no case in the suite —
+    // a law with no killing check is what §B.14 forbids, and this one is
+    // load-bearing for every crash window after a ref motion.
+    const store = new RefStore(gitDir);
+    const ref = "refs/writ/pending/already-done";
+    const oidA = hashObject("blob", b("already-done-a"));
+    const oidB = hashObject("blob", b("already-done-b"));
+    store.update(ref, oidA, null);
+    store.update(ref, oidB, oidA); // the motion lands
+
+    // The re-run: same request, same target, but the expectation is now stale
+    // because the first attempt already moved the ref.
+    expect(() => store.update(ref, oidB, oidA)).not.toThrow();
+    expect(store.read(ref)).toBe(oidB);
+  });
+
+  law("NEGATIVE: the narrowing is scoped to THIS request's target — a third value is still a mismatch", () => {
+    // Without this probe the case above could pass under an implementation that
+    // simply stopped comparing, which would delete the CAS entirely.
+    const store = new RefStore(gitDir);
+    const ref = "refs/writ/pending/already-done-neg";
+    const oidA = hashObject("blob", b("adn-a"));
+    const oidB = hashObject("blob", b("adn-b"));
+    const oidC = hashObject("blob", b("adn-c"));
+    store.update(ref, oidA, null);
+    store.update(ref, oidB, oidA);
+
+    // Expecting oidA, finding oidB, targeting oidC: the found value is neither
+    // the expectation nor this request's own target. Still a mismatch.
+    expect(() => store.update(ref, oidC, oidA)).toThrow(RefCasError);
+    expect(store.read(ref)).toBe(oidB);
+  });
 });
 
 // ─── namespace guard ──────────────────────────────────────────────────────────
