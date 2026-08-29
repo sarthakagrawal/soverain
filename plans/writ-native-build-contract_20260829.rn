@@ -471,8 +471,14 @@ type Edit =
   | { path: string; kind: "delete"; previous: Uint8Array };
 type SaveInput = { process: string; instant: number; edits: readonly Edit[];
                    resolution?: ResolutionInput };
-type ResolutionInput = { inputLeaves: readonly Oid[];   // N-ary, see below
+type ResolutionInput = { inputs: readonly Oid[];        // N-ary, see below
                          rejected: readonly Oid[] };    // decision 8's R
+                         // field named `inputs` to match the frozen suite
+                         // (merge.test.ts:382); an earlier draft of this pin
+                         // said `inputLeaves` and the merge gate caught the
+                         // divergence. §5 makes §2 win a CONFLICT, and this was
+                         // not one — it was two names for one field, so the
+                         // contract takes the suite's.
 type CheckpointRequest = { kind: "look-or-branch" | "completion-return";
                            message: string; author: string; instant: number };
 interface WritStore { objects; refs; beginChain(workspaceDir, base?); save(chainId, input);
@@ -572,10 +578,20 @@ the object database) is asserted by no test that can fail: every suite would
 either write into the developer's real `$SOVERAIN_HOME` or silently accept an
 implementation that kept its index inside `.git`, which is the exact shape of a
 law with no teeth. `indexRoot` defaults to `$SOVERAIN_HOME/writ/index/<library-id>`
-and EVERY suite passes a fixture path. One case in the chain suite sweeps the
-fixture's `.git` after a run that builds jump-deltas and a shard split, and fails
-if any index artifact is found there — that case is what converts §2.0's
-placement sentence from a claim into a check. ^law ^p9 ^index-root>}
+and EVERY SUITE THAT EXERCISES A DERIVED STRUCTURE passes a fixture path —
+`reconstruct.test.ts` (jump-deltas), `chain.test.ts` (the sharded reverse map),
+and `attr-index.test.ts` (which already took an explicit root). Suites that build
+no derived structure still call `openStore(gitDir)` bare, which is correct for
+them and is not a hole: `anchor.test.ts` does so eighteen times and
+`merge.test.ts` once. (An earlier draft of this paragraph said "EVERY suite
+passes a fixture path" and located the sweep in the chain suite; both were false,
+and the merge gate caught them — the first is exactly the over-broad quantifier
+this arc keeps minting, written by the author who had just spent a round hunting
+them.) THE SWEEP LIVES IN `reconstruct.test.ts`: after a 64-save chain and a
+jump-delta build it asserts the fixture root is non-empty and that `.git`
+contains nothing but git's own entries, named exhaustively rather than
+pattern-matched. That case is what converts §2.0's placement sentence from a
+claim into a check. ^law ^p9 ^index-root ^corrected>}
 
 {<AND THE THREE SMALLER RESIDUES OF P5, closed in one paragraph because each is
 one sentence. HOST WIDTH reaches the pure functions as an ARGUMENT, never as
