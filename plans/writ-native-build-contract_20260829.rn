@@ -409,11 +409,18 @@ BUILD:
     what kills the stale-lock defect (`writ-redesign-gate-review.rn:83`) — that
     defect was never "a lock exists", nor even "a human must act", but "a lock
     outlives its holder and nothing may break it and nothing says so".
-  - THE STALENESS BOUND IS 30 SECONDS, and THE COMMAND THE SURFACING NAMES IS
-    `writ unlock <ref>`. Both are this contract's to fix, delegated here by
-    ADR §B.9(c) — the ADR fixes that ONE named command clears a stale lineage
-    lock and that the surfacing names it; the spelling is a verb-surface
-    question, not a design law. The surfaced message must contain the ref name,
+  - THE STALENESS BOUND IS 30 SECONDS — the value `refs.test.ts` already
+    operates, and the parameter ADR §B.9(c) delegates to this contract. AND THE
+    COMMAND THE SURFACING NAMES IS `writ unlock <ref>`. Both are this contract's
+    to fix. ONE CITATION CAVEAT, stated rather than glossed: the delegation of the
+    COMMAND is made by the ADR's SEVENTH amendment round, which is authored and
+    digest-frozen (`adr-0045-round7-frozen.rn`, sha256 `1c665d1a…41c54e1`) but
+    CANNOT BE COMMITTED while the append-only hook block stands — so a reader
+    checking §B.9(c) against a committed ADR will not yet find that sentence. The
+    staleness bound's delegation predates round seven and is not affected. The
+    ADR fixes that ONE named command clears a stale lineage lock and that the
+    surfacing names it; the spelling is a verb-surface question, not a design
+    law. The surfaced message must contain the ref name,
     the lock's age, and that command, and nothing that no structure stores: an
     earlier ADR draft promised "the holder's recorded process", which is a field
     withdrawn along with the holder token, and a surfacing may not name what
@@ -1224,7 +1231,12 @@ as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
   have now charged. Nothing in this pass adds an object class, a ref, or a step.
 - 2026-08-29 (run 2, fourth contract pass — the two merge gates' conditions): the
   docs merge gate returned approve-with-conditions on the tranche carrying this
-  contract, and two of its six blocking conditions land here. C2: §2.5 pinned
+  contract, and THREE of its six blocking conditions land here. C1: §2.5's
+  `checkNoLostUpdate` signature is corrected to the four-argument store-reading
+  form returning `{ satisfied, missing }` — the shape the frozen merge suite
+  already encoded, which reads the rejection sets from the STORE rather than
+  taking them as an argument, because a checker handed its own answer checks
+  nothing. C2: §2.5 pinned
   `ResolutionInput.inputLeaves` while the frozen suite writes
   `resolution: { inputs }` (merge.test.ts:382) — two names for one field,
   uncharged on both branches until an independent seat read them together. The
