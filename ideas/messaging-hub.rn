@@ -1,0 +1,71 @@
+{<record: idea
+schema: soverain/idea@1
+id: messaging-hub
+title: Unified messaging client with renown composition and person-rag rows
+shelved: 2026-08-29
+shelvedBy: user (2026-08-29 — "save ... as potential ideas to build later")
+^idea ^shelved>}
+
+# Messaging hub
+
+{<One client over every messaging account. Outbound messages are composed as
+renown: a template is a declared entity whose card carries the active defining
+sequence, and typing the rag inserts that sequence. Inbound messages are adopted
+into a corpus and tagged with the person rag, so the rag becomes the row holding
+every interaction with that person. ^what>}
+
+## What the stack already provides
+
+{<Templates are nearly free. `renown/registry@2` already declares `entities` as a
+handle plus a REQUIRED card path (packages/renown-index/src/registry.ts:91), and
+a card is an ordinary `.rn` document whose definition is literally a sequence —
+`\{<TODO: define this entity. \^def-v1(active)\>}` (packages/renown-identity/src/cards.ts:533).
+Definitions are versioned with supersession, `editKind`, and drift annotations
+(cards.ts:48). ^have ^templates>}
+
+{<The LSP already completes over declared handles and renders the active
+definition text — but as `documentation`, with `newText: handle`
+(packages/renown-lsp/src/features.ts:216). Template EXPANSION is therefore a
+second completion mode whose `newText` is `def.text`. That is the whole feature.
+Accepting a completion already fires `renown.recordReceipt` with a
+`contextSha256` of the definition text (features.ts:155), so "which version of
+this template did I send, and had I seen it" is recorded rather than
+reconstructed. ^have ^expansion-is-small>}
+
+{<Person rows are the strongest fit and the most built. `renown-identity` carries
+`same-as` judgments with likelihood/judge/basis, identity classes, split/merge
+with freeze, and binding of occurrences to definition-versions over Writ history
+(cards.ts:59-95). `renown query --scope '^handle' --expand-same-as <p>` expands a
+handle to every handle one `same-as` edge away at likelihood >= p, in both
+directions, with competing judgments itemized and never pooled, and no transitive
+closure (packages/renown-identity/src/expand.ts:24-35). That is exactly the
+multi-account identity problem — Signal handle, phone number, work address — and
+it relates identities instead of merging them. ^have ^person-row>}
+
+{<Ingest of foreign text is solved: `adopt` escapes literal `{<`, `>}`, and `^`
+so non-renown bytes round-trip (packages/renown-index/src/adopt.ts:1). ^have ^ingest>}
+
+## What is missing
+
+{<Almost nothing in renown. The dominant cost is the messaging platforms
+themselves: WhatsApp has no sanctioned client API, Signal requires signal-cli
+linked as a secondary device, and iMessage is a readable local SQLite database on
+macOS whose SEND path is AppleScript. That integration surface is the build, it
+is vendor-hostile, and it breaks on their release schedule — not on ours.
+^missing ^the-real-cost>}
+
+## The decision this needs first
+
+{<Whether the hub OWNS message state or only observes it. An observer (read the
+platform stores, index them, compose outbound through the platform's own send
+path) is cheap and cannot corrupt anything; an owner (a renown corpus as the
+system of record, platforms as transports) is the interesting product and takes
+on sync, conflict, and deletion semantics the platforms do not expose. ^decision>}
+
+## Why shelved
+
+{<Shelved in favor of the todo tool (2026-08-29). The renown half is nearly done
+and will keep; the platform-integration half is the risk, ages badly, and would
+consume the whole build. Building the todo tool first also proves the
+consumer-only discipline on a target with no hostile third party in it.
+^why-shelved ^see-also-todo>}
