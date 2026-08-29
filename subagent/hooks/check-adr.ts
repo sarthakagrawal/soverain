@@ -4,7 +4,8 @@
  *
  * Three validations:
  * 1. Guarded files require [ADR-NNNN] in commit message (handled by commit-msg hook)
- * 2. Existing ADR files are append-only (only Status line may change)
+ * 2. Existing ADR files are append-only (only Status line may change), EXCEPT
+ *    while the ADR is still Proposed — see `adrStatusIsProposed`
  * 3. New ADRs must follow naming convention and contain required sections
  *
  * Called from pre-commit hook.
@@ -55,11 +56,57 @@ export function validateNewAdr(content: string, filename: string): AdrValidation
   return { valid: errors.length === 0, errors };
 }
 
+// {<The append-only rule exists to keep a RATIFIED decision from being rewritten
+//  under a reader's feet. It was never meant to reach a document that is still
+//  Proposed: under ADR-0044 §2 a Proposed ADR is a DESIGN under a gate, and a
+//  design is amended IN PLACE by construction — the alternative, corrections
+//  appended below while the superseded sentences still stand, is the exact
+//  defect shape the ADR-0045 gate spent three passes finding. So the rule is
+//  NARROWED, not lifted: it binds from ratification onward.
+//  ^decision ^append-only-binds-from-ratification>}
+const STATUS_VERDICT = /\b(Proposed|Accepted|Superseded|Deprecated|Rejected)\b/i;
+
+/**
+ * Whether an ADR's `## Status` section VERDICT is Proposed — the one state in
+ * which its body may still be amended in place.
+ */
+// {<Two things this must not do, both of which a naive `content.includes(
+//  "Proposed")` does. It must not read the whole document: a ratified ADR whose
+//  Context says "an earlier draft was Proposed for a while" would unlock itself
+//  by describing its own history. And it must not read the whole Status section
+//  loosely: "Accepted. It was Proposed on the 3rd and gated on the 5th" is a
+//  ratification that mentions its past, so the FIRST status word in the section
+//  is the verdict and the rest is prose about it.
+//  ^invariant ^the-verdict-is-the-first-word>}
+export function adrStatusIsProposed(content: string): boolean {
+  const opened = content.search(/^## Status\s*$/m);
+  if (opened === -1) return false;
+  const rest = content.slice(opened + "## Status".length);
+  const closed = rest.search(/^## /m);
+  const section = closed === -1 ? rest : rest.slice(0, closed);
+  const verdict = STATUS_VERDICT.exec(section);
+  return verdict !== null && verdict[1]?.toLowerCase() === "proposed";
+}
+
+export interface AdrDiffOptions {
+  /**
+   * Whether the ADR may be amended in place. Decided from the COMMITTED status,
+   * never the staged one — see the CLI below.
+   */
+  amendable?: boolean;
+}
+
 /**
  * Validate that an existing ADR is append-only (only Status line may change in existing content).
  * Parses a unified diff to check that only Status-related lines were modified.
  */
-export function validateAdrDiff(diff: string): AdrValidationResult {
+export function validateAdrDiff(diff: string, options: AdrDiffOptions = {}): AdrValidationResult {
+  // {<The default is the STRICT rule. A caller that forgets to say `amendable`
+  //  gets the guarantee, not the exception — an opt-in that defaulted open
+  //  would silently unlock every ADR the day someone added a second call site.
+  //  ^invariant ^strict-by-default>}
+  if (options.amendable === true) return { valid: true, errors: [] };
+
   const errors: string[] = [];
   const lines = diff.split("\n");
 
@@ -77,7 +124,8 @@ export function validateAdrDiff(diff: string): AdrValidationResult {
 
     // Any other removed line = non-append-only change
     errors.push(
-      `ADR body modification detected. ADRs are append-only except for Status. Changed: "${content}"`,
+      `ADR body modification detected. An ADR is append-only once its Status is no ` +
+        `longer Proposed; only the Status may change. Changed: "${content}"`,
     );
     break; // One error is enough
   }
@@ -114,11 +162,19 @@ if (import.meta.main) {
       const result = validateNewAdr(content, file);
       errors.push(...result.errors);
     } else {
-      // Validate append-only constraint
+      // {<Amendability is read from `git show HEAD:<file>` — the COMMITTED
+      //  status — and never from the staged copy. Reading the staged copy would
+      //  make the rule self-unlocking: one commit that flips its own Status from
+      //  Accepted back to Proposed and rewrites the body in the same breath
+      //  would pass, which is precisely the guarantee the append-only rule
+      //  exists to give. ^invariant ^amendability-is-decided-at-head>}
+      const committed = new TextDecoder().decode(
+        Bun.spawnSync(["git", "show", `HEAD:${file}`]).stdout,
+      );
       const diff = new TextDecoder().decode(
         Bun.spawnSync(["git", "diff", "--cached", file]).stdout,
       );
-      const result = validateAdrDiff(diff);
+      const result = validateAdrDiff(diff, { amendable: adrStatusIsProposed(committed) });
       errors.push(...result.errors);
     }
   }
