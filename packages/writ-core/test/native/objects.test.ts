@@ -333,6 +333,97 @@ describe("the object store", () => {
   });
 });
 
+// ─── the host-format row, and D2b's two-machine row (build contract §7) ─────
+
+/*
+ * {<TWO ROWS §7 CITED THIS FILE FOR AND THIS FILE DID NOT CONTAIN. The second
+ *  contract review found thirteen such rows and called coverage-by-citation
+ *  "the checkbox illusion one level up from the vacuous test"; eleven of the
+ *  thirteen turned out to have cases after the suite corrections, and these two
+ *  did not. They are written here so the rows stop being promises.
+ *
+ *  The first is decision 10 as amended: the library ADOPTS ITS HOST
+ *  REPOSITORY'S OBJECT FORMAT, with SHA-256 only the default for libraries writ
+ *  itself creates. Every other case in this file runs against a SHA-256
+ *  fixture, so a store that ignored the host's config and hard-coded SHA-256
+ *  passed all twenty-four — and would then mint unreadable objects in the very
+ *  repository this program lives in, which is SHA-1.
+ *  ^contract ^host-format ^d10>}
+ */
+describe("the library adopts its host repository's object format (decision 10, §7)", () => {
+  law("a SHA-1 host yields a sha1 store whose oids ARE real git's 40-hex oids", () => {
+    const sha1Repo = mkdtempSync(join(tmpdir(), "writ-objects-sha1-"));
+    try {
+      execFileSync("git", ["init", "--object-format=sha1", "-q", sha1Repo]);
+      const store = new ObjectStore(join(sha1Repo, ".git"));
+      expect(store.format).toBe("sha1");
+
+      const payload = b("host format adoption\n");
+      const oid = store.writeLoose("blob", payload);
+      expect(oid).toMatch(/^[0-9a-f]{40}$/);
+
+      // The oracle: real git, in that same repository, must agree.
+      const oracle = spawnSync("git", ["-C", sha1Repo, "hash-object", "-t", "blob", "--stdin"], {
+        input: Buffer.from(payload),
+        encoding: "utf8",
+      });
+      if (oracle.status !== 0) throw new Error(`git hash-object failed: ${oracle.stderr}`);
+      expect(oid).toBe(oracle.stdout.trim());
+
+      // And it is readable back through writ's own path.
+      expect(eqBytes(store.read(oid).payload, payload)).toBe(true);
+    } finally {
+      rmSync(sha1Repo, { recursive: true, force: true });
+    }
+  });
+
+  law("NEGATIVE: the same payload gets DIFFERENT oids under the two host formats, so the format is really read", () => {
+    // If a store hard-coded one format, these two would be equal and the case
+    // above could pass by coincidence on a machine whose git defaults matched.
+    const sha1Repo = mkdtempSync(join(tmpdir(), "writ-objects-sha1b-"));
+    try {
+      execFileSync("git", ["init", "--object-format=sha1", "-q", sha1Repo]);
+      const payload = b("same bytes, two libraries\n");
+      const sha1Store = new ObjectStore(join(sha1Repo, ".git"));
+      const sha256Store = new ObjectStore(gitDir);
+
+      expect(sha1Store.format).toBe("sha1");
+      expect(sha256Store.format).toBe("sha256");
+
+      const a = sha1Store.writeLoose("blob", payload);
+      const c = sha256Store.writeLoose("blob", payload);
+      expect(a).not.toBe(c);
+      expect(a.length).toBe(40);
+      expect(c.length).toBe(64);
+    } finally {
+      rmSync(sha1Repo, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("D2b's fallback is machine-independent (§7, T7)", () => {
+  law("two independently constructed stores over one repository mint byte-identical oids for one payload", () => {
+    // The two-machine row, expressed at the layer this file owns: nothing
+    // ambient may enter an object's identity. Two stores built separately —
+    // standing in for two machines opening the same library — must agree, and
+    // must agree with the pure function that takes no store at all.
+    const payload = b("no ambient input\n");
+    const storeA = new ObjectStore(gitDir);
+    const storeB = new ObjectStore(gitDir);
+    const viaA = storeA.writeLoose("blob", payload);
+    const viaB = storeB.writeLoose("blob", payload);
+    const pure = hashObject("blob", payload, "sha256");
+    expect(viaA).toBe(viaB);
+    expect(viaA).toBe(pure);
+  });
+
+  law("NEGATIVE: a one-byte change to the payload changes the oid, so the agreement above is not vacuous", () => {
+    const pure = hashObject("blob", b("no ambient input\n"), "sha256");
+    const nudged = hashObject("blob", b("no ambient input!\n"), "sha256");
+    expect(nudged).not.toBe(pure);
+  });
+});
+
 test("vacuity detector: every declared case actually executed", () => {
   expect(executed.size).toBe(declared.length);
   expect(declared.length).toBeGreaterThanOrEqual(20);
