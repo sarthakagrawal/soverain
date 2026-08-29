@@ -222,19 +222,67 @@ there. A stray `expect(cost).toBeLessThaOrEqual;` — a property reference, not 
 call — was also written and caught during this run's suite edits, which is the
 same disease at the assertion level. ^hazard ^vacuous-green ^new>}
 
+## 4b — LANDING THE THIRD DOCS TRANCHE, if this seat is not the one who lands it
+
+{<Written so the top-level session can land it without this seat, because its
+merge gate may return to that session instead. THE CANDIDATE is the working tree
+of `/…/scratchpad/docs-v2` (branch `writ/native-docs-v2`, sitting AT main), with
+five files taken byte-for-byte from `writ/native-oneshot`: `DECISIONS.rn`,
+`dev_status.rn`, `plans/HANDOFF_writ-native_20260829.rn`,
+`plans/writ-native-build-contract_20260829.rn`, and the new
+`reviews/adr-0045-amendment-gate-verdict-pass5.rn`. EXPECTED PATH DELTA against
+main: exactly those five plus the gate's own verdict file, and NOTHING under
+`packages/`. The `node_modules` symlink in that worktree is gitignored local
+scaffolding that lets the repo's own renown checker run there — a fresh worktree
+cannot run `check-adr`/`renown check` without it, and the pre-commit hook fails
+closed if it cannot, which is a trap worth knowing before cutting any future
+worktree. ^landing ^candidate>}
+
+{<THE LANDING OPERATION IS THE PART TO GET RIGHT, and the second merge gate's C1
+is the standing rule: LAND THE CHANGE, NEVER THE REF. `main` and
+`writ/native-oneshot` have NO fast-forward relation — their merge base is
+0a524ae and their diff spans the whole red engine tree — so any fast-forward,
+reset, or merge of main to that branch lands unbuilt modules on main and deletes
+already-landed review records. The safe shape, used twice already this run: take
+the file CONTENT onto a branch cut from main, commit there, and fast-forward main
+to THAT. MANDATORY POST-LANDING CHECKS: `git diff <old-main>..<new-main>
+--name-only` prints exactly the expected set, every previously landed
+`reviews/…-verdict.rn` still exists at the new tip, and the count of changed
+paths under `packages/` is zero. If any check fails, the landing was the wrong
+operation and must be undone before anything else lands. ^landing ^change-not-ref
+^binding>}
+
+{<CONDITIONS CONTEXT, so the gate's verdict can be read without re-deriving it:
+the first docs gate raised six blocking conditions (an abolished §2.5 pin that
+had been corrected on the branch minutes after the cut; a field-name divergence
+between pin and frozen suite; two false sentences in the P9 paragraph; an
+INVERTED provenance summary in DECISIONS; the handoff's missing supersession
+marker; and the viewer regen) — all six landed at 36aa422. The second gate raised
+two (an unauditable "rounds are complete" assertion, fixed by citing round six's
+frozen digest; and the landing operation itself) plus two advisories, all taken,
+landing at 94a9627. Anything the third gate raises should be read against that
+pattern: this arc's gates have found real defects every single time, and none of
+them has yet been a matter of taste. ^landing ^conditions-context>}
+
 ## 5 — What is prepared and deliberately not executed
 
-- **The FIFTH AND SIXTH ADR-0045 amendment rounds**, complete and UNCOMMITTED in
-  the run's worktree as one edit. Two frozen copies exist so the gate history is
-  reproducible: round five at `<scratchpad>/adr-0045-round5-frozen.rn`, sha256
-  `1e7e94c94815d15b7771bc5105713bff62e3bbf60827f71d0922653f966abdaa`, 1628 lines
-  — this is the exact text gate pass 4 graded, and the pass verified that digest
-  at both the start and the end of its review; and round six at
-  `<scratchpad>/adr-0045-round6-frozen.rn`, sha256
-  `235802d46b8b10765419128b8466798acab9ddb66fbe9e06389b67616d90d7a8`, 1770 lines,
-  which is what gate pass 5 must grade. The coupled base-design edit
-  (`writ-git-native-redesign.rn`, two superseded clauses struck at their own site)
-  is sha256 `5cc954fd0fab816c2386bd8539c4aa30f5d5fc77dfb2763a6f139efa5f010b95`.
+- **The FIFTH, SIXTH AND SEVENTH ADR-0045 amendment rounds**, complete and
+  UNCOMMITTED as one working-tree edit. THE FROZEN COPIES NOW LIVE IN A DURABLE
+  PLACE, not the ephemeral scratchpad:
+  `/Users/atlantic-01/dev/soverain2/.renown/analysis/writ-native-run2-frozen/`
+  holds `adr-0045-round5-frozen.rn` (sha256
+  `1e7e94c94815d15b7771bc5105713bff62e3bbf60827f71d0922653f966abdaa`, 1628 lines —
+  the exact text gate pass 4 graded), `adr-0045-round6-frozen.rn` (sha256
+  `235802d46b8b10765419128b8466798acab9ddb66fbe9e06389b67616d90d7a8`, 1770 lines —
+  what pass 5 graded), `adr-0045-round7-frozen.rn` (sha256
+  `1c665d1ae5cd9033023c54fe877dddf9e78adf40dfb497ec06ebf644541c54e1`, 1893 lines —
+  what pass 6 grades, and the text any resumed build is pinned against),
+  `writ-git-native-redesign-round7-frozen.rn` (sha256
+  `4ec859acb5f2533a6cf1ff484e01ea36efd168fe147037f02d5632b56bf40b82`), the
+  `check-adr-amendable.test.ts` red suite, and a README explaining the
+  arrangement. Every gate pass verified its subject's digest at both the start and
+  the end of its review, so the arc is reproducible from these bytes alone even if
+  every worktree is destroyed.
 - **`subagent/test/check-adr-amendable.test.ts`** — the red suite specifying the
   hook repair. Uncommitted, because committing a permanently-red suite would
   leave a branch red for a reason no implementer may fix.
