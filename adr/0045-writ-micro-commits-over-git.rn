@@ -865,11 +865,23 @@ themselves (P3-A1).
   law the previous round left out and on which its own computability claim rests.
   An ANCHOR COMMIT's parent is the prior tip of the ref it fast-forwards, and it
   has NO parent when that ref does not yet exist. THE CHECKPOINT COMMIT (k5) HAS
-  EXACTLY ONE PARENT: the lineage value the request's k6 CAS expects, read at k1.
-  That choice is what makes a raced checkpoint a valid DIVERGENT LEAF of the base
-  it was actually computed against, rather than a commit whose parent depends on
-  who won a race. The desk and tracking WRAPPER COMMITS follow the anchor rule for
-  both fields and parents.
+  AT MOST ONE PARENT: exactly the lineage value the request's k6 CAS expects when
+  one exists, read at k1, and NONE when that expectation is that the lineage ref
+  DOES NOT YET EXIST. That second case is not a curiosity — it is the FIRST
+  completion-return on any lineage, the root commit §1(ii), §B.8's unborn-HEAD row
+  and decision 10's created-from-nothing library all construct, and an earlier
+  form of this bullet said "EXACTLY ONE PARENT", a universal those three standing
+  sentences falsify. The mirroring matters for the same reason the anchor rule
+  states its own creation case one line above: a commit class whose parent rule
+  has no root case cannot be minted at the moment the class first exists. The oid
+  stays computable at k4b in both cases, because an EMPTY parent set is determined
+  by the same request-pinned expectation that determines a singleton one — the
+  expectation is the input, and "the ref does not exist" is as definite an
+  expectation as any oid. The choice of the k6 expectation as the parent, in the
+  case where one exists, is what makes a raced checkpoint a valid DIVERGENT LEAF of
+  the base it was actually computed against, rather than a commit whose parent
+  depends on who won a race. The desk and tracking WRAPPER COMMITS follow the
+  anchor rule for both fields and parents.
 - THE CONSEQUENCE, stated because it is what the message-writing depends on: the
   checkpoint oid is COMPUTABLE AT k4b — its tree from k2, its parent by the rule
   just given, its header fields by the k5 rule — which is what lets the
@@ -913,7 +925,14 @@ is a function of something that distinguishes it — a desk id is minted from a
 random 128-bit nonce at creation, NEVER from its display name, so two desks
 sharing a name cannot share an id and the re-adoption wedge
 (`writ-redesign-gate-review.rn:128`) has no mechanism. A chain id is minted from
-(base checkpoint oid, per-process nonce). ^law ^container-identity>}
+(base checkpoint oid, per-process nonce) — where the base checkpoint oid is THE
+ZERO OID when the chain precedes any commit, the same convention §1(ii) already
+fixes for a micro-commit's own base field ("the zero oid where the chain precedes
+any commit"). Named here rather than left to inference, because this sentence is
+a universal over chains and the FIRST chain in a library is a boundary state the
+design elsewhere constructs: without the clause, the id of the one chain that
+matters most at adoption time is a function of a value that does not exist.
+^law ^container-identity ^zero-oid-boundary>}
 
 - **Two containers with equal display names**: distinct ids, both usable; the
   display name is an attribute, never a key.
@@ -1059,7 +1078,14 @@ argued away: an operator must act, and in exchange no concurrent advance can eve
 be silently lost. It is strictly better than the measured defect it replaces —
 that one required a human too, and did not say so.
 (c) The staleness bound is an operational parameter the build contract owns; a
-lock whose holder process is demonstrably gone is stale immediately.
+lock whose holder process is demonstrably gone is stale immediately. THE COMMAND
+THE SURFACING NAMES is owned beside it, by the same contract and for the same
+reason — it is a verb-surface spelling, not a design law, and clause (b) promises
+a name rather than a particular string. What the design fixes is that ONE named
+command clears a stale lineage lock and that the surfacing names it; what the
+contract fixes is what it is called. (Stated because clause (b) may not promise a
+referent no document owns — the same defect as the withdrawn "holder's recorded
+process", caught once already in this section.)
 (d) READERS NEVER TAKE THE LOCK — a ref read resolves the loose file or
 `packed-refs` directly, so no read is ever blocked by a writer or by a lock left
 behind.
@@ -1121,7 +1147,15 @@ not written anywhere else, and a query for a chain's divergence events reads
 exactly those objects, so the fact has one holder and this design mints no event
 structure to hold it — or
 refuse; k4b write the MESSAGE-WRITING, then mint a FINAL ANCHOR COMMIT WHOSE
-PARENT IS THE PENDING REF'S PRIOR TIP and whose tree names the checkpoint-time
+PARENT IS THE PENDING REF'S PRIOR TIP — meaning THE TIP AS THIS REQUEST FIRST
+OBSERVED IT, read once at k1 and reused verbatim on every retry of the same
+request, exactly as the instant and the k6 expectation already are. That scoping
+is what makes the k4b anchor byte-identical across a same-request re-run, which
+in turn is what k7's idempotence rests on; a NEW request reads the tip as it then
+stands and descends from it, which is the case the retry paragraph of §B.5
+already describes. An unscoped "prior tip" would make the anchor's identity
+depend on when the re-run happened, and the recovery law would be false at every
+motion after it — and whose tree names the checkpoint-time
 objects — the correction delta, its process-writing, the message-writing — and
 fast-forward the pending ref to it, so that k7's seal covers them; k5 write the
 checkpoint commit; k6 CAS the lineage ref; k7 write
@@ -1149,9 +1183,19 @@ content-addressed objects, and each of the four motions is individually
 crash-safe. k4b's is a fast-forward, satisfiable only with the observed tip as
 parent, so a re-run's motion either is a no-op or descends from the crashed
 attempt's. k6's is the CAS of §B.9, which reports mismatch and never retries
-against the same expectation. k7's write is idempotent by content — the ref name
+against the same expectation. k7's write is idempotent, and the reason is the k4b scoping
+rather than the ref's name. (An earlier form of this sentence said "the ref name
 contains the checkpoint oid it points at, so writing it twice writes the same
-value. k8's retirement is idempotent — a pending ref already retired is absent,
+value" — a premise k7's OWN DEFINITION falsifies: k7 writes the PENDING REF'S
+TIP, which is k4b's anchor, as the ref's VALUE. The name carries the checkpoint
+oid; the value never did. The sentence sat unreachable behind the k6 wall for
+four gate passes and became reachable the moment the already-done rule removed
+that wall, which is why it is repaired here rather than earlier.) THE REPAIRED
+DERIVATION: the ref's value is the pending tip, k4b's anchor, which a
+same-request re-run re-mints identically because k4b's parent is scoped to the
+request — so writing the ref twice writes the same value. And a k7 that finds the
+ref ALREADY at that value treats the motion as taken and proceeds to k8, the same
+already-done shape k6 now has. k8's retirement is idempotent — a pending ref already retired is absent,
 which is the state the step exists to reach, and §B.9's `packed-refs` clause is
 what makes the absence stick.
 
@@ -1661,8 +1705,8 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   had been resting on without a referent. P3-A2: the instant is a FIELD OF THE
   REQUEST, not a stored value a retry looks up, so the honest scope of the
   recovery claim is per-request idempotence, stated here rather than left to be
-  discovered, with the k4b-crash residue named. P3-A3: the event directory's
-  LOCK DISCIPLINE's holder-token scheme is withdrawn as unclosable and replaced by a split that
+  discovered, with the k4b-crash residue named. P3-A3: the LOCK DISCIPLINE's
+  holder-token scheme is withdrawn as unclosable and replaced by a split that
   follows an invariant the design already has — a stale lock on a SINGLE-WRITER
   pending ref is broken automatically because there is no second writer to race,
   and a stale lock on the SHARED lineage ref is SURFACED and never auto-broken,
@@ -1706,7 +1750,7 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   one-authority-per-fact law is discharged by the rule rather than by the silence.
   The rest of P3-A6 is taken as stated: k7's target and k4b's parent are written
   down instead of left derivable; the base design's second superseded clause ("a
-  checkpoint makes the anchor redundant for everything it now covers") is struck
+  checkpoint (§4) makes the anchor redundant for everything it now covers") is struck
   beside the first, at BOTH sites — in §B.3 here and in
   `writ-git-native-redesign.rn` §2 itself, each surviving quoted inside its own
   strike note so every citation still resolves verbatim at its source; and the
@@ -1730,9 +1774,15 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   amendments and its advisory bundle are taken here. P4-A1: every writ-minted
   commit's PARENTS are pinned beside its header fields — an anchor's parent is
   the prior tip of the ref it fast-forwards (none at creation), and the
-  checkpoint commit has exactly one parent, the lineage value its own k6 CAS
-  expects, read at k1, which makes a raced checkpoint a valid divergent leaf of
-  the base it was actually computed against. The consequence P3-A1 demanded and
+  checkpoint commit has AT MOST ONE parent — the lineage value its own k6 CAS
+  expects, read at k1, and NONE when that expectation is that the ref does not
+  yet exist — which makes a raced checkpoint a valid divergent leaf of the base it
+  was actually computed against. (This entry said "exactly one parent" when it was
+  written, matching the bullet it described; both were corrected in the seventh
+  round after the fifth gate pass found the universal falsified at the first
+  checkpoint on a lineage. The entry is corrected rather than left, because a
+  changelog that survives its own bullet's correction becomes the next reader's
+  authority for the withdrawn rule.) The consequence P3-A1 demanded and
   the fourth round never wrote is now stated: the checkpoint oid is COMPUTABLE AT
   k4b, which is what lets the message-writing's first field be filled at the step
   where §B.3 establishes it. P4-A2: the ALREADY-DONE RULE for k6 — a re-run whose
@@ -1750,7 +1800,14 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   exit", and the surfacing's promise of "the holder's recorded process" is
   WEAKENED to the lock's age and the clearing command — because the token that
   would have recorded it was withdrawn in the same round, and a design may not
-  surface a field it does not store. P4-A4 taken in full, including the corrected
+  surface a field it does not store. P4-A4 TAKEN IN PART, and the sixth round's
+  own claim that it was "taken in full" was FALSE — corrected here under P5-A3,
+  because a changelog may not overclaim its own round, and this one did so about
+  the very bundle whose purpose was catching overclaims. What round six took: the
+  §B.3 disposability reword, the §B.9 stale direction word, the changelog label's
+  owner (garbled on the first attempt by a careless string replacement into "the
+  event directory's LOCK DISCIPLINE's holder-token scheme" — wrong owner AND
+  ungrammatical, repaired here), and the corrected
   sweep, WHICH FOUND TWO MORE IN §B.9 ALONE: the mismatch law is narrowed so that
   a found value equal to the request's own target is not a mismatch (otherwise it
   and the new already-done rule would be two laws contradicting each other), and
@@ -1765,6 +1822,72 @@ growth series are a direction, not a trade. ^measurement ^r4>}
   without a structure being minted; and the anchor commit's timestamp constant is
   corrected from `1700000000 +0000` to `0 +0000`, where the build contract and
   `anchor.test.ts` already agreed, because a real November-2023 instant would
-  surface in `git log` as a plausible date on every anchor. THE SWEEP'S SCOPE IS
+  surface in `git log` as a plausible date on every anchor a reader reaches under
+  `refs/writ/*` (anchors are reached there; a tracking-record branch names
+  CHECKPOINTS, whose dates come from the message-writing and are real — the
+  distinction pass 3 drew carefully and this entry had blurred). THE SWEEP'S SCOPE IS
   NOW WHAT THE FOURTH PASS PRESCRIBED: every SECTION these rounds' edits land in,
   re-read sentence by sentence, not merely every quantifier they range over.
+- 2026-08-29 (SEVENTH amendment round, same day): the fifth gate pass returned
+  **F = 0, U = 2 (T7, T11), PASS = 20**
+  (`reviews/adr-0045-amendment-gate-verdict-pass5.rn`) — the narrowest vector of
+  the arc, with **T9 CLOSING for the first time since pass 1** and all three of
+  pass 4's blocking amendments MET. The author STOPPED at its commissioned
+  two-round allowance and wrote a divergence analysis rather than continue;
+  continuation was then authorized by an independent top-level judgment, on the
+  ground that the boundary exists so a seat other than the amender decides
+  whether to go on. This round is scoped to exactly what pass 5 named. P5-A1
+  (withdraws T7): §B.5's parents bullet said "THE CHECKPOINT COMMIT (k5) HAS
+  EXACTLY ONE PARENT", a universal falsified at the FIRST completion-return on a
+  lineage — the root-commit case §1(ii), §B.8's unborn-HEAD row and decision 10's
+  created-from-nothing library all construct. It now reads AT MOST ONE, mirroring
+  the anchor rule's own creation clause one line above, and states why the oid
+  stays computable at k4b there: an EMPTY parent set is determined by the same
+  request-pinned expectation that determines a singleton one, since "the ref does
+  not exist" is as definite an expectation as any oid. P5-A2 (withdraws T11): the
+  k4b anchor's parent is SCOPED BY THE REQUEST — "the pending ref's prior tip"
+  means the tip as this request first observed it, read once and reused verbatim
+  on retry, the way the instant and the k6 expectation already are — and k7's
+  idempotence sentence is repaired at its premise. It had said "the ref name
+  contains the checkpoint oid it points at", which k7's OWN DEFINITION falsifies:
+  k7 writes the PENDING REF'S TIP, k4b's anchor, as the VALUE; the name carries
+  the oid and the value never did. The repaired derivation runs through the k4b
+  scoping instead, and k7 gains the same already-done disjunct k6 has. That
+  sentence had sat unreachable behind the k6 wall for four passes and became
+  reachable the moment round six removed the wall.
+
+  P5-A3 IS TAKEN, INCLUDING AGAINST THIS CHANGELOG ITSELF. The sixth entry's
+  "P4-A4 taken in full" was FALSE and is corrected to name what was taken and
+  what was declined — a changelog may not overclaim its own round, and that one
+  did so about the very bundle whose purpose was catching overclaims. The garbled
+  label ("the event directory's LOCK DISCIPLINE's holder-token scheme" — wrong
+  owner and ungrammatical, a careless string replacement) is repaired. BOTH
+  verbatim-resolution repairs are TAKEN rather than declined: the base design's
+  strike note now quotes "its commit-parent history is never read and may be
+  collapsed at will" with the possessive INSIDE the quotation where the original
+  carried it, so §B.3's citation resolves verbatim at its source; and the fifth
+  entry's elided "(§4)" is restored. §B.5's "every anchor a tracking-record branch
+  names" is reworded to pass 3's careful form — anchors are reached under
+  `refs/writ/*`, while a tracking-record branch names CHECKPOINTS, whose dates
+  come from the message-writing and are real. The command the stale-lineage-lock
+  surfacing names is delegated beside the staleness bound in §B.9(c), with the
+  reason stated: clause (b) may not promise a referent no document owns, which is
+  the same defect as the withdrawn "holder's recorded process" caught once already
+  in that section.
+
+  AND THE BIDIRECTIONAL SWEEP RAN, which is the method pass 5 added and the
+  reason this round is different in kind from its predecessors. The corrected
+  sweep of round six reads STANDING sentences against EDITS and is structurally
+  blind to the converse — an EDIT the standing sentences falsify. So every
+  universal this document asserts was walked BACK against the boundary states the
+  document itself builds: the zero oid, the absent ref, the first event of every
+  kind. IT FOUND TWO. First, this changelog's own sixth entry still described the
+  withdrawn "exactly one parent" rule, which would have made it the next reader's
+  authority for a superseded universal — a changelog that survives its own
+  bullet's correction is a defect, not a record. Second, §B.6's "a chain id is
+  minted from (base checkpoint oid, per-process nonce)" is a universal over
+  chains whose FIRST instance has no base checkpoint; §1(ii) already fixes the
+  zero-oid convention for a micro-commit's own base field, and §B.6 now names it,
+  because without the clause the id of the one chain that matters most at
+  adoption time is a function of a value that does not exist. NO NEW MACHINERY IS
+  MINTED BY THIS ROUND — no structure, no step, no object class, no ref.
