@@ -51,6 +51,8 @@ import {
   type Key,
 } from "./compose.js";
 import { parseCompletion, renderCompletion, slugify, taskLine, todayIso } from "./format.js";
+import { kindsIn } from "./kinds.js";
+import { assignmentRelativePath, newAssignment, saveAssignment, unassigned } from "./assign.js";
 import {
   NOTHING_CHOSEN,
   anyChosen,
@@ -212,7 +214,34 @@ export interface ListRow {
  * key that means "up" should move through. Nothing is lost: what you typed is
  * a record in `tasks/` a keystroke after you typed it. ^decision ^arrows-move-the-list>}
  */
-export type Mode = "compose" | "list" | "filter";
+/**
+ * {<`assign` is the fourth mode and the only one that is not a place you can
+ * navigate to: it is ENTERED by the tool, when a title names a kind that has no
+ * brief behind it, and left as soon as that kind has been answered or declined.
+ * The other three are chosen; this one is asked. That is why it owns every key
+ * while it is up — there is nowhere else to be until the question is settled.
+ * ^decision ^assign-is-asked-not-chosen>}
+ */
+export type Mode = "compose" | "list" | "filter" | "assign";
+
+/**
+ * The question a new kind asks, once.
+ *
+ * {<The ask fires on the KIND, not on the task: the second `^buy` task never
+ * asks again, because a document already stands behind `buy`. That is what
+ * makes the caret cheap enough to type — the cost is paid the first time and
+ * the standing brief is the payoff. A caret that interrogated you on every task
+ * would be a caret you stopped typing. ^decision ^ask-once-per-kind>}
+ */
+export interface AskView {
+  /** The kind being asked about. */
+  readonly kind: string;
+  /** What has been typed for it so far. */
+  readonly text: string;
+  readonly caret: number;
+  /** How many kinds are still to be asked about, this one included. */
+  readonly left: number;
+}
 
 export interface MenuView {
   /** Already windowed to what fits; `at` indexes into THIS slice. */
@@ -241,6 +270,8 @@ export interface Screen {
   readonly unreadable: number;
   /** The id being re-edited, when the composer holds an existing record. */
   readonly editing: string | null;
+  /** The new kind being asked about, when the tool is in `assign` mode. */
+  readonly asking: AskView | null;
 }
 
 const RULE = "─";
@@ -388,6 +419,34 @@ function menuLines(menu: MenuView, paint: Paint): readonly string[] {
 }
 
 /**
+ * {<A kind is drawn in the same cyan the focused rag cell uses, because both
+ * mean "this is the thing the tool is paying attention to" — and never in red
+ * or green, which already mean a refusal and a write. The colour is handed to
+ * `taskLine` as a function; nothing here reaches into `format.ts` to paint.
+ * ^decision ^a-kind-is-cyan>}
+ */
+function kindPaint(paint: Paint): (text: string) => string {
+  return (text) => paint.cyan(text);
+}
+
+/**
+ * {<The ask replaces the prompt and the rag strip rather than appearing above
+ * them, because there is exactly one thing to type and the rags belong to a
+ * task that has not been opened yet. Showing a half-filled strip under a
+ * question about something else would invite Tab, and Tab has nowhere to go.
+ * ^decision ^the-ask-takes-the-prompt>}
+ */
+function askLines(ask: AskView, room: number, paint: Paint): readonly string[] {
+  const more = ask.left > 1 ? paint.dim(`  (${String(ask.left)} to go)`) : "";
+  const shown = windowAround(ask.text, ask.caret, room);
+  return [
+    `  ${paint.bold(`new kind ${paint.cyan(`^${ask.kind}`)}`)} — what should be worked out for it?${more}`,
+    paint.dim("  (enter on an empty line leaves it a plain marker)"),
+    `${paint.bold(paint.cyan("✎"))} ${caretInto(shown.text, shown.caret, paint)}`,
+  ];
+}
+
+/**
  * {<The hint line says what the keys do IN THE MODE YOU ARE IN, and nothing
  * about the other two. A single legend covering all three would be four rows
  * of a block that has to fit above the prompt, and every key on it would be
@@ -395,6 +454,9 @@ function menuLines(menu: MenuView, paint: Paint): readonly string[] {
  * reading it. ^decision ^hint-is-modal>}
  */
 function hintFor(screen: Screen): string {
+  if (screen.mode === "assign") {
+    return "  ⏎ writes the brief and takes a version   ⏎ empty leaves a marker   esc abandons the task";
+  }
   if (screen.mode === "filter") return "  ↑↓ move   ⏎/space toggle   esc back to the list";
   if (screen.mode === "list") {
     return "  ↑↓ move   ⏎ done   e edit   a add-after   d drop   s show   ^f filter   esc type";
@@ -422,7 +484,7 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
   } else {
     for (const row of screen.rows) {
       const here = row.index === screen.selected;
-      const text = `${here ? "▸" : " "} ${String(row.index).padStart(2)}. ${taskLine(row.task, { id: screen.showIds, wait: row.wait ?? READY })}`;
+      const text = `${here ? "▸" : " "} ${String(row.index).padStart(2)}. ${taskLine(row.task, { id: screen.showIds, wait: row.wait ?? READY, emphasis: kindPaint(paint) })}`;
       lines.push(here ? paint.bold(text) : isDone(row.task.completion) ? paint.dim(text) : text);
     }
   }
@@ -446,6 +508,15 @@ export function renderScreen(screen: Screen, width: number, paint: Paint): reado
   if (screen.message !== null) lines.push(`  ${screen.message}`);
 
   const room = Math.max(1, columns - 2);
+
+  // The one place `assign` diverges from the other three modes: the question
+  // takes the prompt, and the rag strip has nothing to say until it is settled.
+  if (screen.mode === "assign" && screen.asking !== null) {
+    lines.push(...askLines(screen.asking, room, paint));
+    lines.push(paint.dim(hintFor(screen)));
+    return lines.map((line) => clip(line, columns));
+  }
+
   const shown = windowAround(screen.composer.title, screen.composer.caret, room);
   const composing = screen.mode === "compose";
   const title = composing && screen.composer.titleFocused
@@ -475,6 +546,14 @@ const HELP = [
   "    ! !! !!!           a priority — or say it: !low !med !high !urgent !0.8",
   "    #juneau-apartment  the project — one per task, hyphen-separated words",
   "    @^tom              force the context reading of a word that is also a date",
+  "",
+  "  ^kind marks a word in the sentence as a KIND of work, and leaves it there:",
+  "    ^buy a kettlebell  `buy` is the kind — the word stays in the title, coloured",
+  "    many per task; the first time reckon sees a kind it asks what should be",
+  "    worked out for it. answer it and the brief stands for every later ^buy task;",
+  "    press enter on the empty line and the caret is just a marker.",
+  "    briefs live in assignments/kind/<name>.rn — renown, versioned, editable.",
+  "    nothing runs: a caret means ASSIGNED, and no runner is implemented yet.",
   "",
   "  or step into the rags:",
   "    ⇥ tab          step into the rags and cycle them (due, prio, kind, context, rungs, note)",
@@ -538,6 +617,32 @@ interface SessionState {
   /** The id the composer is re-editing, when it holds an existing record. */
   editing: string | null;
   confirm: Pending | null;
+  /** The kinds still to be asked about, and the answer being typed for the first. */
+  asking: Asking | null;
+  /**
+   * {<Kinds answered with an empty line, remembered for THIS SESSION only.
+   * Declining writes nothing — that is what "leaves it a plain marker" means —
+   * so there is nothing on disk to stop the next `^buy` task asking again, and
+   * being asked twice in one sitting is a nag. Remembering it in the session
+   * rather than in a `declined:` record keeps `assignments/` a directory of
+   * briefs and nothing else, at the price of being asked once more tomorrow —
+   * which is the cheaper of the two mistakes. ^decision ^a-decline-is-not-a-record>}
+   */
+  declined: Set<string>;
+}
+
+/** The ask in flight: the queue of kinds, and the buffer for the first of them. */
+interface Asking {
+  readonly queue: readonly string[];
+  /**
+   * {<The ask reuses the COMPOSER as its text buffer rather than growing a
+   * second one. Every editing key — backspace, kill-word, home, the caret
+   * window — is already `applyKey`'s and already tested; a private buffer would
+   * be the same code again with fewer tests behind it, and it would be the one
+   * that got the arrow keys wrong. Only Tab is dropped, because the ask has no
+   * rags to step into. ^decision ^the-ask-borrows-the-composer>}
+   */
+  readonly buffer: Composer;
 }
 
 function baseFilter(showDone: boolean): Filter {
@@ -893,6 +998,8 @@ export function runRepl(options: ReplOptions): Promise<number> {
     menuAt: 0,
     editing: null,
     confirm: null,
+    asking: null,
+    declined: new Set<string>(),
   };
 
   let drawnHeight = 0;
@@ -932,7 +1039,8 @@ export function runRepl(options: ReplOptions): Promise<number> {
 
     // `||`, not `??`: a terminal that reports 0 rows (a pty with no winsize
     // yet) must fall back the same way one that reports nothing does.
-    const chrome = state.message === null ? 8 : 9;
+    // The ask draws three lines where the prompt and the strip draw two.
+    const chrome = (state.message === null ? 8 : 9) + (state.mode === "assign" ? 1 : 0);
     const available = Math.max(1, (stdout.rows || 24) - chrome);
 
     // {<The menu takes at most HALF the room and the list keeps the rest,
@@ -973,6 +1081,14 @@ export function runRepl(options: ReplOptions): Promise<number> {
         asleep: tasks.asleep,
         unreadable: tasks.broken.length,
         editing: state.editing,
+        asking: state.asking === null
+          ? null
+          : {
+              kind: state.asking.queue[0] ?? "",
+              text: state.asking.buffer.title,
+              caret: state.asking.buffer.caret,
+              left: state.asking.queue.length,
+            },
       },
       stdout.columns || 80,
       paint,
@@ -1092,6 +1208,39 @@ export function runRepl(options: ReplOptions): Promise<number> {
    * and the thing every other tabbed form already taught the hands.
    * ^decision ^enter-finishes-the-field>}
    */
+  /** Report a thrown ReckonError on the message line rather than out of the loop. */
+  const complain = (thrown: unknown): void => {
+    const text = thrown instanceof ReckonError ? `${thrown.code}: ${thrown.message}` : String(thrown);
+    state.message = paint.red(text);
+    draw();
+  };
+
+  /** Write the task the composer holds, with anything the ask already said above it. */
+  const commit = (said: readonly string[] = []): void => {
+    try {
+      const out = openTask(store, state);
+      state.composer = EMPTY;
+      state.editing = null;
+      emit([...said, ...out]);
+    } catch (thrown) {
+      complain(thrown);
+    }
+  };
+
+  /**
+   * {<The kinds this composer names that have no brief behind them, and the ONE
+   * condition that keeps contexts and projects dark. `unassigned` is
+   * facet-agnostic and the loader, the document shape, the registry and the
+   * tests all cover the other two — the whole of §2.6's gate is the string
+   * `"kind"` on this line. Turning contexts on later is a change here and
+   * nowhere else. ^scope ^built-dark>}
+   */
+  const kindsToAsk = (): readonly string[] => {
+    const today = todayIso();
+    const title = parseInline(state.composer.title, today).title;
+    return unassigned(store, "kind", kindsIn(title)).filter((kind) => !state.declined.has(kind));
+  };
+
   const submit = (): void => {
     if (!view(state.composer, todayIso()).titleFocused) {
       state.composer = applyKey(state.composer, { kind: "escape" });
@@ -1103,23 +1252,104 @@ export function runRepl(options: ReplOptions): Promise<number> {
     const raw = state.composer.title.trim();
     state.message = null;
 
-    try {
-      if (raw.startsWith("/")) {
+    if (raw.startsWith("/")) {
+      try {
         const out = runCommand(store, state, raw);
         if (out === null) { finish(0); return; }
         state.composer = EMPTY;
         state.editing = null;
         emit(out);
+      } catch (thrown) {
+        complain(thrown);
+      }
+      return;
+    }
+
+    // {<The ask comes BEFORE anything is written, and only over a composer that
+    // would otherwise have opened cleanly: asking what `^buy` is for and then
+    // refusing the task for a missing title would have spent a question on a
+    // record that never existed. A composer with problems goes straight to the
+    // write, which is the code that already knows how to name them.
+    // ^invariant ^ask-only-for-a-task-that-would-open>}
+    const asks = errors(state.composer, todayIso()).length > 0 ? [] : kindsToAsk();
+    if (asks.length > 0) {
+      state.asking = { queue: asks, buffer: EMPTY };
+      state.mode = "assign";
+      draw();
+      return;
+    }
+    commit();
+  };
+
+  /**
+   * {<Esc in the ask abandons the WHOLE task, not just the question. The
+   * alternative — dropping back to the prompt with the title intact — leaves
+   * you one Enter away from the same question, which is a loop rather than a
+   * way out. Nothing has been written at that point: the assignment is not
+   * saved and the task is not opened. ^decision ^esc-abandons-the-whole-task>}
+   */
+  const askKey = (key: ReplKey): void => {
+    const asking = state.asking;
+    if (asking === null) { state.mode = "compose"; draw(); return; }
+    const kind = asking.queue[0];
+    if (kind === undefined) { state.asking = null; state.mode = "compose"; draw(); return; }
+
+    switch (key.kind) {
+      case "escape":
+        state.asking = null;
+        state.composer = EMPTY;
+        state.editing = null;
+        state.mode = "compose";
+        state.message = paint.dim("  abandoned — no task, no assignment");
+        draw();
+        return;
+      case "enter": {
+        const said = asking.buffer.title.trim();
+        const out: string[] = [];
+        try {
+          if (said === "") {
+            state.declined.add(kind);
+            out.push(paint.dim(`  ^${kind} stays a plain marker — nothing assigned`));
+          } else {
+            const outcome = saveAssignment(store, newAssignment(kind, "kind", said, todayIso()));
+            out.push(
+              `  ${paint.bold(paint.cyan(`^${kind}`))} assigned — ${assignmentRelativePath("kind", kind)}`,
+              `  ${versionNote(outcome.version, outcome.note)}`,
+            );
+          }
+        } catch (thrown) {
+          complain(thrown);
+          return;
+        }
+        const rest = asking.queue.slice(1);
+        if (rest.length > 0) {
+          state.asking = { queue: rest, buffer: EMPTY };
+          state.message = null;
+          emit(out);
+          return;
+        }
+        state.asking = null;
+        state.mode = "compose";
+        state.message = null;
+        commit(out);
         return;
       }
-      const out = openTask(store, state);
-      state.composer = EMPTY;
-      state.editing = null;
-      emit(out);
-    } catch (thrown) {
-      const text = thrown instanceof ReckonError ? `${thrown.code}: ${thrown.message}` : String(thrown);
-      state.message = paint.red(text);
-      draw();
+      // Tab means "step into the rags", and the ask has none to step into.
+      case "tab":
+      case "shift-tab":
+      case "filter":
+      case "up":
+      case "down":
+      // Both are intercepted before the mode is consulted; naming them keeps
+      // the default branch narrowed to the keys the composer can actually take.
+      case "interrupt":
+      case "eof":
+        return;
+      default:
+        state.asking = { ...asking, buffer: applyKey(asking.buffer, key) };
+        state.message = null;
+        draw();
+        return;
     }
   };
 
@@ -1352,11 +1582,13 @@ export function runRepl(options: ReplOptions): Promise<number> {
         state.mode = "compose";
         state.composer = EMPTY;
         state.editing = null;
+        state.asking = null;
         state.message = null;
         draw();
         continue;
       }
 
+      if (state.mode === "assign") { askKey(key); continue; }
       if (state.mode === "filter") { menuKey(key); continue; }
       if (state.mode === "list") { listKey(key); continue; }
 

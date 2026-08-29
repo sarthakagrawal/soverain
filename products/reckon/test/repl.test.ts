@@ -53,6 +53,7 @@ function screen(composer: Composer, rows: readonly ListRow[] = [], over: Partial
     asleep: 0,
     unreadable: 0,
     editing: null,
+    asking: null,
     ...over,
   };
 }
@@ -281,10 +282,136 @@ describe("the drawn block", () => {
     expect(drawn).toContain("someday");
   });
 
+  /**
+   * {<`format.ts` is pure and holds no colour, so the emphasis around a `^kind`
+   * marker is INJECTED. The default is identity, which is what `reckon list |
+   * cat` and every existing test depend on: a task naming a kind renders
+   * exactly the characters it did before.
+   * ^regression ^inject-the-emphasis-do-not-import-the-colour>}
+   */
+  test("a kind renders as plain text when nobody supplies emphasis", () => {
+    const marked = task({ title: "^buy a kettlebell" });
+    expect(taskLine(marked)).toContain("^buy a kettlebell");
+    expect(taskLine(marked)).toBe(taskLine(marked, { emphasis: (t) => t }));
+  });
+
+  /**
+   * {<The emphasis lands on the MARKER, by offset, and never on a lookalike
+   * word later in the sentence. A renderer that highlighted the wrong `buy` is
+   * worse than one that highlighted none, and it is the whole reason the caret
+   * stays in the title. ^regression ^emphasise-the-marker-not-the-word>}
+   */
+  test("only the marked word is emphasised, even when the word repeats", () => {
+    const line = taskLine(task({ title: "^buy what people buy twice" }), {
+      emphasis: (t) => `<${t}>`,
+    });
+    expect(line).toContain("<^buy> what people buy twice");
+  });
+
+  test("every marker in a title is emphasised, and nothing between them", () => {
+    const line = taskLine(task({ title: "^research and ^buy a rack" }), {
+      emphasis: (t) => `<${t}>`,
+    });
+    expect(line).toContain("<^research> and <^buy> a rack");
+  });
+
+  test("a title with no marker is untouched by the emphasis", () => {
+    const line = taskLine(task({ title: "pay the rent" }), { emphasis: () => "NEVER" });
+    expect(line).toContain("pay the rent");
+    expect(line).not.toContain("NEVER");
+  });
+
+  /**
+   * {<A coloured span INSIDE a line is new, and the block's whole erase
+   * arithmetic rests on a line's width in cells equalling its width in rows.
+   * `clip` and `visibleWidth` already strip SGR when measuring — that is
+   * existing machinery, and it is now load-bearing, so it is asserted here.
+   * ^regression ^clip-to-width>}
+   */
+  test("a coloured kind costs no columns", () => {
+    const marked = task({ title: "^buy a kettlebell" });
+    const plain = taskLine(marked);
+    const painted = taskLine(marked, { emphasis: (t) => `\x1b[36m${t}\x1b[39m` });
+    expect(painted).not.toBe(plain);
+    expect(visibleWidth(painted)).toBe(visibleWidth(plain));
+    // Clipped mid-title, the escapes still cost nothing and the line still fits.
+    expect(clip(painted, 24)).toContain("\x1b[36m");
+    expect(visibleWidth(clip(painted, 24))).toBe(24);
+  });
+
   test("the block never renders a trailing newline of its own", () => {
     for (const line of renderScreen(screen(EMPTY), 80, PLAIN)) {
       expect(line).not.toContain("\n");
     }
+  });
+});
+
+/**
+ * The fourth mode: the question a new kind asks, once.
+ */
+describe("the ask takes the prompt", () => {
+  const asking = { kind: "buy", text: "which kettlebell, what it costs", caret: 31, left: 1 };
+
+  test("it names the kind and says what an empty line means", () => {
+    const drawn = renderScreen(
+      screen(EMPTY, [], { mode: "assign", asking }),
+      100,
+      PLAIN,
+    ).join("\n");
+    expect(drawn).toContain("new kind ^buy — what should be worked out for it?");
+    expect(drawn).toContain("leaves it a plain marker");
+    expect(drawn).toContain("which kettlebell, what it costs");
+  });
+
+  /**
+   * {<The ask replaces the prompt and the rag strip rather than sitting above
+   * them: a half-filled strip under a question about something else invites
+   * Tab, and Tab has nowhere to go. ^regression ^the-ask-takes-the-prompt>}
+   */
+  test("the rag strip is not drawn under the question", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "assign", asking }), 100, PLAIN).join("\n");
+    expect(drawn).not.toContain("prio ·");
+    expect(drawn).not.toContain("context ·");
+  });
+
+  test("the hint says what enter does, both ways, and what esc costs", () => {
+    const last = renderScreen(screen(EMPTY, [], { mode: "assign", asking }), 110, PLAIN).at(-1) ?? "";
+    expect(last).toContain("⏎ writes the brief");
+    expect(last).toContain("⏎ empty leaves a marker");
+    expect(last).toContain("esc abandons the task");
+  });
+
+  /**
+   * {<A queue of kinds says how many are left, for the same reason the count
+   * line says how many tasks are waiting: a question that is one of three
+   * looks exactly like the last one otherwise.
+   * ^regression ^say-what-is-hiding-things>}
+   */
+  test("a second queued kind is counted on the question", () => {
+    const drawn = renderScreen(
+      screen(EMPTY, [], { mode: "assign", asking: { ...asking, left: 2 } }),
+      100,
+      PLAIN,
+    ).join("\n");
+    expect(drawn).toContain("(2 to go)");
+  });
+
+  test("one kind on its own says nothing about a queue", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "assign", asking }), 100, PLAIN).join("\n");
+    expect(drawn).not.toContain("to go");
+  });
+
+  test("the ask still fits the terminal", () => {
+    for (const width of [20, 40, 100]) {
+      for (const line of renderScreen(screen(EMPTY, [], { mode: "assign", asking }), width, PLAIN)) {
+        expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
+  test("a screen that says assign with nothing to ask draws the ordinary prompt", () => {
+    const drawn = renderScreen(screen(EMPTY, [], { mode: "assign" }), 100, PLAIN).join("\n");
+    expect(drawn).toContain("prio ·");
   });
 });
 
