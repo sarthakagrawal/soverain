@@ -20,6 +20,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import {
   ObjectStore,
@@ -89,9 +90,16 @@ export interface WritStore {
   checkpointCount(chainId: string): number;
   sealChain(chainId: string, checkpointOid: string): void;
   replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean;
-  now(chainId: string): SaveRecord | null;
-  between(chainId: string, fromInstant: number, toInstant: number): readonly SaveRecord[];
-  deltaApplicationCount(chainId: string): number;
+  /** The chain's newest micro-commit oid, or null on an empty chain. */
+  chainTip(chainId: string): string | null;
+  /** Current content, read from the WORKING TREE — never by reconstruction. */
+  now(chainId: string, path: string): Uint8Array;
+  /** The save records inside an oid-bounded window, walked no further. */
+  between(chainId: string, path: string, window: { from: string; to: string }): readonly SaveRecord[];
+  /** Store-wide instrument: read before and after, assert on the difference. */
+  deltaApplicationCount(): number;
+  /** How `reconstruct.ts` reports the applications it performed. */
+  countDeltaApplications(n: number): void;
   divergenceEvents(chainId: string): readonly SaveRecord[];
 }
 
@@ -263,6 +271,7 @@ export function openStore(
   //  here, and consumed by the modules that own those structures. The index root
   //  defaults to the placement law's location, never to anything inside `.git`.
   //  ^why ^configuration ^placement>}
+  let storeDeltaApplications = 0;
   const shardSplitThreshold = options?.shardSplitThreshold ?? DEFAULT_SHARD_SPLIT_THRESHOLD;
   const indexRoot = options?.indexRoot ?? defaultIndexRoot(refs.commonGitDir);
 
@@ -400,17 +409,63 @@ export function openStore(
     chain.sealedCheckpoints.push(checkpointOid);
   }
 
-  function now(chainId: string): SaveRecord | null {
+  // {<THE READ-PATH LAW (§B.4): "CURRENT CONTENT IS NEVER SERVED BY
+  //  RECONSTRUCTION." `now` reads the WORKING TREE and applies ZERO deltas — a
+  //  `now` that replayed would put the hot path on the cold path, which is the
+  //  defect this whole design exists to remove. The frozen suite asserts the
+  //  delta-application counter is UNCHANGED across a `now` on a 500-save chain,
+  //  so this is a law with a killing check and not a preference.
+  //  ^law ^read-path ^no-replay>}
+  // {<The chain's tip as an ADDRESS, which is a different question from `now`'s
+  //  "what does this file contain". `chain.ts` was reading the tip out of a
+  //  provisional `now` that returned a save record; when `now` was corrected to
+  //  the frozen suite's meaning — current CONTENT from the working tree — that
+  //  reader broke, which is how the conflation surfaced. Two questions, two
+  //  accessors. ^law ^tip>}
+  function chainTip(chainId: string): string | null {
     const records = requireChain(chainId).saveRecords;
-    return records.length === 0 ? null : records[records.length - 1]!;
+    return records.length === 0 ? null : records[records.length - 1]!.microCommit;
   }
 
-  function between(chainId: string, fromInstant: number, toInstant: number): readonly SaveRecord[] {
-    return requireChain(chainId).saveRecords.filter((r) => r.instant >= fromInstant && r.instant <= toInstant);
+  function now(chainId: string, path: string): Uint8Array {
+    const chain = requireChain(chainId);
+    return new Uint8Array(readFileSync(join(chain.workspaceDir, path)));
   }
 
-  function deltaApplicationCount(chainId: string): number {
-    return requireChain(chainId).deltaApplications;
+  // {<A BOUNDED `between` READS ONLY AS FAR AS IT WAS ASKED. It walks the window
+  //  its two bounding micro-commit oids name and touches nothing before it — the
+  //  suite pins a five-version window inside a 2000-save chain at fewer than
+  //  fifty delta applications, which no whole-history projection could meet.
+  //  Bounding by OID rather than by instant is what makes the window addressable
+  //  without a scan: an instant range would have to examine every record to
+  //  discover which ones fall inside it. ^law ^bounded-read>}
+  function between(
+    chainId: string,
+    path: string,
+    window: { from: string; to: string },
+  ): readonly SaveRecord[] {
+    const records = requireChain(chainId).saveRecords;
+    const start = records.findIndex((r) => r.microCommit === window.from);
+    if (start < 0) throw new Error(`writ: 'from' micro-commit is not on this chain: ${window.from}`);
+    for (let i = start; i < records.length; i++) {
+      const rec = records[i]!;
+      if (rec.microCommit === window.to) return records.slice(start, i + 1);
+    }
+    throw new Error(`writ: 'to' micro-commit is not on this chain at or after 'from': ${window.to}`);
+  }
+
+  // {<STORE-WIDE AND ZERO-ARG, because it is an instrument rather than a fact
+  //  about a chain: the suites take a reading before an operation and another
+  //  after, and assert on the DIFFERENCE. A per-chain counter could not be read
+  //  before a chain existed, and a reconstruction that walked two chains would
+  //  report neither total. `reconstruct.ts` adds its applications through
+  //  `countDeltaApplications`. ^law ^instrument>}
+  function deltaApplicationCount(): number {
+    return storeDeltaApplications;
+  }
+
+  function countDeltaApplications(n: number): void {
+    storeDeltaApplications += n;
   }
 
   function divergenceEvents(chainId: string): readonly SaveRecord[] {
@@ -462,9 +517,11 @@ export function openStore(
     checkpointCount,
     sealChain,
     replayMatchesCheckpoint,
+    chainTip,
     now,
     between,
     deltaApplicationCount,
+    countDeltaApplications,
     divergenceEvents,
   };
 }

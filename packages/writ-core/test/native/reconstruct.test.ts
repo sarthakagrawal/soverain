@@ -41,12 +41,27 @@ import {
 
 const declared: string[] = [];
 const executed = new Set<string>();
-function law(name: string, fn: () => void): void {
+/**
+ * `timeoutMs` exists for laws whose FIXTURE is expensive while the thing under
+ * test is not. It raises the wall-clock budget and changes no assertion: a law
+ * given more time still passes or fails on exactly what it asserted.
+ *
+ * Duplicate names are refused because the detector below keys executed cases by
+ * name, so two laws sharing one would collapse into a single Set entry and make
+ * the count silently under-report — which is precisely how identity.test.ts's
+ * detector came to be unpassable by any implementation.
+ */
+function law(name: string, fn: () => void, timeoutMs?: number): void {
+  if (declared.includes(name)) {
+    throw new Error(`law("${name}") is declared twice — the vacuity detector keys by name. Rename one.`);
+  }
   declared.push(name);
-  test(name, () => {
+  const body = (): void => {
     executed.add(name);
     fn();
-  });
+  };
+  if (timeoutMs === undefined) test(name, body);
+  else test(name, body, timeoutMs);
 }
 
 let repo: string;
@@ -156,7 +171,18 @@ describe("the reconstruction bound (decision 6)", () => {
       // residual walk; the SHAPE is what is under test, not the constant.
       expect(cost).toBeLessThanOrEqual(4 * Math.ceil(Math.log2(n)));
     }
-  });
+  },
+  // {<THE BUDGET IS FIXTURE CONSTRUCTION, NOT THE THING UNDER TEST. This law
+  //  builds three chains totalling 11 100 saves, and every save is real disk
+  //  IO through anchor/objects — measured at ~6.2 s, over bun's 5000 ms
+  //  default. What it MEASURES is fast and was measured separately:
+  //  buildJumpDeltas ~320 ms at n = 10 000, and reconstructionCost resolves in
+  //  under 1 ms. The raise changes no assertion — the bound below is unchanged
+  //  and still the only thing that can fail this law — so it cannot mask a
+  //  regression in the ladder. It CAN mask a regression in save throughput,
+  //  which is why that belongs to the bench suite (B6) and not here.
+  //  ^test-infrastructure ^fixture-cost ^not-a-law-change>}
+  30_000);
 
   law("NEGATIVE: without jump-deltas the cost is linear, so the ladder is load-bearing", () => {
     // If this case were also logarithmic, the previous one would prove nothing.

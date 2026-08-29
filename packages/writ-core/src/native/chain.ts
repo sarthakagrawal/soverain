@@ -108,7 +108,7 @@ export function walkBack(store: WritStore, tip: string, limit?: number): string[
  * root) up to the chain's current tip — the reverse of walkBack over the
  * same span. A chain with no saves yet returns []. */
 export function walkForward(store: WritStore, chainId: string, fromBase: string = ZERO_OID): string[] {
-  const tip = store.now(chainId)?.microCommit;
+  const tip = store.chainTip(chainId) ?? undefined;
   if (tip === undefined || tip === null) return [];
   return walkDesignated(store, tip, { stopAt: fromBase }).oids.reverse();
 }
@@ -118,7 +118,7 @@ export function walkForward(store: WritStore, chainId: string, fromBase: string 
  * resolve to discover any break beyond it. Empty for a healthy chain, and
  * for a chain with no saves yet. */
 export function chainBreaks(store: WritStore, chainId: string): ChainBreak[] {
-  const tip = store.now(chainId)?.microCommit;
+  const tip = store.chainTip(chainId) ?? undefined;
   if (tip === undefined || tip === null) return [];
   const { brokenAt } = walkDesignated(store, tip, {});
   return brokenAt === null ? [] : [{ chainId, at: brokenAt.at, missingPredecessor: brokenAt.missingPredecessor }];
@@ -171,7 +171,7 @@ function buildReverseIndex(store: WritStore): Map<string, string[]> {
     const chainId = name.slice(PENDING_REF_PREFIX.length);
     let tip: string | null | undefined;
     try {
-      tip = store.now(chainId)?.microCommit;
+      tip = store.chainTip(chainId) ?? undefined;
     } catch {
       continue; // begun on another store instance — not this store's to know
     }
