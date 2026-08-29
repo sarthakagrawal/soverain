@@ -28,7 +28,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openStore, type Edit, type WritStore } from "../../src/native/anchor.ts";
@@ -65,6 +65,15 @@ function nextInstant(): number {
   return clock++;
 }
 
+/** A per-chain fixture index root, so no derived structure this suite builds
+ *  can land in the developer's real `$SOVERAIN_HOME` — §2.5's P9 seam. */
+let indexRootSeq = 0;
+function fixtureIndexRoot(name: string): string {
+  const root = join(repo, ".fixture-index", `${name}-${indexRootSeq++}`);
+  mkdirSync(root, { recursive: true });
+  return root;
+}
+
 /** A chain of `n` single-line edits to one file. Returns the store, chain, and
  *  the expected content after every step, so reconstruction can be checked at
  *  any point against a witness the reconstructor did not produce. */
@@ -76,7 +85,12 @@ function chainOf(n: number, name: string): {
 } {
   const dir = join(repo, name);
   mkdirSync(dir, { recursive: true });
-  const store = openStore(join(repo, ".git"));
+  // P9, taken: the index root is an EXPLICIT seam, never the developer's real
+  // `$SOVERAIN_HOME`. Without it this suite — the only one that builds
+  // jump-deltas — writes its derived index into whatever home the machine
+  // happens to have, and §2.0's placement law (jump-deltas live OUTSIDE the
+  // object database) is asserted by nothing that can fail.
+  const store = openStore(join(repo, ".git"), { indexRoot: fixtureIndexRoot(name) });
   const chainId = store.beginChain(dir);
   const expected: string[] = [];
   const oids: string[] = [];
@@ -172,6 +186,48 @@ describe("the reconstruction bound (decision 6)", () => {
     buildJumpDeltas(c.store, c.chainId);
     const cost = reconstructionCost(c.store, c.chainId, c.oids[500]!, { direction: "forward" });
     expect(cost).toBeLessThanOrEqual(4 * Math.ceil(Math.log2(n)));
+  });
+
+  law("NEGATIVE: building jump-deltas writes NO index artifact into the object database (§2.0, P9)", () => {
+    // The placement law says the derived index lives OUTSIDE the object
+    // database. Until the index root became an explicit seam, no test could
+    // fail this: an implementation that quietly kept its ladder inside .git
+    // passed every case above, because every case above only ever asks about
+    // COST and ANSWERS. This is the direct check.
+    const indexRoot = fixtureIndexRoot("placement");
+    const dir = join(repo, "placement");
+    mkdirSync(dir, { recursive: true });
+    const store = openStore(join(repo, ".git"), { indexRoot });
+    const chainId = store.beginChain(dir);
+    let prev = "";
+    for (let i = 0; i < 64; i++) {
+      const next = `line ${i}\n`;
+      writeFileSync(join(dir, "f.txt"), next);
+      store.save(chainId, {
+        process: "editor-claude",
+        instant: nextInstant(),
+        edits: [{ path: "f.txt", kind: "boundary", previous: b(prev), next: b(next) }],
+      });
+      prev = next;
+    }
+    buildJumpDeltas(store, chainId);
+
+    // The ladder must have landed under the fixture root...
+    expect(existsSync(indexRoot)).toBe(true);
+    expect(readdirSync(indexRoot).length).toBeGreaterThan(0);
+
+    // ...and NOTHING writ-index-shaped may exist inside .git. Git's own
+    // directory entries are named exhaustively rather than pattern-matched, so
+    // a new writ structure appearing there fails this case instead of hiding
+    // behind a permissive regex.
+    const gitDirEntries = new Set(readdirSync(join(repo, ".git")));
+    const gitsOwn = new Set([
+      "objects", "refs", "HEAD", "config", "description", "hooks", "info",
+      "logs", "index", "packed-refs", "COMMIT_EDITMSG", "ORIG_HEAD", "FETCH_HEAD",
+      "branches", "shallow", "worktrees", "modules",
+    ]);
+    const strangers = [...gitDirEntries].filter((e) => !gitsOwn.has(e));
+    expect(strangers).toEqual([]);
   });
 });
 
