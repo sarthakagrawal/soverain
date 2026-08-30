@@ -9,11 +9,21 @@ O6/O7)
 > **PHASE A IS CLOSED. ADR-0045 IS ACCEPTED.** The Status line moved 2026-08-29
 > after the sixth gate pass and the independent P6-A1 verification, superseding
 > ADR-0039 and ADR-0040 per its own clause. The block that held it — an
-> append-only hook refusing every in-place ADR edit — was cleared by a PARALLEL
-> WORKSTREAM that hit the same defect independently and fixed it on main
-> (`2fe2aa7`, `09a2107`), matching the repair this run had specified and left as
-> a red suite. Cherry-picked here; this worktree had been running a hook four
-> months older than main's, which the fix commit's own message warns against.
+> append-only hook refusing every in-place ADR edit — was cleared by ANOTHER
+> WORKSTREAM rather than by this one. Main's carrier is **`10106c8`**, which
+> states that it "carries the approved check-adr fix (`720049a`)" from branch
+> `writ/adr-amendable-hook`: writ specified the repair and left it as a red
+> suite, that branch implemented it, and reckon's commit carried it to main —
+> no seat claiming another's credit. This worktree's hook now matches main's
+> BYTE FOR BYTE (sha256 `bb61cf5d…`), verified rather than assumed.
+> (An earlier version of this entry cited `2fe2aa7` and called this worktree's
+> hook "four months older than main's". BOTH WERE FALSE and the merge gate
+> caught them: `2fe2aa7` is not on main at all — it lives only on
+> `track-l/agent-ledger`, and a `git log --all` search that does not filter to
+> main will find it and mislead — while the repository's own root commit is
+> dated 2026-07-17, six weeks before this run, so "four months" was impossible
+> on its face. Recorded rather than silently repaired, because a provenance
+> claim that is wrong is worse than one that is absent.)
 > The accepted bytes are digest-pinned at sha256 `7eb3ed02…6215d61a`.
 >
 > **THE DESIGN GATE IS CLEAN.** Pass 6 returned **F = 0, U = 0, PASS = 22**
@@ -27,13 +37,12 @@ O6/O7)
 > `Verdict: verified`) and found no false claim in that round's own changelog.
 > **ADR-0045's TEXT IS THEREFORE FIT FOR ACCEPTED.**
 >
-> **AND IT STILL READS `Proposed`, because the flip cannot be written.** Phase A
-> of `plans/PLAN_writ-native-oneshot_20260829.rn` is **NOT CLOSED** — not for any
-> remaining design reason, but because `subagent/hooks/check-adr.ts` forbids
-> in-place ADR amendment, and this session's permission layer denies both the
-> bypass earlier rounds used and the hook repair. Eight amendment rounds sit
-> uncommitted. Clearing that is the user's; the design half is done. The work below is real and is
-> gated; the finish line is not crossed.
+> **THE BLOCK THAT HELD IT, now cleared and recorded for the history:** for most
+> of this run `subagent/hooks/check-adr.ts` forbade in-place ADR amendment while
+> this session's permission layer denied both the bypass earlier rounds had used
+> and the hook repair itself, so eight completed amendment rounds sat
+> uncommitted behind a hook rather than behind any design question. Phase A's
+> design work was finished well before Phase A could close.
 >
 > **RUN 2 (2026-08-29, second Opus 5 orchestrator) — where it actually stands.**
 > Gate pass 4 returned **F = 0, U = 3 (T7, T9, T11), PASS = 19**
@@ -160,18 +169,32 @@ O6/O7)
 > `packages/writ-core/test/native/` — delta, objects, refs, microcommit, chain,
 > anchor, checkpoint, reconstruct, invariant, merge, identity, attr-index, bench
 > — with negative probes beside every law and a mechanical vacuity detector per
-> file. **PHASE B IS NINE MODULES GREEN OF ELEVEN BUILT SO FAR**, quoted per
+> file. **PHASE B HAS NINE MODULES BUILT, AND ALL NINE ARE GREEN**, quoted per
 > suite from the runs: objects 28/0, delta 30/0, refs 22/0, microcommit 38/0,
 > anchor 20/0, identity 30/0, chain 20/0, reconstruct 12/0, checkpoint 19/0 —
-> with `bunx tsc -b` exit 0 across the package. STILL RED, and each for a stated
-> reason: `merge` and `attr-index` fail on a missing module (neither is built —
-> merge was blocked behind checkpoint, attr-index behind desks); `bench` at 2/2
-> needs the modules the sweep measures; and `invariant` at 7/1 carries ONE REAL
-> DEFECT IN LANDED CODE — "replay between adjacent checkpoints reproduces the
-> later one" fails with `applyDelta: removed bytes at offset 0 do not match
-> content`. That last one is not a missing module and is not expected red: it is
-> a genuine reconstruction bug under decision 13's standing merge gate, and it is
-> named here rather than folded into a count. WRIT IS NOT BUILT YET.
+> with `bunx tsc -b` exit 0 across the package. TWO MODULES ARE NOT WRITTEN AT
+> ALL: `merge.ts` (blocked behind checkpoint until it landed) and `attr-index.ts`
+> with `desks.ts` behind it, so `merge` and `attr-index` fail on a missing import
+> and nothing more.
+>
+> **AND TWO REAL DEFECTS SIT IN LANDED CODE. Neither is a missing module, and
+> neither is expected red.**
+> `invariant` at **7 pass / 1 fail**: "replay between adjacent checkpoints
+> reproduces the later one" fails with `applyDelta: removed bytes at offset 0 do
+> not match content` — a genuine reconstruction bug under decision 13's standing
+> merge gate.
+> `bench` at **6 pass / 1 fail across 7 tests**: "killer 1 stays dead: per-append
+> cost at the largest size is at most 1.5x the smallest" FAILS AT **2.02x** —
+> measured 0.4471 ms/append at n=500, 0.4679 at n=2000, 0.9032 at n=8000. That
+> is the law guarding the quadratic mechanism this whole design exists to kill.
+> For calibration the suite carries: the blocked candidate measured 8.5x across a
+> 4x size range, so this is far better and still over the threshold the contract
+> sets. It is a measured super-linear signal, not a rounding artefact.
+> (Both counts here were previously reported wrongly — this entry once said
+> "eleven built" and "bench at 2/2", and a relayed report said bench was 7/0.
+> All three were stale or optimistic; these numbers come from runs made when the
+> sentence was written, which is what this file's standing rule requires.)
+> **WRIT IS NOT BUILT YET.**
 >
 > The older entry below is kept for its detail. `native/objects.ts`, the native
 > git object layer, verified against real git as an oracle (its oids equal
