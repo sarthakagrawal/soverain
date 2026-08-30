@@ -103,6 +103,10 @@ export interface WritStore {
   chainTip(chainId: string): string | null;
   /** The chain's newest save record, or null on an empty chain. */
   lastSaveRecord(chainId: string): SaveRecord | null;
+  /** Paths the chain believes are live, tombstones removed. */
+  chainPaths(chainId: string): readonly string[];
+  /** Replay-predicted content for one path, tombstones honoured. */
+  predictedContent(chainId: string, path: string): Uint8Array;
   /** Current content, read from the WORKING TREE — never by reconstruction. */
   now(chainId: string, path: string): Uint8Array;
   /** The save records inside an oid-bounded window, walked no further. */
@@ -278,7 +282,8 @@ type ChainState = {
   readonly baseCheckpoint: string;
   tipMicroCommitOid: string | null;
   readonly anchorOids: string[];
-  readonly sealedCheckpoints: string[];
+  /** Each seal with the number of saves that preceded it — the replay boundary. */
+  readonly sealedCheckpoints: { oid: string; saveCount: number }[];
   readonly saveRecords: SaveRecord[];
   deltaApplications: number;
 };
@@ -478,9 +483,21 @@ export function openStore(
     const chainsRefName = `refs/writ/chains/${checkpointOid}`;
     // Create the durable pointer before retiring the pending one, so there
     // is never a window where the chain's tip is reachable from neither ref.
-    refs.update(chainsRefName, finalAnchor, null);
+    // {<THE REF MAY ALREADY EXIST and that is not an error: a byte-identical
+    //  checkpoint minted over the same working tree targets the same sealed
+    //  name, and the ref's job — recording that this checkpoint oid is sealed —
+    //  is already done. The BOUNDARY BELOW IS RECORDED EITHER WAY, because it is
+    //  per-chain bookkeeping and not a property of the global ref. Skipping it
+    //  when the ref existed is what made `replayMatchesCheckpoint` walk the whole
+    //  chain against an earlier checkpoint. ^law ^idempotent-seal>}
+    if (refs.read(chainsRefName) === null) {
+      refs.update(chainsRefName, finalAnchor, null);
+    }
     refs.update(pendingRefName, null, finalAnchor);
-    chain.sealedCheckpoints.push(checkpointOid);
+    // Record WHERE the chain stood when this checkpoint sealed it. Without the
+    // boundary, a later replay cannot tell which saves belong to which
+    // checkpoint, and would replay the whole chain against every one of them.
+    chain.sealedCheckpoints.push({ oid: checkpointOid, saveCount: chain.saveRecords.length });
   }
 
   // {<THE READ-PATH LAW (§B.4): "CURRENT CONTENT IS NEVER SERVED BY
@@ -499,6 +516,45 @@ export function openStore(
   function chainTip(chainId: string): string | null {
     const records = requireChain(chainId).saveRecords;
     return records.length === 0 ? null : records[records.length - 1]!.microCommit;
+  }
+
+  // {<THE PATHS THE CHAIN CURRENTLY BELIEVES ARE LIVE, tombstones removed. A
+  //  checkpoint's k3 needs this to compare in BOTH directions: comparing only
+  //  the paths the working tree still has cannot see a file DELETED outside the
+  //  capture pipeline, which is a divergence decision 13 exists to catch and R7
+  //  forbids absorbing. ^law ^chain-paths ^decision-13>}
+  /** {<The chain's replay-predicted content for one path, tombstones honoured —
+   *  the SAME accumulation `replayMatchesCheckpoint` uses. `checkpoint.ts` used
+   *  to predict through `reconstruct.ts`'s backward walk instead, which inspects
+   *  no mode and so reconstructed content for a TOMBSTONED file; a correction
+   *  minted against that phantom produced a delta removing bytes replay knew
+   *  were gone. Two replays that can disagree is the defect. ^law ^single-replay>} */
+  function predictedContent(chainId: string, path: string): Uint8Array {
+    const target = bytesToHex(TEXT_ENCODER.encode(path));
+    const live = new Map<string, Uint8Array>();
+    for (const record of requireChain(chainId).saveRecords) {
+      const mc = decodeMicroCommit(objects.read(record.microCommit).payload, objects.format);
+      for (const entry of mc.entries) {
+        const key = bytesToHex(entry.path);
+        if (entry.mode === TOMBSTONE_MODE) { live.delete(key); continue; }
+        const previous = live.get(key) ?? EMPTY_BYTES;
+        try { live.set(key, applyDelta(entry.delta, previous)); } catch { live.set(key, EMPTY_BYTES); }
+      }
+    }
+    return live.get(target) ?? EMPTY_BYTES;
+  }
+
+  function chainPaths(chainId: string): readonly string[] {
+    const live = new Set<string>();
+    for (const record of requireChain(chainId).saveRecords) {
+      const mc = decodeMicroCommit(objects.read(record.microCommit).payload, objects.format);
+      for (const entry of mc.entries) {
+        const path = new TextDecoder().decode(entry.path);
+        if (entry.mode === TOMBSTONE_MODE) live.delete(path);
+        else live.add(path);
+      }
+    }
+    return [...live].sort();
   }
 
   /** The chain's newest save record, or null on an empty chain. */
@@ -572,10 +628,27 @@ export function openStore(
    * Not exercised by the frozen suite, and not a full checkpoint diff — a
    * path this chain never touched is not checked at all.
    */
+  // {<REPLAY IS BOUNDED BY THE CHECKPOINT IT IS ASKED ABOUT. The provisional
+  //  version replayed the ENTIRE chain — every save, including those made AFTER
+  //  the checkpoint — and compared the result against that checkpoint's tree,
+  //  so it could only ever be true for the newest one. Against an earlier
+  //  checkpoint it applied deltas whose predecessor content had already moved
+  //  on, and `applyDelta`'s own guard fired: "removed bytes at offset 0 do not
+  //  match content". That guard was RIGHT — it is what stops a delta silently
+  //  rewriting bytes nobody removed — and the caller was wrong to walk past the
+  //  boundary.
+  //
+  //  A FAILED APPLICATION IS ALSO A MISMATCH, NOT A CRASH. This function answers
+  //  a yes/no question under decision 13's round-trip invariant, and a chain that
+  //  cannot replay is exactly a chain that does not match. Throwing made a
+  //  divergence — the thing the invariant exists to DETECT — indistinguishable
+  //  from a broken store. ^law ^replay ^bounded ^decision-13>}
   function replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean {
     const chain = requireChain(chainId);
+    const seal = chain.sealedCheckpoints.find((s) => s.oid === checkpointOid);
+    const upTo = seal?.saveCount ?? chain.saveRecords.length;
     const perPath = new Map<string, Uint8Array>();
-    for (const record of chain.saveRecords) {
+    for (const record of chain.saveRecords.slice(0, upTo)) {
       const mc = decodeMicroCommit(objects.read(record.microCommit).payload, objects.format);
       for (const entry of mc.entries) {
         const key = bytesToHex(entry.path);
@@ -584,7 +657,12 @@ export function openStore(
           continue;
         }
         const previous = perPath.get(key) ?? EMPTY_BYTES;
-        perPath.set(key, applyDelta(entry.delta, previous));
+        try {
+          perPath.set(key, applyDelta(entry.delta, previous));
+        } catch {
+          // A delta that will not apply IS a mismatch — see the note above.
+          return false;
+        }
       }
     }
     const checkpoint = decodeCommit(objects.read(checkpointOid).payload);
@@ -612,6 +690,8 @@ export function openStore(
     replayMatchesCheckpoint,
     chainTip,
     lastSaveRecord,
+    chainPaths,
+    predictedContent,
     now,
     between,
     deltaApplicationCount,

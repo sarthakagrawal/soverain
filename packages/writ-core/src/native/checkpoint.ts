@@ -10,7 +10,7 @@
  */
 import { dirname, join } from "node:path";
 import { readFileSync, readdirSync, type Dirent } from "node:fs";
-import type { WritStore } from "./anchor.js";
+import type { Edit, WritStore } from "./anchor.js";
 import { encodeCommit, encodeTree, hashObject, type TreeEntry } from "./objects.js";
 import { UNWRAPPED_PROCESS, encodeMessageWriting, encodeProcessWriting } from "./identity.js";
 import { contentAt } from "./reconstruct.js";
@@ -161,13 +161,12 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
  *  predicts EMPTY content — divergence detection treats those uniformly as
  *  "the chain accounts for nothing here". */
 function predictedContent(store: WritStore, chainId: string, relPath: string): Uint8Array {
-  const tip = store.chainTip(chainId);
-  if (tip === null) return new Uint8Array(0);
-  try {
-    return contentAt(store, chainId, relPath, tip, { direction: "backward" });
-  } catch {
-    return new Uint8Array(0);
-  }
+  // Delegates to the STORE'S OWN replay, which is the chain's single replay
+  // authority and honours tombstones. This used to walk `reconstruct.ts`
+  // backward from the tip — a second implementation that inspects no mode, and
+  // so reconstructed content for files the chain had deleted. A correction
+  // minted against that phantom could not be replayed back.
+  return store.predictedContent(chainId, relPath);
 }
 
 export function mintCheckpoint(
@@ -202,11 +201,34 @@ export function mintCheckpoint(
   const treeOid = writeWorkingTreeObjects(store, witness);
 
   // k3: replay the chain and compare against the witness.
+  // {<COMPARED IN BOTH DIRECTIONS, over the UNION of what the working tree has
+  //  and what the chain believes is live. Comparing only the witness's paths
+  //  cannot see a file DELETED outside the capture pipeline: the checkpoint's
+  //  tree would correctly omit it, no divergence would be reported, and no
+  //  correction minted — the deletion silently absorbed, which is exactly what
+  //  R7 forbids and what decision 13's witness exists to catch. That hole was
+  //  real: an uncaptured delete produced `divergence: null` and left the chain
+  //  predicting a file the checkpoint had already dropped, so replay against
+  //  that checkpoint could never match again. ^law ^both-directions ^r7>}
   const predicted = new Map<string, Uint8Array>();
   const divergentPaths: string[] = [];
-  for (const [relPath, actualBytes] of witness) {
+  const allPaths = new Set<string>([...witness.keys(), ...store.chainPaths(chainId)]);
+  for (const relPath of allPaths) {
     const predictedBytes = predictedContent(store, chainId, relPath);
     predicted.set(relPath, predictedBytes);
+    const actualBytes = witness.get(relPath);
+    if (actualBytes === undefined) {
+      // Present in the chain, absent from the working tree: ALWAYS a
+      // divergence. The test is LIVENESS, not emptiness — `allPaths` is the
+      // union of the witness and the chain's LIVE paths, so a path missing from
+      // the witness is live in the chain by construction. An earlier form asked
+      // whether the predicted content was non-empty, which silently absorbed
+      // the one case that matters most: a file TRUNCATED to empty and still
+      // live, then deleted outside the capture pipeline. The chain went on
+      // predicting a live empty file the checkpoint had already dropped.
+      divergentPaths.push(relPath);
+      continue;
+    }
     if (!bytesEqual(predictedBytes, actualBytes)) divergentPaths.push(relPath);
   }
   divergentPaths.sort();
@@ -223,12 +245,22 @@ export function mintCheckpoint(
   let correctionOid: string | undefined;
   let correctionProcessWritingOid: string | undefined;
   if (divergentPaths.length > 0) {
-    const edits = divergentPaths.map((relPath) => ({
-      path: relPath,
-      kind: "boundary" as const,
-      previous: predicted.get(relPath)!,
-      next: witness.get(relPath)!,
-    }));
+    // A path the working tree no longer has is corrected by a DELETE — the
+    // mode-0 tombstone — not by a boundary edit to undefined bytes. The two are
+    // different events (§2.5: a delete is not a truncation), and only the
+    // tombstone makes the chain stop predicting a file that is gone.
+    const edits: Edit[] = divergentPaths.map((relPath) => {
+      const actual = witness.get(relPath);
+      if (actual === undefined) {
+        return { path: relPath, kind: "delete" as const, previous: predicted.get(relPath)! };
+      }
+      return {
+        path: relPath,
+        kind: "boundary" as const,
+        previous: predicted.get(relPath)!,
+        next: actual,
+      };
+    });
     correctionOid = store.save(chainId, {
       process: UNWRAPPED_PROCESS,
       instant,
@@ -322,9 +354,10 @@ export function mintCheckpoint(
   // value — not a re-run of the same motion, but the sealed ref's own job
   // (recording that this checkpoint oid is sealed) is already satisfied, so
   // this is treated as done rather than surfaced as a conflict.
-  if (store.refs.read(`refs/writ/chains/${writtenCheckpointOid}`) === null) {
-    store.sealChain(chainId, writtenCheckpointOid);
-  }
+  // Unconditional: sealChain is idempotent about the ref and ALWAYS records
+  // this chain's replay boundary, which the conditional form skipped whenever
+  // the sealed ref already existed.
+  store.sealChain(chainId, writtenCheckpointOid);
 
   const result: CheckpointResult = {
     commit: writtenCheckpointOid,
