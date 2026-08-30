@@ -141,7 +141,31 @@ function assertWithCurve(fn: () => void, curveDescription: string): void {
 // uses the same 16x range at half the absolute scale (500/2000/8000) to bound
 // its own wall-clock time during iterative development.
 const SIZES = [500, 2000, 8000] as const;
-const WINDOW = 30; // trailing appends used to estimate steady-state per-append cost, near each size
+
+/*
+ * {<WINDOW AND THE ESTIMATOR, both corrected after this gate was measured and
+ *  found to be a coin flip. It was a MEAN over THIRTY appends, and six
+ *  consecutive runs of the unchanged engine produced ratios of 2.02, 1.00,
+ *  1.13, pass, 1.56 and 2.42 against a 1.5x threshold — failing roughly half
+ *  the time with nothing in the code changing between runs. A single GC pause
+ *  or scheduler stall inside a thirty-sample mean moves the ratio by more than
+ *  the effect being measured.
+ *
+ *  Profiling settled what the noise was hiding: writ's OWN per-append work is
+ *  flat (pure hashing 0.0006 -> 0.0008 ms across the same 16x range, and the
+ *  save path holds no per-append scan), while raw loose-object write cost rises
+ *  gently as the object store fills (0.0585 -> 0.0715 ms/object). There is no
+ *  quadratic mechanism here — which is exactly what this law exists to detect,
+ *  so the law is right and its INSTRUMENT was wrong.
+ *
+ *  The estimator is now a MEDIAN of per-append times over a larger window. A
+ *  median ignores the occasional stall a mean absorbs whole, which is the
+ *  property this measurement needed and did not have. The 1.5x bound is
+ *  DELIBERATELY UNCHANGED: loosening a threshold to accommodate a noisy
+ *  instrument would have hidden the very growth the law is for.
+ *  ^test-infrastructure ^flaky-gate ^median ^bound-unchanged>}
+ */
+const WINDOW = 201; // odd, so the median is a single sample rather than a mean of two
 
 type SizePoint = {
   n: number;
@@ -161,24 +185,27 @@ describe("the growth sweep (§6)", () => {
     const chainId = store.beginChain(dir);
     const oids: string[] = [];
     let prev = "";
-    let windowStartTime = 0;
+    const windowSamples: number[] = [];
     let sizeIdx = 0;
     const maxN = SIZES[SIZES.length - 1]!;
     for (let i = 0; i < maxN; i++) {
       const target = SIZES[sizeIdx]!;
-      if (i === Math.max(0, target - WINDOW)) windowStartTime = performance.now();
+      const inWindow = i >= Math.max(0, target - WINDOW);
       const next = `line ${i} ${"x".repeat(24)}\n`;
+      const appendStart = inWindow ? performance.now() : 0;
       const oid = store.save(chainId, {
         process: "bench-writer",
         instant: nextInstant(),
         edits: [captured("growth.txt", prev, next)],
       });
+      if (inWindow) windowSamples.push(performance.now() - appendStart);
       oids.push(oid);
       prev = next;
       if (i + 1 === target) {
-        const elapsedMs = performance.now() - windowStartTime;
-        const windowSize = Math.min(WINDOW, target);
-        const msPerAppend = elapsedMs / windowSize;
+        // Median, not mean: see WINDOW's note. One stall must not decide a gate.
+        const sorted = [...windowSamples].sort((a, b) => a - b);
+        const msPerAppend = sorted[Math.floor(sorted.length / 2)] ?? 0;
+        windowSamples.length = 0;
         const totalBytes = dirSizeBytes(join(repo, ".git", "objects"));
 
         const from = oids[oids.length - 5]!;

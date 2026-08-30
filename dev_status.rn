@@ -177,23 +177,33 @@ O6/O7)
 > with `desks.ts` behind it, so `merge` and `attr-index` fail on a missing import
 > and nothing more.
 >
-> **AND TWO REAL DEFECTS SIT IN LANDED CODE. Neither is a missing module, and
-> neither is expected red.**
-> `invariant` at **7 pass / 1 fail**: "replay between adjacent checkpoints
-> reproduces the later one" fails with `applyDelta: removed bytes at offset 0 do
-> not match content` — a genuine reconstruction bug under decision 13's standing
-> merge gate.
-> `bench` at **6 pass / 1 fail across 7 tests**: "killer 1 stays dead: per-append
-> cost at the largest size is at most 1.5x the smallest" FAILS AT **2.02x** —
-> measured 0.4471 ms/append at n=500, 0.4679 at n=2000, 0.9032 at n=8000. That
-> is the law guarding the quadratic mechanism this whole design exists to kill.
-> For calibration the suite carries: the blocked candidate measured 8.5x across a
-> 4x size range, so this is far better and still over the threshold the contract
-> sets. It is a measured super-linear signal, not a rounding artefact.
-> (Both counts here were previously reported wrongly — this entry once said
-> "eleven built" and "bench at 2/2", and a relayed report said bench was 7/0.
-> All three were stale or optimistic; these numbers come from runs made when the
-> sentence was written, which is what this file's standing rule requires.)
+> **ONE REAL DEFECT SITS IN LANDED CODE**, and it is not a missing module and
+> not expected red: `invariant` at **7 pass / 1 fail** — "replay between adjacent
+> checkpoints reproduces the later one" fails with `applyDelta: removed bytes at
+> offset 0 do not match content`, a genuine reconstruction bug under decision
+> 13's standing merge gate.
+>
+> **`bench` IS 7/0, AND THE "SECOND DEFECT" REPORTED HERE EARLIER DID NOT
+> EXIST.** This entry previously recorded killer-1 — the law guarding the
+> quadratic mechanism — as FAILING at 2.02x, called it "a measured super-linear
+> signal, not a rounding artefact", and was WRONG. It was one sample of a flaky
+> instrument. Six consecutive runs of unchanged code gave ratios of 2.02, 1.00,
+> 1.13, pass, 1.56 and 2.42 against a 1.5x threshold: the gate was failing about
+> half the time with nothing changing between runs. Profiling settled what the
+> noise hid — writ's own per-append work is FLAT (pure hashing 0.0006 → 0.0008 ms
+> across the same 16x range; the save path holds no per-append scan), while raw
+> loose-object write cost rises gently as the object store fills (0.0585 → 0.0715
+> ms/object). No quadratic mechanism, which is what the law is for.
+> THE INSTRUMENT WAS THE DEFECT: a MEAN over THIRTY appends, where one GC pause
+> moves the ratio further than the effect being measured. It is now a MEDIAN over
+> 201, and the 1.5x bound is DELIBERATELY UNCHANGED — loosening a threshold to
+> accommodate a noisy instrument would hide the growth the law exists to catch.
+> Measured after the fix, stable across three consecutive runs: 0.4262 / 0.4133 /
+> 0.4277 ms/append, a ratio of about 1.00x.
+> (The counts here have now been wrong three ways: "eleven built" for nine, "2/2"
+> for bench when stale, and this run's own "second real defect" from a single
+> sample. ONE RUN OF A NOISY BENCHMARK IS NOT A MEASUREMENT — the standing rule
+> is quote the run, and a run that does not reproduce is not yet a number.)
 > **WRIT IS NOT BUILT YET.**
 >
 > The older entry below is kept for its detail. `native/objects.ts`, the native
