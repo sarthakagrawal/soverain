@@ -69,7 +69,15 @@ beforeAll(() => {
   repo = mkdtempSync(join(tmpdir(), "writ-reconstruct-"));
   execFileSync("git", ["init", "--object-format=sha256", "-q", repo]);
 });
-afterAll(() => rmSync(repo, { recursive: true, force: true }));
+// The 30 s budget is CLEANUP, not measurement. This suite's fixtures build
+// chains totalling well over eleven thousand saves, and since `openStore` began
+// honouring `indexRoot` the jump-delta ladder actually PERSISTS — so the tree
+// being removed now holds the ladder's files as well as every loose object,
+// and `rmSync` over that many entries exceeds bun's 5000 ms default. The
+// timeout was a real, benign consequence of fixing the placement law: before
+// the fix the ladder was discarded and there was less to delete. Nothing is
+// asserted here, so the raise cannot mask anything.
+afterAll(() => rmSync(repo, { recursive: true, force: true }), 30_000);
 
 const b = (s: string): Uint8Array => new TextEncoder().encode(s);
 

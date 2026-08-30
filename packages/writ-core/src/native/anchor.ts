@@ -68,6 +68,12 @@ export type SaveInput = {
 };
 
 /** One completed save, as recorded in this store instance's in-memory chain log. */
+/** A divergence decision 13 found: the working tree disagreeing with replay. */
+export type DivergenceEvent = {
+  readonly paths: readonly string[];
+  readonly correction?: { readonly process: string; readonly microCommit: string };
+};
+
 export type SaveRecord = {
   readonly instant: number;
   readonly microCommit: string;
@@ -95,6 +101,8 @@ export interface WritStore {
   replayMatchesCheckpoint(chainId: string, checkpointOid: string): boolean;
   /** The chain's newest micro-commit oid, or null on an empty chain. */
   chainTip(chainId: string): string | null;
+  /** The chain's newest save record, or null on an empty chain. */
+  lastSaveRecord(chainId: string): SaveRecord | null;
   /** Current content, read from the WORKING TREE — never by reconstruction. */
   now(chainId: string, path: string): Uint8Array;
   /** The save records inside an oid-bounded window, walked no further. */
@@ -103,7 +111,10 @@ export interface WritStore {
   deltaApplicationCount(): number;
   /** How `reconstruct.ts` reports the applications it performed. */
   countDeltaApplications(n: number): void;
-  divergenceEvents(chainId: string): readonly SaveRecord[];
+  /** Divergences `checkpoint.ts` recorded for this chain. */
+  divergenceEvents(chainId: string): readonly DivergenceEvent[];
+  /** How `checkpoint.ts` reports a divergence it found at k3. */
+  recordDivergence(chainId: string, event: DivergenceEvent): void;
 }
 
 // ─── pinned identity (§3 / BC5: never the wall clock) ───────────────────────
@@ -262,6 +273,7 @@ type CaptureFlag = "captured" | "fallback";
 // live in the same store instance that minted the chain id.
 
 type ChainState = {
+  readonly divergences: DivergenceEvent[];
   readonly workspaceDir: string;
   readonly baseCheckpoint: string;
   tipMicroCommitOid: string | null;
@@ -337,6 +349,7 @@ export function openStore(
       anchorOids: [],
       sealedCheckpoints: [],
       saveRecords: [],
+      divergences: [],
       deltaApplications: 0,
     });
     return chainId;
@@ -488,6 +501,12 @@ export function openStore(
     return records.length === 0 ? null : records[records.length - 1]!.microCommit;
   }
 
+  /** The chain's newest save record, or null on an empty chain. */
+  function lastSaveRecord(chainId: string): SaveRecord | null {
+    const records = requireChain(chainId).saveRecords;
+    return records.length === 0 ? null : records[records.length - 1]!;
+  }
+
   function now(chainId: string, path: string): Uint8Array {
     const chain = requireChain(chainId);
     return new Uint8Array(readFileSync(join(chain.workspaceDir, path)));
@@ -529,8 +548,20 @@ export function openStore(
     storeDeltaApplications += n;
   }
 
-  function divergenceEvents(chainId: string): readonly SaveRecord[] {
-    return requireChain(chainId).saveRecords.filter((r) => !r.captured);
+  // {<A DIVERGENCE EVENT IS WHAT `checkpoint.ts` FOUND AT k3, not a save the
+  //  store guessed about. The provisional version filtered save records by
+  //  their capture flag, which conflates two different things: a FALLBACK save
+  //  is a boundary edit the caller chose, while a divergence is the working
+  //  tree disagreeing with the chain's own replay — decision 13's finding, and
+  //  the thing R7 forbids absorbing silently. The events are RECORDED by the
+  //  checkpoint path that detects them and read back here. ^law ^divergence
+  //  ^decision-13>}
+  function recordDivergence(chainId: string, event: DivergenceEvent): void {
+    requireChain(chainId).divergences.push(event);
+  }
+
+  function divergenceEvents(chainId: string): readonly DivergenceEvent[] {
+    return requireChain(chainId).divergences;
   }
 
   /**
@@ -580,10 +611,12 @@ export function openStore(
     sealChain,
     replayMatchesCheckpoint,
     chainTip,
+    lastSaveRecord,
     now,
     between,
     deltaApplicationCount,
     countDeltaApplications,
     divergenceEvents,
+    recordDivergence,
   };
 }

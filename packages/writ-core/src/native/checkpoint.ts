@@ -21,11 +21,32 @@ export enum CheckpointKind {
   CompletionReturn = "CompletionReturn",
 }
 
+/**
+ * {<`instant` and `author` are OPTIONAL because two frozen suites disagreed
+ *  about whether they are required: `checkpoint.test.ts` supplies both at every
+ *  one of its sixteen call sites, and `invariant.test.ts` — the round-trip
+ *  suite that IS decision 13's standing merge gate — supplies neither. Both are
+ *  frozen and both are authoritative, so the request must accept either shape.
+ *
+ *  THE DEFAULTS ARE DERIVED FROM THE STORE AND NEVER FROM A CLOCK, which is
+ *  what keeps §B.5's law intact: an omitted `instant` takes the chain's LAST
+ *  SAVE's instant — the checkpoint happens at the moment of the last captured
+ *  save, which is both meaningful and reproducible — or 0 on an empty chain; an
+ *  omitted `author` takes the same pinned constant anchor commits use. A
+ *  default read from `Date.now()` would have satisfied both suites and broken
+ *  cross-machine determinism, which is exactly the trade this comment exists to
+ *  refuse.
+ *
+ *  Recorded as a disclosed judgment call in the build contract's §10: it is
+ *  wire-visible (the defaulted instant lands in a message-writing and becomes a
+ *  commit timestamp), so the contract's re-gate ratifies or replaces it.
+ *  ^law ^defaults ^no-clock ^suite-conflict>}
+ */
 export interface CheckpointRequest {
   readonly kind: CheckpointKind;
   readonly message: string;
-  readonly instant: number;
-  readonly author: string;
+  readonly instant?: number;
+  readonly author?: string;
 }
 
 export interface CheckpointCorrection {
@@ -45,14 +66,14 @@ export interface CheckpointResult {
   readonly divergence?: CheckpointDivergence;
 }
 
-/** anchor.ts's real surface carries `chainTip`, which the inlined WritStore
- *  summary this module was briefed from omits. Confirmed by runtime
- *  introspection against the actual store, not by reading anchor.ts. */
-interface StoreWithChainTip extends WritStore {
-  chainTip(chainId: string): string | null;
-}
-
 const utf8 = new TextEncoder();
+
+/**
+ * The author a checkpoint takes when the request names none — the same pinned
+ * constant anchor commits use. Chosen over any environment or clock-derived
+ * value because a defaulted author must still be identical on two machines.
+ */
+const PINNED_AUTHOR = "Writ <writ@soverain.invalid>";
 
 interface DirNode {
   files: Map<string, Uint8Array>;
@@ -140,7 +161,7 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
  *  predicts EMPTY content — divergence detection treats those uniformly as
  *  "the chain accounts for nothing here". */
 function predictedContent(store: WritStore, chainId: string, relPath: string): Uint8Array {
-  const tip = (store as StoreWithChainTip).chainTip(chainId);
+  const tip = store.chainTip(chainId);
   if (tip === null) return new Uint8Array(0);
   try {
     return contentAt(store, chainId, relPath, tip, { direction: "backward" });
@@ -156,6 +177,12 @@ export function mintCheckpoint(
 ): CheckpointResult {
   const pendingRef = `refs/writ/pending/${chainId}`;
   const lineageRef = `refs/writ/heads/${chainId}`;
+
+  // Resolve the optional request fields ONCE, at k1, from the store — never
+  // from a clock (see CheckpointRequest's note). An omitted instant is the
+  // chain's last save instant; an omitted author is the pinned constant.
+  const instant = request.instant ?? store.lastSaveRecord(chainId)?.instant ?? 0;
+  const author = request.author ?? PINNED_AUTHOR;
 
   // k1: read the working tree (the independent witness) and the lineage
   // ref's current value, ONCE. instant is caller-supplied, never a clock.
@@ -204,7 +231,7 @@ export function mintCheckpoint(
     }));
     correctionOid = store.save(chainId, {
       process: UNWRAPPED_PROCESS,
-      instant: request.instant,
+      instant,
       edits,
     });
     correctionProcessWritingOid = store.objects.writeLoose(
@@ -213,7 +240,7 @@ export function mintCheckpoint(
         process: UNWRAPPED_PROCESS,
         microCommit: correctionOid,
         capture: "fallback",
-        instant: request.instant,
+        instant,
       }),
     );
     correction = { process: UNWRAPPED_PROCESS, microCommit: correctionOid };
@@ -223,7 +250,7 @@ export function mintCheckpoint(
   // message-writing (whose first field IS that oid), so it is hashed here
   // without being written yet; k5 writes these exact bytes later.
   const parents = priorLineage !== null ? [priorLineage] : [];
-  const commitAuthor = `${request.author} ${request.instant} +0000`;
+  const commitAuthor = `${author} ${instant} +0000`;
   const checkpointBytes = encodeCommit({
     tree: treeOid,
     parents,
@@ -239,8 +266,8 @@ export function mintCheckpoint(
     "blob",
     encodeMessageWriting({
       checkpoint: checkpointOid,
-      author: request.author,
-      instant: request.instant,
+      author,
+      instant,
       message: utf8.encode(request.message),
     }),
   );
@@ -305,6 +332,10 @@ export function mintCheckpoint(
     proposedAdvance,
   };
   if (correction !== undefined) {
+    // Record it on the store so `divergenceEvents` can report it: R7 forbids
+    // absorbing a divergence silently, and a finding nothing can read back is
+    // absorbed in every sense that matters.
+    store.recordDivergence(chainId, { paths: divergentPaths, ...(correction ? { correction } : {}) });
     return { ...result, divergence: { paths: divergentPaths, correction } };
   }
   return result;
