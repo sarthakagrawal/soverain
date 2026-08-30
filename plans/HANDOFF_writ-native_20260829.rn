@@ -298,6 +298,32 @@ announced itself as anything but a result. A stray
 written and caught during this run's suite edits, which is the same disease at
 the assertion level. ^hazard ^vacuous-green ^phantom-red ^both-directions>}
 
+## 4a — THE PHASE A CLOSURE IS COMMITTED AND UNLANDED, blocked on a checkout
+
+{<STATE: the closure commit exists, is gated, and could not be landed by this
+seat. `4baef9a` on branch `writ/phase-a-closure` — nine paths, ADR-0045
+Accepted, gate verdict `reviews/writ-native-phase-a-closure-verdict.rn` with all
+six conditions taken — is a TRUE FAST-FORWARD from `main` at `09a2107`.
+
+WHY IT DID NOT LAND: `main` is checked out in ANOTHER SESSION'S worktree,
+`/Users/atlantic-01/dev/soverain2/.worktrees/fleet-status`, and git refused the
+fetch with "refusing to fetch into branch 'refs/heads/main' checked out at …".
+That refusal is correct and was not worked around. Moving the ref under a live
+checkout would leave that session's index and working tree inconsistent with its
+own HEAD — the cross-session damage this run's tree discipline exists to
+prevent — and `git update-ref` would have bypassed the very check that fired.
+Three earlier tranches landed cleanly because nothing held `main` then.
+
+TO LAND IT, from any worktree where `main` is NOT checked out, or from the
+holder itself:
+`git fetch . writ/phase-a-closure:main` (fails safe if `main` has moved), then
+the gate's own post-landing checks: `git diff 09a2107..main --name-only` prints
+exactly nine paths; the ADR at the new tip differs from
+`.renown/analysis/writ-native-run2-frozen/adr-0045-round8-frozen.rn` ONLY in its
+Status section; and the repo's ADR verdict reader prints `accepted` for
+ADR-0045. If any check fails, the landing was the wrong operation — undo it
+before anything else lands. ^blocked ^landing ^checkout-contention>}
+
 ## 4b — EXECUTED. Kept as the landing procedure, which four tranches now used
 
 {<STATUS: executed. The third docs tranche landed at `0d64cd1`, and the Phase A
