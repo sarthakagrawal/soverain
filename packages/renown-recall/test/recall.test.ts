@@ -136,7 +136,7 @@ import { cpSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRational, type Rational } from "../../../fleet/src/goodwill/rational.ts";
+import { parseRational, type Rational } from "../../../fleet/src/will/rational.ts";
 import { indexCorpus } from "../../renown-index/src/indexer.ts";
 import { openIndex, type IndexHandle } from "../../renown-index/src/schema.ts";
 

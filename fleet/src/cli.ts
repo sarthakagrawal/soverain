@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { deploymentArtifactDigest } from "./artifacts.ts";
 import { runDarksightCommand } from "../darksight/cli.ts";
-import { runGoodwillCommand } from "./goodwill/cli.ts";
+import { runWillCommand } from "./will/cli.ts";
 import { deriveCapabilityLedger } from "./capabilities.ts";
 import { gateCandidate, formatGateResult } from "./gate.ts";
 import type { FleetSnapshot } from "./model.ts";
@@ -112,11 +112,12 @@ function readSnapshot(path: string): FleetSnapshot {
 }
 
 switch (command) {
-  case "goodwill": {
+  case "will":
+  case "goodwill": {  // legacy alias, kept during the transition
     const portText = parsed.values.port;
     const port = portText === undefined ? undefined : Number(portText);
     if (port !== undefined && (!Number.isInteger(port) || port <= 0 || port > 65535)) throw new Error("--port must be an integer from 1 to 65535");
-    const exitCode = await runGoodwillCommand({
+    const exitCode = await runWillCommand({
       action: parsed.positionals[1] ?? "help",
       root,
       ...(parsed.values.db ? { db: parsed.values.db } : {}),
@@ -284,7 +285,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
     break;
   }
   default:

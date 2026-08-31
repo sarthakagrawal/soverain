@@ -12,7 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 
-import { rational, type Rational } from "../../../fleet/src/goodwill/rational.ts";
+import { rational, type Rational } from "../../../fleet/src/will/rational.ts";
 
 // ─── The ledger's on-disk shape (as `ledger.ts` writes it) ──────────────────
 
