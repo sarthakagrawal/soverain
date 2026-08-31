@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -324,20 +324,51 @@ export class DarksightRuntime {
         const root = this.#requireRoot();
         const path = existingFileWithin(root, requiredString(params, "path"));
         const text = readFileSync(path, "utf8");
+        const relativePath = relative(root, path).split("\\").join("/");
+        // Authoring is gated per document kind, not globally. Only `.rn` waits
+        // on the workbench ceremony; markdown carries no Renown semantics.
+        const document = this.#corpus?.documents.find((entry) => entry.path === relativePath);
+        const authorable = document !== undefined && document.kind !== "rn" && this.#trusted;
         return {
-          path: relative(root, path).split("\\").join("/"),
+          path: relativePath,
           text,
           versionToken: createHash("sha256").update(text).digest("hex"),
-          writable: false,
-          authoring: "workbench-required",
+          writable: authorable,
+          authoring: authorable ? "native" : "workbench-required",
         };
       }
-      case "document.save":
+      case "document.save": {
         this.#requireTrusted();
-        throw new DarksightRequestError(-32040, ".rn authoring requires the human-ratified @soverain/renown-workbench save operation", {
-          path: requiredString(params, "path"),
-          operation: "workbench.documentSave",
-        });
+        const root = this.#requireRoot();
+        const requested = requiredString(params, "path");
+        const path = existingFileWithin(root, requested);
+        const relativePath = relative(root, path).split("\\").join("/");
+        const document = this.#corpus?.documents.find((entry) => entry.path === relativePath);
+        if (document === undefined || document.kind === "rn") {
+          throw new DarksightRequestError(-32040, ".rn authoring requires the human-ratified @soverain/renown-workbench save operation", {
+            path: requested,
+            operation: "workbench.documentSave",
+          });
+        }
+        const current = readFileSync(path, "utf8");
+        const expected = optionalString(params, "versionToken");
+        const currentToken = createHash("sha256").update(current).digest("hex");
+        if (expected !== undefined && expected !== currentToken) {
+          throw new DarksightRequestError(-32041, "the document changed on disk since it was opened", {
+            path: relativePath,
+            versionToken: currentToken,
+          });
+        }
+        const text = requiredString(params, "text");
+        writeFileSync(path, text);
+        const corpus = await this.#refreshCorpus();
+        return {
+          saved: true,
+          path: relativePath,
+          versionToken: createHash("sha256").update(text).digest("hex"),
+          corpus,
+        };
+      }
       case "lsp.acceptCompletion": {
         const root = this.#requireRoot();
         const doc = relativeDocument(root, requiredString(params, "path"), requiredString(params, "text"));
