@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { backfillTradeoffUsefulness } from "./backfill.ts";
 import { ingestGitLedger } from "./git-ledger.ts";
+import { ingestHouseLedger, readEngagementSources } from "./house-ledger.ts";
 import { ingestInfluenceStamps, syntheticPrincipleRef } from "./influence-scan.ts";
 import { replayTide, runTide, shadowTidePolicy } from "./tide.ts";
 import { rational } from "./rational.ts";
@@ -115,6 +116,20 @@ export async function runWillCommand(options: WillCliOptions): Promise<number> {
       process.stdout.write(`${canonicalJson({ principal, ...report })}\n`);
       return 0;
     }
+    if (options.action === "ingest-house") {
+      // ADR-0020 sec. 3: the content channel. --input names a JSON config
+      // of the seven per-site engagement.ndjson locations:
+      //   [{"site": "sarthak-one", "path": "/abs/path/engagement.ndjson"}, ...]
+      // A site with no file yet reads as an empty log (readEngagementSources),
+      // never an error, so a partially-wired set of sites is not a failure.
+      if (!options.input) throw new Error("fleet will ingest-house requires --input <sites.json>");
+      const principal = options.principal ?? "primary-superuser";
+      const configs = loadJson(options.input) as readonly { readonly site: string; readonly path: string }[];
+      const sources = readEngagementSources(configs);
+      const report = ingestHouseLedger(sources, store, principal);
+      process.stdout.write(`${canonicalJson({ principal, ...report })}\n`);
+      return 0;
+    }
     if (options.action === "scan-influence") {
       const principal = options.principal ?? "primary-superuser";
       const report = ingestInfluenceStamps(options.root, store, principal);
@@ -222,7 +237,7 @@ export async function runWillCommand(options: WillCliOptions): Promise<number> {
       });
       return 0;
     }
-    process.stdout.write("fleet will commands: adapters, interfaces, ingest --input <events>, ingest-git [--principal <id>], scan-influence [--principal <id>], tide-run [--as-of <utc>] [--principal <id>], tide-replay [--tide <id>], tide-report, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
+    process.stdout.write("fleet will commands: adapters, interfaces, ingest --input <events>, ingest-git [--principal <id>], ingest-house --input <sites.json> [--principal <id>], scan-influence [--principal <id>], tide-run [--as-of <utc>] [--principal <id>], tide-replay [--tide <id>], tide-report, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
     return options.action === "help" ? 0 : 2;
   } finally {
     store.close();
