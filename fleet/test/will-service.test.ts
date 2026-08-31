@@ -1,0 +1,70 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { decisionCandidateDigest, decisionChangedLines } from "../src/will/candidate.ts";
+import { willDigest } from "../src/will/canonical.ts";
+import { createDecisionPacket, type FleetDecisionPacket, type FleetDecisionPacketBody } from "../src/will/decisions.ts";
+import { handleWillRequest, type WillServiceContext } from "../src/will/service.ts";
+import { WillStore } from "../src/will/store.ts";
+
+const root = join(import.meta.dir, "../..");
+const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+const digest = willDigest("fixture");
+
+function packetBody(protection: FleetDecisionPacketBody["protection"] = "unprotected"): FleetDecisionPacketBody {
+  const exactPaths = ["fleet/README.md"];
+  return {
+    schema: "fleet-decision-packet@1", packetId: `packet:${protection}`, question: "Approve this exact Will review documentation?", recommendation: "approve",
+    expectedBenefit: "Makes the review contract visible without granting authority.", summary: "The candidate documents the existing local Will review path.",
+    evidence: ["The exact candidate bytes are content-addressed."], counterarguments: ["The evidence corpus is still synthetic."], uncertainty: "Low about bytes; high about product lift.", sensitivity: "The disposition holds across the approved weight grid.",
+    baseCommit: head, candidateDigest: protection === "unprotected" ? decisionCandidateDigest(root, exactPaths) : digest, exactPaths, changedLines: decisionChangedLines(root, head, exactPaths),
+    proposalDigest: digest, auditDigest: digest, gateEvidenceDigest: digest, nonce: "fixture-nonce", enforcement: "advisory", protection,
+    ...(protection === "receipt-gated" ? { protectedChangeId: "fixture-change" } : {}), rollback: "Discard the uncommitted documentation change.", createdAt: "2026-08-19T00:00:00Z", expiresAt: "2099-08-20T00:00:00Z",
+  };
+}
+
+function context(store: WillStore): WillServiceContext {
+  return { root, store, principal: "primary-superuser", assetsRoot: join(root, "fleet/will-inbox") };
+}
+
+async function install(store: WillStore, packet: FleetDecisionPacket): Promise<void> {
+  store.appendDecisionPacket({ ...packet, createdAt: packet.createdAt });
+}
+
+describe("Fleet Will inbox service", () => {
+  test("serves a CSP-bound b&w-thinking interface with exact revision provenance", async () => {
+    const store = new WillStore(":memory:"); const response = await handleWillRequest(new Request("http://fleet.local/"), context(store)); const html = await response.text();
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'"); expect(html).toContain("data-principle-revision=\"def-v4\""); expect(html).toContain("Approve exact change"); store.close();
+  });
+
+  test("times the exact decision on the server after first presentation", async () => {
+    const store = new WillStore(":memory:"); const packet = createDecisionPacket(packetBody()); await install(store, packet);
+    const stateResponse = await handleWillRequest(new Request("http://fleet.local/api/state"), context(store));
+    const state = await stateResponse.json() as { activePacket: FleetDecisionPacket; presentation: { presentedAt: string } };
+    expect(state.activePacket.packetDigest).toBe(packet.packetDigest); expect(state.presentation.presentedAt).toEndWith("Z");
+    const response = await handleWillRequest(new Request("http://fleet.local/api/decisions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ packetDigest: packet.packetDigest, decision: "approve", reason: "Exact bytes reviewed." }) }), context(store));
+    const receipt = await response.json() as { decision: string; decisionDurationMs: number };
+    expect(receipt.decision).toBe("approve"); expect(receipt.decisionDurationMs).toBeLessThan(60_000); expect(store.decisionPackets()).toHaveLength(0); store.close();
+  });
+
+  test("withholds receipt-gated packets before interruption when signing is unavailable", async () => {
+    const store = new WillStore(":memory:"); const packet = createDecisionPacket(packetBody("receipt-gated")); await install(store, packet);
+    const response = await handleWillRequest(new Request("http://fleet.local/api/state"), context(store));
+    const state = await response.json() as { activePacket: unknown; blockedReason: string; presentation: unknown };
+    expect(state.activePacket).toBeNull(); expect(state.presentation).toBeNull(); expect(state.blockedReason).toContain("signature"); store.close();
+  });
+
+  test("withholds a byte-stale unprotected packet before interruption", async () => {
+    const store = new WillStore(":memory:"); const packet = createDecisionPacket({ ...packetBody(), candidateDigest: digest }); await install(store, packet);
+    const response = await handleWillRequest(new Request("http://fleet.local/api/state"), context(store));
+    const state = await response.json() as { activePacket: unknown; blockedReason: string };
+    expect(state.activePacket).toBeNull(); expect(state.blockedReason).toContain("bytes changed"); store.close();
+  });
+
+  test("records an abandoned presented card as insufficient", async () => {
+    const store = new WillStore(":memory:"); const packet = createDecisionPacket(packetBody()); await install(store, packet);
+    store.presentDecisionPacket(packet.packetDigest, "2000-01-01T00:00:00Z");
+    await handleWillRequest(new Request("http://fleet.local/api/state"), context(store));
+    expect(store.decisionPackets()).toHaveLength(0); store.close();
+  });
+});

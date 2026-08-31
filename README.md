@@ -672,151 +672,133 @@ Renown's semantics is order-theoretic, not geometric. Sequences nest but never p
 
 Memore extends the concept of memory, across both AI and human agents. It is pronounced like "memoir" for good reason — in addition to being one of the highest forms of art, memoirs are stylized memories — they mix fact and fiction in an effort to create truth beyond what can be discovered in reality.
 
-Memore exposes one base type for users: spectacles. Spectacles are ways of looking at things, and include deterministic guarantees — checked by ArkType at compile time, enforced by the daemon and its shims at run time — along with natural language guidance about how that thing is done. A "spectacle" is also something visually striking, and a well written spectacle should lead to spectacles in your work.
+Memore exposes one base type for users: narratives. A narrative is a single lesson about a memory. A memory is anything the agent did at all — memory is the full record of every thought an agent has ever had, every decision it has ever made, and every result it ever got back. The agent does not write this record; it is written for the agent. Thoughts are the agent's own output, decisions are the audit loop's entries (which grounded scope asked, what it proposed, what the broker answered), and results are whatever came back. Memore keeps them in order as one renown document per agent, and every entry is a sequence — memore appends the `^author` provenance meta-tags as it records:
+
+```renown
+{<^memory(decision) ^at1755734400 ^author(EngineBuilder)
+EngineBuilder asked fs.write on src/lexer.ts ^allowed>}
+{<^memory(result) ^at1755734402 ^author(EngineBuilder)
+bun test — 41 passed, 2 failed: parser/unicode.test.ts ^exit1>}
+{<^memory(thought) ^at1755734410 ^author(EngineBuilder)
+the unicode failures began when I normalized input in the lexer, not the parser>}
+```
+
+Nothing here is a narrative yet. A memory is a fact about the past. A narrative is what was learned from it, and it is written *into* the memory, in renown, as a nested sequence carrying `^narrative`. One memory, two lessons:
+
+```renown
+{<^memory(result) ^at1755734402 ^author(EngineBuilder)
+bun test — 41 passed, 2 failed: parser/unicode.test.ts ^exit1
+	{<^narrative normalize at the boundary where bytes become text, never downstream of it>}
+	{<^narrative a test that fails on unicode and passes on ascii is a lexer bug until proven otherwise>}
+>}
+```
+
+A narrative contains exactly one lesson. Two lessons are two narratives — a memory can carry as many as it taught. The TypeScript is the same shape as the renown, and the representation is Renown's own three elements with the parent pinned to a memory:
 
 ```typescript
-import { scope } from "harkness"
-import { spectacle } from "memore"
+import { narrative, recall } from "memore"
 
-// the hard half: a deterministic guarantee. `never` is Harkness exclusion
-// packaged as a field — changes merge, always; rebase does not exist here
-const git_prefer_merge = spectacle({
-	never: scope({
-		operation: "'process.spawn'",
-		resource: {
-			kind: "'command'",
-			executable: "'git'",
-			subcommand: "'rebase'",
-		},
-	}),
+const unicodeRun = recall.one({ kind: "'result'", exit: 1, about: "unicode" })
+
+export const boundary_normalization = narrative({
+	of: unicodeRun,
+	lesson: `normalize at the boundary where bytes become text, never
+	downstream of it`,
 })
+```
+```typescript
+// a MemoryId is a SequenceId: any sequence in the record is a memory
+export type MemoryId = SequenceId
 
-
-// the spectacle contains the deterministic guarantee and the guidance — read by a human or injected as a prompt into an AI agent
-const commit_message = spectacle({
-	guarantee: git_prefer_merge,
-	guidance: `One imperative subject line under 50 characters, a blank line,
-	then a body explaining what changed and why — never how. The diff
-	already says how.`,
-})
-
-const git_merge_no_breaking = spectacle({
-	// a sealed guarantee: a deterministic script, pinned by content hash, that
-	// may only deny — arbitrary code can remove authority, never add it
-	guarantee: "./conformance/run-suite.ts",
-	guidance: "make sure the guarantee is evaluating if the potential merge changes the guaranteed functionality of the application per the documentation"
-})
-
-// spetacles compose the way scopes compose — spectacle(a, b) is intersection
-export const git = spectacle(git_merge_no_breaking, commit_message)
+// a narrative is a sequence whose parent is a memory and whose value is one
+// lesson — a restriction of Sequence, exactly as Rag is
+export type Narrative = Sequence & readonly [
+	of: MemoryId,
+	lesson: string,
+	rags: readonly RagId[],
+]
 ```
 
-A spectacle exported under the name of a command binds to that command — soverain compiles your `sva` the same way writ codegens `writ/desks`, so `export const git` shims `git` in every soverain-active terminal. The shim enforces `git_prefer_merge` deterministically: `git rebase` is refused, and `git pull` runs with merge preconfigured, so git never stops to ask which strategy reconciles divergent branches — conflicts still surface; strategy questions do not. `commit_message` rides the same shim through git's own commit-template mechanism — a human sees the guidance in their editor at commit time. An AI agent receives both halves through the type system instead: the Soverain scope assigned to the agent is intersected with the `git` spectacle, so the rebase exclusion is checked like any other Harkness permission, and the guidance is injected into the agent's prompt when it generates a commit message.
+Using a narrative is itself a memory. When an agent recalls `boundary_normalization` and acts on it, the decision is recorded with an influence rag, and the act's result is recorded after it, as always. If using the narrative in that particular instance triggers reflection on the narrative — it held, it failed, it held only under a condition — the narrative is treated as a memory and the reflection is written under it:
 
-spectacles take other spectacles as readily as config:
-
-```typescript
-const modular_change = spectacle({
-	guidance: `A modular change is the smallest edit that leaves the document
-	coherent: one idea, one seam, reviewable alone, reversible alone.
-	Make one at a time.`,
-})
-
-// a style of work: test-driven development. a spectacle is a Harkness scope,
-// so every guarantee Harkness scopes get, spectacles get too
-export const tdd = spectacle(git, modular_change)
+```renown
+{<^narrative normalize at the boundary where bytes become text, never downstream of it
+	{<^narrative this held for the parser and the CSV importer and failed for the
+	PDF path, where the boundary sits inside a library I do not own — the lesson
+	is about boundaries I control>}
+>}
 ```
 
-Memore spectacles aren't just composable with the other primitive types exposed by Soverain — they share one supertype. Under the hood, a tdd type and a builder type are both soverain processes, and what the broker enforces is any process's scope projection: the coordinates that name operations and resources.
-```typescript
-import { process } from "soverain"
-import { scope } from "harkness"
-import { Builder, tdd } from "sva"
+This is why memory in Soverain is a graph of sequences. Each narrative on a memory is an embedded sequence; each narrative that is then treated as a memory embeds a further narrative as a subsequence. Depth is unbounded, and the structure is Renown's: sequences nest but never partially overlap, so a record is a forest under containment, rags flow upward from a reflection to the lesson to the memory that taught it, and every recall query has one canonical answer.
 
-// the scope constructor is itself the canonical type of all scopes
-Builder.extends(scope)     // true — a builder constrains only p-scope
-tdd.extends(scope)         // false — a spectacle is not a scope
-tdd.extends(process)       // true — but every primitive is a process
-Builder.and(tdd)           // one .and(), no adapter: intersection of processes
+### Relevance is will
+
+*(Renamed from "goodwill" 2026-08-31 — see `principles/will.rn`. Same
+engine, same mechanism; "will" is the bequest and the volition, not the
+accounting residual. This section also has a pre-existing defect, flagged
+here rather than silently fixed: the code sample below imports `relevance`
+from `"memore"`, but `relevance()` is private and unexported in
+`packages/memore/src/memore.ts`, and `recall.narratives()` has no
+implementation — the snippet does not compile against the shipped package.
+Left as a known gap for whoever lands memore's public surface.)*
+
+Memore does not ask a model which memories matter. It computes it, with the same will engine that runs the gift economy elsewhere in the stack, and the result is a number an agent can trust because it cannot be asserted — only enacted.
+
+Every originating memory — a root of the record, a memory with no narrative above it — is a lens house of its own, and the agent is the evaluator principal of its own house. The agent's revealed preferences are its acts: which narratives it recalled and then acted on, and whether the act was accepted. Value is minted only at confirmed outcomes, never at declarations:
+
+- When an agent acts, it declares influence: `^influence(boundary_normalization, primary)` on the decision, naming every narrative known to have shaped the act, with materiality. Every declaration dilutes the others; an undeclared influence is a missing edge, never a repaired one.
+- When the outcome is revealed — the broker allowed the act, the tests passed, the writing was merged, accepted, or deployed on the superuser's ledger — will mints at the result and flows backward along the influence edges: result to decision, decision to the narratives it declared, narrative to the memory that taught it, and on down to the reflections beneath.
+- Will decays by half-life every tide. The decay rate is pinned as evaluator input, so a historical tide replays byte for byte.
+- Influence edges point backward in time only, so the graph is acyclic. Relevance is one pass over a DAG in reduced rational arithmetic — clock-free, model-free, network-free.
+
+```typescript
+import { recall, relevance } from "memore"
+
+// the relevance of a narrative is the decayed will that has flowed to it —
+// a reduced rational, never a float, identical on every replay
+relevance(boundary_normalization)   // 13/32
+
+// recall ranks by relevance; the top of the list is what a prompt receives
+recall.narratives({ about: "unicode", limit: 5 })
 ```
 
-All of your scopes can have the same git spectacle:
-```typescript
-// sva/scopes.ts — the override that the Quickstart's "scope" sugar resolves to
-import { scope as base } from "harkness"
-import { git } from "./spectacles"
+The constitution of will carries over unchanged. Relevance evaluates memories, never agents. It ranks and explains; deterministic gates decide — no recall result is ever an input to `allows()`. And the ledger is the gradient: an agent that can read its own relevance ledger can climb it, so the model is more useful once Harkness provable separation lands and the ledger can be walled from the agent it values. The types land now, because this is how memory, memoir, and effectiveness are modeled across the ecosystem, and the wall is what will make the model honest.
 
-// merge() returns a new constructor: every scope it defines is .and()'d with
-// git, so every scope you make carries the spectacle
-export const scope = base.merge(git)
-```
-This is one of the beautiful conceits of making types first class. The casing convention is one rule long: everything the libraries ship is lowercase, and so is every ambient default you export from sva — including command-bound names like `git`, which must match their command. Types you name for yourself may take the upper case to mark them as yours: `Builder`, `Editor`, `RedTests`. One glance tells you whose rule you are reading. As you develop your own defaults, you can create your own types in your "sva" directory. This enables you to have fine-grained control over your system.
+### Memoir
 
-The tdd spectacle is a process like any other — the broker enforces its scope projection — but it names no files: the file dimension stays maximally permissive, so tdd neither adds nor subtracts a single read, write, or execution of its own. It constrains exactly what it names: how work proceeds, never what may be touched. This is by design. Test-driven development is a style of work. Any agent (builder, breaker, writer, designer) may want to work in that style.
-```typescript
-import { Builder, Designer, tdd } from "sva"
+`memore memoir` compiles a record the way renown compiles a document: narratives ranked by relevance, roots first, reflections beneath their lessons, fact from the record and the stylization that surviving relevance provides. It is what an agent reads at the start of a session, and it is what a human reads to learn what an agent has learned.
 
-// intersection, not union: a spectacle constrains, and constraints conjoin.
-// tdd names no files, so it removes nothing — permissions pass through
-// untouched, and the discipline binds on top
-export const TddBuilder = Builder.and(tdd)
-export const TddDesigner = Designer.and(tdd)
+```bash
+memore memoir EngineBuilder              # the whole memoir, ranked
+memore memoir EngineBuilder --about unicode --limit 5
+memore memoir EngineBuilder --tide 2026-08-14   # replayed at a past tide, byte-identical
 ```
 
-spectacles have natural composition with Desks too.
+### Narratives are processes
+
+A narrative is a soverain process like every primitive, so every projection is already there — but notice what a narrative does not have. A sprint acts; a narrative remembers. A sprint is a linked list with a pinned spine; a narrative is a forest with no spine at all — nothing in memore is enacted, pinned, or enforced. A sprint's tissue is judged; a narrative's lesson is weighed, by goodwill. Where a scope names files and a narrative names none, the intersection removes nothing and the lesson rides on top as guidance:
+
 ```typescript
-import { scope } from "harkness"
+import { tag } from "renown"
 import { desk } from "writ"
-import { spectacle } from "memore"
-import { tdd } from "sva"
+import { Builder, boundary_normalization } from "sva"
 
-// redefined with a spectacle: every interaction with a writing in RedTests —
-// human or agent — now happens through test-driven development. writ codegens
-// the latest definition, so writ/desks exports this RedTests from here on
-const RedTests = desk({
-	writings: "**/*.{ts,tsx}",
-	tests: "'failing'",
-	spectacle: tdd,
-})
+// a builder that carries the lesson: permissions pass through untouched, and
+// the narrative is injected into its prompt in relevance order
+export const LexerBuilder = Builder.and(boundary_normalization)
 
-// the hard half provably bans linting; the soft half is just good taste
-const Poetry = desk({
-	writings: "~/poetry/**",
-	spectacle: spectacle({
-		never: scope({
-			operation: "'process.spawn'",
-			resource: {
-				kind: "'command'",
-				executable: "'eslint' | 'prettier'",
-			},
-		}),
-		guidance: "Never use the word 'moist'.",
-	}),
-})
+// the narrative as a rag: {<the decoder ^boundary_normalization>} claims the
+// span for the lesson, and declares influence when that span is acted on
+export const boundary = tag(boundary_normalization)
+
+// the narrative as a desk: every writing the lesson has ever influenced — a
+// decision filter over the audit loop's record, read off the ^influence edges
+const Influenced = desk(boundary_normalization)
 ```
 
-And rags.
-```typescript
-import { spectacle } from "memore"
-import { confidenceLevel } from "renown/tags"
+The casing convention is one rule long: everything the libraries ship is lowercase, and so is every ambient default you export from `sva`. Types you name for yourself may take the upper case to mark them as yours: `Builder`, `LexerBuilder`. One glance tells you whose rule you are reading.
 
-// provenance as law: modifying any sequence appends the actor's identity —
-// the human or AI agent's uid, actor kind, and name ride as meta-tags under
-// ^author. the daemon appends them for managed work; a human editing outside
-// Soverain is asked for them at commit time
-const attributed = spectacle({
-	modify: { renown: "^author" },
-})
-
-// a confidence rag that carries the spectacle of its own evaluation
-export const evaluatedConfidence = confidenceLevel.and({
-	spectacle: spectacle({
-		guidance: `Confidence is the probability you would bet at. Check the claim
-		against its sources before scoring. 0.5 means you learned nothing;
-		never write 1.`,
-	}),
-})
-```
+Scopes, versions, rags, narratives: s-v-r-n. Every sequence has an antecedent and can be modified by a rag, and a narrative is that rule applied to a life — which is why the stack ships as svrn3.
 
 ## Sprint
 A sprint is an extension of programming linting tools. A sprint is a recursive data structure containing a spine (a pinned evaluator), tissue (non-deterministic judgement criteria), and a pointer to another sprint, or none.

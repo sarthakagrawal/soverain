@@ -188,7 +188,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRational, type Rational } from "../../../fleet/src/goodwill/rational.ts";
+import { parseRational, type Rational } from "../../../fleet/src/will/rational.ts";
 import { indexCorpus } from "../../renown-index/src/indexer.ts";
 import { inspectReverse, parseSelector } from "../../renown-index/src/query.ts";
 import { openIndex, type IndexHandle } from "../../renown-index/src/schema.ts";

@@ -28,7 +28,7 @@ import {
   compare,
   rational,
   type Rational,
-} from "../../../fleet/src/goodwill/rational.ts";
+} from "../../../fleet/src/will/rational.ts";
 import {
   parseSelector,
   queryScope,
