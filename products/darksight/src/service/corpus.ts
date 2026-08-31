@@ -5,7 +5,10 @@ import { existingFileWithin } from "./path-policy.js";
 import { DarksightRequestError } from "./protocol.js";
 import { loadPublicPackage } from "./public-package.js";
 
-export type CorpusDocumentKind = "rn" | "rnd" | "legacy-rnd";
+// `md`/`mdx` are authorable here because the workbench prohibition is about
+// who owns RENOWN semantics, not about writing: `writable` below excludes only
+// "rn". Markdown has no Renown semantics to fork, so it needs no ceremony.
+export type CorpusDocumentKind = "rn" | "rnd" | "legacy-rnd" | "md" | "mdx";
 export type CorpusDocumentRole = "research" | "entity-card" | "proposition-card";
 
 export interface CorpusDocument {
@@ -122,6 +125,8 @@ function walkCorpus(root: string): { readonly documents: readonly WalkedDocument
       const extension = extname(entry.name);
       if (extension === ".rn") documents.push({ path, kind: "rn" });
       else if (extension === ".rnd") documents.push({ path, kind: "rnd" });
+      else if (extension === ".md") documents.push({ path, kind: "md" });
+      else if (extension === ".mdx") documents.push({ path, kind: "mdx" });
     }
   };
   visit(root);
