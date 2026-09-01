@@ -180,6 +180,23 @@ Three sections of documentation become one. More usefully, a rule that had to be
 
 ## 6. Provenance, and why the merge derives it rather than assuming it
 
+> **WITHDRAWN — this section's derivation is refuted.** A zero-temperature frozen
+> language model translating English to American Sign Language is, by Section
+> 1.5's own definition, a spine: byte-identical and reproducible. It is also
+> unambiguously a translation. So `spine ⟹ transcode` is false. Reproducibility
+> is a property of the artifact; semantic neutrality is a property of the
+> input-to-output relation, and they are orthogonal — a deterministic process can
+> make an interpretive claim, it simply makes the same one every time. Only
+> `tissue ⟹ translate` survives. The replacement criterion is that a transcoding
+> must be reproducible **from a specification**, not merely from an artifact: a
+> second independent implementation built from a stated rule must agree. Braille
+> passes; a frozen model fails, because its specification is its weights.
+>
+> This was the strongest evidence that the dyad was a real joint rather than an
+> imposed pattern. Without it the proposal rests on the conceptual argument alone.
+> Section 10 records this as the third over-reading of the session.
+
+
 Every rendering of a record carries a provenance value:
 
 - **`authored`** — a human made this and stands behind it.
