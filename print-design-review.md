@@ -19,7 +19,7 @@ I want you to try to break that claim. Specifically:
 1. **Is the shared structure real, or am I pattern-matching?** This is the crux. Section 3 states the pattern; Section 8 gives you my best attempts to falsify it.
 2. **Does the merge in Section 5 actually work,** or does it lose something each primitive was doing separately?
 3. **Is the naming change worth its cost?** Section 7 gives the honest bill.
-4. **There is a known mathematical defect in Section 9.** I believe the fix is to narrow a claim rather than change a structure. Tell me if that's wrong.
+4. **Section 9 explains a structural boundary the whole design leans on** — where uniqueness guarantees hold, where they stop, and why the line is drawn there. I want it checked that nothing downstream quietly crosses it.
 
 You do not need to like the metaphor. It is load-bearing for naming and nothing else; if the structure is wrong, the metaphor cannot save it.
 
@@ -237,74 +237,66 @@ I would rather you attack these than find them.
 
 ---
 
-## 9. The known defect: a uniqueness claim that does not hold everywhere
+## 9. The boundary between the forest and the graph
 
-This is a genuine mathematical problem, and I want it checked.
+Agent memory has two structures laid over the same records, and they have different mathematical properties. The design already treats them differently. This section explains why that separation is load-bearing, because a reviewer's most useful contribution would be finding somewhere downstream that crosses it.
 
-### 9.1 The claim
-
-The documentation asserts that in agent memory, *every recall query has one canonical answer*.
-
-### 9.2 Why it is true for containment
+### 9.1 Containment gives uniqueness, and this is a theorem
 
 Spans nest and never partially overlap. A family of sets where any two are either nested or disjoint — never partially overlapping — is called **laminar**, and a laminar family ordered by containment is a **forest**. The stored type enforces this directly: each span records `parent: SequenceId | null`, so every node has **at most one parent**.
 
-Rags propagate upward, so the set of spans in scope of a given rag is **upward-closed** (if a span is in scope, so is everything containing it).
+Rags propagate upward, so the set of spans in scope of a given rag is **upward-closed** — if a span is in scope, so is everything containing it.
 
 The relevant fact: *in a forest, an upward-closed set has a unique set of maximal elements, and those elements are pairwise disjoint.*
 
 The proof is short. Single parenthood means each node's ancestors form a **chain** — totally ordered. So each member of an upward-closed set has exactly one maximal ancestor inside it. Distinct maximal elements are incomparable, and incomparable members of a laminar family are disjoint by definition.
 
-So "what content is in scope of this rag?" has exactly one answer — the maximal disjoint spans. No overlap, no double-counting. The claim is a theorem.
+So "what content is in scope of this rag?" has exactly one answer: the maximal disjoint spans. No overlap, no double-counting. Memory inherits this because memory *is* this — a memory is a span, a narrative is a span nested inside it, a reflection is a span nested inside that.
 
-### 9.3 Why it fails for influence
+### 9.2 Influence is a different relation, and it is not a forest
 
 Influence edges are not containment edges. An influence edge points from a decision to a narrative that may live in a **different tree entirely**. One decision can declare several influences; one narrative can be declared by many decisions.
 
-So under influence, a node has **many parents**. That is not a forest — it is a directed acyclic graph.
-
-Every step of the proof breaks:
+So under influence a node has **many parents**. That is a directed acyclic graph, and every step of the proof above fails:
 
 - Ancestors are no longer a chain; they are a general partial order.
 - An upward-closed set can have **many incomparable maximal elements** above a single member.
 - Those maximal elements are **not disjoint** — they can share descendants.
 
-So the "unique maximal disjoint" answer does not exist. Any aggregate over the influence closure either double-counts, or applies a deduplication rule — and that rule is a *choice*, not a theorem.
+The "unique maximal disjoint" answer therefore does not exist on the influence graph. What exists instead is a **deterministic** answer: exact rational arithmetic, a stable tie-break on version identifiers, and a pinned decay rate mean any past state replays byte-identically.
 
-### 9.4 The precise distinction
+### 9.3 Determinism and canonicity are different properties
 
-The claim conflates two properties that are not the same:
+- **Canonicity** — the answer is forced by the structure itself, independent of which algorithm computes it.
+- **Determinism** — the same input always yields the same output.
 
-- **Determinism** — the same input always yields the same output. The system genuinely has this: exact rational arithmetic, a stable tie-break on version identifiers, a pinned decay rate. Any past state replays byte-identically.
-- **Canonicity** — the answer is forced by the structure itself, independent of which algorithm computes it. Only the forest has this.
+The forest answer is both. The influence answer is deterministic but **not** canonical: change the tie-break rule and you get a different, equally deterministic answer, with no theorem saying which is correct.
 
-The forest answer is canonical *and* deterministic. **The influence answer is deterministic but not canonical**: change the tie-break rule and you get a different, equally deterministic answer, with no theorem saying which is correct.
+**The design already draws this line correctly, and I want to be explicit that it does, because an earlier revision of this document claimed otherwise.** The uniqueness claim appears in a sentence whose entire clause chain is about containment — *sequences nest but never partially overlap, so a record is a forest under containment, rags flow upward … and every recall query has one canonical answer*. The influence graph is introduced in a separate section which states plainly that *influence edges point backward in time only, so the graph is acyclic; relevance is one pass over a DAG*, and claims only determinism for it. Nothing conflates the two. See Section 10.
 
-### 9.5 Two consequences worth checking
+### 9.4 What is genuinely worth checking
 
-**Path multiplicity.** If value flows backward along edges and there are several paths from an outcome to a narrative, does accumulation happen per-path or per-node? In a tree there is exactly one path and the question never arises. In a DAG, per-path summation double-counts, badly. The standard fix is per-node accumulation in topological order — which is what backpropagation does, and the documentation does describe the computation that way. So the implementation is probably correct; it is the *stated guarantee* that is wrong.
+Three things, none of which is a defect in the current design, all of which are places a defect could hide.
 
-**A second theorem also assumes the forest.** A separate result in this system derives an index by Möbius inversion, relying on the fact that *on a forest every interval is a chain, so the Möbius function is 1 on the diagonal, −1 on parent-child pairs, and 0 elsewhere*. On a general partial order the Möbius function is recursive and can be non-zero on non-adjacent pairs. That result does not extend to the influence graph either.
+**Path multiplicity.** If value flows backward along edges and there are several paths from an outcome to a narrative, does accumulation happen per-path or per-node? In a tree there is exactly one path and the question never arises. In a DAG, per-path summation double-counts — badly, and in the worst case exponentially. The standard fix is per-node accumulation in topological order, which is what backpropagation does, and the documentation does describe the computation that way and calls it one pass. **A reviewer with access to the implementation should confirm that "one pass" means per-node.** The documentation is consistent with the correct answer; it does not prove it.
 
-### 9.6 Proposed fix
+**A second result also assumes the forest.** A separate theorem in this system derives an index by Möbius inversion, relying on the fact that *on a forest every interval is a chain, so the Möbius function is 1 on the diagonal, −1 on parent-child pairs, and 0 elsewhere*. On a general partial order the Möbius function is recursive and can be non-zero on non-adjacent pairs. So two independent results — the uniqueness of scope answers and the derivability of the index — both live on the containment forest. Neither extends to influence. That is fine as long as nobody moves either one.
 
-Narrow the sentence; do not change the structure.
-
-> Containment recall — memory, narrative, reflection — has one canonical answer. Influence recall is deterministic and ranked, not canonical, and its ordering depends on a declared tie-break rule.
-
-This matches what the system already says it wants elsewhere: *relevance ranks and explains; deterministic gates decide.* Ranking needs a total order, not a canonical one. Keep uniqueness guarantees on the containment forest and never claim them for the influence graph.
-
-**Question for the reviewer:** is narrowing sufficient, or does something downstream actually depend on canonicity in the influence graph — in which case the graph needs a structural constraint rather than the claim needing a caveat?
-
----
+**Anything downstream that assumes uniqueness.** This is the real question for a reviewer. Ranking needs a total order, not a canonical one, so ranked recall is safe. But any consumer that treats a relevance-ordered result as *the* answer rather than *an* ordering has silently crossed from the forest to the graph. **If you find one, that is a genuine bug and the most valuable thing you could return from this review.**
 
 ## 10. A correction I have already had to make
 
-Included because it shows the failure mode this document is most at risk of.
+Two, included because they are the failure mode this document is most at risk of, and because the second is worse than the first.
 
-I claimed twice that this proposal required widening the annotation compiler from one output target to many, and that this was a significant change to a core primitive. It is not. The compiler already emits different views of one corpus depending on the query — the documentation says plainly that it *will collapse a rag to function as either a row or a tag depending on what you require*. That is already a choice of projection. A rendering target is another such choice.
+**First: I claimed the annotation compiler had to be widened.** I asserted twice that this proposal required extending the compiler from one output target to many, and that this was a significant change to a core primitive. It is not. The compiler already emits different views of one corpus depending on the query — the documentation says plainly that it *will collapse a rag to function as either a row or a tag depending on what you require*. That is already a choice of projection; a rendering target is another such choice. I had over-read my own proposal as more demanding than it was.
 
-I had over-read my own proposal as more demanding than it was. Assume there are others like it in this document and look for them.
+**Second, and worse: I invented a defect in the documentation.** An earlier revision of this document's Section 9 was titled "the known defect" and asserted that the system's own documentation *conflates determinism with canonicity* by claiming a unique recall answer that does not hold on the influence graph. It does not conflate them. The uniqueness claim is stated as a consequence of the containment forest, in a sentence whose entire clause chain is about containment. The influence graph is introduced in a different section, described correctly as a DAG, with only determinism claimed for it. The line was already drawn in the right place; I attributed a claim to the source that the source does not make, and then corrected it.
+
+The first error over-read a proposal. The second over-read someone else's work and manufactured a flaw in it — a strictly more damaging move, because a plausible-sounding fabricated defect is expensive for a reviewer to disprove and can get "fixed," making real documentation worse.
+
+The mathematics in Section 9 survived both revisions unchanged. Only the accusation was wrong. That is the specific hazard: correct technical reasoning attached to a false claim about what someone else said. **Assume there are more instances in this document and look for them — the reasoning being sound is not evidence that the attribution is.**
+
+Both revisions are in version control. This document's history is the honest record of the two corrections, which is why they are described here rather than removed.
 
 ---
 
@@ -333,5 +325,5 @@ I had over-read my own proposal as more demanding than it was. Assume there are 
 - A stack primitive that is a genuine counterexample to Section 3 — neither a dyad nor a degenerate dyad.
 - A demonstration that composing prints under intersection loses a capability spectacle has today, even with the identity element from 5.1.
 - A case where a rendering must be *both* a transcode and a translate, which would break the lattice in Section 6.
-- Evidence that something downstream genuinely requires canonicity in the influence graph — which would make Section 9.6 a patch over a real structural problem rather than a correction to an overstated sentence.
+- A consumer that treats a relevance-ordered result as *the* answer rather than *an* ordering — that would mean something downstream has crossed from the forest to the graph, and Section 9's boundary is being violated in practice rather than merely being worth stating.
 - An argument that the naming change costs more than the conceptual merge is worth. This one is a judgement call and I would take an outside view on it seriously.
