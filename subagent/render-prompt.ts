@@ -11,12 +11,15 @@
 import { Database } from "bun:sqlite";
 import type { TaskId } from "./schema";
 import { getTask, getSubtasks, getCurrentSubtask, type TaskRow, type SubtaskRow } from "./repository";
+import { resolveDelegationSettings } from "./config";
+import type { DelegationSettings } from "./delegation";
 
 export interface PromptContext {
   task: TaskRow;
   subtasks: SubtaskRow[];
   currentSubtask: SubtaskRow;
   worktreePath: string;
+  delegationSettings: DelegationSettings;
 }
 
 /**
@@ -39,7 +42,19 @@ export function loadPromptContext(
     subtasks,
     currentSubtask: currentResult.value,
     worktreePath,
+    delegationSettings: resolveDelegationSettings(worktreePath),
   };
+}
+
+function renderDelegation(ctx: PromptContext): string {
+  const { task, delegationSettings } = ctx;
+  if (delegationSettings.mode !== "narrowing-only") {
+    return "## Delegation\n\nRecursive delegation is disabled by the user's repository setting.";
+  }
+  if (!task.execution_envelope) {
+    return "## Delegation\n\nRecursive delegation is enabled for the repository, but this task was not assigned an execution envelope. You cannot delegate this task.";
+  }
+  return `## Delegation\n\nYou may create a subagent for part of your own work. The child must have strictly less delegation depth and may never exceed your scope, responsibilities, compute ability, reasoning level, context, parallelism, token budget, cost budget, or runtime budget. Existing child reservations count against your spend ceiling.\n\nYour execution envelope:\n\n\`\`\`json\n${JSON.stringify(JSON.parse(task.execution_envelope), null, 2)}\n\`\`\`\n\nWrite the child TaskRequest to \`.task-delegation.json\`, including an \`execution_envelope\`, then run:\n\n\`bun subagent/developer-commands/delegate-task.ts --input .task-delegation.json\`\n\nThe command records a content-addressed delegation manifest before dispatch. Enforcement is advisory until Harkness provides verified operating-system containment.`;
 }
 
 /**
@@ -94,6 +109,8 @@ Number of tests that must pass: ${currentSubtask.number_of_tests}
 ${currentSubtask.evaluation_criteria}
 
 ${currentSubtask.depends_on ? `### Dependencies\nThis subtask depends on: ${currentSubtask.depends_on}\n` : ""}
+${renderDelegation(ctx)}
+
 ## Rules
 - A pre-commit hook runs tests on every commit. Read its output if rejected. You have 3 attempts.
 - Do not modify test files. The pre-commit hook verifies them byte-for-byte; any change blocks the commit.

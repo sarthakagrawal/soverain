@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { type } from "arktype";
 import { ok, err, Result } from "neverthrow";
 import {
   type TaskId,
@@ -8,6 +9,7 @@ import {
   type SubtaskReport,
   type TaskReport,
 } from "./schema";
+import { ExecutionEnvelope, type DelegationManifest } from "./delegation";
 
 // ─── Row types for SQL results ────────────────────────────────────────────────
 
@@ -20,6 +22,9 @@ export interface TaskRow {
   current_subtask_order: number;
   status: string;
   probes_dir: string | null;
+  execution_envelope: string | null;
+  parent_task_id: string | null;
+  delegation_manifest: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -58,15 +63,21 @@ export interface AttemptRow {
 export function insertTask(
   db: Database,
   validated: TaskRequest,
+  options: {
+    id?: TaskId;
+    parentTaskId?: TaskId;
+    delegationManifest?: DelegationManifest;
+  } = {},
 ): Result<TaskId, string> {
-  const id = crypto.randomUUID() as TaskId;
+  const id = (options.id ?? crypto.randomUUID()) as TaskId;
   const now = new Date().toISOString();
 
   try {
     const insertTaskStmt = db.prepare(
       `INSERT INTO tasks (id, file, subagent_instructions, subagent_definition,
-        subagent_context, current_subtask_order, status, probes_dir, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 0, 'in_progress', ?, ?, ?)`,
+        subagent_context, current_subtask_order, status, probes_dir,
+        execution_envelope, parent_task_id, delegation_manifest, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, 'in_progress', ?, ?, ?, ?, ?, ?)`,
     );
 
     const insertSubtaskStmt = db.prepare(
@@ -83,6 +94,9 @@ export function insertTask(
         validated.subagent_definition,
         JSON.stringify(validated.subagent_context),
         validated.probes_dir ?? null,
+        validated.execution_envelope ? JSON.stringify(validated.execution_envelope) : null,
+        options.parentTaskId ?? null,
+        options.delegationManifest ? JSON.stringify(options.delegationManifest) : null,
         now,
         now,
       );
@@ -118,6 +132,30 @@ export function insertTask(
   } catch (e) {
     return err(`Failed to insert task: ${e}`);
   }
+}
+
+export function getDelegatedTaskEnvelopes(db: Database, parentTaskId: TaskId): ExecutionEnvelope[] {
+  const rows = db.query(
+    "SELECT execution_envelope FROM tasks WHERE parent_task_id = ? AND execution_envelope IS NOT NULL",
+  ).all(parentTaskId) as Array<{ execution_envelope: string }>;
+  const envelopes: ExecutionEnvelope[] = [];
+  for (const row of rows) {
+    try {
+      const validated = ExecutionEnvelope(JSON.parse(row.execution_envelope));
+      if (validated instanceof type.errors) throw new Error(validated.summary);
+      envelopes.push(validated);
+    } catch (error) {
+      throw new Error(`Invalid delegated envelope in the reservation ledger: ${error instanceof Error ? error.message : error}`);
+    }
+  }
+  return envelopes;
+}
+
+export function getActiveDelegatedTaskCount(db: Database, parentTaskId: TaskId): number {
+  const row = db.query(
+    "SELECT COUNT(*) AS count FROM tasks WHERE parent_task_id = ? AND status = 'in_progress'",
+  ).get(parentTaskId) as { count: number };
+  return row.count;
 }
 
 export function getTask(
