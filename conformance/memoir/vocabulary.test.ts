@@ -11,7 +11,7 @@
  * per-NAME symbol table (renown-spec §3.5, `checkDeclarations` in
  * packages/renown-index/src/registry.ts): it can pin the DOMAIN of a modifier
  * on a declared name, and nothing else. So the numeric vocabulary — `^at`,
- * `^signal-weight`, the influence shares, the rational parts — is enforced by
+ * the influence shares, the rational parts — is enforced by
  * RN006 here, and the STRUCTURAL vocabulary (which kind names `^mem` admits,
  * which `^value-kind` names exist, whether a share row sums past one) is
  * enforced by the RN2xx checks T1.3 puts in `packages/renown-algebra`, because
@@ -142,7 +142,7 @@ describe("T1.1 — a record using every declared tag compiles", () => {
           "",
           "{<A result. ^mem(result) ^at[1755136800] ^author(agent-fable) ^house(root) ^handle(delta) ^influence(alpha[0.5],beta[0.5])>}",
           "",
-          "{<An outcome. ^mem(outcome) ^at[1755140400] ^author(primary-superuser) ^house(root) ^handle(epsilon) ^value-kind(merged) ^signal-weight[1] ^unit(count) ^amount(n[10],d[1]) ^about(gamma) ^influence(delta[1])>}",
+          "{<An outcome. ^mem(outcome) ^at[1755140400] ^author(primary-superuser) ^house(root) ^handle(epsilon) ^value-kind(merged) ^unit(count) ^amount(n[10],d[1]) ^about(gamma) ^influence(delta[1])>}",
           "",
           "{<A view. ^mem(attention) ^at[1755144000] ^author(site-sarthak-one) ^house(root) ^handle(zeta) ^about(gamma)>}",
           "",
@@ -223,9 +223,10 @@ describe("T1.1 — the numeric vocabulary", () => {
     expect(codesOf(indexProbe({ "d.rn": probe("{<m ^mem(thought) ^at ^house(root)>}") }))).toEqual(["RN006"]);
   });
 
-  test("`^signal-weight` is a probability in the closed unit interval", () => {
+  test("`^signal-weight` is withdrawn: it is not declared, so no value of it violates — policy owns it, not the record", () => {
+    expect(Object.keys(tags())).not.toContain("signal-weight");
     expect(indexProbe({ "a.rn": probe("{<m ^mem(outcome) ^at[1] ^signal-weight[0.5] ^house(root)>}") }).diagnostics).toEqual([]);
-    expect(codesOf(indexProbe({ "b.rn": probe("{<m ^mem(outcome) ^at[1] ^signal-weight[2] ^house(root)>}") }))).toEqual(["RN006"]);
+    expect(indexProbe({ "b.rn": probe("{<m ^mem(outcome) ^at[1] ^signal-weight[2] ^house(root)>}") }).diagnostics).toEqual([]);
   });
 
   test("`^amount(n[..],d[..])` carries an exact rational: an integer numerator of either sign, a denominator of at least one", () => {
