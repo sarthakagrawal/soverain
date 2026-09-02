@@ -69,3 +69,48 @@ export {
   longestPath,
   checkRecord,
 } from "./influence.js";
+
+// ─── fold/{ledger,memoir,fused}.ts — the fused evaluator (T2.2) ─────────────
+//
+// {<[ADR-0048] T2.2, R0.3: one evaluator, two prints. `tide`, `replay`,
+// `memoir` and `evaluate` are the plan's four names; everything else here is
+// the pinned-policy and print-shape surface constraint 15 requires ("no
+// default hard-coded where a field would do"). Not a contract surface of
+// `specs/contracts/r2-interfaces.rn`, named explicitly for the same
+// single-writer reason `influence.ts`'s block above is. ^contract ^adr-0048
+// ^t2-2 ^single-writer>}
+
+export type {
+  LedgerPolicy,
+  TideCutoff,
+  TideRecord,
+  NodeTide,
+  NodeEvaluation,
+  LedgerSnapshot,
+  ValueVector,
+  ContactEntry,
+  AboutScopeDiagnostic,
+} from "./fold/ledger.js";
+export {
+  DEFAULT_POLICY,
+  SHADOW_SIGNAL_WEIGHTS,
+  CONTACT_SHEET_FLOOR,
+  SUBSTANTIVE_TOUCH_WEIGHT,
+  checkAboutScope,
+  weakestTouchWeight,
+  evaluateAt,
+  tide,
+  replay,
+} from "./fold/ledger.js";
+
+export type { MemoirPrint, MemoirNode, MemoirProjection } from "./fold/memoir.js";
+export { memoir, flatten, relevance } from "./fold/memoir.js";
+
+export type { FusedResult } from "./fold/fused.js";
+// `evaluate` collides with §1.3's r2 posting-list `evaluate` above (a frozen
+// contract surface this task does not touch); the fold's own module
+// (`fold/fused.ts`) keeps the plan's literal name, aliased only at this flat
+// top-level re-export.
+export { evaluate as evaluateFold, ledgerOf, memoirOf } from "./fold/fused.js";
+
+export { rational as foldRational, bracketed as foldBracketed } from "./fold/rational.js";
