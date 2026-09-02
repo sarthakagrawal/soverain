@@ -1,0 +1,99 @@
+# Proposal: activate the Version/Writ redesign
+
+## Status
+
+{<This proposal records the completed unprotected implementation and the exact protected bytes staged at `fleet/type-change-candidates/staging/writ-redesign/`. It is a proposal only. It grants no permission to copy those bytes into protected paths, commit them, push them, activate them, promote them, or deploy them. The protected cutover requires the complete ADR-0022 receipt chain. ^proposal ^authorization-limit ^protected>}
+
+{<The implementation follows the user-ratified `writ_redesign.rn`, ADR-0039, ADR-0040, and the ADR-0019 amendment. The working checkout is dirty with user and implementation work, so it is not a protected candidate. A clean base commit containing the intended free implementation must be selected before a protected-change manifest is created. ^constraint ^blocked-by ^base>}
+
+## 1 — Result awaiting activation
+
+{<The free implementation defines the BLAKE3-addressed Version tuple, its order and deltas, three Shelf implementations, native workspaces and records, Git import/export edges, the Node writ command, the Memore now/novel/tide modes, Harkness record auditing, Renown Lineage, version-pinned `.rnd` migration, and Writ-backed VS Code save history. Protected manifests and public facades are the remaining activation boundary, not missing implementation. ^evidence ^scope>}
+
+{<The staged contract supersedes m4 §1 and §6 while retaining m4 §2–§5 as compatibility surfaces. The staged public facade preserves every existing public export and adds only the new versioned interfaces enumerated by `v-interfaces.rn`. `dependency-registry.json` is deliberately unchanged because ArkType is already registered and every other new edge is an internal canonical Soverain package. ^decision ^compatibility ^dependency>}
+
+## 2 — Exact protected ceremony path list
+
+{<The ADR-0022 manifest must enumerate exactly the following nineteen protected payload paths, modes, operations, and staged byte digests. No transitive scope is implied. ^constraint ^exact-paths>}
+
+1. `packages/version-core/package.json` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/version-core/package.json`; protected by `packages/*/package.json`.
+2. `packages/version-core/src/index.ts` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/version-core/src/index.ts`; protected by `packages/*/src/index.ts`.
+3. `packages/writ-core/package.json` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/writ-core/package.json`; protected by `packages/*/package.json`.
+4. `packages/writ-core/src/index.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/writ-core/src/index.ts`; protected by `packages/*/src/index.ts`.
+5. `packages/writ-core/src/desk.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/writ-core/src/desk.ts`; protected by `packages/writ-core/src/desk.ts`.
+6. `packages/writ/package.json` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/writ/package.json`; protected by `packages/*/package.json`.
+7. `packages/writ/src/index.ts` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/writ/src/index.ts`; protected by `packages/*/src/index.ts`.
+8. `packages/memore/package.json` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/memore/package.json`; protected by `packages/*/package.json`.
+9. `packages/memore/src/index.ts` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/memore/src/index.ts`; protected by `packages/*/src/index.ts`.
+10. `packages/harkness-run/package.json` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/harkness-run/package.json`; protected by `packages/*/package.json`.
+11. `packages/harkness-run/src/index.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/harkness-run/src/index.ts`; protected by `packages/*/src/index.ts`.
+12. `packages/renown-identity/package.json` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/renown-identity/package.json`; protected by `packages/*/package.json`.
+13. `packages/renown-identity/src/index.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/renown-identity/src/index.ts`; protected by `packages/*/src/index.ts`.
+14. `packages/renown-rnd/package.json` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/renown-rnd/package.json`; protected by `packages/*/package.json`.
+15. `packages/renown-rnd/src/index.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/packages/renown-rnd/src/index.ts`; protected by `packages/*/src/index.ts`.
+16. `products/renown-vscode/package.json` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/products/renown-vscode/package.json`; protected by `products/*/package.json`.
+17. `specs/contracts/v-interfaces.rn` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/specs/contracts/v-interfaces.rn`; protected by `specs/contracts/**`.
+18. `conformance/writ/version.test.ts` — add, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/conformance/writ/version.test.ts`; protected by `conformance/**`.
+19. `conformance/renown-e2e/vscode-doc-claims.ts` — modify, mode `100644`; staged at `fleet/type-change-candidates/staging/writ-redesign/conformance/renown-e2e/vscode-doc-claims.ts`; protected by `conformance/**`.
+
+{<Protected paths intentionally untouched: root `README.md`; every normative Renown authority document; `dependency-registry.json`; Harkness-core authority types; Writ cross-repository and code-generation implementations; every Renown-core and Renown-index public surface; every product index; governance controls; Fleet schemas; and promotion controllers. ^constraint ^excluded>}
+
+## 3 — Free implementation path ledger
+
+{<The clean ceremony base must contain the intended versions of the following free paths. They are implementation dependencies of the protected exports and contract, so the auditor must inspect them even though the protected manifest does not grant them special status. ^constraint ^audit-scope>}
+
+- Root wiring: `package.json`, `tsconfig.json`.
+- Decisions: `DECISIONS.rn`, `adr/0019-git-pinned-rnd-projections.rn`, `adr/0039-version-is-writs-primitive.rn`, `adr/0040-writ-is-a-standalone-utility.rn`.
+- Version: `packages/version-core/src/blake3.ts`, `packages/version-core/src/version.ts`, `packages/version-core/src/testing.ts`, `packages/version-core/test/**`, `packages/version-core/tsconfig.json`.
+- Writ store and bridge: `packages/writ-core/src/shelf.ts`, `json.ts`, `record.ts`, `workspace.ts`, `history.ts`, `git-shelf.ts`, `git-bridge.ts`, `git-export.ts`, `git-lineage.ts`, `vnext.ts`, `git.ts`; their tests; and `packages/writ-core/tsconfig.json`.
+- Standalone command: `packages/writ/src/cli.ts`, `packages/writ/test/**`, `packages/writ/tsconfig.json`.
+- Memore: `packages/memore/src/cli.ts`, `packages/memore/src/memore.ts`, `packages/memore/test/**`, `packages/memore/tsconfig.json`.
+- Harkness: `packages/harkness-run/src/record-audit-store.ts`, `packages/harkness-run/src/cli.ts`, `packages/harkness-run/test/record-audit-store.test.ts`, `packages/harkness-run/tsconfig.json`.
+- Renown identity: `packages/renown-identity/src/binding.ts`, `cli.ts`, `edits.ts`, `expand.ts`, `test/binding.test.ts`, `tsconfig.json`.
+- Renown RND: `packages/renown-rnd/src/version-store.ts`, `packages/renown-rnd/test/version-store.test.ts`, `packages/renown-rnd/tsconfig.json`.
+- Extension: `products/renown-vscode/src/save-commits.ts`, `products/renown-vscode/test/save-commits.test.ts`, `products/renown-vscode/README.md`, `products/renown-vscode/docs/user-guide.md`.
+- Fleet capability inventory: `fleet/src/capabilities.ts`.
+- Retrieval and completion evidence: `writ-redesign-search-debt.rn`, `writ-redesign-completion-audit.rn`.
+
+{<The user's pre-existing modified `README.md`, modified `products/renown-vscode/renown-vscode.vsix`, untracked `.cowork-snapshot.tar.gz`, and source brief `writ_redesign.rn` are not implementation payloads and must not be absorbed, rewritten, removed, or staged by this change. ^constraint ^preservation>}
+
+## 4 — Ceremony and cutover
+
+{<Before the ceremony, commit the reviewed free implementation on a clean canonical base without the preserved user artifacts. Recompute `bun.lock` in an isolated candidate after the protected manifests are overlaid; include that exact free lockfile path in the protected-change payload if it changes, because the controller requires the complete candidate diff. Do not generate or trust a lockfile from this dirty authority checkout. ^constraint ^ordering ^lockfile>}
+
+{<Create a `protected-change-manifest@1` with a fresh nonce and expiry, exact SHA-256 for every payload byte, the selected base commit, this proposal's digest, distinct implementer and auditor identities, and the allowlisted gates `writ-contract`, `typescript-build`, `build-health`, `full-bun`, `renown-targeted`, `fleet-protected`, and `fleet-stack`. Freeze the candidate before audit. Any changed byte restarts audit and approval. ^constraint ^ceremony ^gate>}
+
+{<A fresh-context auditor must verify the protected and free ledgers, dependency direction, public export compatibility, no-Git Node execution, storage integrity, Git round-trip receipts, migration recovery, attribution parity, decision chronology, and deterministic tide replay. A human then approves the exact candidate with the allowlisted signing key. The controller alone stages the approved paths and creates the signed commit; it stops before push, activation, promotion, or deployment. ^constraint ^audit ^human-approval>}
+
+{<After the protected commit lands, one ordinary cutover removes `packages/writ-core/src/cli.ts` and `packages/writ-core/test/cli.test.ts`, refreshes the free lockfile only if it was not part of the protected payload, and removes the temporary `src/testing.ts` facade after package tests import the protected public index. The cutover is not allowed before the v-contract and package facades are active because m4 §6 remains binding until then. ^constraint ^cutover>}
+
+## 5 — Required guarantees
+
+1. {<For the same tuple and bytes, every supported machine derives identical BLAKE3 content and version ids. No ambient state enters identity. ^guarantee ^determinism>}
+2. {<MemoryShelf, FileShelf, and GitShelf preserve the same bytes, tuples, heads, compare-and-swap result, and down-set order. A corrupt derived SQLite index cannot destroy authority. ^guarantee ^shelf>}
+3. {<Writ native verbs execute through an installed-bin symlink under Node 24 or newer without Bun or Git on the child PATH. `init` emits a Git-readable repository, native member lineage synthesizes secondary Git parents, and adopted history retains raw object ids. No command performs network I/O. ^guarantee ^cli ^git-bridge ^merge-parent>}
+4. {<Harkness decisions are authoritative record writings; Renown attribution is Lineage-authoritative; `.rnd` v3 pins versions and can migrate every document and sequence history without losing ids or bytes; extension saves advance Writ without moving Git HEAD. ^guarantee ^inversion>}
+5. {<Memore now, novel, and tide are cuts of the same order, use exact rational relevance, and render byte-identically for an identical shelf. ^guarantee ^memore>}
+6. {<Renown-core and Renown-index remain independent of Writ; Version-core remains independent of all other Soverain packages; desks never grant; consumers use only public package exports from one fleet activation. ^guarantee ^boundary>}
+
+## 6 — Acceptance evidence required on the frozen candidate
+
+- `writ-contract`: the staged contract checks as Renown and the public conformance test passes.
+- `typescript-build`: the complete project-reference build passes from the selected clean base.
+- `build-health`: every canonical package can resolve only fleet-provided workspace exports and build in dependency order.
+- `full-bun`: all repository tests pass, including existing Writ compatibility tests.
+- `renown-targeted`: attribution fixtures, `.rnd` migration, extension save history, and new contract checks pass.
+- `fleet-protected`: the manifest, candidate, audit, evidence, approval, signer, nonce, and exact-path rules verify.
+- `fleet-stack`: the activated stack contains no forked or consumer-local Version/Writ authority.
+- A standalone installed-bin smoke starts with an empty temporary home, exposes only `node` and `writ` in `PATH`, proves a Git lookup returns `ENOENT`, tracks a directory, keeps it, reports its history, restores it, exports it, and emits stable JSON.
+- An adopt-then-export receipt over the clean Soverain2 base compares every imported ref and raw object id; conflicting adopted and native merge fixtures prove secondary-member lineage and synthesized Git parents; the SHA-1 native export index and SHA-256 adopted export index both produce a clean `git status` when inspected by Git.
+
+{<Passing tests in the dirty development checkout are implementation evidence, not ceremony evidence. Only results bound to the frozen candidate digest satisfy this section. ^constraint ^evidence>}
+
+## 7 — Reversal
+
+{<Before activation, discard the staged candidates without affecting runtime behavior. After activation but before Version-only history is created, revert the controller commit and retain the free implementation inert. After Version-only history exists, export each affected desk through `writ init`, verify the Git receipts, then reverse consumers and package facades. Never delete a shelf merely because the public facade was reversed. ^reversal ^safety>}
+
+## Changelog
+
+- 2026-08-21: authored with the complete protected path list, inert exact-byte staging, free implementation ledger, ceremony gates, guarantees, and reversal.
