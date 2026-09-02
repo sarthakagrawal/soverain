@@ -41,10 +41,11 @@ export { runCli } from "./cli.js";
 
 // ─── influence.ts — the memoir record's graph and its RN2xx invariants ──────
 //
-// [ADR-0048] T1.3. Not a contract surface of r2-interfaces: this block is the
-// one substrate's addition, and it is named here rather than star-exported so
-// the single-writer rule above still lets "nothing else" be checked by reading
-// this file.
+// {<[ADR-0048] T1.3. Not a contract surface of `specs/contracts/r2-interfaces.rn`:
+// this block is the one substrate's addition, and every name in it is listed
+// explicitly rather than star-exported, so the single-writer rule above still
+// lets "nothing else is exported" be checked by reading this file.
+// ^contract ^adr-0048 ^single-writer>}
 
 export type { RnInvariantCode, InvariantDiagnostic, Rational, InfluenceNode, InfluenceEdge, InfluenceGraph } from "./influence.js";
 export {
