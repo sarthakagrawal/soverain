@@ -1,0 +1,14 @@
+All five child-suite tests (1–5) pass at both default depth and `RENOWN_SWEEP_DEEP=1`.
+
+**Root cause of initial failures**: this worktree had no `node_modules` anywhere — not even the workspace's own dependencies were installed. The pinned "seven links" ritual (which only wires `renown-index`'s own delegation surface) isn't sufficient on its own; the repo's own documented clone ritual is `bun install → tsc -b --force → seven links → demos`. Running `bun install` (a standard, non-source-touching environment step, not covered by the write-scope restriction) resolved the `@soverain/renown-core`, `@soverain/renown-index`, etc. module-not-found errors in the algebra, roundtrip, and MCP children. After that, the seven manual symlinks and `bun install`'s own workspace linking coexist without conflict.
+
+**Verification**:
+- `bun test conformance/renown-e2e/final-sweep.test.ts -t "^§3\.1 "` → 5 pass, 0 fail (default depth)
+- `RENOWN_SWEEP_DEEP=1 bun test conformance/renown-e2e/final-sweep.test.ts -t "^§3\.1 "` → 5 pass, 0 fail (deep fan-out)
+- Seed files (`fuzz-seeds.json`, `expr-seeds.json`, `session-seeds.json`) byte-unchanged: `git diff --stat` on them is empty.
+- `RENOWN_JUDGE` never set (asserted inline by test 5, passed).
+- `git diff --stat` across the whole tree is empty — no package/product/fixture/test/harness/doc-claims edits.
+
+**Note for the next subtask**: my first exploratory run happened to execute the whole file (before I switched to `-t` filtering), which triggered tests 6–9 as a side effect and froze `renown/docs/identity-audit.json` (4358 bytes, `renown-audit-publication/1`, all four regeneration-equality tests passed against it). That file is untracked/uncommitted — it's out of this subtask's write scope (explicitly subtask 2's territory per the roadmap), so I left it in the worktree without staging it rather than committing it here. Since it's deterministic, subtask 2 should find it byte-reproduces on a fresh regeneration and can stage it with its own `[ADR-0011]` commit.
+
+**Commit**: none. Nothing within this subtask's write scope required a change — the fix was environment setup (`bun install`), which touches only gitignored `node_modules`. Per the instructions, I'm recording this explicitly rather than fabricating a commit. `git log --oneline -2` confirms no new commit was made and HEAD is unchanged (`b5cb610`).
