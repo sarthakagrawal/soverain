@@ -178,6 +178,74 @@
   </footer>
 </div>
 
+<script type="text/renown" data-file="a1-hop-attenuation-vs-one-knob.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a1-hop-attenuation-vs-one-knob
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does the flow's hop attenuation become the one knob?
+question: principles/will.rn (signed 2026-08-31) says the economy has one tunable knob, the half-life r. The shipped evaluator (fleet/src/will/evaluator.ts) also carries a hop attenuation of 1/2 per influence hop and a maximum depth of 4, and the T2.1 fold design (design-questions/one-substrate-fold.rn) must reproduce its numbers exactly (8/17, 5 and 25 on the named fixtures). Should the hop attenuation be identified with r (one knob in fact) and the depth derived from the nilpotency degree (theory review T1), or do both stay as pinned inputs printed beside r?
+whyFundamental: The knob count is a constitutional claim in your signed text; identifying the attenuation with r changes every fixture's numbers and is a value-axiom change only you can make.
+options: A — keep 1/2 and 4 as pinned inputs printed beside r; "one knob" reads as "one tunable knob" and these two are frozen constants || B — attenuation := r and depth := nilpotency degree; one knob in fact, every fixture re-expressed and re-numbered || C — drop the attenuation (factor 1) and let decay alone attenuate; per-tier dissipation (theory review T2) then comes only from shares below one
+recommendation: A now — the fold design prints both as pinned inputs and moves no number, so B stays a one-line change once the first live tide gives data.
+defaultIfUnanswered: A — no number moves; cheapest to reverse because pinned inputs are printed on every tide.
+unblocks: T2.2 (the fused evaluator build) freezing its pinned-input list; any will.rn amendment restating the knob count.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a2-likes-feed-potential.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a2-likes-feed-potential
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does a like add potential?
+question: Your 2026-09-02 ruling made attention potential: "when a confirmed outcome occurs, the value of the will distributed is based on the attention/interactions received". will.rn's appended amendment reads that as r cubed per view or like. ADR-0036 (2026-08-20) ruled that a like receives no allocation and writes the contact sheet with decay. Potential is not allocation — it converts only at a confirmed outcome — so the two can be read as compatible, but only you can say whether "interactions" includes the like. Does a like add potential?
+whyFundamental: What counts as attention in the gift economy is a value axiom; it decides whether the cheapest gesture can raise the value of a later confirmed outcome.
+options: A — yes: a like adds the same potential as a view, converts at a confirmed outcome, and still allocates nothing on its own (ADR-0036 stands) || B — no: only views add potential; likes stay contact-sheet-only || C — yes, at a lower rate than a view (a second constant, against the one-knob reading)
+recommendation: A — it is the plain reading of "attention/interactions received", and ADR-0036's zero-allocation rule is untouched because potential mints nothing until an outcome confirms.
+defaultIfUnanswered: A for new houses; every migration fixture pins the per-house field likesFeedPotential to false so the fleet's recorded numbers reproduce byte for byte; cheapest to reverse because the field is a pinned input printed on every tide.
+unblocks: T2.2's potential accumulator; the migration test's fixture pins.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a3-potential-carries-across-tides.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a3-potential-carries-across-tides
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: Does unconverted potential survive a tide?
+question: will.rn's 2026-09-02 amendment says potential accrued on a work carries across tides, decaying at r like will, converts additively at the next confirmed outcome on that work, and then resets. Your ruling said what potential is and when it converts; it did not say whether potential that no outcome ever confirms persists past the tide or vanishes at it. The shipped evaluator's attention pool is same-tide only (fleet/test/will-tide.test.ts: attention accrued in a prior tide window does not leak). Does potential carry?
+whyFundamental: This is the memory model of attention — the same question O3 settled for will with contact-sheet carryover and decay — and switching it later rewrites the meaning of every historical tide's potential.
+options: A — carries at r, like will (the amendment as written); an outcome confirmed two tides after the attention converts a decayed remainder || B — vanishes at the tide boundary: only same-tide attention converts, as the shipped evaluator behaves || C — carries without decay until converted
+recommendation: A — one decay law for both quantities, and the readiness-potential analogy you drew decays rather than resets.
+defaultIfUnanswered: A; reversal is setting the carry factor to zero, a pinned input, and nothing is lost either way because git holds every event.
+unblocks: T2.2's tide step for potential; the migration fixtures that pin the fleet's same-tide behaviour.
+answer:
+^design-question>}
+</script>
+<script type="text/renown" data-file="a4-rational-scale-type.rn">
+{<record: design-question
+schema: soverain/design-question@1
+id: a4-rational-scale-type
+kind: question
+status: open
+phase: Phase B — one substrate, two evaluators (ADR-0048), fold design review 2026-09-02
+title: A rational scale type for renown, or the bracketed form kept?
+question: Records write exact rationals as a meta-tree with two integer modifiers, `^will(n[13],d[32])`, because renown 1.1's scale grammar admits only decimals and `^will[13/32]` is RN004. shareFromDecimal parses only terminating decimals, so a share of one third cannot be written as a decimal at all. The fold design proposes a spec item — a rational scale type that collapses the form to `^will[13/32]` — but the normative spec is frozen (specs/normative/**, ADR-0022 ceremony). Do you want the language changed, or the bracketed form kept behind a conformance check?
+whyFundamental: It changes the renown language itself, which is your text and a frozen normative surface; only you can open that ceremony.
+options: A — keep the bracketed form; add a conformance check that every share written as a decimal is 2-and-5-smooth so nothing rounds silently || B — open a spec ceremony for a rational scale in renown 1.2, defining today's form as its canonical expansion || C — both: A now, B queued for the next spec ceremony
+recommendation: C — A costs one check, and B is a real improvement to the language that should not ride a Phase B build.
+defaultIfUnanswered: A — nothing in the frozen spec moves; cheapest to reverse because a later rational type can define today's form as its expansion.
+unblocks: T2.2's share parser; whether the next spec ceremony carries a rational scale.
+answer:
+^design-question>}
+</script>
 <script type="text/renown" data-file="c3-vsix-manual-smoke.rn">
 {<record: design-question
 schema: soverain/design-question@1
@@ -736,7 +804,7 @@ quote: Renown produces the eponmyous "renown" markup language, the standard comp
 score: 0.41
 ^candidate-answer ^bears-on>}
 </script>
-<script type="application/json" id="effective-since-data">{"c3-vsix-manual-smoke":"2026-08-19","c5-identity-audit-signoff":"2026-08-19","r-ceremonies-signing":"2026-08-19","s5-svrn-physical-acts":"2026-08-21","w2-vscode-save-history-location":"2026-08-29","w5-writ-brief-rulings-ratification":"2026-08-29","w6-writ-and-memore-public-names":"2026-08-29","w8-commit-readme-memore-rewrite":"2026-08-29","w9-writ-redesign-implementer-identity":"2026-08-29"}</script>
+<script type="application/json" id="effective-since-data">{"a1-hop-attenuation-vs-one-knob":"2026-09-02","a2-likes-feed-potential":"2026-09-02","a3-potential-carries-across-tides":"2026-09-02","a4-rational-scale-type":"2026-09-02","c3-vsix-manual-smoke":"2026-08-19","c5-identity-audit-signoff":"2026-08-19","r-ceremonies-signing":"2026-08-19","s5-svrn-physical-acts":"2026-08-21","w2-vscode-save-history-location":"2026-08-29","w5-writ-brief-rulings-ratification":"2026-08-29","w6-writ-and-memore-public-names":"2026-08-29","w8-commit-readme-memore-rewrite":"2026-08-29","w9-writ-redesign-implementer-identity":"2026-08-29"}</script>
 
 <script>
 (function () {
