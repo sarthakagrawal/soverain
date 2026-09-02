@@ -73,7 +73,7 @@ function historyRepo() {
   return { root, a, b, c, d };
 }
 
-function resolver(root: string, git0: M.GitHistory | null, lockActive: string | null) {
+function resolver(root: string, git0: M.GitHistory | M.Lineage | null, lockActive: string | null) {
   const layer = parseRegistryFile(
     JSON.stringify({
       schemaVersion: "renown/registry@2",
@@ -105,7 +105,9 @@ function resolver(root: string, git0: M.GitHistory | null, lockActive: string | 
             },
           },
         } as never);
-  return M.createBindingResolver({ corpusRoot: root, git: git0, card: outcome.card, lock });
+  return "shelf" in (git0 ?? {})
+    ? M.createBindingResolver({ corpusRoot: root, lineage: git0 as M.Lineage, card: outcome.card, lock })
+    : M.createBindingResolver({ corpusRoot: root, git: git0 as M.GitHistory | null, card: outcome.card, lock });
 }
 
 describe("systemGitHistory (§2.3 — the seam over real git)", () => {
@@ -156,6 +158,15 @@ describe("systemGitHistory (§2.3 — the seam over real git)", () => {
 });
 
 describe("binding resolution (§2.3 pins 1–3)", () => {
+  test("Lineage produces the same attribution bindings as the compatibility Git seam", () => {
+    const { root } = historyRepo();
+    const legacy = resolver(root, M.systemGitHistory(ENV), "def-v2");
+    const lineage = resolver(root, M.systemLineage(ENV), "def-v2");
+    for (const value of [occurrence("docs/use1.md", 20, 27, 1), occurrence("docs/use2.md", 19, 26, 1)]) {
+      expect(lineage.resolve(value as never)).toEqual(legacy.resolve(value as never));
+    }
+  });
+
   test("history basis: each use binds the version active at its introduction commit", () => {
     const { root } = historyRepo();
     const resolve = resolver(root, M.systemGitHistory(ENV), "def-v2");

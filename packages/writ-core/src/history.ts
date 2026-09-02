@@ -1,11 +1,8 @@
-/** Desk history as content-addressed changes, without exposing product-side git. [ADR-0020] */
-/**
- * {<`deskHistory` is the history projection: content-addressed changes derived
- * per commit from `snapshotDeskAt` pairs, never product-side git objects
- * exposed directly. ^history>}
- */
-import { captured, invoke, issue, type Library, type WrIssue } from "./git.js";
+/** {<Desk history preserves the m4 byte shape while deriving its line through Shelf `head` and `was`; adopted parent records supplement the single-antecedent line at Git merges. ^contract ^compatibility ^why>} */
+import { issue, type Library, type WrIssue } from "./git.js";
+import { projectGitHistory, type AdoptedCommit } from "./git-bridge.js";
 import { snapshotDeskAt, type DeskDefinition, type DeskMember } from "./desk.js";
+import { MemoryShelf } from "./shelf.js";
 
 export interface DeskHistoryChange {
   readonly path: string;
@@ -52,39 +49,56 @@ export function deskHistory(library: Library, definition: DeskDefinition, limit 
   if (!Number.isInteger(limit) || limit < 1 || limit > 10_000) {
     return { ok: false, errors: [issue("WR003", ["limit"], "history limit must be an integer from 1 through 10000")] };
   }
-  const commits = invoke(library.runner, library.root, ["rev-list", `--max-count=${limit}`, "HEAD"]);
-  if (commits.exitCode !== 0) {
-    const unborn = invoke(library.runner, library.root, ["rev-parse", "--verify", "HEAD"]);
-    if (unborn.exitCode !== 0) return { ok: true, entries: Object.freeze([]) };
-    return { ok: false, errors: [issue("WR002", ["library"], `git rev-list failed: ${captured(commits)}`)] };
-  }
-
-  const entries: DeskHistoryEntry[] = [];
-  for (const commitId of commits.stdout.split(/\r?\n/).filter((value) => value.length > 0)) {
-    const metadata = invoke(library.runner, library.root, ["show", "-s", "--format=%aI%x00%P%x00%s", commitId]);
-    if (metadata.exitCode !== 0) {
-      return { ok: false, errors: [issue("WR002", ["commit", commitId], `git show failed: ${captured(metadata)}`)] };
+  try {
+    const shelf = new MemoryShelf();
+    const projection = projectGitHistory(library, shelf, definition.name);
+    const head = shelf.head(projection.ruleId);
+    if (head === null || projection.headCommit === null) return { ok: true, entries: Object.freeze([]) };
+    const byOid = new Map<string, AdoptedCommit>(projection.commits.map((commit) => [commit.oid, commit]));
+    const byDesk = new Map<string, AdoptedCommit>(projection.commits.map((commit) => [commit.deskId, commit]));
+    for (const deskId of shelf.was(head)) {
+      if (!byDesk.has(deskId)) throw new Error(`desk version ${deskId} has no Git commit projection`);
     }
-    const [authoredAt = "", parents = "", subject = ""] = metadata.stdout.replace(/\r?\n$/, "").split("\0");
-    const parentId = parents.split(" ").filter(Boolean)[0] ?? null;
-    const after = snapshotDeskAt(library, definition, commitId);
-    if (!after.ok) return after;
-    let previousMembers: readonly DeskMember[] = [];
-    if (parentId !== null) {
-      const before = snapshotDeskAt(library, definition, parentId);
-      if (!before.ok) return { ok: false, errors: before.errors };
-      previousMembers = before.snapshot.members;
+    const reachable = new Set<string>();
+    const visit = (oid: string): void => {
+      if (reachable.has(oid)) return;
+      const commit = byOid.get(oid);
+      if (commit === undefined) throw new Error(`Git parent ${oid} has no Version projection`);
+      reachable.add(oid);
+      for (const parent of commit.parents) visit(parent);
+    };
+    visit(projection.headCommit);
+    const ordered = projection.headOrder.slice(0, limit).map((oid) => {
+      if (!reachable.has(oid)) throw new Error(`Git history row ${oid} is not reachable from its projected head`);
+      const commit = byOid.get(oid);
+      if (commit === undefined) throw new Error(`Git history row ${oid} has no Version projection`);
+      return commit;
+    });
+    const entries: DeskHistoryEntry[] = [];
+    for (const commit of ordered) {
+      const parentId = commit.parents[0] ?? null;
+      const after = snapshotDeskAt(library, definition, commit.oid);
+      if (!after.ok) return { ok: false, errors: after.errors };
+      const before = parentId === null ? null : byOid.get(parentId) ?? null;
+      let previousMembers: readonly DeskMember[] = [];
+      if (before !== null) {
+        const previous = snapshotDeskAt(library, definition, before.oid);
+        if (!previous.ok) return { ok: false, errors: previous.errors };
+        previousMembers = previous.snapshot.members;
+      }
+      const changes = changesBetween(previousMembers, after.snapshot.members);
+      if (changes.length === 0) continue;
+      entries.push(Object.freeze({
+        commitId: commit.oid,
+        parentId,
+        authoredAt: commit.authoredAt,
+        subject: commit.subject,
+        snapshotDigest: after.snapshot.digest,
+        changes,
+      }));
     }
-    const changes = changesBetween(previousMembers, after.snapshot.members);
-    if (changes.length === 0) continue;
-    entries.push(Object.freeze({
-      commitId,
-      parentId,
-      authoredAt,
-      subject,
-      snapshotDigest: after.snapshot.digest,
-      changes,
-    }));
+    return { ok: true, entries: Object.freeze(entries) };
+  } catch (cause) {
+    return { ok: false, errors: [issue("WR002", ["library"], `cannot derive desk history from versions: ${cause instanceof Error ? cause.message : String(cause)}`)] };
   }
-  return { ok: true, entries: Object.freeze(entries) };
 }

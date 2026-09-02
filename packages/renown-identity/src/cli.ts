@@ -58,7 +58,7 @@ import {
   type RxIssue,
 } from "@soverain/renown-index";
 import { encodeLock, readCard, scaffoldCardSource, type CardOutcome, type EntityCard } from "./cards.js";
-import { createBindingResolver, systemGitHistory, RenownIdentityError, type HandleOccurrence } from "./binding.js";
+import { createBindingResolver, systemLineage, RenownIdentityError, type HandleOccurrence } from "./binding.js";
 import { lintIdentity, type LockFile as EditsLockFile } from "./edits.js";
 import {
   recordedFixtureProvider,
@@ -638,17 +638,17 @@ async function runEntitiesReport(rest: readonly string[], env: Readonly<Record<s
     }
     const handles = requested === undefined ? allHandles : [requested];
 
-    const gitHistory = systemGitHistory(gitSafeEnv(env));
-    const repoRoot = safeRepoRoot(gitHistory, root);
+    const lineageHistory = systemLineage(gitSafeEnv(env));
+    const repoRoot = lineageHistory.shelf(root)?.root ?? null;
     const bindingBasis = repoRoot === null ? "pins-only" : "git";
-    const git = repoRoot === null ? null : gitHistory;
+    const lineage = repoRoot === null ? null : lineageHistory;
 
     const handleEntries = handles.map((handle) => {
       const cardPath = declaredCardPath(environment, handle);
       const outcome = readCardIfPresent(root, cardPath, handle, environment);
       const summary = summarize(cardPath, outcome);
       const card: EntityCard | null = outcome !== null && outcome.ok ? outcome.card : null;
-      const resolver = createBindingResolver({ corpusRoot: root, git, card, lock: null });
+      const resolver = createBindingResolver({ corpusRoot: root, lineage, card, lock: null });
 
       const occurrences = occurrencesOf(indexHandle, root, handle).map((hit) => {
         const pin = findPin(indexHandle, root, hit.ragId);
@@ -804,9 +804,9 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
       }
     }
 
-    const gitHistory = systemGitHistory(gitSafeEnv(env));
-    const repoRoot = safeRepoRoot(gitHistory, root);
-    const git = repoRoot === null ? null : gitHistory;
+    const lineageHistory = systemLineage(gitSafeEnv(env));
+    const repoRoot = lineageHistory.shelf(root)?.root ?? null;
+    const lineage = repoRoot === null ? null : lineageHistory;
 
     const occurrencesByHandle = new Map<string, readonly OccurrenceHit[]>();
     const handleOccurrences: HandleOccurrence[] = [];
@@ -821,7 +821,7 @@ async function runEntitiesAudit(rest: readonly string[], env: Readonly<Record<st
       environment,
       cards: cardOutcomes,
       lock: readLockFileLocal(root) as unknown as EditsLockFile | null,
-      git,
+      lineage,
       occurrences: handleOccurrences,
     });
     const frozenHandleViolations = lintReport.findings.filter((finding) => finding.kind === "frozen-handle-use").length;

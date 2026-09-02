@@ -1,28 +1,12 @@
-/**
- * `@soverain/renown-identity` — the write-time binding resolver.
- *
- * Contract: specs/contracts/r2-interfaces.rn §2.3 (the `GitHistory` seam over
- * real git, `systemGitHistory`'s pinned null cases vs RI005, and the
- * resolution pins: `firstActive` memoized once per card per process,
- * introduction commit = committed blame of the occurrence's start line,
- * `binding(occ)` — explicit pin wins outright, else history via
- * `isAncestor(firstActive(v), introduction)`, else the lock-active version for
- * an uncommitted occurrence, else honest `unbound` reasons; in-process
- * resolver memoization, no persisted cache in R2), §5 (RI005). Normative:
- * renown/renown-implementation-plan.rn §1.2.3.
- *
- * `LockFile`/`HandleOccurrence` mirror the pinned contract shapes already
- * declared locally in `src/edits.ts` (§2.2) — that module notes those are
- * placeholders for the real exports landing here; this is that landing.
- *
- * `systemGitHistory` is the package's one process-spawning site outside the
- * §2.4 judge provider (§0.2). `firstActive` deliberately does not call
- * `readCard` (§2.1) — that needs a `RegistryEnvironment` this module is never
- * given — so historical card content is read with the same renown-core parse
- * primitives `readCard` uses, checking only "does this def-vN carry `active`"
- * rather than full RN006 declaration validity.
- */
-import { spawnSync } from "node:child_process";
+/*
+{<This module resolves write-time bindings over Writ Lineage. Explicit pins,
+historical first-active resolution, worktree fallback, and per-process
+memoization preserve the r2 §2.3 behavior while VersionIds replace Git object
+ids at the history seam. ^contract ^lineage ^supersedes>}
+{<GitHistory remains a compatibility input for existing consumers; Writ owns
+all Git process effects and the resolver's internal algorithm does not depend
+on the compatibility shape. ^constraint ^compatibility>}
+*/
 import { realpathSync } from "node:fs";
 import { dirname, relative as relativePath, resolve as resolvePath, sep } from "node:path";
 import {
@@ -36,6 +20,14 @@ import {
   type RagName,
   type SourceSpan,
 } from "@soverain/renown-core";
+import type { VersionId } from "@soverain/version-core";
+import {
+  systemGitLineage as createSystemLineage,
+  systemLegacyGitHistory,
+  runLegacyGit,
+  type GitLineage as WritLineage,
+  type LineageVersion as WritLineageVersion,
+} from "@soverain/writ-core";
 import type { EntityCard } from "./cards.js";
 
 // ─── §5 errors ────────────────────────────────────────────────────────────────
@@ -84,7 +76,7 @@ export interface HandleOccurrence {
   readonly pin: string | null;
 }
 
-// ─── §2.3 the GitHistory seam ───────────────────────────────────────────────────
+// {<The GitHistory declarations are the r2 compatibility surface; Lineage below is authoritative. ^compatibility ^contract>}
 
 export interface GitCommit {
   readonly sha: string;
@@ -170,7 +162,7 @@ export function systemGitHistory(env: Readonly<Record<string, string | undefined
   }
 
   function run(cwd: string, args: readonly string[]): { readonly status: number; readonly stdout: string; readonly stderr: string } {
-    const result = spawnSync("git", [...args], { cwd, encoding: "utf8", env: spawnEnv });
+    const result = runLegacyGit(cwd, args, spawnEnv);
     if (result.error) {
       throw new RenownIdentityError("RI005", `git ${args.join(" ")} could not be run: ${result.error.message}`);
     }
@@ -230,6 +222,70 @@ export function systemGitHistory(env: Readonly<Record<string, string | undefined
       if (result.status === 1) return false;
       unexpected(args, result);
     },
+  });
+}
+
+export type LineageVersion = WritLineageVersion;
+export interface Lineage extends WritLineage {}
+
+export function systemLineage(env: Readonly<Record<string, string | undefined>>): Lineage {
+  return createSystemLineage(env);
+}
+
+export function lineageAsGitHistory(lineage: Lineage): GitHistory {
+  return Object.freeze({
+    repoRoot(pathInside: string): string | null {
+      return lineage.shelf(pathInside)?.root ?? null;
+    },
+    blameLine(repoRoot: string, relPath: string, line: number): GitCommit | null {
+      const value = lineage.blameLine(repoRoot, relPath, line);
+      return value === null ? null : Object.freeze({ sha: value.id, committedAt: value.recordedAt });
+    },
+    log(repoRoot: string, relPath: string): readonly GitCommit[] {
+      return lineage.was(repoRoot, relPath).map((value) => Object.freeze({ sha: value.id, committedAt: value.recordedAt }));
+    },
+    fileAtCommit(repoRoot: string, relPath: string, sha: string): string | null {
+      return lineage.fileAtVersion(repoRoot, relPath, sha as VersionId);
+    },
+    isAncestor(repoRoot: string, ancestor: string, descendant: string): boolean {
+      return lineage.isAncestor(repoRoot, ancestor as VersionId, descendant as VersionId);
+    },
+  });
+}
+
+interface BindingLineageVersion {
+  readonly id: string;
+  readonly recordedAt: string;
+}
+
+interface BindingLineageReader {
+  root(pathInside: string): string | null;
+  blameLine(root: string, path: string, line: number): BindingLineageVersion | null;
+  was(root: string, path: string): readonly BindingLineageVersion[];
+  fileAtVersion(root: string, path: string, id: string): string | null;
+  isAncestor(root: string, ancestor: string, descendant: string): boolean;
+}
+
+function bindingLineage(lineage: Lineage): BindingLineageReader {
+  return Object.freeze({
+    root: (pathInside: string) => lineage.shelf(pathInside)?.root ?? null,
+    blameLine: (root: string, path: string, line: number) => lineage.blameLine(root, path, line),
+    was: (root: string, path: string) => lineage.was(root, path),
+    fileAtVersion: (root: string, path: string, id: string) => lineage.fileAtVersion(root, path, id as VersionId),
+    isAncestor: (root: string, ancestor: string, descendant: string) => lineage.isAncestor(root, ancestor as VersionId, descendant as VersionId),
+  });
+}
+
+function compatibilityLineage(git: GitHistory): BindingLineageReader {
+  return Object.freeze({
+    root: (pathInside: string) => git.repoRoot(pathInside),
+    blameLine: (root: string, path: string, line: number) => {
+      const value = git.blameLine(root, path, line);
+      return value === null ? null : Object.freeze({ id: value.sha, recordedAt: value.committedAt });
+    },
+    was: (root: string, path: string) => git.log(root, path).map((value) => Object.freeze({ id: value.sha, recordedAt: value.committedAt })),
+    fileAtVersion: (root: string, path: string, id: string) => git.fileAtCommit(root, path, id),
+    isAncestor: (root: string, ancestor: string, descendant: string) => git.isAncestor(root, ancestor, descendant),
   });
 }
 
@@ -294,19 +350,20 @@ function lockActiveVersion(lock: LockFile | null, handle: RagName): string | nul
   return lock.handles[handle]?.activeVersion ?? null;
 }
 
-/**
- * Per-handle, per-process. `corpusRoot`/`git`/`card`/`lock` are fixed at
- * construction (§2.3): a resolver is built once per card and reused, which is
- * exactly what makes its memoization (pin 4) meaningful — no persisted
- * binding cache exists in R2.
- */
+/* {<A resolver fixes corpusRoot, Lineage, card, and lock for its process
+lifetime and memoizes per occurrence; r2 persists no binding cache.
+^invariant ^contract>} */
 export function createBindingResolver(options: {
   readonly corpusRoot: string;
-  readonly git: GitHistory | null;
+  readonly git?: GitHistory | null;
+  readonly lineage?: Lineage | null;
   readonly card: EntityCard | null;
   readonly lock: LockFile | null;
 }): BindingResolver {
-  const { corpusRoot, git, card, lock } = options;
+  const { corpusRoot, card, lock } = options;
+  const lineage = options.lineage === undefined
+    ? options.git === undefined || options.git === null ? null : compatibilityLineage(options.git)
+    : options.lineage === null ? null : bindingLineage(options.lineage);
 
   // §2.3 pin 1, memoized once per card per process: one full walk of the
   // card's committed history builds every version's `firstActive` commit in a
@@ -316,19 +373,19 @@ export function createBindingResolver(options: {
   let cardHistoryCache: ReadonlyMap<string, string> | undefined;
 
   function resolvedRepoRoot(): string | null {
-    if (repoRootCache === undefined) repoRootCache = git === null ? null : git.repoRoot(corpusRoot);
+    if (repoRootCache === undefined) repoRootCache = lineage === null ? null : lineage.root(corpusRoot);
     return repoRootCache;
   }
 
-  function cardHistory(activeGit: GitHistory, repoRoot: string): ReadonlyMap<string, string> {
+  function cardHistory(activeLineage: BindingLineageReader, repoRoot: string): ReadonlyMap<string, string> {
     if (cardHistoryCache !== undefined) return cardHistoryCache;
     const map = new Map<string, string>();
     if (card !== null) {
-      for (const commit of activeGit.log(repoRoot, card.path)) {
-        const content = activeGit.fileAtCommit(repoRoot, card.path, commit.sha);
+      for (const version of activeLineage.was(repoRoot, card.path)) {
+        const content = activeLineage.fileAtVersion(repoRoot, card.path, version.id);
         if (content === null) continue;
         const active = historicalActiveVersion(content, card.path);
-        if (active !== null && !map.has(active)) map.set(active, commit.sha);
+        if (active !== null && !map.has(active)) map.set(active, version.id);
       }
     }
     cardHistoryCache = map;
@@ -352,23 +409,23 @@ export function createBindingResolver(options: {
       return { bound: true, version: version.atom, class: classLabelFor(card, version.atom), basis: "pin" };
     }
 
-    if (git === null) return { bound: false, reason: "no-git" };
+    if (lineage === null) return { bound: false, reason: "no-git" };
     const repoRoot = resolvedRepoRoot();
     if (repoRoot === null) return { bound: false, reason: "no-git" };
 
-    const introduction = git.blameLine(repoRoot, occ.document, occ.span.startLine);
+    const introduction = lineage.blameLine(repoRoot, occ.document, occ.span.startLine);
     if (introduction === null) {
       const active = lockActiveVersion(lock, occ.handle) ?? card.versions.find((v) => v.active)?.atom ?? null;
       if (active === null) return { bound: false, reason: "no-versions" };
       return { bound: true, version: active, class: classLabelFor(card, active), basis: "worktree" };
     }
 
-    const history = cardHistory(git, repoRoot);
+    const history = cardHistory(lineage, repoRoot);
     const candidates = [...card.versions].sort((a, b) => b.n - a.n);
     for (const version of candidates) {
-      const sha = history.get(version.atom);
-      if (sha === undefined) continue;
-      if (git.isAncestor(repoRoot, sha, introduction.sha)) {
+      const firstActive = history.get(version.atom);
+      if (firstActive === undefined) continue;
+      if (lineage.isAncestor(repoRoot, firstActive, introduction.id)) {
         return { bound: true, version: version.atom, class: classLabelFor(card, version.atom), basis: "history" };
       }
     }
