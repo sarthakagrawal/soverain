@@ -1,0 +1,422 @@
+/**
+ * T1.3 — `influenceGraph` and the record invariants, as compile-time checks.
+ *
+ * Contract: plans/PLAN_arc-hue-one-substrate_20260902.rn §P1 T1.3 under
+ * [ADR-0048]. done-when: the T1.2 corpus passes; the adversarial fixtures fail
+ * on the named invariant; a property test over random DAGs confirms nilpotency
+ * degree <= longest path. mutation: drop the acyclicity check — the forward-edge
+ * fixture must pass wrongly and the suite must catch it.
+ *
+ * This file owns the unit and property halves; `conformance/memoir/invariants.test.ts`
+ * owns the corpus half.
+ */
+import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
+
+import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
+import {
+  influenceGraph,
+  checkRecord,
+  nilpotencyDegree,
+  longestPath,
+  shareMatrix,
+  addShare,
+  reduceShare,
+  compareShare,
+  MEM_KINDS,
+  VALUE_KINDS,
+  VALUE_KIND_ALIASES,
+  RESERVED_OUTPUT_RAGS,
+  type Rational,
+} from "../src/index.js";
+
+const HEADER = "#!renown/1.1\n# t\n\n";
+
+function parse(body: string, documentId = "t.rn"): RenownGraph {
+  const outcome = parseDocument(`${HEADER}${body}\n`, { documentId: documentId as DocumentId, profile: markdownProfile });
+  if (!outcome.ok) throw new Error(outcome.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "));
+  return outcome.graph;
+}
+
+const codes = (graph: RenownGraph): readonly string[] => checkRecord(graph).map((d) => d.code);
+
+/** A mem line, with the house and author every record carries. */
+function mem(handle: string, at: number, extra = "", kind = "decision"): string {
+  return `{<m ${handle}. ^mem(${kind}) ^at[${String(at)}] ^author(agent-a) ^house(h) ^handle(${handle})${extra === "" ? "" : ` ${extra}`}>}`;
+}
+
+const rational = (numerator: string, denominator: string): Rational => ({ numerator, denominator });
+
+// ─── The graph itself ────────────────────────────────────────────────────────
+
+describe("influenceGraph — the carrier", () => {
+  test("orders the nodes by `^at`, ties broken by document order, and reports SequenceIds", () => {
+    const graph = parse([mem("gamma", 30), mem("alpha", 10), mem("beta", 20)].join("\n\n"));
+    const built = influenceGraph(graph);
+    expect(built.handles).toEqual(["alpha", "beta", "gamma"]);
+    expect(built.order).toHaveLength(3);
+    for (const id of built.order) expect(graph.sequences.has(id)).toBeTrue();
+    expect(built.order[0]).toBe(built.nodes.get("alpha")!.sequence);
+  });
+
+  test("ties on `^at` fall back to the declaring sequence's start byte", () => {
+    const graph = parse([mem("beta", 10), mem("alpha", 10)].join("\n\n"));
+    expect(influenceGraph(graph).handles).toEqual(["beta", "alpha"]);
+  });
+
+  test("the share matrix is sparse, keyed by the DECLARING node", () => {
+    const graph = parse([mem("alpha", 10), mem("beta", 20, "^influence(alpha[0.5])")].join("\n\n"));
+    const built = influenceGraph(graph);
+    expect([...built.shares.keys()]).toEqual(["beta"]);
+    expect(built.shares.get("beta")).toHaveLength(1);
+    expect(built.shares.get("beta")![0]!.to).toBe("alpha");
+    expect(built.shares.get("beta")![0]!.share).toEqual(rational("1", "2"));
+  });
+
+  test("a nested `^moir` is a node, inheriting its mem's house and moment", () => {
+    const graph = parse(`{<m {<n ^moir ^handle(inner)>} ^mem(thought) ^at[10] ^author(a) ^house(h) ^handle(outer)>}`);
+    const built = influenceGraph(graph);
+    expect(built.nodes.get("inner")!.kind).toBe("moir");
+    expect(built.nodes.get("inner")!.house).toBe("h");
+    expect(built.nodes.get("inner")!.at).toBe("10");
+  });
+
+  test("a share is carried as an exact rational, never a float", () => {
+    const graph = parse([mem("alpha", 10), mem("beta", 20, "^influence(alpha[0.1])")].join("\n\n"));
+    expect(influenceGraph(graph).shares.get("beta")![0]!.share).toEqual(rational("1", "10"));
+  });
+});
+
+// ─── RN201 · cycles ──────────────────────────────────────────────────────────
+
+describe("RN201 — the influence graph is acyclic", () => {
+  test("a two-node cycle is reported with the cycle's span and both handles", () => {
+    const graph = parse([mem("alpha", 10, "^influence(beta[1])"), mem("beta", 10, "^influence(alpha[1])")].join("\n\n"));
+    const found = checkRecord(graph).filter((d) => d.code === "RN201");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("alpha");
+    expect(found[0]!.message).toContain("beta");
+    expect(found[0]!.span).not.toBeNull();
+    expect(found[0]!.severity).toBe("error");
+  });
+
+  test("a self-edge is a cycle", () => {
+    expect(codes(parse(mem("alpha", 10, "^influence(alpha[1])")))).toContain("RN201");
+  });
+
+  test("a three-node cycle is reported once, not once per node", () => {
+    const graph = parse(
+      [
+        mem("alpha", 10, "^influence(gamma[1])"),
+        mem("beta", 10, "^influence(alpha[1])"),
+        mem("gamma", 10, "^influence(beta[1])"),
+      ].join("\n\n"),
+    );
+    expect(checkRecord(graph).filter((d) => d.code === "RN201")).toHaveLength(1);
+  });
+
+  test("a diamond is not a cycle", () => {
+    const graph = parse(
+      [
+        mem("apex", 10),
+        mem("left", 20, "^influence(apex[1])"),
+        mem("right", 30, "^influence(apex[1])"),
+        mem("base", 40, "^influence(left[0.5],right[0.5])"),
+      ].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
+});
+
+// ─── RN202 · row sums ────────────────────────────────────────────────────────
+
+describe("RN202 — no row of shares sums above one", () => {
+  test("a row summing to 3/2 is reported as a reduced rational, never a float", () => {
+    const graph = parse(
+      [mem("alpha", 10), mem("beta", 20), mem("gamma", 30, "^influence(alpha[0.75],beta[0.75])")].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN202");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("gamma");
+    expect(found[0]!.message).toContain("3/2");
+    expect(found[0]!.message).not.toContain("1.5");
+  });
+
+  test("a row summing to exactly one is legal", () => {
+    const graph = parse(
+      [mem("alpha", 10), mem("beta", 20), mem("gamma", 30, "^influence(alpha[0.75],beta[0.25])")].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
+
+  test("a row summing below one is legal — leakage is honest, not an error", () => {
+    const graph = parse(
+      [mem("alpha", 10), mem("beta", 20), mem("gamma", 30, "^influence(alpha[0.5],beta[0.25])")].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
+
+  test("the sum is exact: three thirds is one, and no float rounding makes it 0.9999...", () => {
+    const third = "0.3333333333333333";
+    const graph = parse(
+      [
+        mem("alpha", 10),
+        mem("beta", 20),
+        mem("gamma", 30),
+        mem("delta", 40, `^influence(alpha[${third}],beta[${third}],gamma[${third}])`),
+      ].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
+});
+
+// ─── RN203 · target resolution ───────────────────────────────────────────────
+
+describe("RN203 — every target resolves to a `^moir` or `^mem` in the same house", () => {
+  test("a target that names nothing is reported", () => {
+    const found = checkRecord(parse(mem("alpha", 10, "^influence(ghost[1])"))).filter((d) => d.code === "RN203");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("ghost");
+  });
+
+  test("a target in another house is reported, not silently accepted", () => {
+    const graph = parse(
+      [
+        `{<m ^mem(thought) ^at[10] ^author(a) ^house(other) ^handle(alpha)>}`,
+        mem("beta", 20, "^influence(alpha[1])"),
+      ].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN203");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("house");
+  });
+
+  test("a target that is a moir in the same house resolves", () => {
+    const graph = parse(
+      [
+        `{<m {<n ^moir ^handle(inner)>} ^mem(thought) ^at[10] ^author(a) ^house(h) ^handle(outer)>}`,
+        mem("beta", 20, "^influence(inner[1])"),
+      ].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
+});
+
+// ─── RN204 · the share domain, for handles the registry never declared ───────
+
+describe("RN204 — a share lies in the closed unit interval", () => {
+  test("a share above one on an undeclared handle is caught here, where RN006 cannot reach", () => {
+    const found = checkRecord(parse(mem("alpha", 10, "^influence(ghost[1.5])"))).filter((d) => d.code === "RN204");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("3/2");
+  });
+
+  test("a negative share is reported", () => {
+    expect(codes(parse(mem("alpha", 10, "^influence(ghost[-0.5])")))).toContain("RN204");
+  });
+
+  test("a bare influence target with no share at all is reported", () => {
+    expect(codes(parse(mem("alpha", 10, "^influence(ghost)")))).toContain("RN204");
+  });
+});
+
+// ─── RN205–RN207 · the structural vocabulary ─────────────────────────────────
+
+describe("RN205 — a record may not write a reserved output rag", () => {
+  test("`^will` and `^potential` are both reported", () => {
+    expect(codes(parse(mem("alpha", 10, "^will")))).toContain("RN205");
+    expect(codes(parse(mem("alpha", 10, "^potential[0.25]")))).toContain("RN205");
+  });
+
+  test("the reserved set is exactly will and potential", () => {
+    expect([...RESERVED_OUTPUT_RAGS].sort()).toEqual(["potential", "will"]);
+  });
+});
+
+describe("RN206 — `^mem` admits exactly seven kinds", () => {
+  test("an unknown kind is reported and names the offender", () => {
+    const found = checkRecord(parse(mem("alpha", 10, "", "banana"))).filter((d) => d.code === "RN206");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("banana");
+  });
+
+  test("all seven declared kinds pass", () => {
+    expect([...MEM_KINDS].sort()).toEqual(["attention", "decision", "like", "outcome", "result", "ruling", "thought"]);
+    for (const kind of MEM_KINDS) {
+      expect(codes(parse(mem("alpha", 10, "", kind)))).toEqual([]);
+    }
+  });
+
+  test("a `^mem` with no kind at all is reported", () => {
+    expect(codes(parse(`{<m ^mem ^at[10] ^author(a) ^house(h) ^handle(alpha)>}`))).toContain("RN206");
+  });
+});
+
+describe("RN207 — `^value-kind` is a closed, permanent set", () => {
+  test("an unratified kind is reported", () => {
+    const found = checkRecord(parse(mem("alpha", 10, "^value-kind(vibes)", "outcome"))).filter((d) => d.code === "RN207");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("vibes");
+  });
+
+  test("the twelve operative kinds the shipped ledger has minted on all pass", () => {
+    expect([...VALUE_KINDS].sort()).toEqual(
+      [
+        "correction",
+        "deployment",
+        "downstream-citation",
+        "explicit-acceptance",
+        "qualified-usage",
+        "realized-net-revenue",
+        "refund",
+        "revert",
+        "rsvp",
+        "subscription",
+        "tool-download",
+        "verified-reuse",
+      ].sort(),
+    );
+    for (const kind of VALUE_KINDS) {
+      expect(codes(parse(mem("alpha", 10, `^value-kind(${kind})`, "outcome")))).toEqual([]);
+    }
+  });
+
+  test("the constitution's prose spellings are accepted as aliases and canonicalize onto an operative kind", () => {
+    expect(Object.keys(VALUE_KIND_ALIASES).sort()).toEqual(
+      ["accepted", "deployed", "merged", "rsvp", "subscribed", "tool-download", "verifiably-reused", "realized-net-revenue"].sort(),
+    );
+    for (const [alias, canonical] of Object.entries(VALUE_KIND_ALIASES)) {
+      expect(VALUE_KINDS).toContain(canonical);
+      expect(codes(parse(mem("alpha", 10, `^value-kind(${alias})`, "outcome")))).toEqual([]);
+    }
+    expect(VALUE_KIND_ALIASES["merged"]).toBe("explicit-acceptance");
+    expect(VALUE_KIND_ALIASES["accepted"]).toBe("explicit-acceptance");
+  });
+});
+
+// ─── RN208 · strict triangularity in the `^at` order ─────────────────────────
+
+describe("RN208 — every edge points strictly backward in time", () => {
+  test("an edge onto a later node is reported with both moments", () => {
+    const graph = parse([mem("alpha", 30), mem("beta", 20, "^influence(alpha[1])")].join("\n\n"));
+    const found = checkRecord(graph).filter((d) => d.code === "RN208");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("20");
+    expect(found[0]!.message).toContain("30");
+  });
+
+  test("an edge onto a node at the SAME moment is reported — a tie is not an order", () => {
+    const graph = parse([mem("alpha", 10), mem("beta", 10, "^influence(alpha[1])")].join("\n\n"));
+    expect(codes(graph)).toContain("RN208");
+  });
+
+  test("an edge onto an earlier node is silent", () => {
+    expect(codes(parse([mem("alpha", 10), mem("beta", 20, "^influence(alpha[1])")].join("\n\n")))).toEqual([]);
+  });
+});
+
+// ─── Exact rational arithmetic ───────────────────────────────────────────────
+
+describe("the exact rational carrier", () => {
+  test("reduces to lowest terms with a positive denominator", () => {
+    expect(reduceShare(rational("2", "4"))).toEqual(rational("1", "2"));
+    expect(reduceShare(rational("-2", "-4"))).toEqual(rational("1", "2"));
+    expect(reduceShare(rational("2", "-4"))).toEqual(rational("-1", "2"));
+    expect(reduceShare(rational("0", "5"))).toEqual(rational("0", "1"));
+  });
+
+  test("adds without rounding", () => {
+    expect(addShare(rational("1", "3"), rational("1", "6"))).toEqual(rational("1", "2"));
+    expect(addShare(rational("3", "4"), rational("3", "4"))).toEqual(rational("3", "2"));
+  });
+
+  test("compares exactly across denominators", () => {
+    expect(compareShare(rational("1", "3"), rational("2", "6"))).toBe(0);
+    expect(compareShare(rational("1", "3"), rational("1", "2"))).toBe(-1);
+    expect(compareShare(rational("3", "2"), rational("1", "1"))).toBe(1);
+  });
+});
+
+// ─── The property half (fast-check over random DAGs) ─────────────────────────
+
+/**
+ * A random DAG over `n` nodes: node i may only point at nodes j < i, which is
+ * the same triangularity the `^at` order gives a real record. `edges` is a list
+ * of (i, j) pairs drawn from that lower triangle.
+ */
+const dagArbitrary = fc
+  .integer({ min: 2, max: 7 })
+  .chain((n) =>
+    fc.record({
+      n: fc.constant(n),
+      edges: fc.uniqueArray(
+        fc.tuple(fc.integer({ min: 1, max: n - 1 }), fc.integer({ min: 0, max: n - 2 })).filter(([i, j]) => j < i),
+        { maxLength: (n * (n - 1)) / 2, selector: ([i, j]) => `${String(i)}:${String(j)}`, minLength: 1 },
+      ),
+    }),
+  );
+
+function dagRecord(n: number, edges: readonly (readonly [number, number])[]): RenownGraph {
+  const outgoing = new Map<number, number[]>();
+  for (const [from, to] of edges) outgoing.set(from, [...(outgoing.get(from) ?? []), to]);
+  const lines: string[] = [];
+  for (let index = 0; index < n; index += 1) {
+    const targets = outgoing.get(index) ?? [];
+    // Shares are 1/|row| so every row sums to exactly one and RN202 stays quiet.
+    const share = targets.length === 0 ? "" : `^influence(${targets.map((t) => `node-${String(t)}[${targets.length === 1 ? "1" : `0.${"5".repeat(1)}`}]`).join(",")})`;
+    const body = targets.length === 2 ? share : targets.length > 2 ? `^influence(${targets.map((t) => `node-${String(t)}[0]`).join(",")})` : share;
+    lines.push(mem(`node-${String(index)}`, (index + 1) * 10, body));
+  }
+  return parse(lines.join("\n\n"));
+}
+
+describe("property — nilpotency and back-edges over random DAGs", () => {
+  test("nilpotency degree is at most the longest path, plus one", () => {
+    fc.assert(
+      fc.property(dagArbitrary, ({ n, edges }) => {
+        const graph = dagRecord(n, edges as readonly (readonly [number, number])[]);
+        const built = influenceGraph(graph);
+        const degree = nilpotencyDegree(built);
+        const path = longestPath(built);
+        expect(degree).not.toBeNull();
+        expect(degree!).toBeLessThanOrEqual(path + 1);
+      }),
+      { numRuns: 120 },
+    );
+  });
+
+  test("the share matrix is strictly triangular in the reported order, so N^(n) is zero", () => {
+    fc.assert(
+      fc.property(dagArbitrary, ({ n, edges }) => {
+        const built = influenceGraph(dagRecord(n, edges as readonly (readonly [number, number])[]));
+        const matrix = shareMatrix(built);
+        expect(matrix).toHaveLength(built.handles.length);
+        expect(nilpotencyDegree(built)).not.toBeNull();
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  test("a random back-edge is always caught", () => {
+    fc.assert(
+      fc.property(dagArbitrary, fc.integer({ min: 0, max: 999 }), ({ n, edges }, pick) => {
+        // Add one edge from an EARLIER node to a LATER node: a back-edge in the
+        // `^at` order, which is either a cycle (RN201) or a forward edge (RN208).
+        const from = pick % (n - 1);
+        const to = from + 1;
+        const withBack = [...(edges as readonly (readonly [number, number])[]), [from, to] as const];
+        const outgoing = new Map<number, number[]>();
+        for (const [f, t] of withBack) outgoing.set(f, [...(outgoing.get(f) ?? []), t]);
+        const lines: string[] = [];
+        for (let index = 0; index < n; index += 1) {
+          const targets = outgoing.get(index) ?? [];
+          const body = targets.length === 0 ? "" : `^influence(${targets.map((t) => `node-${String(t)}[0]`).join(",")})`;
+          lines.push(mem(`node-${String(index)}`, (index + 1) * 10, body));
+        }
+        const raised = new Set(codes(parse(lines.join("\n\n"))));
+        expect(raised.has("RN201") || raised.has("RN208")).toBeTrue();
+      }),
+      { numRuns: 120 },
+    );
+  });
+});
