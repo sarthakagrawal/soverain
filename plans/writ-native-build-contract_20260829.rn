@@ -263,9 +263,13 @@ one clause that makes §B.1's own obligation true; where the two texts differ, T
 FORM ABOVE IS THE IDENTITY-BEARING ONE and §B.1 is read as completed by it. This
 is a completion, not a disagreement, and it is stated here rather than argued:
 the delta's identity bytes are what §2.1 says they are. THE ADR-SIDE HALF IS
-OWED — one clause in §B.1 carrying this rule — and is queued for the next
-amendment round rather than silently assumed; until it lands, this sentence is
-the authority a reviewer should grade against. ^law ^p7 ^completes-b1 ^owed>}
+DISCHARGED: §B.1's canonical form gained the removed-equals-inserted rule in the
+ADR's SEVENTH amendment round, and that round is committed and Accepted, so the
+two normative records now say one thing and neither is completing the other from
+outside. (This paragraph stood as OWED from the moment §2.1 was corrected until
+the ADR could be committed at all — the hook block, not a design question, was
+what kept it open. Retired here at the landing that discharges it, rather than
+left as a promise the reader must chase.) ^law ^p7 ^completes-b1 ^discharged>}
 
 - **Identity delta**: hunkCount = 0.
 - **Whole-content replace** (the pinned fallback of decision 2b): exactly one
@@ -298,6 +302,30 @@ entry        := u32 pathLen, pathBytes, u32 mode, delta
 20 in a SHA-1 one (§2.0). The width is a property of the library, read once at
 open, so two machines operating on one library agree by construction; it is not
 a field, because a field would be a second vocabulary. ^encoding ^oid-width>}
+
+{<AND HOW THE ENCODER LEARNS THAT WIDTH, which the clause above leaves to
+inference and the frozen suite settles: `encodeMicroCommit` and `microCommitOid`
+are pinned to ARITY ONE (the suite asserts `.length === 1`), so the width may not
+arrive as a second parameter. It is DERIVED FROM THE RECORD ITSELF — the hex
+length of `baseCheckpoint`, which every micro-commit carries and which is the
+zero oid at the width of its own library when the chain precedes any commit. The
+caller therefore "tells" the width by construction rather than by argument, which
+is what makes the no-second-vocabulary rule implementable instead of merely
+stated. A decoder may take an explicit format parameter, since no test constrains
+its arity. ^encoding ^oid-width ^arity-one>}
+
+{<AN ENTRY'S DELTA IS SELF-DELIMITING AND CARRIES NO LENGTH PREFIX, which is a
+real obligation on the decoder and was implicit until the first implementer hit
+it. `entry := u32 pathLen, pathBytes, u32 mode, delta` puts the delta last with
+no framing, while `decodeDelta` REFUSES trailing bytes in whatever slice it is
+given — so a decoder cannot simply hand it the rest of the buffer. It must first
+locate the delta's boundary by walking the delta's own structure (hunk count,
+then each hunk's offset and removed/inserted lengths) and slice exactly. That
+scan is a BOUNDARY FINDER and not a second decoder: it validates nothing, copies
+nothing, and duplicates none of `decodeDelta`'s canonical-form checks, which stay
+the single authority on whether a delta is well formed. Stated here so every
+later module that decodes an entry does the same thing for the same reason.
+^encoding ^delta-framing ^self-delimiting>}
 
 {<PREDECESSORS (BC4, taken; the rule PINNED here per P2, which found three
 inconsistent readings of it across the contract, the ADR and `chain.test.ts`).
@@ -449,7 +477,20 @@ RESURRECT the packed value and a sealed chain's pending ref would never die.
 `git rev-parse --git-common-dir` — NEVER in a linked worktree's private git
 directory. This is the store-location law of ADR-0045 §B.15, and it is what
 makes `git worktree remove` unable to destroy a save history. It is a test, not
-a comment (§7, T19 row). ^law ^store-location>}
+a comment (§7, T19 row).
+
+RESOLVING IT WITHOUT A SUBPROCESS TAKES TWO STEPS, NOT ONE, and this clause used
+to state only the second — a gap the `refs.ts` implementer hit and reported.
+(1) DEREFERENCE THE POINTER FILE: in a linked worktree, `<worktree>/.git` is a
+FILE containing `gitdir: <path>`, not a directory, and every caller in the frozen
+suites constructs its store as `new RefStore(join(worktreePath, ".git"))`. If the
+constructor's argument is a file, read it, take the path after `gitdir:`, and use
+that directory. (2) THEN FIND THE COMMON DIR: if `<dir>/commondir` exists, its
+trimmed contents — resolved relative to `<dir>` — are the common git directory;
+otherwise `<dir>` is itself the common dir. Step (1) is what makes the two
+worktree-survival cases pass, and those cases are the KILLING TEST for this law;
+without it the law is unimplementable from this document and an implementer
+either invents the step or fails the suite. ^law ^store-location ^two-step>}
 
 ### 2.4 — Auxiliary writings
 
@@ -481,6 +522,33 @@ names what it is about by oid.
   path (decision 2).
 ^encoding ^auxiliary ^p4>}
 
+{<THREE THINGS THE IMPLEMENTATION PINNED THAT THIS SECTION DID NOT, flagged by
+the `identity.ts` implementer and recorded here rather than left in a task
+report, BECAUSE THEY ARE DURABLE ON-DISK BYTES. §2.4 above says fields are
+"length-prefixed" and integers "big-endian and fixed-width" without saying WHICH
+widths — so a second implementation reading these words would produce different
+bytes for the same writing, and these objects outlive the process that wrote
+them. They are marked PINNED-BY-IMPLEMENTATION, AWAITING RATIFICATION at the
+contract's scheduled re-gate; the re-gate either adopts them as normative or
+names replacements, and until then they are what the tree actually contains.
+
+(a) FIELD WIDTHS: 4-byte big-endian length prefixes; a 1-byte capture enum; an
+    8-byte big-endian recorded instant.
+(b) OIDS travel as RAW length-prefixed bytes, not hex — matching §2.2's own
+    treatment of oids inside a micro-commit.
+(c) THE RESERVED-NAME ESCAPE. `processName` is `scope + "-" + runtime`, and the
+    frozen suite holds that formula over generated pairs WHILE ALSO requiring
+    that no ordinary `ProcessRef` can format to the reserved
+    `"unwrapped-process"` — including the adversarial `{scope: "unwrapped",
+    runtime: "process"}`. Those two laws are jointly satisfiable only by an
+    escape, and the implementation appends a trailing `"-"` in exactly the
+    colliding case. THE ESCAPE IS OBSERVABLE AND DURABLE: the escaped name is
+    what lands in a process-writing and is read back as an attribution, so it is
+    a wire fact and not a formatting detail. The design's requirement is that the
+    reserved literal be unforgeable by an ordinary process; the SPELLING of the
+    escape is this contract's to fix, and it is fixed here pending the re-gate.
+^encoding ^auxiliary ^pinned-by-implementation ^awaiting-ratification>}
+
 ### 2.5 — The module surface, pinned normatively
 
 {<P5, taken. Until now this surface was pinned by TESTS and by nothing else,
@@ -502,7 +570,15 @@ class ObjectStore { constructor(gitDir); readonly format: ObjectFormat;
 
 // native/refs.ts
 class RefStore { constructor(gitDir); readonly commonGitDir: string;
-                 read(name); update(name, next, expectedOld); list(prefix) }
+                 read(name): string | null;
+                 update(name, next, expectedOld): { brokeStaleLock?: boolean } | undefined;
+                 list(prefix): Array<{ name: string; oid: string }> }
+                 // list returns NAME AND OID, not bare names — the frozen suite
+                 // reads `e.name` and `[e.name, e.oid]`, and a caller listing
+                 // refs almost always wants the values it is listing. An earlier
+                 // form of this line said `string[]`; the implementer hit the
+                 // conflict and resolved it to the suite, which is what §5 means
+                 // by a suite outranking a wrong pin.
 class RefCasError extends Error { ref; expected; found }
 
 // native/anchor.ts
@@ -670,11 +746,29 @@ can inject a crash BETWEEN two of them, and because the implementation's crash
 tests are generated from exactly this decomposition. ^procedure>}
 
 **SAVE** (one process action over j paths):
-s1 canonicalize the delta map AND record the operation's instant once; s2 write
-the micro-commit blob and the process-writing blob; s3 write the anchor tree
-naming ONLY THE OBJECTS THIS SAVE MINTED; s4 write the anchor commit (parent:
-the prior anchor); s5 update `refs/writ/pending/<chain-id>` under §2.3's lock
-protocol, expecting the prior anchor.
+s1 canonicalize the delta map, record the operation's instant once, AND READ THE
+PENDING REF'S CURRENT TIP ONCE; s2 write the micro-commit blob and the
+process-writing blob — and, for a RESOLVING save, the resolution-writing blob;
+s3 write the anchor tree naming ONLY THE OBJECTS THIS SAVE MINTED; s4 write the
+anchor commit, whose parent is THE TIP READ AT s1, or NO PARENT at the chain's
+first save; s5 update `refs/writ/pending/<chain-id>` under §2.3's lock protocol,
+expecting THAT SAME s1-observed tip — or expecting ABSENCE at the first save,
+where the update CREATES the ref rather than fast-forwarding it.
+
+{<TWO CLAUSES OF THAT SEQUENCE ARE LOAD-BEARING AND WERE ADDED AFTER THE FIFTH
+AND SIXTH DESIGN-GATE PASSES; an implementer building from the earlier wording
+("parent: the prior anchor … expecting the prior anchor") would get both wrong.
+FIRST, THE FIRST SAVE. A chain's first save has no prior anchor and no ref: the
+anchor commit is a ROOT commit and the ref update is a CREATION, which §2.3's
+CAS expresses as `expectedOld === null`. The earlier wording quantified over
+saves as though every one had a predecessor. SECOND, THE TIP IS READ ONCE AND
+REUSED. "The prior tip" means the tip AS THIS REQUEST FIRST OBSERVED IT, read at
+s1 and reused verbatim on every retry of the same request — the same scoping the
+instant already has. s4's anchor takes that value as its PARENT, so an unscoped
+read would make the anchor's identity depend on WHEN a re-run happened, and the
+recovery law below — which promises a re-run re-mints byte-identical objects —
+would be false at every step after it. ^law ^save-sequence ^first-save
+^request-scoped>}
 
 {<AD2, taken, and it matters more than its size: the anchor tree names ONLY this
 save's objects — each entry named by its own oid hex — and earlier objects stay
@@ -688,10 +782,39 @@ late; this sentence catches it at authoring. ^law ^anchor-tree ^ad2>}
 k1 read the WORKING TREE — the independent witness, decision 13; k2 write blobs
 and trees for changed paths; k3 replay the chain from the previous checkpoint
 and compare against k1; k4 on divergence, mint the residual as an attributed
-correction delta (author: the UNWRAPPED PROCESS) or REFUSE and surface with the
-residual paths named; k5 write the checkpoint commit — pure git, no chain
-parent, no writ metadata in its hashed content; k6 CAS the lineage ref;
-k7 write `refs/writ/chains/<checkpoint-oid>`; k8 retire the pending ref.
+correction delta (author: the UNWRAPPED PROCESS — the reserved literal
+`"unwrapped-process"`) or REFUSE and surface with the residual paths named;
+**k4b** write the MESSAGE-WRITING, then mint a FINAL ANCHOR COMMIT whose parent
+is the pending ref's tip AS THIS REQUEST OBSERVED IT and whose tree names the
+checkpoint-time objects — the correction delta, its process-writing, the
+message-writing — and fast-forward the pending ref to it, so that k7's seal
+covers them; k5 write the checkpoint commit — pure git, no chain parent, no writ
+metadata in its hashed content; k6 CAS the lineage ref; k7 write
+`refs/writ/chains/<checkpoint-oid>` WITH THE PENDING REF'S TIP AS ITS VALUE
+(which is k4b's anchor, since k4b is the last step that moves that ref);
+k8 retire the pending ref.
+
+{<k4b IS NOT OPTIONAL and was absent from an earlier form of this list. §B.3
+gives the message-writing and the correction delta anchors that NO OTHER STEP
+establishes — every other anchor commit is minted by a SAVE, and neither of
+those objects is minted by one. An anchor a sequence cannot reach is not an
+anchor. Its absence here would have had an implementer mint objects the collector
+may take. ^law ^k4b ^mandatory>}
+
+{<AND TWO MOTION LAWS THE RECOVERY RULE DEPENDS ON. (i) THE ALREADY-DONE RULE:
+a re-run of the same request whose k6 finds the lineage ref ALREADY AT THE VALUE
+THIS REQUEST'S OWN k5 MINTS treats that motion as already taken and proceeds to
+k7. It is distinguishable from a true mismatch by a test the caller can perform —
+the found value equals the request's own target rather than a THIRD value — so
+§2.3(c)'s mismatch law is narrowed, not contradicted. Without it a crash between
+k6 and k7 leaves a re-run failing forever against its own completed work. The
+same shape covers k7. (ii) THE CHECKPOINT COMMIT HAS AT MOST ONE PARENT: exactly
+the lineage value its own k6 CAS expects when one exists, read at k1, and NONE at
+the first completion-return on a lineage, where that expectation is that the ref
+does not yet exist and the commit is a ROOT commit. The oid stays computable at
+k4b in both cases, which is what lets the message-writing's first field — the
+checkpoint oid it describes — be filled at the step where it is minted.
+^law ^already-done ^checkpoint-parent>}
 
 {<COMMIT METADATA IS PINNED, AND WITHOUT THIS CLAUSE THE RECOVERY LAW BELOW IS
 FALSE (BC5, taken — the first attempt at this amendment was lost between an
@@ -747,6 +870,23 @@ which this build touches. No module under `native/` is named `encode.ts`,
 one. Tests import by RELATIVE PATH; nothing exports through the public index
 until the ceremony (§8). ^placement ^free-paths ^binding>}
 
+{<IMPORT SPECIFIERS — THE RULE, and it is a rule rather than a lesson because
+the next implementer should READ it, not rediscover it against a failing build.
+
+- A module under `src/native/` imports a SIBLING with a `.js` specifier:
+  `import { encodeDelta } from "./delta.js";`
+- A TEST imports the source by relative path WITH the `.ts` extension:
+  `import { encodeDelta } from "../../src/native/delta.ts";`
+
+Both halves are normative and the asymmetry is deliberate, not a mistake to be
+tidied: `src/` resolves under NodeNext, where a `.ts` specifier fails the build
+with TS5097 unless `allowImportingTsExtensions` is set — and it is not — while
+the test runner resolves the real files directly. WHY IT IS WRITTEN HERE: the
+first four modules under `native/` imported no sibling at all, so four green
+suites and four clean builds gave no warning, and the fifth (`microcommit.ts`)
+met it as a build failure with nothing in this contract to consult.
+^constraint ^import-specifier ^nodenext ^rule>}
+
 | module | phase | what it owns |
 |---|---|---|
 | `native/delta.ts` | B1 | the hunk encoding, canonicalization, inversion, composition, the pinned fallback |
@@ -756,6 +896,7 @@ until the ceremony (§8). ^placement ^free-paths ^binding>}
 | `native/chain.ts` | B2 | chain walk, designated-parent rule, sharded reverse map with load-triggered splitting |
 | `native/anchor.ts` | B2 | anchor trees and commits, the single-writer fast-forward, chain sealing |
 | `native/checkpoint.ts` | B3 | working-tree minting, the two checkpoint kinds, the divergence disposition |
+| `native/events.ts` | B3 | the one home for every operational-event helper, `divergenceEvents` included — pinned in §2.5 and listed here because a map that omits a module §2.5 requires is a map an implementer builds from and gets wrong. It holds NO authority: a divergence event's record IS the correction delta and its attributed process-writing (ADR §B.0), and this module only reads them |
 | `native/reconstruct.ts` | B3 | bidirectional walk, jump-deltas at 2^k, the O(log n) bound |
 | `native/merge.ts` | B4 | disjoint-path automatic merge; same-path resolver obligation; the two acceptance criteria |
 | `native/identity.ts` | B5 | per-process attribution under a scope; run-reference beside, never inside |
@@ -1260,3 +1401,29 @@ as ADR-0045's §Undecided says it must. ^measurement ^unmeasured ^r4>}
   narrowing the ADR took: a found value equal to THIS REQUEST'S OWN TARGET is not
   a mismatch but a motion already taken, so the CAS law and the recovery law are
   one rule rather than two that collide after k6.
+
+## 10 — Disclosed judgment calls, awaiting ratification at the re-gate
+
+{<Implementers disclosed these unprompted; each is WIRE-VISIBLE or affects what a
+later reader can verify, so none may stay in a task transcript. The scheduled
+contract re-gate ratifies or replaces each. They are listed with the module that
+made the call, so the re-gate can grade the call against the suite that forced
+it. ^disclosed ^awaiting-ratification>}
+
+- **The correction delta's mint path** (`checkpoint.ts`). A residual found at k3
+  is minted through a real `store.save()` boundary edit, and its process-writing
+  is RE-MINTED at the same content address so k4b's final-anchor tree can name it
+  directly. That is wire-visible: the objects a divergence produces, and their
+  addresses, follow from it. Ratify or replace.
+- **The lineage ref's name** (`checkpoint.ts`). Implemented as
+  `refs/writ/heads/<chainId>`, where §2.3's layout says
+  `refs/writ/heads/<desk-id>/<lineage>`. The suites pin no desk id, so the
+  implementer used the chain id; the two are NOT the same address space, and a
+  desk with two lineages cannot be expressed under the implemented form. This one
+  is likely a genuine divergence rather than a free choice.
+- **`beginChain`'s base path is UNVERIFIED.** Implemented per spec, exercised by
+  no law in any suite. Either a law covers it before B-complete, or §7's
+  traceability table names it unverified — a row that claims coverage it does not
+  have is the exact defect §7 already records thirteen of.
+- **The auxiliary writings' field widths and the reserved-name escape** (§2.4,
+  `identity.ts`), already recorded above as PINNED-BY-IMPLEMENTATION.
