@@ -12,8 +12,8 @@
 // Exceptions are DECLARED, never evaded: an exempt id is listed, with its
 // reason, and printed wherever the render reports its own compliance.
 
-import { validateDeclaration, type OversightDeclaration, type Record_ } from "./declaration.ts";
-import type { Fold } from "./fold.ts";
+import { validateDeclaration, type OversightDeclaration, type Record_ } from "./declaration.js";
+import type { Fold } from "./fold.js";
 
 export const MAX_WORDS = 28;
 export const MAX_DESCENTS = 3;

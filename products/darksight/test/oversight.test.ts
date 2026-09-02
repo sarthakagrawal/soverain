@@ -1,11 +1,11 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 
-import { applyDerived, computeMetrics, validateDeclaration, type OversightDeclaration } from "../src/oversight/declaration.ts";
-import { buildFolds } from "../src/oversight/fold.ts";
-import { lintFolds, MAX_DESCENTS, MAX_WORDS } from "../src/oversight/lint.ts";
-import { parseFrontmatter } from "../src/oversight/source.ts";
-import { pickRamp } from "../src/oversight/render.ts";
+import { applyDerived, computeMetrics, validateDeclaration, type OversightDeclaration } from "../src/oversight/declaration.js";
+import { buildFolds } from "../src/oversight/fold.js";
+import { lintFolds, MAX_DESCENTS, MAX_WORDS } from "../src/oversight/lint.js";
+import { parseFrontmatter } from "../src/oversight/source.js";
+import { pickRamp } from "../src/oversight/render.js";
 
 const base: OversightDeclaration = {
   schema: "soverain/oversight@1",
