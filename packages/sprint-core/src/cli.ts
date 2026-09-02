@@ -119,6 +119,12 @@ try {
       process.exitCode = report.ok ? 0 : 1;
     }
   } else if (verb === "series") {
+    // {<`series` is the one-shot's Klint verb (ADR-0047): it runs a
+    //  sprint/series@1 definition — fan-out groups, an explicit join, the
+    //  series form as a second gate — through the same startRun every chain
+    //  already uses, and prints the memoir compiled from the verdicts. It
+    //  lives here rather than on the barrel because index.ts is protected;
+    //  the export is an owed ceremony. ^decision ^why ^series>}
     if (subject === undefined || parsed.values.workspace === undefined) stop("series requires SERIES_FILE and --workspace");
     const seriesValue = readSeriesFile(subject);
     const workspace = resolve(parsed.values.workspace);
