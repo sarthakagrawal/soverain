@@ -309,3 +309,71 @@ from: specs/contracts/renown-1.1-interfaces.md
 to: specs/contracts/renown-1.1-interfaces.rn
 pointedAtBy: none — every reference rewritten in the same commit
 ^rename ^authority-released>}
+
+---
+
+## Product renames
+
+{<This ledger was written for ADR-0035's `.md` → `.rn` move. A second class of
+rename now lives here because it has the same property — a name that other
+artifacts point at, changing — and it deserves one hop from old to new rather
+than a second ledger. ^decision ^second-class>}
+
+{<record: rename
+schema: soverain/rename@1
+from: products/shore
+to: products/lee
+pointedAtBy: adr/0020-shore-stack-boundaries.rn | adr/0037-two-seed-visions-bshown-parked.rn | fleet/type-change-proposals/shore-stack-boundaries.rn | fleet/type-change-proposals/shore-human-authoring-contract.rn | fleet/test/nativeization-check-scope.test.ts | fleet/test/nativeization-census-absorption.test.ts | fleet/test/will-interfaces.test.ts
+status: PROPOSED 2026-08-31, not executed
+^rename ^product ^proposed>}
+
+{<**This rename is unlike every other entry above, and the difference is the
+hazard.** The freed name is not retired — it is REASSIGNED to a different
+product. After this rename, every surviving occurrence of "Shore" that was not
+rewritten now silently denotes the consumer app instead of the boundary
+product, and nothing errors. A missed `.md` → `.rn` pointer breaks loudly; a
+missed Shore → Lee pointer keeps working and means the wrong thing.
+^hazard ^reassignment ^load-bearing>}
+
+{<Consequence: the rename may not be done incrementally. Every reference must be
+rewritten in ONE commit, and the commit must be verified by absence — after it,
+zero occurrences of "shore" outside `specs/rename-ledger.rn` and the two dated
+ADR notes may remain, and a test asserts it. A partial Shore rename is worse
+than no rename. ^decision ^one-commit ^verified-by-absence>}
+
+{<record: rename
+schema: soverain/rename@1
+from: SHORE_HOME (environment variable)
+to: LEE_HOME
+pointedAtBy: products/shore/src/cli.ts:49 | products/shore/src/server.ts:401
+^rename ^env>}
+
+{<record: rename
+schema: soverain/rename@1
+from: ~/.shore (default data root)
+to: ~/.lee
+pointedAtBy: products/shore/src/cli.ts:49 | products/shore/src/server.ts:401
+note: existing installs hold real user data at the old path; the CLI must fall
+  back to ~/.shore when ~/.lee is absent and say so once, rather than starting
+  empty and appearing to have lost the corpus
+^rename ^data-root ^migration>}
+
+{<record: rename
+schema: soverain/rename@1
+from: .shore-runtime/<sha256(store.root)>
+to: .lee-runtime/<sha256(store.root)>
+pointedAtBy: products/shore/src/reading.ts:181 | products/shore/src/server.ts:109
+note: harmless — this is a derived cache keyed by a hash of the store root, and
+  the store root changes anyway; the old directory is deletable
+^rename ^derived-cache ^safe>}
+
+{<**Mechanical hazard, stated because it will bite.** `lee` is a substring of
+`fleet`, and `fleet/*.ts` alone contains 339 occurrences of it —
+`FleetDecisionPacket`, `FleetSnapshot`, `scanFleet`. Any case-insensitive or
+substring-based rename tool run in this repository will corrupt the fleet
+package. The rename must match on word boundaries and on the exact identifiers
+listed above, never on the three letters. ^hazard ^fleet ^do-not-sed>}
+
+{<ADR-0020's TITLE contains the old name. Per the practice ADR-0042 established
+with ADR-0041, it is amended with a dated note rather than rewritten — a frozen
+decision is not edited to chase a rename. ^decision ^adr-0020 ^dated-note>}
