@@ -87,7 +87,7 @@
  */
 import { metaTree, writtenTags, type RagId, type RenownGraph, type SequenceId } from "@soverain/renown-core";
 import { influenceGraph, canonicalValueKind, type InfluenceGraph, type InfluenceNode } from "../influence.js";
-import { add, compare, divide, maximum, multiply, negate, rational, subtract, ZERO, ONE, type Rational } from "./rational.js";
+import { add, bracketed, compare, divide, format, maximum, multiply, negate, rational, subtract, ZERO, ONE, type Rational } from "./rational.js";
 
 // ─── r³, ported verbatim from fleet/src/will/decay.ts's derivation ──────────
 
@@ -771,6 +771,61 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
  */
 export function replay(graph: RenownGraph, rate: Rational, atTide: TideCutoff, policyOverrides?: Partial<LedgerPolicy>): TideRecord {
   return tide(graph, rate, atTide, policyOverrides);
+}
+
+// ─── The print: constraint 11's bracketed spelling, ^observable, ^shadow ────
+
+/**
+ * {<Renders a `TideRecord` as a `soverain/tide@1` renown document. Every
+ * signed rational is `bracketed` (`^name(n[<int>],d[<int>])`, reduced and
+ * sign-normalized — `fold/rational.ts`); `^observable` marks every per-node
+ * will and per-work potential (the two observables this fold actually
+ * computes — theory §4's fuller list, tier masses, multipliers and the
+ * Campbell floor, is not yet built here and is a named gap, not a silent
+ * one); `^shadow` marks the whole print, per `will.rn`'s wall precondition,
+ * unconditionally — Harkness provable separation has not landed. r, β,
+ * maxDepth, `potentialCarries` and `likesFeedPotential` print as pinned
+ * inputs (constraint 4, 15) beside the tide's own `^at`. This is a modest,
+ * honest subset of constraint 11's full print, not a claim of completeness:
+ * `^ordering` is the memoir print's concern (`printMemoir` below), since
+ * nothing here has a tie-break of its own to mark. ^decision ^print
+ * ^constraint-11 ^partial>}
+ */
+export function printTide(record: TideRecord): string {
+  const lines: string[] = [
+    "#!renown/1.1",
+    "# tide print",
+    "",
+    `{<record: tide`,
+    `schema: soverain/tide@1`,
+    `at[${record.asOf}]`,
+    `rate[${format(record.rate)}]`,
+    `beta[${format(record.policy.hopAttenuation)}]`,
+    `maxDepth[${String(record.policy.maxDepth)}]`,
+    `potentialCarries[${String(record.policy.potentialCarries)}]`,
+    `likesFeedPotential[${String(record.policy.likesFeedPotential)}]`,
+    `^shadow ^tide>}`,
+    "",
+  ];
+  for (const [handle, node] of [...record.nodes.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const components = Object.entries(node.components)
+      .filter((entry): entry is [string, Rational] => entry[1] !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([kind, value]) => `^component(${kind}) ${bracketed("value", value)}`)
+      .join(" ");
+    lines.push(
+      `{<work ${handle}. handle(${handle}) ${bracketed("will", node.will)} ^observable ` +
+        `${bracketed("carried", node.carried)} ${bracketed("freshMint", node.freshMint)} ` +
+        `${bracketed("attentionMint", node.attentionMint)}${components === "" ? "" : ` ${components}`}>}`,
+    );
+  }
+  for (const potentialWork of [...record.potential.keys()].sort()) {
+    lines.push(`{<potential ${potentialWork}. handle(${potentialWork}) ${bracketed("potential", record.potential.get(potentialWork)!)} ^observable>}`);
+  }
+  for (const entry of record.contactSheet) {
+    lines.push(`{<contact ${entry.subject}. ^contact(${entry.tier}) ${bracketed("weight", entry.weight)} ^observable>}`);
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 export { resolvePolicy as ledgerPolicyFor, resolveWorkOf as workOf };

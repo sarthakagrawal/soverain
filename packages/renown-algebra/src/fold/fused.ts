@@ -62,8 +62,8 @@ export function replay(graph: RenownGraph, rate: Rational, atTide: TideCutoff, p
   return foldReplay(graph, rate, atTide, policy);
 }
 
-export { tide } from "./ledger.js";
-export { memoir } from "./memoir.js";
+export { tide, printTide } from "./ledger.js";
+export { memoir, printMemoir } from "./memoir.js";
 export type { TideRecord, TideCutoff, LedgerPolicy, NodeTide, ValueVector, ContactEntry } from "./ledger.js";
 export type { MemoirPrint, MemoirNode, MemoirProjection } from "./memoir.js";
 export { flatten, relevance } from "./memoir.js";

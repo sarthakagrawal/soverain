@@ -101,10 +101,11 @@ export {
   evaluateAt,
   tide,
   replay,
+  printTide,
 } from "./fold/ledger.js";
 
 export type { MemoirPrint, MemoirNode, MemoirProjection } from "./fold/memoir.js";
-export { memoir, flatten, relevance } from "./fold/memoir.js";
+export { memoir, flatten, relevance, printMemoir } from "./fold/memoir.js";
 
 export type { FusedResult } from "./fold/fused.js";
 // `evaluate` collides with §1.3's r2 posting-list `evaluate` above (a frozen

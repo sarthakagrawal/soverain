@@ -20,7 +20,7 @@
  */
 import { metaTree, writtenTags, type RenownGraph, type SequenceId } from "@soverain/renown-core";
 import { influenceGraph, type InfluenceGraph, type InfluenceNode } from "../influence.js";
-import { compare, type Rational } from "./rational.js";
+import { bracketed, compare, type Rational } from "./rational.js";
 import type { TideRecord } from "./ledger.js";
 
 export interface MemoirNode {
@@ -197,4 +197,34 @@ export function flatten(print: MemoirPrint): readonly MemoirNode[] {
 /** `relevance(narrative)` — the README defect the design names: a moir's own decayed will, exported. */
 export function relevance(node: MemoirNode): Rational {
   return node.will;
+}
+
+/**
+ * {<Renders a `MemoirPrint` as a `soverain/memoir@1` renown document.
+ * `^will` is `bracketed` per constraint 11; `^ordering` marks a node whose
+ * position among its siblings was decided by the gauge rather than by a
+ * distinct will (T5: a value never reads the gauge, only a rank does) —
+ * detected here by comparing each node's will against its immediate
+ * predecessor's, which is exact because siblings are already sorted
+ * descending by will. `^shadow` is not repeated here: it is the LEDGER
+ * print's mark (`printTide`), and a memoir's numbers are read off a tide
+ * that already carries it. ^decision ^print ^constraint-11 ^ordering
+ * ^partial>}
+ */
+export function printMemoir(print: MemoirPrint): string {
+  const lines: string[] = ["#!renown/1.1", "# memoir print", "", `{<record: memoir`, `schema: soverain/memoir@1`, `atTide[${print.atTide ?? "novel"}]`, `^memoir>}`, ""];
+  const walk = (nodes: readonly MemoirNode[], depth: number): void => {
+    nodes.forEach((node, index) => {
+      const tied = index > 0 && compare(node.will, nodes[index - 1]!.will) === 0;
+      const indent = "  ".repeat(depth);
+      lines.push(
+        `${indent}{<moir ${node.handle}. handle(${node.handle}) ${bracketed("will", node.will)}` +
+          `${node.author !== null ? ` author(${node.author})` : ""}${node.house !== null ? ` house(${node.house})` : ""}` +
+          `${node.at !== null ? ` at[${node.at}]` : ""}${tied ? " ^ordering" : ""}>}`,
+      );
+      walk(node.children, depth + 1);
+    });
+  };
+  walk(print.roots, 0);
+  return `${lines.join("\n")}\n`;
 }

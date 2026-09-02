@@ -15,10 +15,10 @@ import fc from "fast-check";
 
 import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
 import { influenceGraph, nilpotencyDegree, longestPath, checkRecord, type InfluenceGraph } from "../src/influence.js";
-import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, type LedgerPolicy } from "../src/fold/ledger.js";
-import { memoir, flatten } from "../src/fold/memoir.js";
+import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, printTide, type LedgerPolicy } from "../src/fold/ledger.js";
+import { memoir, flatten, printMemoir } from "../src/fold/memoir.js";
 import { evaluate, ledgerOf, memoirOf } from "../src/fold/fused.js";
-import { add, compare, multiply, rational, subtract, ZERO, ONE, type Rational } from "../src/fold/rational.js";
+import { add, bracketed, compare, multiply, rational, subtract, ZERO, ONE, type Rational } from "../src/fold/rational.js";
 
 const SEED = 20260902;
 const HEADER = "#!renown/1.1\n# property\n\n";
@@ -507,5 +507,40 @@ describe("cross-house `^about` — refused with a diagnostic, never silently att
     expect(checkAboutScope(graph)).toEqual([]);
     const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
     expect(record.nodes.get("work")!.components).toEqual({ deployment: rational(5) });
+  });
+});
+
+// ─── the print (constraint 11): bracketed rationals, ^observable, ^shadow, ^ordering ─
+
+describe("the print — bracketed rationals, ^observable, ^shadow, ^ordering (constraint 11, partial)", () => {
+  test("printTide carries the bracketed spelling, ^observable, ^shadow, and the pinned inputs", () => {
+    const graph = parse(
+      [
+        standaloneMoir("root"),
+        mem("work", 20, "outcome", "^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1])"),
+      ].join("\n\n"),
+    );
+    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
+    const printed = printTide(record);
+    expect(printed).toContain("^shadow");
+    expect(printed).toContain("rate[1/2]");
+    expect(printed).toContain("beta[1/2]");
+    expect(printed).toContain("maxDepth[4]");
+    expect(printed).toContain("^observable");
+    // root's will is 4 (bare moir hop, unweighted since signalWeights defaults to SHADOW_SIGNAL_WEIGHTS and "deployment" -> 1)
+    expect(printed).toContain(bracketed("will", rational(4)));
+  });
+
+  test("printMemoir marks a tied sibling ^ordering, and leaves a solely-ranked one unmarked", () => {
+    const graph = parse(
+      [mem("work", 20, "outcome", `${moir("a")}${moir("b")} ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(a[0.5],b[0.5])`)].join(
+        "\n\n",
+      ),
+    );
+    const t = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
+    const print = memoir(graph, { at: "20" }, t);
+    const printed = printMemoir(print);
+    expect(printed).toContain("^ordering"); // a and b tie at will 2 each
+    expect(printed).toContain(bracketed("will", rational(2)));
   });
 });
