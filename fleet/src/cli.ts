@@ -229,7 +229,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox>\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., darksight <inventory|reconcile|status|repair|verify>, goodwill <adapters|interfaces|ingest|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|relocation-report|checkpoint|packet|inbox>\n");
     break;
   }
   default:

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { decisionCandidateDigest, decisionChangedLines } from "../src/goodwill/candidate.ts";
-import { goodwillDigest } from "../src/goodwill/canonical.ts";
+import { goodwillDigest } from "@soverain/goodwill-core";
 import { createDecisionPacket, type FleetDecisionPacket, type FleetDecisionPacketBody } from "../src/goodwill/decisions.ts";
 import { handleGoodwillRequest, type GoodwillServiceContext } from "../src/goodwill/service.ts";
 import { GoodwillStore } from "../src/goodwill/store.ts";
@@ -25,6 +25,13 @@ function packetBody(protection: FleetDecisionPacketBody["protection"] = "unprote
 
 function context(store: GoodwillStore): GoodwillServiceContext {
   return { root, store, principal: "primary-superuser", assetsRoot: join(root, "fleet/goodwill-inbox") };
+}
+
+function legacyPacket(): FleetDecisionPacket {
+  const current = createDecisionPacket(packetBody("receipt-gated"));
+  const body = { ...current, schema: "fleet-decision-packet@1", exactPaths: ["fleet/README.md"], changedLines: 1 } as Record<string, unknown>;
+  for (const key of ["packetDigest", "displayPaths", "novelChangedLines", "relocatedLines", "relocationEvidenceDigest", "exactChangeManifestDigest"]) delete body[key];
+  return { ...body, packetDigest: goodwillDigest(body) } as unknown as FleetDecisionPacket;
 }
 
 async function install(store: GoodwillStore, packet: FleetDecisionPacket): Promise<void> {
@@ -52,6 +59,15 @@ describe("Fleet Goodwill inbox service", () => {
     const response = await handleGoodwillRequest(new Request("http://fleet.local/api/state"), context(store));
     const state = await response.json() as { activePacket: unknown; blockedReason: string; presentation: unknown };
     expect(state.activePacket).toBeNull(); expect(state.presentation).toBeNull(); expect(state.blockedReason).toContain("signature"); store.close();
+  });
+
+  test("keeps accepted v1 records read-only and out of the live inbox", async () => {
+    const store = new GoodwillStore(":memory:"); const packet = legacyPacket(); await install(store, packet);
+    const response = await handleGoodwillRequest(new Request("http://fleet.local/api/state"), context(store));
+    const state = await response.json() as { activePacket: unknown; blockedReason: string; presentation: unknown };
+    expect(state.activePacket).toBeNull(); expect(state.presentation).toBeNull(); expect(state.blockedReason).toContain("read-only");
+    const post = await handleGoodwillRequest(new Request("http://fleet.local/api/packets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(packet) }), context(store));
+    expect(post.status).toBe(400); expect(await post.text()).toContain("read-only"); store.close();
   });
 
   test("withholds a byte-stale unprotected packet before interruption", async () => {

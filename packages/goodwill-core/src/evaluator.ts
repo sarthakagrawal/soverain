@@ -1,8 +1,9 @@
-import { canonicalJson, goodwillDigest } from "./canonical.ts";
+import { canonicalJson, goodwillDigest, isSha256 } from "./canonical.js";
 import {
   policyDigest,
   validateGoodwillEvent,
   validateGoodwillPolicy,
+  validateGoodwillSnapshot,
   type GoodwillEvidenceEvent,
   type GoodwillInfluenceEvent,
   type GoodwillPolicy,
@@ -12,10 +13,14 @@ import {
   type PrincipleRef,
   type ValueKind,
   type WorkRef,
-} from "./contracts.ts";
-import { add, compare, divide, maximum, multiply, negate, rational, ZERO, type Rational } from "./rational.ts";
+} from "./schema.js";
+import { add, compare, divide, maximum, multiply, negate, rational, ZERO, type Rational } from "./rational.js";
 
 type ValueVector = Partial<Record<ValueKind, Rational>>;
+
+function lexical(left: string, right: string): -1 | 0 | 1 {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 
 export interface GoodwillEvaluationInput {
   readonly evaluatorPrincipal: string;
@@ -23,6 +28,21 @@ export interface GoodwillEvaluationInput {
   readonly policy: GoodwillPolicy;
   readonly events: readonly GoodwillEvidenceEvent[];
   readonly scorerDigest: string;
+}
+
+export type BoundGoodwillEvaluationInput = Omit<GoodwillEvaluationInput, "scorerDigest">;
+
+export interface GoodwillEvaluator {
+  readonly scorerDigest: string;
+  evaluate(input: BoundGoodwillEvaluationInput): GoodwillSnapshot;
+}
+
+export function createGoodwillEvaluator(options: { readonly scorerDigest: string }): GoodwillEvaluator {
+  if (!isSha256(options.scorerDigest)) throw new Error("scorerDigest must be sha256");
+  return Object.freeze({
+    scorerDigest: options.scorerDigest,
+    evaluate: (input: BoundGoodwillEvaluationInput) => evaluateGoodwill({ ...input, scorerDigest: options.scorerDigest }),
+  });
 }
 
 interface PreparedEvents {
@@ -55,7 +75,11 @@ function addVector(target: ValueVector, source: ValueVector, scale: Rational): v
 }
 
 function prepare(input: GoodwillEvaluationInput): PreparedEvents {
-  const validated = input.events.map(validateGoodwillEvent);
+  const validated = input.events.map(validateGoodwillEvent).sort((left, right) =>
+    lexical(left.emitter, right.emitter)
+    || left.sequence - right.sequence
+    || lexical(left.eventId, right.eventId)
+    || lexical(canonicalJson(left), canonicalJson(right)));
   const exclusions: string[] = [];
   const missingness: string[] = [];
   const byIdempotency = new Map<string, GoodwillEvidenceEvent>();
@@ -107,7 +131,7 @@ function prepare(input: GoodwillEvaluationInput): PreparedEvents {
       }
       return true;
     })
-    .sort((left, right) => left.emitter.localeCompare(right.emitter) || left.sequence - right.sequence || left.eventId.localeCompare(right.eventId));
+    .sort((left, right) => lexical(left.emitter, right.emitter) || left.sequence - right.sequence || lexical(left.eventId, right.eventId));
 
   const frontier: Record<string, number> = {};
   for (const event of eligible) {
@@ -149,6 +173,7 @@ function attributionWeights(events: readonly GoodwillInfluenceEvent[], policy: G
 }
 
 export function evaluateGoodwill(raw: GoodwillEvaluationInput): GoodwillSnapshot {
+  if (!isSha256(raw.scorerDigest)) throw new Error("scorerDigest must be sha256");
   const policy = validateGoodwillPolicy(raw.policy);
   const prepared = prepare({ ...raw, policy });
   const exclusions = [...prepared.exclusions];
@@ -191,7 +216,7 @@ export function evaluateGoodwill(raw: GoodwillEvaluationInput): GoodwillSnapshot
 
   const propagated = new Map<string, Map<number, ValueVector>>();
   const principleComponents: ValueVector = {};
-  const orderedWorks = [...workRefs.entries()].sort(([, left], [, right]) => right.revision - left.revision || left.workId.localeCompare(right.workId) || left.digest.localeCompare(right.digest));
+  const orderedWorks = [...workRefs.entries()].sort(([, left], [, right]) => right.revision - left.revision || lexical(left.workId, right.workId) || lexical(left.digest, right.digest));
 
   for (const [key] of orderedWorks) {
     const vectorsByDepth = new Map<number, ValueVector>();
@@ -241,7 +266,7 @@ export function evaluateGoodwill(raw: GoodwillEvaluationInput): GoodwillSnapshot
     : classes.has("causally-identified") ? "mixed" : "observational";
   const inputDigest = goodwillDigest(prepared.events);
 
-  return Object.freeze({
+  return validateGoodwillSnapshot({
     schema: "goodwill-snapshot@1",
     evaluatorPrincipal: raw.evaluatorPrincipal,
     principle: raw.principle,

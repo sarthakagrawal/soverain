@@ -1,8 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { canonicalJson, goodwillDigest } from "./canonical.ts";
-import { validateGoodwillEvent, type GoodwillEvidenceEvent } from "./contracts.ts";
+import { canonicalJson, goodwillDigest, validateGoodwillEvent, type GoodwillEvidenceEvent } from "@soverain/goodwill-core";
 
 const GOODWILL_SCHEMA: readonly string[] = [
     `CREATE TABLE evidence_events (

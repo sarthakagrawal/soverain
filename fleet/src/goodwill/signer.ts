@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { canonicalJson } from "./canonical.ts";
+import { canonicalJson } from "@soverain/goodwill-core";
 import type { DecisionSignature, FleetDecisionReceiptBody } from "./decisions.ts";
 
 export interface DecisionSigner {

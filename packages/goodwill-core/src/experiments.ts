@@ -1,6 +1,5 @@
-import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.ts";
+import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.js";
 
-export type AdapterLifecycle = "discovered" | "shadow" | "experiment-pass" | "fleet-review" | "canary" | "active" | "expired" | "withdrawn";
 export type ExperimentDisposition = "recommend-pass" | "hold" | "recommend-reject";
 
 export interface GoodwillExperimentPlan {
@@ -101,7 +100,7 @@ export function validateExperimentPlan(plan: GoodwillExperimentPlan): GoodwillEx
   return Object.freeze(plan);
 }
 
-function validateObservation(plan: GoodwillExperimentPlan, item: GoodwillExperimentObservation, index: number): GoodwillExperimentObservation {
+export function validateExperimentObservation(plan: GoodwillExperimentPlan, item: GoodwillExperimentObservation, index = 0): GoodwillExperimentObservation {
   const path = `observations[${String(index)}]`;
   exactKeys(item, ["observationId", "experimentId", "artifactId", "batchId", "cohort", "observedAt", "baselinePrimaryPpm", "candidatePrimaryPpm", "baselineProtectedPpm", "candidateProtectedPpm", "latencyRatioPpm", "costRatioPpm", "eligibleRecords", "capturedRecords", "duplicateInflation", "invariantViolations", "privacyLeaks", "malformed"], path);
   for (const [key, value] of [["observationId", item.observationId], ["experimentId", item.experimentId], ["artifactId", item.artifactId], ["batchId", item.batchId], ["cohort", item.cohort]] as const) nonEmpty(value, `${path}.${key}`);
@@ -144,7 +143,7 @@ export function evaluateExperiment(
   sensitivityDispositions: readonly ExperimentDisposition[],
 ): GoodwillExperimentVerdict {
   const plan = validateExperimentPlan(planInput);
-  const observations = observationsInput.map((item, index) => validateObservation(plan, item, index)).sort((left, right) => left.observationId.localeCompare(right.observationId));
+  const observations = observationsInput.map((item, index) => validateExperimentObservation(plan, item, index)).sort((left, right) => left.observationId < right.observationId ? -1 : left.observationId > right.observationId ? 1 : 0);
   const reasons: string[] = [];
   if (new Set(observations.map((item) => item.observationId)).size !== observations.length) reasons.push("duplicate observation identity");
   if (observations.some((item) => item.experimentId !== plan.experimentId)) reasons.push("observation belongs to another experiment");
@@ -195,19 +194,4 @@ export function evaluateExperiment(
     maximumProtectedRegressionUpperBoundPpm: maximumProtectedUpper,
     sensitivityAgreementPpm: agreement,
   });
-}
-
-const TRANSITIONS: Readonly<Record<AdapterLifecycle, readonly AdapterLifecycle[]>> = Object.freeze({
-  discovered: ["shadow", "withdrawn"],
-  shadow: ["experiment-pass", "withdrawn"],
-  "experiment-pass": ["fleet-review", "shadow", "withdrawn"],
-  "fleet-review": ["canary", "shadow", "withdrawn"],
-  canary: ["active", "shadow", "withdrawn"],
-  active: ["expired", "withdrawn"],
-  expired: ["shadow", "withdrawn"],
-  withdrawn: [],
-});
-
-export function canTransitionAdapter(from: AdapterLifecycle, to: AdapterLifecycle): boolean {
-  return TRANSITIONS[from].includes(to);
 }

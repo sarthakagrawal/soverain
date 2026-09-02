@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { goodwillDigest } from "../src/goodwill/canonical.ts";
+import { goodwillDigest } from "@soverain/goodwill-core";
 import { createDecisionPacket, createDecisionReceipt, protectedControllerHandoff, validateDecisionPacket } from "../src/goodwill/decisions.ts";
 
 const digest = goodwillDigest("x");
@@ -26,7 +26,9 @@ describe("Fleet Goodwill decision contract", () => {
     const legacyBody = { ...current, schema: "fleet-decision-packet@1", changedLines: 42 } as Record<string, unknown>;
     for (const key of ["packetDigest", "displayPaths", "novelChangedLines", "relocatedLines", "relocationEvidenceDigest", "exactChangeManifestDigest"]) delete legacyBody[key];
     const legacy = { ...legacyBody, packetDigest: goodwillDigest(legacyBody) };
-    expect(validateDecisionPacket(legacy as never).schema).toBe("fleet-decision-packet@1");
+    const validated = validateDecisionPacket(legacy as never);
+    expect(validated.schema).toBe("fleet-decision-packet@1");
+    expect(createDecisionReceipt({ packet: validated, requestedDecision: "approve", principal: "user", reason: "legacy", decisionDurationMs: 1, decidedAt: "2026-08-19T10:00:01Z" }).decision).toBe("insufficient");
     expect(current.schema).toBe("fleet-decision-packet@2");
   });
 });

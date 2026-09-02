@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { goodwillDigest, isSha256 } from "./canonical.ts";
+import { goodwillDigest, isSha256 } from "@soverain/goodwill-core";
 
 export interface RelocationMapping { readonly from: string; readonly to: string }
 export interface RelocationRange { readonly sourceStart: number; readonly sourceEnd: number; readonly destinationStart: number; readonly destinationEnd: number; readonly digest: string }
@@ -47,14 +47,16 @@ export function protectedCandidateBinding(root: string, changeId: string): { rea
   try {
     const value = JSON.parse(readFileSync(join(root, "fleet/protected-changes", changeId, "manifest.json"), "utf8")) as { repository?: { baseCommit?: unknown }; candidateDigest?: unknown };
     return typeof value.repository?.baseCommit === "string" && typeof value.candidateDigest === "string"
-      ? Object.freeze({ baseCommit: value.repository.baseCommit, candidateDigest: value.candidateDigest, manifestDigest: goodwillDigest(value) })
+      ? Object.freeze({ baseCommit: value.repository.baseCommit, candidateDigest: value.candidateDigest, manifestDigest: createHash("sha256").update(`${JSON.stringify(value, null, 2)}\n`).digest("hex") })
       : null;
   } catch { return null; }
 }
 
 export function protectedRelocationBinding(root: string, changeId: string): DecisionRelocationReport | null {
   try {
-    return validateDecisionRelocationReport(JSON.parse(readFileSync(join(root, "fleet/protected-changes", changeId, "relocation.json"), "utf8")) as DecisionRelocationReport);
+    const claimed = validateDecisionRelocationReport(JSON.parse(readFileSync(join(root, "fleet/.local/protected-changes", changeId, "relocation.json"), "utf8")) as DecisionRelocationReport);
+    const recomputed = createDecisionRelocationReport(root, claimed.baseCommit, claimed.exactPaths, claimed.entries.map(({ from, to }) => ({ from, to })));
+    return recomputed.reportDigest === claimed.reportDigest ? recomputed : null;
   } catch { return null; }
 }
 
@@ -134,7 +136,7 @@ export function createDecisionRelocationReport(root: string, baseCommit: string,
   const relocatedLines = entries.reduce((sum, entry) => sum + entry.unchangedRanges.reduce((count, range) => count + range.sourceEnd - range.sourceStart + 1, 0), 0);
   const mappedNovel = entries.reduce((sum, entry) => sum + entry.sourceModifiedLines.length + entry.destinationModifiedLines.length, 0);
   const otherPaths = paths.filter((path) => !mapped.has(path));
-  const novelChangedLines = mappedNovel + decisionChangedLines(root, baseCommit, otherPaths);
+  const novelChangedLines = mappedNovel + (otherPaths.length === 0 ? 0 : decisionChangedLines(root, baseCommit, otherPaths));
   const body = { schema: "fleet-decision-relocation@1" as const, baseCommit, exactPaths: paths, entries, relocatedLines, novelChangedLines };
   return Object.freeze({ ...body, reportDigest: goodwillDigest(body) });
 }

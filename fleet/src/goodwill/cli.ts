@@ -2,20 +2,29 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { backfillTradeoffUsefulness } from "./backfill.ts";
 import { discoverGoodwillAdapters, adapterInventoryDigest } from "./adapters.ts";
-import { decisionCandidateDigest } from "./candidate.ts";
-import { canonicalJson } from "./canonical.ts";
+import { createDecisionRelocationReport, decisionCandidateDigest, type RelocationMapping } from "./candidate.ts";
+import {
+  canonicalJson,
+  evaluateExperiment,
+  evaluateGoodwill,
+  evaluateGoodwillWeightGrid,
+  validateGoodwillEvent,
+  type ExperimentDisposition,
+  type GoodwillEvaluationInput,
+  type GoodwillEvidenceEvent,
+  type GoodwillExperimentObservation,
+  type GoodwillExperimentPlan,
+  type GoodwillWeightGridPoint,
+  type Rational,
+} from "@soverain/goodwill-core";
 import { createDecisionPacket, validateDecisionPacket, type FleetDecisionPacket, type FleetDecisionPacketBody } from "./decisions.ts";
 import { serveBAndWThinking, type PrincipleDefinitionDepth } from "./definition.ts";
 import { goodwillInterfaceCensusDigest, scanGoodwillInterfaces } from "./interfaces.ts";
-import { evaluateGoodwill, type GoodwillEvaluationInput } from "./evaluator.ts";
-import { evaluateExperiment, type ExperimentDisposition, type GoodwillExperimentObservation, type GoodwillExperimentPlan } from "./experiments.ts";
+import { FleetGoodwillLedger } from "./ledger.ts";
 import { SystemGoodwillNotifier } from "./notifier.ts";
 import { startGoodwillInbox } from "./service.ts";
 import { SshDecisionSigner } from "./signer.ts";
-import { evaluateGoodwillWeightGrid, type GoodwillWeightGridPoint } from "./sensitivity.ts";
 import { GoodwillStore } from "./store.ts";
-import { validateGoodwillEvent, type GoodwillEvidenceEvent } from "./contracts.ts";
-import type { Rational } from "./rational.ts";
 
 export interface GoodwillCliOptions {
   readonly action: string;
@@ -73,6 +82,12 @@ export async function runGoodwillCommand(options: GoodwillCliOptions): Promise<n
     process.stdout.write(`${decisionCandidateDigest(options.root, paths as string[])}\n`);
     return 0;
   }
+  if (options.action === "relocation-report") {
+    if (!options.input) throw new Error("fleet goodwill relocation-report requires --input <relocation.json>");
+    const input = loadJson(options.input) as { baseCommit: string; exactPaths: readonly string[]; mappings: readonly RelocationMapping[] };
+    process.stdout.write(`${canonicalJson(createDecisionRelocationReport(options.root, input.baseCommit, input.exactPaths, input.mappings))}\n`);
+    return 0;
+  }
   if (options.action === "experiment") {
     if (!options.input) throw new Error("fleet goodwill experiment requires --input <bundle.json>");
     const bundle = loadJson(options.input) as { plan: GoodwillExperimentPlan; observations: readonly GoodwillExperimentObservation[]; sensitivityDispositions: readonly ExperimentDisposition[] };
@@ -88,19 +103,22 @@ export async function runGoodwillCommand(options: GoodwillCliOptions): Promise<n
   }
 
   const store = new GoodwillStore(dbPath);
+  const ledger = new FleetGoodwillLedger(store);
   try {
     if (options.action === "ingest") {
       if (!options.input) throw new Error("fleet goodwill ingest requires --input <events.json|jsonl>");
-      const outcomes = loadEvents(options.input).map((event) => store.append(event));
-      process.stdout.write(`${canonicalJson({ inserted: outcomes.filter((item) => item.created).length, idempotent: outcomes.filter((item) => !item.created).length })}\n`);
+      const outcomes = [];
+      for (const event of loadEvents(options.input)) outcomes.push(await ledger.appendEvidence(event));
+      process.stdout.write(`${canonicalJson({ inserted: outcomes.filter((item) => item.disposition === "appended").length, idempotent: outcomes.filter((item) => item.disposition === "duplicate").length })}\n`);
       return 0;
     }
     if (options.action === "backfill-tradeoffs") {
       const principal = options.principal ?? "primary-superuser";
       const current = store.events().filter((event) => event.emitter === "find-tradeoffs").reduce((maximum, event) => Math.max(maximum, event.sequence), 0);
       const events = backfillTradeoffUsefulness(options.root, principal, current + 1);
-      const outcomes = events.map((event) => store.append(event));
-      process.stdout.write(`${canonicalJson({ discovered: events.length, inserted: outcomes.filter((item) => item.created).length, principal })}\n`);
+      const outcomes = [];
+      for (const event of events) outcomes.push(await ledger.appendEvidence(event));
+      process.stdout.write(`${canonicalJson({ discovered: events.length, inserted: outcomes.filter((item) => item.disposition === "appended").length, principal })}\n`);
       return 0;
     }
     if (options.action === "checkpoint") {
@@ -145,7 +163,7 @@ export async function runGoodwillCommand(options: GoodwillCliOptions): Promise<n
       });
       return 0;
     }
-    process.stdout.write("fleet goodwill commands: adapters, interfaces, ingest --input <events>, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
+    process.stdout.write("fleet goodwill commands: adapters, interfaces, ingest --input <events>, backfill-tradeoffs [--principal <id>], evaluate --input <bundle>, experiment --input <bundle>, sensitivity --input <bundle>, serve-definition --input <access.json> [--principal <id>], candidate-digest --input <paths.json>, relocation-report --input <relocation.json>, checkpoint [--principal <id>], packet --input <packet>, inbox [--port <n>] [--no-notify]\n");
     return options.action === "help" ? 0 : 2;
   } finally {
     store.close();

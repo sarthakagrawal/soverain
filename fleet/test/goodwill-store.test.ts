@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { goodwillDigest } from "../src/goodwill/canonical.ts";
+import { goodwillDigest, type GoodwillValueEvent } from "@soverain/goodwill-core";
 import { GoodwillStore } from "../src/goodwill/store.ts";
-import type { GoodwillValueEvent } from "../src/goodwill/contracts.ts";
 
 function event(sequence = 1): GoodwillValueEvent {
   return { schema: "goodwill-value-event@1", eventId: `value:${String(sequence)}`, evaluatorPrincipal: "user:a", work: { workId: "work:a", revision: 1, digest: goodwillDigest("work") }, kind: "explicit-acceptance", evidenceClass: "observed", value: { numerator: "1", denominator: "1" }, unit: "count", sourceReceipt: { scheme: "test", digest: goodwillDigest("receipt") }, visibility: { scope: "test", sensitivity: "internal" }, emitter: "test", sequence, observedAt: `2026-08-19T10:00:0${String(sequence)}Z`, idempotencyKey: `key:${String(sequence)}` };

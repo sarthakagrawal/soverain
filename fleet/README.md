@@ -65,6 +65,7 @@ bun run fleet -- goodwill experiment --input experiment.json
 bun run fleet -- goodwill sensitivity --input weight-grid.json
 bun run fleet -- goodwill serve-definition --input access.json --principal agent-or-human
 bun run fleet -- goodwill candidate-digest --input exact-paths.json
+bun run fleet -- goodwill relocation-report --input relocation.json
 bun run fleet -- goodwill packet --input decision-packet.json
 bun run fleet -- goodwill inbox --port 4317
 ```
@@ -88,10 +89,10 @@ exact receipt only. It cannot push, activate, promote, deploy, or bypass
 mode and offers the fact-identical literary light mode required by
 `b&w-thinking` (`b-and-w-thinking`).
 
-Public `@soverain/goodwill-core` exports and the repository-wide constitutional
-agent policy remain proposed in
-`fleet/type-change-proposals/goodwill-derived-analytics.md`; they require the
-existing frozen-candidate and direct-human governance routes.
+The deterministic evaluator and closed records are supplied by the canonical
+`@soverain/goodwill-core` workspace package. Fleet owns only the SQLite ledger
+adapter, evidence sources, experiments, and decision inbox. Root constitutional
+agent policy remains a separate direct-human governance change.
 
 The generated registry is descriptive, not a package API. Nothing under
 `fleet/src` may be re-exported from an `@soverain/*` package.

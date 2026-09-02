@@ -1,4 +1,4 @@
-import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.ts";
+import { goodwillDigest, isSha256, isUtcTimestamp } from "@soverain/goodwill-core";
 
 export type DecisionProtection = "unprotected" | "receipt-gated" | "governance";
 export type FleetDecision = "approve" | "reject" | "insufficient";
@@ -42,9 +42,11 @@ export interface FleetDecisionPacketBody extends FleetDecisionPacketCommon {
   readonly exactChangeManifestDigest: string;
 }
 
-export type FleetDecisionPacket = (LegacyFleetDecisionPacketBody | FleetDecisionPacketBody) & {
+export type FleetDecisionPacketV2 = FleetDecisionPacketBody & {
   readonly packetDigest: string;
 };
+
+export type FleetDecisionPacket = (LegacyFleetDecisionPacketBody & { readonly packetDigest: string }) | FleetDecisionPacketV2;
 
 export interface DecisionSignature {
   readonly algorithm: "ssh-ed25519";
@@ -90,7 +92,7 @@ function exactRepositoryPath(value: string): boolean {
     && !/[?*[\]{}]/u.test(value);
 }
 
-export function createDecisionPacket(body: FleetDecisionPacketBody): FleetDecisionPacket {
+export function createDecisionPacket(body: FleetDecisionPacketBody): FleetDecisionPacketV2 {
   exactKeys(body, ["schema", "packetId", "question", "recommendation", "expectedBenefit", "summary", "evidence", "counterarguments", "uncertainty", "sensitivity", "baseCommit", "candidateDigest", "exactPaths", "displayPaths", "novelChangedLines", "relocatedLines", "relocationEvidenceDigest", "exactChangeManifestDigest", "proposalDigest", "auditDigest", "gateEvidenceDigest", "nonce", "enforcement", "protection", "protectedChangeId", "rollback", "createdAt", "expiresAt"], "packet");
   if (body.schema !== "fleet-decision-packet@2") throw new Error("decision packet schema is invalid");
   for (const [path, value] of [["packetId", body.packetId], ["question", body.question], ["expectedBenefit", body.expectedBenefit], ["summary", body.summary], ["uncertainty", body.uncertainty], ["sensitivity", body.sensitivity], ["rollback", body.rollback], ["nonce", body.nonce]] as const) nonEmpty(value, path);
@@ -157,7 +159,10 @@ export function createDecisionReceipt(input: {
   }
   let decision = input.requestedDecision;
   let reason = input.reason;
-  if (input.decisionDurationMs >= 60_000) {
+  if (packet.schema === "fleet-decision-packet@1") {
+    decision = "insufficient";
+    reason = "Legacy decision packets are read-only and must be regenerated as fleet-decision-packet@2.";
+  } else if (input.decisionDurationMs >= 60_000) {
     decision = "insufficient";
     reason = "The packet exceeded the 60-second decision contract and must be refined.";
   } else if (Date.parse(input.decidedAt) > Date.parse(packet.expiresAt)) {
@@ -195,6 +200,7 @@ export function decisionReceiptSigningBody(input: {
   readonly decidedAt: string;
 }): FleetDecisionReceiptBody {
   const packet = validateDecisionPacket(input.packet);
+  if (packet.schema === "fleet-decision-packet@1") throw new Error("legacy decision packets are read-only and cannot be signed");
   nonEmpty(input.principal, "principal");
   nonEmpty(input.reason, "reason");
   if (!Number.isInteger(input.decisionDurationMs) || input.decisionDurationMs < 0 || input.decisionDurationMs >= 60_000) throw new Error("only a decision made within 60 seconds can be signed");

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { goodwillDigest } from "./canonical.ts";
+import { goodwillDigest } from "@soverain/goodwill-core";
 
 export interface GoodwillInterfaceRecord {
   readonly interfaceId: string;

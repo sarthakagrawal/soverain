@@ -1,5 +1,5 @@
-import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.ts";
-import { compare, parseRational, ZERO, type Rational } from "./rational.ts";
+import { goodwillDigest, isSha256, isUtcTimestamp } from "./canonical.js";
+import { compare, parseRational, ZERO, type Rational } from "./rational.js";
 
 export const GOODWILL_SCHEMAS = Object.freeze({
   influence: "goodwill-event@1",
@@ -7,8 +7,6 @@ export const GOODWILL_SCHEMAS = Object.freeze({
   policy: "goodwill-policy@1",
   snapshot: "goodwill-snapshot@1",
   experiment: "goodwill-experiment@1",
-  decisionPacket: "fleet-decision-packet@1",
-  decisionReceipt: "fleet-decision-receipt@1",
 } as const);
 
 export type Materiality = "primary" | "substantial" | "supporting";
@@ -133,6 +131,12 @@ export class GoodwillValidationError extends Error {
   }
 }
 
+function immutable<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  for (const item of Object.values(value as Readonly<Record<string, unknown>>)) immutable(item);
+  return Object.isFrozen(value) ? value : Object.freeze(value);
+}
+
 function record(value: unknown, path: string, issues: string[]): Readonly<Record<string, unknown>> | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     issues.push(`${path} must be an object`);
@@ -235,7 +239,7 @@ export function validateGoodwillEvent(value: unknown): GoodwillEvidenceEvent {
     try { parseRational(item["value"] as Rational); } catch (error) { issues.push(error instanceof Error ? error.message : String(error)); }
   } else issues.push(`schema must be ${GOODWILL_SCHEMAS.influence} or ${GOODWILL_SCHEMAS.value}`);
   if (issues.length > 0) throw new GoodwillValidationError(issues);
-  return Object.freeze(value as GoodwillEvidenceEvent);
+  return immutable(value as GoodwillEvidenceEvent);
 }
 
 export function validateGoodwillPolicy(value: unknown): GoodwillPolicy {
@@ -294,7 +298,43 @@ export function validateGoodwillPolicy(value: unknown): GoodwillPolicy {
   const prohibited = new Set(item["prohibitedUses"] as readonly string[] | undefined);
   for (const required of REQUIRED_GOODWILL_PROHIBITED_USES) if (!prohibited.has(required)) issues.push(`prohibitedUses must include ${required}`);
   if (issues.length > 0) throw new GoodwillValidationError(issues);
-  return Object.freeze(value as GoodwillPolicy);
+  return immutable(value as GoodwillPolicy);
+}
+
+export function validateGoodwillSnapshot(value: unknown): GoodwillSnapshot {
+  const issues: string[] = [];
+  const item = record(value, "snapshot", issues);
+  if (!item) throw new GoodwillValidationError(issues);
+  exactKeys(item, ["schema", "evaluatorPrincipal", "principle", "policyDigest", "scorerDigest", "inputDigest", "sourceSeed", "components", "goodwill", "status", "exclusions", "missingness", "reversals", "frontier", "uncertainty", "prohibitedUses"], [], "snapshot", issues);
+  if (item["schema"] !== GOODWILL_SCHEMAS.snapshot) issues.push(`snapshot.schema must be ${GOODWILL_SCHEMAS.snapshot}`);
+  text(item["evaluatorPrincipal"], "snapshot.evaluatorPrincipal", issues);
+  validatePrinciple(item["principle"], "snapshot.principle", issues);
+  for (const key of ["policyDigest", "scorerDigest", "inputDigest"] as const) if (!isSha256(item[key])) issues.push(`snapshot.${key} must be sha256`);
+  try { parseRational(item["sourceSeed"] as Rational); } catch (error) { issues.push(`snapshot.sourceSeed: ${error instanceof Error ? error.message : String(error)}`); }
+  const kinds = ["realized-net-revenue", "qualified-usage", "explicit-acceptance", "verified-reuse", "deployment", "downstream-citation", "refund", "revert", "correction"] as const;
+  const components = record(item["components"], "snapshot.components", issues);
+  if (components) {
+    exactKeys(components, [], kinds, "snapshot.components", issues);
+    for (const [kind, component] of Object.entries(components)) {
+      try { parseRational(component as Rational); } catch (error) { issues.push(`snapshot.components.${kind}: ${error instanceof Error ? error.message : String(error)}`); }
+    }
+  }
+  if (item["goodwill"] !== null) {
+    try { parseRational(item["goodwill"] as Rational); } catch (error) { issues.push(`snapshot.goodwill: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+  if (!(item["status"] === "complete" || item["status"] === "insufficient")) issues.push("snapshot.status is invalid");
+  for (const key of ["exclusions", "missingness", "reversals", "prohibitedUses"] as const) stringList(item[key], `snapshot.${key}`, issues);
+  const frontier = record(item["frontier"], "snapshot.frontier", issues);
+  if (frontier) for (const [emitter, sequence] of Object.entries(frontier)) {
+    if (emitter.length === 0 || !Number.isSafeInteger(sequence) || Number(sequence) < 0) issues.push(`snapshot.frontier.${emitter} must be a non-negative safe integer`);
+  }
+  if (!(item["uncertainty"] === "observational" || item["uncertainty"] === "mixed" || item["uncertainty"] === "causally-identified")) issues.push("snapshot.uncertainty is invalid");
+  const prohibited = new Set(item["prohibitedUses"] as readonly string[] | undefined);
+  for (const required of REQUIRED_GOODWILL_PROHIBITED_USES) if (!prohibited.has(required)) issues.push(`snapshot.prohibitedUses must include ${required}`);
+  if (item["status"] === "complete" && item["goodwill"] === null) issues.push("complete snapshot must contain goodwill");
+  if (item["status"] === "insufficient" && item["goodwill"] !== null) issues.push("insufficient snapshot must not contain goodwill");
+  if (issues.length > 0) throw new GoodwillValidationError(issues);
+  return immutable(value as GoodwillSnapshot);
 }
 
 export function policyDigest(policy: GoodwillPolicy): string {

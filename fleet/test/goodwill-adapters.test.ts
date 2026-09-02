@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { discoverGoodwillAdapters } from "../src/goodwill/adapters.ts";
+import { canTransitionAdapter, discoverGoodwillAdapters } from "../src/goodwill/adapters.ts";
 import { backfillTradeoffUsefulness } from "../src/goodwill/backfill.ts";
 
 const root = join(import.meta.dir, "../..");
@@ -11,6 +11,11 @@ describe("Goodwill source adapters", () => {
     expect(adapters.filter((item) => item.availability === "available").every((item) => item.lifecycle === "shadow")).toBeTrue();
     expect(adapters.find((item) => item.source === "sprint")).toMatchObject({ availability: "dormant", lifecycle: "discovered", authority: "none" });
     expect(adapters.find((item) => item.source === "product-telemetry")).toMatchObject({ availability: "synthetic-only", lifecycle: "discovered" });
+  });
+
+  test("keeps Fleet review lifecycle transitions outside the public evaluator", () => {
+    expect(canTransitionAdapter("shadow", "experiment-pass")).toBeTrue();
+    expect(canTransitionAdapter("shadow", "active")).toBeFalse();
   });
 
   test("backfills only explicit useful feedback with stable chronological sequence", () => {

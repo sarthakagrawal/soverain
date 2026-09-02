@@ -1,5 +1,5 @@
-import { goodwillDigest } from "./canonical.ts";
-import type { GoodwillInfluenceEvent, PrincipleRef, WorkRef } from "./contracts.ts";
+import { goodwillDigest } from "./canonical.js";
+import type { GoodwillInfluenceEvent, PrincipleRef, WorkRef } from "./schema.js";
 
 export const GOODWILL_AGENT_POLICY_VERSION = "goodwill-agent-policy@1";
 

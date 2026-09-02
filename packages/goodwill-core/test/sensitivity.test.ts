@@ -1,11 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { GoodwillEvaluationInput } from "../src/goodwill/evaluator.ts";
-import { rational } from "../src/goodwill/rational.ts";
-import { evaluateGoodwillWeightGrid } from "../src/goodwill/sensitivity.ts";
+import { evaluateGoodwillWeightGrid, rational, type GoodwillEvaluationInput } from "../src/index.ts";
 
-const fixture = JSON.parse(readFileSync(join(import.meta.dir, "../examples/goodwill/evaluation.json"), "utf8")) as GoodwillEvaluationInput;
+const fixture = JSON.parse(readFileSync(join(import.meta.dir, "../../../fleet/examples/goodwill/evaluation.json"), "utf8")) as GoodwillEvaluationInput;
 
 describe("Goodwill policy-weight sensitivity", () => {
   test("records exact decision breakpoints and the 90 percent stability gate", () => {

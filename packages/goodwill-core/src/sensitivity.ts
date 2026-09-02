@@ -1,8 +1,8 @@
-import { goodwillDigest } from "./canonical.ts";
-import { validateGoodwillPolicy, type GoodwillPolicy } from "./contracts.ts";
-import { evaluateGoodwill, type GoodwillEvaluationInput } from "./evaluator.ts";
-import type { ExperimentDisposition } from "./experiments.ts";
-import { compare, parseRational, type Rational } from "./rational.ts";
+import { goodwillDigest } from "./canonical.js";
+import { validateGoodwillPolicy, type GoodwillPolicy } from "./schema.js";
+import { evaluateGoodwill, type GoodwillEvaluationInput } from "./evaluator.js";
+import type { ExperimentDisposition } from "./experiments.js";
+import { compare, parseRational, type Rational } from "./rational.js";
 
 export interface GoodwillWeightGridPoint {
   readonly label: string;

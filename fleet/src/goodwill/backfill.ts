@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, goodwillDigest, isUtcTimestamp } from "./canonical.ts";
-import type { GoodwillValueEvent } from "./contracts.ts";
+import { canonicalJson, goodwillDigest, isUtcTimestamp, type GoodwillValueEvent } from "@soverain/goodwill-core";
 
 function parseCsv(text: string): readonly string[][] {
   const rows: string[][] = [];

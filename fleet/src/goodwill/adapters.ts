@@ -1,7 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { goodwillDigest } from "./canonical.ts";
-import type { AdapterLifecycle } from "./experiments.ts";
+import { goodwillDigest } from "@soverain/goodwill-core";
+
+export type AdapterLifecycle = "discovered" | "shadow" | "experiment-pass" | "fleet-review" | "canary" | "active" | "expired" | "withdrawn";
+
+const TRANSITIONS: Readonly<Record<AdapterLifecycle, readonly AdapterLifecycle[]>> = Object.freeze({
+  discovered: ["shadow", "withdrawn"], shadow: ["experiment-pass", "withdrawn"],
+  "experiment-pass": ["fleet-review", "shadow", "withdrawn"], "fleet-review": ["canary", "shadow", "withdrawn"],
+  canary: ["active", "shadow", "withdrawn"], active: ["expired", "withdrawn"], expired: ["shadow", "withdrawn"], withdrawn: [],
+});
+
+export function canTransitionAdapter(from: AdapterLifecycle, to: AdapterLifecycle): boolean {
+  return TRANSITIONS[from].includes(to);
+}
 
 export type GoodwillAdapterSource = "renown" | "writ" | "harkness" | "sprint" | "fleet" | "find-tradeoffs" | "subagent" | "darksight" | "shore" | "product-telemetry" | "memore" | "harken" | "written" | "print";
 
@@ -60,5 +71,5 @@ export function discoverGoodwillAdapters(root: string): readonly GoodwillAdapter
 }
 
 export function adapterInventoryDigest(records: readonly GoodwillAdapterRecord[]): string {
-  return goodwillDigest([...records].sort((left, right) => left.adapterId.localeCompare(right.adapterId)));
+  return goodwillDigest([...records].sort((left, right) => left.adapterId < right.adapterId ? -1 : left.adapterId > right.adapterId ? 1 : 0));
 }

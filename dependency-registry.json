@@ -139,6 +139,18 @@
       "license": "MIT",
       "owner": "orchestrator",
       "rollback_plan": "Drop the devDep and revert to C3-time manual packaging; the pinned outcome (vsix listing floor, r3 §2.5) is tool-agnostic"
+    },
+    "goodwill-evaluation": {
+      "production": "@soverain/goodwill-core",
+      "dev": null,
+      "reason": "Deterministic, storage-neutral Goodwill evidence evaluation (records, validators, exact arithmetic, evaluation, experiments, sensitivity analysis, influence receipts) extracted from fleet/src/goodwill/* into its own workspace package per fleet/protected-changes/goodwill-core-extraction/. The package declares no authority, activation, filesystem, network, model, clock, or persistence implementation of its own; fleet supplies the first GoodwillLedger adapter and fleet:typecheck now builds the package directly.",
+      "alternatives_considered": [
+        "keep the evaluation logic inline under fleet/src/goodwill/ (status quo before this extraction; declined so other tools can consume the pure evaluator without depending on fleet)"
+      ],
+      "bundle_cost": "internal workspace package (private: true), not published; no external bundle cost",
+      "license": "UNLICENSED (private workspace package)",
+      "owner": "orchestrator",
+      "rollback_plan": "Revert the extraction commit(s); fleet/src/goodwill/* retains the pre-extraction implementation in git history and the root dependency line reverts with it"
     }
   }
 }

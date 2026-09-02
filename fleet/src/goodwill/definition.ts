@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalJson, goodwillDigest, isUtcTimestamp } from "./canonical.ts";
+import { canonicalJson, goodwillDigest, isUtcTimestamp } from "@soverain/goodwill-core";
 
 export type PrincipleDefinitionDepth = "brief" | "operational" | "full";
 

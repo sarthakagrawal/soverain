@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { goodwillDigest } from "../src/goodwill/canonical.ts";
-import { evaluateGoodwill } from "../src/goodwill/evaluator.ts";
-import { rational } from "../src/goodwill/rational.ts";
-import { validateGoodwillPolicy, type GoodwillEvidenceEvent, type GoodwillInfluenceEvent, type GoodwillPolicy, type GoodwillValueEvent, type PrincipleRef, type ValueKind, type WorkRef } from "../src/goodwill/contracts.ts";
+import { createGoodwillEvaluator, evaluateGoodwill, goodwillDigest, rational, validateGoodwillPolicy, type GoodwillEvidenceEvent, type GoodwillInfluenceEvent, type GoodwillPolicy, type GoodwillValueEvent, type PrincipleRef, type ValueKind, type WorkRef } from "../src/index.ts";
 
 const sha = (value: string) => goodwillDigest(value);
 const principle: PrincipleRef = { principleId: "principle:b-and-w-thinking", displayLabel: "b&w-thinking", handle: "b-and-w-thinking", revision: "1", digest: sha("principle-1"), clauses: ["theme-duality", "influence-honesty"] };
@@ -26,6 +23,15 @@ function influenceEvent(source: WorkRef, target: GoodwillInfluenceEvent["target"
 }
 
 describe("Goodwill deterministic projection", () => {
+  test("binds scorer identity once for repeated tool evaluations", () => {
+    const item = work("work:bound", 1);
+    const scorerDigest = sha("bound-scorer");
+    const evaluator = createGoodwillEvaluator({ scorerDigest });
+    const snapshot = evaluator.evaluate({ evaluatorPrincipal: "user:a", principle, policy, events: [valueEvent(item), influenceEvent(item, { kind: "principle", principle })] });
+    expect(snapshot.scorerDigest).toBe(scorerDigest);
+    expect(snapshot.status).toBe("complete");
+  });
+
   test("preserves a component vector and applies one fixed attribution budget", () => {
     const item = work("work:one", 1);
     const influence = influenceEvent(item, { kind: "principle", principle }, { otherInfluences: ["David Parnas — modularity"] });
@@ -46,6 +52,15 @@ describe("Goodwill deterministic projection", () => {
     expect(rejected.status).toBe("insufficient");
     expect(rejected.goodwill).toBeNull();
     expect(rejected.missingness.join(" ")).toContain("not revision-ordered");
+  });
+
+  test("rejects citation rings instead of assigning circular credit", () => {
+    const earlier = work("work:ring-earlier", 1); const later = work("work:ring-later", 2);
+    const forward = influenceEvent(later, { kind: "work", work: earlier });
+    const closing = influenceEvent(earlier, { kind: "work", work: later }, { eventId: "influence:ring-closing", emitter: "influence:ring-closing", idempotencyKey: "influence:ring-closing" });
+    const snapshot = evaluateGoodwill({ evaluatorPrincipal: "user:a", principle, policy, events: [valueEvent(later), forward, closing], scorerDigest: sha("scorer") });
+    expect(snapshot.status).toBe("insufficient"); expect(snapshot.goodwill).toBeNull();
+    expect(snapshot.missingness.some((item) => item.includes("not revision-ordered"))).toBeTrue();
   });
 
   test("deduplicates exact replays and never pools another principal", () => {

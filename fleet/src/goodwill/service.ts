@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { discoverGoodwillAdapters, adapterInventoryDigest } from "./adapters.ts";
 import { decisionCandidateDigest, decisionChangedLines, protectedCandidateBinding, protectedRelocationBinding } from "./candidate.ts";
-import { canonicalJson } from "./canonical.ts";
+import { canonicalJson } from "@soverain/goodwill-core";
 import { createDecisionReceipt, decisionReceiptSigningBody, validateDecisionPacket, type FleetDecision, type FleetDecisionPacket } from "./decisions.ts";
 import { goodwillInterfaceCensusDigest, scanGoodwillInterfaces } from "./interfaces.ts";
 import type { GoodwillNotifier } from "./notifier.ts";
@@ -29,6 +29,7 @@ function expirePresentedPackets(context: GoodwillServiceContext, decidedAt: stri
 
 function packetPreflight(packet: FleetDecisionPacket, context: GoodwillServiceContext, now: string): string | null {
   if (Date.parse(now) >= Date.parse(packet.expiresAt)) return "Packet expired before presentation.";
+  if (packet.schema === "fleet-decision-packet@1") return "Legacy decision packets are read-only and must be regenerated as fleet-decision-packet@2.";
   if (packet.protection === "governance") return "Governance changes require the direct-human workflow outside this inbox.";
   if (packet.protection === "receipt-gated" && !context.signer) return "The required detached-signature provider is unavailable.";
   const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: context.root, encoding: "utf8", timeout: 5_000 });
@@ -44,7 +45,7 @@ function packetPreflight(packet: FleetDecisionPacket, context: GoodwillServiceCo
   } else {
     if (decisionCandidateDigest(context.root, packet.exactPaths) !== packet.candidateDigest) return "The candidate bytes changed after the packet was prepared.";
     const expectedLines = decisionChangedLines(context.root, packet.baseCommit, packet.exactPaths);
-    if (packet.schema === "fleet-decision-packet@1" ? expectedLines !== packet.changedLines : packet.relocatedLines !== 0 || expectedLines !== packet.novelChangedLines) return "The candidate line count changed after the packet was prepared.";
+    if (packet.relocatedLines !== 0 || expectedLines !== packet.novelChangedLines) return "The candidate line count changed after the packet was prepared.";
   }
   return null;
 }
@@ -66,7 +67,7 @@ export async function handleGoodwillRequest(request: Request, context: GoodwillS
     return json({ schema: "fleet-goodwill-inbox-state@1", activePacket: activePacket ?? null, blockedReason, presentation, queued: Math.max(0, packets.length - 1), adapters, adapterInventoryDigest: adapterInventoryDigest(adapters), interfaces, interfaceCensusDigest: goodwillInterfaceCensusDigest(interfaces), principal: context.principal, decisionBudgetMs: 60_000 });
   }
   if (request.method === "POST" && url.pathname === "/api/packets") {
-    try { const packet = validateDecisionPacket(await requestJson(request) as unknown as FleetDecisionPacket); const created = context.store.appendDecisionPacket({ ...packet, createdAt: packet.createdAt }); return json({ created, packetDigest: packet.packetDigest }, created ? 201 : 200); }
+    try { const packet = validateDecisionPacket(await requestJson(request) as unknown as FleetDecisionPacket); if (packet.schema === "fleet-decision-packet@1") throw new Error("legacy decision packets are read-only and cannot enter the inbox"); const created = context.store.appendDecisionPacket({ ...packet, createdAt: packet.createdAt }); return json({ created, packetDigest: packet.packetDigest }, created ? 201 : 200); }
     catch (error) { return json({ error: error instanceof Error ? error.message : String(error) }, 400); }
   }
   if (request.method === "POST" && url.pathname === "/api/decisions") {

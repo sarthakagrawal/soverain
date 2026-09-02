@@ -30,6 +30,14 @@ test("soverain-kernel dist imports under Node and exports evaluate", () => {
   expect(r.status).toBe(0);
 });
 
+test("goodwill-core dist imports under Node and exports deterministic evaluation", () => {
+  const r = sh("node", [
+    "-e",
+    "import('./packages/goodwill-core/dist/index.js').then(m => { if (typeof m.evaluateGoodwill !== 'function' || typeof m.createGoodwillEvaluator !== 'function' || typeof m.goodwillDigest !== 'function') process.exit(2); }).catch(() => process.exit(3));",
+  ], 30_000);
+  expect(r.status).toBe(0);
+});
+
 test("soverain-ir dist imports under Node and exports encodeCanonical", () => {
   const r = sh("node", [
     "-e",
@@ -95,6 +103,6 @@ test("renown-mcp dist imports under Node and exports handleMessage", () => {
 });
 
 test("no .ts-extension relative imports remain in emitted package sources", () => {
-  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src", "packages/renown-algebra/src", "packages/renown-identity/src", "packages/renown-calibrate/src", "packages/renown-embed/src", "packages/renown-lsp/src", "packages/renown-mcp/src"]);
+  const r = sh("grep", ["-rn", "--include=*.ts", "-E", "from \"\\.{1,2}/[^\"]+\\.ts\"", "packages/goodwill-core/src", "packages/renown-core/src", "packages/soverain-kernel/src", "packages/soverain-ir/src", "packages/renown-algebra/src", "packages/renown-identity/src", "packages/renown-calibrate/src", "packages/renown-embed/src", "packages/renown-lsp/src", "packages/renown-mcp/src"]);
   expect(r.stdout.trim()).toBe("");
 });
