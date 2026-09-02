@@ -5,3 +5,15 @@
 # test-preload.ts for why the pre-commit hook makes this necessary.
 [test]
 preload = ["./test-preload.ts"]
+
+# Workspace linking. Bun 1.3 made the isolated (pnpm-style) linker the default
+# for workspaces, which links each package's declared dependencies under that
+# package only and puts nothing under the root node_modules. Two things here
+# resolve @soverain/* by walking up to the root: fleet/ and the other
+# non-workspace directories that import the packages by name, and the renown
+# CLI's optional verbs, which renown-index imports dynamically from packages
+# it deliberately does not declare. Under the isolated linker a fresh clone
+# therefore fails 66 tests with "renown <verb>: not yet installed". The
+# hoisted linker is the layout every suite in this tree was written under.
+[install]
+linker = "hoisted"
