@@ -402,7 +402,7 @@ function existingDraftLineKeys(text: string): Set<string> {
   for (const match of text.matchAll(/^draft:\s*(.+)$/gm)) {
     const value = (match[1] ?? "").trim();
     const at = value.lastIndexOf(":");
-    if (at > -1) keys.add(`${value.slice(0, at)} ${value.slice(at + 1)}`);
+    if (at > -1) keys.add(`${value.slice(0, at)}\u0000${value.slice(at + 1)}`);
   }
   return keys;
 }
@@ -421,7 +421,7 @@ function appendCandidates(questionsDir: string, qid: string, hits: readonly Cand
   const duplicates: CandidateHit[] = [];
   const blocks: string[] = [];
   for (const hit of hits) {
-    const key = `${hit.draftPath} ${String(hit.line)}`;
+    const key = `${hit.draftPath}\u0000${String(hit.line)}`;
     if (seen.has(key)) {
       duplicates.push(hit);
       continue;
@@ -585,9 +585,9 @@ export async function run(argv: readonly string[]): Promise<number> {
     if (hits.length === 0) continue;
     if (write) {
       const outcome = appendCandidates(questionsPath, record.id, hits);
-      const writtenKeys = new Set(outcome.written.map((h) => `${h.draftPath} ${String(h.line)}`));
+      const writtenKeys = new Set(outcome.written.map((h) => `${h.draftPath}\u0000${String(h.line)}`));
       for (const hit of hits) {
-        const key = `${hit.draftPath} ${String(hit.line)}`;
+        const key = `${hit.draftPath}\u0000${String(hit.line)}`;
         reports.push({ ...hit, written: writtenKeys.has(key), duplicate: !writtenKeys.has(key) });
       }
     } else {
