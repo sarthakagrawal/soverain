@@ -1,0 +1,98 @@
+#!/bin/bash
+set -euo pipefail
+
+# ─── Commit-msg hook: validates conventional commit format ────────────────────
+#
+# Enforces: ^(feat|fix|test|refactor|docs|chore|perf|ci|build|style)(\(.+\))?: .+
+# Runs AFTER pre-commit hook (git runs them in sequence).
+
+COMMIT_MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$COMMIT_MSG_FILE")
+
+# Allow merge commits
+if echo "$FIRST_LINE" | grep -qE '^Merge '; then
+  exit 0
+fi
+
+# Allow find-tradeoffs store commits (established repo convention predating this hook;
+# the store CLI owns its own atomic-commit protocol — see DECISIONS.md 2026-07-27)
+if echo "$FIRST_LINE" | grep -qE '^find-tradeoffs: '; then
+  exit 0
+fi
+
+if ! echo "$FIRST_LINE" | grep -qE '^(feat|fix|test|refactor|docs|chore|perf|ci|build|style)(\(.+\))?: .+'; then
+  echo "══════════════════════════════════════════════════════"
+  echo "  COMMIT MESSAGE REJECTED"
+  echo ""
+  echo "  First line must match conventional commit format:"
+  echo "    <type>(<optional scope>): <description>"
+  echo ""
+  echo "  Valid types: feat fix test refactor docs chore perf ci build style"
+  echo ""
+  echo "  Examples:"
+  echo "    feat: add user authentication"
+  echo "    fix(auth): resolve token expiry"
+  echo "    test: add unit tests for parser"
+  echo ""
+  echo "  Got: $FIRST_LINE"
+  echo "══════════════════════════════════════════════════════"
+  exit 1
+fi
+
+# ─── ADR reference check ─────────────────────────────────────────────────────
+# If guarded files are staged, require [ADR-NNNN] in commit message.
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+ADR_CONFIG="$REPO_ROOT/subagent/hooks/adr-config.json"
+
+if [ -f "$ADR_CONFIG" ]; then
+  STAGED_FILES=$(git diff --cached --name-only)
+  GUARDED_PATTERNS=$(bun -e "
+    const config = JSON.parse(await Bun.file('$ADR_CONFIG').text());
+    console.log(config.guarded_patterns.join('\n'));
+  " 2>/dev/null || true)
+
+  NEEDS_ADR=false
+  while IFS= read -r pattern; do
+    [ -z "$pattern" ] && continue
+    if echo "$STAGED_FILES" | grep -qF "$pattern"; then
+      NEEDS_ADR=true
+      break
+    fi
+  done <<< "$GUARDED_PATTERNS"
+
+  if [ "$NEEDS_ADR" = true ]; then
+    if ! echo "$FIRST_LINE" | grep -qE '\[ADR-[0-9]{4}\]'; then
+      echo "══════════════════════════════════════════════════════"
+      echo "  ADR REFERENCE REQUIRED"
+      echo ""
+      echo "  Staged files include guarded architecture files."
+      echo "  Commit message must include [ADR-NNNN] reference."
+      echo ""
+      echo "  Example: feat: update schema [ADR-0001]"
+      echo "══════════════════════════════════════════════════════"
+      exit 1
+    fi
+
+    # Validate the referenced ADR exists and is accepted
+    ADR_NUM=$(echo "$FIRST_LINE" | grep -oE 'ADR-[0-9]{4}' | head -1)
+    ADR_NUM_BARE="${ADR_NUM#ADR-}"
+    ADR_FILE=$(find "$REPO_ROOT/adr" \( -name "${ADR_NUM}*" -o -name "${ADR_NUM_BARE}-*" \) -type f 2>/dev/null | head -1)
+
+    if [ -z "$ADR_FILE" ]; then
+      echo "══════════════════════════════════════════════════════"
+      echo "  ADR NOT FOUND: $ADR_NUM"
+      echo "  Create adr/${ADR_NUM}-<title>.md first."
+      echo "══════════════════════════════════════════════════════"
+      exit 1
+    fi
+
+    if ! grep -qE '^## Status' "$ADR_FILE" || ! grep -qi 'accepted' "$ADR_FILE"; then
+      echo "══════════════════════════════════════════════════════"
+      echo "  ADR NOT ACCEPTED: $ADR_NUM"
+      echo "  ADR must have Status: accepted before referencing."
+      echo "══════════════════════════════════════════════════════"
+      exit 1
+    fi
+  fi
+fi
