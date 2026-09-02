@@ -21,6 +21,20 @@
  * venue) and pre-registers an owner-tier experiment. A schema missing either
  * forecloses two views and the experiment, so both are NOT NULL and refused
  * empty at insert. ^invariant ^required-dimensions>}
+ *
+ * {<Track F (portrait-one-shot, ADR-0047) extension: a `daring` table, kept
+ * deliberately separate from `runs`/`outcomes` rather than folded into either.
+ * `fleet daring` is usable standalone — over any ask/proposal pair, with no
+ * prior `startRun` — so `run_id` carries no foreign key into `runs`; the
+ * six-column shape (run id, ask digest, proposal digest, hugging, departure,
+ * taken) is exactly what the plan names, nothing added. `daringByAgent`
+ * still wants an agent axis, so it LEFT JOINs `runs` on `run_id` and buckets
+ * any daring row with no matching run under a synthesized
+ * `(unassigned:<run_id>)` key rather than dropping it — the same anti-vacuity
+ * stance `#successBy` already takes: absent evidence is shown as absent, not
+ * silently discarded. `taken` is nullable (recorded only at acceptance, by
+ * `markDaringTaken`), so a fresh `recordDaring` row is neither hugged-and-kept
+ * nor rejected until someone judges it. ^decision ^daring-extension>}
  */
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
@@ -90,6 +104,54 @@ export interface SuccessRow {
   readonly rate: number | null;
 }
 
+/** {<The daring meter's ledger row (ADR-0047 Track F): one per measured
+ * proposal, keyed on the run it was measured for. `hugging`/`departure` are
+ * the same [0,1] fractions `fleet daring` prints as percentages. ^contract>}
+ */
+export interface DaringRecord {
+  readonly runId: string;
+  readonly askDigest: string;
+  readonly proposalDigest: string;
+  readonly hugging: number;
+  readonly departure: number;
+}
+
+export interface DaringRow extends DaringRecord {
+  /** `null` until `markDaringTaken` records an acceptance decision. */
+  readonly taken: boolean | null;
+}
+
+/**
+ * {<Grouped by agent for the biographer's chart (portrait §5, "the daring
+ * meter"): which agents hug the plan (high average hugging), which dare (high
+ * average departure), and which dare AND land (`taken` high relative to
+ * `measured`). A row with zero `measured` is never returned — there is
+ * nothing to average — so every field below is a real, judged number.
+ * ^contract ^anti-vacuity>}
+ */
+export interface DaringSummaryRow {
+  readonly agentId: string;
+  readonly measured: number;
+  readonly averageHugging: number;
+  readonly averageDeparture: number;
+  readonly taken: number;
+  readonly notTaken: number;
+  readonly unjudged: number;
+}
+
+/** {<Kept as its own constant (not just inline in `SCHEMA`) because the
+ * version===1 migration branch below needs the identical DDL a fresh
+ * database gets from `SCHEMA` — one string, two call sites, never drifting
+ * apart. ^decision>}
+ */
+const DARING_TABLE = `CREATE TABLE daring (
+     run_id TEXT PRIMARY KEY,
+     ask_digest TEXT NOT NULL,
+     proposal_digest TEXT NOT NULL,
+     hugging REAL NOT NULL CHECK (hugging >= 0 AND hugging <= 1),
+     departure REAL NOT NULL CHECK (departure >= 0 AND departure <= 1),
+     taken INTEGER CHECK (taken IN (0, 1)))`;
+
 const SCHEMA: readonly string[] = Object.freeze([
   `CREATE TABLE agents (
      agent_id TEXT PRIMARY KEY, model TEXT NOT NULL, effort TEXT NOT NULL,
@@ -114,9 +176,10 @@ const SCHEMA: readonly string[] = Object.freeze([
      run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
      gate_verdict TEXT NOT NULL, attempts INTEGER NOT NULL,
      merged INTEGER NOT NULL CHECK (merged IN (0, 1)), merge_commit TEXT)`,
+  DARING_TABLE,
 ]);
 
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
 
 export class AgentLedger {
   readonly #db: Database;
@@ -132,6 +195,14 @@ export class AgentLedger {
     if (version === 0) {
       this.#db.transaction(() => {
         for (const statement of SCHEMA) this.#db.exec(statement);
+        this.#db.exec(`PRAGMA user_version = ${String(CURRENT_VERSION)}`);
+      })();
+    } else if (version === 1) {
+      // {<Upgrade path for a database written before the daring table
+      // existed: add exactly the one table, touch nothing else that a v1
+      // database already has. ^decision ^migration>}
+      this.#db.transaction(() => {
+        this.#db.exec(DARING_TABLE);
         this.#db.exec(`PRAGMA user_version = ${String(CURRENT_VERSION)}`);
       })();
     } else if (version !== CURRENT_VERSION) {
@@ -188,6 +259,80 @@ export class AgentLedger {
            attempts = excluded.attempts, merged = excluded.merged, merge_commit = excluded.merge_commit`,
       )
       .run(outcome.runId, outcome.gateVerdict, outcome.attempts, outcome.merged ? 1 : 0, outcome.mergeCommit);
+  }
+
+  /**
+   * {<Upsert on purpose: re-running `fleet daring --record` for the same run
+   * id (a re-measurement after the proposal changed) replaces the prior
+   * measurement rather than erroring or duplicating, but never touches
+   * `taken` — a re-measurement must not silently un-judge an acceptance
+   * already recorded. ^decision ^upsert>}
+   */
+  recordDaring(record: DaringRecord): void {
+    this.#db
+      .prepare(
+        `INSERT INTO daring (run_id, ask_digest, proposal_digest, hugging, departure, taken)
+         VALUES (?, ?, ?, ?, ?, NULL)
+         ON CONFLICT(run_id) DO UPDATE SET ask_digest = excluded.ask_digest,
+           proposal_digest = excluded.proposal_digest, hugging = excluded.hugging,
+           departure = excluded.departure`,
+      )
+      .run(record.runId, record.askDigest, record.proposalDigest, record.hugging, record.departure);
+  }
+
+  /**
+   * {<Fails loudly on an unknown run id rather than silently no-opping — the
+   * same anti-vacuity stance as the rest of this ledger: marking a daring
+   * measurement "taken" that was never recorded would let an acceptance
+   * decision exist with no corresponding measurement to have decided about.
+   * ^invariant ^anti-vacuity>}
+   */
+  markDaringTaken(runId: string, taken: boolean): void {
+    const result = this.#db.prepare(`UPDATE daring SET taken = ? WHERE run_id = ?`).run(taken ? 1 : 0, runId);
+    if (result.changes === 0) throw new Error(`No daring row for run ${runId}; call recordDaring first.`);
+  }
+
+  getDaring(runId: string): DaringRow | null {
+    const row = this.#db.prepare(`SELECT * FROM daring WHERE run_id = ?`).get(runId) as Record<string, unknown> | null;
+    if (!row) return null;
+    return {
+      runId: String(row["run_id"]), askDigest: String(row["ask_digest"]), proposalDigest: String(row["proposal_digest"]),
+      hugging: Number(row["hugging"]), departure: Number(row["departure"]),
+      taken: row["taken"] === null ? null : Boolean(row["taken"]),
+    };
+  }
+
+  /**
+   * {<LEFT JOIN, not INNER: `fleet daring` is usable without a prior
+   * `startRun` (^decision above the `daring` table), so a measurement can
+   * exist with no matching row in `runs`. Such a row is bucketed under a
+   * synthesized `(unassigned:<run_id>)` key instead of being dropped, so the
+   * chart accounts for every measurement it has — the same rule `#successBy`
+   * follows for judged-but-unmatched rows. ^decision ^concurrency>}
+   */
+  daringByAgent(): readonly DaringSummaryRow[] {
+    const rows = this.#db
+      .prepare(
+        `SELECT COALESCE(r.agent_id, '(unassigned:' || d.run_id || ')') AS key,
+                COUNT(*) AS measured,
+                AVG(d.hugging) AS avg_hugging,
+                AVG(d.departure) AS avg_departure,
+                COALESCE(SUM(CASE WHEN d.taken = 1 THEN 1 ELSE 0 END), 0) AS taken,
+                COALESCE(SUM(CASE WHEN d.taken = 0 THEN 1 ELSE 0 END), 0) AS not_taken,
+                COALESCE(SUM(CASE WHEN d.taken IS NULL THEN 1 ELSE 0 END), 0) AS unjudged
+         FROM daring d LEFT JOIN runs r ON r.run_id = d.run_id
+         GROUP BY key ORDER BY key`,
+      )
+      .all() as Record<string, unknown>[];
+    return rows.map((row) => ({
+      agentId: String(row["key"]),
+      measured: Number(row["measured"]),
+      averageHugging: Number(row["avg_hugging"]),
+      averageDeparture: Number(row["avg_departure"]),
+      taken: Number(row["taken"]),
+      notTaken: Number(row["not_taken"]),
+      unjudged: Number(row["unjudged"]),
+    }));
   }
 
   getRun(runId: string): RunRow | null {

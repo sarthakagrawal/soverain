@@ -1,0 +1,80 @@
+# Six doors
+
+READMEv2's Overview makes a specific, checkable claim: the six primitives are
+"distributed as open source software that may be run as individual systems."
+{<That sentence is a claim about six different pieces of software, not one
+claim about the stack. The only honest way to test it is six separate times,
+each with nothing else running. ^fact>}
+
+This directory holds one door per primitive: a short, standalone quickstart,
+written in the door-writer's own voice rather than the README's or the
+portrait's, each with one fenced `ts` block of about twenty lines that
+imports and uses ONLY the package that primitive ships on `main` today.
+{<A door is not a summary of the README section for its primitive. It is a
+separate, smaller claim: here is the smallest program that exercises this
+one thing, and here is what happens when you run it by itself. ^fact>}
+
+- `auteur.rn` — a scope, matched, with no grounding and no broker.
+- `renown.rn` — parse a document, strip it back to plain text.
+- `typeset.rn` — a scratch library, a desk, a snapshot; never your own git.
+- `hue.rn` — a memoir written and read as a renown file; there is no memore
+  package to import.
+- `arc.rn` — one tide over a scratch will store.
+- `klint.rn` — one sprint chain, one gate, one recorded verdict.
+
+## The naming gap
+
+{<READMEv2 names six primitives — Auteur, Renown, Typeset, Hue, Arc, Klint —
+but only three of those words appear anywhere in the source tree as
+directory or file names, and none of them is an npm package name. `main`
+ships the primitives under different, older names. ^fact>}
+
+| primitive (READMEv2) | ships on `main` as | package name |
+|---|---|---|
+| Auteur | Harkness (see README.md's own "Renown + Harkness") | `@soverain/harkness-core` |
+| Renown | Renown | `@soverain/renown-core` |
+| Typeset | Writ | `@soverain/writ-core` |
+| Hue | — | none; convention only, read with `@soverain/renown-core` |
+| Arc | Will | `fleet/src/will/` (not a package under `packages/`) |
+| Klint | Sprint | `@soverain/sprint-core` |
+
+{<Four of the six packages —`harkness-core`, `writ-core`, `sprint-core`, and
+`renown-core` itself — never import one another; each depends only on
+`arktype` and on the shared kernel-tier packages (`soverain-kernel`,
+`soverain-ir`, `soverain-sqlite`), never on a sibling primitive's own
+package. `renown-core` depends on nothing from this repository at all —
+only `arktype`. That is what makes "run as an individual system" true for
+four of the six, in the sense the claim is actually checking: no primitive
+secretly requires another primitive to function. ^fact>}
+
+{<The other two are not that simple. Hue has no package on `main` to run at
+all — `packages/memore` does not exist in this tree today — so its door
+demonstrates the one thing that does stand alone: the convention that a
+memoir is a renown file, verified by parsing it back with Renown. Arc's
+arithmetic (`fleet/src/will/tide.ts`, `store.ts`, `rational.ts`) has zero
+package dependencies of its own kind — more isolated than Harkness or Writ,
+which at least share the kernel — but `fleet/src/will/influence-scan.ts`,
+the module that reads a declared `^influence(...)` out of real prose, does
+import `packages/renown-core` directly, and Arc is not a `packages/`
+package at all. Neither of these is a defect this Track fixes; both are
+what "as it exists on main today" actually shows. ^judgment ^confidence[0.85]>}
+
+## The test
+
+`doors.test.ts` reads each of the six door files above (not this one), pulls
+out its one fenced `ts` block, replaces every occurrence of the bare word
+`REPO` with this repository's absolute path, writes the result to a file in
+the OS temp directory, and runs it with `bun run`. A door passes if that
+process exits 0. {<Nothing is mocked and nothing is skipped: the Typeset
+door really calls `git` inside a directory `mkdtemp` just created, the Arc
+door really opens an in-memory sqlite store, and the Klint door really runs
+a sprint chain end to end with a recorded spawner and a recorded judge
+standing in for a shell and a model. ^fact>}
+
+{<"May be run as individual systems" is therefore true, in this tree, only
+for as long as `bun test doors/doors.test.ts` stays green — it is a claim
+about the packages as of today's commit, re-checked on every run, not a
+one-time observation written down and trusted forever after. ^rule>}
+
+See `../fleet/reports/one-shot/h.rn` for the per-door verdict (stands alone,
+or stands alone with a named caveat) and the DISTANCE line for this Track.
