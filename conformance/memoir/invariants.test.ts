@@ -35,6 +35,7 @@ const ADVERSARIAL: Readonly<Record<string, string>> = {
   "at-missing.rn": "RN209",
   "duplicate-handle.rn": "RN210",
   "unresolved-about.rn": "RN211",
+  "corrects-unresolved.rn": "RN212",
 };
 
 describe("T1.3 — the T1.2 corpus passes every invariant", () => {
@@ -91,6 +92,7 @@ describe("T1.3 — each adversarial fixture fails on its NAMED invariant", () =>
       "RN209",
       "RN210",
       "RN211",
+      "RN212",
     ]);
   });
 

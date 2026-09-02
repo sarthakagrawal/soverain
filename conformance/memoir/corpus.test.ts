@@ -30,7 +30,15 @@ import {
   type SequenceId,
 } from "./harness.ts";
 import { deriveGolden, goldenBytes, influenceEdges, recordNodes } from "./golden.ts";
-import { influenceGraph, formatShare } from "../../packages/renown-algebra/src/index.ts";
+import {
+  influenceGraph,
+  formatShare,
+  shareFromDecimal,
+  addShare,
+  compareShare,
+  ONE_SHARE,
+  ZERO_SHARE,
+} from "../../packages/renown-algebra/src/index.ts";
 
 /**
  * The corpus, in the order the plan names it: the five synthetic shapes first,
@@ -168,9 +176,9 @@ describe("T1.2 — the shapes the plan asks the corpus to contain", () => {
 
   test("leakage: the shares of one row sum below one", () => {
     const edges = edgesOf("leakage.rn");
-    const sum = edges.reduce((total, edge) => total + Number(edge.share), 0);
+    const sum = edges.reduce((total, edge) => (edge.share === null ? total : addShare(total, shareFromDecimal(edge.share))), ZERO_SHARE);
     expect(edges.length).toBeGreaterThan(1);
-    expect(sum).toBeLessThan(1);
+    expect(compareShare(sum, ONE_SHARE)).toBeLessThan(0);
   });
 
   test("diamond: two decisions declare the same moir", () => {
@@ -224,6 +232,7 @@ describe("T1.2 — the adversarial corpus is separate and complete", () => {
     "at-missing.rn",
     "duplicate-handle.rn",
     "unresolved-about.rn",
+    "corrects-unresolved.rn",
   ];
 
   test("every adversarial fixture exists and is exactly the manifest", () => {
@@ -350,15 +359,13 @@ const EXPECTED_ROUND_TRIP: Readonly<Record<string, RoundTrip>> = {
   // materiality primary/weight 4, one otherInfluences entry "WCAG 2.2 -- ..."), value:will-example
   // (work:will-example, realized-net-revenue, 10 usd). attributionWeights (fleet/src/will/evaluator.ts)
   // puts materialityWeights.supporting (1) into the denominator once per DISTINCT otherInfluences string,
-  // so the declared share is 4 / (4 + 1) = 4/5, not the whole.
+  // so the declared share is 4 / (4 + 1) = 4/5, not the whole. WillValueEvent has no influence field of
+  // its own, so epsilon carries ^about(work-will-example) alone -- no ^influence pass-through edge.
   "will-evaluation-example.rn": {
     events: [
       { handle: "epsilon", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "10", d: "1" }, at: "1787133720" },
     ],
-    influences: [
-      { from: "epsilon", to: "work-will-example", share: "1" },
-      { from: "work-will-example", to: "b-and-w-thinking", share: "4/5" },
-    ],
+    influences: [{ from: "work-will-example", to: "b-and-w-thinking", share: "4/5" }],
   },
 
   // fleet/test/will-tide.test.ts "conservation": valueEvent(1, 10:00, work:a, explicit-acceptance, count, 1/1),
@@ -390,10 +397,8 @@ const EXPECTED_ROUND_TRIP: Readonly<Record<string, RoundTrip>> = {
       { handle: "eta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787133600" },
       { handle: "zeta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787130000" },
     ],
-    influences: [
-      { from: "epsilon", to: "work-a", share: "1" },
-      { from: "work-a", to: "renown-first-search", share: "1" },
-    ],
+    // epsilon (the outcome) carries ^about(work-a) alone -- WillValueEvent has no influence field.
+    influences: [{ from: "work-a", to: "renown-first-search", share: "1" }],
   },
 
   // fleet/test/will-attention.test.ts "sums r^3 once per attention event within the window, per work":
@@ -411,8 +416,10 @@ const EXPECTED_ROUND_TRIP: Readonly<Record<string, RoundTrip>> = {
   // explicit-acceptance/unit like), o1 (outcome, subscription/subscription), "not even json" (malformed,
   // no node), o2 (outcome, kind rsvp, unit "like" -- `parseLine` rejects every outcome with unit "like",
   // so this is the fixture's SECOND malformed line, also no node: report.sites[0] is
-  // { views: 1, likes: 1, outcomes: 1, malformedLines: 2 }), v2 (view). The like and the one surviving
-  // outcome declare influence on the work they touch (`^about`'s target); the views do not.
+  // { views: 1, likes: 1, outcomes: 1, malformedLines: 2 }), v2 (view). Neither the like nor the surviving
+  // outcome declares influence -- both merely name the work they touch with `^about`, since neither a
+  // WillValueEvent nor the like's own event carries an influence field of its own; the views do not even
+  // carry ^about (they are anonymous, per attention.ts's own rule).
   "will-house-ledger.rn": {
     events: [
       { handle: "epsilon", kind: "outcome", valueKind: "subscription", unit: "subscription", amount: { n: "1", d: "1" }, at: "1788171000" },
@@ -420,7 +427,7 @@ const EXPECTED_ROUND_TRIP: Readonly<Record<string, RoundTrip>> = {
       { handle: "gamma", kind: "attention", valueKind: null, unit: null, amount: null, at: "1788174000" },
       { handle: "zeta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1788170400" },
     ],
-    influences: [{ from: "epsilon", to: "house-sarthak-one", share: "1" }],
+    influences: [],
   },
 
   // fleet/test/will-evaluator.test.ts "propagates later work backward": valueEvent(later, default 10 usd
