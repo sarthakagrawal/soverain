@@ -18,10 +18,24 @@ export function createDb(path?: string): Database {
       current_subtask_order INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'in_progress',
       probes_dir TEXT,
+      execution_envelope TEXT,
+      parent_task_id TEXT,
+      delegation_manifest TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
   `);
+
+  const taskColumns = new Set(
+    (db.query("PRAGMA table_info(tasks)").all() as Array<{ name: string }>).map((column) => column.name),
+  );
+  for (const [name, sqlType] of [
+    ["execution_envelope", "TEXT"],
+    ["parent_task_id", "TEXT"],
+    ["delegation_manifest", "TEXT"],
+  ] as const) {
+    if (!taskColumns.has(name)) db.run(`ALTER TABLE tasks ADD COLUMN ${name} ${sqlType}`);
+  }
 
   db.run(`
     CREATE TABLE IF NOT EXISTS subtasks (
