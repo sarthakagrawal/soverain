@@ -168,6 +168,18 @@ describe("RN202 — no row of shares sums above one", () => {
     );
     expect(codes(graph)).toEqual([]);
   });
+
+  test("0.33 + 0.56 + 0.11 is exactly one as a rational, even though the IEEE754 sum overshoots it", () => {
+    // As doubles, 0.33 + 0.56 + 0.11 === 1.0000000000000002 — a naive
+    // `Number(a) + Number(b) + Number(c) > 1` mutant reports RN202 here. The
+    // exact rational sum is 33/100 + 56/100 + 11/100 = 100/100 = 1, not above
+    // it, so RN202 must stay silent.
+    expect(0.33 + 0.56 + 0.11).toBeGreaterThan(1);
+    const graph = parse(
+      [mem("a", 10), mem("b", 20), mem("c", 30), mem("d", 40, "^influence(a[0.33],b[0.56],c[0.11])")].join("\n\n"),
+    );
+    expect(codes(graph)).toEqual([]);
+  });
 });
 
 // ─── RN203 · target resolution ───────────────────────────────────────────────
@@ -312,6 +324,113 @@ describe("RN208 — every edge points strictly backward in time", () => {
 
   test("an edge onto an earlier node is silent", () => {
     expect(codes(parse([mem("alpha", 10), mem("beta", 20, "^influence(alpha[1])")].join("\n\n")))).toEqual([]);
+  });
+});
+
+// ─── Handle-less declaring nodes (the two readers must agree) ────────────────
+
+describe("influenceGraph reads `^influence` from EVERY text sequence, handle or not", () => {
+  test("a handle-less mem that declares influence is still a node, and RN204 reaches its edge", () => {
+    const graph = parse(
+      [
+        mem("alpha", 10),
+        `{<A mem with no handle at all. ^mem(decision) ^at[20] ^author(agent-a) ^house(h) ^influence(alpha[1.5])>}`,
+      ].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN204");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("3/2");
+  });
+
+  test("agrees with golden.ts's `from ?? id` convention: the edge's `from` is the raw sequence id, not a made-up handle", () => {
+    const graph = parse(
+      [
+        mem("alpha", 10),
+        `{<A mem with no handle at all. ^mem(decision) ^at[20] ^author(agent-a) ^house(h) ^influence(alpha[1])>}`,
+      ].join("\n\n"),
+    );
+    const built = influenceGraph(graph);
+    const declaring = [...built.shares.keys()];
+    expect(declaring).toHaveLength(1);
+    expect(declaring[0]).not.toBe("alpha");
+    expect(graph.sequences.has(declaring[0] as never)).toBeTrue();
+    expect(built.shares.get(declaring[0]!)![0]!.to).toBe("alpha");
+    expect(codes(graph)).toEqual([]);
+  });
+
+  test("a handle-less node that declares nothing is not a node at all — this fix only widens the graph to declarers", () => {
+    const graph = parse(`{<Just prose, no handle, no influence. ^mem(thought) ^at[10] ^author(a) ^house(h)>}`);
+    expect(influenceGraph(graph).handles).toEqual([]);
+  });
+});
+
+// ─── RN209 · a node on either end of a declared edge with no `^at` at all ────
+
+describe("RN209 — a node with no `^at` at all, declaring or declared", () => {
+  test("a declaring node with no `^at` is reported once, by name", () => {
+    const graph = parse(
+      [`{<m ^mem(decision) ^author(a) ^house(h) ^handle(timeless) ^influence(alpha[1])>}`, mem("alpha", 10)].join(
+        "\n\n",
+      ),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN209");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("timeless");
+  });
+
+  test("a target with no `^at` is reported once, by name", () => {
+    const graph = parse(
+      [mem("alpha", 10, "^influence(timeless[1])"), `{<m ^mem(decision) ^author(a) ^house(h) ^handle(timeless)>}`].join(
+        "\n\n",
+      ),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN209");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("timeless");
+  });
+
+  test("a node with `^at` on both ends of its edges is silent", () => {
+    expect(codes(parse([mem("alpha", 10), mem("beta", 20, "^influence(alpha[1])")].join("\n\n")))).not.toContain(
+      "RN209",
+    );
+  });
+});
+
+// ─── RN210 · the same `^handle` written twice in one house ───────────────────
+
+describe("RN210 — a `^handle` is unique within its house", () => {
+  test("a second occurrence in the same house is reported; the first is not", () => {
+    const graph = parse([mem("twin", 10), mem("twin", 20)].join("\n\n"));
+    const found = checkRecord(graph).filter((d) => d.code === "RN210");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("twin");
+  });
+
+  test("the same handle in two DIFFERENT houses is legal", () => {
+    const graph = parse(
+      [mem("twin", 10), `{<m ^mem(thought) ^at[20] ^author(a) ^house(other) ^handle(twin)>}`].join("\n\n"),
+    );
+    expect(codes(graph)).not.toContain("RN210");
+  });
+});
+
+// ─── RN211 · `^about` names no node in this record ───────────────────────────
+
+describe("RN211 — `^about` resolves to a node in this record", () => {
+  test("an unresolved target is reported, by name", () => {
+    const graph = parse(`{<m ^mem(attention) ^at[10] ^author(a) ^house(h) ^handle(zeta) ^about(nowhere)>}`);
+    const found = checkRecord(graph).filter((d) => d.code === "RN211");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("nowhere");
+  });
+
+  test("a target that resolves is silent", () => {
+    const graph = parse(
+      [mem("alpha", 10), `{<m ^mem(attention) ^at[20] ^author(a) ^house(h) ^handle(zeta) ^about(alpha)>}`].join(
+        "\n\n",
+      ),
+    );
+    expect(codes(graph)).not.toContain("RN211");
   });
 });
 

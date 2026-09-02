@@ -32,6 +32,9 @@ const ADVERSARIAL: Readonly<Record<string, string>> = {
   "unknown-mem-kind.rn": "RN206",
   "unknown-value-kind.rn": "RN207",
   "forward-edge.rn": "RN208",
+  "at-missing.rn": "RN209",
+  "duplicate-handle.rn": "RN210",
+  "unresolved-about.rn": "RN211",
 };
 
 describe("T1.3 — the T1.2 corpus passes every invariant", () => {
@@ -85,6 +88,9 @@ describe("T1.3 — each adversarial fixture fails on its NAMED invariant", () =>
       "RN206",
       "RN207",
       "RN208",
+      "RN209",
+      "RN210",
+      "RN211",
     ]);
   });
 

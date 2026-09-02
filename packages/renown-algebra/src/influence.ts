@@ -60,6 +60,23 @@
  *   after the declarer's. Value flows backward; an edge that does not is the
  *   will evaluator's "not revision-ordered" rejection, and it is what breaks
  *   the strict triangularity the nilpotency theorem rests on. ^code ^rn208>}
+ * - {<`RN209` at-missing — a node with no `^at` at all, on either end of a
+ *   declared `^influence` edge: it declares one, or one names it as a target.
+ *   The registry's `required` only means a WRITTEN `^at` must carry a
+ *   modifier (`checkDeclarations` is per-occurrence); it cannot require the
+ *   name be written at all, so a node that omits `^at` entirely is silent to
+ *   RN006 and has no place in the topological order — loud here instead.
+ *   ^code ^rn209>}
+ * - {<`RN210` handle-duplicate — two sequences in the same house write the
+ *   same `^handle`. The vocabulary's rule ("a handle is unique within a
+ *   house") has no registry mechanism either, for the same reason RN209's
+ *   does not: a per-name declaration cannot count occurrences across a
+ *   document, only validate one occurrence's modifier. Every occurrence past
+ *   the first in a (house, handle) pair is reported. ^code ^rn210>}
+ * - {<`RN211` about-unresolved — an `^about(<handle>)` names no `^mem` or
+ *   `^moir` in the record — the same failure RN203 reports for `^influence`,
+ *   on the sibling rag that names a work without declaring influence on it.
+ *   ^code ^rn211>}
  */
 import {
   metaTree,
@@ -82,7 +99,10 @@ export type RnInvariantCode =
   | "RN205"
   | "RN206"
   | "RN207"
-  | "RN208";
+  | "RN208"
+  | "RN209"
+  | "RN210"
+  | "RN211";
 
 /** Structurally a `RenownDiagnostic` with the RN2xx block in place of `RnCode`. */
 export interface InvariantDiagnostic {
@@ -344,16 +364,22 @@ export function influenceGraph(graph: RenownGraph): InfluenceGraph {
   const ordered: InfluenceNode[] = [];
   for (const id of textSequences(graph)) {
     const handle = writtenSoleMeta(graph, id, "handle");
-    if (handle === null) continue;
+    // A handle-less sequence is still a node when it WRITES `^influence`: the
+    // act of declaring is real even when nothing else can ever target it back.
+    // `golden.ts#influenceEdges` already falls back to the raw sequence id
+    // (`from ?? id`) for exactly this case; this reader must agree with that
+    // one, or the two "readers" of the same record disagree on what a node is.
+    if (handle === null && !hasWrittenRag(graph, id, "influence")) continue;
+    const key = handle ?? id;
     const node: InfluenceNode = {
-      handle,
+      handle: key,
       sequence: id,
       house: scopedSoleMeta(graph, id, "house"),
       kind: writtenSoleMeta(graph, id, "mem") ?? (hasWrittenRag(graph, id, "moir") ? "moir" : null),
       at: scopedScalar(graph, id, "at"),
       span: spanOf(graph, id),
     };
-    if (!nodes.has(handle)) nodes.set(handle, node);
+    if (!nodes.has(key)) nodes.set(key, node);
     ordered.push(node);
   }
 
@@ -640,6 +666,74 @@ export function checkRecord(graph: RenownGraph): readonly InvariantDiagnostic[] 
         built.nodes.get(cycle[0]!)?.span ?? null,
       ),
     );
+  }
+
+  // RN209 — a node on either end of a declared edge with no `^at` at all.
+  // Reported once per offending node, not once per edge that touches it.
+  const noAtReported = new Set<string>();
+  for (const [from, edges] of built.shares) {
+    const declarer = built.nodes.get(from);
+    if (declarer !== undefined && declarer.at === null && !noAtReported.has(from)) {
+      noAtReported.add(from);
+      found.push(
+        diagnostic(
+          "RN209",
+          `\`${from}\` declares influence but carries no \`^at\`; a node with no moment has no place in the topological order`,
+          declarer.span,
+        ),
+      );
+    }
+    for (const edge of edges) {
+      const target = built.nodes.get(edge.to);
+      if (target !== undefined && target.at === null && !noAtReported.has(edge.to)) {
+        noAtReported.add(edge.to);
+        found.push(
+          diagnostic(
+            "RN209",
+            `\`${edge.to}\` is named by an \`^influence\` edge but carries no \`^at\`; a node with no moment has no place in the topological order`,
+            target.span,
+          ),
+        );
+      }
+    }
+  }
+
+  // RN210 — the same `^handle` written more than once in the same house.
+  // Reported for every occurrence past the first in a (house, handle) pair.
+  const firstHandleOccurrence = new Map<string, SourceSpan | null>();
+  for (const id of textSequences(graph)) {
+    const handle = writtenSoleMeta(graph, id, "handle");
+    if (handle === null) continue;
+    const house = scopedSoleMeta(graph, id, "house");
+    const key = `${house ?? ""} ${handle}`;
+    const span = spanOf(graph, id);
+    if (!firstHandleOccurrence.has(key)) {
+      firstHandleOccurrence.set(key, span);
+      continue;
+    }
+    found.push(
+      diagnostic(
+        "RN210",
+        `\`^handle(${handle})\` is declared more than once in house \`${house ?? "(none)"}\`; a handle must be unique within its house`,
+        span,
+      ),
+    );
+  }
+
+  // RN211 — an `^about(<handle>)` names no `^mem` or `^moir` in this record.
+  for (const id of textSequences(graph)) {
+    for (const pair of writtenTags(graph, id)) {
+      if (pair.name !== "about") continue;
+      const targetHandle = metaTree(graph, pair.occurrence).children[0]?.name ?? null;
+      if (targetHandle === null || built.nodes.has(targetHandle)) continue;
+      found.push(
+        diagnostic(
+          "RN211",
+          `\`^about(${targetHandle})\` resolves to no \`^mem\` or \`^moir\` in this record`,
+          spanOf(graph, pair.occurrence),
+        ),
+      );
+    }
   }
 
   return found.sort((a, b) => (a.span?.startByte ?? Number.MAX_SAFE_INTEGER) - (b.span?.startByte ?? Number.MAX_SAFE_INTEGER));
