@@ -139,32 +139,37 @@ export function recordNodes(graph: RenownGraph): readonly GoldenNode[] {
     nodes.push({
       handle,
       sequence: id,
-      house: inheritedSoleMetaName(graph, id, "house"),
+      house: scopedSoleMetaName(graph, id, "house"),
       kind: memKind ?? (hasWritten(graph, id, "moir") ? "moir" : null),
-      at: inheritedScalar(graph, id, "at"),
+      at: scopedScalar(graph, id, "at"),
     });
   }
   return nodes;
 }
 
 /**
- * A `^moir` nested inside a `^mem` inherits the mem's `^house` and `^at`
- * (renown-spec §3.3 — pair-only upward propagation), so a nested narrative
- * needs neither written on it to belong to a house or to a moment.
+ * {<A `^moir` nested inside a `^mem` belongs to the mem's `^house` and `^at`,
+ * and renown's own inheritance does NOT supply that: §3.3's closure is
+ * upward — `fullTags` walks a sequence's DESCENDANTS, because the question it
+ * answers is "what content is in scope of this tag". So scope here is the
+ * nearest ANCESTOR that wrote the rag. Reading it the other way is a silent
+ * bug, not a loud one: every nested narrative would land in house `null`.
+ * ^rule ^scope-walk ^why>}
  */
-export function inheritedSoleMetaName(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
-  for (const pair of fullTags(graph, sequence)) {
-    if (pair.name !== rag) continue;
-    const child = metaTree(graph, pair.occurrence).children[0];
-    if (child !== undefined) return child.name;
+export function scopedSoleMetaName(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
+  for (let cursor: SequenceId | null = sequence; cursor !== null; cursor = graph.sequences.get(cursor)?.sequence[0] ?? null) {
+    if (graph.ragIds.has(cursor as RagId)) continue;
+    const found = soleMetaName(graph, cursor, rag);
+    if (found !== null) return found;
   }
   return null;
 }
 
-export function inheritedScalar(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
-  for (const pair of fullTags(graph, sequence)) {
-    if (pair.name !== rag) continue;
-    return modifierText(pair.modifier);
+export function scopedScalar(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
+  for (let cursor: SequenceId | null = sequence; cursor !== null; cursor = graph.sequences.get(cursor)?.sequence[0] ?? null) {
+    if (graph.ragIds.has(cursor as RagId)) continue;
+    const found = scalarOf(graph, cursor, rag);
+    if (found !== null) return found;
   }
   return null;
 }

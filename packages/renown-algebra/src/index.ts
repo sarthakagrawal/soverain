@@ -38,3 +38,33 @@ export { evaluateOnDataset } from "./sql-oracle.js";
 // ─── §1.5 cli.ts — the r1 §2.1.2 future-package seam ────────────────────────
 
 export { runCli } from "./cli.js";
+
+// ─── influence.ts — the memoir record's graph and its RN2xx invariants ──────
+//
+// [ADR-0048] T1.3. Not a contract surface of r2-interfaces: this block is the
+// one substrate's addition, and it is named here rather than star-exported so
+// the single-writer rule above still lets "nothing else" be checked by reading
+// this file.
+
+export type { RnInvariantCode, InvariantDiagnostic, Rational, InfluenceNode, InfluenceEdge, InfluenceGraph } from "./influence.js";
+export {
+  MEM_KINDS,
+  VALUE_KINDS,
+  VALUE_KIND_ALIASES,
+  RESERVED_OUTPUT_RAGS,
+  ZERO_SHARE,
+  ONE_SHARE,
+  canonicalValueKind,
+  reduceShare,
+  addShare,
+  multiplyShare,
+  compareShare,
+  isZeroShare,
+  formatShare,
+  shareFromDecimal,
+  influenceGraph,
+  shareMatrix,
+  nilpotencyDegree,
+  longestPath,
+  checkRecord,
+} from "./influence.js";
