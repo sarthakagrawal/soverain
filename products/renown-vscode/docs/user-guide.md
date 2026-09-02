@@ -357,9 +357,10 @@ in trusted workspaces (claim VSC-SURFACE-V4-1).
 
 **Save history.** A manual save collects changed Renown sources for 250 ms,
 derives one shared content ID, and queues one deterministic, parser-validated
-commit per changed `.rn` source. Auto Save is excluded by default, unrelated
-working-tree/index changes are not included, and a failed validator leaves the
-file saved with a retry item instead of discarding work (claim VSC-SAVE-1).
+Writ version per changed `.rn` source. Auto Save is excluded by default, Git
+HEAD and unrelated working-tree/index changes are not moved or included, and a
+failed validator leaves the file saved with a retry item instead of discarding
+work (claim VSC-SAVE-1).
 
 **Renown needs a saved-history folder.** If your project folder is not one,
 Renown shows one message naming the folder, with a button that turns it
@@ -439,6 +440,6 @@ Every machine-checked claim this guide makes, in the order it appears above.
 | VSC-VERSIONLENS-1 | §8 | As Composed, Latest, and per-rag Custom lenses select hover and navigation definitions without rewriting source |
 | VSC-RND-1 | §8 | regular `.rnd` manifests pin Git blobs for stable sequence UUIDs while visible `.rn` heads update only through CAS/reconciliation |
 | VSC-SURFACE-V4-1 | §8 | the extension contributes definition, revision, conversion, migration, save retry, split/merge, Reknown document commands, Notes view, and `.rnd` custom opener |
-| VSC-SAVE-1 | §8 | manual save commits default on, Auto Save defaults out, and deterministic batches use factual structural summaries |
+| VSC-SAVE-1 | §8 | manual Writ save history defaults on, Auto Save defaults out, Git HEAD stays fixed, and deterministic batches use factual structural summaries |
 | VSC-SETTINGS-V4-1 | §7 | the manifest contributes all ten settings with pinned types and defaults |
 | VSC-GITGATE-1 | §8 | outside a saved-history folder, Renown shows one message naming the folder with a button that fixes it, and nothing else in the chapter works until then |

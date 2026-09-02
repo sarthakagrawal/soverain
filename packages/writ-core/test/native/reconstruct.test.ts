@@ -1,0 +1,182 @@
+/**
+ * {<Reconstruction, bidirectional. The user's ruling is the property under test:
+ * "you should be able to reproduce the file using sequential chains, but it is
+ * designed so you can start at a commit and work backwards or forwards." A
+ * forward-only encoding cannot satisfy it — a delta that does not record what it
+ * removed makes a backward step impossible without replaying forward from the
+ * base, which is O(chain length) undo. Every case here dies if the delta stops
+ * being invertible. ^invariant ^why ^r6>}
+ *
+ * {<The O(log n) bound is asserted on a COUNT of delta applications, not on a
+ * wall clock, because a timing assertion on a laptop measures the laptop. The
+ * bench that measures wall-clock growth is a separate suite; this one proves the
+ * shape. ^contract ^counted-not-timed>}
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openStore, type WritStore } from "../../src/native/anchor.ts";
+import {
+  contentAt,
+  reconstructionCost,
+  buildJumpDeltas,
+  dropJumpDeltas,
+} from "../../src/native/reconstruct.ts";
+
+const declared: string[] = [];
+const executed = new Set<string>();
+function law(name: string, fn: () => void): void {
+  declared.push(name);
+  test(name, () => {
+    executed.add(name);
+    fn();
+  });
+}
+
+let repo: string;
+beforeAll(() => {
+  repo = mkdtempSync(join(tmpdir(), "writ-reconstruct-"));
+  execFileSync("git", ["init", "--object-format=sha256", "-q", repo]);
+});
+afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+/** A chain of `n` single-line edits to one file. Returns the store, chain, and
+ *  the expected content after every step, so reconstruction can be checked at
+ *  any point against a witness the reconstructor did not produce. */
+function chainOf(n: number, name: string): {
+  store: WritStore;
+  chainId: string;
+  expected: string[];
+  oids: string[];
+} {
+  const dir = join(repo, name);
+  mkdirSync(dir, { recursive: true });
+  const store = openStore(join(repo, ".git"));
+  const chainId = store.beginChain(dir);
+  const expected: string[] = [];
+  const oids: string[] = [];
+  let prev = "";
+  for (let i = 0; i < n; i++) {
+    const next = `line ${i}\n`.repeat(1 + (i % 3));
+    writeFileSync(join(dir, "f.txt"), next);
+    oids.push(store.save(chainId, { process: "editor-claude", edits: [{ path: "f.txt", previous: prev, next }] }));
+    expected.push(next);
+    prev = next;
+  }
+  return { store, chainId, expected, oids };
+}
+
+// ─── forward and backward ───────────────────────────────────────────────────
+
+describe("bidirectional reconstruction", () => {
+  law("forward replay reproduces the content at every step", () => {
+    const c = chainOf(40, "fwd");
+    for (let i = 0; i < 40; i++) {
+      const got = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "forward" });
+      expect(new TextDecoder().decode(got)).toBe(c.expected[i]!);
+    }
+  });
+
+  law("backward walk from the chain tip reproduces the same content", () => {
+    const c = chainOf(40, "back");
+    for (let i = 0; i < 40; i++) {
+      const got = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "backward" });
+      expect(new TextDecoder().decode(got)).toBe(c.expected[i]!);
+    }
+  });
+
+  law("forward and backward agree byte for byte at every point", () => {
+    const c = chainOf(60, "agree");
+    for (let i = 0; i < 60; i++) {
+      const f = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "forward" });
+      const b = contentAt(c.store, c.chainId, "f.txt", c.oids[i]!, { direction: "backward" });
+      expect(Array.from(f)).toEqual(Array.from(b));
+    }
+  });
+
+  law("a backward step from the tip costs ONE delta application", () => {
+    // The whole point of recording removed bytes. Forward-only deltas would make
+    // this O(chain length).
+    const c = chainOf(200, "onestep");
+    const cost = reconstructionCost(c.store, c.chainId, c.oids[198]!, { direction: "backward" });
+    expect(cost).toBe(1);
+  });
+});
+
+// ─── the O(log n) bound, counted ────────────────────────────────────────────
+
+describe("the reconstruction bound (decision 6)", () => {
+  law("with jump-deltas, reaching mid-chain costs at most c·log2(n) applications", () => {
+    for (const n of [100, 1000, 10000]) {
+      const c = chainOf(n, `jump-${n}`);
+      buildJumpDeltas(c.store, c.chainId);
+      const mid = c.oids[Math.floor(n / 2)]!;
+      const cost = reconstructionCost(c.store, c.chainId, mid, { direction: "forward" });
+      // 4 is the constant the contract allows for the 2^k ladder plus the
+      // residual walk; the SHAPE is what is under test, not the constant.
+      expect(cost).toBeLessThanOrEqual(4 * Math.ceil(Math.log2(n)));
+    }
+  });
+
+  law("NEGATIVE: without jump-deltas the cost is linear, so the ladder is load-bearing", () => {
+    // If this case were also logarithmic, the previous one would prove nothing.
+    const n = 1000;
+    const c = chainOf(n, "nojump");
+    dropJumpDeltas(c.store, c.chainId);
+    const mid = c.oids[Math.floor(n / 2)]!;
+    const cost = reconstructionCost(c.store, c.chainId, mid, { direction: "forward" });
+    expect(cost).toBeGreaterThan(4 * Math.ceil(Math.log2(n)));
+  });
+
+  law("jump-deltas are derived: dropping them changes cost, never any answer", () => {
+    const n = 300;
+    const c = chainOf(n, "derived");
+    buildJumpDeltas(c.store, c.chainId);
+    const withJumps = c.oids.map((o) => contentAt(c.store, c.chainId, "f.txt", o, { direction: "forward" }));
+    dropJumpDeltas(c.store, c.chainId);
+    const without = c.oids.map((o) => contentAt(c.store, c.chainId, "f.txt", o, { direction: "forward" }));
+    for (let i = 0; i < n; i++) expect(Array.from(without[i]!)).toEqual(Array.from(withJumps[i]!));
+  });
+
+  law("rebuilding jump-deltas after dropping them restores the bound", () => {
+    const n = 1000;
+    const c = chainOf(n, "rebuild");
+    buildJumpDeltas(c.store, c.chainId);
+    dropJumpDeltas(c.store, c.chainId);
+    buildJumpDeltas(c.store, c.chainId);
+    const cost = reconstructionCost(c.store, c.chainId, c.oids[500]!, { direction: "forward" });
+    expect(cost).toBeLessThanOrEqual(4 * Math.ceil(Math.log2(n)));
+  });
+});
+
+// ─── `now` is never served by reconstruction ────────────────────────────────
+
+describe("the read-path law (§B.4)", () => {
+  law("current content is served by the working tree, not by replay", () => {
+    // "CURRENT CONTENT IS NEVER SERVED BY RECONSTRUCTION". A `now` that replayed
+    // would put the hot path on the cold path, which is the defect the whole
+    // design exists to remove.
+    const c = chainOf(500, "now");
+    const before = c.store.deltaApplicationCount();
+    const got = c.store.now(c.chainId, "f.txt");
+    expect(c.store.deltaApplicationCount()).toBe(before);
+    expect(new TextDecoder().decode(got)).toBe(c.expected[499]!);
+  });
+
+  law("a bounded `between` reads only as far as it was asked", () => {
+    const c = chainOf(2000, "between");
+    const before = c.store.deltaApplicationCount();
+    const five = c.store.between(c.chainId, "f.txt", { from: c.oids[1990]!, to: c.oids[1994]! });
+    const used = c.store.deltaApplicationCount() - before;
+    expect(five.length).toBe(5);
+    // The walk must not touch the 1990 versions before its window.
+    expect(used).toBeLessThan(50);
+  });
+});
+
+test("vacuity detector: every declared case actually executed", () => {
+  expect(executed.size).toBe(declared.length);
+  expect(declared.length).toBeGreaterThanOrEqual(10);
+});

@@ -22,6 +22,7 @@
 import type { RagName, SourceSpan } from "@soverain/renown-core";
 import type { RegistryEnvironment } from "@soverain/renown-index";
 import { readCard, type CardFinding, type CardOutcome, type DriftAnnotation, type EntityCard } from "./cards.js";
+import { lineageAsGitHistory, type Lineage } from "./binding.js";
 
 // ─── Sibling surfaces not yet landed (§2.1 subtask 2, §2.3) ──────────────────
 
@@ -74,7 +75,8 @@ export interface LintOptions {
   readonly environment: RegistryEnvironment;
   readonly cards: readonly CardOutcome[];
   readonly lock: LockFile | null;
-  readonly git: GitHistory | null;
+  readonly git?: GitHistory | null;
+  readonly lineage?: Lineage | null;
   readonly occurrences: readonly HandleOccurrence[];
 }
 
@@ -318,6 +320,7 @@ function occurrenceFindings(
   cards: readonly CardOutcome[],
 ): readonly CardFinding[] {
   const findings: CardFinding[] = [];
+  const git = options.lineage === undefined ? options.git ?? null : options.lineage === null ? null : lineageAsGitHistory(options.lineage);
   const byHandle = new Map<string, EntityCard>();
   for (const outcome of cards) {
     if (outcome.ok) byHandle.set(outcome.card.handle, outcome.card);
@@ -347,8 +350,8 @@ function occurrenceFindings(
     if (!card.frozen || occurrence.document === card.path) continue;
 
     const explicitPin = occurrence.pin !== null && EXPLICIT_PIN.test(occurrence.pin);
-    const exemptGit = options.git !== null && exemptByGitHistory(options.git, options.corpusRoot, options.environment, card, occurrence);
-    const exemptNoGit = options.git === null && explicitPin;
+    const exemptGit = git !== null && exemptByGitHistory(git, options.corpusRoot, options.environment, card, occurrence);
+    const exemptNoGit = git === null && explicitPin;
     if (exemptGit || exemptNoGit) continue;
 
     findings.push(

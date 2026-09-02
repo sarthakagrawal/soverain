@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FileShelf, history, resolveTrackedDesk } from "@soverain/writ-core";
 
 const { commitSaveQueueItem, computeSaveBatchId, SaveCommitManager, structuralSaveSummary } = await import("../src/save-commits.js");
 const { createReknownPackage, projectionForPackage, saveReknownProjection } = await import("../src/rnd-package.js");
@@ -42,7 +43,7 @@ describe("deterministic save history", () => {
     expect(summary.at(-1)).toContain("omitted");
   });
 
-  test("one queued snapshot commits without touching unrelated staging", () => {
+  test("one queued snapshot is kept by writ without moving Git or touching unrelated staging", () => {
     const root = mkdtempSync(join(tmpdir(), "renown-save-v4-"));
     git(root, "init", "-q");
     git(root, "config", "user.name", "Human Author");
@@ -59,6 +60,7 @@ describe("deterministic save history", () => {
     writeFileSync(join(root, "unrelated.txt"), "staged\n");
     git(root, "add", "unrelated.txt");
     mkdirSync(join(root, ".git", "renown", "save-queue", "batch"), { recursive: true });
+    const shelf = new FileShelf({ root: mkdtempSync(join(tmpdir(), "renown-save-shelf-")) });
     const result = commitSaveQueueItem({
       schema: "renown-save-queue/1",
       corpusRoot: root,
@@ -76,11 +78,14 @@ describe("deterministic save history", () => {
       metadata: {},
       validators: [],
       queuedAt: new Date(0).toISOString(),
-    });
+    }, shelf);
     expect(result.ok).toBe(true);
     expect(git(root, "diff", "--cached", "--name-only")).toBe("unrelated.txt");
-    expect(git(root, "show", "--pretty=format:", "--name-only", "HEAD")).toBe("notes.rn");
-    expect(git(root, "show", "-s", "--format=%B", "HEAD")).toContain("Renown-Meta:");
+    expect(git(root, "rev-parse", "HEAD")).toBe(baseline);
+    const desk = resolveTrackedDesk(shelf, root);
+    expect(desk).not.toBeNull();
+    expect(history(shelf, desk!)[0]?.files.map((file) => file.path)).toEqual(["notes.rn"]);
+    expect(history(shelf, desk!)[0]?.message).toContain("renown-save/1");
   });
 
   test("a v2 document save commits manifest, index, and changed visible heads atomically", () => {
@@ -109,7 +114,8 @@ describe("deterministic save history", () => {
     expect(saved.value.changedMembers).toHaveLength(1);
     expect(saved.value.generationMembers).toHaveLength(2);
 
-    const manager = new SaveCommitManager({ enabled: true, includeAutoSaves: true, metadata: {}, validators: [] }, () => root);
+    const shelf = new FileShelf({ root: mkdtempSync(join(tmpdir(), "renown-package-save-shelf-")) });
+    const manager = new SaveCommitManager({ enabled: true, includeAutoSaves: true, metadata: {}, validators: [] }, () => root, () => undefined, shelf);
     manager.capturePackage(packageRoot, saved.value);
     expect(manager.pendingCount).toBe(1);
     const results = manager.flush();
@@ -118,9 +124,11 @@ describe("deterministic save history", () => {
     expect(new Set(results.map((result) => result.item.batchId)).size).toBe(1);
     expect(results.at(-1)?.item.saveReason).toBe("rnd-activation");
     expect(git(root, "diff", "--cached", "--name-only")).toBe("unrelated.txt");
-    const committed = git(root, "show", "--pretty=format:", "--name-only", "HEAD").split("\n").filter(Boolean);
-    expect(committed).toContain("notes.rnd");
-    expect(committed).toContain(".renown/sequences.json");
-    expect(committed.filter((path) => path.startsWith("notes.rnd.parts/") && path.endsWith(".rn"))).toHaveLength(1);
+    const desk = resolveTrackedDesk(shelf, results[0]!.item.repositoryRoot);
+    expect(desk).not.toBeNull();
+    const kept = history(shelf, desk!)[0]?.files.map((file) => file.path) ?? [];
+    expect(kept).toContain("notes.rnd");
+    expect(kept).toContain(".renown/sequences.json");
+    expect(kept.filter((path) => path.startsWith("notes.rnd.parts/") && path.endsWith(".rn"))).toHaveLength(1);
   });
 });

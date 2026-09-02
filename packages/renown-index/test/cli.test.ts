@@ -247,6 +247,7 @@ describe("the sanctioned root-manifest edit (§2.5, architecture.rn §4.7)", () 
     const manifest = JSON.parse(readFileSync(ROOT_MANIFEST, "utf8")) as { scripts: Record<string, string> };
     expect(manifest.scripts.renown).toBe("bun run packages/renown-index/src/cli.ts");
     expect(manifest.scripts.hark).toBe("bun run packages/harkness-run/src/cli.ts");
-    expect(manifest.scripts.writ).toBe("bun run packages/writ-core/src/cli.ts");
+    expect(manifest.scripts.writ).toBe("bun run packages/writ/src/cli.ts");
+    expect(manifest.scripts.memore).toBe("bun run packages/memore/src/cli.ts");
   });
 });

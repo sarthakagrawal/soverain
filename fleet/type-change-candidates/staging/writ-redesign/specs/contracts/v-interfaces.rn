@@ -1,0 +1,93 @@
+# V interfaces: versions, shelves, writ, and memore
+
+## Status and authority
+
+{<This contract is the V1 interface authority for the version primitive and the standalone writ utility. It supersedes `specs/contracts/m4-interfaces.rn` §1 and §6. The m4 desk-definition, code-generation, history, cross-repository, and no-grants laws remain in force as compatibility surfaces until a later contract explicitly retires them. ^contract ^supersedes>}
+
+{<The public package surfaces are the named exports of `@soverain/version-core`, `@soverain/writ-core`, `@soverain/writ`, and `@soverain/memore`. Consumers resolve those exports from the fleet-provided canonical Soverain activation and never deep-import `src/**`. ^contract ^authority>}
+
+## 1 — The version tuple
+
+{<A `Version` is exactly the immutable tuple `[antecedent, value, members]`. `antecedent` is one `VersionId` or `null`; `value` is one `ContentId` or `RuleId`; `members` is an immutable list of `VersionId`s. A `Writing` restricts `value` to `ContentId` and `members` to the empty list. A `Desk` restricts `antecedent` to `DeskId | null`, `value` to `RuleId`, and members to versions. ^contract ^type>}
+
+```typescript
+export type Version = readonly [
+  antecedent: VersionId | null,
+  value: ContentId | RuleId,
+  members: readonly VersionId[],
+]
+
+export type Writing = Version & readonly [
+  antecedent: VersionId | null,
+  value: ContentId,
+  members: readonly [],
+]
+
+export type Desk = Version & readonly [
+  antecedent: DeskId | null,
+  value: RuleId,
+  members: readonly VersionId[],
+]
+```
+
+{<`ContentId` is BLAKE3-256 over the exact writing bytes. `RuleId` is BLAKE3-256 over the canonical rule bytes. `VersionId` is BLAKE3-256 over the canonical encoding of the tuple. The encoding begins with the UTF-8 bytes `soverain/version@1\0`, then contains a one-byte nullable-antecedent flag, a 32-byte antecedent field that is zero when null, a 32-byte value id, a four-byte unsigned big-endian member count, and a canonical sorted unique list of 32-byte member ids. Time, author, message, host, path, and mutable metadata never participate. ^contract ^identity ^determinism>}
+
+{<Canonical decoding rejects trailing bytes, malformed flags, noncanonical member order, duplicates, wrong lengths, and invalid digests. Canonical encoding followed by decoding returns the same tuple; encoding the decoded tuple returns the same bytes. ^contract ^canonical>}
+
+{<The antecedent relation is acyclic and finite for every resolvable root. A writing has no members. A desk antecedent is a desk with the same rule. Every member and antecedent is resolvable in the containing shelf. Two versions are equal exactly when their `VersionId`s are equal. ^contract ^invariant>}
+
+## 2 — The version order
+
+{<The relation `≤` is the reflexive transitive closure of antecedent. `was(id)` returns the down-set newest first. `heads(ids)` returns the maximal antichain in stable id order. `head(rule)` returns the current desk head. `between(a, b)` is the deterministic tuple delta from `a` to descendant `b`; `apply(a, between(a, b))` reconstructs `b`. A non-descendant comparison is not a valid delta. ^contract ^order>}
+
+## 3 — Shelf
+
+{<All version I/O crosses the `Shelf` seam. A shelf stores exact bytes, stores canonical tuples, reads both by id, reads a desk head, advances that head by compare-and-swap, and enumerates a down-set. `putBytes` and `putVersion` are idempotent. A stored object whose bytes do not match its address is corruption and is never returned as valid data. ^contract ^seam ^integrity>}
+
+```typescript
+export interface Shelf {
+  putBytes(bytes: Uint8Array): ContentId
+  getBytes(id: ContentId): Uint8Array | null
+  putVersion(version: Version): VersionId
+  getVersion(id: VersionId): Version | null
+  head(rule: RuleId): DeskId | null
+  advance(rule: RuleId, from: DeskId | null, to: DeskId): boolean
+  was(id: VersionId, limit?: number): readonly VersionId[]
+}
+```
+
+{<`MemoryShelf`, `FileShelf`, and `GitShelf` satisfy the same contract. `FileShelf` is authoritative in its content-addressed byte, tuple, and head files; its SQLite index is disposable and rebuildable. Writes use exclusive or atomic replacement, synchronize authoritative bytes before publication, reject symlink traversal, and preserve a valid prior head when compare-and-swap fails. ^contract ^file-shelf ^safety>}
+
+{<`GitShelf` is a compatibility bridge, not an authority selection rule. `adopt(repository)` imports raw Git objects and references together with their version correspondence. `initFromDesk` exports a desk line. An adopted repository exported without semantic change preserves its object format, raw object bytes, reference targets, and commit object ids. Native export writes a Git-readable work tree, object database, references, HEAD, configuration, and index without invoking Git. ^contract ^git-bridge>}
+
+## 4 — Desks, workspaces, and the record
+
+{<A desk definition is the intensional rule. A desk version is one evaluation of that rule. `trackPath` establishes the ambient folder desk and records its rule; folder names become desk names. `keep` records changed regular files and deletions, creates a desk version from current member versions, and advances the head by compare-and-swap. Symlinks and paths outside the tracked root are never captured or restored. ^contract ^desk ^workspace>}
+
+{<`now` reports the current head and unkept differences. `history` and `historyForPath` traverse version antecedents, including a path after deletion. `betweenKept` returns deterministic member deltas. `back` restores exactly the selected member versions and refuses to overwrite outside the tracked root. Track and ignore rules are versioned state. ^contract ^workspace ^safety>}
+
+{<There is no metadata slot. Statements about versions are canonical JSON writings in the append-only record desk. Record chronology follows the record desk antecedent line, never member-id lexical order. Harkness decisions, Git authorship/time/message records, and memory pointers use this mechanism. ^contract ^record ^no-metadata>}
+
+## 5 — Standalone writ
+
+{<`@soverain/writ` provides a Node 24-or-newer `writ` executable and depends on no Git executable for track, keep, now, was, between, back, desk, or configuration. The verbs are `track`, `keep`, `now`, `was`, `between`, `back`, `desk`, `adopt`, `init`, and `config track`. Every verb accepts `--json`. No `push` verb exists. ^contract ^cli ^no-push>}
+
+{<Exit 0 means the invocation was viable and its requested affirmative operation completed. Exit 1 means writ completed the inquiry or work and the answer is negative, such as no change. Exit 2 means the invocation was not viable. Human output goes to stdout for success and stderr for errors; JSON output is one complete JSON value per invocation. ^contract ^exit-code>}
+
+{<A date flag compiles before I/O. A decimal integer or decimal fraction is a Unix timestamp in seconds. `YYYY-MM-DD` and natural phrases are evaluated in local time. Invalid dates are invocation errors. ^contract ^date>}
+
+## 6 — Renown, Harkness, and Memore seams
+
+{<`renown-identity` exposes `Lineage` as its history seam. The Git-shaped seam remains only as a compatibility adapter over Lineage. Attribution through the adapter and through the native lineage produces identical bindings for the same history. ^contract ^renown-identity>}
+
+{<Versioned `.rnd` manifests use `reknown/document@3` and pin `VersionId`s. The corpus index uses `reknown/sequences@2` and stores current version ids. Opening and applying do not require Git. Migration previews every legacy document in one corpus, imports the complete reachable `refs/renown/revisions` history, preserves sequence ids and exact bytes, verifies the unchanged baseline before writing, writes recovery material, and retires the legacy ref only after the versioned corpus opens successfully. ^contract ^renown-rnd ^migration>}
+
+{<A Harkness broker decision is appended to the record desk before the derived SQLite index is treated as current. The decision writing identifies the scope, action, deciding branch, policy pin, and concerned `VersionId`. SQLite is never the version authority. ^contract ^harkness ^audit>}
+
+{<Each agent's memory record is a desk. `now` selects memories concerning members of a named desk head. `novel` selects the whole memory order. A tide selects the record head at or before its date. Relevance uses exact rational arithmetic and deterministic tie-breaking; the same shelf and tide render byte-identically across runs. ^contract ^memore ^determinism>}
+
+## 7 — Dependency boundary and acceptance
+
+{<`@soverain/version-core` depends on ArkType and no other Soverain package, Git, Renown, filesystem, clock, environment, or process API. `renown-core` and `renown-index` do not import version or writ packages. History-facing Renown packages may import the public version and writ exports. No shelf imports Harkness and no desk grants authority. ^contract ^dependency-direction ^no-grants>}
+
+{<Acceptance requires: upstream BLAKE3 vectors at and across chunk boundaries; generated invariant and Möbius round trips; one Shelf contract suite over memory, file, and Git stores; adopt/export preservation of raw Git ids; Node execution without Git for native verbs; attribution fixture parity; lossless multi-document `.rnd` migration; append-only decision records with rebuildable SQLite; and byte-identical memore tide replay. ^contract ^acceptance>}

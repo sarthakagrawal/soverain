@@ -49,6 +49,7 @@ export function issue(code: WrCode, path: readonly (string | number)[], message:
 export interface GitInvocation {
   readonly args: readonly string[];
   readonly cwd: string;
+  readonly input?: Uint8Array;
 }
 
 export interface GitResult {
@@ -60,6 +61,13 @@ export interface GitResult {
 /** Synchronous by contract: writ's verbs are ordered, and ordering is the point. */
 export interface GitRunner {
   run(invocation: GitInvocation): GitResult;
+  runBytes?(invocation: GitInvocation): GitBinaryResult;
+}
+
+export interface GitBinaryResult {
+  readonly exitCode: number;
+  readonly stdout: Uint8Array;
+  readonly stderr: string;
 }
 
 /**
@@ -103,7 +111,39 @@ export const systemGitRunner: GitRunner = Object.freeze({
       stderr: result.stderr ?? "",
     };
   },
+  runBytes(invocation: GitInvocation): GitBinaryResult {
+    const result = spawnSync("git", [...invocation.args], {
+      cwd: invocation.cwd,
+      input: invocation.input,
+      env: minimalEnv(),
+    });
+    if (result.error !== undefined && result.error !== null) {
+      return { exitCode: 128, stdout: new Uint8Array(), stderr: result.error.message };
+    }
+    return {
+      exitCode: result.status === null ? 128 : result.status,
+      stdout: new Uint8Array(result.stdout ?? []),
+      stderr: (result.stderr ?? Buffer.alloc(0)).toString("utf8"),
+    };
+  },
 });
+
+export function invokeBytes(runner: GitRunner, cwd: string, args: readonly string[], input?: Uint8Array): GitBinaryResult {
+  if (runner.runBytes === undefined) {
+    const result = invoke(runner, cwd, args);
+    return { exitCode: result.exitCode, stdout: new TextEncoder().encode(result.stdout), stderr: result.stderr };
+  }
+  try {
+    const result = runner.runBytes({ args: Object.freeze([...args]), cwd, ...(input === undefined ? {} : { input }) });
+    return {
+      exitCode: typeof result?.exitCode === "number" ? result.exitCode : 128,
+      stdout: result?.stdout instanceof Uint8Array ? result.stdout : new Uint8Array(),
+      stderr: typeof result?.stderr === "string" ? result.stderr : "",
+    };
+  } catch (thrown) {
+    return { exitCode: 128, stdout: new Uint8Array(), stderr: thrown instanceof Error ? thrown.message : String(thrown) };
+  }
+}
 
 /**
  * §1 pin 3: a runner that throws never throws through the library surface, and

@@ -113,4 +113,31 @@ describe("generic Writ read surfaces", () => {
       ]);
     }
   });
+
+  test("preserves Git rev-list order and first-parent changes across a merge", () => {
+    const root = scratch();
+    const writ = library(root);
+    const notes = desk({ name: "merge-notes", pattern: "notes/**", guidance: "Selected merge notes." });
+    mkdirSync(join(root, "notes"));
+    writeFileSync(join(root, "notes", "root.md"), "root\n");
+    commit(root, "root");
+    raw(root, "branch", "feature");
+    writeFileSync(join(root, "notes", "main.md"), "main\n");
+    commit(root, "main");
+    raw(root, "switch", "feature");
+    writeFileSync(join(root, "notes", "feature.md"), "feature\n");
+    commit(root, "feature");
+    raw(root, "switch", "main");
+    raw(root, "-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "merge", "--no-ff", "feature", "-m", "merge feature");
+    const expected = raw(root, "rev-list", "HEAD").split(/\r?\n/).filter(Boolean);
+    const outcome = deskHistory(writ, notes);
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.entries.map((entry) => entry.commitId)).toEqual(expected);
+      expect(outcome.entries[0]?.subject).toBe("merge feature");
+      expect(outcome.entries[0]?.changes).toEqual([
+        expect.objectContaining({ path: "notes/feature.md", kind: "added" }),
+      ]);
+    }
+  });
 });

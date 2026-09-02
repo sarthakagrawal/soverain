@@ -71,7 +71,7 @@ import {
   type WrittenMatch,
 } from "@soverain/renown-index";
 import { readCard, readLockFile, type CardOutcome, type EntityCard } from "./cards.js";
-import { createBindingResolver, systemGitHistory, type HandleOccurrence, type LockFile as BindingLockFile } from "./binding.js";
+import { createBindingResolver, systemLineage, type HandleOccurrence, type LockFile as BindingLockFile } from "./binding.js";
 
 const EXIT_OK = 0;
 const EXIT_USAGE = 2;
@@ -474,8 +474,8 @@ function sanitizeGitEnv(env: Readonly<Record<string, string | undefined>>): Read
 
 /** `git.repoRoot(root) !== null` is the corpus's binding basis for the whole invocation (§2.3). */
 function bindingBasisFor(root: string, env: Readonly<Record<string, string | undefined>>): "git" | "pins-only" {
-  const git = systemGitHistory(sanitizeGitEnv(env));
-  return git.repoRoot(root) === null ? "pins-only" : "git";
+  const lineage = systemLineage(sanitizeGitEnv(env));
+  return lineage.shelf(root) === null ? "pins-only" : "git";
 }
 
 async function runExpandSameAs(
@@ -621,14 +621,14 @@ async function runIdentityClass(
   const outcome = request.kind === "written" ? queryWritten(handle, root, selector, options) : queryScope(handle, root, selector, options);
   if (!outcome.ok) return reportIssues(outcome.errors, json);
 
-  const git = systemGitHistory(sanitizeGitEnv(env));
+  const lineage = systemLineage(sanitizeGitEnv(env));
   // `cards.ts`'s `LockFile` and `binding.ts`'s local mirror (§2.3's module
   // docstring) are structurally identical except `card`'s nullability, a
   // field `createBindingResolver` never reads (only `activeVersion` is
   // consulted) — the cast is safe.
   const lockOutcome = readLockFile(root);
   const lock: BindingLockFile | null = lockOutcome !== null && lockOutcome.ok ? (lockOutcome.lock as unknown as BindingLockFile) : null;
-  const resolver = createBindingResolver({ corpusRoot: root, git, card, lock });
+  const resolver = createBindingResolver({ corpusRoot: root, lineage, card, lock });
 
   let excludedUnbound = 0;
   const keep = (hit: OccurrenceHit): boolean => {

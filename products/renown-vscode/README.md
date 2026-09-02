@@ -60,7 +60,7 @@ Open the Command Palette and type the name.
 | `Renown: Show Definition Viewer` | Reveals the permanent `renown` view in the Secondary Side Bar and follows the active `.rn`/editable `.rnd` source |
 | `Renown: Select Definition Lens` | Chooses As Composed, Latest, or per-rag Custom definitions |
 | `Renown: Migrate Legacy Definition Pins` | Previews and commits resolvable legacy source pins |
-| `Renown: Retry Save Commits` | Retries parser/validator/Git-blocked save-history items |
+| `Renown: Retry Save Commits` | Retries parser-, validator-, or baseline-blocked save-history items |
 | `Renown: Split Definition` / `Merge Definition` | Freezes and records an identity transition |
 | `Renown: Create/Open/Adopt/Preview Reknown Note` | Works with regular Git-pinned `.rnd` manifests and visible `.rn` heads |
 | `Renown: Record/Compare/Apply Sequence Revision` | Records a loose `.rn` head or reviews/applies it to one pinned document |
@@ -75,7 +75,7 @@ Open the Command Palette and type the name.
 | `renown.receipts.enabled` | Records which tags you accept from the list |
 | `renown.serverPath` | For development only |
 | `renown.authoring.enabled` | Enables canonical authoring, registration, and source pins |
-| `renown.saveCommits.enabled` | Creates one deterministic commit per manually saved Renown source |
+| `renown.saveCommits.enabled` | Keeps one deterministic Writ version per manually saved Renown source without moving Git HEAD |
 | `renown.saveCommits.includeAutoSaves` | Includes Auto Save events when enabled |
 | `renown.saveCommits.metadata` | Adds validated deterministic metadata strings |
 | `renown.saveCommits.validators` | Runs trusted validators as argv arrays without a shell |
@@ -148,7 +148,7 @@ lives in the server; this extension contributes:
 - **Definition authoring and navigation** — explicit source pins, exact-version hover/F12 navigation, append-only revisions, and a persistent Secondary Side Bar sidecar with local inline editing.
 - **Complete definition identity** — every used direct or meta-rag owns a canonical card; `tags` declarations constrain syntax but do not define meaning.
 - **Reknown Notes** — writable native projections backed by regular `reknown/document@2` manifests, visible `.rn` heads, and immutable Git blobs.
-- **Deterministic save history** — asynchronous file-grain commits that preserve unrelated worktree and index state.
+- **Deterministic save history** — asynchronous file-grain Writ versions that preserve Git HEAD, the worktree, and unrelated index state.
 - **Audit status bar** — the corpus informed-use rate (`Renown: N% informed`), with
   honest degraded states (`no receipts`, `audit unavailable`).
 
