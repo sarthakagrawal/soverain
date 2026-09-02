@@ -53,17 +53,37 @@ function dimensions(): Record<string, Record<string, unknown>> {
   return registry()["dimensions"] as Record<string, Record<string, unknown>>;
 }
 
-/** The `^declares(<name>)` rags of the readable vocabulary document. */
-function declaredInVocabulary(): readonly string[] {
+/** The `^declares(<name>)` / `^structural(<name>)` rags of the readable document. */
+function namedInVocabulary(rag: "declares" | "structural"): readonly string[] {
   const source = readFileSync(VOCABULARY_FILE, "utf8");
   const graph = parseRecord(source, "vocabulary/memoir.rn");
   const names: string[] = [];
   for (const id of graph.ragIds) {
     const tree = metaTree(graph, id);
-    if (tree.name !== "declares") continue;
+    if (tree.name !== rag) continue;
     for (const child of tree.children) names.push(child.name);
   }
   return [...new Set(names)].sort();
+}
+
+/**
+ * The registry declares two disjoint things: the vocabulary's own typed names,
+ * and the corpus's roster of influence-target handles. The readable document
+ * carries the RULE for handles, never the roster, so only the former is
+ * compared name for name.
+ */
+function vocabularyTagNames(): readonly string[] {
+  return Object.entries(tags())
+    .filter(([, declaration]) => declaration.dimension !== "influence-share")
+    .map(([name]) => name)
+    .sort();
+}
+
+function handleTagNames(): readonly string[] {
+  return Object.entries(tags())
+    .filter(([, declaration]) => declaration.dimension === "influence-share")
+    .map(([name]) => name)
+    .sort();
 }
 
 describe("T1.1 — the declaration document", () => {
@@ -79,8 +99,26 @@ describe("T1.1 — the declaration document", () => {
     }
   });
 
-  test("the readable document and the enforced registry declare the same names", () => {
-    expect(declaredInVocabulary()).toEqual(Object.keys(tags()).sort());
+  test("the readable document and the enforced registry declare the same typed names", () => {
+    expect(namedInVocabulary("declares")).toEqual(vocabularyTagNames());
+  });
+
+  test("every structural name the document claims is a valid 1.1 rag name, and none is registry-typed", () => {
+    const structural = namedInVocabulary("structural");
+    expect(structural.length).toBeGreaterThan(0);
+    for (const name of structural) {
+      expect(isRagNameForVersion(name, "renown/1.1")).toBeTrue();
+      expect(Object.keys(tags())).not.toContain(name);
+    }
+  });
+
+  test("the handle roster is declared by the corpus, on the influence-share dimension alone", () => {
+    const handles = handleTagNames();
+    expect(handles.length).toBeGreaterThan(0);
+    for (const name of handles) {
+      expect(tags()[name]!.modifierKinds).toEqual(["scalar"]);
+      expect(tags()[name]!.required ?? false).toBeFalse();
+    }
   });
 
   test("the registry file is a well-formed `renown/registry@2` layer", () => {

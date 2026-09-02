@@ -1,0 +1,64 @@
+#!renown/1.1
+# The memoir vocabulary — one record, read as a memoir and as a ledger
+
+## Status
+
+{<Declared 2026-09-02 under [ADR-0048] (one substrate, two evaluators), task T1.1 of `plans/PLAN_arc-hue-one-substrate_20260902.rn`. This document is the readable half of the declaration; the enforced half is `conformance/memoir/records/renown-registry.json`, a `renown/registry@2` layer, and a conformance test holds the two to the same name set. No engine is declared here — T1.1 ships the vocabulary, T1.2 the corpus, T1.3 the invariants. ^status ^t1-1 ^adr-0048>}
+
+## What a record is
+
+{<A house record is one renown 1.1 document. A memoir object is a `^mem` sequence with its `^moir` sequences nested inside it, recursively; the thing that earns will is the same sequence carrying `^influence(<handle>[share])` rags and `^mem(outcome)` mint events. There is no second file and no second store: the memoir fold and the ledger fold read this. ^definition ^substrate ^adr-0048>}
+
+{<Every `^mem` carries its house explicitly rather than inheriting it from a document-wide wrapper. A wrapper sequence spanning several prose blocks lints RNL01 (`sequence crosses a prose-block boundary`), and a vocabulary whose canonical shape is born linting is a vocabulary nobody will follow. ^rule ^house-per-mem ^why>}
+
+## The two enforcement layers
+
+{<The registry is a per-NAME symbol table (`renown/renown-spec.rn` §3.5, implemented as `checkDeclarations` in `packages/renown-index/src/registry.ts`): given a name it can pin the domain, the scale, the integrality and the admissible modifier kinds of that name's modifier, and it can pin nothing else. That is enough for the numeric vocabulary and for reserving a name outright. It is not enough for the structural vocabulary, because the kind of a `^mem` is a meta-rag NAME (`^mem(outcome)`), not a modifier, and no per-name declaration closes a set of names — an undeclared name never violates, which is what makes the empty environment a no-op theorem rather than a special case. ^fact ^registry-limit>}
+
+{<So the vocabulary is enforced twice. Names the registry enforces raise RN006 at `renown index`. Names only the record's shape can enforce raise an RN2xx diagnostic from `influenceGraph` in `packages/renown-algebra`, which is T1.3. Neither layer is decorative: the registry catches a share of 1.5 on a declared handle before any fold runs, and the algebra catches a share of 1.5 on a handle nobody declared, plus every invariant that is a property of the GRAPH rather than of one lexeme. ^rule ^two-layers>}
+
+## Registry-enforced names
+
+{<`^at[<epoch>]` — the integer second the mem was observed. Dimension `epoch-second`: interval scale, integers only, at least zero. It is `required`, so a bare `^at` is a violation: a mem with no time has no place in a topological order. ^declares(at) ^rag>}
+
+{<`^signal-weight[<w>]` — the outcome's own weight before potential is added, a probability in the closed unit interval on dimension `unit-weight`. Required, scalar only. ^declares(signal-weight) ^rag>}
+
+{<`^amount(n[<numerator>],d[<denominator>])` — an exact rational, never a float. `n` is on `rational-numerator` (integers, either sign); `d` is on `rational-denominator` (integers, at least one). Both are `required`, so a bare `^n` or `^d` is a violation and neither name can be reused for prose. ^declares(n) ^declares(d) ^rag ^exact>}
+
+{<This is R0.1's two-meta-tag carrier with one correction. R0.1 spells it `^will(n13,d32)` — glued, no brackets — and that spelling cannot express a negative numerator: under the 1.1 name grammar a hyphen followed by a digit run is a NAME segment, so `n-1` lexes as the name `n-1` carrying no modifier at all, while `n13` lexes as `n` carrying `13`. The will fixtures mint on refunds and reverts at −1, so the record uses the bracketed `n[-1]`. The fix is confined to the record; the tide print's own spelling is R0.1's to keep or change. ^fix ^r0-1 ^negative-numerator ^flagged>}
+
+{<`^will` and `^potential` are RESERVED OUTPUT RAGS: a record may not write either, in any form. They are declared `required: true` with an empty `modifierKinds`, which makes every occurrence a violation — a bare occurrence fails the required rule, and any modifier fails the kind rule, so there is no spelling that gets through. Will is what the ledger fold MINTS and potential is what it CARRIES; a record that wrote its own will would be asserting the output of the evaluator that reads it. ^declares(will) ^declares(potential) ^reserved ^rule>}
+
+{<The reservation is scoped to a house record's corpus. A tide print is an output document, not a record, and its own corpus declares `^will` and `^potential` properly typed — ADR-0048 R0.1 requires the print to carry them. Two corpora, two registries; the conjunctive merge never has to choose. ^scope ^tide-print>}
+
+{<An influence TARGET handle is declared on dimension `influence-share`: probability, unit-encoded, the closed interval from zero to one, scalar modifiers only. `^influence(<handle>[share])` writes the handle as a meta-rag whose modifier is the share, so declaring the handle is what makes `^influence(x[1.5])` an RN006 declaration violation rather than a silent record. The handles a corpus uses are declared by that corpus's registry; the RULE is here, the ROSTER is there. ^rule ^influence-share ^roster-vs-rule>}
+
+## Structurally enforced names
+
+{<`^mem(<kind>)` — one event. The kind is one of exactly seven meta-rag names: thought, decision, result, outcome, attention, like, ruling. Only `outcome` mints. ^structural(mem) ^rag ^closed-set>}
+
+{<`^moir` — a narrative, nested inside the `^mem` it belongs to; a reflection nests beneath the lesson it reflects on. Carries no modifier. ^structural(moir) ^rag>}
+
+{<`^handle(<name>)` — the sequence's own name inside its house, so another sequence can declare influence on it. Every `^mem` and every `^moir` that is ever an influence target carries one, and a handle is unique within a house. This name is not in the plan's T1.1 list; it is the minimum addition that makes T1.3's "every `^influence` target resolves to a `^moir` or `^mem` in the same house" a checkable sentence rather than an aspiration. ^structural(handle) ^rag ^addition ^flagged>}
+
+{<`^author(<scope-name>)` — the scope that wrote the mem: an agent desk, a site emitter, or the superuser principal. `^house(<name>)` — the evaluator principal whose ledger this is, per R0.2: one record per house means per evaluator principal, each agent's memory a desk inside it. ^structural(author) ^structural(house) ^rag>}
+
+{<`^about(<handle>)` — the work a mem is about, for the mems that name one rather than declaring influence on one: an attention event, a like, a ruling. Attention accrues to the WORK and never writes the contact sheet (`principles/will.rn`, two tables not one), so it points with `^about` and not with `^influence`. ^structural(about) ^rag>}
+
+{<`^influence(<handle>[share],...)` — the declared edges, with materiality already resolved to a share. Every declaration dilutes the others; an undeclared influence is a missing edge, never a repaired one. A row of shares may sum below one — that is leakage, and it is legal — but never above one. ^structural(influence) ^rag ^t2-premise>}
+
+{<`^value-kind(<name>)` — what kind of confirmed outcome minted. The set is closed and permanent: a kind that later proves gameable cannot be retracted from a ledger that has already minted on it. ^structural(value-kind) ^rag ^closed-set ^permanent>}
+
+{<`^unit(<name>)` — the unit the outcome's `^amount` is denominated in (usd, count, like, accepted-merge, subscription, ...), carried so the re-expressed will fixtures round-trip to the event list the fleet tests consume. `^amount(...)` — the declared value. ^structural(unit) ^structural(amount) ^rag>}
+
+## The value-kind set, and the two spellings
+
+{<The operative names are the twelve the shipped ledger has minted on (`fleet/src/will/contracts.ts`): realized-net-revenue, qualified-usage, explicit-acceptance, verified-reuse, deployment, downstream-citation, subscription, rsvp, tool-download, refund, revert, correction. They are canonical because P2's migration test must reproduce the fleet's numbers kind for kind, and because the constitution makes every addition permanent. ^rule ^value-kinds ^canonical>}
+
+{<The constitution's prose spells the same list in English — merged, accepted, deployed, realized-net-revenue, verifiably-reused, subscribed, RSVP'd, downloaded as a tool — and T1.1's brief names those eight. They are admitted as ALIASES for one release and canonicalized on read: merged and accepted both fold onto explicit-acceptance, deployed onto deployment, verifiably-reused onto verified-reuse, subscribed onto subscription; realized-net-revenue, rsvp and tool-download are already canonical. Two prose names folding onto one operative kind is why the operative set is the canonical one and not the other way round. ^rule ^aliases ^default ^flagged ^reversible>}
+
+## What this document does not decide
+
+{<Whether the public rags are `^mem`/`^moir` or `^memory`/`^narrative` is T4.2's question and Sarthak's ruling; this vocabulary uses READMEv2's `^mem`/`^moir` as the plan's recommendation says, and an alias rule can be added at one edit per identifier. ^question ^t4-2 ^deferred>}
+
+{<Nothing here is load-bearing for authority. Everything the ledger fold computes is advisory and labeled `^shadow` until Harkness provable separation lands; no fold result is ever an input to `allows()`, a scope grant, a promotion or an epoch change. ^constraint ^wall ^shadow>}
