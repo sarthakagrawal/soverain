@@ -5,11 +5,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
-import { applyDerived, type OversightDeclaration } from "./declaration.ts";
-import { buildFolds } from "./fold.ts";
-import { formatViolations, lint, type Exemption } from "./lint.ts";
-import { loadRecords } from "./source.ts";
-import { render } from "./render.ts";
+import { applyDerived, type OversightDeclaration } from "./declaration.js";
+import { buildFolds } from "./fold.js";
+import { formatViolations, lint, type Exemption } from "./lint.js";
+import { loadRecords } from "./source.js";
+import { render } from "./render.js";
 
 const args = process.argv.slice(2);
 const declPath = resolve(args[0] ?? "");

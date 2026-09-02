@@ -1,5 +1,5 @@
 // The fold tree. Root -> one fold per value of the spine axis -> one leaf per record.
-import { axisOf, type OversightAxis, type OversightDeclaration, type Record_ } from "./declaration.ts";
+import { axisOf, type OversightAxis, type OversightDeclaration, type Record_ } from "./declaration.js";
 
 export interface Descent {
   readonly to: string;
@@ -130,8 +130,10 @@ export function buildFolds(declaration: OversightDeclaration, records: readonly 
       const sub = groupBy(secondary, items);
       for (const sk of sortKeys(secondary, [...sub.keys()]).slice(0, 3)) {
         const si = sub.get(sk) as Record_[];
+        const first = si[0];
+        if (!first) throw new Error(`empty group for key "${sk}"`);
         descents.push({
-          to: `leaf-${str(si[0][declaration.identity.id])}`,
+          to: `leaf-${str(first[declaration.identity.id])}`,
           label: labelFor(secondary, si, sk),
           preview: `${plural(si.length, "record")} here from this ${secondary.label.toLowerCase()}.`,
         });

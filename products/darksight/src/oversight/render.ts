@@ -1,9 +1,9 @@
 // One renderer, every declaration. Emits a self-contained page: the data is
 // inlined, so it opens from the filesystem with no server, and the same bytes
 // come out of the same inputs every time.
-import { computeMetrics, axisOf, type MetricValue, type OversightDeclaration, type Record_ } from "./declaration.ts";
-import type { Fold, Segment } from "./fold.ts";
-import { MAX_DESCENTS, MAX_WORDS, type Exemption } from "./lint.ts";
+import { computeMetrics, axisOf, type MetricValue, type OversightDeclaration, type Record_ } from "./declaration.js";
+import type { Fold, Segment } from "./fold.js";
+import { MAX_DESCENTS, MAX_WORDS, type Exemption } from "./lint.js";
 
 // Ordinal steps of one hue, light -> dark. Both bands are drawn from the
 // documented blue ramp and held to its ordinal rule: on light, never lighter
