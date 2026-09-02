@@ -72,7 +72,28 @@ export function expandTerms(
     const current = queue.shift()!;
     const visitKey = current.term;
     if (visited.has(visitKey)) {
-      if (current.from !== null) cycles.push(`${current.from}->${current.term}`);
+      if (current.from !== null) {
+        cycles.push(`${current.from}->${current.term}`);
+        // A target can already be present because it was requested directly
+        // or reached through another authored path. Preserve the relationship
+        // receipt anyway: convergence must not erase the fact that one user
+        // meaning explicitly affects another.
+        for (const record of (exact.get(current.term) ?? []).sort((left, right) => `${left.name}\0${left.sense}`.localeCompare(`${right.name}\0${right.sense}`))) {
+          const next: ContextHop = Object.freeze({
+            term: record.name,
+            via: "authored-affects",
+            from: current.from,
+            relation: current.edge?.relation ?? null,
+            depth: current.depth,
+            source: record.source,
+            definition: record.definition,
+          });
+          const size = Buffer.byteLength(JSON.stringify(next));
+          if (bytes + size > policy.maxBytes || hops.length >= policy.maxNodes) { truncated = true; break; }
+          bytes += size;
+          hops.push(next);
+        }
+      }
       continue;
     }
     if (visited.size >= policy.maxNodes) { truncated = true; break; }

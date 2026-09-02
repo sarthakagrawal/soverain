@@ -44,7 +44,7 @@ export function computeSchelling(runId: string, proposals: ProposalSet, review: 
     runId,
     generatedAt: now,
     reviewRevision: review?.revision ?? null,
-    pointIdentified: reviewed && loadBearingReviewed && dimensions.every((entry) => entry.status !== "unknown"),
+    pointIdentified: reviewed && loadBearingReviewed && dimensions.some((entry) => entry.status === "stable"),
     status: reviewed ? "reviewed" : "pre-review",
     dimensions: Object.freeze(dimensions),
     nextQuestion: next === null ? null : Object.freeze({ id: next.question.id, prompt: next.question.prompt, score: next.score }),

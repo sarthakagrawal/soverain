@@ -1,87 +1,92 @@
 #!/usr/bin/env bun
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { applyCloseout, undoCloseout } from "./closeout.ts";
-import { readJson } from "./canonical.ts";
-import { doctor } from "./privacy.ts";
-import { ReviewStore } from "./review-store.ts";
-import { startReviewServer } from "./review-server.ts";
-import { computeSchelling } from "./schelling.ts";
-import { parseProposalSet } from "./types.ts";
-import { finalizeReview, propose } from "./workflow.ts";
-import { WorkflowStore } from "./workflow-store.ts";
-
-function repositoryRoot(): string {
-  const result = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], { stdout: "pipe", stderr: "pipe" });
-  if (result.exitCode !== 0) throw new Error("shell-vibes must run in a Git worktree");
-  return result.stdout.toString().trim();
-}
+import { ensureAppPaths, resolveAppPaths } from "./app-home.ts";
+import { startAppServer } from "./app-server.ts";
+import { ShellVibesApplication } from "./app-workflow.ts";
+import { engineBinaryPath, engineDoctor } from "./engine-bridge.ts";
 
 const args = process.argv.slice(2);
 const command = args[0];
-const flag = (name: string): string | undefined => {
+
+function flag(name: string): string | undefined {
   const inline = args.find((value) => value.startsWith(`--${name}=`));
   if (inline !== undefined) return inline.slice(name.length + 3);
   const index = args.indexOf(`--${name}`);
   return index >= 0 ? args[index + 1] : undefined;
-};
-const has = (name: string): boolean => args.includes(`--${name}`);
-const root = repositoryRoot();
-const designRootRelative = "rewrite-loop/designs/shell-vibes-propose-review-schelling";
-const rolesRelative = `${designRootRelative}/roles.json`;
+}
+
+function has(name: string): boolean {
+  return args.includes(`--${name}`);
+}
+
+function positional(index: number): string | undefined {
+  return args.slice(1).filter((value, position, source) => {
+    if (value.startsWith("--")) return false;
+    const prior = source[position - 1];
+    return prior === undefined || !prior.startsWith("--") || prior.includes("=");
+  })[index];
+}
+
+function application(): ShellVibesApplication {
+  const paths = resolveAppPaths(flag("home"));
+  ensureAppPaths(paths);
+  const model = flag("model");
+  return new ShellVibesApplication(paths, { fixture: has("fixture"), ...(model === undefined ? {} : { model }) });
+}
+
+async function serve(runId?: string): Promise<never> {
+  const paths = resolveAppPaths(flag("home"));
+  const port = Number.parseInt(flag("port") ?? "4175", 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port must be an integer from 1 through 65535");
+  const model = flag("model");
+  const server = startAppServer(paths, { port, workspace: resolve(flag("workspace") ?? process.cwd()), fixture: has("fixture"), ...(model === undefined ? {} : { model }) });
+  const url = `http://${server.hostname}:${server.port}/${runId === undefined ? "" : `?run=${encodeURIComponent(runId)}`}`;
+  process.stdout.write(`${JSON.stringify({ ok: true, version: "0.2.0", url, loopbackOnly: true, privacy: "privacy-not-certified" })}\n`);
+  await new Promise(() => {});
+  throw new Error("unreachable");
+}
 
 async function main(): Promise<unknown> {
-  if (command === "doctor") return doctor(resolve(root, "..", ".."));
+  if (command === "app") return serve();
+  if (command === "doctor") {
+    const app = application();
+    return { schema: "shell-vibes/doctor@2", version: "0.2.0", engine: engineDoctor(), engineBinary: engineBinaryPath(), ledgerHead: app.ledger.ledgerHead(), provider: app.provider.fixture ? "fixture" : "codex", model: app.model, privateExecution: "privacy-not-certified", loopbackOnly: true, memoreCore: "unavailable; promotion discipline only", refusedEffects: ["network", "deploy", "push", "message", "database", "package-install"] };
+  }
   if (command === "propose" || command === "create") {
-    const runId = flag("run-id") ?? new Date().toISOString().replace(/[:.]/g, "-");
-    const privacy = flag("privacy") ?? "public-evidence";
-    if (privacy !== "public-evidence" && privacy !== "private") throw new Error("--privacy must be public-evidence or private");
-    return propose({
-      root,
-      runId,
-      request: flag("request") ?? `${designRootRelative}/original-request.md`,
-      target: flag("target") ?? root,
-      model: flag("model") ?? "gpt-5.6-sol",
-      privacy,
-      discoveryRoot: flag("discovery-root") ?? "/Users/atlantic-01/dev",
-      rolesRelative,
-      designRootRelative,
-      iterations: Number.parseInt(flag("iterations") ?? "5", 10),
-    });
+    const request = positional(0);
+    if (request === undefined) throw new Error(`${command} requires a quoted request`);
+    const workspace = flag("workspace");
+    if (workspace === undefined) throw new Error(`${command} requires --workspace PATH`);
+    const app = application();
+    const model = flag("model");
+    let bundle = app.startRun({ request, workspace: resolve(workspace), ...(model === undefined ? {} : { model }) });
+    const answer = flag("answer");
+    if (bundle.state.status === "questioning" && answer !== undefined) bundle = app.answerQuestion(bundle.state.runId, answer, flag("model"));
+    return bundle;
   }
   if (command === "review") {
-    const runId = flag("run-id");
-    if (runId === undefined) throw new Error("review requires --run-id");
-    if (has("finalize")) return finalizeReview(root, runId);
-    if (has("apply")) {
-      const approved = flag("approve");
-      if (approved === undefined) throw new Error("review --apply requires --approve <candidate-digest>");
-      return applyCloseout(root, runId, approved);
-    }
-    if (has("undo")) return undoCloseout(root, runId);
-    const workflow = new WorkflowStore(root, runId);
-    const rawPort = flag("port");
-    const served = startReviewServer({ root, workflow, ...(rawPort === undefined ? {} : { port: Number.parseInt(rawPort, 10) }) });
-    process.stdout.write(`${JSON.stringify({ ok: true, runId, status: workflow.read().status, url: served.url })}\n`);
-    await new Promise(() => {});
+    const id = positional(0);
+    if (id === undefined) throw new Error("review requires RUN_ID");
+    if (has("open")) return serve(id);
+    const app = application();
+    if (has("finalize")) return app.prepareApproval(id);
+    const applyDigest = flag("apply");
+    if (applyDigest !== undefined) return app.apply(id, applyDigest);
+    if (has("undo")) return app.undo(id);
+    return app.getRun(id);
   }
   if (command === "schelling") {
-    const runId = flag("run-id");
-    if (runId === undefined || !has("once")) throw new Error("schelling requires --run-id and --once");
-    const workflow = new WorkflowStore(root, runId);
-    const state = workflow.read();
-    const proposalSet = parseProposalSet(readJson<unknown>(resolve(workflow.runRoot, "proposal-set.json")));
-    let review = null;
-    try { review = new ReviewStore(root, runId).read(); } catch { review = null; }
-    return computeSchelling(runId, proposalSet, review);
+    const id = positional(0);
+    if (id === undefined || !has("once")) throw new Error("schelling requires RUN_ID --once");
+    return application().schellingOnce(id);
   }
-  throw new Error("usage: shell-vibes <propose|create|review|schelling|doctor> [options]");
+  throw new Error('usage: shell-vibes app | propose "<request>" --workspace PATH | create ... | review RUN_ID [--open|--finalize|--apply DIGEST|--undo] | schelling RUN_ID --once | doctor');
 }
 
 try {
   const result = await main();
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  if (result !== undefined) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 } catch (error) {
   process.stderr.write(`shell-vibes: ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
