@@ -93,3 +93,32 @@ historically reproducible compositions. Multiple documents can pin different
 revisions of the same sequence. Publication is stricter: Git and a complete
 opening baseline are required, ambiguity is surfaced, and missing history never
 degrades to last-writer-wins.
+
+## 2026-08-21 amendment: Version-pinned storage
+
+{<The visible-head model, stable sequence UUIDs, explicit Compare/Apply,
+opening-token comparison, rollback recovery, and CAS publication remain in
+force. The storage coordinates change: `pinnedBlob`, `currentBlob`, and
+`looseBlob` become `pinnedVersion`, `currentVersion`, and `looseVersion`, each a
+Writ VersionId. A sequence revision is `(sequenceId, VersionId)` and its bytes
+resolve through the Shelf. ^decision ^supersedes ^renown-seam>}
+
+{<`reknown/document@3` and `reknown/sequences@2` are the Version-pinned schema
+revisions. Existing Git-pinned manifests open only through an explicit
+previewed migration: the migration imports every pinned and current blob as a
+Writing, preserves every sequence UUID, writes recovery bytes before changing
+the manifest or index, rechecks its preview baseline, and retires
+`refs/renown/revisions` only after the Shelf contains the imported Versions.
+^decision ^migration ^recovery>}
+
+{<A Version remains reachable because a Shelf does not collect it; the Renown
+revision ref is therefore retired rather than replaced. Save-history
+publication records its captured manifest, index, visible heads, and lineage
+with `writ keep` and does not advance repository HEAD. Git remains a migration
+input and an explicit Writ export format, not Renown's revision authority.
+^decision ^save-history ^boundary>}
+
+{<The first migration is one-way by default. Its recovery record retains the
+exact legacy manifest and index, and Writ's Git bridge retains imported object
+bytes, so an operator can reconstruct the prior representation deliberately;
+automatic fallback to the retired ref is forbidden. ^reversal ^constraint>}
