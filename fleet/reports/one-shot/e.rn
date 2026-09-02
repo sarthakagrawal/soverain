@@ -1,0 +1,273 @@
+#!renown/1.1
+# Track E — closing note
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: E
+title: rank his wants by will; the biographer's first subject
+plan: plans/PLAN_portrait-one-shot_20260902.rn §2 "Track E"
+implementer: Claude Sonnet 5
+worktree: .worktrees/portrait-one-shot (branch portrait/one-shot)
+^closing-note ^track-e>}
+
+## Files owned, and what happened to each
+
+| path | state |
+|---|---|
+| `fleet/src/portrait-tide.ts` | NEW — 495 lines, the tide engine and CLI |
+| `fleet/src/biographer.ts` | NEW — 474 lines, the memoir builder and CLI |
+| `fleet/test/portrait-tide.test.ts` | NEW — 269 lines, 18 tests |
+| `fleet/test/biographer.test.ts` | NEW — 301 lines, 10 tests |
+| `portraits/wants.rn` | NEW — 148 lines, the eleven-want lexicon registry |
+| `portraits/derived/wants-tide-2026-09-02.rn` | NEW — real run |
+| `portraits/derived/wants-tide-2026-08-20.rn` | NEW — real run |
+| `portraits/derived/memoir-2026-09-02.rn` | NEW — real run |
+| `portraits/derived/memoir-2026-08-20.rn` | NEW — real run |
+| `fleet/reports/one-shot/e.rn` | this note |
+
+{<`fleet/src/cli.ts` was read only — its `ONE_SHOT_VERBS` map already wired
+`portrait-tide` and `biographer` to these two files before this track
+began, per the plan's own note. `git status --porcelain` on `cli.ts` shows
+changes from other tracks, none from this one. `portraits/sarthak-2026-09-02.rn`
+and every file under `prompts/` were read only, never written — read as raw
+UTF-8 text and, for the portrait, additionally as bytes (`readFileSync`
+without an encoding) so that AST byte-offsets could be converted correctly
+(see the brand/byte-index decisions below). `git status --porcelain` on the
+portrait and every `prompts/*.md` file is empty at the end of this track.
+^fact ^protected ^verbatim>}
+
+## Verification actually run
+
+{<`bun test fleet/test/portrait-tide.test.ts fleet/test/biographer.test.ts`
+— 28 pass, 0 fail, 74 `expect()` calls across both files, run together as
+the brief specifies. Re-run a second time to rule out ordering/temp-dir
+flakiness: 28/0 again. ^fact ^verification>}
+
+{<`bunx tsc -p fleet --pretty false` — zero errors attributable to
+`portrait-tide.ts`, `biographer.ts`, or their two test files (grepped the
+full output for both filenames: no matches). 76 pre-existing errors remain
+elsewhere in the tree (all in `fleet/test/writer.test.ts`, owned by Track
+I, already present before this track touched anything) — not fixed, per
+the brief's "fix your files; only report others'". ^fact ^verification>}
+
+{<`bun run packages/renown-index/src/cli.ts check <file> --profile
+markdown` — exit 0, no diagnostics, on `portraits/wants.rn` and all four
+real derived prints. ^fact ^verification>}
+
+{<Byte-identical replay was checked two ways beyond the unit suite: (1) the
+unit tests run each CLI twice with a 5 ms real delay between runs and
+`--out` pointed at two different scratch files, then diff the bytes; (2)
+the four REAL derived files were copied aside, both verbs re-run for real
+over the actual repository with a 1-second sleep in between, and `diff`
+against the copies was clean for `wants-tide-2026-09-02.rn` and
+`memoir-2026-09-02.rn`. No wall clock appears anywhere in either module;
+every date in the output is a filename, a `received:`/`phase:`/answer
+line, an AST-derived evidence date, or `--at` itself. ^fact ^verification
+^load-bearing>}
+
+## What is real and what is stubbed
+
+{<Real, with no stub or placeholder anywhere in either module: `loadWants`/
+`loadPrompts`/`loadRulings` (all three tolerate a missing directory as
+"zero events" rather than throwing); `termHits`/`wantTermHits`/
+`primaryWant`; `computeTide` (the full `Gₙ = max(0, r·Gₙ₋₁ + Mₙ)` identity,
+turned once per calendar day from the earliest dated event through `--at`,
+with the attention pool computed and either claimed or discarded per day
+exactly per the constitution); `rankByWill`; the `portrait-tide` CLI
+(usage/failure/success exit codes, `--json`, deterministic `--out`
+default). `biographer.ts`'s `loadPortrait` genuinely walks the portrait
+with `astDocument` (not a hand-rolled regex) to find real `^judgment`
+sequences, their movement rag, their `^confidence[x]` value read from the
+parser's own `modifier.value` (never re-parsed from bytes), and their
+evidence date; `analyzePrompt` genuinely handles both prompt-file shapes
+found in the real corpus (with and without the `received:`/`---` header);
+`buildMemoir` genuinely groups and orders by a real tide computation
+shared with `portrait-tide.ts` via import, not a re-implementation.
+^fact>}
+
+{<Nothing was left stubbed. The one thing worth naming as a real
+LIMITATION rather than a gap: the attention-pool mechanism is fully
+implemented and directly unit-tested (three tests in
+`portrait-tide.test.ts` exercise it, including the vanishing-pool case),
+but in the REAL corpus it rarely changes the outcome, because a want's
+attention (from `prompts/`, which starts 2026-08-28) and its mints (from
+`design-questions/`, which cluster 2026-08-19 to 2026-08-21, with two
+outliers on 2026-08-28 and 2026-08-29) almost never land on the exact same
+calendar day for the exact same want. This is a fact about the corpus's
+shape, not a defect in the mechanism — verified by hand-checking which
+design-question records actually contain each zero-will want's lexicon
+terms (see the D-2 decision below). ^judgment ^confidence[0.85]
+^corpus-shape>}
+
+## Decisions made without asking (sub-L6)
+
+{<**D-1 — reuse will's arithmetic and identity, not its ledger schema.**
+`fleet/src/will/tide.ts` and `attention.ts` are built around
+`WillValueEvent`/`AttentionEvent`/`WillPolicy` and a SQLite `WillStore`,
+themselves shaped around a `WorkRef` (workId/revision/sha256 digest) and a
+signal-weighted evaluator policy. A "want" is neither a work nor a ledger
+event, and adapting eleven hand-authored wants into that machinery would
+have been a large adapter with no real payoff for a one-shot deterministic
+reading. `portrait-tide.ts` instead imports `rational.ts` and `decay.ts`
+directly (the ONE-parameter arithmetic itself) and re-derives the same
+identity — `Gₙ = max(0, r·Gₙ₋₁ + Mₙ)`, decay-never-mints, the attention
+pool that vanishes unless a mint lands in its own tide — over a domain of
+wants. Documented at length in the module header. ^decision ^judgment
+^confidence[0.8]>}
+
+{<**D-2 — mint-dating: the first decider-parenthetical in the answer
+line, latest date inside it, falling back to the phase line's trailing
+date.** Verified by hand against all fifteen design-question records that
+carry a ruling before writing the code: fourteen have exactly one dated
+parenthetical; `w1` has two ratifying dates in ONE parenthetical
+("2026-08-28 direction / 2026-08-29 build") and the later one (the build
+commission) is taken; `w3` and `w4` have no dated parenthetical at all in
+their answer text and correctly fall back to their shared phase's
+2026-08-21. ^decision ^judgment ^confidence[0.9]>}
+
+{<**D-3 — term matching is whole-word (`\bterm\b`), case-insensitive, and
+bare "will" is never a lexicon term.** `principles/will.rn` itself warns
+that "will" collides with the auxiliary verb in nearly every document in
+this repository; want 5 ("memory as memoir, value as will") is matched on
+"memoir", "memore", "goodwill", "tide", "decay", "half-life" and
+"mem-moir" instead. Whole-word matching was added beyond the brief's
+literal "contains" so that, e.g., "willing" or "willful" cannot
+accidentally signal want 5, and "scope" does not fire on "scoping".
+^decision ^judgment ^confidence[0.85]>}
+
+{<**D-4 — a judgment's evidence date is the latest YYYY-MM-DD found
+between it and the nearer of (a) the closest preceding markdown heading or
+(b) the end of the immediately preceding judgment sequence**, falling back
+to the portrait's own date (from its `id:` line) when that span has no
+date at all. Chosen and hand-verified against the two dates that actually
+matter (2026-08-19 and 2026-08-20, the only dates in the whole portrait at
+or before 2026-08-20) before trusting it on the other 36 judgments: the
+heading boundary is what stops an early judgment from borrowing the header
+record's own 2026-09-02, and the prior-judgment boundary is what correctly
+attributes each "The reading: ..." paragraph to the quote immediately
+above it rather than one two paragraphs back. A consequence, stated
+in-band in the rendered output rather than hidden: run `--at` the
+portrait's OWN date, every judgment is grounded by construction, because
+the fallback IS the cutoff — the grounded/ungrounded distinction only
+bites for an earlier `--at`. ^decision ^judgment ^confidence[0.8]>}
+
+{<**D-5 — "receipt line" and "title line" for a prompt file that has no
+`received:` header.** Twenty-two of the thirty-four real prompt files
+have no metadata header at all (collection discipline visibly tightened
+partway through the dataset's life) — they open directly with the ask.
+For these, the title line is the file's own first non-blank line (exactly
+the same rule as a headered file's first body line after its `---`
+separator), and the receipt line is stated as absent rather than
+fabricated: `<none in file -- the filename encodes YYYY-MM-DD HHMM>`. This
+is never a paraphrase of anything he wrote; it is a fact about the file,
+clearly marked as the tool's own note rather than his words.
+^decision ^judgment ^confidence[0.85]>}
+
+{<**D-6 — a mem or moir is grouped under its single BEST-matching want**
+(most lexicon hits, ties to the lower hand-rank), not duplicated across
+every want it touches even slightly. Chosen so the memoir reads as one
+ordered document rather than a many-to-many index; an entry touching no
+want at all is grouped last, under "Unmapped", rather than dropped.
+^decision ^judgment ^confidence[0.75]>}
+
+{<**D-7 — the `DocumentId`/`ParseOutcome` brand seam.**
+`@soverain/renown-core`'s package.json resolves the bare specifier to
+`dist/` for `tsc` (its "types" export condition) but to `src/` for `bun
+run` (its "bun" condition); since `DocumentId` is a branded type, the two
+conditions produce two nominally distinct brands for the identical code,
+purely as an artifact of which import path reached it. `astDocument`'s own
+`DocumentParser` parameter is dist-branded (via renown-index's bare
+`@soverain/renown-core` import); this file's `parseDocument` is src-branded
+(via the plan's own required relative-path import). One explicit,
+commented `as unknown as DocumentParser` cast is the seam where the two
+meet; everything on both sides of it is the one real `src/` implementation
+running under `bun run`. ^decision ^judgment ^confidence[0.8]
+^pre-existing-rough-edge>}
+
+{<**D-8 — `--json` is additive, not exclusive.** Both verbs always write
+their `--out` file; `--json` additionally prints a machine-readable
+summary to stdout. The brief specifies `--json` as "machine-readable
+output" without saying whether it replaces the file write, and always
+writing the file is the safer, more useful default for a verb whose whole
+purpose is producing that file. ^decision ^judgment ^confidence[0.7]>}
+
+## The real run
+
+{<Ranked by will, 2026-09-02 (`rate = 1/2`), top five against the
+portrait's own §3 hand-rank: (1) "every word he and his agents write in
+one sovereign, local library, with provenance" — hand 1, will 31407/8192 ≈
+3.834; (2) "interfaces as lenses for bodies" — hand 6, will 29699/8192 ≈
+3.625; (3) "memory as memoir, value as will" — hand 5, will 12547/4096 ≈
+3.063; (4) "composition by intersection, no adapters, no reinvention" —
+hand 7, will 15/8 = 1.875; (5) "governance that is verbatim, append-only,
+and cheap to reverse" — hand 8, will 3019/2048 ≈ 1.474. Nine of eleven
+wants move. The two most visible drops: "to be the writer, not the
+operator" (hand 2 → will rank 8, will = 0 — no design-question ruling's
+text has ever used its lexicon) and "meaning that is queryable without a
+model in the loop" (hand 4 → will rank 9, will = 0, same reason — its one
+lexical near-hit, `w2-vscode-save-history-location.rn`, is itself still an
+open question with a blank `answer:`, so it was never a mint). ^fact
+^real-run>}
+
+{<Ranked by will, 2026-08-20, top five: (1) "every word he and his agents
+write..." — hand 1, will 5/1; (2) "agents — and people — contained by
+types, not prompts" — hand 3, will 9/2; (3) "memory as memoir, value as
+will" — hand 5, will 4/1 (tied with #4 below, ordered by hand-rank); (4)
+"governance that is verbatim, append-only, and cheap to reverse" — hand 8,
+will 4/1; (5) "interfaces as lenses for bodies" — hand 6, will 1/1 (tied
+with "beauty, and a signature", hand 10, ordered ahead of it by hand-rank).
+"To be the writer, not the operator" is ALREADY at will 0 this early —
+zero design-question ruling has ever touched its lexicon, at either date.
+^fact ^real-run>}
+
+{<The headline result: the will-ranking and the portrait's hand-count
+agree almost only at the top (want 1) and disagree everywhere else,
+because the two are measuring different things. The hand-rank measures
+how often and how forcefully a want recurs ACROSS THE WHOLE RECORD,
+prompts included; the will-rank measures only what has been formally
+RULED ON in `design-questions/` and how recently, since a mint requires a
+confirmed outcome and prompts alone (attention with no same-day mint)
+contribute nothing lasting. That is precisely why "to be the writer, not
+the operator" — arguably the single most-quoted want in the whole
+portrait's §1 — scores zero: it has never been the SUBJECT of a ruling,
+only of prose. This is not a failure of the tide; it is the tide correctly
+reporting that the design-questions surface and the prompts surface
+measure different kinds of caring, and that §3's hand-count silently
+blended them. Read against portrait §6's own falsifier ("if a future
+portrait derived from the ledger ranks his wants differently from §3's
+hand-count, the ledger is right and the table was the analyst's bias"),
+the more honest statement is narrower: the ledger is measuring a real and
+different thing (ruled commitment vs. voiced desire), and a future
+portrait should probably report BOTH numbers side by side rather than
+letting either stand alone as "the" ranking. ^judgment ^confidence[0.75]
+^headline>}
+
+## Distance
+
+{<departs from the brief: one structural choice beyond the letter of "reuse
+their arithmetic and vocabulary" (§ D-1) — the plan could be read as asking
+for reuse of `tide.ts`/`attention.ts`'s actual event and store TYPES, and
+this track reused only their exact-rational identity and terminology,
+building an independent, self-contained tide loop over `WantRecord`
+instead. I chose independence because the ledger's types are built for a
+SQLite-backed goodwill store with a `WorkRef`/policy/evidence-class shape
+that a want does not have and should not be forced to acquire for a
+one-shot derived reading; everything the constitution actually requires —
+exact-rational arithmetic, the G₀=M₀ identity, decay-never-mints, r³ as the
+weakest touch weight, the attention pool that vanishes unless a same-tide
+mint claims it — is reproduced faithfully and is the part directly
+unit-tested. Two smaller, declared interpretive choices are named in D-3
+(word-boundary matching, no bare "will") and D-4 (the heading/prior-
+judgment evidence-date heuristic), since the brief specifies WHAT a
+judgment's evidence date and a lexicon match mean but not the exact
+algorithm; both are hand-verified against the real portrait's small set of
+early (pre-2026-08-21) dates before being trusted on the rest. Everything
+else — the eleven wants quoted byte for byte from §3, the day-granular
+tide, mints at weight 1 from non-empty `answer:` lines, the ranked table
+with rational and decimal will plus last-mint/last-attention, the hand-
+ranking placed beneath it with a `^judgment` on where they disagree, mems
+as `^mem` sequences with path/receipt/title, moirs as `^judgment`-sourced
+`^moir` sequences carrying the original confidence verbatim, ordering by
+the tide's will at `--at`, and the explicit "not yet grounded" accounting
+at 2026-08-20 — hugs the brief as written.
+^distance ^judgment ^confidence[0.8]>}

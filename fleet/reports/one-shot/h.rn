@@ -1,0 +1,110 @@
+# Track H closing note — six doors
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: h
+plan: plans/PLAN_portrait-one-shot_20260902.rn
+^closing-note ^track-h>}
+
+## Files owned
+
+{<Nine files, all under this Track's ownership list and nothing outside
+it: `doors/README.rn`, `doors/auteur.rn`, `doors/renown.rn`,
+`doors/typeset.rn`, `doors/hue.rn`, `doors/arc.rn`, `doors/klint.rn`,
+`doors/doors.test.ts`, and this file, `fleet/reports/one-shot/h.rn`. No
+file outside `doors/**` and this report was created or edited. ^fact>}
+
+## Test
+
+{<`bun test doors/doors.test.ts` → 8 pass, 0 fail, 13 `expect()` calls,
+consistently across repeated runs. Six of the eight tests are "the door's
+own block runs standalone and exits 0," one per primitive; the other two
+check the test's own extraction logic (no door's block relies on the bare
+word `REPO` for anything but the import-path placeholder, and
+`doors/README.rn` correctly carries zero `ts` blocks, i.e. is not
+mistakable for a seventh door). ^fact>}
+
+{<Every `.rn` file listed above passes `bun run
+packages/renown-index/src/cli.ts check <file> --profile markdown` with
+exit 0, checked individually just before this note was written. ^fact>}
+
+## Per-door verdict
+
+{<auteur — stands alone, qualified. `@soverain/harkness-core`'s `scope()`
+and `matches()` run with no filesystem, no broker, no workspace; the
+package imports nothing from `renown-core`, `writ-core`, or `sprint-core`,
+only `arktype` and the shared `soverain-kernel`/`soverain-ir`. The door's
+own script additionally imports `prefix` from `soverain-kernel` directly,
+because harkness-core deliberately does not re-export the kernel's rule
+constructors — there is no way to give a scope a non-trivial resource
+predicate without that second import. ^fact>}
+
+{<renown — stands alone, unqualified. The one case with no footnote:
+`renown-core`'s only dependency is `arktype`, confirmed in its
+`package.json` and by the module graph. This matches README.md's own
+"Renown alone" claim exactly. ^fact>}
+
+{<typeset — stands alone, qualified the same way as auteur. `writ-core`
+depends on `arktype` and `soverain-kernel` only. The door inits a scratch
+library in a freshly `mkdtemp`'d directory, seeds and commits a file
+through `commitPaths` (writ-core's own function, not a raw `git` shell-out
+from the door's own script), defines a desk, and reads back a snapshot —
+never touching the repository this Track was run inside. ^fact>}
+
+{<hue — does not stand alone as a library, and says so in its own prose.
+There is no `packages/memore` directory anywhere in this tree. The door
+demonstrates the one checkable ruling READMEv2 makes about Hue — a memoir
+is a renown file, mems and moirs are sequences carrying `^mem`/`^moir` —
+using `parseDocument` and `writtenTags` from `renown-core`, a different
+primitive's package. This is the explicitly sanctioned case: "a door whose
+primitive cannot stand alone on main today says so honestly in its prose
+rather than faking it, and its block still runs." ^fact>}
+
+{<arc — partial. The tide arithmetic (`fleet/src/will/{store,tide,rational,
+canonical}.ts`) has zero package dependencies of any kind — stronger
+isolation than auteur, typeset, or klint, none of which are free of the
+shared kernel. But "Arc" is not a package under `packages/` at all, only
+fleet-internal source, and the fuller loop READMEv2 describes — reading a
+declared `^influence(...)` out of an agent's own prose — lives in
+`fleet/src/will/influence-scan.ts`, which imports `parseDocument` and
+`writtenTags` from `packages/renown-core` directly. The door's script
+avoids that module on purpose, building a `PrincipleRef` by hand instead of
+importing `syntheticPrincipleRef`, so what it actually runs is genuinely
+dependency-free; the realistic end-to-end path is not. ^judgment
+^confidence[0.85]>}
+
+{<klint — stands alone, qualified the same way as auteur and typeset.
+`sprint-core` depends on `arktype` and three shared kernel-tier packages
+(`soverain-kernel`, `soverain-ir`, `soverain-sqlite`), never on a sibling
+primitive. The door's script additionally imports `has` from
+`soverain-kernel`, for the same reason auteur needs `prefix`: the deterministic
+gate on a sprint step is a kernel `Rule`, and sprint-core does not
+re-export the kernel's rule constructors either. ^fact>}
+
+## Real versus stubbed
+
+{<Nothing is stubbed in the sense of "faked to dodge running something."
+Every door's script performs its own primitive's real operation: a real
+ArkType-backed membership check, a real parse and a real compile, a real
+`git init` and a real commit against a real (scratch) repository, a real
+in-memory sqlite store and a real tide computation, a real sprint run to a
+persisted verdict. The two collaborators the Klint door hands to `startRun`
+— `recordedSpawner` and `recordedJudge` — are `sprint-core`'s own exported
+functions, used the same way the package's own test suite
+(`packages/sprint-core/test/store-run.test.ts`) uses them; they stand in
+for a shell and a model so the door stays offline and deterministic, which
+is the same "deterministic spine, no model call, no network" rule this
+whole plan runs under (plan §0). ^fact>}
+
+## DISTANCE
+
+{<departs from the brief: two of the six blocks run longer than "about
+twenty lines" — arc at twenty-three and klint at thirty-five — because
+their minimum non-trivial standalone invocation genuinely needs that much
+(a full will-event envelope for arc; a chain, a manifest, a spawner, a
+judge, and a store for klint); and two blocks (auteur, klint) import one
+extra name from `soverain-kernel` because their packages deliberately do
+not re-export the kernel's rule constructors, so a non-vacuous predicate
+cannot be built from the primitive's own package alone. Both departures are
+disclosed in the doors themselves rather than hidden by shortening the
+examples until they stopped proving anything. ^judgment ^confidence[0.9]>}

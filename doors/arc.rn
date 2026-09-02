@@ -1,0 +1,68 @@
+# Arc — the tide runs alone; the loop it belongs to does not
+
+READMEv2 introduces Arc as an economic model. {<"Arc ships the OSS package
+"Will Engine" which allows computing Will." ^quote(readme-two) ^verbatim>}
+{<There is no package under `packages/` named will-engine, will-core, or
+arc-core. The evaluator READMEv2 is describing lives at `fleet/src/will/` —
+inside the fleet's own orchestration source tree, not under `packages/`
+alongside Auteur, Renown, Typeset, and Klint. ^fact>} This door runs the
+part of it that is real and working today: one tide, computed over a
+scratch store, with a decayed carry and a fresh mint exactly as
+`fleet/src/will/tide.ts`'s own header
+comment specifies.
+
+```ts
+import { WillStore } from "REPO/fleet/src/will/store.ts";
+import { runTide, shadowTidePolicy } from "REPO/fleet/src/will/tide.ts";
+import { rational } from "REPO/fleet/src/will/rational.ts";
+import { willDigest } from "REPO/fleet/src/will/canonical.ts";
+
+// a scratch store, in memory, never the fleet's real ledger
+const store = new WillStore(":memory:");
+const principle = { principleId: "principle:door", displayLabel: "door", handle: "door", revision: "unratified", digest: willDigest("door"), clauses: ["unratified-atom"] };
+const asOf = "2026-08-20T00:00:00.000Z";
+
+const work = { workId: "work:door", revision: 1, digest: willDigest("work:door") };
+const envelope = { evaluatorPrincipal: "door", sourceReceipt: { scheme: "door", digest: willDigest("receipt") }, visibility: { scope: "door", sensitivity: "internal" as const }, emitter: "door-arc" };
+
+// declared influence: the act names the principle it drew on
+store.append({ schema: "will-event@1", eventId: "influence:1", ...envelope, actorPrincipal: "agent:door", work, target: { kind: "principle", principle }, relation: "applied", materiality: "primary", rationale: "the door's one declared influence", otherInfluences: [], sequence: 1, observedAt: asOf, idempotencyKey: "door-arc:1" });
+// confirmed outcome: this is what mints will, never the declaration alone
+store.append({ schema: "will-value-event@1", ...envelope, eventId: "value:1", work, kind: "explicit-acceptance", evidenceClass: "observed", value: rational(1, 1), unit: "count", sequence: 2, observedAt: asOf, idempotencyKey: "door-arc:2" });
+
+const outcome = runTide({ store, evaluatorPrincipal: "door", principle, policy: shadowTidePolicy(["count"], asOf), asOf, decayRate: rational(1, 2), scorerDigest: willDigest("scorer") });
+
+console.log(outcome.record.will); // will minted from the one confirmed outcome above
+store.close();
+if (outcome.record.will.numerator === "0") throw new Error("door-arc: tide minted nothing");
+```
+
+{<Two events are the minimum, not an arbitrary choice. READMEv2's own rule:
+"Value is minted only at confirmed outcomes, never at declarations."
+^quote(readme-two) ^verbatim>} {<The fleet's own tests
+(`fleet/test/will-tide.test.ts`) confirm it — a value event with no
+declared influence toward anything mints nothing. The
+`will-event@1` above is the declaration; the `will-value-event@1` is the
+confirmed outcome it flows to. Drop either one and `outcome.record.will`
+comes back zero. ^fact>}
+
+## Does it stand alone
+
+{<More cleanly than any other primitive that depends on anything at all:
+`store.ts`, `tide.ts`, `rational.ts`, and `canonical.ts` import nothing
+from `packages/` and nothing from `@soverain/*` — only `bun:sqlite` and
+Node's own `fs`/`path`, plus each other by relative path. That is a
+stronger isolation than Auteur or Typeset manage, since both of those still
+share the kernel package. ^fact>}
+
+{<But two things keep this from being an unqualified "Arc stands alone."
+First, there is no installable package by this name on `main` — what this
+door imports is fleet-internal source, not a library a project outside
+this repository could depend on. Second, the arithmetic shown here is not
+the whole of what READMEv2 describes: the fuller loop, where an agent's
+declared `^influence(...)` is read out of its own prose rather than
+constructed by hand as this door does, lives in
+`fleet/src/will/influence-scan.ts`, and that module imports `parseDocument`
+and `writtenTags` from `packages/renown-core` directly. The tide arithmetic
+is independent of Renown; the realistic path to a `will-event@1` is not.
+^judgment ^confidence[0.85]>}

@@ -1,0 +1,56 @@
+#!renown/1.1
+# provenance — the projection-proposal invariant, as a type
+
+{<record: format
+schema: soverain/format@1
+subject: provenance
+defines: fleet provenance (ADR-0047, PLAN_portrait-one-shot_20260902.rn Track B)
+authored: 2026-09-02, Claude Sonnet 5, on the portrait one-shot brief
+^format ^provenance>}
+
+## The declaration
+
+{<Every projection carries a provenance level, and it is an invariant, not a setting: `authored` — a human produced this and stands behind it. `verified` — machine-produced, human-checked, human accountable. `derived` — machine-produced, unverified, never presented as the author's own. Ordered authored above verified above derived. This is `projection-proposal.rn` §4's own rule (read via `git show design/print-proposal:projection-proposal.rn`, since this worktree's merge-base predates that file), made checkable rather than merely stated. ^rule ^levels ^load-bearing>}
+
+{<A level is declared either of two ways, and neither outranks the other: a bare rag — `^authored`, `^verified`, or `^derived` — on any sequence, or a `provenance: <level>` key-value line inside a print record's own header (the ADR-0047 print template: `print:`, `provenance:`, `from:`, `by:`, then `^print ^<level>`). An author who writes both, in agreement, has stated the same fact twice, which is not a conflict. ^rule ^declaration>}
+
+## The monotone law
+
+{<Composition is monotone: a sequence may claim no more than the WEAKEST evidence nested inside it. Nothing launders a derived fact into an authored container by wrapping it in one. Claiming less than your evidence would support is conservative and never a violation; claiming more is the one thing this type exists to catch. ^invariant ^monotone ^load-bearing>}
+
+## Three codes
+
+{<RNP01, "provenance overclaimed": a sequence (or print) claims a level above the minimum level among the sequences nested inside it, transitively. Only a descendant that itself declares a single, unambiguous level participates in that minimum — a descendant with no opinion contributes nothing, since silence is not a demotion. ^rule ^overclaimed>}
+
+{<RNP02, "two levels on one sequence": a sequence claims two DIFFERENT levels at once — two bare level rags, or a rag and a `provenance:` field that disagree. Two claims that AGREE are one level stated twice, not this code. ^rule ^two-levels>}
+
+{<RNP03, "rendering without provenance": a sequence carrying `^print`, `^rendering`, or `^projection` with no declared level anywhere on itself — the one shape this type refuses to let pass silently, because it is exactly a rendering nobody has said who stands behind. ^rule ^rendering-without-provenance>}
+
+## Worked examples
+
+{<RNP01 — the outer sequence claims `authored`, but a fact nested inside it is only `derived`; the container's claim exceeds its weakest evidence. ^example ^overclaimed>}
+
+```
+{<Outer claim.
+{<Inner claim. ^derived>}
+^authored>}
+```
+
+{<RNP02 — one sequence claims both `authored` and `derived` at once; there is no single level to check anything else against. ^example ^two-levels>}
+
+```
+{<Confused claim. ^authored ^derived>}
+```
+
+{<RNP03 — a print header with no `provenance:` field and no bare level rag; a reader has no way to know who stands behind it. ^example ^rendering-without-provenance>}
+
+```
+{<print: bad
+from: x
+by: fleet test
+^print>}
+```
+
+## The verb
+
+{<`fleet provenance <file...> [--json]` (`fleet/src/provenance.ts`) checks every given file's occurrence graph against the three codes above and exits 1 if any fires, or if a file fails to parse at all; 0 otherwise. `--json` emits `{ok, results: FileProvenanceResult[]}`, one result per file (`file`, `ok`, `violations`, and `parseError` when the file did not parse). Without `--json` it prints one line per violation (`<file>:<line> <code> <message>`) and a total. ^spec ^verb ^load-bearing>}

@@ -1,0 +1,93 @@
+#!renown/1.1
+# Track A closing note — the verbatim compiler and his lexicon
+
+{<record: track-report
+schema: soverain/track-report@1
+track: a
+plan: plans/PLAN_portrait-one-shot_20260902.rn
+owns: fleet/src/attest.ts | fleet/src/lexicon.ts | fleet/test/attest.test.ts | fleet/test/lexicon.test.ts | fleet/fixtures/attest/** | portraits/lexicon/** | fleet/reports/one-shot/a.rn
+^track-report ^track-a>}
+
+## 1 — Files
+
+{<`fleet/src/attest.ts` (new, ~430 lines): `fleet attest <file.rn> [--sources <path>...] [--repo <path>] [--json] [--help]`, dispatched from `fleet/src/cli.ts`'s already-wired `ONE_SHOT_VERBS` table (not edited). ^fact>}
+
+{<`fleet/src/lexicon.ts` (new, ~330 lines): `fleet lexicon [--out-dir portraits/lexicon] [--repo <path>] [--json] [--help]`, same dispatch table. ^fact>}
+
+{<`fleet/test/attest.test.ts` and `fleet/test/lexicon.test.ts` (new): hermetic, each builds its own scratch git repository under the OS temp dir via `mkdtempSync`, never touching the development repository (the root `test-preload.ts` sanitizes `GIT_*` env vars for every `spawn`/`spawnSync`; both verbs additionally take `--repo <path>` — not in the brief's own usage line, added for exactly this reason, see §4 DISTANCE). ^fact>}
+
+{<`fleet/fixtures/attest/target.rn` and `fleet/fixtures/attest/portrait.rn` (new): both pass `renown check --profile markdown`. ^fact>}
+
+{<`portraits/lexicon/sarthak.registry.json`, `portraits/lexicon/sarthak.rags.txt`, `portraits/lexicon/README.rn` (new, written by the real run in §3): the JSON parses successfully through the real `parseRegistryFile` validator (`packages/renown-index/src/registry.ts`), and `README.rn` passes `renown check --profile markdown`. ^fact>}
+
+## 2 — Tests
+
+{<`bun test fleet/test/attest.test.ts fleet/test/lexicon.test.ts` — 32 pass, 0 fail, 76 `expect()` calls, ~0.3s. `bunx tsc -p fleet --pretty false` reports zero errors in any file this track owns. ^fact>}
+
+{<Five files owned by OTHER tracks in this same tree fail that same `tsc` run today: `fleet/src/bequest.ts`, `fleet/src/biographer.ts`, `fleet/src/daring.ts`, `fleet/src/provenance.ts`, `fleet/src/registers.ts` — all the same error class this file also hit and fixed (next paragraph), reported here only because §1 asks for it, not touched. ^fact>}
+
+{<Every file this track owns that imports `astDocument`/`DocumentParser` (`attest.ts` only — `lexicon.ts` is pure regex, see §4) hits a real cross-package type-identity seam under `tsc -p fleet`: `renown-index/src/indexer.ts` declares `DocumentParser` against `@soverain/renown-core`'s PACKAGE-NAME import, which fleet's flat, reference-less program resolves to `packages/renown-core/dist/*.d.ts`, while this plan's own §1 rule (and the only worktree-safe choice — a throwaway probe during development showed the repository's node_modules stub for that bare specifier redirects with a hardcoded `../../../` that points OUTSIDE this worktree, back at the primary checkout) requires importing `parseDocument`/`DocumentId` by relative path into `renown-core/src` instead. The two resulting `DocumentId`/`ParseOutcome` types are structurally identical, nominally distinct declarations. Fixed in `attest.ts` with two narrow, commented casts (`as unknown as <the interface's own associated type>`) at the exact two call sites, plus one structurally-typed (not `RenownDiagnostic`-typed) diagnostic reporter — the full blast radius, documented in the header comment above `nativeParser`. The four other-track files above have not applied the same fix. ^fact ^hazard>}
+
+## 3 — Real-run findings
+
+{<Per §1's rule, the portrait was READ, never edited; every RNQ01 below is a finding about the SOURCE document, not a defect in this tool. ^fact>}
+
+### 3.1 — `fleet attest portraits/sarthak-2026-09-02.rn`
+
+Sources: 73 files, 1080 git log messages; 4 of the portrait's own `sources:` header references do not exist in this worktree (`calendar-proposal.rn`, `print-design-review.md`, `projection-proposal.rn`, `sprint-revision-proposal.rn` — reported, not fatal).
+
+| line | subject | status | source:line |
+| --- | --- | --- | --- |
+| 30 | sarthak | attested | prompts/2026-08-29-1300-persona-sites-as-writ-use-case.md:15 |
+| 36 | sarthak | recorded | — |
+| 38 | sarthak | attested | prompts/2026-08-29-1240-build-phase-c-subscription-only.md:1 |
+| 42 | sarthak | attested | prompts/2026-08-28-1520-per-process-identity-and-checkpoint-semantics.md:12 |
+| 46 | sarthak | attested | prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md:1 |
+| 70 | sarthak | attested | prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md:1 |
+| 80 | sarthak | attested | design-questions/o1-internal-value-sentence.rn:14 |
+| 90 | sarthak | attested | prompts/2026-08-29-0955-plan-filter-inheritance-agent-kinds-layout.md:9 |
+| 92 | sarthak | attested | prompts/2026-08-29-0955-plan-filter-inheritance-agent-kinds-layout.md:5 |
+
+{<9 quotations: 8 attested byte-exact, 0 after unwrap (every quote in the portrait itself sits on one physical line — no blockquote wrapping to unwrap), 1 `^recorded` (line 36, the L5/L6 sentence "as recorded in ADR-0024's session record", dated 2026-08-19 — before the prompts dataset begins on 2026-08-28, exactly why it is typed `^recorded` rather than `^verbatim` and is legal, unchecked), 0 findings of any code. The portrait's nine verbatim quotations of him check out completely against the record. ^fact ^clean-bill>}
+
+### 3.2 — `fleet attest will-transmission-proposal.rn`
+
+Sources: 61 files, 1080 git log messages (no portrait `sources:` header — this file is a `soverain/proposal@1` record, not a portrait, so it gets only the plain defaults, unlike §3.1).
+
+| line | subject | status | source:line |
+| --- | --- | --- | --- |
+| 142 | sarthak | RNQ01 unattested quotation | git:d26edea68d0b:14 (nearest) |
+| 186 | sarthak | attested after unwrap | prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md:1 |
+| 211 | sarthak | attested after unwrap | prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md:1 |
+| 267 | sarthak | RNQ01 unattested quotation | git:3424a63f075d:7 (nearest) |
+| 332 | sarthak | RNQ01 unattested quotation | prompts/2026-09-02-0157-implement-the-portrait-ideas-in-one-shot-and-merge-to-main.md:270 (nearest) |
+
+Exit 1. Three findings, each with a concrete, byte-level explanation:
+
+{<Line 142 quotes `README.md`'s "Knock, and the door will be opened..." paragraph, tagged `^source(readme)`. `README.md` is not a default source for a non-portrait file (only `prompts/`, `design-questions/*.rn`, and git log are), and no `--sources README.md` was passed for this run — RNQ01 is the correct, literal output of "the check is an exact byte substring search over each source's raw bytes" under the sources actually in scope; the fix, if wanted, is `--sources README.md` on a future run, not a defect here. ^fact>}
+
+{<Line 267 quotes "...and in a religious/christian sense..." — the LITERAL leading ellipsis is part of the quoted span (it sits between the two straight quote marks in the sequence's own text) and is not present in the source prompt (`prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md`, confirmed by direct inspection: the source reads "...as will; and in a religious/christian sense...", no ellipsis, a semicolon-and). Dropping the three leading characters makes it match exactly. This is a genuine, real transcription artifact in `will-transmission-proposal.rn` itself — the author added a continuation ellipsis when re-quoting a sentence already quoted in §3, and it broke byte-exactness. A `^verbatim` claim with an ellipsis inside the quote marks is exactly the kind of thing this compiler exists to catch. ^fact ^finding>}
+
+{<Line 332 quotes `principles/will.rn`'s pageviews sentence, tagged with a plain citation (`principles/will.rn`, 2026-08-31) rather than `^source(...)`. Like line 142, `principles/will.rn` is not a default source for a non-portrait file; the sentence is real and verbatim (confirmed by direct inspection of `principles/will.rn` line 122), just outside the scanned set for this run. ^fact>}
+
+{<The "nearest" hints are the tool doing exactly what §1 promises and no more: a longest-FOUND-PREFIX search will never point at a source whose divergence from the query sits at the query's own first character, which is exactly line 267's shape — an inserted ellipsis at position zero defeats prefix matching for every candidate equally, so its nearest hint (a git commit) is a real but unhelpful answer, honestly reported rather than upgraded by a fuzzier substring search this brief did not ask for. ^judgment ^confidence[0.8]>}
+
+### 3.3 — `fleet attest reviews/readme-v2-review.rn`
+
+{<Sources: 61 files, 1080 git log messages. Zero `^quote(<subject>)` sequences found — the review quotes DOCUMENTS (README.md, READMEv2.md, `principles/will.rn`) inline and narratively throughout, never via the `^quote(person)` convention, so there is nothing for this verb to check. Exit 0. A true, uneventful finding, not a scan failure — confirmed by direct inspection that the file contains no `quote(` occurrence at all. ^fact>}
+
+### 3.4 — `fleet lexicon`
+
+{<Real run, `portraits/lexicon/` (uncommitted, per §1 — the orchestrator commits): 217 rags from 154 authored sources (194 renown-1.1-compliant; 23 pre-1.1 names, mostly `tasks/*.rn`'s reckon-internal `^completion<n>`/`^due<n>` fields, listed by name in `README.rn`), 0 genuine reckon `#project`/`@context` tokens — the prompts corpus's only naive `@[A-Za-z]` match is `atlantic-01@Mac`, a pasted shell-prompt line, correctly excluded by the word-boundary and lowercase-start guards (confirmed: `grep` finds no `#project`-shaped token in `prompts/*.md` at all). Two harmless, explained artifacts remain in the output: `^wink`/`^wink5`/`^acidity` are `README.md`'s OWN grammar-teaching placeholder names (`README.md` is an explicitly-named, unconditionally-scanned bucket; distinguishing "his real coinage" from "his own file's syntax example" is a semantic judgment this deterministic scan does not attempt, and `README.rn` says so). Output verified byte-identical across two consecutive runs. ^fact>}
+
+## 4 — DISTANCE
+
+{<departs from the brief: two additions beyond the literal spec. (1) Both verbs take an undocumented `--repo <path>` (default: this repository), mirroring Track I's own `galley`/`writer` pattern, because `run(argv)` has no other channel for a hermetic test to hand it a scratch repository and both verbs genuinely shell out to git. (2) `lexicon`'s "any file whose git author is 0f" bucket adds three exclusions the brief's prose does not name — fixture/conformance directories, content-addressed generated filenames, and (found only by reading real output) `specs/**` and `design_questions/**` (the underscore tree, whose own `contributions-and-conjectures.rn` states in its own header sequence "authored by Fable" against a snapshot he requested) — because a literal, unfiltered sweep pulled in `specs/normative/renown-spec-1.0.md`'s own grammar-example placeholder names (`wink`, `wink2`, `wink5`, `happy4`, bare `^a`/`^b`/`^c`) and an entire Fable-authored analysis tree as if they were his vocabulary, which they are not. Everything else — the exact CLI surface, the four RNQ codes, the unwrap-once retry, the three named real runs, the registry shape — is the letter of the brief. ^judgment ^confidence[0.85]>}
+
+{<record: track-report-close
+schema: soverain/track-report@1
+track: a
+status: done
+tests: 32 pass, 0 fail
+real-runs: portrait (9/9 clean), will-transmission-proposal (2 attested-after-unwrap, 3 RNQ01, all explained), readme-v2-review (0 quotes, exit 0), lexicon (217 rags, 3 files written)
+^track-report ^close>}

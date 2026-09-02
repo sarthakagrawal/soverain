@@ -1,0 +1,143 @@
+#!renown/1.1
+# Track F closing note — the daring meter, intent fidelity, the sentence that is never cleaned
+
+{<print: one-shot-track-f
+provenance: derived
+from: fleet/src/daring.ts, fleet/src/fidelity.ts, fleet/src/agent-ledger.ts, fleet/test/daring.test.ts, fleet/test/fidelity.test.ts, fleet/test/prompts-immutable.test.ts, fleet/reports/daring/portrait-one-shot.rn, fleet/reports/fidelity/2026-09-02.rn
+by: Track F implementer (Sonnet 5), plans/PLAN_portrait-one-shot_20260902.rn Track F
+^print ^derived>}
+
+## Files
+
+{<Owned and delivered: `fleet/src/daring.ts` (new), `fleet/src/fidelity.ts` (new),
+`fleet/src/agent-ledger.ts` (extended — a `daring` table plus
+`recordDaring`/`markDaringTaken`/`getDaring`/`daringByAgent`; the five
+existing tables and every existing method are untouched),
+`fleet/test/daring.test.ts` (new — also covers the ledger extension, per the
+ownership note that `fleet/test/agent-ledger.test.ts` itself stays
+unedited), `fleet/test/fidelity.test.ts` (new), `fleet/test/prompts-immutable.test.ts`
+(new), `fleet/reports/daring/portrait-one-shot.rn` (real run),
+`fleet/reports/fidelity/2026-09-02.rn` (real run), this file. No file outside
+the ownership list was written. `fleet/src/cli.ts` was found already modified
+by the orchestrator during this session (it is not in this track's ownership
+and was never touched here). ^fact>}
+
+## Tests
+
+{<`bun test fleet/test/daring.test.ts fleet/test/fidelity.test.ts fleet/test/prompts-immutable.test.ts fleet/test/agent-ledger.test.ts`
+→ 74 pass, 30 skip, 0 fail, 141 `expect()` calls, across 104 tests in 4 files
+(36 + 18 + 11 + 9 pass respectively). `bunx tsc -p fleet --pretty false`
+reports zero diagnostics for `daring.ts`, `fidelity.ts`, `agent-ledger.ts`, or
+`prompts-immutable.test.ts`; the only repo-wide diagnostics at close are in
+`fleet/src/lens.ts` (Track J), a package-resolution mismatch between
+`packages/renown-core/src/*` and its `dist/*` type declarations — not this
+track's file, not touched, reported per "only report others'". ^fact>}
+
+{<All 30 skips are `prompts-immutable.test.ts`'s own "not yet captured"
+branch: 30 of the 35 files under `prompts/` sit untracked in this worktree
+(copied here from another branch/session so this worktree's agents could
+read them; the orchestrator commits at merge) and are correctly skipped, not
+failed, per the rule's own text. Zero skips came from a missing consumer
+module by the time this track closed: `attest.ts`, `portrait-tide.ts`,
+`biographer.ts`, and `lexicon.ts` all landed from their owning tracks while
+this one was in progress, so `prompts-immutable.test.ts`'s existence-gated
+design ended up exercising all six named consumers for real, not four of
+six as first anticipated — `daringByAgent`'s "(unassigned:…)" bucketing and
+the lexicon hazard below were both found this way. ^fact>}
+
+## Real versus stubbed
+
+{<Nothing here is a stub. Both verbs are complete, deterministic
+implementations with no model call and no network access, matching §0's
+spine requirement. `fidelity`'s `Judge` interface has exactly one
+implementation (`proxyJudge`, the coverage proxy) — the brief asks for a
+default, not a second judge, and none is invented. The fenced-block fallback
+for a byte-dangerous title line is implemented and unit-tested with a
+synthetic fixture, but is not exercised by the real run: none of the 34
+captured prompts' title lines contain a renown sequence delimiter today (one
+prompt's BODY does — dictation-garbled `^ally-home` tokens from a reckon TUI
+screen dump — but that text falls after its title line, so the hazard never
+reaches the report). ^fact>}
+
+## Real-run findings
+
+{<`fleet daring --asked prompts/2026-09-02-0157-implement-the-portrait-ideas-in-one-shot-and-merge-to-main.md --proposed plans/PLAN_portrait-one-shot_20260902.rn`:
+departs 76% from what you asked; hugs 28% of it; where:
+plans/PLAN_portrait-one-shot_20260902.rn:23, :37, :135, :91, :29 — over 259
+ask sentences and 180 proposal sentences at Jaccard threshold 0.20. Read
+plainly: the plan keeps roughly a quarter of its prose in close term-overlap
+with the two-paragraph ask plus the twenty-two idea cards, and the other
+three-quarters is the elaboration a build contract necessarily adds —
+per-track ownership, file paths, exact CLI grammars, acceptance criteria —
+none of which the commission prompt could have named. High departure here
+reads as thoroughness, not drift; the five cited lines are early-plan
+structural sentences (rules, ownership headers) with the least term overlap
+to any single ask sentence, not evidence of scope creep. ^fact>}
+
+{<`fleet fidelity` over the whole `prompts/` directory (34 prompts, 1080
+commits in `git log --all`, 883 predating the first captured prompt) →
+`fleet/reports/fidelity/2026-09-02.rn`. Most under-served by the coverage
+proxy, all at score 0.00: `2026-08-29-0052-messaging-hub-taskwarrior-central-rag-store.md`,
+`2026-08-29-0620-reckon-repl-tui-and-commit-failure.md`,
+`2026-08-29-0700-reckon-tui-duplicate-rows-on-keypress.md`,
+`2026-08-29-0730-inline-at-context-and-natural-language-dates.md`, and
+`2026-08-29-0810-implement-recommendation-a.md`. Four of five have zero
+commits in their window at all — these are rapid back-to-back reckon-session
+prompts (some only ten minutes apart), so the honest reading is that the
+fleet's replies landed inside a LATER prompt's window or were answered in
+conversation rather than by a dated commit, not that intent went unanswered.
+The last prompt (the commission itself, `2026-09-02-0157-…`) also shows 0
+commits and a 0.00 score, because its window is open-ended and, per this
+track's rule ("the orchestrator commits"), nothing from this one-shot burst
+is committed yet — a correct, if momentarily bleak-looking, report of the
+current state rather than a defect. ^fact>}
+
+## A hazard found and fixed during self-testing
+
+{<An early version of `prompts-immutable.test.ts`'s `lexicon` case called
+`run([])` with no override. `lexicon.ts` (landed mid-session from Track A)
+defaults its root to `REPO_ROOT`, not `process.cwd()`, when `--repo` is
+omitted — unlike this track's own two verbs, which are CWD-relative by
+design specifically so tests can redirect them. That meant the test wrote a
+real scan of the ACTUAL repository over Track A's own
+`portraits/lexicon/**` deliverable, a path this track does not own. No
+corruption resulted — `lexicon`'s output is deterministic, and re-running it
+deliberately afterward reproduced the on-disk files byte-for-byte (verified
+by diff) — but the test itself was unsafe and is now fixed to pass an
+explicit `--repo`/`--out-dir` into its own scratch root, with mtimes on the
+real files confirmed unchanged across a full test run after the fix. Flagged
+here rather than left as a silent footnote because the same hazard could
+recur if a future consumer defaults a write path to something other than
+`process.cwd()`; this track's own two verbs deliberately do not. ^fact ^hazard>}
+
+## Sub-L6 decisions taken without asking
+
+{<(1) Jaccard threshold 0.20 and top-5 departing sentences are this track's
+own defaults, both exposed as flags (`--threshold`, `--top`) rather than
+fixed. (2) A "sentence" with no content terms at all after stopword removal
+(a bare table-cell label like the commission prompt's pasted "S"/"M"/"L"
+cost markers) is dropped rather than counted as an always-unmatchable unit —
+found by inspecting the first real daring run, which had inflated departure
+against paste-artifact noise. (3) `fidelity` scores against commit SUBJECT
+lines only (`%s`), never the full body (`%B`), because a multi-paragraph
+body would make the `--name-only` file-list parse ambiguous; this repo's
+history is subject-dense enough that the loss is small. (4) A prompt file
+with no `prompts/` header (16 of 34 captured tonight) has its title line
+degenerate to the file's own first non-empty line. (5) `prompts-immutable.test.ts`
+includes `prompts/README.md` in the "exactly one commit" check rather than
+carving out an exception — it holds today, and the stricter reading was
+preferred over silently exempting a file the rule's own text does not
+exempt. Each is recorded at its point of use in the relevant module's header
+or inline comment, not only here. ^decision>}
+
+## Distance
+
+{<departs from the brief: two additions beyond the letter of Track F's spec —
+the empty-term-sentence filter in `extractSentences` (decision 2 above,
+undertaken after seeing paste noise skew the first real daring run) and the
+defensive fenced-code-block fallback for a byte-dangerous prompt title in
+`fidelity`'s renderer (never triggered by the actual dataset, but load-bearing
+against the brief's own "never clean his sentences" rule for whatever the
+dataset grows into). Both are extensions in service of the spec's stated
+intent rather than departures from it, and both are unit-tested; nothing
+required by Track F's text was left undone or narrowed. ^judgment ^confidence0.75>}

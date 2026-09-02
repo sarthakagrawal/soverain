@@ -1,0 +1,58 @@
+#!renown/1.1
+# Third outcomes — the census
+
+Track G of plans/PLAN_portrait-one-shot_20260902.rn. README.md's front page promises, of the Renown compiler specifically: "Renown compiles faithfully or fails loudly with a location. There is no third outcome" (README.md:430). portraits/sarthak-2026-09-02.rn §4 ("No third outcome, as a stack law") generalizes that promise's shape to the whole stack and asks for a desk of the places it is currently broken — "a census that must read zero before a release."
+
+This file is that census: hand-authored, one record per known outcome. `fleet third-outcomes` (fleet/src/third-outcomes.ts) reads it, runs one real, deterministic probe per record, and prints the live result — never the authored `status:` line alone, which can go stale the moment the tree changes underneath it. Seed the five the portrait names; add more as probes find them. Nothing here is a derived print (no `^print`/`^derived` header) — it is source data a verb consumes, the same role `portraits/wants.rn` plays for Track E.
+
+{<record: third-outcome
+schema: soverain/third-outcome@1
+id: advisory-containment-macos
+promise: The Harkness section of README.md (lines 87-93) promises scopes "plus infrastructure to enforce those boundaries," and the Overview says "Soverain contains and manages agents by assigning and composing scopes" — stated without a platform carve-out.
+reality: On macOS, `detectNativeTools()` (packages/harkness-native/src/battery-native.ts:330) returns null, and its own header comment says why (battery-native.ts:22-29): "the wall is AUTHORED on macOS but its native assertions EXECUTE only on Linux, on a real Landlock box." Containment here is advisory-only — a policy decision is computed in software, but nothing enforces it at the kernel level, so a scope's `.allows()` being false does not stop the process it describes from doing the thing anyway.
+probe: import detectNativeTools from packages/harkness-native/src/battery-native.ts and call it for real on the running machine; on darwin it must return null for this outcome to be confirmed.
+status: confirmed
+since: 2026-08-28
+^third-outcome ^confirmed ^fact>}
+
+{<record: third-outcome
+schema: soverain/third-outcome@1
+id: memore-not-on-main
+promise: README.md's Memore section (from "## Memore" onward) and five of its fenced TypeScript blocks present `import { narrative, recall } from "memore"`, `import { recall, relevance } from "memore"`, and `import { spectacle } from "memore"` as code that runs against the shipped stack.
+reality: `packages/memore` does not exist anywhere in this tree's git history — `git log --all --diff-filter=A -- packages/memore/**` returns zero commits on this branch. The reality is narrower than "memore stores JSON where the README says renown" and worse: there is no implementation at all to compare against the README's renown-file description, only an import of a package this tree has never shipped.
+probe: check for the existence of the packages/memore directory on disk; its absence confirms the outcome.
+status: confirmed
+since: 2026-07-18
+^third-outcome ^confirmed ^fact>}
+
+{<record: third-outcome
+schema: soverain/third-outcome@1
+id: relevance-unexported
+promise: README.md's own "Relevance is will" section (lines 734-765) shows `import { recall, relevance } from "memore"` and `relevance(boundary_normalization) // 13/32` as running code, immediately after a caveat claiming the only problem is an export.
+reality: The caveat at README.md:739-743 says relevance() is merely "private and unexported in `packages/memore/src/memore.ts`," and that `recall.narratives()` has no implementation — but `packages/memore` does not exist at all on this tree, so the named file is fictional too. The README's own self-aware admission undersells the actual gap.
+probe: check for packages/memore/src/memore.ts specifically, distinct from the plain package-existence probe on memore-not-on-main, since the README's caveat names this exact file.
+status: confirmed
+since: 2026-08-31
+^third-outcome ^confirmed ^fact>}
+
+{<record: third-outcome
+schema: soverain/third-outcome@1
+id: readme-code-compiles
+promise: The same sentence this whole census generalizes from (README.md:430) — "Renown compiles faithfully or fails loudly with a location. There is no third outcome" — read as a promise about the README's OWN 27 TypeScript and 11 renown code samples, not only about the Renown compiler in the abstract.
+reality: scripts/readme-executes.ts typechecks every TypeScript block against the packages this tree actually ships and runs `renown check` on every renown block. On the run recorded in scripts/readme-executes.report.json, zero of 27 TypeScript blocks typecheck standalone and 9 of 11 renown blocks pass; the failures split between packages this tree never shipped (`memore`, `sva`, `soverain`, the codegen paths `writ/desks` and `renown/tags`), real API-shape mismatches against packages that DO exist (`harkness` has no `workspace` export; `scope()`'s real field is `operations`, plural; `ground()` takes four arguments, not two; `renown-core` exports none of `tag`/`read`/`write`/`exec`; `sprint-core` exports no `sprint`), and two renown blocks that use the 1.1 uppercase-name grammar without the `#!renown/1.1` directive their own snippet would need if pasted verbatim.
+probe: read scripts/readme-executes.report.json (written by `bun run scripts/readme-executes.ts`) and check execution.fail is zero.
+status: confirmed
+since: 2026-07-17
+^third-outcome ^confirmed ^fact>}
+
+{<record: third-outcome
+schema: soverain/third-outcome@1
+id: whole-file-sequences-rnl01
+promise: The portrait's own framing of this outcome: "a spec that permits whole-file sequences and a lint that rejects them."
+reality: Investigated directly against the real parser and the real CLI rather than taken on faith. specs/normative/renown-spec-1.0.md's grammar (a document is `element*`, an element may be one sequence) and rule 12 ("the sequence stack operates over the semantic prose stream, above Markdown blocks") permit a sequence spanning headings and blank lines — README.md itself demonstrates this twice (lines 467-472 and 590-595). packages/renown-core/src/parse.ts:775-791 flags exactly this as RNL01, "sequence crosses a prose-block boundary," but at `severity: "lint"`, and packages/renown-index/src/cli.ts's runCheck (lines 403-411) computes its exit code from validateGraph violations only — never from lints. Run for real: `renown check` on a fixture matching README.md's own "Deploy checklist" example exits 0 with RNL01 printed. The spec permits whole-file sequences and RNL01 flags them without rejecting them; the suspected conflict does not reproduce on this tree today.
+probe: parseDocument() a fixture sequence spanning a heading and a blank line and confirm it is accepted (ok: true) with RNL01 present as a lint; a rejection, or RNL01 absent, would confirm the outcome instead.
+status: not-reproduced
+since: 2026-07-27
+^third-outcome ^not-reproduced ^judgment ^confidence[0.85]>}
+
+{<This census reads a checked-in scripts/readme-executes.report.json for one probe (readme-code-compiles) rather than re-running the analysis in-process; the file can go stale the moment README.md changes again. Re-run `bun run scripts/readme-executes.ts` before trusting that one row after any README edit. The other four probes are always live. ^hazard ^owed>}

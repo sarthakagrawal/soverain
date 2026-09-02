@@ -1,0 +1,35 @@
+# Candidate answers — design-questions/candidates/
+
+{<This directory holds evidence, never rulings. `fleet rulings-from-drafts` reads every `open` and `answered` record in `design-questions/`, scores the sentences of one or more drafts against each record by TF-IDF, and files anything scoring at or above threshold here as a `candidate-answer` record. The viewer renders a filed candidate on its own record's card with a copy button; nothing here ever changes a `design-questions/*.rn` record's bytes, and no verb in this program is permitted to — see `design-questions/FORMAT.rn`, the one surface through which questions reach Sarthak. ^standard ^candidates>}
+
+## Record format: `soverain/candidate-answer@1`
+
+One renown sequence per record, `key: value` lines, in this order, appended to `design-questions/candidates/<qid>.rn`:
+
+```
+{<record: candidate-answer
+schema: soverain/candidate-answer@1
+id: <qid>--<draft-slug>--<line>
+question: <qid — the design-question record this bears on>
+question-status: open | answered
+relation: answers | corroborates
+draft: <path>:<line>
+quote: <the sentence's exact bytes>
+score: 0.xx
+^candidate-answer ^bears-on>}
+```
+
+Rules, each load-bearing:
+
+- {<`relation` is read off the target record's own status at filing time, not judged by the miner: `answers` when the record is `open` (nothing has been ruled yet, so a matching sentence is a candidate for the ruling itself); `corroborates` when the record is `answered` (a ruling already stands, and a matching sentence is evidence for it, never a replacement for it). A `done` record is never scored at all — it has already been folded and acted on, and a candidate against it would have nowhere honest to point. ^rule ^relation>}
+- {<`quote` is the sentence's exact bytes from its draft, trimmed only of the whitespace that delimits it as a sentence; internal punctuation, casing, and quotation marks are untouched. A sentence that wraps across a source line break folds its internal newline (and only that whitespace run) to one space — see `fleet/src/rulings-from-drafts.ts`'s header for the one place this transformation is licensed, the same "attested after unwrap" move Track A's `attest` spec allows for the identical reason. ^rule ^verbatim>}
+- {<Filing is append-only and deduplicated on `(draft path, line)` within one record's own candidates file: a later run over the same draft never repeats a candidate it already filed, and never rewrites or removes one already on file, even when a later run's score for the same sentence would differ, because a later run's own threshold or draft set may simply differ from an earlier one. ^rule ^append-only>}
+- {<A candidate is a hint, not a ruling, and it does not touch a record's `defaultIfUnanswered`: an open record's default keeps governing exactly as `fleet questions-lint`'s "defaults in effect" table shows, until Sarthak rules. Adopting one is one paste — the viewer's "Copy ruling" button copies the two-line ruling grammar of `FORMAT.rn` (`answer: yes — (Sarthak, <today>) <quote>`, then `status: answered`) — but the paste, and the decision to make it, is his. ^rule ^evidence-not-ruling>}
+- {<The bears-on rag ships bare, `^bears-on`, never `^bears-on(<qid>)`: renown's modifier grammar (`@soverain/renown-core`'s `types.ts`) is scalar, interval, and set decimals only, with no named-modifier form that could hold a qid string — the record's own `question:` line already carries it in a form every parser in this program already reads. ^rule ^renown-grammar>}
+- {<The score is a geometric mean of plain TF-IDF cosine and a sentence-focused variant (`fleet/src/rulings-from-drafts.ts`'s `matchScore`), not bare cosine — measured against the real corpus, bare cosine could not clear this program's own default `--threshold 0.35` for the sentence this schema's own acceptance case names, because a long, genuinely on-topic sentence carrying plenty of vocabulary the record never uses is not thereby off-topic. It remains a lexical proxy, never a judgment of meaning: read the quote before adopting it, the same way you would read anything else before ruling on it. ^rule ^score>}
+
+## Filing candidates
+
+{<`bun run fleet/src/cli.ts rulings-from-drafts <draft…> [--questions design-questions] [--threshold 0.35] [--top 3] [--write] [--json]` — omit `--write` for a dry-run report of what would be filed; `--write` persists exactly what the dry run showed. Regenerate the viewer afterward with `bun run design-questions/build-viewer.ts` so the new cards actually appear; the build embeds every file under this directory verbatim, in filename order. ^howto ^filing>}
+
+{<`bun run fleet/src/cli.ts questions-lint [--json]` is the companion check: every `kind: question` record with `status: open` must carry a `recommendation` that takes a position and a non-empty `defaultIfUnanswered` (ADR-0041); its output is the "defaults in effect" table, so silence on an open question is always a visible, cheapest-to-reverse decision rather than an invisible one. ^howto ^lint>}

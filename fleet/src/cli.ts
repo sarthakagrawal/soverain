@@ -26,6 +26,37 @@ import { scanFleet } from "./scanner.ts";
 import { verifyProject } from "./verify.ts";
 import { DEFAULT_DEV_ROOT, REPO_ROOT, isInside, relativeTo, stableJson } from "./util.ts";
 
+// {<The portrait one-shot verbs (ADR-0047) dispatch BEFORE parseArgs: each
+//  verb owns its own flags, and the strict parser above would reject them. A
+//  verb's module exports `run(argv): Promise<number>`; the exit code is the
+//  verb's. The list is closed here so `fleet help` can name it. ^decision
+//  ^one-shot-verbs ^why>}
+const ONE_SHOT_VERBS: Readonly<Record<string, string>> = {
+  attest: "./attest.ts",
+  registers: "./registers.ts",
+  provenance: "./provenance.ts",
+  bequest: "./bequest.ts",
+  lexicon: "./lexicon.ts",
+  "rulings-from-drafts": "./rulings-from-drafts.ts",
+  "questions-lint": "./questions-lint.ts",
+  "portrait-tide": "./portrait-tide.ts",
+  biographer: "./biographer.ts",
+  daring: "./daring.ts",
+  fidelity: "./fidelity.ts",
+  "third-outcomes": "./third-outcomes.ts",
+  galley: "./galley.ts",
+  cascade: "./cascade.ts",
+  writer: "./writer.ts",
+  assign: "./assign.ts",
+  "hue-report": "./hue-report.ts",
+  lens: "./lens.ts",
+};
+const firstVerb = Bun.argv[2];
+if (firstVerb !== undefined && Object.hasOwn(ONE_SHOT_VERBS, firstVerb)) {
+  const module = (await import(ONE_SHOT_VERBS[firstVerb]!)) as { run: (argv: readonly string[]) => Promise<number> };
+  process.exit(await module.run(Bun.argv.slice(3)));
+}
+
 const parsed = parseArgs({
   args: Bun.argv.slice(2),
   allowPositionals: true,
@@ -285,6 +316,7 @@ switch (command) {
     throw new Error(`Unknown protected-change operation: ${operation}`);
   }
   case "help": {
+    process.stdout.write(`one-shot verbs (ADR-0047): ${Object.keys(ONE_SHOT_VERBS).join(", ")} -- each takes --help\n`);
     process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
     break;
   }

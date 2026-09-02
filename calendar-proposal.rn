@@ -1,0 +1,306 @@
+# The calendar (cast as `divewatch`): a lensed event store whose outward face is one address per identity
+
+## Status
+
+DRAFT — proposal, not ratified. Produced from a Cowork design session on
+2026-08-31 that began as a vendor question (CalendarBridge vs OneCal for
+mirroring 20+ Google calendars) and ended by discarding the mirror framing
+entirely. Three paths were put; Sarthak chose two of them as a hybrid, and
+ruled three of the four blockers in the same message. No package exists yet;
+nothing here is staged or protected.
+
+CAST 2026-08-31 as **`divewatch`** — the third name in one day (Almanac →
+graph-it → watchguard → divewatch). It is CAST, not CURED: Sarthak asked that
+the name stay easy to change, so this document's PATH is functional
+(`calendar-proposal.rn`) and the name appears as data inside it. See §0.
+
+PRIORITISED 2026-08-31: this is the FIRST product built under `shore-proposal.rn`;
+the calendar leads and the rest of the suite follows it.
+
+Supersedes, for calendars, the mirror-layer architecture in
+`~/_tyt/meta/system_efficiency/calendar_visibility_implementation.md`
+(2026-04-27), which selected OneCal and has been blocked on its own routing
+table since 2026-05-06. That document's tier ladder survives as §6; its
+per-calendar routing table does not.
+
+---
+
+## 0 — The name is data, and this is the mechanism
+
+{<Four names in one day is not indecision — it is the naming method working at
+speed, and each rejection was correct: Almanac was a placeholder, graph-it
+promised erasability the design cannot give, watchguard collided with a security
+vendor. But each rename cost a sweep across four documents, because the name was
+in the path, the title and every reference. ^context ^what-it-cost>}
+
+{<**Rule, adopted here: a name may not be an identifier until it is cured.**
+Salt Anglers already has the vocabulary — a term is CAST when coined and CURED
+when its definition is frozen — and this repository's convention of
+`products/<name>` is a fine home for a cured term and a trap for a cast one. So
+until the calendar's name cures, its stable handle is its FUNCTION: this file is
+`calendar-proposal.rn`, the eventual package is `products/calendar`, and
+`divewatch` appears as prose and in one declared line. Renaming then costs one
+edit instead of a sweep, and creating the directory is the act that cures the
+name. ^decision ^cast-not-cured ^function-is-the-identifier>}
+
+{<This is a deliberate, small deviation from the `<name>-proposal.rn` convention
+that `chorus`, `maya-memore` and `will-rename` follow, and it is reversible the
+moment the name cures. It is stated rather than done quietly because a
+convention broken without a reason is just drift. ^decision ^deviation ^stated>}
+
+{<record: naming
+schema: soverain/naming@1
+subject: the calendar
+cast: divewatch
+cured: no
+prior: Almanac | graph-it | watchguard
+^naming ^one-line-to-change>}
+
+## 1 — The central claim
+
+{<Exactly ONE decision about an event is irreversible — which account it is
+born in — and every other decision about it is free forever. That is the whole
+design, and everything below is a consequence of it. ^claim ^central>}
+
+{<The irreversibility is not ours. Google's organizer is whichever account
+holds the event: `events.move` "moves an event to another calendar, i.e.
+changes an event's organizer" and is same-account only; across accounts the
+API refuses with *cannot change the organizer*, and `Events.import` — a
+recreate — is the documented migration path. There is no calendar send-as
+alias the way Gmail has one. ^constraint ^google ^verified-2026-08-31>}
+
+{<The move that makes this a design rather than a limitation: LENSES NEVER
+LEAVE THE MACHINE. Because a lens is local, re-lensing writes nothing to
+Google, so the organizer constraint binds creation and nothing else. A
+classification that never travels cannot be trapped by a vendor's
+immutability. ^claim ^why-it-works ^lenses-are-local>}
+
+{<Read as a security property rather than a data-model one: the outward
+assignment is fail-closed by construction, because an event physically cannot
+be under an identity it was not created under. `sarthak@article.one` never
+holds a dating event because no code path exists that could put one there —
+not because a rule forbids it. ^claim ^invariant-by-physics>}
+
+## 2 — What a lens is
+
+{<A lens is a `p-scope` value. The README already fixes the meaning: "a
+harkness scope [is] one that fixes only `p-scope`", composition is
+INTERSECTION coordinate by coordinate, and "a Harkness scope is an ArkType
+type over proposed actions." A lens is therefore not a tag with a rule bolted
+beside it; it is the type that admits or refuses the write. ^decision
+^lens-is-a-scope>}
+
+{<This is what §1's physical guarantee costs and how it is repaid. The
+guarantee held trivially while nothing wrote outward. The moment divewatch holds
+credentials for four accounts and picks one, the guarantee is code again — so
+the lens-to-identity rule must be the scope that refuses the proposed action
+BEFORE a credential is selected, and credentials must be keyed by identity
+with no cross-grant, so a mis-route fails at Google with a permission error
+rather than succeeding quietly. Defence in depth, in that order.
+^decision ^why-both-paths ^credentials-keyed-by-identity>}
+
+{<A lens is many-per-event and applied after the fact, which makes it a
+reckon `@context` in behaviour, not a `#project`. Whether it is literally that
+sigil is Q2. `PLAN_reckon-assignment-and-layout_20260829` §1 already
+generalizes filters into FACETS that know both how they narrow a list and
+whether they imprint on a new record — which is lens machinery, written for
+tasks, two days before it was asked for on events. ^decision ^facet ^precedent>}
+
+## 3 — The data model, as a strict consumer
+
+{<An event is an ordinary renown document. Every mutation — including every
+lens change — is a Writ version through `commitPaths`. Lens membership is a
+rag, so "which events are under the dance lens now" is an index question and
+"when did this become a work event" is a git question, with no third primitive
+invented for either. This is `products/reckon/design.rn`'s completion model
+applied verbatim to a different noun, deliberately: reckon's precedent is the
+argument, and reusing it is what keeps divewatch a strict consumer.
+^decision ^same-shape-as-reckon>}
+
+{<The renown-index boundary carries over unchanged and should be stated rather
+than discovered: the index keys `(corpus, path)` with no version column, so
+"which events carry this lens NOW" is cheap, "how did THIS event get
+re-lensed" is bounded by its own version count, and "which events carried this
+lens last Tuesday" is O(events) and deliberately un-indexed. divewatch declines
+the version-axis trade for the same reason reckon did. ^boundary ^three-costs>}
+
+{<The Google copy carries NO classification. `extendedProperties.private` is
+per-calendar-copy and invisible to attendees — 44-char keys, 1024-char values,
+300 properties and 32KB per event, queryable through `privateExtendedProperty`
+on `events.list` — and it holds exactly one thing: an opaque divewatch event id.
+The taxonomy is what is being protected, so the vendor does not get it either,
+and the price is accepted: the projector cannot ask Google a question by lens.
+`extendedProperties.shared` is never used; it propagates to every attendee's
+copy. ^decision ^opaque-id-only ^schema-secrecy>}
+
+{<Private metadata and the shared description are two fields on ONE record,
+not two records. Only the shared description is projected. ^decision
+^one-record-two-audiences>}
+
+## 4 — The blockers, and the three that are ruled
+
+{<**B1 — the collapse is destructive and order-sensitive. RULED.** Today the
+CALENDAR NAME is the lens: Dance & Fitness, Family, Travel, Healthcare. A
+merge of 20 calendars into 4 destroys that classification with no recovery
+path. Ruling: do not collapse by moving events. Point new creation at the one
+calendar per account, leave the other calendars in place but hidden, and treat
+them as the frozen export that backfills lenses at leisure. The scariest step
+becomes a no-op and stays reversible. ^blocker ^ruled ^non-destructive-collapse
+alternative — (Sarthak, 2026-08-31) agree with your thought on 1>}
+
+{<**B2 — the Fantastical gap. RULED.** Twenty calendars are what Fantastical
+filters on, and no client can see a lens. Between the collapse and a usable
+view layer there are no filtered views at all. Ruling: the app's READ VIEW
+SHIPS FIRST; no blind window is accepted. ^blocker ^ruled ^read-view-first
+yes — (Sarthak, 2026-08-31) for 3, the app's read view ships first>}
+
+{<**B3 — one calendar per account cannot share a subset. RULED.** Google ACLs
+are per-CALENDAR, so with exactly one calendar per identity every share is
+all-or-nothing, and lenses are invisible to Google, so a lens cannot be
+shared. The requirement that opened the session — a partner who can see
+busy/available and benign specifics such as a dance class, never full detail —
+is unmet by the hybrid as first stated. Ruling: audience calendars return, one
+per audience per account, written by divewatch from the lens store. They are
+named for the AUDIENCE, never for the lens, so the taxonomy still never
+leaves the machine. ^blocker ^ruled ^audience-calendars
+yes — (Sarthak, 2026-08-31) for the girlfriend requirement, we will need to create the mirror as you said>}
+
+{<**B4 — ADR-0046. OPEN, and now answerable.** reckon declares no public API;
+`products/reckon/src/index.ts` was removed and `package.json` names a `bin`,
+not `exports`, because "nothing in the repository imports `@soverain/reckon`."
+That ADR deferred rather than refused: "when a sibling package or product
+wants to import it, that consumer is the concrete question an ADR can actually
+answer — which modules, at what stability, for whom — and the barrel returns
+under that ADR with its shape argued from a real caller." divewatch is a
+candidate real caller, and Sarthak has since asked for public APIs on BOTH
+reckon and divewatch, for consumers beyond this repository. That is a larger
+question than ADR-0046 parked and is not settled here — see §8.
+^blocker ^open ^adr-0046>}
+
+## 5 — Residual leaks this design does not close
+
+{<Guests see each other unless `guestsCanSeeOtherGuests` is disabled: one
+shared event can introduce two identities to one another. Free/busy queried
+against two accounts correlates them. Mail headers on an invite reveal the
+sending domain regardless of any calendar configuration. None of these is
+fixed by lensing; each is an operational rule, and they belong in the same
+verification checklist as §7. ^boundary ^residual-leaks>}
+
+## 6 — The tier ladder, retained
+
+{<From the April document, and unchanged by any of this: T0 public busy, T1
+inner circle, T2 primary partner, T3 innermost, plus Hidden. What changes is
+where a tier lives. A tier is now an AUDIENCE CALENDAR that divewatch writes,
+and its content is decided by a lens-to-audience rule in the lens store rather
+than by a per-calendar routing table in a vendor's console. The April rule
+stands verbatim and is the reason B1 is ruled the way it is: whitelist, never
+blacklist — "failure mode of blacklist: I forgot to add the new sensitive
+calendar to the skip list — catastrophic." ^decision ^tiers ^whitelist-only>}
+
+## 7 — Sequencing
+
+{<1. Read layer: union the 4 accounts, show events. Nothing writes.
+2. Seed: import the current calendar-to-event mapping as lenses, from the 19
+   calendars while they still exist.
+3. Verify against a hand-picked set of known events, per the April checklist.
+4. Redirect creation: new events are born in the chosen account's one calendar.
+5. Write layer: per-identity credentials, lens-to-identity scope refusing
+   before credential selection.
+6. Audience calendars, then the shares.
+7. Hide the old calendars. Never delete them.
+^decision ^sequence ^read-first>}
+
+## 8 — What is deliberately NOT decided here
+
+{<Whether reckon and divewatch expose public APIs, and to whom. Sarthak's ask on
+2026-08-31 was not the sibling-import question ADR-0046 parked: "I want reckon
+and this calendar to have APIs, since I want the calendar and reckon tools to
+be able to be called by other systems. down the line, I would like to make
+versions of reckon and the calendar tool available to ai agents as well, human
+employees, and let entire organizations function this way." That is three
+different surfaces — a package barrel, a machine-callable service, and
+multi-actor organizational software — and conflating them is how a barrel gets
+committed in advance of a question, which is the exact failure ADR-0046 was
+written to prevent. It goes to its own proposal. ^open ^not-decided ^api-question>}
+
+## 9 — Open questions
+
+{<record: design-question
+id: divewatch-q1-name
+question: What is this product called?
+options: —
+recommendation: —
+defaultIfUnanswered: —
+answer: alternative — (Sarthak, 2026-08-31) divewatch — graphite, "the idea of
+  penciling in events"
+^design-question ^naming ^closed>}
+
+{<**The graphite tension is resolved, and the resolution survived two more
+names, which is how you know it was real.** "graph-it" promised the erasable
+mark — penciled in, rubbed out — against a §1 whose claim is that exactly ONE
+stroke is permanent. Every name since has promised the opposite, correctly.
+^resolved ^naming>}
+
+{<**And `divewatch` names the mechanism, not just the mood.** A diver's watch
+carries a UNIDIRECTIONAL bezel: it ratchets clockwise and physically cannot be
+turned back. The reason is that a knock must never be able to give the diver
+MORE time than they have — any accidental contact can only increase the elapsed
+time it reports, so the diver always surfaces on a conservative number. That is
+fail-closed enforced by the shape of the object rather than by the care of its
+user, and it is the same rule this design already states twice: §1's account
+assignment cannot be turned back, and §6's whitelist-never-blacklist exists
+because "I forgot to add the new sensitive calendar to the skip list" must be
+impossible rather than merely discouraged. The bezel is that rule, in brass.
+^resolved ^the-bezel ^fail-closed-by-shape>}
+
+{<Two smaller gains, recorded because they were costs a moment ago: the
+WatchGuard Technologies collision (an established network-security vendor)
+disappears with the name, and "dive" restores the coastal lexicon that
+`watchguard` had drifted out of — shore, lee, harbor, boat, sounding, tide, and
+now a watch you take underwater. ^consequence ^collision-gone ^lexicon>}
+
+{<record: design-question
+id: divewatch-q2-lens-sigil
+question: Is a lens literally a reckon `@context`, or a fifth sigil?
+options: reuse `@` | new sigil | lens is not a sigil at all, only a rag
+recommendation: reuse `@`; a lens is many-valued, imprints on new records, and
+  the facet generalization in PLAN_reckon-assignment §1 already describes it.
+  All four sigils are spoken for and that plan warns "one sigil, one meaning"
+defaultIfUnanswered: reuse `@`
+answer:
+^design-question ^sigil>}
+
+{<record: design-question
+id: divewatch-q3-lens-primitive-identity
+question: Is the calendar lens LITERALLY the same primitive as sarthak.one's
+  lenses, or a namesake?
+options: same primitive | namesake
+recommendation: decide before building, not after. If literally the same, the
+  lens belongs in harkness as a shared p-scope value and both products consume
+  it; if a namesake, divewatch defines its own and the word is doing damage
+defaultIfUnanswered: same primitive
+answer:
+^design-question ^one-primitive-or-two>}
+
+{<record: design-question
+id: divewatch-q4-account-assignment
+question: Which of the 4 accounts is the destination for each of the ~19
+  calendars, and does any calendar need to land under a DIFFERENT identity than
+  it sits on today?
+options: all merges stay within their current account | some cross-account
+recommendation: enumerate before step 4. Cross-account consolidation cannot use
+  `events.move` and needs `Events.import` — a recreate, with guest
+  re-notification. Any cross-account case is a migration, not a merge
+defaultIfUnanswered: all merges stay within their current account
+answer:
+^design-question ^account-map ^blocks-step-4>}
+
+{<record: design-question
+id: divewatch-q5-lens-history
+question: Does the lens store hold writ history of lens membership from v1?
+options: yes, from day one | current-state only, history added later
+recommendation: yes from day one. It is free — every mutation is already a Writ
+  version — and retrofitting history onto a store that never had it is not
+defaultIfUnanswered: yes, from day one
+answer:
+^design-question ^history>}

@@ -1,0 +1,83 @@
+# Klint — one sprint, four collaborators it cannot do without
+
+{<READMEv2 defines a sprint: "a recursive data structure containing a spine
+(a pinned evaluator), tissue (non-deterministic judgement criteria), and a
+pointer to another sprint, or none." ^quote(readme-two) ^verbatim>} {<On
+`main` this ships as `@soverain/sprint-core`; "Klint" and "sprint" both
+appear in READMEv2, but only "sprint" appears anywhere in the source tree —
+the package, its CLI verb, and every exported type are named around
+sprint, never Klint. ^fact>} A sprint chain does not run itself, though: it
+needs something to spawn the spine and something to judge the tissue. This
+door supplies both, deterministically, so the whole run stays offline and
+repeatable.
+
+```ts
+import { createHash } from "node:crypto";
+import {
+  sprintStep, sprintChain, draftManifest, freezeManifest, RunStore, startRun,
+  recordedSpawner, recordedJudge, spawnKey, spineCommand, canonicalRequestKey,
+} from "REPO/packages/sprint-core/src/index.ts";
+import { has } from "REPO/packages/soverain-kernel/src/index.ts";
+
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+const clock = { now: () => "2026-08-18T12:00:00Z" };
+const source = "export default 1;\n";
+
+// one pass, one script spine, one gate it must leave evidence of
+const step = sprintStep({ noun: "greet", spine: { artifact: "greet.mjs", digest: sha(source) }, tissue: "A greeting occurred.", print: has("evidence", "greeted") });
+const chain = sprintChain("hello", [step]);
+const manifest = freezeManifest(draftManifest(chain, {
+  workspace: "/tmp/door-klint", label: "door",
+  judge: { provider: "recorded", promptVersion: "sprint-tissue@1", promptDigest: sha("prompt") },
+  spawner: { kind: "recorded", enforcement: "none" },
+  irOptions: { namespace: "door", revision: "1", compilerVersion: "door-1", provenance: { author: "door", tool: "bun", source: null, createdAt: "2026-08-18T12:00:00Z" } },
+}), clock);
+
+const result = { exitCode: 0, signal: null, stdout: "SPRINT-EVIDENCE: greeted\n", stderr: "", timedOut: false };
+const command = spineCommand(chain.steps[0]!.spine, manifest.workspace, { runId: manifest.runId, chainNoun: chain.noun, stepNoun: "greet", ordinal: 0 });
+const request = { chainNoun: chain.noun, stepNoun: "greet", ordinal: 0, tissue: step.tissue, evidence: ["greeted"], exitCode: 0, signal: null, timedOut: false, stdoutDigest: sha(result.stdout), stderrDigest: sha(result.stderr), stdoutExcerpt: result.stdout, promptVersion: "sprint-tissue@1" };
+
+const store = new RunStore({ db: ":memory:", env: {} });
+const report = startRun(chain, manifest, {
+  spawner: recordedSpawner([{ key: spawnKey(command), result }]),
+  judge: recordedJudge([{ key: canonicalRequestKey(request), verdict: "pass", rationale: "settled" }], clock, sha("prompt")),
+  clock, store, readArtifact: () => Buffer.from(source, "utf8"),
+});
+
+console.log(report.status, report.steps[0]?.status);
+store.close();
+if (report.status !== "passed") throw new Error("door-klint: the chain did not pass");
+```
+
+{<Every collaborator above is a stand-in for something real: `recordedSpawner`
+replaces a shell that would otherwise actually run `greet.mjs`, and
+`recordedJudge` replaces the model call that would otherwise read the
+tissue ("A greeting occurred.") and the evidence and decide pass or fail.
+Both are shipped by `sprint-core` itself for exactly this purpose — its own
+test suite (`packages/sprint-core/test/store-run.test.ts`) uses the same
+two functions the same way. Nothing here is a shortcut invented for this
+door. ^fact>}
+
+{<The preflight is real, not stubbed: `startRun` reads the spine's artifact
+bytes through `readArtifact` and checks their digest against the digest the
+step declared before it will spawn anything. This door's `sha(source)` and
+its `readArtifact` both read the same in-memory string, so the check passes
+— but change either one on its own and `startRun` throws before the
+recorded spawner is ever consulted, the same "preflight rejects a spine
+mutation" behaviour the package's own tests exercise. ^fact>}
+
+## Does it stand alone
+
+{<Yes, in the same qualified sense as Auteur and Typeset: `sprint-core`'s
+`package.json` lists `arktype` and three shared kernel-tier packages
+(`soverain-kernel`, `soverain-ir`, `soverain-sqlite`) and nothing from
+`renown-core`, `harkness-core`, or `writ-core`. No sprint chain needs
+another primitive's package to compile, draft a manifest, or run to a
+verdict. ^fact>}
+
+{<What it does need, unavoidably, is more ceremony than the other five
+doors: a chain, a manifest, a spawner, a judge, and a store, all four
+supplied by hand here because there is no CLI-level sugar this door
+exercises that would default them. That ceremony is a real cost of running
+this primitive by itself, not an artifact of how this door happens to be
+written — the package's own tests pay the same cost. ^judgment ^confidence[0.8]>}

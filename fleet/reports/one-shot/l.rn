@@ -1,0 +1,203 @@
+#!renown/1.1
+# Track L — closing note
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: L
+title: two writing deliverables — the citation-economy paper and the README rags
+plan: plans/PLAN_portrait-one-shot_20260902.rn §2 "Track L"
+implementer: Claude Opus 5
+worktree: .worktrees/portrait-one-shot (branch portrait/one-shot)
+^closing-note ^track-l>}
+
+## Files owned, and what happened to each
+
+| path | state |
+|---|---|
+| `citation-economy.rn` | NEW — 888 lines; passes `renown check --profile markdown`, exit 0, no diagnostics |
+| `approvals/payloads/readme-rags.txt` | NEW — 236 lines: a 25-line non-diff preamble, then a 211-line unified diff against `README.md` at this revision |
+| `approvals/items.rn` | ONE card appended (`id: readme-rags`), 12 lines, nothing else touched — `git diff --stat` reads `1 file changed, 12 insertions(+)` |
+| `fleet/reports/one-shot/l.rn` | this note |
+
+{<`README.md` was never opened for writing. `git status --porcelain README.md`
+is empty at the end of this track, and every test of the patch ran against a
+copy in a scratch directory outside the worktree. Nothing under `prompts/` was
+read except as bytes. ^fact ^protected>}
+
+## Verification actually run
+
+{<`git apply --check approvals/payloads/readme-rags.txt` — exit 0, run from
+the worktree root against `README.md` as it stands in this tree. ^fact
+^verification>}
+
+{<The patch was then applied with `patch -p1` to a COPY of `README.md` in the
+session scratch directory; the result is byte-identical to the intended
+patched file (`cmp` clean), and
+`bun run packages/renown-index/src/cli.ts check <copy> --profile markdown`
+exits 0 with no diagnostics — no errors and no RNL01 lint, because every added
+sequence sits inside a single prose block. ^fact ^verification>}
+
+{<Sequence count: 28 added, 20 `^claim`, 5 `^example`, 1 `^theorem`,
+2 `^guarantee`. Counted two ways — by rag occurrence in the patched copy, and
+as the difference in `{` + `<` digraph occurrences between the patched copy
+(54) and the original (26). ^fact ^verification>}
+
+{<The two acceptance queries were run for real, not reasoned about. The
+patched copy was indexed into a scratch database
+(`renown index <dir> --db <db>`, 1 document parsed, 0 failed) and queried:
+`query --scope '^theorem'` returns exactly one match, `README.md:667`, whose
+span bytes are `{<The mathematics, briefly ^theorem>}`;
+`query --written '^guarantee'` returns exactly two matches, both at
+`README.md:430`, the first spanning "All files readable as .txt files … compile
+down to what consumers are used to" and the second "And no document is ever
+silently corrupted: Renown compiles faithfully or fails loudly with a location.
+There is no third outcome." ^fact ^verification ^load-bearing>}
+
+{<`bun run packages/renown-index/src/cli.ts check <file> --profile markdown`
+exits 0 on both `.rn` files this track writes: `citation-economy.rn` and
+`approvals/items.rn` after the append. ^fact ^verification>}
+
+{<All three sequences in `citation-economy.rn` carrying `^quote(sarthak)
+^verbatim` were checked programmatically to be exact byte substrings of their
+sources: two of
+`prompts/2026-09-01-0000-memore-as-transmission-of-knowledge.md` (whose first
+line is one unwrapped 1678-character paragraph, so a single-line quotation is
+an exact match) and one of `principles/will.rn`, reproduced with the
+constitution's own line breaks so that it matches byte for byte rather than
+after an unwrap. Every quotation from `reviews/readme-v2-review.rn` was checked
+the same way. ^fact ^verification ^verbatim>}
+
+## What is real and what is not
+
+{<Real: both deliverables are complete artifacts, verified by running the
+tools rather than by reading them. Nothing in this track is stubbed, and this
+track ships no code and therefore no tests — its two products are a paper and
+a patch. ^fact>}
+
+{<Not real, and said plainly in the paper itself (§2.4): the Arc protocol in
+`citation-economy.rn` §2 is DESIGN. No message has been serialized, no
+schema is registered, nothing validates against `arc/declared-influence@1` or
+its five siblings, and the paper says so in its own §2.4 and in decision D2.
+A reader who takes §2 for an implementation report has been misled by the
+reader, not by the document. ^fact ^hazard>}
+
+## Findings from the real reading
+
+{<**F1 — the engine carries a second free parameter.** `hopAttenuation` is a
+`WillPolicy` field with its own value, set to 1/2 in `shadowTidePolicy`, and
+nothing derives it from the tide's decay rate r. At the default r = 1/2 they
+coincide; the moment r is tuned — which ADR-0027 §3 permits and gives a tuning
+objective for — attenuation stays at 1/2 and is a second knob, which
+`principles/will.rn` forbids: "No second knob may be added." The paper
+proposes deriving it (per-tier factor = r), which is numerically identical at
+the default, exactly as the r-cubed fix was. This is a finding for the
+engine's owner; Track L changed no code. ^finding ^fact ^load-bearing>}
+
+{<**F2 — the shipped vocabulary contains a kind that mints on a
+declaration.** `ValueKind` includes `downstream-citation`, weighted 1/2 in the
+shadow policy. A paper whose thesis is "a citation is an edge, not a mint" has
+a counterexample inside the engine it is describing. The paper does not paper
+over it: §2.5 states the tension, gives the three available readings, names
+the author's own at confidence 0.6, and §6 C3 records that the thesis's first
+unqualified draft was wrong. ^finding ^fact ^load-bearing>}
+
+{<**F3 — "tier" is not as undefined as the constitution says.**
+`principles/will.rn` records as open that tier "is still defined in no schema,
+code or ADR"; `hopAttenuation` and `maxDepth`, applied per hop in
+`evaluateWill`, are a tier mechanism with a dissipation law and a truncation
+depth. The constitution's open question is stale about the code. ^finding
+^fact>}
+
+{<**F4 — the per-outcome amplification factor is exact and small.** Because
+value is not debited from the paying node, one confirmed outcome of value v
+raises the corpus total by v times the truncated geometric sum over tiers:
+(1 − a^(d+1))/(1 − a). At the shipped a = 1/2 and d = `maxDepth` = 4 that is
+exactly 31/16, and it is bounded above by 2 at any depth. This is the precise
+statement behind READMEv2's "conserved or lost in every successive tier",
+which names a dissipation law, not a conservation law. ^finding ^judgment
+^confidence[0.9]>}
+
+{<**F5 — `print-design-review.md` is not on this branch.**
+`will-transmission-proposal.rn` cites it throughout (§1.1's forest theorem,
+§9.2–9.3's canonical-versus-deterministic line), and the file exists only on
+`design/print-proposal`, not on main or on this worktree. The paper's §5
+therefore cites the quotations inside `will-transmission-proposal.rn` rather
+than the document itself, and says so. Anyone merging the two branches should
+know the citation graph currently dangles. ^finding ^fact ^hazard>}
+
+## Decisions made without asking (sub-L6)
+
+{<**D-a — `^theorem` is used exactly once and `^guarantee` exactly twice.**
+The brief's two acceptance queries are stated as returning one thing each.
+Other sentences in `README.md` are theorems (memore's restatement of the
+forest result) and guarantees (the spine pin, the never-pushed library,
+monotone declarations), and ragging them would have made both queries return
+several answers. Uniqueness was chosen over coverage; `^claim` carries the
+rest. ^decision ^judgment ^confidence[0.8]>}
+
+{<**D-b — the `^theorem` sequence wraps the heading, not the section.**
+Wrapping `### The mathematics, briefly` together with its paragraph crosses a
+blank line and the parser reports RNL01, "sequence crosses a prose-block
+boundary" — verified by running it. The brief asked for a clean check, so the
+sequence is the heading text alone, which is also exactly what the acceptance
+query is specified to return; the paragraph beneath carries `^claim`.
+^decision ^fact ^judgment ^confidence[0.85]>}
+
+{<**D-c — the payload carries a short non-diff preamble.** `approvals/FORMAT.rn`
+says a card shows "the exact thing to approve or the exact code to paste in",
+and a bare diff with no instruction is not usable at a glance on the desk. The
+preamble states the one command, what the patch does, what it does not touch,
+and how to reverse it. `git apply --check` was re-run against the file WITH
+the preamble and exits 0, so the brief's verification holds on the shipped
+bytes. ^decision ^fact ^judgment ^confidence[0.85]>}
+
+{<**D-d — no new schema for the paper.** `citation-economy.rn` reuses
+`soverain/proposal@1` with `kind: paper` rather than minting
+`soverain/paper@1`. A schema for one document is a cost with no consumer, and
+the sibling it extends uses the same shape. ^decision ^judgment
+^confidence[0.9]>}
+
+{<**D-e — sources are meta-rags resolved by a table.** A renown meta-rag name
+is a rag name, so `^source(fleet/src/will/evaluator.ts)` is RN007 "malformed
+tag token" — found by running the checker, not by reading the grammar. Rather
+than lose the machine-readable source, every `^fact` names a short
+`^source(<name>)` and §8 of the paper resolves the names to paths, so
+`renown query --inspect '^source'` answers. ^decision ^fact>}
+
+{<**D-f — the related-work section names sources from recollection and says
+so.** §3 was written without network access. Mechanisms are asserted; years,
+journals and titles are recollection, marked in the method note, on every
+`^related-work` sequence, and in the sources table under `recollection`.
+Omitting the section would have been worse for the reader and no more honest.
+^decision ^judgment ^confidence[0.8]>}
+
+## The three predictions, one line each
+
+{<P1 — where a corpus records both citations and independent confirmation, the
+two rankings disagree MORE among the most-cited decile than among the median
+decile; falsified by flat or decreasing disagreement. ^fact>}
+
+{<P2 — fitting r by ADR-0027's own objective separates domains: software
+corpora at or below 1/2, scholarly corpora above it; falsified by no
+separation, or by fits unstable across resamples — which would mean the one
+parameter is not identifiable from the ledger. ^fact>}
+
+{<P3 — the credited neighbourhood is small: the works that gain standing lie
+within four declared hops of a confirmation, and the deep foundational works
+eigenvector metrics reward through unbounded transitive credit do not appear;
+falsified by will concentrating beyond four hops, which would indict
+`maxDepth` rather than the rule. ^fact>}
+
+## Distance
+
+{<departs from the brief: the brief asked for a paper stating a claim, and the
+paper spends four of its sequences saying the claim's own engine partly
+contradicts it — F1's second knob, F2's `downstream-citation` kind minting on
+a declaration, F3's stale open question — and adds a corrections section
+entry (C3) recording that the thesis's first draft was too clean. The brief
+also said a corrections section only if I had to correct myself, and I made
+that section the place where the paper is weakest rather than where it is
+tidiest. Everything else hugs the brief: the six message shapes, the worked
+example at r = 1/2, the one page of related work, the three predictions, the
+28 sequences, and the one appended card are what was asked for.
+^distance ^judgment ^confidence[0.85]>}

@@ -1,0 +1,75 @@
+#!renown/1.1
+# Track C — closing note
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: C
+title: The Biographer, the fourth surface
+plan: plans/PLAN_portrait-one-shot_20260902.rn §2 "Track C"
+implementer: Claude Sonnet 5
+worktree: .worktrees/portrait-one-shot (branch portrait/one-shot)
+^closing-note ^track-c>}
+
+## Files owned, and what happened to each
+
+| path | state |
+|---|---|
+| `portraits/build-viewer.ts` | NEW — 2019 lines: collectPortraits/collectDerived, renderScriptBlock, buildViewerHtml/build, and the entire page as an inline template |
+| `portraits/viewer.html` | REGENERATED — 166694 bytes, by `bun run portraits/build-viewer.ts`, embedding 1 portrait + 4 derived readings |
+| `portraits/build-viewer.test.ts` | NEW — 14 tests, 38 `expect()` calls |
+| `portraits/README.rn` | NEW — build instructions, the five requirements, decisions recorded |
+| `fleet/reports/one-shot/c.rn` | this note |
+
+{<Nothing outside this list was written. `portraits/sarthak-2026-09-02.rn` and every file under `prompts/` were read only, never edited. `portraits/FORMAT.rn`, `portraits/wants.rn`, `portraits/prints/**` (Track B) and `portraits/derived/**` (Track E) were read only, as inputs the build script discovers at run time — never written to. ^fact ^ownership>}
+
+## Tests
+
+{<`bun test portraits/build-viewer.test.ts` — **14 pass, 0 fail, 38 `expect()` calls**, ~25ms. Coverage: schema-sniffing (true/false/regression), directory collection (sorted, schema-filtered, missing-directory-safe), the `</script>` hard-stop (both cases), directory-coverage plus byte-determinism (build twice into temp paths, diff the bytes), a missing `portraits/derived/` still producing a correct page, and a DOM-free syntax check (`new Function`) of every executable `<script>` in both a synthetic fixture build and the real repository's own `portraits/` directory. No other test suite was run, per the brief. ^fact ^headline>}
+
+## The real run
+
+{<`bun run portraits/build-viewer.ts` was run four times over the course of this session against the real `portraits/` directory as its concurrent siblings landed: first with only `sarthak-2026-09-02.rn` and `FORMAT.rn` present (1 portrait embedded, FORMAT.rn correctly excluded only after the schema-sniff fix below); again after Track B's `portraits/prints/**` and Track E's `portraits/wants.rn` appeared (still 1 portrait — `wants.rn`'s header schema is `soverain/want@1`, correctly excluded on the same basis as FORMAT.rn's `soverain/format@1`); and twice more after Track E's `portraits/derived/{memoir,wants-tide}-{2026-08-20,2026-09-02}.rn` landed, at which point the build picked up all four automatically with no code change — **1 portrait(s), 4 derived reading(s)** in the final run. The written file was re-diffed byte-for-byte between the last two of these four runs (identical) as a live determinism check beyond the temp-path test. ^fact ^real-run>}
+
+{<Two real bugs were caught by testing against the real files rather than only against hand-written fixtures, both fixed before this note was written: ^fact ^bugs-caught>}
+
+{<Bug 1 — the schema sniff matched documentation, not headers. The first real run embedded `portraits/FORMAT.rn` as a portrait. FORMAT.rn is not a portrait (its own header declares `schema: soverain/format@1`); it *documents* the portrait header shape inside a fenced code example that literally contains the string `schema: soverain/portrait@1`. A byte-window regex scan found that string regardless of context. Fix: strip fenced code blocks (`` ```…``` ``) before scanning, and drop the arbitrary byte-window limit that the fix made unnecessary — `isPortraitSchema` in `build-viewer.ts`, with a regression test reproducing the exact shape (a real header of a different schema plus a fenced quote of the portrait schema string). ^fact ^bug-caught>}
+
+{<Bug 2 — the wants-rank-diff table finder was anchored to heading text that the real files don't use. The plan's own worked example (the portrait's own §3, "What he wants from the stack") contains the word "want" in its heading, so the first implementation looked for a heading matching `/want/i` and took the first table under it. Track E's `wants-tide-*.rn` files rank the identical wants under headings "Ranked by will, at …" and "The portrait's hand ranking (§3), for comparison" — neither contains "want" — so the feature silently found nothing against the real derived readings it exists to compare against. Fix: `extractWantsTable` now scans the whole document for pipe-tables and picks the first one whose HEADER ROW names a "want" column, regardless of section heading; a `rank`/`…-rank` column supplies the rank when present (`will-rank`, `hand-rank`), else row position. Re-run against the real files and cross-checked: the resulting wants-rank diff between `sarthak-2026-09-02.rn` and `portraits/derived/wants-tide-2026-09-02.rn` reproduces every one of the nine rank changes Track E's own prose states ("want-02 (hand rank 2) falls to will rank 8 (-6)" … through … "want-09 (hand rank 9) falls to will rank 10 (-1)"), exactly, independently computed. ^fact ^bug-caught ^cross-track ^verified>}
+
+{<A third finding, not a bug in this track's own code: the previously-committed `portraits/viewer.html` (the hand-built prototype this build extends) carried eight stray NUL bytes at four exact spots — `return "` immediately followed by a NUL where a literal space belongs, in both the code-masking placeholder writer (`maskCode`'s `stash`, `unmaskCode`'s regex) and its `renderInline` counterpart. Byte offsets in the version at the start of this session: 61855, 61883, 62266, 62273 (`maskCode`/`unmaskCode`, source lines 563 and 572) and 70928, 70956, 71235, 71242 (`renderInline`, source lines 837 and 844). Each of the four affected lines was consequently unterminated as JavaScript — invisible in a text editor, since a NUL byte renders as nothing, but `node --check` on the extracted script confirmed the parse failure precisely at these four spots. Practical effect: any inline `` `code span` `` or fenced code block inside an embedded portrait was very likely rendering as literal, broken placeholder text (` K0 `, ` C1 `, …) rather than styled `<code>`, in the file as committed before this session. Fixed by regenerating those four lines with plain spaces; the new build is the one now on disk and covered by the test suite's syntax check. ^fact ^regression-fix ^confidence[0.95]>}
+
+## Requirement by requirement
+
+{<(1) Three controls — present and unchanged in mechanism from the prototype (Hue: movement lens; Saturation: fact→judgment→stray depth, "Facts only" showing facts and verbatim quotes alone), with Value's required label made visible text beside the slider rather than only a hover title: "confidence now, will when the ledger is walled". ^fact>}
+
+{<(2) Two registers, identical facts — literary (light) keeps rags hidden by default and strays at full weight; technical (dark) shows rags as chips by default and, new in this build, sorts each run of consecutive facts/quotes/judgments facts-first then judgments by confidence descending (Track B's own static-print order, applied live, recomputed from stable `data-*` attributes on every theme change and after every search-highlight rebuild, verified idempotent under repeated light↔dark toggling in a live browser session). Strays are dimmed only in the technical register (opacity 1 vs 0.6, verified via computed style in both themes). ^fact>}
+
+{<(3) The header — date (derived from `id`'s `<subject>-<YYYY-MM-DD>` suffix, FORMAT.rn's own convention; there is no separate `date:` field), author, status, and four counts (facts, judgments, verbatim quotes — `^recorded` quotes fold into facts, per FORMAT.rn's "a quote is a fact by construction" — and ideas), with strays kept as an unrequested fifth count rather than dropped. Extended, not asked for by name: a derived reading's header is a different schema (`print:`/`provenance:`/`from:`/`by:`, the plan's own convention, not `record: portrait`) — the masthead recognises both shapes rather than rendering blank for every derived reading, verified live against all four real derived files. ^fact ^extends>}
+
+{<(4) Every reading selectable (the switcher lists all 5 real embedded documents, derived ones prefixed "derived ·", verified live), and a diff view: sequences matched by rag-set-plus-text-prefix, reported as added/removed/changed with an unchanged count, tested against both hand-written fixtures (a synthetic add/remove/change/unchanged case, in the test file's own comments) and the real corpus (portrait vs. two dates of memoir, portrait vs. wants-tide); a wants-rank diff renders beneath when both sides carry a table with a "want" column, cross-verified exact against Track E's own independent computation (see Bug 2 above). ^fact>}
+
+{<(5) Derived readings under a badge — a document embedded from `portraits/derived/` carries `data-kind="derived"`, shown as an explicit "Derived" pill in the masthead, prefixed in the switcher and in both diff selectors; verified live on all four real derived readings that Track E produced during this session. Nothing derived is ever presented as the subject's own words — it is a distinct, badged, one-click-away reading. ^fact>}
+
+## Sub-L6 decisions (recorded, not asked)
+
+{<A portrait is identified by schema (`schema: soverain/portrait@1`, fence-stripped scan), never by filename, directory position, or a denylist — the one decision that determines what silently would or would not appear in the switcher, and the one that FORMAT.rn's own documentation-by-example nearly defeated. ^decision ^confidence[0.9]>}
+
+{<Value's label is rendered as small always-visible italic text beside the slider (`.control-note`), not only a `title` attribute — a slider has no discoverable tooltip on touch, and "labelled" read to me as visible, not merely inspectable. ^decision ^confidence[0.7]>}
+
+{<The sequence-diff's match key excludes a document's own record/print header (detected generically, by a leading `record:`/`print:` line in the sequence's own text, not by rag name) — a header describes the file, not a claim in it, and including it would report every cross-document diff as "changed: the id/date/author line" before a reader ever reaches a real difference. ^decision ^confidence[0.85]>}
+
+{<The wants-rank diff picks the FIRST table (in document order) whose header names a "want" column — for a wants-tide file this is deliberately the will-ranked table, not its own embedded copy of the hand-rank table, because "hand count vs. tide" is the comparison this feature exists for. ^decision ^confidence[0.8]>}
+
+{<Confidence-sorting for the technical register is a live DOM reorder recomputed from stable per-element data (`data-seq`, `data-fact`/`judgment`, `data-confidence`) on every theme change and after every search-triggered rebuild, rather than a value cached at parse time — chosen so toggling light↔dark repeatedly stays idempotent instead of compounding; verified in a live browser session across four consecutive toggles. ^decision ^confidence[0.85]>}
+
+{<A stray's dimming (opacity 0.6) is scoped to the technical register only; literary keeps strays at full weight ("strays kept" read as full presentation, not merely "not filtered out" — the saturation gate that controls whether a stray shows at all is unchanged and identical between registers, only its rendered weight once shown differs). ^decision ^confidence[0.65]>}
+
+## What is real versus stubbed
+
+{<Everything above is real: implemented, tested (14/14), and exercised against the real corpus this session produced (1 portrait, 4 derived readings, verified byte-deterministic and cross-checked against an independent track's own arithmetic). Nothing in this track's deliverables is a stub. ^fact>}
+
+{<One documented, deliberate non-guard: `renderScriptBlock` asserts the absence of a literal `</script` (case-insensitive) before embedding, per the brief, but does not additionally guard HTML's narrower "script data escaped state" (a literal `<!--` inside an embedded block changing how a LATER `</script` would be tokenized). No renown prose anywhere in this tree comes close to that shape, and the failure mode if it ever did is a visibly broken page in a browser — loud, not silent — so it is named as a known limitation in the build script's header rather than coded around. ^judgment ^confidence[0.75] ^known-limitation>}
+
+## Distance
+
+{<departs from the brief: two widenings, both toward making the letter of the brief actually work against the real corpus rather than only against its own worked example. First, the masthead now understands the derived-reading header schema (`print:`/`provenance:`/`from:`/`by:`) as well as the portrait one, so a derived reading shows a populated identity strip instead of a blank one — requirement (3) names only "the portrait's" header fields, and I extended the same code path to the other schema the viewer is explicitly asked to load. Second, the wants-rank-diff table finder stopped being anchored to heading text ("a heading whose text mentions want") once the real Track E files proved that anchor wrong, and became a scan for the table's own header column instead — a strictly-literal reading of "a §3 table" would have shipped a feature that silently finds nothing on the one real pair of documents it is for. Neither changes what the brief asked for; both are corrections discovered by running the thing for real rather than trusting the brief's one example to generalize, in the same spirit as the plan's own "no third outcome" rule. The NUL-byte fix (see "the real run" above) is not counted as daring — it is a correctness fix to inherited bytes, not a design choice — but it is the largest single change in effect, since it is the difference between every inline code span in this viewer rendering as intended text or as broken placeholder litter. ^judgment ^confidence[0.8] ^distance>}

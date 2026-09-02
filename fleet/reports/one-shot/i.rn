@@ -1,0 +1,217 @@
+# Track I closing note — galleys, cascading checkpoints, the writer's undo
+
+{<record: closing-note
+schema: soverain/closing-note@1
+track: i
+plan: plans/PLAN_portrait-one-shot_20260902.rn
+^closing-note ^track-i>}
+
+## Files owned
+
+{<Nine files, all under this track's ownership list and nothing outside it:
+`fleet/src/galley.ts`, `fleet/src/cascade.ts`, `fleet/src/writer.ts`,
+`fleet/test/galley.test.ts`, `fleet/test/cascade.test.ts`,
+`fleet/test/writer.test.ts`, `typeset/cascade-sites.rn`, `galleys.rn`
+(repository root), and this file. `fleet/src/cli.ts` already wired `galley`,
+`cascade`, and `writer` into `ONE_SHOT_VERBS` before this track started — it
+was read, never edited. ^fact>}
+
+## Tests
+
+{<`bun test fleet/test/galley.test.ts fleet/test/cascade.test.ts
+fleet/test/writer.test.ts` → 58 pass, 0 fail, 155 `expect()` calls, across 3
+files (16 galley, 15 cascade, 27 writer), consistent across repeated runs.
+Every git-backed test uses a fresh `mkdtempSync` repository; the git calls go
+through `@soverain/writ-core`'s `systemGitRunner`, which passes a
+minimal `PATH`/`HOME`-only environment independent of `test-preload.ts`'s
+own ambient-env sanitization — belt and suspenders, not a substitute. No
+test reads, writes, or lists any worktree of the real development
+repository. ^fact>}
+
+{<`bunx tsc -p fleet --pretty false`: zero errors in any of the six `.ts`
+files this track owns. The full run does surface eight pre-existing errors
+in `fleet/src/provenance.ts` and `fleet/src/registers.ts` (Track B) — a
+`src` vs `dist` import-resolution mismatch on `renown-core`'s branded types,
+nothing to do with this track's files, not fixed here per the rule to fix
+only what one owns. ^fact>}
+
+{<`bun run packages/renown-index/src/cli.ts check <file> --profile markdown
+--json` on both `.rn` files this track wrote: `{"ok":true,"diagnostics":[]}`
+for `galleys.rn` and for `typeset/cascade-sites.rn`. ^fact>}
+
+## The galley verb
+
+{<`fleet/src/galley.ts` implements `list|pull <name> [--from <ref>]|strike
+<name>|prune`, all `--repo`-scoped (default: `git`'s own discovery from the
+process's cwd) and all through `@soverain/writ-core`'s public `GitRunner`
+seam — `invoke`/`captured` are writ-core's OWN internal helpers, not
+re-exported past `src/index.ts`, so this track wrote a small public-surface
+equivalent (`runGit`/`captured`, same signature) rather than reaching past
+the package boundary. `strike` refuses (never forces) a dirty OR a locked
+galley; `prune` is read-only, reporting `git worktree prune --dry-run
+--verbose`'s findings without ever calling a real prune. ^fact>}
+
+{<Two genuine git-behavior surprises were found only by running the tests
+against a real git (2.50.1), not by reading documentation, and both are now
+load-bearing comments in `fleet/src/galley.ts`'s header: (1) `git worktree
+list` refuses `--verbose`/`-v` together with `--porcelain` outright ("options
+'--verbose' and '--porcelain' cannot be used together") — plain `--porcelain`
+alone already carries `locked`/`prunable` annotations, so `-v` is never
+passed; (2) `git worktree prune --dry-run --verbose` writes its entire
+report to STDERR, exiting 0 with an EMPTY stdout — reading stdout, as a first
+draft did, made `prune` silently report "nothing to prune" for every stale
+galley while still exiting 0, a false negative in exactly the report meant
+to be trusted before a real prune. Both were caught before this note was
+written, not left as known issues. ^fact ^finding>}
+
+## The real `galley list`
+
+{<Run for real, read-only, over this repository's shared worktree
+administration (`bun run fleet/src/cli.ts galley list [--json]`, `--repo`
+defaulted rather than pointed at `/Users/atlantic-01/dev/soverain2`
+directly) — no worktree of the real repository was created, struck, or
+pruned; `pull`/`strike`/`prune` were exercised only inside scratch
+repositories in the test suite above, per this track's explicit
+instruction. Full table and vocabulary in `galleys.rn`. Headline: 37
+galleys tonight (thirty under `.worktrees/`, seven elsewhere — the primary
+checkout plus six administrative entries `git worktree list` reports from
+outside `.worktrees/` entirely, five of them the now-`rm -rf`'d source of
+the five PRUNABLE rows), 17 clean, 14 dirty. ^fact>}
+
+{<The real run found a third labelling bug this track's own synthetic
+fixtures never would have: one live galley (`_merge_scratch_soverain2`) has
+an impression whose commit object is unreachable from that worktree —
+neither `git describe --tags` nor `git log -1 --format=%s` can read it —
+and the first version of `inspectEntry` recorded `editionSource: "subject"`
+for that row regardless, true only that the subject CODE PATH ran, false
+that a subject was actually obtained. Caught by reading this one real row
+before writing it into `galleys.rn`, not by any test (no synthetic fixture
+had reason to construct an unreachable-but-administratively-known commit);
+fixed in `fleet/src/galley.ts` by folding this case into the same
+`editionSource: "unavailable"` bucket a missing worktree directory already
+uses (rows are visibly different — the missing-directory case is also
+`prunable: true`) before this note was closed. ^judgment ^confidence[0.85]
+^finding>}
+
+## The cascade verb
+
+{<`fleet/src/cascade.ts` reads `soverain/cascade-rule@1` records the same
+way `design-questions/*.rn` records are read elsewhere in this program — a
+sequence is a record iff it carries the record's own rag, its fields are
+`key: value` lines inside the sequence's rag-stripped prose value — and
+computes the transitive closure of `from -> to[]` by BFS, cycle-safe because
+the checkpoint desk is seeded into `visited` before the walk starts.
+`--emit` prints `writ keep <desk>` per obliged desk as literal text: `keep`
+is the writ redesign's proposed name for "commit a desk checkpoint"
+(`writ-redesign-gate-review.rn`), not yet a verb `writ-core`'s own dev CLI
+implements, so the line is documentation of what to run next, not a shelled
+command. ^fact>}
+
+{<`typeset/cascade-sites.rn` is the first cascade-rule record: `from:
+sarthak.one`, `to:` the six `persona-1`…`persona-6` placeholders, `reason:`
+the 216-byte sentence from `prompts/2026-08-29-1300-persona-sites-as-writ-
+use-case.md` — "it could also be built into writ that checkpoints on
+sarthak.one itself require new checkpoints on the other 6 sites, and even
+if no changes are found, they must be pushed again because that affects the
+build process" — verified byte-for-byte against the source file with a
+Python substring check before and after writing, not eyeballed. That prompt
+never names any of the six persona sites (only "6 persona sites" / "the
+other 6 sites" / "the other persona websites"); the one name-shaped phrase,
+"the site that is poetry only", is a hypothetical illustrating a possible
+FUTURE content-policy change, not an assignment of a name to one of the six
+— so the placeholders are used, and `typeset/cascade-sites.rn` itself says
+so in its own "Naming" section, per this track's instruction. Real run:
+`bun run fleet/src/cli.ts cascade --rules typeset/cascade-sites.rn
+--checkpoint sarthak.one --emit` produces exactly the six `writ keep
+persona-N` lines embedded in that file — checked by running the actual
+command and diffing, not written from memory. ^fact ^verbatim>}
+
+## The writer verb
+
+{<`fleet/src/writer.ts` treats `@soverain/writ-core`'s `deskHistory` as
+sufficient for a single file's history on main: a desk whose `pattern` is
+the exact target path (no glob) matches only that path — proven in-tree by
+`packages/writ-core/test/codegen.test.ts`'s `pattern: "README.md"` — and
+`products/reckon/src/history.ts`'s `completionHistory` already reads a rag
+off every version of one record this exact way (desk history, filter
+`entry.changes` to one path, `readBlobText` the survivor). This track's
+`readVersions` follows that validated, in-tree pattern rather than shelling
+out to `git log` directly; the desk's own `name` is the constant
+`"writer-target"`, never derived from the file path, because a desk name
+must satisfy the kernel's `CompoundNoun` grammar and an arbitrary repository
+path generally will not, while nothing about desk HISTORY depends on the
+name once `pattern` alone decides membership. ^decision ^deskhistory-suffices>}
+
+{<Completion is read from the FIRST sequence in document order (sorted by
+source span) carrying a `^completion[x]` rag with a SCALAR modifier; an
+interval, a set, or a bare `^completion` with no modifier is not a
+completion reading and the scan continues. `<file>` is read as
+repository-relative when relative, and made repository-relative (refused if
+it escapes) when absolute — never resolved against the process's own
+current working directory, so the same invocation means the same thing
+regardless of the caller's shell location. `rewind`/`forward`/`open` all
+move a cursor file stored at
+`<parent-of-repo>/.<repo-basename>.writer-cursor/<sha256(path)[:16]>.json`
+— beside the repository, never inside it — confirmed by a test asserting
+`git status --porcelain` is empty in the repository after a `rewind`. A
+version whose desk-history change is a deletion is dropped from the
+navigable list entirely (no content to open); this is a narrower guarantee
+than "every commit that touched the path" and is stated as such in the
+module header rather than left implicit. ^fact>}
+
+{<The brief's one sentence — "`open --completion 0.6` prints the latest
+version whose completion is at least 0.6" — under-determines the answer once
+completion is not monotonic over time: "latest" could mean latest BY TIME
+among qualifying versions (this track's reading), the version with the
+HIGHEST completion overall, or the EARLIEST version to first cross the
+threshold. This track implemented and tested the literal reading — latest
+by time — against a deliberately NON-monotonic four-version fixture (0.3,
+0.9, 0.5, 0.8) specifically so the three readings are distinguishable: a
+0.6 query returns the newest version (0.8), not the historically-higher 0.9
+one, and a 0.85 query correctly walks back past two newer non-qualifying
+versions to return the 0.9 one. Under this reading, once a piece is
+finished, `open --completion x` for any `x` up to the final completion
+always returns the CURRENT draft — a completion-gated "show me the current
+state, but only once it's far enough along" — which reads as a coherent,
+useful feature in its own right, distinct from "find when it crossed this
+level" (which the same tool answers by inspecting `list`'s completion
+column directly). ^decision ^confidence[0.75] ^open-semantics>}
+
+## Real versus stubbed
+
+{<Nothing is stubbed to dodge doing the real operation. Every scratch-repo
+test performs a real `git init`, real commits, real `git worktree add
+-b`/`remove`/`prune --dry-run`, and real renown parsing of real blob text
+read back with `readBlobText`. The two live, read-only, non-test runs — the
+real `galley list` over this repository's actual worktree set, and the real
+`cascade --checkpoint sarthak.one --emit` over `typeset/cascade-sites.rn`
+through the actual `bun run fleet/src/cli.ts` entrypoint — are both
+reproduced verbatim in `galleys.rn` and `typeset/cascade-sites.rn`
+respectively, not paraphrased from a mental model of what they'd say. The
+one deliberate boundary: `pull`/`strike`/real (non-dry-run) `prune` were
+never run against the actual development repository or any of its real
+worktrees, only against scratch repositories in temp directories, per this
+track's explicit instruction; a not-yet-a-git-repository error path for
+`galley`/`writer` is exercised by `writ-core`'s own `openLibrary` test suite
+rather than duplicated here, since this track's code only forwards that
+outcome's message. ^fact>}
+
+## DISTANCE
+
+{<departs from the brief: two interpretive choices, both made in the open
+and both tested against fixtures built specifically to expose the
+alternative. First, "galley" is vocabulary coined for `.worktrees/` entries
+("the proof pulled before the edition is fixed"), but `galley list` reports
+every entry `git worktree list` knows about repository-wide — including the
+primary checkout, which was never "pulled" from anything and is arguably not
+a galley by the vocabulary's own definition, and one administrative entry
+living under a `/sessions/…` mount entirely outside `.worktrees/`. The
+alternative (filtering to paths under `.worktrees/`) was rejected because it
+would silently hide exactly the kind of stray, prunable, or unreachable
+galley a human most needs `list` to surface — the real run's two genuine
+findings (five stale scratch worktrees, one unreachable-commit row) both
+live outside `.worktrees/` and would have been invisible under a filtered
+view. Second, `open --completion x`'s "latest" reads as latest-by-time
+rather than latest-by-completion-degree or first-to-cross, a genuine but
+disclosed and tested judgment call (`^open-semantics` above), not an
+oversight. ^judgment ^confidence[0.85] ^distance>}

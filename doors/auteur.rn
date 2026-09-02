@@ -1,0 +1,64 @@
+# Auteur — a scope, standing alone
+
+READMEv2 introduces Auteur as identity and access control: scopes built from
+ArkType, describing what a process may do without naming who the process is.
+{<On `main` today this primitive does not ship under the name "Auteur"
+anywhere in the source tree. It ships as `@soverain/harkness-core` —
+README.md itself, unlike READMEv2, calls the section "Renown + Harkness."
+^fact>}
+
+What actually stands alone here is smaller than the full README picture.
+{<`@soverain/harkness-core` exports a template algebra — `scope()`,
+`matches()`, `andScope()`, `orScope()`, `excludeScope()` — and separately a
+`ground()` that turns a template into a live, authoritative decision over a
+real workspace. `ground()` needs a broker and a workspace and is not a
+"standalone system" demo; `matches()` is pure membership over in-memory
+data and is. This door only exercises the part that is actually a library
+by itself. ^fact>}
+
+```ts
+import { scope, matches } from "REPO/packages/harkness-core/src/index.ts";
+import { prefix } from "REPO/packages/soverain-kernel/src/index.ts";
+
+const ReadableSrc = scope({
+  noun: "readable-src",
+  guidance: "read access to files under src/",
+  operations: ["fs.read"],
+  resources: prefix("resource", "src/"),
+});
+
+const readCall = { operation: "fs.read", resource: "src/index.ts" };
+const writeCall = { operation: "fs.write", resource: "src/index.ts" };
+
+console.log(matches(ReadableSrc, readCall)); // true — inside the template's extension
+console.log(matches(ReadableSrc, writeCall)); // false — wrong operation
+
+if (!matches(ReadableSrc, readCall) || matches(ReadableSrc, writeCall)) {
+  throw new Error("door-auteur: scope did not behave as documented");
+}
+```
+
+{<`matches()`'s own doc comment in `scope.ts` says plainly that this is not
+an authority decision — a `true` here says the template's rule describes
+the action, not that anyone is allowed to perform it. That distinction is
+the whole reason
+this door can stand alone: membership needs no filesystem, no broker, no
+workspace, nothing but the rule and the proposed action as plain data.
+^fact>}
+
+## Does it stand alone
+
+{<Yes, in the sense the README's claim is checking: `@soverain/harkness-core`
+never imports `renown-core`, `writ-core`, or `sprint-core`. Its only
+dependencies are `arktype` and the shared kernel-tier packages
+`@soverain/soverain-kernel` and `@soverain/soverain-ir` — infrastructure
+underneath several primitives, not one of the five siblings. Importing
+`harkness-core`'s own public entry point (`src/index.ts`, the only import
+path a consumer is supposed to use) already pulls in both of those at load
+time, whether or not a given script's code touches the names they export.
+^fact>}
+
+{<That shared-kernel dependency is why "stands alone" needs the qualifier
+above rather than a bare yes. Renown alone (see `renown.rn` in this
+directory) has no such dependency at all — not even on the kernel — which
+makes it the strictly stronger case among the six. ^judgment ^confidence[0.85]>}

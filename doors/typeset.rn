@@ -1,0 +1,65 @@
+# Typeset — a library that is never your library
+
+READMEv2 introduces Typeset as "writ," a version control system built for
+knowledge work rather than code, and says plainly that writ runs git under
+the hood but never the git you already have open: {<"no `.git` appears in
+your folders, and no branch, hook, index, or config of a repository you
+already manage is ever touched." ^quote(readme-two) ^verbatim>} That is the
+promise this door checks — not the multi-desk, single-`~/.soverain`-monorepo
+picture the rest of the README section draws, which is a larger design than
+what `openLibrary`/`initLibrary` do on `main` today.
+
+```ts
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { initLibrary, systemGitRunner, desk, snapshotDesk, commitPaths } from "REPO/packages/writ-core/src/index.ts";
+
+// a library of its own, in a folder writ has never seen before — not the
+// folder this script runs in, and not any git repo you already have open.
+const root = mkdtempSync(join(tmpdir(), "door-typeset-"));
+const opened = initLibrary(root, systemGitRunner);
+if (!opened.ok) throw new Error("door-typeset: could not init a scratch library");
+
+mkdirSync(join(root, "notes"), { recursive: true });
+writeFileSync(join(root, "notes", "poem.txt"), "how much wood really\n");
+const committed = commitPaths(opened.library, ["notes/poem.txt"], { verb: "track", subject: "seed the poem", meta: {} });
+if (!committed.ok) throw new Error("door-typeset: commit failed");
+
+const poetry = desk({ name: "poetry", pattern: "notes/**", guidance: "everything writ has observed under notes/" });
+const snapshot = snapshotDesk(opened.library, poetry);
+if (!snapshot.ok) throw new Error(`door-typeset: snapshot failed: ${JSON.stringify(snapshot.errors)}`);
+
+console.log(snapshot.snapshot.members.map((member) => member.path));
+if (snapshot.snapshot.members.length !== 1 || snapshot.snapshot.members[0]?.path !== "notes/poem.txt") {
+  throw new Error("door-typeset: desk did not observe the seeded file");
+}
+```
+
+{<`initLibrary(root, runner)` on `main` today simply runs `git init -b main`
+at whatever `root` you hand it — a "library" is just a git repository, not
+necessarily a single central one. The isolation the quote above promises
+comes from the caller pointing it at a fresh directory, not from the
+package refusing to touch anything else; nothing in `initLibrary` stops a
+caller from pointing it at a repository they actually work in. This door
+demonstrates the safe pattern (`mkdtempSync`, never the caller's own
+project), which is also exactly what `packages/writ-core/test/*.test.ts`
+does throughout. ^fact>}
+
+{<A desk is a typed view, not a copy: `desk()` compiles a pattern into a
+kernel rule, and `snapshotDesk()` reads the library's current HEAD tree for
+the paths matching it — it does not grant, delete, or move anything, and it
+never grants any write access on its own (writ-core's own module doc:
+desks never grant). This door commits through `commitPaths`, writ-core's
+own public function, rather than shelling out to `git commit` directly, so
+the whole example stays inside the one primitive's surface. ^fact>}
+
+## Does it stand alone
+
+{<Yes, for the piece exercised here: `@soverain/writ-core`'s only
+dependencies are `arktype` and the shared `@soverain/soverain-kernel` — the
+same kernel-tier package Auteur depends on, never `renown-core` or
+`harkness-core` or `sprint-core`. The single-monorepo-at-`~/.soverain`
+design and the `writ/desks` code-generation the fuller README section
+describes are not exercised by this door; `initLibrary` and `desk` alone
+are enough to keep the promise actually being tested here. ^fact>}

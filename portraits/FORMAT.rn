@@ -1,0 +1,61 @@
+#!renown/1.1
+# portraits/ — the record format for a portrait
+
+{<A portrait is an analysis of a subject — a person, an agent, or a lens house — in four movements: who the subject is on the evidence, how the subject thinks, what the subject wants from the stack, and what the stack could do to give the subject the best version of that. One file per portrait, filename `<subject>-<YYYY-MM-DD>.rn`. The viewer (`viewer.html`) embeds every portrait in this directory verbatim and renders it; it is regenerated and republished when a portrait is added or corrected. ^standard ^portraits ^purpose>}
+
+{<A portrait is a moir on a mem. The facts it cites are the mem — prompts, rulings, commits, documents, quoted verbatim. The reading is the moir — the analyst's judgment, attributed and challengeable. The format exists to keep the two halves distinguishable on the page and in the index, which is the same discipline `print-design-review.md` §3 names for every primitive: the soft half must never occupy the hard half's slot. ^rationale ^dyad ^mem-moir>}
+
+## Record header: `soverain/portrait@1`
+
+The first sequence of the file is the record header, `key: value` lines in this order:
+
+```
+{<record: portrait
+schema: soverain/portrait@1
+id: <subject>-<YYYY-MM-DD>   (= filename without .rn)
+subject: <who or what is portrayed>
+kind: person | agent | house
+author: <who wrote the reading, model or human, and when>
+status: DRAFT | CORRECTED | SUPERSEDED
+sources: <path> | <path> | …   (every corpus the facts were read from)
+supersedes: <prior portrait id, or none>
+viewer: portraits/viewer.html
+^portrait ^<kind>>}
+```
+
+## Movements and their rags
+
+{<The body is ordinary renown 1.1: Markdown headings, paragraphs, blockquotes, tables, code fences, and sequences. Eight movements are conventional and the viewer uses them as lenses; a portrait may add others. Every sequence carries the rag of its movement (`^who`, `^idea`, and so on) so that `renown query --written '^idea'` answers without reading headings; the viewer reads the rag first and falls back to the nearest preceding heading only for a sequence that carries none. ^rule ^movements ^rag-first>}
+
+| movement | heading rag | what belongs there |
+|---|---|---|
+| method | `^method` | what was read, how quotes are handled, what the portrait refuses to claim |
+| who | `^who` | the subject on the evidence — acts, words, choices, cadence |
+| thinks | `^thinks` | the subject's moves of mind, each shown from an instance |
+| wants | `^wants` | what the subject wants from the stack, ranked by revealed preference |
+| ideas | `^idea` | proposals for the best version of what the subject wants |
+| better | `^better` | proposals that make the stack better at finding out what the subject wants |
+| falsifiers | `^falsifier` | what would change the reading |
+| strays | `^stray` | thoughts under half salience, kept for the census, compiled out |
+
+{<Every sequence in a portrait carries exactly one of `^fact` or `^judgment`, except a quote, which is a fact by construction and carries `^verbatim` or `^recorded` in their place. A fact cites where it was read; a judgment carries `^confidence[x]`, x in [0,1], the analyst's confidence that the reading holds. The viewer's saturation control filters on this pair — turned all the way down it shows facts and verbatim quotes only, turned up it shows every judgment and every stray. ^rule ^fact-or-judgment ^load-bearing>}
+
+{<Quotation discipline, inherited from `will-transmission-proposal.rn`: anything attributed to the subject is reproduced byte for byte — typos, spacing, curly quotes — under `^quote(<subject>)` and `^verbatim`, with the source named in the sequence. Nothing attributed to the subject may be generated. A paraphrase is written in the analyst's voice and says so. Where a quote is taken from a session record rather than from the subject's own file, the sequence says `^recorded` rather than `^verbatim`. ^rule ^quoting ^never-generated>}
+
+{<An idea sequence carries `^idea`, one `^primitive(<name>)` naming the primitive it composes with (`auteur`, `renown`, `typeset`, `hue`, `arc`, `klint`, or `stack` for cross-cutting), `^consumer(<name>)` naming the first consumer that would pull it into existence, `^cost(s|m|l)`, and `^confidence[x]`. Under demand-pull discipline an idea with no consumer is a stray, not an idea. ^rule ^idea-shape>}
+
+{<A stray carries both `^stray` and `^salience[x]` with x below one half, so either selector removes it: `renown query --written '^stray'` for the census, or a field read on salience. `scripts/rn-compile-excluding.py` compiles a portrait without them. ^rule ^strays>}
+
+## Correction and supersession
+
+{<The subject corrects a portrait by editing it in place under `status: CORRECTED`, or by writing a later portrait that names this one in `supersedes:`. A correction to a fact is a correction; a correction to a judgment is itself evidence and should be kept beside the judgment it overrules, dated. A portrait is never deleted — a superseded portrait is the record of what the reading was. ^rule ^correction ^append-only>}
+
+{<Portraits of agents — the living biographies ADR-0028's sixth agent exists to write — use this same format with `kind: agent`. The first subject of the format is the sovereign, because the biographer's method has to be tried on the one reader who can say whether it is wrong. ^rule ^biographer ^first-subject>}
+
+{<record: format
+schema: soverain/format@1
+subject: portraits/
+defines: soverain/portrait@1
+viewer: portraits/viewer.html
+authored: 2026-09-02, Claude Fable 5.1, on Sarthak's directive of the same date
+^format ^portraits>}

@@ -1,0 +1,1 @@
+I want to be able to indicate context with an "@" symbol in line, natural language dates to be parsed into exact timestamps by the tool and assigned with an "@" symbol as well. I want timestamps for due dates and for context to be parsed differently because context will be words, due dates will be dates

@@ -1,0 +1,47 @@
+#!renown/1.1
+# bequest — will's second sense, made literal
+
+{<record: format
+schema: soverain/format@1
+subject: bequest
+defines: fleet bequest (ADR-0047, PLAN_portrait-one-shot_20260902.rn Track B; portrait §4 Arc idea card)
+authored: 2026-09-02, Claude Sonnet 5, on the portrait one-shot brief
+^format ^bequest>}
+
+{<Will is "what you leave, and what outlives the doer" — `principles/will.rn`'s second sense, made literal here: a `^bequest` rag with a release condition, a tide count or a confirmed outcome, under which a print opens to others. One rag, no new mechanism. ^context ^fact>}
+
+## The grammar
+
+{<A sealed sequence carries the bare rag `^bequest` and exactly one `^release(<condition>)` meta-tree naming exactly one child rag — the release condition. Two condition shapes, chosen to fit renown 1.1's own name rule that a digit sits in its own hyphen segment: `tide-<n>` (a tide count, e.g. `tide-12`) or `outcome-<slug>` (a confirmed-outcome id, e.g. `outcome-project-ships`). Zero, two, or an unrecognized condition name is malformed, not guessed at. ^rule ^grammar ^load-bearing>}
+
+{<A tide-conditioned bequest is sealed while the given tide is below its threshold, and open at or after it — the same decay clock every other tide-based reading in this stack uses. An outcome-conditioned bequest is sealed until that outcome is named among the confirmed outcomes given to the verb, and open thereafter; nothing but a confirmed outcome opens it, and confirmation is never inferred. ^rule ^evaluation>}
+
+## Three examples
+
+{<A sealed poem: the words exist now, verbatim, and open to every reader once enough tides have passed — no outcome required, just time. ^example ^sealed-poem>}
+
+```
+{<Waking before the light again,
+the kettle louder than the plan —
+^bequest ^release(tide-500)>}
+```
+
+{<A letter that opens when a project ships: the condition is an act, not a clock, because the letter is ABOUT the act. ^example ^letter-on-outcome>}
+
+```
+{<Dear reader — if you are reading this, the thing shipped, and I want you
+to know what I could not say while it was still uncertain.
+^bequest ^release(outcome-project-ships)>}
+```
+
+{<An archive that unlocks by the same clock everything else decays on: a bequest with no outcome at all, only a distant tide, so that "what have you done for me lately" eventually stops mattering to it and it opens regardless. ^example ^archive>}
+
+```
+{<Everything under this stray was true the day it was written and is kept
+for the census, not for the reading.
+^bequest ^release(tide-1000)>}
+```
+
+## The verb
+
+{<`fleet bequest <file.rn> --tide <n> [--outcome <id>...] [--compile --out <path>] [--json]` (`fleet/src/bequest.ts`) reports every sealed sequence's status — sealed, open, or malformed — under the given tide and confirmed outcomes; `--outcome <id>` takes the id AFTER `outcome-` (so `--outcome project-ships` confirms `^release(outcome-project-ships)`). `--compile` cuts every still-sealed span at the byte level (mirroring `scripts/rn-compile-excluding.py`'s technique) and strips the remainder into a derived print, opening with the same `^print ^derived` header every generated file in this brief carries. Exit code: 0 for a clean report or compile regardless of how many bequests are sealed (sealed is a normal state, not a defect); 1 only for a malformed bequest or a parse failure; 2 for usage errors. ^spec ^verb ^load-bearing>}

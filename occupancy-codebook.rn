@@ -1,0 +1,110 @@
+#!renown/1.1
+# Occupancy codebook — agent output through Hue
+
+{<This is the codebook `fleet hue-report` (ADR-0047 Track J) implements: the
+mapping from a fleet verdict to a haptic pattern and a chord, and the
+recipient-profile reasoning behind routing agent output through touch and
+sound before prose. ^fact>}
+
+## 0 — Where this comes from
+
+{<The brief names `projection-proposal.rn` as the source for the
+recipient-profile and occupancy language. When this codebook was written
+that file was not yet on the branch (it was tracked into `main` by the same
+one-shot, ADR-0047, after this track finished); the occupancy reading was
+therefore taken from where it also lives, `portraits/sarthak-2026-09-02.rn`,
+and `projection-proposal.rn` is now in the tree for the reader who wants the
+original. ^decision ^source-correction>}
+
+> {<"The reading: dance, sign, music, touch — he reaches for the stack
+> through senses, and he wants the stack to reach bodies. That is the real
+> origin of "no lens is inherently privileged over another lens" in
+> READMEv2, and of occupancy as the most important field in a recipient's
+> profile: the channel that is free while he is reading and listening is
+> skin." — portraits/sarthak-2026-09-02.rn, line 52 ^fact>}
+
+> {<"**Occupancy negotiation, agent output first.** The recipient profile
+> ranks channels by what they are free during, not by bandwidth; skin is
+> free while he reads and listens. The highest-volume stream he resents
+> reading is agent output, and he is both sender and recipient, so no
+> codebook has to be negotiated with anyone. Route fleet reports through
+> Hue: a verdict as a haptic pattern while he reads, a merge as a chord
+> while he listens, the prose only when he asks. First consumer: fleet
+> reports." — portraits/sarthak-2026-09-02.rn, line 166 ^fact>}
+
+{<This file and `fleet/src/hue-report.ts` cite those two lines instead of
+the nonexistent proposal document. ^decision>}
+
+## 1 — The recipient-profile rule
+
+{<Occupancy ranks a channel by what it is FREE DURING, not by how much data
+it carries. Skin (touch) is free while he is reading text or listening to
+audio — a haptic pulse costs him nothing he was already spending elsewhere.
+Sound (a chord) is free while his eyes are busy but his ears are not.
+Prose is the expensive channel: it demands the same attention reading and
+writing already consume, so it is spent only when he explicitly asks for
+it (the verb's own human-readable summary line, printed only because he
+ran the command). ^fact>}
+
+{<He is both the sender and the recipient of agent output — the fleet
+produces it, he alone reads it — so, unlike a codebook shared between two
+strangers, there is no negotiation: this file simply states the mapping he
+would otherwise have to infer from tone of voice. ^judgment ^confidence[0.8]>}
+
+## 2 — The four verdicts, in touch
+
+{<Every verdict gets both a haptic pattern and a chord (not haptic-only for
+most and chord-only for one, as a literal reading of the portrait idea's
+own prose might suggest) — a reader who prefers sound to touch, or has a
+phone in a pocket, is never left with only one channel for any verdict.
+^decision>}
+
+| verdict | file | rhythm (what it feels like) |
+|---|---|---|
+| `pass` | `pass.ahap` | two quick, sharp transients — a confirming double tap |
+| `fail` | `fail.ahap` | one long, low-sharpness continuous buzz — a single dull weight |
+| `blocked` | `blocked.ahap` | three slow, evenly-spaced transients — a wait, knocking |
+| `merged` | `merged.ahap` | a sharp transient landing into a continuous swell — arrival, then settling |
+
+{<Each `.ahap` is a valid Apple Haptic and Audio Pattern file: `"Version":
+1.0` and a `Pattern` of `HapticTransient`/`HapticContinuous` events, each
+with `Time`, `EventParameters` for intensity and sharpness, and
+`EventDuration` on the continuous events. The four patterns differ in
+EVENT SHAPE — count and type, not only numeric intensity — so the
+difference survives even for a reader who cannot feel fine intensity
+gradients. ^fact>}
+
+## 3 — The four verdicts, in sound
+
+| verdict | file | chord (what it is) |
+|---|---|---|
+| `pass` | `pass.chord.json` | a bright major triad (C4-E4-G4) |
+| `fail` | `fail.chord.json` | a dissonant cluster (C4, C#4, F#4) — unsettled on purpose |
+| `blocked` | `blocked.chord.json` | an open, unresolved suspended interval, held longer |
+| `merged` | `merged.chord.json` | a full, resolved major-seventh landing |
+
+{<Each `.chord.json` names MIDI note numbers and a duration in seconds per
+note, `{schema: "hue-chord@1", verdict, notes: [{midi, durationSeconds}]}`.
+No audio is synthesized here — the codebook stops at the note list, which
+is the boundary Hue draws between the primitive (what the channel says)
+and a lens (what plays it, a synth, a phone's haptic engine, a MIDI
+device). ^fact>}
+
+## 4 — Determinism
+
+{<Every rhythm and chord is a fixed literal keyed only by the verdict
+string — no clock, no randomness, no model call — so `fleet hue-report
+--verdict pass` writes byte-identical files on every run, and the eight
+files under `fleet/reports/hue/` (all four verdicts, both channels) are a
+real, checked run, not a description of one. ^fact>}
+
+## 5 — What this codebook is not
+
+{<This is not the memore/moir judgment layer, and it is not a claim about
+what the fleet SHOULD report — `fleet hue-report` takes the verdict as
+given from whoever calls it (the merge gate, a CI step, a human). It is
+also not the lens mechanism in `personas-as-lenses.rn`: that file is about
+projecting WHICH content a reader sees; this one is about which CHANNEL
+carries a verdict he already knows the shape of. Both serve the same Hue
+principle — no lens, no channel, is inherently privileged — from two
+different primitives' worth of distance. ^judgment ^confidence[0.7]>}
