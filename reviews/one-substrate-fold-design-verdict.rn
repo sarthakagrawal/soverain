@@ -1,0 +1,267 @@
+#!renown/1.1
+# Design verdict — the one-substrate fold (T2.1), reviewed in isolation
+
+{<record: design-verdict
+schema: soverain/review@1
+subject: `design-questions/one-substrate-fold.rn` at e4006ca on `design/one-substrate-fold` (one commit ahead of `build/one-substrate-t1` at 8c7f5e6), task T2.1 of `plans/PLAN_arc-hue-one-substrate_20260902.rn` under [ADR-0048]
+reviewer: Claude Fable 5.1, isolated under ADR-0044 model policy v7 — did not author the design, did not edit it, wrote nothing outside `reviews/` and the reviewer's scratch directory
+authored: 2026-09-02
+verdict: APPROVE WITH AMENDMENTS — eight amendments, of which A1 through A4 are preconditions to dispatching T2.2, because each one names a place where the design's stated equations would make the Sonnet implementer build a flow the migration test rejects
+findings: 15 — block 0, amend 8, note 7
+rulings-treated-as-fixed: (a) influence rags live on the act's own sequence and RN208 compares the target's `^at` against the act's; (b) signal weights are policy, never written in a record, and `^corrects(<handle>)` spells supersession — both applied by the design and not re-litigated here
+^design-verdict ^t2-1 ^adr-0048 ^fable-review ^approve-with-amendments>}
+
+---
+
+## 1 — What was checked, and how
+
+{<Worktree identity. `git -C <scratch>/wt-fold log --oneline -3` returned e4006ca, 8c7f5e6, ee481cc, so the design was read from the worktree and not from `git show`. The developer checkout stayed at cd724f4 on `design/print-proposal` throughout; nothing was checked out, merged, or pushed. ^method ^identity ^confidence[1]>}
+
+{<Documents read in full, in the order the brief asked: `plans/PLAN_arc-hue-one-substrate_20260902.rn` (261 lines); `adr/0048-one-substrate-two-evaluators.rn`; `principles/will.rn` including the appended 2026-09-02 amendment (lines 217–225); `will-and-memoir-theory-review.rn` (253 lines, T1–T9, D1–D9, §4 gauge, §7 owed-to-spec); the design itself, all 284 lines; T1's `vocabulary/memoir.rn`, `packages/renown-algebra/src/influence.ts` (646 lines), every record under `conformance/memoir/records/` and `conformance/memoir/adversarial/`, `conformance/memoir/{harness,invariants.test,vocabulary.test}.ts`, and `conformance/memoir/records/renown-registry.json`; the shipped evaluator `fleet/src/will/{tide,evaluator,attention,decay,rational}.ts`; `fleet/test/will-{evaluator,tide,attention,house-ledger,git-ledger,replay}.test.ts` in full and a test census over all seventeen `fleet/test/will-*.test.ts`; `fleet/examples/will/evaluation.json`; `packages/memore/dist/memore.js` by grep for every mechanism the design cites; `README.md` §Hue and §Arc on main (cd724f4) and on the fold branch; `adr/0036-likes-write-and-decay.rn`; `adr/0027` by grep; `will-rename-proposal.rn` §8; `design-questions/w3-memore-representation.rn`; `specs/contracts/m5-interfaces.rn` by grep; `DECISIONS.rn` by grep on both branches. ^method ^inputs ^confidence[1]>}
+
+{<Commands run, each cited where its output bears. `bun test conformance/memoir packages/renown-algebra` in the worktree: 175 pass, 0 fail, 1238 expect calls across 10 files — T1's baseline is green before anything is judged against it. A reviewer-written `order-proof.ts` over every corpus record (finding F-carrier below). A reviewer-written `tag-dump.ts` printing the written meta-trees of five lexing probes and of the design itself. `bun run renown check` on five probe files and on the design (exit 0 on the design). `grep -c` census of `test(` per fleet will test file. A direct call of the fleet's `evaluateWill` on the committed fixture was attempted and is reported under F7 exactly as far as it got. ^method ^commands ^confidence[1]>}
+
+{<What was confirmed and is not repeated as a finding, so the findings section carries only defects. The carrier order: over `reverse(influenceGraph(record).order)`, every declarer precedes its target and every nested node precedes its container, on all fourteen corpus records (chain-of-four through will-tide-contact-sheet; 0 failures over 33 edges and 18 containment pairs), and the design's own stated hole — a `^moir` writing its own `^at` earlier than its container's — was reproduced as a probe: the reversed order is `dec > the-mem > early-moir`, parent before child, exactly the case RN209 closes. The tie-break's first stage is forced by T1's start-byte key (influence.ts:360–370). The tide identity, `carried = r·prior.will`, `freshMint = snapshot(asOf) − snapshot(prior.asOf)`, `will = max(0, carried + freshMint + attentionMint)` (tide.ts:245–262); the floor `rational(1, 1_048_576)` (tide.ts:70); β = 1/2 and maxDepth = 4 pinned in `shadowTidePolicy` (tide.ts:150–151); r³ from decay.ts:21–23; exact rationals sign-normalized and reduced (rational.ts:17–39); `signalWeights` with refund and revert at −1 and correction at 0 (tide.ts:144–146); the four supersession checks (evaluator.ts:80–92); strongest-materiality-per-target with the "did not multiply attribution" exclusion (evaluator.ts:128–139) against `shareMatrix` summing (influence.ts:411); `attention.ts`'s vanish contract verbatim (attention.ts:98–100). The memore claims: `narrativeTree(entry, record, scores.get(record.versionId))` (memore.js:276), ties on ascending version id (:279), `mode: input.now === undefined ? "novel" : "now"` (:284), `now` and `novel` mutually exclusive (:267–268), record-count decay `2n ** (records.length − outcomeIndex − 1)` (:226–231), `deskHeadAt` (:239), and a direct `@soverain/writ-core` import (:2); `packages/memore` untracked on main with only `dist/`, the three tests on `wip/writ-redesign-2026-08-21`, and `fleet/test/third-outcomes.test.ts:133` naming memore-not-on-main confirmed. The test census: 99 fleet tests plus 3 memore tests = 102, matching the table file for file; every named row exists; the retired test is "canonicalizes semantically identical memory inputs" (wip branch, memore.test.ts:10). The design's four corpus defects: all four confirmed (F7). The five open questions' citations: `w3` line 13 carries the `unblocks` sentence; m5-interfaces.rn:47–48 forbids the writ-core import; the design's quotations of `will.rn` §Attention, §one-parameter and the amendment are verbatim. ^confirmed ^carrier ^ledger ^memoir ^corpus ^tests ^confidence[0.95]>}
+
+---
+
+## 2 — Findings
+
+{<record: finding
+id: F1
+severity: amend
+title: the shipped flow does not attenuate the hop onto a principle, and the design's operator says it does
+claim: §2 line 68 states the shipped operator as `Σ_{j ≤ min(L, maxDepth)} (β Sᵀ)^j m` — β on every hop. The fleet multiplies by `hopAttenuation` only on a work-to-work hop and carries a work-to-principle hop at the bare allocation, every depth the work holds, with no depth increment.
+evidence: evaluator.ts:209–213 (`if (event.target.kind === "principle") { ... addVector(principleComponents, vector, allocation) }` — no β) against :217–222 (`if (depth >= policy.maxDepth) continue; ... multiply(allocation, policy.hopAttenuation)` — β and depth+1 on the work hop). The numbers the design itself cites prove it: will-evaluator.test.ts:29–35 pins component 8 and will 17 for a single work-to-principle edge with one external influence — 10 × 4/5 = 8 with no β; under the design's operator it is 4, will 9. will-evaluator.test.ts:39–43 pins component 5 for later→earlier→principle — 10 · 1 · β = 5 at `earlier`, then 5 unattenuated onto the principle; under the design's operator 5/2. will-evaluator.test.ts:68–81 pins 25 at maxDepth 2 — 100 · β · β with the principle hop free; under the design's operator 25/2. Every re-expressed fixture maps the fleet's principle onto a `^moir` (will-evaluation-example.rn:6, will-evaluator-backward.rn:6), so a T2.2 that implements line 68 as written fails the migration test on every fixture that has a moir target.
+cure: replace line 68's operator sentence with the fleet's rule stated on the record: an edge whose target is a `^mem` carries `allocation × β`, raises the vector's depth by one, and is skipped when the source vector's depth is at or above `maxDepth`; an edge whose target is a `^moir` carries `allocation × 1`, raises no depth, and receives every depth the source holds. Say that the record's `^moir` is the fleet's principle target. Keep the sentence that both parameters are pinned inputs printed beside the rate. Note in §2's T2 paragraph (line 70) that tier masses are then per depth of the mem-to-mem chain, with the moir hop outside the count.
+^finding ^amend ^mandatory ^beta ^principle-hop ^confidence[0.95]>}
+
+{<record: finding
+id: F2
+severity: amend
+title: the flow is a per-kind vector indexed by depth, and the scalarization adds the seed before it floors — neither is stated
+claim: the design's recurrence `w(n) = m(n) + Σ share(k,n)·w(k)` (line 22) and its magnitude paragraph (line 46) describe a scalar per node and "summed, with the total floored at sourceSeed". The fleet flows a `ValueVector` per kind per depth and scalarizes only at the principle; the scalar starts AT the seed and is then floored at it.
+evidence: evaluator.ts:18 (`type ValueVector = Partial<Record<ValueKind, Rational>>`), :192 (`Map<string, Map<number, ValueVector>>`), :196–203 (vectors keyed by depth). Scalarization at :228–237: `let scalar = policy.sourceSeed; ... scalar = add(scalar, weighted); ... scalar = maximum(policy.sourceSeed, scalar)` — 17 is 1 + 8·2, which the design's phrasing would read as max(1, 16) = 16. The cap is symmetric (:232, `negate(cap)`) and applies to the aggregated per-kind component at the target, which is why a scalar flow cannot reproduce will-evaluator.test.ts:78–80 — the reported component is the UNCAPPED 25 and the will is built from the capped 10. Depth truncation is a property of path length, not of a node, so a node reached at depths 2 and 5 under maxDepth 4 keeps one and drops the other; only a depth-indexed accumulator expresses that.
+cure: in §2, state the accumulator as `(node, depth) → kind → Rational`; state that scalarization happens only where a value is printed or compared — `will = max(seed, seed + Σ_k weight_k · cap_k(component_k))`, cap symmetric at ±cap, components printed uncapped; and say that the migration test compares the fleet's `components`, `will`, `freshMint`, `carried`, `attentionMint` and `contactSheet` at the handle the fixture maps the principle to (the `^moir`), since per-work values have no fleet counterpart.
+^finding ^amend ^mandatory ^vector ^depth ^scalarization ^confidence[0.95]>}
+
+{<record: finding
+id: F3
+severity: amend
+title: the design keys a mint at its `^about` work but never says what an outcome's own `^influence` rag does
+claim: §1 line 38 gives the work rule — the mint is keyed at `^about(<handle>)` when written, else at the mem's own handle — and the corpus writes both `^about(w)` and `^influence(w[1])` on every re-expressed outcome. Read as an edge, the outcome node holds the mint and flows it through one extra attenuated hop; read as inert, the mint sits at `w` at depth 0. The two readings differ on every fixture and the design chooses neither.
+evidence: will-evaluation-example.rn:4 (the corpus's own mapping note: a value event "becomes a `^mem(outcome)` carrying `^about` ... declaring influence on the work it mints for") and :10 (`^handle(epsilon) ^about(work-will-example) ... ^influence(work-will-example[1])`); the same pair on will-evaluator-backward.rn:12, will-evaluator-depth.rn:14, will-evaluator-correction.rn:10, will-tide-attention-pool.rn:14, will-house-ledger.rn:12. The fleet has no such node: `directValues.get(workKey(event.work))` (evaluator.ts:167–171) puts the amount at the work at depth 0. Under the edge reading, will-evaluator-depth's chain gains a hop and maxDepth 1 no longer yields "undefined" (will-evaluator.test.ts:77).
+cure: one sentence in §1 after the work rule: "A `^mem(outcome)` carrying `^about(w)` contributes its unit-scaled amount to `m` at `w`, depth zero, and nothing at its own handle; its own `^influence` rags are inert, and a conformance check refuses an outcome edge that names anything but its `^about` work." Add the check to §8's below-the-bar list beside RN209 and RN210.
+^finding ^amend ^mandatory ^mint-placement ^about ^confidence[0.9]>}
+
+{<record: finding
+id: F4
+severity: amend
+title: potential converts only at positive, non-like outcomes and splits proportionally — the design converts at any outcome
+claim: §2 line 60 says the potential converts "at a `^mem(outcome)` on that work". The fleet excludes like-unit events and non-positive values from claiming, and divides a pool among a work's several qualifying outcomes in proportion to each one's value. A refund on a work carrying attention would, under the design as written, convert the potential and add it to a negative mint with a positive sign.
+evidence: attention.ts:139–140 (`if (event.unit === "like") continue; if (compare(event.value, ZERO) <= 0) continue;`), :148–155 (proportional split by value); will-attention.test.ts:119–127 (two outcomes split), :129–133 (like never claims), :135–139 (refund never competes). All three tests are marked "survives" in the design's table, so the property is meant to hold.
+cure: restate line 60's conversion clause: "converts at the tide's outcomes on `w` whose unit is not `like` and whose unit-scaled amount is strictly positive, divided among them in proportion to that amount; when no such outcome occurs the potential stays unconverted (carried, under the amendment's default)." Under the pre-amendment pinning this is exactly `claimAttentionPools`, which is what the migration test needs.
+^finding ^amend ^mandatory ^potential ^conversion ^confidence[0.95]>}
+
+{<record: finding
+id: F5
+severity: amend
+title: the contact-sheet tier is decided by unit in the fleet, by mem kind in the design
+claim: §2 line 82 reads `^mem(outcome)` as substantive and `^mem(like)` as the like tier. The fleet decides the tier by `event.unit === "like"` — an outcome-kind event with unit `like` is like-tier.
+evidence: tide.ts:171–173 (`function isLike(event) { return event.unit === "like"; }`) and :206–208; the corpus carries exactly that case, will-house-ledger.rn:16 (`^mem(outcome) ^value-kind(rsvp) ^unit(like)`), which under the design's rule would write a substantive entry and under the fleet a like-tier one. (That record is defective for another reason — F7 item 6 — but the rule must be stated either way.)
+cure: line 82: "like tier iff the mem is `^mem(like)` or carries `^unit(like)`; every other value-bearing mem is substantive, refunds and reverts included (tide.ts narrowing 3)."
+^finding ^amend ^contact-sheet ^unit ^confidence[0.9]>}
+
+{<record: finding
+id: F6
+severity: amend
+title: the fusion is a dependent fold, not a banana split, and the "fused equals separate" mutation cannot go red
+claim: §4 line 120 cites Fokkinga's law with `ψ ∘ F π₂` — the memoir algebra seeing only memoir components — and in the same sequence says "the memoir half reads the ledger half through `π₁`". Those are different folds. What the design builds is one list fold with a product accumulator whose second component reads the first; the law that holds is `π₁ ∘ cata⟨φ ∘ F π₁, ψ'⟩ = cata φ` (the ledger is unaffected by being paired) and `memoir = memoirGiven(tide)` (the memoir is defined over a finished ledger). The property test's mutation — "drop `π₂` from the pair algebra and rebuild the memoir from a second traversal" — computes precisely the separate answer, so "fused equals separate" stays green under it.
+evidence: design lines 120 and 130; theory review line 64, which carries the same gloss ("the memoir algebra takes the tide algebra's value as its ranking" under the banana-split name), so the imprecision is inherited, not invented. On the brief's question whether a well-foundedness argument is needed beyond finiteness: yes — both folds are list folds over a chosen order (theory §2.3 says so of the influence half), the memoir half needs children before parents and the ranking needs `w` final at the node, and the design's line 122 supplies exactly that argument; RN209 is its guard, and the reviewer's probe shows the guard is load-bearing (parent before child without it).
+cure: restate line 120 as a dependent pair — "`⟨Ledger, Memoir⟩` with `ψ : F(Ledger × Memoir) → Memoir`; `π₁` of the fused fold equals the ledger fold by the fusion law, and the separate memoir is the memoir fold run over a finished ledger" — and replace the mutation with one that turns the test red: "rank a mem's moirs by the `w` read before their declarers are folded (run the memoir half in ascending order)". Keep line 122 as the well-foundedness argument; it is correct.
+^finding ^amend ^fusion ^t6 ^dependent-fold ^confidence[0.9]>}
+
+{<record: finding
+id: F7
+severity: amend
+title: the four corpus defects are confirmed, and two more the migration test would fail on
+claim: the design's list at line 228 is right on all four counts and short by two.
+evidence: (1) confirmed — will-tide.test.ts:151 puts the like on `workId: "work:liked"` and :154 asserts a sheet of length two; will-tide-contact-sheet.rn:8 writes `^about(work-a)`, collapsing it to one subject. (2) confirmed — will-evaluator.test.ts:90 builds the correction as `valueEvent(item, 4, { ... correctsEventId: original.eventId })`, so its work is `work:corrected` and its kind stays `realized-net-revenue`; will-evaluator-correction.rn:12 writes `^about(epsilon)`. (3) confirmed — the same line writes `^value-kind(correction)`, a kind the policy weights at zero, where the test asserts the component is 4 and the will 9 (:93). (4) confirmed — will-evaluator.test.ts:94 writes `valueEvent(item, 100, { kind: "refund" })`, a positive 100 whose sign is the policy's −1 (:96 asserts `reversals` contains `refund`); will-evaluator-correction.rn:14 writes `^amount(n[-100],d[1])`. (5) NEW — will-evaluation-example.rn:8 writes `^influence(b-and-w-thinking[1])` with the note "the share is the whole of what was declared inside the house"; the committed fixture's influence event carries one external influence (evaluation.json:94–96, `"WCAG 2.2 — perceivable and operable presentation"`), and the fleet charges one supporting unit per external name in the denominator (evaluator.ts:142–148), so the share is 4/(4+1) = 4/5, not 1. The design's own line 72 states that rule; the record contradicts it. On the same structure will-evaluator.test.ts:29–35 pins 8 and 17; a share of 1 gives 10 and 21. The reviewer's direct `evaluateWill` call on the committed fixture did not reach a number: it throws `WillValidationError: signalWeights.subscription is required; signalWeights.rsvp is required; signalWeights.tool-download is required` — the fixture's policy (evaluation.json:33–43) predates the three value kinds ratified 2026-08-31 — so the 8/17 is derived from evaluator.ts:140–148 and the test's identical structure, and T2.2's migration test must pin which policy it evaluates that record under (the fixture's, widened by the three kinds). (6) NEW — will-house-ledger.rn:16 re-expresses line o2 (kind rsvp, unit like) as a `^mem(outcome)` "carried across unchanged"; the fleet's reader rejects that line as malformed — will-house-ledger.test.ts:32 asserts `malformedLines: 2` for that log and :39 asserts `events toHaveLength(2)` — so the record holds an event the fleet never stored, and T1.2's done-when ("round-trip to the same event list the fleet tests consume") is not met by that record. A seventh, structural and numerically inert under F3's rule: will-tide-conservation.rn:10 turns the fleet's influence EVENT into a decision node `work-b`; under the act-carries-the-rag ruling the design applies, that event is the `^influence(influence-honesty[1])` rag on `work-a`'s own sequence, which line 8 already carries, so `work-b` and line 12's `^influence(work-b[1])` are edges the fleet does not have.
+cure: extend the line-228 list with (5) share 4/5 — `^influence(b-and-w-thinking[0.8])` — and (6) delete the theta sequence or move it to a note line; add the `work-b` observation to the record's note. All are single-rag edits; none is a defect of the design.
+^finding ^amend ^corpus-defects ^migration ^confidence[0.95]>}
+
+{<record: finding
+id: F8
+severity: amend
+title: four citations are inexact, and two of them carry an argument
+claim: (a) line 80 says will-tide.test.ts's "every value kind flows through the tide's components without floats" "pins that all twelve kinds survive the path"; (b) line 148 says the same test "mints on both kinds" (refund and revert); (c) line 68 says the hop-depth test "pins three different answers at maxDepth 1, 2 and 4 over one four-edge chain"; (d) line 124 says influence.ts has "three rational operations".
+evidence: (a, b) will-tide.test.ts:223 — `const kinds: readonly ValueKind[] = ["explicit-acceptance", "deployment", "verified-reuse"]` — three kinds, none negative. The conclusion that a tide can go negative stands on will-evaluator.test.ts:94–96 and tide.ts:144–145, which is what should be cited. (c) will-evaluator.test.ts:76 and :78 evaluate maxDepth 1 and 2; 4 is the policy default and is not evaluated there; the work chain has three edges (third→second→first→principle). (d) influence.ts:181–238 defines reduce, add, multiply, compare, isZero, format and fromDecimal.
+cure: re-cite (a) and (b) to the refund test and the policy; correct (c) to "two answers, at maxDepth 1 and 2, over a three-edge chain"; correct (d) or drop the count.
+^finding ^amend ^citations ^confidence[0.95]>}
+
+{<record: finding
+id: F9
+severity: note
+title: the rational spelling claims are right, but the design's self-demonstration is hollow
+claim: §5 line 150 says "This document's own sequences write the spelling, so it is demonstrated to lex rather than asserted to." Every spelling in the design is inside backticks, and backticked text writes no tag.
+evidence: the reviewer's `tag-dump.ts` over the design: 273 written tags, of which `will` and `amount` occur zero times and `potential` twice as a bare rag (lines 58 and 60, harmless outside a house-record corpus). The lexing claims themselves are confirmed by five probes under `bun run renown check` and the parser: `^will(n[-13],d[32])` writes `will` with children `n` (scalar −13) and `d` (scalar 32); `^will[13/32]` fails RN004 "malformed tag token", as the design says the collapse needs a spec item; `^will(n-13,d32)` writes a child NAMED `n-13` carrying no modifier — the design's grammar claim, exactly; `^will(n13,d32)` writes `n` (13). The sign-and-reduction invariants match rational.ts:17–27.
+cure: drop the sentence, or cite conformance/memoir/vocabulary.test.ts:237, which already pins "R0.1's glued spelling `n13` cannot carry a negative numerator".
+^finding ^note ^r0-1 ^lexing ^confidence[1]>}
+
+{<record: finding
+id: F10
+severity: note
+title: the README line numbers resolve on the fold branch and are four lines off on main
+claim: every `README:NNN` in the design (695, 750, 756, 759, 761, 797, 802, 809, 812) lands on the quoted sentence in the fold branch's README.md; on main at cd724f4 the same sentences sit four lines later (the `relevance(boundary_normalization) // 13/32` line is 809 there and 813 on main).
+evidence: `git diff --stat cd724f4 design/one-substrate-fold -- README.md` — 216 insertions, 220 deletions; the §Arc parenthetical about `relevance()` being unexported exists on main only.
+cure: keep the quoted phrases (already present) and renumber at rebase, or say which README the numbers index.
+^finding ^note ^readme ^confidence[1]>}
+
+{<record: finding
+id: F11
+severity: note
+title: "a moir ranks by its own will" is warranted; one adjacent README sentence needs a stated reading, and the ranking key needs a definition
+claim: the brief's check 3. README (fold branch) :807–809 — "the relevance of a narrative is the decayed will that has flowed to it" and `relevance(boundary_normalization) // 13/32`, a narrative's own number — and :800 "decision to the narratives it declared" warrant per-moir will; the shipped uniform score per memory (memore.js:276) is the defect the design names. The contrary reading is the rest of :800: "narrative to the memory that taught it, and on down to the reflections beneath" reads as flow along CONTAINMENT (moir to mem to reflection), which neither the fleet nor the design has; `will.rn` §What flows says "along declared influence edges only". Separately, §3 line 98 states the catamorphism `meaning(s) = value(s) ⊕ Σ meaning(children) ⊕ Σ meaning(rags)` and never defines ⊕ for the ranking key, while line 100 ranks by "own will"; a reader can take ⊕ as summing children's will into the parent, which is a containment flow.
+cure: one sentence in §3: "containment carries no will (`will.rn` §What flows, 'only'); ⊕ builds the tree, and the ranking key at every node is `w(s)` alone; README:800's 'on down to the reflections beneath' holds only where a reflection is itself a declared target."
+^finding ^note ^memoir ^containment ^confidence[0.85]>}
+
+{<record: finding
+id: F12
+severity: note
+title: the house rule is consistent with the constitution and R0.2; three sentences would close what it leaves implicit
+claim: the brief's check 6. §6 matches `will.rn` §Nomenclature ("Value is always per-house — no house's ledger is ever pooled into another's implicitly") and [ADR-0048] §5's R0.2; RN203 refuses a cross-house edge statically (influence.ts:578–586) and evaluator.ts:96–98 refuses another principal's events dynamically, as the design says.
+evidence: three loose ends. (a) `will.rn`:22–26 also says "the agent is the evaluator principal of its own house", while the design's desk model writes an agent's mems into the root house under `^author`; the design should say that an agent's own house RECORD exists when the agent is an evaluator principal in its own right (its own revealed acts), so one agent may appear as `^author` in the root record and as `^house` in its own, two records never pooled. (b) README (fold) :695 says "one renown document per agent" — the contrary reading of R0.2 — and is not cited. (c) line 168's "RN203 refuses it twice over" is rhetorical: influence.ts:575–586 is an if/else-if, one diagnostic per edge.
+cure: add (a) and (b) as one sentence each in §6; soften (c).
+^finding ^note ^house ^r0-2 ^confidence[0.85]>}
+
+{<record: finding
+id: F13
+severity: note
+title: the two orchestrator rulings are not findable in DECISIONS.rn on either branch
+claim: the design's header says both rulings are "recorded in DECISIONS"; the brief says the same. Not verified.
+evidence: `grep` of `DECISIONS.rn` on the developer checkout (cd724f4) and on `design/one-substrate-fold` for RN208, `^corrects`, "signal weights are policy" and "act's own" finds no 2026-09-02 entry; the 2026-09-02 entries are at lines 266, 268, 270, 272 and (checkout only) 304, none of which is the ruling. The rulings are treated as fixed here per the brief; the DECISIONS line should land before T2.2 dispatches so the implementer can cite it.
+cure: the coordinator's line, not the design's.
+^finding ^note ^rulings ^not-verified ^confidence[0.9]>}
+
+{<record: finding
+id: F14
+severity: note
+title: one table row misdescribes what it re-expresses
+claim: line 214 says the git-ledger's "two ruling-health tests, the live-corpus test, and both idempotent-ingestion tests ... assert on `store.events()`".
+evidence: will-git-ledger.test.ts:185–209 assert on `report.rulings` and `report.rulingLikeLinesSkipped`, not on the store; `store.events()` is read only at :218, :239, :247 and :256 (the live-corpus test and the two ingestion tests). The two ruling-health tests are parser properties and survive; the split is nearer 10/3 than 8/5. No number moves, and the gate count the design names (zero differing rationals) is unaffected.
+cure: move the two rows to "survives" or state the actual assertion.
+^finding ^note ^test-table ^confidence[0.9]>}
+
+{<record: finding
+id: F15
+severity: note
+title: the two replay tests the table marks as surviving are red on main
+claim: line 196 gives `fleet/test/will-replay.test.ts` as 2 survive / 0 / 0. In this checkout at cd724f4, with `fleet/src/will`, `fleet/examples/will` and the test file clean against main, `bun test fleet/test/will-replay.test.ts` reports 0 pass, 2 fail: both tests throw `WillValidationError` from `evaluateWill` (evaluator.ts:152) because the committed fixture's policy lacks the `subscription`, `rsvp` and `tool-download` signal weights the contract now requires. "Survives unchanged" is true of the assertions and false of the colour.
+evidence: the test run above; evaluation.json:33–43 (nine signal weights); contracts.ts's `validateWillPolicy` requiring twelve. This matters to T2.2 because `will-evaluation-example.rn` re-expresses exactly this fixture and the migration test replays it against the fleet's number, which the fleet cannot currently produce.
+cure: a three-line fixture repair in `fleet/examples/will/evaluation.json` (the three weights, each 1/1 as `shadowTidePolicy` sets them) — a fleet fix, owed before the migration test can be green on that record; note it in §7 beside the corpus defects.
+^finding ^note ^replay ^fixture ^confidence[0.95]>}
+
+---
+
+## 3 — The five open questions
+
+{<record: open-assessment
+id: open-F1
+question: hopAttenuation and maxDepth against the one-knob rule
+level: L6+ for the derivation, sub-L6 for the default
+why: setting β to r reinterprets a ratified mechanism's flow; the precedent the design cites — the r³ fix — was ratified by Sarthak's own pass (`will.rn`:110–117, ADR-0036 amendment), and ADR-0027:29–31 pins "every other floating parameter stays Sarthak-tuned". The default (carry both as pinned policy, print them beside r, move no number) changes nothing anyone ratified and is sub-L6; take it now. Two things the design should add before it files: the same "second knob" argument reaches `signalWeights` and `materialityWeights`, which §2 treats as policy without alarm, so the honest framing is that the one-parameter rule is about CLOCKS and shape functions (ADR-0036 §3, will-rename-proposal §8) and β is the one policy number that is clock-shaped, a geometric decay per hop; and under F1's cure the principle hop is already unattenuated, so "β := r" would still leave an asymmetry to name.
+recommendation: default now; file the derivation with those two observations attached.
+^open ^l6 ^default-sub-l6 ^confidence[0.85]>}
+
+{<record: open-assessment
+id: open-F2
+question: do likes accumulate potential
+level: L6+
+why: it changes minted numbers under ADR-0036, which is Sarthak's O8 ruling, and the sentence that widens likes to potential (`will.rn`:225) is the agent-authored implementation note, not his verbatim words at :221 — though "attention/interactions received" arguably includes a like. The default (a pinned `likesFeedPotential` field, false on the migration fixtures, true for new tides) is sub-L6, costs one field, and keeps every historical replay byte-identical; take it.
+recommendation: as the design recommends, with the default; the ruling request should quote both `will.rn`:221 and ADR-0036 §1 side by side.
+^open ^l6 ^default-sub-l6 ^confidence[0.85]>}
+
+{<record: open-assessment
+id: open-F3
+question: does unconverted potential carry across tides or vanish
+level: L6+ by the amendment's own flag
+why: `will.rn`:225 marks the carry as "a default and flagged" for him to overrule; a reviewer cannot un-flag it. The default is carry, per the amendment's one-parameter argument (a per-tide vanish is a second clock), and the reversal is the one the amendment states — carry set to zero, nothing else changes. Either way the potential accumulator is printed as an observable, which is the part T2.2 must build regardless.
+recommendation: carry, as defaulted; one pinned field.
+^open ^l6 ^default-sub-l6 ^confidence[0.9]>}
+
+{<record: open-assessment
+id: open-F4
+question: a rational scale type in the renown spec
+level: L6+ for the spec item, sub-L6 for the conformance check
+why: it is a change to the primitive's public grammar; the plan's orchestrator protocol names any byte in `specs/normative/` as a stop condition routed to Sarthak, and theory §7 files it "owed to the spec, decided by its owner". The reviewer's probe confirms the present state: `^will[13/32]` is RN004 today. The conformance check the design proposes — every share in `conformance/memoir/` has a denominator that is a product of twos and fives — is sub-L6 and cheap; take it now so a third fails loudly.
+recommendation: the two-atom bracketed spelling everywhere until the scale type lands; file the item; add the check.
+^open ^l6 ^default-sub-l6 ^confidence[0.9]>}
+
+{<record: open-assessment
+id: open-F5
+question: may hue-core touch writ
+level: sub-L6
+why: the design's recommendation — `memoir(record, { at, members })` with the caller resolving the desk head — keeps m5-interfaces.rn:47–48's prohibition intact, keeps the fold pure as influence.ts is, and needs no ruling; the m5-supersession question `w3` line 13 leaves open is L6+ but no engine depends on its answer once the membership is passed in. The shipped `dist/memore.js:2` import is the violation T4.4's lint would catch, and retiring it is T4.3's job.
+recommendation: as designed; an L5 engineer decides it.
+^open ^sub-l6 ^layering ^confidence[0.9]>}
+
+---
+
+## 4 — Verdict
+
+{<APPROVE WITH AMENDMENTS. The design's structure is right and its load-bearing claims survive checking: the reversed carrier serves both algebras (proved on the corpus, hole reproduced), the tide identity, floor, β, maxDepth, r³, the rational discipline and the supersession checks are read correctly from the shipped code, the four corpus defects are real, the rational spelling is right, the house rule is consistent, and the test table is honest to within one row. What is wrong is confined to the ledger algebra's equations — the operator, the accumulator's shape, the mint's placement and the conversion rule — and each is cured by a sentence. Nothing here makes T2.2 build the wrong THING; four of them would make it build the wrong FLOW, so they are preconditions to dispatch rather than notes. ^verdict ^approve-with-amendments ^confidence[0.9]>}
+
+The amendments, numbered, each cured by a named edit:
+
+| # | cures | edit |
+|---|---|---|
+| A1 | F1 | §2 line 68: replace the operator sentence with the mem-target / moir-target rule (β and depth on mem targets; bare allocation, all depths, on moir targets); footnote line 70's tier sentence |
+| A2 | F2 | §2 lines 22 and 46: state the accumulator as `(node, depth) → kind → Rational`; state `will = max(seed, seed + Σ weight·cap(component))` with the symmetric cap and uncapped printed components; name what the migration test compares and at which handle |
+| A3 | F3 | §1 after line 38: the outcome's amount lands at its `^about` work at depth zero and its own `^influence` rags are inert; add the conformance check to §8's below-the-bar list |
+| A4 | F4 | §2 line 60: conversion only at non-like, strictly positive outcomes on the work, split proportionally; otherwise the potential stays unconverted |
+| A5 | F5 | §2 line 82: like tier iff `^mem(like)` or `^unit(like)` |
+| A6 | F6 | §4 line 120: restate as a dependent pair with the `π₁` fusion law; line 130: replace the mutation with "rank before declarers are folded" |
+| A7 | F7 | §7 line 228: add corpus defects (5) share 4/5 in will-evaluation-example.rn and (6) the rejected o2 line in will-house-ledger.rn; note the `work-b` node in will-tide-conservation.rn |
+| A8 | F8 | lines 68, 80, 124, 148: re-cite as stated in F8 |
+
+{<Preconditions to dispatching T2.2: A1, A2, A3, A4. A5 through A8 may land in the same edit or the next; F9 through F14 are notes the author may take or leave, except F13, which is the coordinator's line to write. Re-review is not required if the eight edits are made as named; a diff of the design against e4006ca is enough for the gate to confirm them. ^verdict ^preconditions ^confidence[0.9]>}
+
+---
+
+## 5 — What T2.2 must be told
+
+Binding constraints, derived from the design as amended; each is checkable against the file and line it names.
+
+{<1. The carrier is `influenceGraph(record).order` from `packages/renown-algebra/src/influence.ts`, folded in REVERSE; `checkRecord(record)` returning no diagnostic is the precondition and a record with any RN2xx is not folded. Add RN209 (a nested sequence's written `^at` may not precede its container's) and RN210 (one edge per declarer–target pair) as designed, plus the outcome-edge check of A3. The tie-break's second stage (pinned VersionId, else start byte) is gauge: it may move ranks among equal values and must move no value. ^constraint ^carrier>}
+
+{<2. Rationals are `fleet/src/will/rational.ts` reused — sign in the numerator, denominator at least one, reduced by gcd — and `influence.ts`'s share operations collapse into it; `parseRational` rejects anything else, so no float can enter through a share, a policy field or a print. ^constraint ^rational>}
+
+{<3. A `^mem(outcome)` contributes `amount × unitScales[unit]` under its `^value-kind` to the accumulator at its `^about` work (else its own handle) at depth zero, and nothing at its own handle; its own `^influence` rags carry nothing. `^unit(like)` scales to zero under the shadow policy (tide.ts:125–126). Thought, decision, result and ruling mems contribute zero. ^constraint ^mint>}
+
+{<4. The accumulator is per node, per depth, per kind (evaluator.ts:192). An edge onto a `^mem` carries `allocation × β`, raises depth by one, and is skipped when the source depth is at or above `maxDepth`; an edge onto a `^moir` carries `allocation × 1`, raises no depth, and receives every depth the source holds (evaluator.ts:209–222). Shares are the record's resolved shares; a row sums to at most one (RN202) and leakage is legal. β = 1/2 and maxDepth = 4 are pinned policy fields, printed beside r in every tide print. ^constraint ^flow>}
+
+{<5. Supersession: a mem carrying `^corrects(<handle>)` supersedes its target before any mint, after the fleet's four checks (evaluator.ts:80–92) — same house, same mem kind, not earlier than its target, not weaker in sensitivity; the superseded mem stays in the record and is excluded with the message the fleet uses. ^constraint ^corrects>}
+
+{<6. Scalarization happens only where a value is printed or compared: `will = max(seed, seed + Σ_k weight_k · cap_k(component_k))` with the cap symmetric at ±cap (evaluator.ts:228–237); components are printed uncapped; signal weights are read from the pinned policy by `^value-kind` and never from the record — `^signal-weight` is accepted for one release as a no-op that must equal exactly one. ^constraint ^scalarization>}
+
+{<7. The tide identity, verbatim from tide.ts:245–262: `carried = r · prior.will`; `freshMint = evaluate(cutoff = asOf) − evaluate(cutoff = prior.asOf)` under one pinned policy; `will = max(0, carried + freshMint + converted)`; per-kind components decay by r, drop when zero, and add the component delta; the clamp is applied once, last, per tide, and the linearity property (T3) is stated on the unclamped accumulator. ^constraint ^tide>}
+
+{<8. Potential per work: `P += r³` per `^mem(attention)` naming it (`weakestTouchWeight(r)`, decay.ts:21–23) and per `^mem(like)` iff the pinned field `likesFeedPotential`; `P` carries at rate r across tides iff the pinned field `potentialCarries`; `P` converts only at the tide's outcomes on that work whose unit is not `like` and whose unit-scaled amount is strictly positive, split among them in proportion to that amount (attention.ts:132–156), then resets. The migration fixtures are pinned with `potentialCarries = false` and `likesFeedPotential = false` and must reproduce `attentionMint` exactly; the print carries `^potential` per work and the converted amount as its own field (`will.rn`:145–146). ^constraint ^potential>}
+
+{<9. The contact sheet, verbatim from tide.ts:181–219: like tier iff `^mem(like)` or `^unit(like)`, created at r³ only when the subject is absent, decayed by r each tide, dropped below `1/1048576` carried as a constant; every other value-bearing mem writes weight one and renews; `^mem(attention)` never touches it; nothing reads it. ^constraint ^contact-sheet>}
+
+{<10. The memoir ranks every `^moir` by its own `w`, descending, then by the gauge; top level is the moirs whose container is a `^mem`, reflections recursively beneath; containment carries no will and ⊕ builds the tree only. `about` filters and `limit` truncates after the ranking is computed over the whole record. `memoir(record, { at, members })` takes the desk membership as an argument and imports nothing from writ-core. Provenance rags `^author`, `^at`, `^house` are copied onto every printed node; the fold never reads or writes `^will` in a house record (RN205). ^constraint ^memoir>}
+
+{<11. Prints: every signed rational as `^name(n[<int>],d[<int>])`, reduced and sign-normalized; `^observable` on per-node will, per-house totals, per-work potential, tier masses, multipliers, contact-sheet weights and the Campbell floor; `^ordering` on every rank a tie-break touched; `^shadow` on every ledger print while the wall is unlanded; r, β, maxDepth, `potentialCarries` and `likesFeedPotential` printed as pinned inputs. ^constraint ^print>}
+
+{<12. The migration test, red first: fix the six corpus records F7 names, then compare — at the handle each fixture maps the fleet's principle to — the fleet's `will`, `components`, `freshMint`, `carried`, `attentionMint` and `contactSheet`, tide for tide; one differing rational fails. Per-work values in the fold have no fleet counterpart and are not compared. ^constraint ^migration>}
+
+{<13. The property tests of the design's table, with A6's mutation for "fused equals separate", T4 restated with the converted-potential term subtracted, linearity on the unclamped accumulator, nilpotency via `nilpotencyDegree` and `longestPath`, and replay byte-identical twice. ^constraint ^properties>}
+
+{<14. Layering: `packages/renown-algebra/src/fold/{ledger,memoir,fused}.ts` import nothing from `fleet/`, `hue-core`, `arc-core`, any product, or `writ-core`; the only cross-package reach is the rational module's move out of `fleet/src/will/`, which T3.1 owns. ^constraint ^layering>}
+
+{<15. The four L6+ opens are built at their defaults and nowhere else: β and maxDepth carried and printed; `likesFeedPotential` and `potentialCarries` as pinned fields; the bracketed spelling plus the twos-and-fives conformance check. No default is hard-coded where a field would do, so each ruling costs one edit. ^constraint ^opens>}
+
+## Changelog
+
+- 2026-09-02: v1, the isolated design review of e4006ca. {<Nothing edited outside `reviews/`; the order proof, the tag dump and the five lexing probes live in the reviewer's scratch directory and are described, not committed. ^status ^confidence[1]>}
