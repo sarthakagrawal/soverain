@@ -60,12 +60,14 @@
  *   after the declarer's. Value flows backward; an edge that does not is the
  *   will evaluator's "not revision-ordered" rejection, and it is what breaks
  *   the strict triangularity the nilpotency theorem rests on. ^code ^rn208>}
- * - {<`RN209` at-missing — a node with no `^at` at all, on either end of a
- *   declared `^influence` edge: it declares one, or one names it as a target.
- *   The registry's `required` only means a WRITTEN `^at` must carry a
- *   modifier (`checkDeclarations` is per-occurrence); it cannot require the
- *   name be written at all, so a node that omits `^at` entirely is silent to
- *   RN006 and has no place in the topological order — loud here instead.
+ * - {<`RN209` at-missing — ANY node with no `^at` at all, not merely one on
+ *   either end of a declared `^influence` edge: a top-level outcome with no
+ *   `^at` and no edge of its own was silently dropped from every tide window
+ *   before this widened, since nothing else touched it. The registry's
+ *   `required` only means a WRITTEN `^at` must carry a modifier
+ *   (`checkDeclarations` is per-occurrence); it cannot require the name be
+ *   written at all, so a node that omits `^at` entirely is silent to RN006
+ *   and has no place in the topological order — loud here instead.
  *   ^code ^rn209>}
  * - {<`RN210` handle-duplicate — two sequences in the same house write the
  *   same `^handle`. The vocabulary's rule ("a handle is unique within a
@@ -77,6 +79,12 @@
  *   `^moir` in the record — the same failure RN203 reports for `^influence`,
  *   on the sibling rag that names a work without declaring influence on it.
  *   ^code ^rn211>}
+ * - {<`RN212` corrects-unresolved — a `^corrects(<handle>)` names no
+ *   `^mem(outcome)` in the record, in the declarer's own house, at or before
+ *   the declarer's own `^at`: unresolved, resolved to a non-outcome kind, or
+ *   resolved to an event that has not happened yet are all this code, because
+ *   all three mean "there is nothing here for this correction to correct".
+ *   ^code ^rn212>}
  */
 import {
   metaTree,
@@ -102,7 +110,8 @@ export type RnInvariantCode =
   | "RN208"
   | "RN209"
   | "RN210"
-  | "RN211";
+  | "RN211"
+  | "RN212";
 
 /** Structurally a `RenownDiagnostic` with the RN2xx block in place of `RnCode`. */
 export interface InvariantDiagnostic {
@@ -283,9 +292,38 @@ export interface InfluenceGraph {
   readonly order: readonly SequenceId[];
   /** The same order, by handle. */
   readonly handles: readonly string[];
+  /** First-occurrence-wins by bare handle: correct whenever a handle is unique
+   * across the record, which RN210 makes the common case. Ambiguous when the
+   * same handle is legally reused in two different houses — use `nodesByHouse`
+   * to resolve a `^influence`/`^corrects` target, which never is. */
   readonly nodes: ReadonlyMap<string, InfluenceNode>;
+  /** Every node keyed by `nodeKey(house, handle)` — exact, never ambiguous
+   * across houses, because a handle is unique WITHIN a house (RN210) even when
+   * it repeats across two different ones. */
+  readonly nodesByHouse: ReadonlyMap<string, InfluenceNode>;
   /** The sparse share matrix: rows keyed by the DECLARING node's handle. */
   readonly shares: ReadonlyMap<string, readonly InfluenceEdge[]>;
+}
+
+/** {<`nodes` cannot be keyed by bare handle alone: two different houses may
+ * legally share one (RN210 scopes uniqueness to a house), and "first
+ * occurrence wins" silently resolved a declarer's own in-house target to the
+ * WRONG house's node, raising a false RN203. This is the exact key every
+ * house-scoped lookup uses instead. ^decision ^house-scoped-keys ^why>} */
+function nodeKey(house: string | null, handle: string): string {
+  return `${house ?? ""} ${handle}`;
+}
+
+/**
+ * Resolves a `^influence`/`^corrects` target: the declarer's OWN house first
+ * (exact, via `nodesByHouse`), any house second — for the cross-house
+ * diagnostic, and ONLY for that; the returned node's `.house` still names
+ * where it actually lives, so a caller comparing it against the declarer's
+ * own house catches the mismatch. `undefined` when the handle resolves
+ * nowhere in the record at all.
+ */
+function resolveTarget(built: InfluenceGraph, declarerHouse: string | null, handle: string): InfluenceNode | undefined {
+  return built.nodesByHouse.get(nodeKey(declarerHouse, handle)) ?? built.nodes.get(handle);
 }
 
 function spanOf(graph: RenownGraph, id: SequenceId): SourceSpan | null {
@@ -361,6 +399,7 @@ function shareOf(modifier: Modifier | null): Rational | null {
  */
 export function influenceGraph(graph: RenownGraph): InfluenceGraph {
   const nodes = new Map<string, InfluenceNode>();
+  const nodesByHouse = new Map<string, InfluenceNode>();
   const ordered: InfluenceNode[] = [];
   for (const id of textSequences(graph)) {
     const handle = writtenSoleMeta(graph, id, "handle");
@@ -380,6 +419,10 @@ export function influenceGraph(graph: RenownGraph): InfluenceGraph {
       span: spanOf(graph, id),
     };
     if (!nodes.has(key)) nodes.set(key, node);
+    // Last-occurrence-wins here is a non-issue: RN210 is the diagnostic for two
+    // sequences sharing (house, handle), so a well-formed record never collides
+    // at this key; an ill-formed one raises RN210 regardless of which survives.
+    nodesByHouse.set(nodeKey(node.house, key), node);
     ordered.push(node);
   }
 
@@ -417,6 +460,7 @@ export function influenceGraph(graph: RenownGraph): InfluenceGraph {
     order: sorted.map((node) => node.sequence),
     handles: sorted.map((node) => node.handle),
     nodes,
+    nodesByHouse,
     shares,
   };
 }
@@ -598,7 +642,7 @@ export function checkRecord(graph: RenownGraph): readonly InvariantDiagnostic[] 
   for (const [from, edges] of built.shares) {
     const declarer = built.nodes.get(from);
     for (const edge of edges) {
-      const target = built.nodes.get(edge.to);
+      const target = declarer !== undefined ? resolveTarget(built, declarer.house, edge.to) : built.nodes.get(edge.to);
       if (target === undefined) {
         found.push(diagnostic("RN203", `\`^influence(${edge.to})\` resolves to no \`^mem\` or \`^moir\` in this record`, edge.span));
       } else if (declarer !== undefined && declarer.house !== target.house) {
@@ -668,33 +712,20 @@ export function checkRecord(graph: RenownGraph): readonly InvariantDiagnostic[] 
     );
   }
 
-  // RN209 — a node on either end of a declared edge with no `^at` at all.
-  // Reported once per offending node, not once per edge that touches it.
-  const noAtReported = new Set<string>();
-  for (const [from, edges] of built.shares) {
-    const declarer = built.nodes.get(from);
-    if (declarer !== undefined && declarer.at === null && !noAtReported.has(from)) {
-      noAtReported.add(from);
+  // RN209 — every node with no `^at` at all, not merely ones touching a
+  // declared edge: a top-level outcome with no ^at and no edge is silently
+  // dropped from every tide window today, with nothing else to catch it.
+  // `nodesByHouse` gives one entry per (house, handle) pair, which is every
+  // distinct node in a record RN210 has not already flagged.
+  for (const node of built.nodesByHouse.values()) {
+    if (node.at === null) {
       found.push(
         diagnostic(
           "RN209",
-          `\`${from}\` declares influence but carries no \`^at\`; a node with no moment has no place in the topological order`,
-          declarer.span,
+          `\`${node.handle}\` carries no \`^at\` at all; a node with no moment has no place in the topological order`,
+          node.span,
         ),
       );
-    }
-    for (const edge of edges) {
-      const target = built.nodes.get(edge.to);
-      if (target !== undefined && target.at === null && !noAtReported.has(edge.to)) {
-        noAtReported.add(edge.to);
-        found.push(
-          diagnostic(
-            "RN209",
-            `\`${edge.to}\` is named by an \`^influence\` edge but carries no \`^at\`; a node with no moment has no place in the topological order`,
-            target.span,
-          ),
-        );
-      }
     }
   }
 
@@ -705,7 +736,7 @@ export function checkRecord(graph: RenownGraph): readonly InvariantDiagnostic[] 
     const handle = writtenSoleMeta(graph, id, "handle");
     if (handle === null) continue;
     const house = scopedSoleMeta(graph, id, "house");
-    const key = `${house ?? ""} ${handle}`;
+    const key = nodeKey(house, handle);
     const span = spanOf(graph, id);
     if (!firstHandleOccurrence.has(key)) {
       firstHandleOccurrence.set(key, span);
@@ -733,6 +764,43 @@ export function checkRecord(graph: RenownGraph): readonly InvariantDiagnostic[] 
           spanOf(graph, pair.occurrence),
         ),
       );
+    }
+  }
+
+  // RN212 — `^corrects(<handle>)` names no `^mem(outcome)` in this record, in
+  // the declarer's own house, at or before the declarer's own `^at`.
+  for (const id of textSequences(graph)) {
+    const declarerHouse = scopedSoleMeta(graph, id, "house");
+    const declarerAt = scopedScalar(graph, id, "at");
+    for (const pair of writtenTags(graph, id)) {
+      if (pair.name !== "corrects") continue;
+      const targetHandle = metaTree(graph, pair.occurrence).children[0]?.name ?? null;
+      const span = spanOf(graph, pair.occurrence);
+      if (targetHandle === null) continue;
+      const target = resolveTarget(built, declarerHouse, targetHandle);
+      if (target === undefined || target.house !== declarerHouse) {
+        found.push(diagnostic("RN212", `\`^corrects(${targetHandle})\` resolves to no \`^mem(outcome)\` in this record`, span));
+        continue;
+      }
+      if (target.kind !== "outcome") {
+        found.push(
+          diagnostic(
+            "RN212",
+            `\`^corrects(${targetHandle})\` names \`${targetHandle}\`, a \`^mem(${target.kind ?? "?"})\`, not a \`^mem(outcome)\`; only an outcome mints, so only an outcome can be corrected`,
+            span,
+          ),
+        );
+        continue;
+      }
+      if (declarerAt !== null && target.at !== null && BigInt(target.at) > BigInt(declarerAt)) {
+        found.push(
+          diagnostic(
+            "RN212",
+            `\`^corrects(${targetHandle})\` names an event at ${target.at}, after the declarer's own ${declarerAt}; a correction cannot correct an event that has not happened yet`,
+            span,
+          ),
+        );
+      }
     }
   }
 

@@ -11,6 +11,8 @@
  * owns the corpus half.
  */
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import fc from "fast-check";
 
 import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
@@ -23,6 +25,7 @@ import {
   addShare,
   reduceShare,
   compareShare,
+  shareFromDecimal,
   MEM_KINDS,
   VALUE_KINDS,
   VALUE_KIND_ALIASES,
@@ -46,6 +49,20 @@ function mem(handle: string, at: number, extra = "", kind = "decision"): string 
 }
 
 const rational = (numerator: string, denominator: string): Rational => ({ numerator, denominator });
+
+/** T1.2's own corpus, read straight off disk — a `nilpotencyDegree` mutant
+ * that just returns 1 passes every INLINE fixture above (they are all small),
+ * so this reads the real, larger corpus records to catch it. */
+const CORPUS_DIR = join(import.meta.dir, "..", "..", "..", "conformance", "memoir", "records");
+function parseCorpusRecord(name: string): RenownGraph {
+  const documentId = `records/${name}`;
+  const outcome = parseDocument(readFileSync(join(CORPUS_DIR, name), "utf8"), {
+    documentId: documentId as DocumentId,
+    profile: markdownProfile,
+  });
+  if (!outcome.ok) throw new Error(outcome.diagnostics.map((d) => `${d.code} ${d.message}`).join("; "));
+  return outcome.graph;
+}
 
 // ─── The graph itself ────────────────────────────────────────────────────────
 
@@ -179,6 +196,25 @@ describe("RN202 — no row of shares sums above one", () => {
       [mem("a", 10), mem("b", 20), mem("c", 30), mem("d", 40, "^influence(a[0.33],b[0.56],c[0.11])")].join("\n\n"),
     );
     expect(codes(graph)).toEqual([]);
+  });
+
+  test("shareFromDecimal keeps precision past 1e-6 — a double-rounded implementation would lose it", () => {
+    // A `Number(text)` round-trip is exact to about 15-17 significant digits,
+    // but a mutant that rounds AT 1e-6 (e.g. `Math.round(x * 1e6) / 1e6`
+    // before converting to a rational) would turn 0.1234567 into 0.123457.
+    expect(shareFromDecimal("0.1234567")).toEqual({ numerator: "1234567", denominator: "10000000" });
+  });
+
+  test("a[0.5000004],b[0.4999997]: exact sum 10000001/10000000, a hair above one — 1e-6 rounding would miss it", () => {
+    // Rounded to six decimal places, 0.5000004 -> 0.500000 and 0.4999997 ->
+    // 0.500000, summing to exactly 1 and reporting nothing; the exact sum is
+    // 5000004/10000000 + 4999997/10000000 = 10000001/10000000, strictly above one.
+    const graph = parse(
+      [mem("a", 10), mem("b", 20), mem("c", 30, "^influence(a[0.5000004],b[0.4999997])")].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN202");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("10000001/10000000");
   });
 });
 
@@ -434,6 +470,108 @@ describe("RN211 — `^about` resolves to a node in this record", () => {
   });
 });
 
+// ─── RN203, house-scoped: the same handle legally reused in two houses ───────
+
+describe("RN203 — house-scoped resolution: the same handle in two houses, first-occurrence-wins fixed", () => {
+  test("a declarer resolves its OWN house's twin first: no false RN203", () => {
+    const graph = parse(
+      [
+        `{<m ^mem(thought) ^at[10] ^author(a) ^house(house-a) ^handle(twin)>}`,
+        `{<m ^mem(thought) ^at[10] ^author(a) ^house(house-b) ^handle(twin)>}`,
+        `{<m ^mem(decision) ^at[20] ^author(a) ^house(house-b) ^handle(declarer) ^influence(twin[1])>}`,
+      ].join("\n\n"),
+    );
+    expect(codes(graph)).not.toContain("RN203");
+    const built = influenceGraph(graph);
+    const edge = built.shares.get("declarer")![0]!;
+    expect(edge.to).toBe("twin");
+  });
+
+  test("its mirror: a declarer with no twin of its own resolves the OTHER house's, and RN203 correctly fires", () => {
+    const graph = parse(
+      [
+        `{<m ^mem(thought) ^at[10] ^author(a) ^house(house-a) ^handle(twin)>}`,
+        `{<m ^mem(thought) ^at[10] ^author(a) ^house(house-b) ^handle(twin)>}`,
+        `{<m ^mem(decision) ^at[20] ^author(a) ^house(house-c) ^handle(declarer) ^influence(twin[1])>}`,
+      ].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN203");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("house");
+  });
+});
+
+// ─── RN209, widened: every node with no `^at`, not merely edge endpoints ─────
+
+describe("RN209 — widened to every node in the record, not merely ones touching an edge", () => {
+  test("a top-level outcome with no ^at and no edge of its own is still reported", () => {
+    const graph = parse(
+      `{<m ^mem(outcome) ^author(a) ^house(h) ^handle(orphan) ^value-kind(explicit-acceptance) ^unit(count) ^amount(n[1],d[1])>}`,
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN209");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("orphan");
+  });
+
+  test("a node WITH ^at and no edges is silent", () => {
+    expect(codes(parse(mem("alpha", 10)))).not.toContain("RN209");
+  });
+});
+
+// ─── RN212 · `^corrects` resolves to a `^mem(outcome)`, same house, at or before ─
+
+describe("RN212 — `^corrects` resolves to a `^mem(outcome)`, same house, at or before the declarer", () => {
+  test("an unresolved target is reported, by name", () => {
+    const graph = parse(`{<m ^mem(outcome) ^at[10] ^author(a) ^house(h) ^handle(correction) ^corrects(nowhere)>}`);
+    const found = checkRecord(graph).filter((d) => d.code === "RN212");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("nowhere");
+  });
+
+  test("a target that resolves but is not an outcome is reported", () => {
+    const graph = parse(
+      [
+        mem("original", 10, "", "decision"),
+        `{<m ^mem(outcome) ^at[20] ^author(a) ^house(h) ^handle(correction) ^corrects(original)>}`,
+      ].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN212");
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("not a");
+  });
+
+  test("a target dated AFTER the declarer is reported — a correction cannot correct the future", () => {
+    const graph = parse(
+      [
+        mem("original", 20, "", "outcome"),
+        `{<m ^mem(outcome) ^at[10] ^author(a) ^house(h) ^handle(correction) ^corrects(original)>}`,
+      ].join("\n\n"),
+    );
+    const found = checkRecord(graph).filter((d) => d.code === "RN212");
+    expect(found).toHaveLength(1);
+  });
+
+  test("a target in another house is reported, never silently pooled", () => {
+    const graph = parse(
+      [
+        `{<m ^mem(outcome) ^at[10] ^author(a) ^house(other) ^handle(original)>}`,
+        `{<m ^mem(outcome) ^at[20] ^author(a) ^house(h) ^handle(correction) ^corrects(original)>}`,
+      ].join("\n\n"),
+    );
+    expect(codes(graph)).toContain("RN212");
+  });
+
+  test("a valid correction — same house, an outcome, AT the declarer's own moment — is silent: 'at or before', not strictly before", () => {
+    const graph = parse(
+      [
+        mem("original", 10, "", "outcome"),
+        `{<m ^mem(outcome) ^at[10] ^author(a) ^house(h) ^handle(correction) ^corrects(original)>}`,
+      ].join("\n\n"),
+    );
+    expect(checkRecord(graph).filter((d) => d.code === "RN212")).toEqual([]);
+  });
+});
+
 // ─── Exact rational arithmetic ───────────────────────────────────────────────
 
 describe("the exact rational carrier", () => {
@@ -488,6 +626,31 @@ function dagRecord(n: number, edges: readonly (readonly [number, number])[]): Re
   }
   return parse(lines.join("\n\n"));
 }
+
+// ─── nilpotencyDegree, exact — a mutant that always returns 1 must fail ──────
+
+describe("nilpotencyDegree is EXACTLY longestPath + 1 on the corpus's own chains and diamonds", () => {
+  test("chain-of-four.rn: three edges in a straight line, degree 4", () => {
+    const built = influenceGraph(parseCorpusRecord("chain-of-four.rn"));
+    expect(longestPath(built)).toBe(3);
+    expect(nilpotencyDegree(built)).toBe(4);
+    expect(nilpotencyDegree(built)).toBe(longestPath(built) + 1);
+  });
+
+  test("diamond.rn: two two-edge paths converging, degree 3", () => {
+    const built = influenceGraph(parseCorpusRecord("diamond.rn"));
+    expect(longestPath(built)).toBe(2);
+    expect(nilpotencyDegree(built)).toBe(3);
+    expect(nilpotencyDegree(built)).toBe(longestPath(built) + 1);
+  });
+
+  test("will-evaluator-depth.rn: the mint's own outcome, two hops back, to the principle — three edges, degree 4", () => {
+    const built = influenceGraph(parseCorpusRecord("will-evaluator-depth.rn"));
+    expect(longestPath(built)).toBe(3);
+    expect(nilpotencyDegree(built)).toBe(4);
+    expect(nilpotencyDegree(built)).toBe(longestPath(built) + 1);
+  });
+});
 
 describe("property — nilpotency and back-edges over random DAGs", () => {
   test("nilpotency degree is at most the longest path, plus one", () => {
