@@ -177,6 +177,21 @@ Accepted, and no seat may promote its own expectation into a verdict.
    shape in §4 — it is the difference between a module and a dead dispatch.
 5. **PHASES D AND E** as the plan states them. D2's measurement re-run is owed
    against the post-AD2 design (§6).
+6. **AT THE B-COMPLETE SEAM, BEFORE ANY PHASE C DISPATCH: re-gate the build
+   contract in full**, from a fresh Fable seat, over the drift-repaired text as
+   it stands at that commit. This is SCHEDULED, not optional. The contract has
+   not been gated since its second pass while the ADR converged through six, and
+   the pre-dispatch section read caught five drift defects that a gate should
+   have caught — a design gate that certifies the ADR while the contract drifts
+   is a gate on the wrong artifact. THE BRIEF: verify every §2/§3/§4 sentence
+   against the round-8 ADR digest (`7eb3ed02…6215d61a`); verify the five repaired
+   drifts stayed repaired (§2.3(b)'s lock rule, §3's save-sequence scoping,
+   §3's k4b, §4's events.ts row, §4's import-specifier rule); verify §7's
+   traceability table against the suites AS THEY EXIST at that commit, not as
+   they were promised; and run the BIDIRECTIONAL BOUNDARY SWEEP over the
+   contract's own universals — that defect class was found in the ADR at T7 and
+   nothing has ever looked for it here. It runs at B-complete and not sooner
+   because a gate certifies a FIXED artifact or it certifies nothing.
 
 ## 3 — What run 2 actually did
 
@@ -221,21 +236,74 @@ amendment REMOVED, not only for the law it changed. ^hazard ^subordination>}
 
 {<TWO IMPLEMENTATION DISPATCHES DIED ON AN OUTPUT-TOKEN LIMIT while READING. A
 Sonnet agent pointed at a large contract and told to "read the spec" burns its
-output budget on reading and never writes a line. The dispatch that worked wrote
-the entire specification INTO THE PROMPT and told the agent to read exactly one
-file — the frozen test suite — and run exactly one command, with `| tail -25` on
-every test invocation. Do that. ^hazard ^dispatch-shape>}
+output budget on reading and never writes a line. THE SHAPE THAT WORKS, now FIVE
+clauses, and clause 4 is written the way it is because its first form CAUSED a
+second death: (1) write the entire specification INTO the prompt; (2) name
+exactly the file the agent may read — the frozen suite; (3) require `| tail -25`
+on every test invocation and forbid running the whole directory; (4) INLINE THE
+EXACT EXPORT SIGNATURES AND REFUSAL BEHAVIOUR of every symbol the module will
+call, so NO sibling read is needed — license a read only as a named fallback,
+and when licensing one, require it be ABSORBED SILENTLY (no quoting contents
+back, no summarising at length), because the ceiling is spent on OUTPUT and a
+read that is re-narrated costs twice; (5) REQUIRE THE MODULE TO BE BUILT IN
+SEVERAL SMALL Write/Edit CALLS — skeleton, then fill each function — because the
+64000 limit is PER RESPONSE, so many small responses are immune where one
+monolithic response dies.
 
-{<A VACUOUS GREEN IS EASIER TO PRODUCE THAN A RED. Run 2 measured the ADR's
-RNL01 warning count in a worktree with no `node_modules` and got a confident
-ZERO from a command that had actually failed to load its own module. The number
-was only caught because it disagreed with a second measurement. Any check run in
-a fresh worktree is suspect until you have seen it produce a non-trivial result
-there. A stray `expect(cost).toBeLessThaOrEqual;` — a property reference, not a
-call — was also written and caught during this run's suite edits, which is the
-same disease at the assertion level. ^hazard ^vacuous-green ^new>}
+AND CLAUSE 5 BREAKS FILE-EXISTENCE WAITERS, which is worth knowing before it
+misleads someone. An agent building incrementally creates the file EARLY and
+fills it over many calls, so "the file exists" no longer means "the module is
+done" — a poll on existence fires on a skeleton whose exports are absent, and the
+suite then fails with a missing-export error that looks exactly like a failed
+dispatch. Wait on the AGENT'S OWN COMPLETION NOTIFICATION, never on the file.
+This run polled existence, found a 220-line file with no `export` keyword in it
+at all, and had to check the mtime and the tail to establish that the agent was
+alive and mid-build rather than dead — one step from re-dispatching a second
+writer onto a file already being written, which is the failure the single-writer
+rule exists to prevent.
 
-## 4b — LANDING THE THIRD DOCS TRANCHE, if this seat is not the one who lands it
+The history, because it is the argument for the exact wording: `microcommit.ts`
+was forced off-script by a prompt that GESTURED at a sibling's exports, so clause
+4 was added as "name exact signatures OR license the read". `anchor.ts` took the
+first branch and succeeded. `chain.ts` took the second and was TERMINATED at the
+64000 ceiling with nothing written, dying in the reading phase. The disjunction
+was the defect — the branches are not equivalent and only the first is safe.
+^hazard ^dispatch-shape ^five-clauses ^clause-4-corrected ^waiter>}
+
+{<AND READ THE CONTRACT SECTION THE MODULE IS BUILT FROM, IMMEDIATELY BEFORE
+DISPATCHING IT. This is the run's highest-yield practice — five defects in four
+dispatches, every one in the section the implementer would have used. §5's
+subordination clause points at SUITES; nothing pointed at §2 itself, and §2
+drifted behind the ADR at every amendment. The full contract re-gate is SCHEDULED
+at the B-complete seam (§2 step 6 below) and this read is the cheap layer beneath
+it, not a substitute. ^hazard ^pre-dispatch-read>}
+
+{<A FRESH WORKTREE LIES IN BOTH DIRECTIONS, and this run produced both in one
+day. VACUOUS GREEN: run 2 measured the ADR's RNL01 warning count in a worktree
+with no `node_modules` and got a confident ZERO from a command that had actually
+failed to load its own module; it was caught only because it disagreed with a
+second measurement. PHANTOM RED: to let the pre-commit hook's `renown check` run
+at all — it FAILS CLOSED when it cannot resolve `@soverain/renown-core` — this
+seat symlinked `node_modules` from an installed sibling and hand-made the ten
+`renown-index` delegation links. Sufficient for the CHECKER, NOT for the SUITE:
+the merge gate reviewing that worktree ran the full suite under the borrowed
+scaffold and got **1354 pass / 246 fail / 69 errors**, then re-ran it after a
+proper `bun install --frozen-lockfile` plus SEVENTEEN hand-made `@soverain` links
+(bun creates none) and got the true **2210 / 12 skip / 1 fail**. THE RULE: a
+worktree is either properly installed or it is used only for reading and for
+single-file checks whose success you have independently confirmed; never quote a
+suite number from a worktree whose install you did not perform. Neither failure
+announced itself as anything but a result. A stray
+`expect(cost).toBeLessThaOrEqual;` — a property reference, not a call — was also
+written and caught during this run's suite edits, which is the same disease at
+the assertion level. ^hazard ^vacuous-green ^phantom-red ^both-directions>}
+
+## 4b — EXECUTED. Kept as the landing procedure, which four tranches now used
+
+{<STATUS: executed. The third docs tranche landed at `0d64cd1`, and the Phase A
+closure tranche used this same procedure again. The section stays because the
+procedure below is what four separate landings followed and the next one should
+follow too — not because anything here is still owed. ^executed>}
 
 {<Written so the top-level session can land it without this seat, because its
 merge gate may return to that session instead. THE CANDIDATE is the working tree
