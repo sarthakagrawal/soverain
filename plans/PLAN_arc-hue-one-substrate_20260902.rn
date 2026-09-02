@@ -1,0 +1,262 @@
+#!renown/1.1
+# PLAN — one substrate, two evaluators: memore in Hue and the will engine in Arc, over renown records
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-09-02 (Claude Fable 5.1, Claude Code) — for an Opus 5 orchestrator under ADR-0044 model policy v7
+status: DRAFT — conditional on the P0 items; nothing staged
+subject: build the will engine as Arc and memore as Hue so that one renown record defines both a memoir object and the thing that earns or allocates will, and the two engines are two folds over that record
+ruling: Sarthak, 2026-09-02 01:55 EDT, verbatim — "I want memore and will engine to both use renown files as what defines a memoir object and something that allocates or earns will, and for memore and will engine to be different ways of evaluating the same underlying data structure."
+governs: packages/ (new hue-core, arc-core; renown-algebra), fleet/src/will/ (moves), packages/memore (retired into hue-core), conformance/, adr/, design-questions/w3 (answered by this ruling), README.md §Hue and §Arc (his commit), principles/will.rn (dated note only)
+theory: will-and-memoir-theory-review.rn — T1–T9 are the acceptance properties; D8 is the defect this plan removes
+executes-as: Opus 5 orchestrates; Sonnet 5 executes every task marked executor sonnet-5; Fable reviews every design and gates every merge; Sarthak rules P0
+^plan ^arc ^hue ^one-substrate ^model-policy-v7>}
+
+## 0 — The shape, and why in this order
+
+{<The record comes first and the engines come second, because the ruling is about the record: a memoir object IS a renown file, and the thing that earns will IS a renown file. So the plan's first deliverable is a declared vocabulary and a conformance corpus of records, with no engine at all; the two engines are then written as folds over records that already parse, and their first acceptance test is that the folds agree with the existing implementations on the existing fixtures. ^decision ^ordering ^confidence[0.9]>}
+
+{<Both engines are spines. A tide is a pinned deterministic evaluator (content-addressed, exact rationals, byte-identical replay) and so is a memoir compile (ranking by will, roots first, reflections beneath lessons). Neither has a tissue. So both run under Klint as sprints whose tissue is empty, and the projection that prints a memoir or a ledger is a print target in the sense of `projection-proposal.rn`. Nothing new is invented at the primitive layer: renown holds the record, writ holds its history, Klint runs the evaluators, Hue and Arc are the two readings. ^decision ^no-new-primitive ^confidence[0.85]>}
+
+{<The wall precondition stands. Everything Arc computes runs in shadow — advisory, labeled `^shadow` in every tide print, never an input to `allows()`, a scope grant, a promotion or an epoch change — until Harkness provable separation lands and the ledger is walled from the agents it values (`principles/will.rn` §wall precondition). Building the engine before the wall is permitted; using it load-bearingly is not. Arc's network protocol is not in this plan; it stays where `plans/PLAN_six-primitives_20260901.rn` T3.1 put it, designed after this substrate exists and built after the wall. ^constraint ^wall ^confidence[0.95]>}
+
+{<Names. Sarthak's sentence places the will engine "in Arc" and memore "in Hue"; this plan reads that as curing those two names for these two packages and uses `packages/hue-core` and `packages/arc-core` (headless; umbrellas `hue` and `arc` later, per the six-primitives plan's T1.3). If he rules otherwise the rename ledger absorbs it at one edit per identifier. ^decision ^naming ^confidence[0.7] ^reversible>}
+
+---
+
+## P0 — Rulings and settled inputs (nothing past this phase starts without them)
+
+{<**Settled by the ruling: w3.** "Memore stores renown, or JSON?" is answered yes — renown from the first version — and transcribed onto `design-questions/w3-memore-representation.rn` on 2026-09-02; the questions viewer is re-embedded and republished. The shipped `packages/memore` JSON store is a prototype and is retired by T4.3 below. ^settled ^w3 ^confidence[0.95]>}
+
+{<record: ruling-request
+id: R0.1
+question: How does a tide print carry an exact rational? Renown modifiers are decimals, intervals and sets; `13/32` has no spelling.
+options: two meta-tags `^will(n13,d32)` (no grammar change, ugly) || a decimal only when it terminates and two meta-tags otherwise (two spellings, worse) || a rational scale type in the registry, `^will[13/32]`, a spec change through the probabilistic proposal's staged path
+recommendation: option one now, option three filed against the spec (theory review §7, owed-to-spec); the engines must not wait on a grammar change
+default-if-silent: option one
+^ruling-request ^rational ^confidence[0.8]>}
+
+{<record: ruling-request
+id: R0.2
+question: One record per house, as a writ desk — is the house the agent (one record per agent, as README §Memore says) or the evaluator principal (one record per lens house, with agents' memories nested), and may a human's house record hold mems appended by the audit loop of the agents he runs?
+recommendation: one record per house = evaluator principal; each agent's memory is a desk inside it; the human's revealed acts (merge, accept, deploy, rulings) are `^mem(outcome)` sequences in the house record. This is what makes "value is per-house, never pooled" a property of the file layout.
+default-if-silent: as recommended
+^ruling-request ^house ^confidence[0.75]>}
+
+{<record: ruling-request
+id: R0.3
+question: Does the memoir fold READ will (hue-core depends on arc-core's tide) or do both folds run fused in one evaluator package that hue-core and arc-core both import?
+recommendation: fused, in `packages/renown-algebra` (which already holds the containment fold and Möbius machinery): one evaluator, two prints. hue-core and arc-core each import the algebra and own only their print. Theory review T6 is the warrant — one traversal computes both — and it keeps the headless import direction clean.
+default-if-silent: as recommended
+^ruling-request ^fused ^confidence[0.8]>}
+
+{<Deliverable of P0: one ADR, "one substrate, two evaluators", recording the ruling verbatim, the w3 fold, and R0.1–R0.3 as answered; reviewed by Fable for whether each ruling is stated so a task can be checked against it. ^task ^p0-deliverable ^review(fable) ^confidence[0.9]>}
+
+---
+
+## P1 — The record: vocabulary, corpus, invariants (no engine)
+
+{<record: task
+id: T1.1
+title: declare the memoir vocabulary as typed rags
+executor: sonnet-5
+inputs: README.md §Memore (the `^memory(kind) ^at ^author ^narrative ^influence` shapes), READMEv2.md §Hue (mem/moir), principles/will.rn (value kinds, attention, likes), renown/renown-probabilistic-proposal.rn (declared scale types)
+outputs: `vocabulary/memoir.rn` — declarations for `mem(kind)` with kind in {thought, decision, result, outcome, attention, like, ruling}, `moir`, `at` (integer epoch), `author(scope)`, `house(name)`, `influence(<name>[share])` with share a probability in [0,1], `value-kind(name)` over the constitution's permanent list, `signal-weight`; a compiled registry the index enforces (RN006 on violation)
+done-when: a record using every declared tag compiles; one using `^influence(x[1.5])` fails RN006; the declaration set is monotone (adding it fails no existing conformance fixture except the ones written to fail)
+red-first: the failing fixtures, before the declarations exist
+mutation: widen share to [0,2] — the domain test must fail
+gate: fable
+effort: S
+^task ^vocabulary ^confidence[0.85]>}
+
+{<record: task
+id: T1.2
+title: the conformance corpus of records
+executor: sonnet-5
+inputs: T1.1; fleet/test/will-*.test.ts fixtures (the existing ledger events); packages/memore/test (the JSON memories)
+outputs: `conformance/memoir/` — at least: a one-agent record with thoughts, decisions, results, two moirs on one mem and a reflection beneath a moir; a record with a confirmed outcome declaring influence on two moirs with shares summing to one; a record whose shares sum below one (leakage); a record with a diamond (two decisions declaring the same moir) and one with a chain of length four; the EXISTING will fixtures re-expressed as records, event for event; each with a golden parse (sequence tree, written and inherited rags, influence edges, topological order)
+done-when: every record parses with `renown check`; goldens are byte-stable across two runs; the re-expressed will fixtures round-trip to the same event list the fleet tests consume today
+red-first: the golden files, empty
+mutation: reorder two `^at` values so an influence edge points forward in time — the corpus test must fail on acyclicity
+gate: fable
+effort: M
+^task ^corpus ^confidence[0.85]>}
+
+{<record: task
+id: T1.3
+title: the record invariants, as compile-time checks
+executor: sonnet-5
+inputs: theory review T1 and T2; T1.2
+outputs: in `packages/renown-algebra`: `influenceGraph(record)` producing the share matrix over the topological order; checks that the graph is acyclic (T1's premise), that no row sum exceeds one (T2's premise), that every `^influence` target resolves to a `^moir` or `^mem` in the same house; violations are diagnostics with the sequence span
+done-when: the T1.2 corpus passes; the two adversarial fixtures fail on the named invariant; a property test (fast-check) over random DAGs confirms nilpotency degree ≤ longest path
+red-first: the invariant tests
+mutation: drop the acyclicity check — the forward-edge fixture must pass wrongly and the suite must catch it
+gate: fable
+effort: S
+^task ^invariants ^confidence[0.85]>}
+
+{<P1 exit: a memoir object is a renown file that compiles or fails loudly; the will fixtures exist as records; no engine has been written. ^exit-criterion ^p1 ^confidence[0.9]>}
+
+---
+
+## P2 — The fused fold (renown-algebra)
+
+{<record: task
+id: T2.1
+title: design — the two algebras and the fused evaluator
+executor: opus-5 (author) → fable (review) — design, not code
+inputs: theory review §1, T1, T3, T4, T5, T6; principles/will.rn (mint, flow, decay, contact sheet, attention pool, r³); fleet/src/will/{tide,decay,rational,house-ledger}.ts; packages/memore/src/memore.ts (now, novel, tide projections)
+outputs: `design-questions/one-substrate-fold.rn` stating: the carrier (topologically ordered sequence list with resolved influence rags); the ledger algebra (mint at `^mem(outcome)` by value kind and signal weight, backward flow by shares, decay by pinned r, contact sheet from `^mem(like)` at r³, attention pool from `^mem(attention)` at r³ divided among the tide's outcomes, additive attention magnitude per will.rn's flagged reading); the memoir algebra (per-mem ranked moirs by will, roots first, reflections beneath, now/novel/tide projections); the fusion (one left fold with a pair accumulator); what is an observable and what is gauge-dependent (T5, theory §4); the rational carrier (R0.1); every existing will and memore test named against the property it now checks
+done-when: Fable review APPROVED or APPROVED WITH AMENDMENTS, amendments taken; every claim cites a README line, a will.rn clause, or a theory-review theorem
+gate: fable (design review, ADR-0044)
+effort: M
+^task ^design ^fold ^confidence[0.8]>}
+
+{<record: task
+id: T2.2
+title: implement the fused evaluator
+executor: sonnet-5
+inputs: T2.1's approved design; fleet/src/will/rational.ts (exact rationals — reuse, do not rewrite)
+outputs: `packages/renown-algebra/src/fold/{ledger,memoir,fused}.ts`; `tide(record, rate, atTide)` and `memoir(record, atTide)` and `evaluate(record, rate, atTide)` returning both; all values reduced rationals; a `replay` that recomputes any past tide from the record and the pinned rate
+done-when: on the T1.2 re-expressed fixtures, `tide()` reproduces the fleet's existing will numbers exactly, tide for tide (this is the migration test; a single differing rational is a failure); property tests: fused equals separate (T6), per-path equals per-node on random DAGs (T1c), tier masses non-increasing when rows ≤ 1 (T2), linearity — evaluating a summed mint history equals summing evaluations (T3), mint recovery from will history (T4), tie-break independence of values (T5); replay byte-identical twice
+red-first: the migration test, red against an empty fold
+mutation: replace a share product with a sum in the flow — T1c must fail; replace r with r² for one tide — replay must fail
+gate: fable — re-derive the migration numbers from a fresh clone
+effort: L
+^task ^fold ^kernel ^confidence[0.75]>}
+
+---
+
+## P3 — Arc: the will engine as a package
+
+{<record: task
+id: T3.1
+title: arc-core — the ledger print and the move from fleet
+executor: sonnet-5
+inputs: T2.2; fleet/src/will/ (22 files, 14 test files); will-rename-proposal.rn §4 (the five consumer import paths)
+outputs: `packages/arc-core/` exporting `tide`, `replay`, `ledger` (the print: one renown document per tide per house carrying `^tide`, `^will(...)` per work under R0.1, `^shadow`, `^attention-mint` as its own field, the contact sheet as `^contact(...)` rags, and `^observable`/`^ordering` on facts versus tie-broken ranks); fleet/src/will/ becomes a re-export shim for one release; the SQLite tables (evidence_events, attention_events, contact_sheet) become an index over the record, never the source of truth; `fleet/src/cli.ts` and `packages/renown-recall` import from arc-core
+done-when: every fleet will test passes against arc-core with zero number changes; the ledger print compiles under `renown check`; `renown query --written '^will' <tide print>` returns every work with its value; the shim mutation (delete it) fails all five consumers
+gate: fable — replay digest re-derived on a fresh clone
+effort: M
+^task ^arc-core ^confidence[0.8]>}
+
+{<record: task
+id: T3.2
+title: the constitution's dated note and the shadow label
+executor: sonnet-5
+inputs: principles/will.rn (ACCEPTED — never rewritten); the ledger print
+outputs: one dated changelog line in will.rn ("2026-09-xx: the ledger is a renown record read by arc-core; mechanism unchanged; shadow until the wall"); a conformance test that every ledger print carries `^shadow` while `fleet/src/protected.ts` reports the wall as not landed
+done-when: `git diff principles/will.rn` is append-only; the shadow test is green and its negation (strip the rag) is red
+gate: fable
+effort: XS
+^task ^will-rn-note ^confidence[0.9]>}
+
+---
+
+## P4 — Hue: memore as a package
+
+{<record: task
+id: T4.1
+title: hue-core — the memoir print
+executor: sonnet-5
+inputs: T2.2; README.md §Memore, §Memoir, §Narratives are processes; the recall interfaces in specs/contracts/recall-interfaces.rn
+outputs: `packages/hue-core/` exporting `memoir(house, {about, limit, now, novel, tide})` producing the memoir print — narratives ranked by will, roots first, reflections beneath lessons, `^at` preserved, provenance meta-tags preserved — as a renown document; `relevance(narrative)` EXPORTED (the README defect) returning the reduced rational; `recall.narratives()` IMPLEMENTED over the same fold; the `memore memoir` CLI retargeted to hue-core
+done-when: `memore memoir EngineBuilder --tide 2026-08-14` on the re-expressed fixtures is byte-identical across two runs and differs from `--tide 2026-08-15` exactly by one tide of decay; the README's `relevance(boundary_normalization) // 13/32` example runs as a test; the README's `recall.narratives({ about: "unicode", limit: 5 })` example runs as a test
+red-first: the two README examples, failing on import
+mutation: rank by `^at` instead of will — the ranking test must fail
+gate: fable
+effort: M
+^task ^hue-core ^confidence[0.8]>}
+
+{<record: task
+id: T4.2
+title: the mem/moir vocabulary meets the README's memory/narrative vocabulary
+executor: opus-5 (author) → fable (review)
+inputs: READMEv2.md line 19 (mem, moir, memoir object as a mem); README.md §Memore (`^memory`, `^narrative`); ADR-0037 (Mem/Moir parked); T1.1
+outputs: a one-page design-question record: which names the record's rags carry (`^mem`/`^moir` as READMEv2 says, or `^memory`/`^narrative` as the README section says), with the alias rule if both are admitted (one canonical, one linted near-miss) — filed to Sarthak because it is a public vocabulary of the primitive
+done-when: filed on the questions viewer with recommendation (`^mem`/`^moir`, since the READMEv2 Overview is his newer writing) and default (canonical `^mem`/`^moir`, aliases accepted for one release)
+gate: fable
+effort: XS
+^task ^vocabulary-question ^confidence[0.8]>}
+
+{<record: task
+id: T4.3
+title: retire the JSON store
+executor: sonnet-5
+inputs: packages/memore (memore/memory@1 canonical JSON); T1.2's re-expressed fixtures
+outputs: a one-shot migration `memore adopt <json-dir> --into <house record>` that writes each JSON memory as a `^mem` sequence with its narratives as nested `^moir` sequences and its influence edges as rags, then the JSON reader is deleted; packages/memore becomes a re-export of hue-core for one release
+done-when: adopting the memore test corpus and folding it yields the same memoir the JSON path yielded, except that decay is now by tide (D8 — the record-count decay is gone and the test that pinned it is rewritten to a tide clock); TASK_STATUS.md records the alias removal date
+gate: fable
+effort: S
+^task ^retire-json ^confidence[0.85]>}
+
+{<record: task
+id: T4.4
+title: layering lint
+executor: sonnet-5
+inputs: the forbiddenImportPattern precedent in conformance/renown-e2e/vscode-doc-claims.ts
+outputs: a conformance test that arc-core imports nothing from hue-core or any product; that hue-core imports arc-core only through renown-algebra's fused evaluator (R0.3); that neither imports writ-core (m5's still-binding prohibition) — the record's history is writ's, read through the file
+done-when: the lint runs in `bun test` and catches a planted bad import
+gate: fable
+effort: XS
+^task ^layering ^confidence[0.85]>}
+
+---
+
+## P5 — Consumers, in the order they bite
+
+{<record: task
+id: T5.1
+title: the portrait tide
+executor: sonnet-5
+inputs: portraits/sarthak-2026-09-02.rn §3 (the hand-ranked wants); prompts/ (attention events on the principles each prompt touches); design-questions/*.rn answer lines (rulings as outcomes, per s3)
+outputs: a house record for the root house assembled from the prompts and rulings; a tide over it; §3's table regenerated from the tide with the hand ranking kept beside it for the diff
+done-when: the tide print compiles; the two rankings are shown side by side in The Biographer; theory review's GARP test runs over the ruling record and reports pass or the first cycle
+gate: fable
+effort: M
+^task ^portrait-tide ^first-consumer ^confidence[0.7]>}
+
+{<record: task
+id: T5.2
+title: D2F under the fused fold
+executor: sonnet-5
+inputs: d2f/ (thirty-five launch records; the coordinate-rotation proposal seats narrative at p-criteria)
+outputs: each launch's done-when as a moir carrying decayed will from the launches before it; the tide print per day
+done-when: the done-when for launch n is weighted by outcomes of launches 1..n−1, exactly as d2f-coordinate-rotation-proposal.rn §3.2 asked
+gate: fable
+effort: M
+^task ^d2f ^confidence[0.65]>}
+
+{<record: task
+id: T5.3
+title: the sign target's locus map
+executor: sonnet-5 (after the projection layer exists)
+inputs: projection-proposal.rn §11.2 (establishments as mems, the map at a point as a tide, verb reads as influence edges)
+outputs: a locus map as a fold over `^mem(establish)` sequences with `^at` as discourse ordinal, field-mode tolerance on signing-space intervals
+done-when: the practice-loop fixture replays byte-identically
+gate: fable
+effort: L
+^task ^sign-target ^blocked-by(projection) ^confidence[0.6]>}
+
+---
+
+## P6 — Close
+
+{<record: task
+id: T6.1
+title: README, ADR, DECISIONS
+executor: opus-5 (manifest) → Sarthak (README commit)
+outputs: README §Hue and §Arc examples updated to the shipped exports (`relevance` exported, `recall.narratives` real, memoir objects as renown, the maintenance parenthetical removed); the P0 ADR flipped to Accepted; one DECISIONS.rn entry naming the migration numbers Fable re-derived, the shadow status, and every carried gap (Arc protocol unbuilt and why; R0.1's spec item; T4.2's vocabulary ruling)
+done-when: the README examples run as tests; DECISIONS cites the gate records
+gate: the controller for README bytes an agent authored, or Sarthak's direct commit; then fable
+^task ^close ^confidence[0.85]>}
+
+## Orchestrator protocol and effort
+
+{<One worktree per task from main; Sonnet executors receive the task record verbatim, the theory-review theorem it checks, a narrowing-only execution envelope limited to `outputs`, and the red-first requirement; the orchestrator never merges; the Fable gate clones fresh, re-derives counts against pristine main, runs the task's mutation and two of its own, and computes changed paths × protected globs = 0 (or a receipt). Stop conditions: any byte in specs/normative/, the R1 ceremony, or a governance control file — route to Sarthak; any task that would let a tide result reach `allows()` — stop, the wall governs; any rename of a name he has not cured — stop, the functional identifier stands. ^rule ^orchestrator ^confidence[0.9]>}
+
+{<Critical path: P0 (Sarthak, hours) → T1.1 → T1.2 ∥ T1.3 → T2.1 (design, Fable review) → T2.2 (L) → T3.1 ∥ T4.1 → T3.2, T4.3, T4.4 (small) → T5.1 → T6.1. T4.2 files early and does not block. Sonnet effort about six to eight executor-days; the design review at T2.1 is where the plan's risk concentrates, because the fused fold is the whole idea. ^estimate ^confidence[0.6]>}
+
+## Changelog
+
+- 2026-09-02: v1 drafted from the ruling of 01:55 EDT and `will-and-memoir-theory-review.rn`. {<Nothing staged; every task past P0 is conditional on rulings not yet made. ^status ^confidence[1]>}
