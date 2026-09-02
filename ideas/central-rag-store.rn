@@ -1,0 +1,65 @@
+{<record: idea
+schema: soverain/idea@1
+id: central-rag-store
+title: One rag vocabulary shared across every system that uses renown
+shelved: 2026-08-29
+shelvedBy: user (2026-08-29 — "save ... as potential ideas to build later")
+^idea ^shelved>}
+
+# Central rag store
+
+{<A single authoritative set of rags — declarations and entity cards — that every
+device and every renown corpus pulls from, so that vocabulary coined while using
+renown in one place makes every other place more powerful. ^what>}
+
+## What the stack already provides
+
+{<Registry merge is ALREADY the right primitive, and it is intersection, not
+precedence: "a conflict between layers is never resolved by precedence"
+(packages/renown-index/src/registry.ts:1-11). A central layer meeting a local
+layer is therefore well-defined today, and `environmentDigest` is byte-stable
+per environment (registry.ts:14-18), which makes "are these two systems running
+the same vocabulary" a hash comparison. ^have ^merge-is-intersection>}
+
+{<A sync wire format exists: `renown export` emits `renown-dataset/1` — four
+tables plus a manifest, JSONL with explicit nulls, byte-deterministic, read
+purely from the index and never re-parsed
+(packages/renown-index/src/export.ts:1-25). ^have ^wire-format>}
+
+{<Vocabulary drift already has vocabulary. Entity cards carry `editKind`
+(clarify | narrow | widen | split | merge) and `drift` annotations with
+likelihood, judge, and basis (packages/renown-identity/src/cards.ts:39-57), and
+`renown judge` exists as a verb. ^have ^drift-vocabulary>}
+
+## What is missing
+
+{<The index is corpus-local and has no federation. The `corpora` table is keyed
+by canonical root path, each row carrying its own `registry_digest`
+(packages/renown-index/src/schema.ts:69). Many corpora coexist in one database;
+nothing queries across them. ^missing ^corpus-local>}
+
+{<Intersection only NARROWS. A central layer can constrain what devices may mean,
+but two devices independently coining the same rag with different definitions is
+a CONFLICT by construction and will never silently merge. This is correct
+behavior, not a defect — but it means the central store cannot be a merged index.
+^missing ^intersection-only-narrows>}
+
+## The decision this needs first
+
+{<Who adjudicates definition drift when one rag evolves differently in two
+places. Every mechanism for RECORDING the adjudication exists (`editKind`,
+`drift`, `judge`); nothing DECIDES. The plausible shapes: central-wins with local
+coinage quarantined until promoted; local-wins with the centre as a suggestion
+layer; or no merge at all, with `same-as` judgments relating divergent handles
+exactly as they relate divergent identities. The third is most in keeping with
+how the stack already treats identity. ^decision ^adjudication>}
+
+{<This is a governance question, not a build. When promoted it should enter
+`design-questions/` first, and only then a plan. ^decision ^governance-first>}
+
+## Why shelved
+
+{<Shelved 2026-08-29: it is the substrate the other two products would share, so
+building it before either consumer exists would fix the adjudication policy with
+no usage to test it against. The todo tool is the first real consumer; let it
+generate the evidence. ^why-shelved ^needs-a-consumer-first>}

@@ -1,0 +1,206 @@
+# Shore: one door for the outside world
+
+## Status
+
+DRAFT — proposal, not ratified. Produced 2026-08-31 from the Cowork session
+that also produced `divewatch-proposal.rn`, `harness-proposal.rn` and
+`lee-proposal.rn`. Sarthak chose BOTH the door (this document) and the
+harvester (`lee-proposal.rn`), and prioritised the calendar first.
+
+**The name `Shore` is REASSIGNED by this proposal.** What is called Shore today
+— `products/shore`, the boundary that turns a granted Writ corpus into
+contestable evidence-backed claims — becomes **Lee**. `Shore` becomes the
+consumer-facing app described here. The rename, its pointers and its two
+hazards are recorded in `specs/rename-ledger.rn` under "Product renames"; that
+ledger, not this document, is authoritative for the mechanics.
+
+---
+
+## 1 — The claim
+
+{<`reckon`, `divewatch`, `posted` and `bottel` are not four products. They are
+one property seen four times: every one of them is an INBOUND surface from the
+outside world. A shore is where things wash up. So the thing to build is the
+door, not four clients. ^claim ^central>}
+
+{<The distinction is not stylistic and it is worth about two years. An email
+CLIENT means IMAP or JMAP, spam, deliverability, threading, mobile push and a
+migration nobody can half-perform. An email ADAPTER means: observe an existing
+mailbox, normalise each arrival into a record, drop it on a desk. Clients are
+quarters each; adapters are days each. The suite is the same list of names
+either way — what changes is whether each name denotes a program or a plug.
+^claim ^adapters-not-clients>}
+
+{<And it is the harness, given a front door. `harness-proposal.rn` chose
+assignment plus scope plus version as the organizational layer; that is already
+a triage engine, and the only thing it lacks is inbound. "Bots that extract
+to-do's" IS the assignment loop, which means `bottel` is not a fifth product —
+it is the harness's intake, wearing a name. Building the door collapses this
+proposal and that one into a single build rather than two competing stacks.
+^claim ^the-harness-already-triages>}
+
+## 2 — Shore Lee: the joined name is the specification
+
+{<Read together the two names say "surely", and that is Dennett's **"surely"
+operator** — in `Intuition Pumps and Other Tools for Thinking`, the observation
+that the word functions as "a blinking light locating a weak point in the
+argument": it marks the boundary of what an author is actually confident about
+and hopes the reader will wave through. ^naming ^dennett>}
+
+{<So the joined system is named after the instrument that finds where you are
+least defensible, which is exactly what the adversarial view does. This is not
+decoration. It settles a product question: the view that shows you the claims
+you are most wrong about is not a feature bolted onto a calibration tool — it
+is the thing the name says the product IS, and it should be the default view
+rather than a tab. ^decision ^the-name-is-the-spec>}
+
+{<The second reading is the architecture. A lee is the sheltered side, the side
+the wind does not reach; the shore is the side that faces the sea. Data flows
+LEE-WARD freely and SEA-WARD only through a gate. That sentence is the whole
+security boundary between the two products, and it was derived from the
+metaphor rather than imposed on it. `lee-proposal.rn` §4 states what may cross.
+^decision ^metaphor-is-the-boundary>}
+
+## 3 — Architecture: the door
+
+{<**Arrivals.** Every adapter normalises what it fetches into an ARRIVAL — an
+ordinary renown document on an append-only desk, carrying the channel it came
+from, its external identity, and its raw payload by reference. Nothing is
+interpreted at this stage. An arrival is a fact that something washed up.
+^decision ^arrivals-desk>}
+
+{<**Adapters.** One per channel, each holding its own credentials and doing
+nothing but fetch and normalise. `posted` reads a mailbox; `bottel` reads a
+messaging transport; `divewatch` reads and writes Google Calendar. An adapter
+never writes a task, an event or a lens — it only lands arrivals. This is what
+keeps a channel's failure local. ^decision ^adapters ^one-job>}
+
+{<**Triage is an assignment, not a function.** A bot reading an arrival and
+PROPOSING a record is an actor with a scope, under `harness-proposal.rn`: its
+proposal lands as ragged renown per `assignments/vocabulary.rn`, and where a
+human must confirm, the confirmation goes through `approvals/` with the literal
+bytes of the act on the card. A bot that mis-triages is therefore a proposal
+that gets rejected, not a corrupted task list. ^decision ^triage-is-assignment>}
+
+{<**Records.** Accepted proposals become reckon tasks and divewatch events
+through the barrel ADR-0047 grants — `store`, `assign`, `queue`. This is the
+"real caller" that ADR names, and the door plus divewatch are the two importers
+that decide the barrel's final shape under that ADR's §4 gate.
+^decision ^adr-0047-caller>}
+
+{<**Views.** `reckon` and `divewatch` are not apps inside Shore. They are views
+over what landed and what it became. That is why the suite does not multiply
+the code: four names, one store, one triage path. ^decision ^views-not-apps>}
+
+## 4 — What each name pre-commits the product to
+
+{<Naming is the design method here, so each name is read as a specification and
+its promise is stated rather than left to surface later as a feature request.
+^note ^read-the-names>}
+
+- {<`reckon` — to settle an account. Already built; the name is discharged by
+  its completion model. ^name ^settled>}
+- {<`divewatch` — graphite, the erasable mark. In tension with divewatch's own
+  §1, where exactly one stroke is permanent; see `divewatch-proposal.rn` Q1's
+  successor note. ^name ^tension>}
+- {<`posted` — a letter goes one way, arrives whole, and carries no presence.
+  Commits the mail product to no read receipts and no typing indicators, which
+  is what mail already is. Cleanest of the four. ^name ^clean>}
+- {<`bottel` — "message in a bottle" AND "bot tel". The pun carries the
+  integration story, but the metaphor carries something sharper: a bottled
+  message is slow, unacknowledged, and may never be read. Taken seriously that
+  is an anti-Slack — no receipts, no presence, no obligation to reply — and it
+  is a good product. Taken by accident it is a messaging app that fails at the
+  three things people expect from messaging. THIS MUST BE CHOSEN, not
+  inherited. See Q3. ^name ^decide-this>}
+
+## 5 — The calendar leads, and it is the cheapest possible proof
+
+{<`divewatch` is built first, and not only because it is wanted first. It is the
+one member of the suite that exercises the ENTIRE architecture — an adapter, an
+arrivals path, a record type, a view — while needing none of the hard parts.
+Google Calendar's API is the adapter, so no protocol is implemented. Events
+arrive already structured, so triage is trivial and the bots can come later.
+And its own §7 read layer was already ruled to ship first. If the door works
+for calendar it works; if it does not, that is discovered for the price of one
+adapter instead of four. ^decision ^calendar-first ^cheapest-proof>}
+
+{<`posted` is second, read-only: an adapter that OBSERVES an existing mailbox
+and proposes records, without becoming the place mail lives. That keeps the
+least reversible switch a person can make out of the critical path until the
+triage is demonstrably good. ^decision ^posted-second ^read-only-first>}
+
+## 6 — The network boundary
+
+{<Shore is networked. It holds credentials, polls or receives from external
+services, and has egress by definition. Lee is loopback-only, has no account
+and no backend, and refuses non-loopback binds as a tested behaviour. These are
+two products for exactly this reason, and the boundary between them is not
+negotiable by convenience: the moment Lee needs the network, everything that
+licenses its access to a granted private corpus is gone. ^boundary ^two-products>}
+
+## 7 — Sequencing
+
+{<1. `divewatch` read layer — union the accounts, show events. (Its own step 1.)
+2. The arrivals desk and the record path, proved by divewatch alone.
+3. `divewatch` write layer, per-identity credentials and the lens-to-identity
+   scope. (Its steps 4–5.)
+4. Audience calendars and the shares. (Its step 6.)
+5. `posted`, read-only.
+6. Triage bots, as harness assignments with `approvals/` confirmation.
+7. `bottel`, once Q3 is answered.
+^decision ^sequence>}
+
+## 8 — Open questions
+
+{<record: design-question
+id: shore-q1-reassignment
+question: Is the `Shore` name reassigned to this app, or does this app take a
+  new name and leave Shore where it is?
+options: reassign (rename the boundary product to Lee) | give the door its own
+  third name
+recommendation: reassign — but only with the ledger's one-commit,
+  verified-by-absence rule, because a missed Shore reference keeps working and
+  silently means the wrong product
+defaultIfUnanswered: reassign
+answer: alternative — (Sarthak, 2026-08-31) reassign; the current Shore becomes
+  Lee
+^design-question ^naming ^closed>}
+
+{<record: design-question
+id: shore-q2-backend
+question: Does Shore have a backend, or is it a local app holding credentials?
+options: local-only, credentials at rest on the device | a backend for push,
+  sync and multi-device
+recommendation: local-only for v1. It keeps the whole stack's local-by-default
+  promise true — which `harness-proposal.rn` §5 says can now HARDEN into a
+  public promise — and mail and calendar both work without one. Messaging is
+  where this bites, which is another reason bottel is last
+defaultIfUnanswered: local-only
+answer:
+^design-question ^backend ^blocks-bottel>}
+
+{<record: design-question
+id: shore-q3-bottel
+question: Is bottel's unreliability deliberate?
+options: yes — no receipts, no presence, no obligation to reply | no — the
+  bottle is a name only, and it behaves like ordinary messaging
+recommendation: choose before building, not after. If yes, bottel is a
+  positioned product with a reason to exist beside every existing messenger. If
+  no, the name is making a promise the product will break, and naming is the
+  design method here
+defaultIfUnanswered: yes — deliberate
+answer:
+^design-question ^bottel ^decide-before-building>}
+
+{<record: design-question
+id: shore-q4-inbox-ownership
+question: Does `posted` ever become the place mail LIVES, or does it stay an
+  observer of a mailbox owned elsewhere?
+options: observer forever | observer first, client later | client
+recommendation: observer first, and treat "later" as a separate decision with
+  its own evidence — the triage being good enough that he stops opening the
+  other client
+defaultIfUnanswered: observer forever
+answer:
+^design-question ^inbox>}

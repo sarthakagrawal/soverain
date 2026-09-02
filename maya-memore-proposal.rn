@@ -1,0 +1,283 @@
+maya-memore-proposal.rn
+
+Technical Design Specification: Māyā-RAG  
+Title: Perspective-Aware Multi-Graph Architecture for Polyvocal Retrieval-Augmented Generation  
+Document Status: Architecture Request for Comments (RFC)  
+Target Domains: Intelligence Analysis (OSINT/HUMINT), Legal Precedent, Historiography, Investigative Journalism, and Complex Sensemaking.  
+1. Executive Summary & Problem Statement  
+Standard Retrieval-Augmented Generation (RAG) and Knowledge Graph architectures suffer from Epistemological Mode Collapse. By optimizing for entity deduplication, high-centrality traversal, and RLHF consensus-smoothing, they systematically erase productive contradictions, minority viewpoints, and historical nuance in favor of a sterile, consensus-driven "ground truth."  
+Māyā-RAG is a post-structuralist database architecture that transitions AI from _positivist retrieval_ to _computational hermeneutics_.  
+To overcome the immense latency historically associated with dynamic graph generation, Māyā-RAG shifts the computational burden of perspective-shifting from runtime LLM inference to index-time dimensional encoding. By utilizing Multiplex Edges and Epistemic Gating, Māyā-RAG creates a "Quantum State Graph" where entities and edges exist in a state of superposition until dynamically collapsed by the geometric angle of the user's query vector.  
+2. Core Architectural Abstractions  
+The system translates dialectical philosophy into deployable graph mathematics via two primary mechanisms:  
+
+3. **The Multiplex Edge (Index-Time Polyphony):** Structural graph edges are not single static strings. They are bounded vector spaces containing arrays of static sub-edges (facets) representing differing textual perspectives. This allows ‭
+
+$O(1)$
+
+‬‭‬‭‬‭‬ edge-predicate resolution at runtime via cosine similarity.  
+2. **Epistemic Gating (Mathematical Entity Mitosis):** Entity identity is defined relationally, not essentially. During ingestion, density-based clustering evaluates the semantic divergence of an entity's edges. This mathematical threshold dictates whether to unify entities (handling semantic nuance) or split them into "Shadow Variants" (when a profound structural contradiction is detected).  
+    
+
+3. Data Schema & Topology  
+The system requires a multi-model database capable of storing arrays of vectors as relationship properties.  
+3.1 Entity Node Schema  
+Nodes retain multiple topological roles and exist in specific epistemic states.  
+
+```json
+{  "node_id": "ent_arthur_01",  "base_name": "King Arthur",  "epistemic_state": "DOMINANT", // Enum: DOMINANT, SHADOW  "variant_of": null, // If SHADOW, contains UUID of Dominant node  "shadow_pointers": ["ent_arthur_shadow_roman_02"],  "metadata": {    "eigenvector_centrality": 0.85  }}
+```
+
+  
+3.2 Multiplex Edge Schema  
+A single topological connection contains an array of static view states (facets).  
+
+```json
+{  "edge_id": "rel_arthur_rome_01",  "source": "ent_arthur_01",  "target": "ent_rome_01",  "type": "MULTIPLEX_RELATION",  "facets": [    {      "facet_id": "f_1",      "predicate_summary": "resisted_taxation_from",      "context_vector": [0.88, 0.22, -0.14, ...], // Angle A      "provenance_chunk_id": "doc_celtic_myth_14"    },    {      "facet_id": "f_2",      "predicate_summary": "served_as_mercenary_for",      "context_vector": [-0.34, 0.71, 0.99, ...], // Angle B      "provenance_chunk_id": "doc_roman_records"    }  ]}
+```
+
+  
+4. Phase 1: Two-Pass Ingestion Pipeline (ETL)  
+To prevent combinatorial bloat (the "Garbage Margin" problem of shattering the graph over simple typos), ingestion utilizes a staging buffer to mathematically evaluate semantic divergence.  
+Pass 1: Drafting (Extraction & Vectorization)  
+
+5. **Extraction:** An Information Extraction (IE) LLM extracts triples `(Subj, Predicate, Obj)` and their localized source context chunk.  
+    
+6. **Contrastive Embedding:** An embedding model encodes the `Predicate + Context` into a high-dimensional vector.  
+    ⚬ _Constraint:_ The embedding model must be fine-tuned via Contrastive Learning (Triplet Loss) to push semantic antonyms (e.g., "savior" vs. "tyrant") far apart in the latent space.  
+    
+
+Pass 2: The Epistemic Gate (Clustering & Resolution)  
+Before committing a drafted triple to the master graph, the system evaluates the new edge vector (‭$v_{new}$‬) against the existing cluster of edge vectors (‭$V_{existing}$‬) for that entity pair.  
+
+1. **Clustering:** Execute a density-based clustering algorithm (**HDBSCAN**) on the combined vector space.  
+    
+2. **Condition A (Semantic Drift** ‭
+
+$\rightarrow$
+
+‬ **Unification): If** ‭
+
+$v_{new}$
+
+‬ **fall**s within a tight cluster (Distance ‭
+
+$\Delta < \tau$
+
+‬‭‬), it represents nuance (e.g., "battled" vs. "fought"). The entity remains unified. The new vector is appended as a `face`t inside the existing Multiplex Edge.  
+3. **Condition B (Ontological Schism** ‭
+
+$\rightarrow$
+
+‬ **Mitosis): If** ‭
+
+$v_{new}$
+
+‬ **forc**es a bimodal, mathematically distant cluster (Distance ‭
+
+$\Delta \ge \tau$
+
+‬‭‬), a structural contradiction is detected.  
+⚬ The system executes **Entity Mitosis**. It clones the node into a `[SHADOW]` variant, ports the new divergent edge to the Shadow, and tethers the Original and Shadow with an `[:IS_VARIANT_OF]` hyperedge.  
+
+5. Phase 2: Perspective-Aware Retrieval Pipeline  
+Because the heavy epistemological lifting occurred during ingestion, runtime retrieval is lightning-fast and dialectically profound.  
+Step 1: Anamorphic Collapse (Edge Routing)  
+
+6. The user's query ‭
+
+$Q$
+
+‬ is embedded into a Query Vector (‭
+
+$Q_v$
+
+‬).  
+2. During graph traversal, as the router encounters Multiplex Edges, it calculates the **Cosine Similarity** between ‭
+
+$Q_v$
+
+‬ and the edge's `facet.context_vectors`.  
+3. The facet with the highest similarity score ‭
+
+$> \lambda$
+
+‬ (activation threshold) "collapses the wave function." Its specific predicate becomes the active route, shifting the graph's topology to match the user's perspective in milliseconds.  
+
+Step 2: Subversive Traversal (Telescope & Microscope)  
+Standard Graph-RAG uses algorithms like PageRank to fetch only the most connected nodes. Māyā-RAG uses a dual-path traversal:  
+
+- **The Telescope Path:** Traverses standard high-centrality `[DOMINANT]` nodes connected via the activated edges to establish the macro-consensus.  
+    
+- **The Microscope Path:** Actively subverts the centrality penalty. The engine explicitly checks for and traverses `[:IS_VARIANT_OF]` edges connected to the Telescope nodes, forcefully fetching the marginalized `[SHADOW]` nodes and their localized edge facets into the context window.  
+    
+
+6. Phase 3: Contradiction-Preserving Generation  
+Commercial LLMs are aggressively aligned via RLHF to apologize for discrepancies, hallucinate bridges, or harmonize conflicting data. Māyā-RAG enforces a strict Contradiction Retention Invariant at the prompt layer.  
+Prompt Injection Architecture:  
+
+```text
+SYSTEM: You are Māyā-RAG, a Dialectical Synthesis Engine. You have been provided with <DOMINANT_GRAPH_PATHS> and <SHADOW_VARIANT_PATHS>.INVARIANT RULE: You are strictly forbidden from resolving direct contradictions between the Dominant and Shadow contexts. You must not state which is "factually true" or attempt to harmonize them.OUTPUT FORMAT REQUIREMENTS: 1. [The Telescopic View]: Outline what the dominant, consensus nodes assert.2. [The Microscopic Divergence]: Detail exactly how the shadow variant nodes subvert, contradict, or recontextualize the dominant narrative based on their specific edge provenance.3. [The Dialectic]: Analyze the resulting epistemological tension or historical gap between these views.
+```
+
+  
+7. Recommended Technology Stack  
+
+|Component|Technology|Rationale|
+|---|---|---|
+|Graph Database|Neo4j or ArangoDB|Native support for multi-dimensional array properties on edges (Multiplex Edges).|
+|Vector Indexing|Milvus or Qdrant|Offloading the index-time clustering and runtime cosine similarity to a dedicated vector engine prevents graph DB bottlenecks.|
+|Embedding Model|Fine-Tuned BGE-M3 or Nomic-Embed|Open-weights models capable of hard-negative Contrastive Fine-Tuning to enforce orthogonal vectors for structural antonyms.|
+|Clustering Engine|RAPIDS cuML (HDBSCAN)|GPU-accelerated clustering is mandatory to handle distance calculations during Phase 2 ingestion without severe latency.|
+|Generation LLM|Claude 3.5 Sonnet|Currently exhibits the highest instruction-following capability for strict XML adherence and resisting RLHF consensus-smoothing when heavily prompted.|
+
+  
+8. Known Implementation Risks & Mitigations  
+
+|Risk|Architectural Impact|Engineered Mitigation|
+|---|---|---|
+|The Quadratic Ingestion Bottleneck|Comparing every new edge vector against all existing edge clusters for a target entity creates an O(N^2) ETL bottleneck.|HNSW Pre-filtering: Implement a Hierarchical Navigable Small World (HNSW) index. During ingestion, perform an Approximate Nearest Neighbor (K=1) search. Only trigger full HDBSCAN if the nearest neighbor distance is near the \tau threshold, reducing compute to O(N \log N).|
+|Antonym Proximity (Vector Clumping)|Standard NLP models consider "Usurper" and "Savior" semantically similar due to shared syntactic structures, failing to trigger a Shadow Split.|Mandatory Pre-Deployment Alignment: Fine-tune the embedding model using a dataset of explicit historical/textual contradictions (e.g., SNLI datasets modified for entity relationships) to guarantee vector orthogonality for opposing claims.|
+|LLM Consensus Bias|The synthesis LLM ignores the System Prompt and harmonizes the data into a polite compromise anyway.|Verifier Agent: Implement a secondary, deterministic Small Language Model (SLM) post-generation that evaluates the output: "Did this text resolve the contradiction?" If Yes, reject and regenerate.|
+|Context Window Bloat|Fetching both Dominant and Shadow subgraphs doubles the payload sent to the LLM.|Dynamic Pruning: Prioritize nodes that have high semantic relevance to the query Q_v and high structural divergence, dropping moderately variant nodes to respect token limits.|
+|Title: Perspective-Aware Multi-Graph Architecture for Polyvocal Retrieval-Augmented Generation|||
+|Document Status: Architecture Request for Comments (RFC)|||
+|Target Domains: Intelligence Analysis (OSINT/HUMINT), Legal Precedent, Historiography, Investigative Journalism, and Complex Sensemaking.|||
+
+  
+1. Executive Summary & Problem Statement  
+Standard Retrieval-Augmented Generation (RAG) and Knowledge Graph architectures suffer from Epistemological Mode Collapse. By optimizing for entity deduplication, high-centrality traversal, and RLHF consensus-smoothing, they systematically erase productive contradictions, minority viewpoints, and historical nuance in favor of a sterile, consensus-driven "ground truth."  
+Māyā-RAG is a post-structuralist database architecture that transitions AI from _positivist retrieval_ to _computational hermeneutics_.  
+To overcome the immense latency historically associated with dynamic graph generation, Māyā-RAG shifts the computational burden of perspective-shifting from runtime LLM inference to index-time dimensional encoding. By utilizing Multiplex Edges and Epistemic Gating, Māyā-RAG creates a "Quantum State Graph" where entities and edges exist in a state of superposition until dynamically collapsed by the geometric angle of the user's query vector.  
+2. Core Architectural Abstractions  
+The system translates dialectical philosophy into deployable graph mathematics via two primary mechanisms:  
+
+3. **The Multiplex Edge (Index-Time Polyphony):** Structural graph edges are not single static strings. They are bounded vector spaces containing arrays of static sub-edges (facets) representing differing textual perspectives. This allows ‭
+
+$O(1)$
+
+‬‭‬‭‬‭‬ edge-predicate resolution at runtime via cosine similarity.  
+2. **Epistemic Gating (Mathematical Entity Mitosis):** Entity identity is defined relationally, not essentially. During ingestion, density-based clustering evaluates the semantic divergence of an entity's edges. This mathematical threshold dictates whether to unify entities (handling semantic nuance) or split them into "Shadow Variants" (when a profound structural contradiction is detected).  
+    
+
+3. Data Schema & Topology  
+The system requires a multi-model database capable of storing arrays of vectors as relationship properties.  
+3.1 Entity Node Schema  
+Nodes retain multiple topological roles and exist in specific epistemic states.  
+
+```json
+{  "node_id": "ent_arthur_01",  "base_name": "King Arthur",  "epistemic_state": "DOMINANT", // Enum: DOMINANT, SHADOW  "variant_of": null, // If SHADOW, contains UUID of Dominant node  "shadow_pointers": ["ent_arthur_shadow_roman_02"],  "metadata": {    "eigenvector_centrality": 0.85  }}
+```
+
+  
+3.2 Multiplex Edge Schema  
+A single topological connection contains an array of static view states (facets).  
+
+```json
+{  "edge_id": "rel_arthur_rome_01",  "source": "ent_arthur_01",  "target": "ent_rome_01",  "type": "MULTIPLEX_RELATION",  "facets": [    {      "facet_id": "f_1",      "predicate_summary": "resisted_taxation_from",      "context_vector": [0.88, 0.22, -0.14, ...], // Angle A      "provenance_chunk_id": "doc_celtic_myth_14"    },    {      "facet_id": "f_2",      "predicate_summary": "served_as_mercenary_for",      "context_vector": [-0.34, 0.71, 0.99, ...], // Angle B      "provenance_chunk_id": "doc_roman_records"    }  ]}
+```
+
+  
+4. Phase 1: Two-Pass Ingestion Pipeline (ETL)  
+To prevent combinatorial bloat (the "Garbage Margin" problem of shattering the graph over simple typos), ingestion utilizes a staging buffer to mathematically evaluate semantic divergence.  
+Pass 1: Drafting (Extraction & Vectorization)  
+
+5. **Extraction:** An Information Extraction (IE) LLM extracts triples `(Subj, Predicate, Obj)` and their localized source context chunk.  
+    
+6. **Contrastive Embedding:** An embedding model encodes the `Predicate + Context` into a high-dimensional vector.  
+    ⚬ _Constraint:_ The embedding model must be fine-tuned via Contrastive Learning (Triplet Loss) to push semantic antonyms (e.g., "savior" vs. "tyrant") far apart in the latent space.  
+    
+
+Pass 2: The Epistemic Gate (Clustering & Resolution)  
+Before committing a drafted triple to the master graph, the system evaluates the new edge vector (‭$v_{new}$‬) against the existing cluster of edge vectors (‭$V_{existing}$‬) for that entity pair.  
+
+1. **Clustering:** Execute a density-based clustering algorithm (**HDBSCAN**) on the combined vector space.  
+    
+2. **Condition A (Semantic Drift** ‭
+
+$\rightarrow$
+
+‬ **Unification): If** ‭
+
+$v_{new}$
+
+‬ **fall**s within a tight cluster (Distance ‭
+
+$\Delta < \tau$
+
+‬‭‬), it represents nuance (e.g., "battled" vs. "fought"). The entity remains unified. The new vector is appended as a `face`t inside the existing Multiplex Edge.  
+3. **Condition B (Ontological Schism** ‭
+
+$\rightarrow$
+
+‬ **Mitosis): If** ‭
+
+$v_{new}$
+
+‬ **forc**es a bimodal, mathematically distant cluster (Distance ‭
+
+$\Delta \ge \tau$
+
+‬‭‬), a structural contradiction is detected.  
+⚬ The system executes **Entity Mitosis**. It clones the node into a `[SHADOW]` variant, ports the new divergent edge to the Shadow, and tethers the Original and Shadow with an `[:IS_VARIANT_OF]` hyperedge.  
+
+5. Phase 2: Perspective-Aware Retrieval Pipeline  
+Because the heavy epistemological lifting occurred during ingestion, runtime retrieval is lightning-fast and dialectically profound.  
+Step 1: Anamorphic Collapse (Edge Routing)  
+
+6. The user's query ‭
+
+$Q$
+
+‬ is embedded into a Query Vector (‭
+
+$Q_v$
+
+‬).  
+2. During graph traversal, as the router encounters Multiplex Edges, it calculates the **Cosine Similarity** between ‭
+
+$Q_v$
+
+‬ and the edge's `facet.context_vectors`.  
+3. The facet with the highest similarity score ‭
+
+$> \lambda$
+
+‬ (activation threshold) "collapses the wave function." Its specific predicate becomes the active route, shifting the graph's topology to match the user's perspective in milliseconds.  
+
+Step 2: Subversive Traversal (Telescope & Microscope)  
+Standard Graph-RAG uses algorithms like PageRank to fetch only the most connected nodes. Māyā-RAG uses a dual-path traversal:  
+
+- **The Telescope Path:** Traverses standard high-centrality `[DOMINANT]` nodes connected via the activated edges to establish the macro-consensus.  
+    
+- **The Microscope Path:** Actively subverts the centrality penalty. The engine explicitly checks for and traverses `[:IS_VARIANT_OF]` edges connected to the Telescope nodes, forcefully fetching the marginalized `[SHADOW]` nodes and their localized edge facets into the context window.  
+    
+
+6. Phase 3: Contradiction-Preserving Generation  
+Commercial LLMs are aggressively aligned via RLHF to apologize for discrepancies, hallucinate bridges, or harmonize conflicting data. Māyā-RAG enforces a strict Contradiction Retention Invariant at the prompt layer.  
+Prompt Injection Architecture:  
+
+```text
+SYSTEM: You are Māyā-RAG, a Dialectical Synthesis Engine. You have been provided with <DOMINANT_GRAPH_PATHS> and <SHADOW_VARIANT_PATHS>.INVARIANT RULE: You are strictly forbidden from resolving direct contradictions between the Dominant and Shadow contexts. You must not state which is "factually true" or attempt to harmonize them.OUTPUT FORMAT REQUIREMENTS: 1. [The Telescopic View]: Outline what the dominant, consensus nodes assert.2. [The Microscopic Divergence]: Detail exactly how the shadow variant nodes subvert, contradict, or recontextualize the dominant narrative based on their specific edge provenance.3. [The Dialectic]: Analyze the resulting epistemological tension or historical gap between these views.
+```
+
+  
+7. Recommended Technology Stack  
+
+|Component|Technology|Rationale|
+|---|---|---|
+|Graph Database|Neo4j or ArangoDB|Native support for multi-dimensional array properties on edges (Multiplex Edges).|
+|Vector Indexing|Milvus or Qdrant|Offloading the index-time clustering and runtime cosine similarity to a dedicated vector engine prevents graph DB bottlenecks.|
+|Embedding Model|Fine-Tuned BGE-M3 or Nomic-Embed|Open-weights models capable of hard-negative Contrastive Fine-Tuning to enforce orthogonal vectors for structural antonyms.|
+|Clustering Engine|RAPIDS cuML (HDBSCAN)|GPU-accelerated clustering is mandatory to handle distance calculations during Phase 2 ingestion without severe latency.|
+|Generation LLM|Claude 3.5 Sonnet|Currently exhibits the highest instruction-following capability for strict XML adherence and resisting RLHF consensus-smoothing when heavily prompted.|
+
+  
+8. Known Implementation Risks & Mitigations  
+
+| Risk                                | Architectural Impact                                                                                                                            | Engineered Mitigation                                                                                                                                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Quadratic Ingestion Bottleneck  | Comparing every new edge vector against all existing edge clusters for a target entity creates an O(N^2) ETL bottleneck.                        | HNSW Pre-filtering: Implement a Hierarchical Navigable Small World (HNSW) index. During ingestion, perform an Approximate Nearest Neighbor (K=1) search. Only trigger full HDBSCAN if the nearest neighbor distance is near the \tau threshold, reducing compute to O(N \log N). |
+| Antonym Proximity (Vector Clumping) | Standard NLP models consider "Usurper" and "Savior" semantically similar due to shared syntactic structures, failing to trigger a Shadow Split. | Mandatory Pre-Deployment Alignment: Fine-tune the embedding model using a dataset of explicit historical/textual contradictions (e.g., SNLI datasets modified for entity relationships) to guarantee vector orthogonality for opposing claims.                                   |
+| LLM Consensus Bias                  | The synthesis LLM ignores the System Prompt and harmonizes the data into a polite compromise anyway.                                            | Verifier Agent: Implement a secondary, deterministic Small Language Model (SLM) post-generation that evaluates the output: "Did this text resolve the contradiction?" If Yes, reject and regenerate.                                                                             |
+| Context Window Bloat                | Fetching both Dominant and Shadow subgraphs doubles the payload sent to the LLM.                                                                | Dynamic Pruning: Prioritize nodes that have high semantic relevance to the query Q_v and high structural divergence, dropping moderately variant nodes to respect token limits.                                                                                                  |
