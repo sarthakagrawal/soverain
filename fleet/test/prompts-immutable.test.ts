@@ -2,8 +2,12 @@
  * The `prompts/` dataset's rule, given teeth (ADR-0047 Track F).
  *
  * {<Two independent guarantees, one file: (1) every prompt this repository has
- * actually COMMITTED was captured exactly once — `git log --follow` shows one
- * commit, never a rewrite; (2) every consumer that reads the dataset
+ * actually COMMITTED was captured once and never rewritten — across every
+ * commit `git log --follow` shows for the file, its blob is one and the same
+ * (a commit COUNT is the wrong proxy: a merge that unions two independent,
+ * byte-identical adds of the same capture shows two commits with no edit,
+ * which is exactly what happened on merge/writ-all on 2026-09-02, while a
+ * rewrite is a second blob whatever the count); (2) every consumer that reads the dataset
  * (`attest`, `lexicon`, `portrait-tide`, `biographer`, `fidelity`, `daring`)
  * leaves its bytes exactly as it found them, proven by running each one over
  * a throwaway COPY, never the real `prompts/`. ^contract ^load-bearing>}
@@ -49,19 +53,25 @@ import { REPO_ROOT, sha256 } from "../src/util.ts";
 
 const PROMPTS_DIR = join(REPO_ROOT, "prompts");
 
-// ─── guarantee 1: every tracked prompt has exactly one commit ──────────────
+// ─── guarantee 1: every tracked prompt has exactly one blob across its history ──
 
 function gitPorcelainStatus(relPath: string): string {
   const result = spawnSync("git", ["-C", REPO_ROOT, "status", "--porcelain", "--", relPath], { encoding: "utf8" });
   return result.stdout.trim();
 }
 
-function followCommitCount(relPath: string): number {
-  const result = spawnSync("git", ["-C", REPO_ROOT, "log", "--follow", "--format=%H", "--", relPath], { encoding: "utf8" });
-  return result.stdout.split("\n").filter((line) => line.trim().length > 0).length;
+function distinctBlobCount(relPath: string): number {
+  const log = spawnSync("git", ["-C", REPO_ROOT, "log", "--follow", "--format=%H", "--", relPath], { encoding: "utf8" });
+  const commits = log.stdout.split("\n").filter((line) => line.trim().length > 0);
+  const blobs = new Set<string>();
+  for (const commit of commits) {
+    const blob = spawnSync("git", ["-C", REPO_ROOT, "rev-parse", `${commit}:${relPath}`], { encoding: "utf8" });
+    blobs.add(blob.stdout.trim());
+  }
+  return blobs.size;
 }
 
-describe("every tracked prompts/*.md is captured exactly once", () => {
+describe("every tracked prompts/*.md is captured once and never rewritten", () => {
   const files = readdirSync(PROMPTS_DIR).filter((name) => name.endsWith(".md")).sort();
   for (const file of files) {
     const relPath = `prompts/${file}`;
@@ -70,7 +80,7 @@ describe("every tracked prompts/*.md is captured exactly once", () => {
     const reason = captured ? "" : ` [not yet captured: ${status.startsWith("??") ? "untracked" : `dirty (${status})`}]`;
     const runner = captured ? test : test.skip;
     runner(`${relPath}${reason}`, () => {
-      expect(followCommitCount(relPath)).toBe(1);
+      expect(distinctBlobCount(relPath)).toBe(1);
     });
   }
 });
