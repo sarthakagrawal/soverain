@@ -1,0 +1,122 @@
+# ADR-0047: reckon's barrel returns with the harness as its caller — and an export exists only where an import does
+
+## Status
+
+**PROPOSED 2026-08-31.** Not ratified. Drafted by Opus 5 in a Cowork design
+session; it must be ruled by the owner, not by its author, for the same reason
+ADR-0046 was — the author of a decision that unblocks the author's own work is
+the last party who should approve it.
+
+Answers the clause ADR-0046 left open under `^decision ^deferred-not-refused`.
+ADR-0046 otherwise stands in full, and its argument is not overturned here —
+it is applied a second time, to the opposite conclusion, on new facts.
+
+Placed in the reckon worktree beside ADR-0046 so the two land on main together
+with `products/reckon`.
+
+## Context
+
+{<ADR-0046 removed `products/reckon/src/index.ts` and made `package.json` name
+a `bin` rather than `exports`, on one stated ground: "NOTHING IN THE REPOSITORY
+IMPORTS `@soverain/reckon`. A barrel exporting eleven modules to zero consumers
+is a commitment made in advance of any question." It then named its own
+reopening condition exactly: "when a sibling package or product wants to import
+it, that consumer is the concrete question an ADR can actually answer — which
+modules, at what stability, for whom — and the barrel returns under that ADR
+with its shape argued from a real caller." ^context ^the-condition>}
+
+{<The condition is now met, twice. First, the harness: on 2026-08-31 the owner
+ruled that the organizational product is `subagent/` + `fleet/` +
+`assignments/` + `approvals/` generalized — every actor, human or agent,
+receives assignments, acts inside a scope, and lands results as versions. A
+harness that assigns work cannot reach reckon's task records by running
+`reckon` and reading its stdout. Second, the calendar (`calendar-proposal.rn`),
+built as a sibling strict consumer, which needs the same record and query
+shapes. ^context ^two-callers>}
+
+{<The alternative that would have kept ADR-0046 intact was considered and
+DROPPED by the owner in the same session: an adapter boundary — the harness
+reaching every tool, its own included, through a declared interface, so no tool
+needed a barrel. That was the pivot-preserving shape for a productized
+provenance layer; the owner declined to hold that option. With no adapter
+boundary, direct import is the remaining call path, and the barrel question
+becomes unavoidable rather than optional. ^context ^why-not-an-adapter>}
+
+{<The guard is working as designed and must keep working. ADR-0003 §4 makes
+every package public entry (`/src/index.ts`) an ADR-guarded surface matched as
+a SUBSTRING, and `subagent/hooks/commit-msg` requires an `[ADR-NNNN]` reference
+naming an ACCEPTED ADR on any commit that stages one. Reinstating the barrel
+stages that path, so this ADR is the reference that commit carries.
+^context ^the-guard>}
+
+{<Reckon today: eighteen modules in `products/reckon/src` — `assign`,
+`billing`, `cli`, `compose`, `filters`, `format`, `history`, `kinds`,
+`llm-cli`, `model`, `note`, `query`, `queue`, `repl`, `runner`, `store`,
+`subject`, `writ` — `private: true`, depending only on `@soverain/renown-core`,
+`@soverain/renown-index` and `@soverain/writ-core`, with `bin.reckon`
+pointing at `./src/cli.ts` and no `exports` key. ^context ^current-shape>}
+
+## Decision
+
+**1 — The barrel returns.** {<`products/reckon/src/index.ts` is reinstated and
+`package.json` gains an `exports` key beside its existing `bin`. reckon remains
+`private: true` and version `0.x`. ^decision ^barrel-returns>}
+
+**2 — The rule, not the list: AN EXPORT EXISTS ONLY WHERE AN IMPORT DOES.**
+{<Adding a name to the barrel without a caller in this repository is a
+violation of this ADR, not a matter of taste. This is ADR-0046's own argument
+preserved rather than overturned: that document did not object to reckon having
+consumers, it objected to a commitment made in advance of a question. The rule
+keeps the objection alive permanently instead of settling it once. A reviewer
+enforcing this ADR checks the barrel against `grep` for its importers, and any
+name with none is removed in that review. ^decision ^the-rule ^load-bearing>}
+
+**3 — The initial set is PROVISIONAL and derived, not designed.** {<Candidates,
+from what the harness and the calendar are stated to need: `model` (the record
+type), `store` (read and write records), `query` and `filters` (find them),
+`assign` (the caret and its assignees), `queue` (queue-per-runner), `runner`
+(execute an assignment), `history` (walk a record's versions). Explicitly NOT
+exported, because nothing outside reckon has any business calling them:
+`cli`, `repl`, `format`, `note`, `billing`, `compose`, `subject`, `kinds`,
+`llm-cli`, and `writ` — the last because it is reckon's internal seam onto
+`@soverain/writ-core` and exporting it would let a caller version records
+without going through `store`. ^decision ^provisional-set ^not-exported>}
+
+**4 — The gate that makes §3 provisional rather than aspirational.** {<The
+FIRST commit in which the harness actually imports `@soverain/reckon` must
+reduce the barrel to exactly the names that commit imports. Anything in §3 left
+unimported at that moment is deleted from the barrel in the same commit, under
+this ADR. The provisional list is therefore a prediction that gets scored,
+not a surface that gets grandfathered. ^decision ^the-gate ^scored-prediction>}
+
+**5 — Stability and audience: one repository, no promise.** {<This ADR
+authorizes callers INSIDE soverain2 and nothing else. `private: true` stands,
+`0.x` stands, and no compatibility is promised across any commit. Publishing
+reckon, exposing it over a network, or offering it to a consumer outside this
+repository are three separate decisions this ADR does not make and must not be
+cited for. ^decision ^scope-of-authorization ^not-a-public-api>}
+
+**6 — the calendar is a second caller, not a second question.** {<When
+`calendar-proposal.rn` becomes a product and imports reckon, it appends to the
+barrel under §2 with no new ADR. A new ADR is required only to change the RULE
+— to export something with no caller, to promise stability, or to widen the
+audience beyond this repository. ^decision ^second-caller>}
+
+## Consequences
+
+{<`bun test` gains a barrel test: every name exported by `index.ts` has at
+least one importer outside `products/reckon`. This is §2 made mechanical, and
+it is the cheapest possible enforcement — a failing test rather than a reviewer
+remembering. ^consequence ^enforced-not-declared>}
+
+{<ADR-0046 stops being wrong the moment it is superseded and starts being the
+record of why the barrel is this small. It should be read together with this
+one, not replaced by it. ^consequence ^adr-0046-stands>}
+
+## What this ADR does NOT decide
+
+{<Any surface beyond this repository: a machine-callable service for agents
+(possibly `packages/renown-mcp`, possibly reckon's `^` assignment making a call
+API unnecessary), and multi-actor organizational software beyond the owner's
+own fleet. Those are the harness's questions and are held in
+`harness-proposal.rn`. ^open ^not-decided>}
