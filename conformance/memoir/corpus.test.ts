@@ -24,8 +24,13 @@ import {
   parseRecordFile,
   parseDiagnostics,
   indexHermetic,
+  metaTree,
+  writtenTags,
+  type RenownGraph,
+  type SequenceId,
 } from "./harness.ts";
 import { deriveGolden, goldenBytes, influenceEdges, recordNodes } from "./golden.ts";
+import { influenceGraph, formatShare } from "../../packages/renown-algebra/src/index.ts";
 
 /**
  * The corpus, in the order the plan names it: the five synthetic shapes first,
@@ -216,6 +221,9 @@ describe("T1.2 — the adversarial corpus is separate and complete", () => {
     "undeclared-share-above-one.rn",
     "unknown-mem-kind.rn",
     "unknown-value-kind.rn",
+    "at-missing.rn",
+    "duplicate-handle.rn",
+    "unresolved-about.rn",
   ];
 
   test("every adversarial fixture exists and is exactly the manifest", () => {
@@ -237,4 +245,236 @@ describe("T1.2 — the adversarial corpus is separate and complete", () => {
     ]);
     expect([...new Set(indexed.diagnostics.map((entry) => entry.diagnostic.code))]).toEqual(["RN006"]);
   });
+});
+
+// --- T1.2 amendment: the re-expressed records round-trip to the fleet's own event list ---
+//
+// {<Fixed after the Fable BLOCK: T1.2's third done-when -- "the re-expressed
+// will fixtures round-trip to the same event list the fleet tests consume
+// today" -- was neither tested nor true. This derives each re-expressed
+// record's own event list off the shipped parser and `influenceGraph` (never
+// off the golden, which the deriver itself produced) and deep-compares it
+// against a hand-transcribed table read from the fleet source each record
+// names in RE_EXPRESSED. Two tables per record: EVENTS -- every `outcome`,
+// `like` or `attention` node's (handle, kind, value-kind, unit, amount, `^at`)
+// -- and INFLUENCES -- every `^influence` edge in the record as a (from, to,
+// share) triple, `decision` nodes included, since a declaration is an act
+// even when it carries no value of its own. ^contract ^t1-2 ^round-trip>}
+
+interface RoundTripEvent {
+  readonly handle: string;
+  readonly kind: string | null;
+  readonly valueKind: string | null;
+  readonly unit: string | null;
+  readonly amount: { readonly n: string; readonly d: string } | null;
+  readonly at: string | null;
+}
+
+interface RoundTripInfluence {
+  readonly from: string;
+  readonly to: string;
+  readonly share: string | null;
+}
+
+interface RoundTrip {
+  readonly events: readonly RoundTripEvent[];
+  readonly influences: readonly RoundTripInfluence[];
+}
+
+/** The single meta-rag name under `^<rag>(<name>)` written on `sequence`, or `null`. */
+function soleMeta(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
+  for (const pair of writtenTags(graph, sequence)) {
+    if (pair.name !== rag) continue;
+    return metaTree(graph, pair.occurrence).children[0]?.name ?? null;
+  }
+  return null;
+}
+
+/** `^amount(n[..],d[..])`'s two meta-tags, read as the literal digits written -- never reduced. */
+function amountOf(graph: RenownGraph, sequence: SequenceId): { readonly n: string; readonly d: string } | null {
+  for (const pair of writtenTags(graph, sequence)) {
+    if (pair.name !== "amount") continue;
+    const tree = metaTree(graph, pair.occurrence);
+    const n = tree.children.find((child) => child.name === "n")?.modifier;
+    const d = tree.children.find((child) => child.name === "d")?.modifier;
+    if (n === null || n === undefined || n.kind !== "scalar" || d === null || d === undefined || d.kind !== "scalar") return null;
+    return { n: n.value, d: d.value };
+  }
+  return null;
+}
+
+/** Only these three kinds carry a value the fleet's own event stream produced; `decision` never does. */
+const VALUE_EVENT_KINDS: ReadonlySet<string> = new Set(["outcome", "like", "attention"]);
+
+function deriveRoundTrip(graph: RenownGraph): RoundTrip {
+  const built = influenceGraph(graph);
+
+  const events: RoundTripEvent[] = [];
+  for (const handle of built.handles) {
+    const node = built.nodes.get(handle);
+    if (node === undefined || node.kind === null || !VALUE_EVENT_KINDS.has(node.kind)) continue;
+    events.push({
+      handle,
+      kind: node.kind,
+      valueKind: soleMeta(graph, node.sequence, "value-kind"),
+      unit: soleMeta(graph, node.sequence, "unit"),
+      amount: amountOf(graph, node.sequence),
+      at: node.at,
+    });
+  }
+  events.sort((a, b) => (a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0));
+
+  const influences: RoundTripInfluence[] = [];
+  for (const [from, edges] of built.shares) {
+    for (const edge of edges) influences.push({ from, to: edge.to, share: edge.share === null ? null : formatShare(edge.share) });
+  }
+  influences.sort((a, b) => {
+    const left = `${a.from} ${a.to}`;
+    const right = `${b.from} ${b.to}`;
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+
+  return { events, influences };
+}
+
+/**
+ * Every re-expressed record's expected event list, hand-transcribed from the
+ * fleet source RE_EXPRESSED names for it -- `fleet/examples/will/evaluation.json`
+ * read directly as data, the `.test.ts` fixtures read as source since their
+ * `valueEvent`/`influenceEvent`/`attentionEvent` builders are local to each
+ * test file and export nothing importable. Every row below cites the fleet
+ * call it comes from.
+ */
+const EXPECTED_ROUND_TRIP: Readonly<Record<string, RoundTrip>> = {
+  // fleet/examples/will/evaluation.json: influence:will-example (work:will-example -> b-and-w-thinking,
+  // materiality primary/weight 4, one otherInfluences entry "WCAG 2.2 -- ..."), value:will-example
+  // (work:will-example, realized-net-revenue, 10 usd). attributionWeights (fleet/src/will/evaluator.ts)
+  // puts materialityWeights.supporting (1) into the denominator once per DISTINCT otherInfluences string,
+  // so the declared share is 4 / (4 + 1) = 4/5, not the whole.
+  "will-evaluation-example.rn": {
+    events: [
+      { handle: "epsilon", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "10", d: "1" }, at: "1787133720" },
+    ],
+    influences: [
+      { from: "epsilon", to: "work-will-example", share: "1" },
+      { from: "work-will-example", to: "b-and-w-thinking", share: "4/5" },
+    ],
+  },
+
+  // fleet/test/will-tide.test.ts "conservation": valueEvent(1, 10:00, work:a, explicit-acceptance, count, 1/1),
+  // influence(1, 11:00, work:a -> principle), valueEvent(2, next-window 10:00, work:a, explicit-acceptance, count, 1/1).
+  "will-tide-conservation.rn": {
+    events: [
+      { handle: "work-a", kind: "outcome", valueKind: "explicit-acceptance", unit: "count", amount: { n: "1", d: "1" }, at: "1787133600" },
+      { handle: "work-a-second", kind: "outcome", valueKind: "explicit-acceptance", unit: "count", amount: { n: "1", d: "1" }, at: "1787220000" },
+    ],
+    influences: [{ from: "work-a", to: "renown-first-search", share: "1" }],
+  },
+
+  // fleet/test/will-tide.test.ts "contact sheet": valueEvent(1, 10:00, work:a, explicit-acceptance, count, 1/1),
+  // valueEvent(2, 11:00, work:liked, unit "like", kind still explicit-acceptance since unmodified). No influence().
+  "will-tide-contact-sheet.rn": {
+    events: [
+      { handle: "work-a", kind: "outcome", valueKind: "explicit-acceptance", unit: "count", amount: { n: "1", d: "1" }, at: "1787133600" },
+      { handle: "work-liked", kind: "like", valueKind: null, unit: null, amount: null, at: "1787137200" },
+    ],
+    influences: [],
+  },
+
+  // fleet/test/will-tide.test.ts "attention pool": influence(1, 08:00, work:a -> principle),
+  // attentionEvent(1, 09:00, work:a), attentionEvent(2, 10:00, work:a),
+  // valueEvent(2, 12:00, work:a, unit accepted-merge, kind explicit-acceptance).
+  "will-tide-attention-pool.rn": {
+    events: [
+      { handle: "epsilon", kind: "outcome", valueKind: "explicit-acceptance", unit: "accepted-merge", amount: { n: "1", d: "1" }, at: "1787140800" },
+      { handle: "eta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787133600" },
+      { handle: "zeta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787130000" },
+    ],
+    influences: [
+      { from: "epsilon", to: "work-a", share: "1" },
+      { from: "work-a", to: "renown-first-search", share: "1" },
+    ],
+  },
+
+  // fleet/test/will-attention.test.ts "sums r^3 once per attention event within the window, per work":
+  // attentionEvent(work:a, 10:00), attentionEvent(work:a, 11:00), attentionEvent(work:b, 12:00). No value/influence events.
+  "will-attention-pools.rn": {
+    events: [
+      { handle: "eta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787223600" },
+      { handle: "theta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787227200" },
+      { handle: "zeta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1787220000" },
+    ],
+    influences: [],
+  },
+
+  // fleet/test/will-house-ledger.test.ts SARTHAK_ONE_LOG + URSA2_LOG: v1 (view), l1 (like, stored as
+  // explicit-acceptance/unit like), o1 (outcome, subscription/subscription), "not even json" (malformed,
+  // no node), o2 (outcome, kind rsvp, unit "like" -- `parseLine` rejects every outcome with unit "like",
+  // so this is the fixture's SECOND malformed line, also no node: report.sites[0] is
+  // { views: 1, likes: 1, outcomes: 1, malformedLines: 2 }), v2 (view). The like and the one surviving
+  // outcome declare influence on the work they touch (`^about`'s target); the views do not.
+  "will-house-ledger.rn": {
+    events: [
+      { handle: "epsilon", kind: "outcome", valueKind: "subscription", unit: "subscription", amount: { n: "1", d: "1" }, at: "1788171000" },
+      { handle: "eta", kind: "like", valueKind: null, unit: null, amount: null, at: "1788170700" },
+      { handle: "gamma", kind: "attention", valueKind: null, unit: null, amount: null, at: "1788174000" },
+      { handle: "zeta", kind: "attention", valueKind: null, unit: null, amount: null, at: "1788170400" },
+    ],
+    influences: [{ from: "epsilon", to: "house-sarthak-one", share: "1" }],
+  },
+
+  // fleet/test/will-evaluator.test.ts "propagates later work backward": valueEvent(later, default 10 usd
+  // realized-net-revenue, 10:00), influenceEvent(later -> earlier, 10:01), influenceEvent(earlier -> principle, 10:01).
+  "will-evaluator-backward.rn": {
+    events: [
+      { handle: "work-later", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "10", d: "1" }, at: "1787133600" },
+    ],
+    influences: [
+      { from: "work-earlier", to: "b-and-w-thinking", share: "1" },
+      { from: "work-later", to: "work-earlier", share: "1" },
+    ],
+  },
+
+  // fleet/test/will-evaluator.test.ts "caps ... and enforces the configured hop depth": valueEvent(third, 100,
+  // 10:00), influenceEvent(third -> second, 10:01), influenceEvent(second -> first, 10:01),
+  // influenceEvent(first -> principle, 10:01).
+  "will-evaluator-depth.rn": {
+    events: [
+      { handle: "work-third", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "100", d: "1" }, at: "1787133600" },
+    ],
+    influences: [
+      { from: "work-first", to: "b-and-w-thinking", share: "1" },
+      { from: "work-second", to: "work-first", share: "1" },
+      { from: "work-third", to: "work-second", share: "1" },
+    ],
+  },
+
+  // fleet/test/will-evaluator.test.ts "corrections preserve provenance ... reversals cannot erase the source
+  // seed": original valueEvent(work:corrected, 10, 10:00), correction valueEvent(work:corrected, 4, sequence 2,
+  // correctsEventId original, 10:00 -- observedAt unmodified), influenceEvent(work:corrected -> principle, 10:01),
+  // refund valueEvent(work:corrected, 100, kind "refund", 10:00 -- observedAt and unit unmodified). The correction
+  // and the refund never override `kind`/`observedAt` except the refund's own `kind: "refund"`.
+  "will-evaluator-correction.rn": {
+    events: [
+      { handle: "gamma", kind: "outcome", valueKind: "refund", unit: "usd", amount: { n: "100", d: "1" }, at: "1787133600" },
+      { handle: "theta", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "4", d: "1" }, at: "1787133600" },
+      { handle: "work-corrected", kind: "outcome", valueKind: "realized-net-revenue", unit: "usd", amount: { n: "10", d: "1" }, at: "1787133600" },
+    ],
+    influences: [{ from: "work-corrected", to: "b-and-w-thinking", share: "1" }],
+  },
+};
+
+describe("T1.2 amendment -- the re-expressed records round-trip to the fleet's own event list", () => {
+  test("EXPECTED_ROUND_TRIP covers every RE_EXPRESSED record, by name, with no leftovers", () => {
+    expect(Object.keys(EXPECTED_ROUND_TRIP).sort()).toEqual(Object.keys(RE_EXPRESSED).sort());
+  });
+
+  for (const [name, source] of Object.entries(RE_EXPRESSED)) {
+    const expected = EXPECTED_ROUND_TRIP[name];
+    test(`${name} (${source}) derives the same event list as the fleet source`, () => {
+      if (expected === undefined) throw new Error(`${name} is excluded from the round-trip table with no expectation on file`);
+      const graph = parseRecordFile(join(RECORDS_DIR, name), `records/${name}`);
+      expect(deriveRoundTrip(graph)).toEqual(expected);
+    });
+  }
 });
