@@ -86,7 +86,16 @@
  * supersedes its 10-usd mint. ^decision ^corrects ^constraint-5>}
  */
 import { metaTree, writtenTags, type RagId, type RenownGraph, type SequenceId } from "@soverain/renown-core";
-import { influenceGraph, canonicalValueKind, type InfluenceGraph, type InfluenceNode } from "../influence.js";
+import {
+  influenceGraph,
+  canonicalValueKind,
+  checkRecord,
+  nodeKey,
+  resolveTarget,
+  writtenSoleMeta as soleMeta,
+  type InfluenceGraph,
+  type InfluenceNode,
+} from "../influence.js";
 import { add, bracketed, compare, divide, format, maximum, multiply, negate, rational, subtract, ZERO, ONE, type Rational } from "./rational.js";
 
 // ─── r³, ported verbatim from fleet/src/will/decay.ts's derivation ──────────
@@ -138,7 +147,20 @@ export interface LedgerPolicy {
   readonly potentialCarries: boolean;
 }
 
-/** `shadowTidePolicy`-equivalent defaults: sourceSeed ZERO, β 1/2, maxDepth 4, both opens off. */
+/**
+ * {<`shadowTidePolicy`-equivalent defaults for sourceSeed, β, maxDepth --
+ * but `likesFeedPotential` and `potentialCarries` default to TRUE, per
+ * `design-questions/a2-likes-feed-potential.rn` and
+ * `design-questions/a3-potential-carries-across-tides.rn`'s own
+ * `defaultIfUnanswered` lines (both "A", the design's §8 recommendation) and
+ * the design's own ruled §8: "true for new houses" -- these are the
+ * defaults a NEW house gets. Every historical fixture predates the
+ * 2026-09-02 amendment and must pin BOTH false explicitly to reproduce the
+ * fleet's numbers byte for byte (a2's own words: "every migration fixture
+ * pins the per-house field likesFeedPotential to false") -- gated by the
+ * migration test doing exactly that on every one of its nine `tide()` calls,
+ * not by the default. ^decision ^a2 ^a3 ^default-true>}
+ */
 export const DEFAULT_POLICY: LedgerPolicy = Object.freeze({
   sourceSeed: ZERO,
   signalWeights: SHADOW_SIGNAL_WEIGHTS,
@@ -146,8 +168,8 @@ export const DEFAULT_POLICY: LedgerPolicy = Object.freeze({
   unitScales: "auto",
   hopAttenuation: rational(1, 2),
   maxDepth: 4,
-  likesFeedPotential: false,
-  potentialCarries: false,
+  likesFeedPotential: true,
+  potentialCarries: true,
 });
 
 function resolvePolicy(graph: RenownGraph, overrides?: Partial<LedgerPolicy>): LedgerPolicy {
@@ -168,14 +190,13 @@ function resolvePolicy(graph: RenownGraph, overrides?: Partial<LedgerPolicy>): L
 }
 
 // ─── Reading a node's own value fields ───────────────────────────────────────
-
-function soleMeta(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
-  for (const pair of writtenTags(graph, sequence)) {
-    if (pair.name !== rag) continue;
-    return metaTree(graph, pair.occurrence).children[0]?.name ?? null;
-  }
-  return null;
-}
+//
+// {<`soleMeta` (the `^<rag>(<name>)` reader) and `nodeKey`/the house-scoped
+// resolver are `influence.ts`'s own `writtenSoleMeta`/`nodeKey`/
+// `resolveTarget`, exported from there rather than ported a second time here
+// -- the gate's cleanup finding: one definition each, not three. `nodeFor`
+// below is kept as a locally-named alias so every call site downstream reads
+// the same as it did before this change. ^decision ^dedup ^one-definition>}
 
 function amountOf(graph: RenownGraph, sequence: SequenceId): Rational | null {
   for (const pair of writtenTags(graph, sequence)) {
@@ -189,25 +210,9 @@ function amountOf(graph: RenownGraph, sequence: SequenceId): Rational | null {
   return null;
 }
 
-/**
- * {<The one place a raw handle string (an edge's `to`, a `^corrects` target)
- * is turned into a node — T1's amended `influenceGraph` now keys `nodes` by
- * bare handle (correct only when a handle is unique across the whole record)
- * and additionally exposes `nodesByHouse`, keyed by `"${house} ${handle}"`,
- * for exact house-scoped resolution (its own `resolveTarget`, A2 of its
- * amendment round, is internal to `influence.ts` and not exported, so this is
- * a same-shaped port). `declarerHouse` is the resolving node's OWN house —
- * own-house-first, falling back to any house so a genuine cross-house
- * reference still resolves TO A NODE (whose `.house` a caller can then
- * compare against the declarer's, exactly as `checkRecord`'s RN203 does) —
- * not to a phantom `undefined` a bare cross-record handle collision would
- * otherwise produce. ^decision ^centralize ^t1-a2>}
- */
-function nodeKey(house: string | null, handle: string): string {
-  return `${house ?? ""} ${handle}`;
-}
+/** `influence.ts#resolveTarget`, house-scoped-first: own house's `nodesByHouse` entry, any house second (T1's A2). */
 function nodeFor(built: InfluenceGraph, declarerHouse: string | null, handle: string): InfluenceNode | undefined {
-  return built.nodesByHouse.get(nodeKey(declarerHouse, handle)) ?? built.nodes.get(handle);
+  return resolveTarget(built, declarerHouse, handle);
 }
 
 export interface AboutScopeDiagnostic {
@@ -253,6 +258,160 @@ export function checkAboutScope(graph: RenownGraph): readonly AboutScopeDiagnost
     });
   }
   return found;
+}
+
+export interface HandleScopeDiagnostic {
+  readonly handle: string;
+  readonly houses: readonly (string | null)[];
+  readonly message: string;
+}
+
+/**
+ * {<**AMENDMENT 2 of the second gate pass.** Every accumulator this file
+ * builds (`mint`, `memAcc`, `moirAcc`, and the `TideRecord.nodes` this
+ * module hands back) is keyed by BARE handle — the `^multi-house-gap` note
+ * in `propagate` names it. `influence.ts`'s own `shares` map is ALSO keyed
+ * by bare handle (its declaring side), so a record where two DIFFERENT
+ * houses legally reuse one handle (legal: RN210 scopes uniqueness to a
+ * house, not to the record) would have those two houses' accumulations
+ * SILENTLY POOL into one bucket — precisely the property "value is per-house
+ * and never pooled" (RN203's own words) forbids. Rather than the mechanical
+ * rekey of every accumulator to `nodeKey(house, handle)` (T3.1's job, the
+ * `^multi-house-gap` note already names it), this is a PRECONDITION: one
+ * loop over `nodesByHouse`, grouping by bare handle, refusing any record
+ * where a bare handle recurs across more than one distinct house. Run it
+ * alongside `checkRecord` and `checkAboutScope` before folding — `tide()`
+ * and `evaluate()` do (below). ^decision ^amendment-2 ^multi-house
+ * ^precondition>}
+ */
+export function checkHandleScope(graph: RenownGraph): readonly HandleScopeDiagnostic[] {
+  const built = influenceGraph(graph);
+  const housesByHandle = new Map<string, Set<string | null>>();
+  for (const node of built.nodesByHouse.values()) {
+    const houses = housesByHandle.get(node.handle) ?? new Set<string | null>();
+    houses.add(node.house);
+    housesByHandle.set(node.handle, houses);
+  }
+  const found: HandleScopeDiagnostic[] = [];
+  for (const [handle, houses] of housesByHandle) {
+    if (houses.size <= 1) continue;
+    const houseList = [...houses].sort((a, b) => (a ?? "").localeCompare(b ?? ""));
+    found.push({
+      handle,
+      houses: houseList,
+      message: `\`^handle(${handle})\` is declared in ${String(houses.size)} different houses (${houseList.map((h) => `\`${h ?? "(none)"}\``).join(", ")}); this fold keys its accumulators by bare handle and would silently pool them — value is per-house and never pooled`,
+    });
+  }
+  return found.sort((a, b) => a.handle.localeCompare(b.handle));
+}
+
+export interface DuplicateTargetDiagnostic {
+  readonly handle: string;
+  readonly target: string;
+  readonly message: string;
+}
+
+/**
+ * {<**AMENDMENT 3, RN214, of the second gate pass.** "One edge per
+ * declarer-target pair" — the design's own line 78 wanted this
+ * (`design-questions/one-substrate-fold.rn` §2, "one edge per (declarer,
+ * target) pair is the record's rule, and a repeat is a diagnostic") but
+ * T1's shipped `RN210` turned out to mean something else (`handle-duplicate`
+ * — two SEQUENCES sharing one `^handle`, not two EDGES from one declarer
+ * onto one target) — the discrepancy this task noted and deferred to T1's
+ * own numbering being authoritative. This fold owns the check the design
+ * actually wanted, under a number T1 has not used (`RN214`; T1 is at RN212,
+ * the design's own opens are RN213-215 for unrelated things — this is
+ * this fold's precondition, not a `checkRecord` code, and is named RN214
+ * only so the design's citation resolves to something real). Duplicate
+ * edges are read straight off `influenceGraph`'s own `shares` map, which
+ * already unions every `^influence` occurrence on a sequence, so a repeat
+ * within one occurrence's list and a repeat across two occurrences are
+ * caught the same way. ^decision ^amendment-3 ^rn214>}
+ */
+export function checkDuplicateTargets(graph: RenownGraph): readonly DuplicateTargetDiagnostic[] {
+  const built = influenceGraph(graph);
+  const found: DuplicateTargetDiagnostic[] = [];
+  for (const [handle, edges] of built.shares) {
+    const seen = new Set<string>();
+    for (const edge of edges) {
+      if (seen.has(edge.to)) {
+        found.push({
+          handle,
+          target: edge.to,
+          message: `\`${handle}\` declares influence on \`${edge.to}\` more than once; one edge per declarer-target pair (RN214)`,
+        });
+      }
+      seen.add(edge.to);
+    }
+  }
+  return found;
+}
+
+export interface OutcomeEdgeDiagnostic {
+  readonly handle: string;
+  readonly aboutHandle: string;
+  readonly message: string;
+}
+
+/**
+ * {<**AMENDMENT 3, A3's outcome-edge check, of the second gate pass.** A3
+ * (design §1, verdict constraint 3) reads an outcome-with-`^about`'s OWN
+ * `^influence` rags as inert — a silent no-op, not a refusal. This
+ * precondition makes the shape a REFUSAL instead: an outcome carrying
+ * `^about` may not also write `^influence` at all. T1's own corpus (A8 of
+ * its amendment round) already dropped every such redundant rag from the
+ * re-expressed fixtures, so this check is not a change in behaviour for any
+ * fixture this task owns — it closes the shape off at the door rather than
+ * silently tolerating it, matching the letter of A3 rather than the
+ * permissive reading of it. `evaluateAt`'s own `inert` handling stays as
+ * defense in depth for a caller that skipped this precondition. ^decision
+ * ^amendment-3 ^a3 ^outcome-edge>}
+ */
+export function checkOutcomeEdges(graph: RenownGraph): readonly OutcomeEdgeDiagnostic[] {
+  const built = influenceGraph(graph);
+  const found: OutcomeEdgeDiagnostic[] = [];
+  for (const handle of built.handles) {
+    const node = built.nodes.get(handle)!;
+    if (node.kind !== "outcome") continue;
+    const aboutHandle = soleMeta(graph, node.sequence, "about");
+    if (aboutHandle === null) continue;
+    if ((built.shares.get(handle) ?? []).length === 0) continue;
+    found.push({
+      handle,
+      aboutHandle,
+      message: `\`${handle}\` is a \`^mem(outcome)\` carrying \`^about(${aboutHandle})\` and also writing \`^influence\`; an outcome that redirects its mint via \`^about\` may not also declare an edge of its own (A3)`,
+    });
+  }
+  return found;
+}
+
+/**
+ * {<**AMENDMENT 3's third clause.** `tide()` and `evaluate()` run every
+ * precondition this package's checks cover — `checkRecord` (T1's RN2xx),
+ * `checkAboutScope`, `checkHandleScope`, `checkDuplicateTargets` (RN214) and
+ * `checkOutcomeEdges` (A3) — and throw, naming every violation, rather than
+ * documenting that a caller must run them first. `evaluateAt` stays callable
+ * directly without this gate (it is `tide()`'s own building block, called
+ * twice per tide for the freshMint diff, and re-validating a graph that
+ * `tide()` already validated on every internal call would be wasted work);
+ * a caller reaching `evaluateAt` directly is assumed to already be behind
+ * `tide()`'s gate or to be a test that constructs its precondition
+ * deliberately (as several in `fold-properties.test.ts` do, to exercise
+ * `evaluateAt` under a graph shape `tide()` would refuse). ^decision
+ * ^amendment-3 ^precondition-enforced>}
+ */
+export function assertFoldable(graph: RenownGraph): void {
+  const violations = [
+    ...checkRecord(graph).map((d) => `${d.code}: ${d.message}`),
+    ...checkAboutScope(graph).map((d) => d.message),
+    ...checkHandleScope(graph).map((d) => d.message),
+    ...checkDuplicateTargets(graph).map((d) => d.message),
+    ...checkOutcomeEdges(graph).map((d) => d.message),
+  ];
+  if (violations.length > 0) {
+    throw new Error(`record is not foldable — ${String(violations.length)} violation(s): ${violations.join("; ")}`);
+  }
 }
 
 // `^about` is read once per fold and cached per handle, house-scoped (own
@@ -328,7 +487,21 @@ function addVector(target: ValueVector, source: ValueVector, scale: Rational): v
  * call of `fleet/src/will/evaluator.ts#evaluateWill`, generalized off one
  * principle onto every node.
  */
-export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerPolicy): LedgerSnapshot {
+interface GraphContext {
+  readonly built: InfluenceGraph;
+  readonly surviving: ReadonlySet<string>;
+  readonly inert: ReadonlySet<string>;
+  readonly superseded: ReadonlySet<string>;
+}
+
+/**
+ * Everything a cutoff decides, once: which nodes exist yet, which outcomes a
+ * `^corrects` has superseded, and whose own outgoing edges are inert (A3).
+ * Shared by `evaluateAt` (the value-kind mint) and `flowPotential` (BLOCK 1
+ * below) so a converted-potential flow sees exactly the same graph a mint
+ * would at the same cutoff.
+ */
+function buildContext(graph: RenownGraph, cutoffAt: string): GraphContext {
   const built = influenceGraph(graph);
   primeAboutCache(graph, built);
   const cutoff = BigInt(cutoffAt);
@@ -363,7 +536,20 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
     superseded.add(target.handle);
   }
 
-  // Mint: an outcome's unit-scaled amount lands at resolveWork(node), depth 0.
+  // Whether a node's own outgoing edges are inert (A3: outcome + `^about`,
+  // keyed off the rag's PRESENCE — `hasAbout` — not whether it resolved).
+  const inert = new Set<string>();
+  for (const handle of surviving) {
+    const node = built.nodes.get(handle)!;
+    if (node.kind === "outcome" && hasAbout.has(handle)) inert.add(handle);
+  }
+
+  return { built, surviving, inert, superseded };
+}
+
+/** An outcome's unit-scaled amount, under its own `^value-kind`, seeded at resolveWork(node), depth zero. */
+function seedMint(graph: RenownGraph, context: GraphContext, policy: LedgerPolicy): Map<string, ValueVector> {
+  const { built, surviving, superseded } = context;
   const mint = new Map<string, ValueVector>();
   for (const handle of surviving) {
     const node = built.nodes.get(handle)!;
@@ -381,21 +567,32 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
     addComponent(vector, valueKind, multiply(amount, scale));
     mint.set(work, vector);
   }
+  return mint;
+}
 
-  // Whether a node's own outgoing edges are inert (A3: outcome + `^about`,
-  // keyed off the rag's PRESENCE — `hasAbout` — not whether it resolved).
-  const inert = new Set<string>();
-  for (const handle of surviving) {
-    const node = built.nodes.get(handle)!;
-    if (node.kind === "outcome" && hasAbout.has(handle)) inert.add(handle);
-  }
+/**
+ * Propagates an arbitrary per-work seed `ValueVector` through the graph — a
+ * `^mem` target's hop is attenuated by β and depth-incremented (dropped past
+ * `maxDepth`); a `^moir` target's hop is bare and receives every depth the
+ * source holds (A1) — and returns the FLATTENED (summed across depth),
+ * UNWEIGHTED, UNCAPPED vector at every surviving node. Weighting and capping
+ * (A2's scalarization) is the caller's business, done per-kind AFTER this
+ * returns — which is what lets `flowPotential` below read its pseudo-kind
+ * straight off the flattened vector with neither applied (BLOCK 1: converted
+ * potential is kind-less, unweighted, uncapped, and travels the edges like a
+ * mint). `evaluateAt` and `flowPotential` are this function's only two
+ * callers, seeded from `seedMint` and from a converted-potential map
+ * respectively — one traversal shape, two seeds. ^decision ^shared-flow>}
+ */
+function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>, policy: LedgerPolicy): ReadonlyMap<string, ValueVector> {
+  const { built, surviving, inert } = context;
 
   // The accumulator: mem targets keep a depth map; moir targets are flat.
   const memAcc = new Map<string, Accumulated>();
   const moirAcc = new Map<string, ValueVector>();
   for (const handle of surviving) {
     const node = built.nodes.get(handle)!;
-    const own = mint.get(handle) ?? {};
+    const own = seed.get(handle) ?? {};
     if (node.kind === "moir") moirAcc.set(handle, { ...own });
     else memAcc.set(handle, { depths: new Map([[0, { ...own }]]) });
   }
@@ -414,7 +611,7 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
     const handle = handleOfSequence.get(sequenceId);
     if (handle === undefined || !surviving.has(handle) || inert.has(handle)) continue;
     // {<^multi-house-gap: every downstream accumulator in this function
-    // (`mint`, `memAcc`, `moirAcc`, `surviving`, `inert`, and `nodes` in the
+    // (`memAcc`, `moirAcc`, `surviving`, `inert`, and `nodes` in the
     // returned `TideRecord`) is keyed by BARE handle, not by `nodeKey(house,
     // handle)`. Every corpus fixture and every fold test this task built is
     // single-house, where that is exact; a genuine multi-house record with a
@@ -465,14 +662,27 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
     }
   }
 
-  // Scalarize every surviving node.
-  const nodes = new Map<string, NodeEvaluation>();
+  const flat = new Map<string, ValueVector>();
   for (const handle of surviving) {
-    const flat: ValueVector = {};
+    const vector: ValueVector = {};
     const mem = memAcc.get(handle);
     const moir = moirAcc.get(handle);
-    if (mem) for (const vector of mem.depths.values()) addVector(flat, vector, ONE);
-    if (moir) addVector(flat, moir, ONE);
+    if (mem) for (const v of mem.depths.values()) addVector(vector, v, ONE);
+    if (moir) addVector(vector, moir, ONE);
+    flat.set(handle, vector);
+  }
+  return flat;
+}
+
+export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerPolicy): LedgerSnapshot {
+  const context = buildContext(graph, cutoffAt);
+  const mint = seedMint(graph, context, policy);
+  const flattened = propagate(context, mint, policy);
+
+  // Scalarize every surviving node (A2): weighted and capped per kind, here and ONLY here.
+  const nodes = new Map<string, NodeEvaluation>();
+  for (const handle of context.surviving) {
+    const flat = flattened.get(handle) ?? {};
     let scalar = policy.sourceSeed;
     for (const [kind, component] of Object.entries(flat)) {
       if (component === undefined) continue;
@@ -486,6 +696,44 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
   }
 
   return { atCutoff: cutoffAt, nodes };
+}
+
+/**
+ * {<**BLOCK 1 of the second gate pass.** Converted potential is not a
+ * value-kind component (constraint 7: "never folded silently into a
+ * component") but it DOES travel the same edges a mint does — the gate's
+ * finding, against `fleet/test/will-tide.test.ts:275` and the fleet code run
+ * directly over the corrected fixture: `attentionMint` and `will` are both
+ * 1/4 and 5/4 at the PRINCIPLE `renown-first-search`, not at the work the
+ * attention landed on. `POTENTIAL_KIND` is a reserved pseudo-kind that rides
+ * through the exact same `propagate` traversal a real mint uses — attenuated
+ * by β and depth-incremented over a `^mem` hop, bare and depth-unbounded
+ * over a `^moir` hop (A1) — and is read back UNWEIGHTED and UNCAPPED
+ * (`evaluateAt`'s scalarization loop never sees it, because `flowPotential`
+ * reads `propagate`'s flattened output directly rather than scalarizing).
+ * No corpus fixture has an attention-fed work whose principle is reached
+ * through an ATTENUATED `^mem` hop rather than a bare `^moir` one — every
+ * re-expressed fixture's attention sits one bare hop from its principle — so
+ * that specific case (does potential attenuate through a `^mem` hop the same
+ * way a component does) is this fold's own consistent extrapolation of A1,
+ * pinned by no fixture, not a verified fact. ^decision ^block-1 ^potential
+ * -flows ^pinned-by-no-fixture>}
+ */
+const POTENTIAL_KIND = "__potential__";
+
+function flowPotential(context: GraphContext, converted: ReadonlyMap<string, Rational>, policy: LedgerPolicy): ReadonlyMap<string, Rational> {
+  const seed = new Map<string, ValueVector>();
+  for (const [work, amount] of converted) {
+    if (!context.surviving.has(work) || amount.numerator === "0") continue;
+    seed.set(work, { [POTENTIAL_KIND]: amount });
+  }
+  const flattened = propagate(context, seed, policy);
+  const result = new Map<string, Rational>();
+  for (const [handle, vector] of flattened) {
+    const value = vector[POTENTIAL_KIND];
+    if (value !== undefined && value.numerator !== "0") result.set(handle, value);
+  }
+  return result;
 }
 
 /** `null` means a refused cross-house `^about` — the caller must skip this node's contribution rather than guess. */
@@ -679,6 +927,7 @@ function componentDelta(full: ValueVector, baseline: ValueVector | undefined): V
  * policy so every OTHER call site is unaffected.
  */
 export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, policyOverrides?: Partial<LedgerPolicy>): TideRecord {
+  assertFoldable(graph); // AMENDMENT 3: checkRecord, checkAboutScope, checkHandleScope, RN214, A3 -- all five, thrown together, not left to the caller.
   const policy = resolvePolicy(graph, policyOverrides);
   const built = influenceGraph(graph);
   primeAboutCache(graph, built);
@@ -686,6 +935,7 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
   const cutoff = BigInt(atTide.asOf);
   const priorAt = prior === null ? null : BigInt(prior.asOf);
 
+  const context = buildContext(graph, atTide.asOf);
   const full = evaluateAt(graph, atTide.asOf, policy);
   const baseline = prior === null ? null : evaluateAt(graph, prior.asOf, policy);
 
@@ -698,6 +948,15 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
     policy,
     prior?.potential ?? new Map(),
   );
+  // BLOCK 1 (second gate pass): converted potential flows through the graph
+  // the way a mint does — bare over a `^moir` hop, attenuated over a `^mem`
+  // hop — rather than sitting only at the work it converted on. See
+  // `flowPotential`'s own header for the fixture this is checked against
+  // (`will-tide-attention-pool.rn`, matching `fleet/test/will-tide.test.ts:275`
+  // exactly once the fixture's own pre-existing sequence-number defect is
+  // corrected) and the one case no fixture confirms (attenuation through a
+  // `^mem` hop).
+  const potentialFlow = flowPotential(context, converted, policy);
   const contactSheet = turnContactSheet(graph, built, prior?.contactSheet ?? [], priorAt, cutoff, rate);
 
   const handles = new Set<string>([...full.nodes.keys(), ...(prior?.nodes.keys() ?? [])]);
@@ -708,28 +967,7 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
     const fullEval = full.nodes.get(handle);
     const baselineEval = baseline?.nodes.get(handle);
     const freshMint = fullEval ? subtract(fullEval.will, baselineEval?.will ?? ZERO) : ZERO;
-    // {<**A known simplification, not a fleet-matching gap.** Converted
-    // potential is added at `resolveWork(node)` directly, exactly where the
-    // fleet's own `attentionMint` is added -- but the fleet has exactly ONE
-    // evaluation target (the pinned principle) so that placement IS the
-    // principle; this generalized fold has many, and a work's converted
-    // potential does not itself flow onward through that work's `^influence`
-    // edges to a further principle/moir the way a mint component does. The
-    // one corpus record this could matter for, `will-tide-attention-pool.rn`
-    // (whose mint is on `work-a` via `^about` and whose principle is the
-    // separately-declared `renown-first-search` moir `work-a` flows onto), has
-    // no fleet number to match at all: `bun test fleet/test/will-tide.test.ts`
-    // shows "attention plus a confirmed outcome ... mints the pool on top of
-    // freshMint" is already red on main, independent of this fold, because its
-    // fixture reuses `emitter: "tide-test"` at `sequence: 2` with no `sequence:
-    // 1` event from that emitter and `WillStore`'s frontier check rejects it
-    // ("expected sequence 1, received 2") -- one of the 8 pre-existing
-    // will-suite reds this task's brief names. Flowing potential through
-    // edges the way a component does (a kind-less, unweighted, uncapped fifth
-    // accumulator dimension) is the faithful fix and is left as a named gap
-    // rather than built speculatively against a target that does not exist.
-    // ^decision ^simplification ^gap ^attention-mint-placement>}
-    const attentionMint = converted.get(handle) ?? ZERO;
+    const attentionMint = potentialFlow.get(handle) ?? ZERO;
     const will = maximum(ZERO, add(carried, add(freshMint, attentionMint)));
 
     const components: ValueVector = {};
@@ -792,6 +1030,22 @@ export function replay(graph: RenownGraph, rate: Rational, atTide: TideCutoff, p
  * ^constraint-11 ^partial>}
  */
 export function printTide(record: TideRecord): string {
+  // AMENDMENT 1 (second gate pass): sourceSeed, componentCaps and
+  // unitScales print beside rate, beta, maxDepth and the two potential
+  // fields -- every pinned input constraint 4 and 15 name, not a subset of
+  // them. `record.policy.unitScales` is always resolved by this point
+  // (`resolvePolicy` runs before a `LedgerPolicy` is stored on a
+  // `TideRecord`), never the `"auto"` sentinel `LedgerPolicy` itself allows.
+  const componentCaps = Object.entries(record.policy.componentCaps)
+    .filter((entry): entry is [string, Rational] => entry[1] !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([kind, cap]) => `^componentCap(${kind}) ${bracketed("value", cap)}`)
+    .join(" ");
+  const unitScalesTable = record.policy.unitScales === "auto" ? {} : record.policy.unitScales;
+  const unitScales = Object.entries(unitScalesTable)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([unit, scale]) => `^unitScale(${unit}) ${bracketed("value", scale)}`)
+    .join(" ");
   const lines: string[] = [
     "#!renown/1.1",
     "# tide print",
@@ -804,6 +1058,9 @@ export function printTide(record: TideRecord): string {
     `maxDepth[${String(record.policy.maxDepth)}]`,
     `potentialCarries[${String(record.policy.potentialCarries)}]`,
     `likesFeedPotential[${String(record.policy.likesFeedPotential)}]`,
+    bracketed("sourceSeed", record.policy.sourceSeed),
+    ...(componentCaps === "" ? [] : [componentCaps]),
+    ...(unitScales === "" ? [] : [unitScales]),
     `^shadow ^tide>}`,
     "",
   ];

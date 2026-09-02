@@ -18,8 +18,8 @@
  * registry." The caller (a future `hue-core`) resolves `members` from writ
  * before calling in. ^decision ^layering ^open-f5>}
  */
-import { metaTree, writtenTags, type RenownGraph, type SequenceId } from "@soverain/renown-core";
-import { influenceGraph, type InfluenceGraph, type InfluenceNode } from "../influence.js";
+import type { RenownGraph, SequenceId } from "@soverain/renown-core";
+import { influenceGraph, writtenSoleMeta as soleMeta, type InfluenceGraph, type InfluenceNode } from "../influence.js";
 import { bracketed, compare, type Rational } from "./rational.js";
 import type { TideRecord } from "./ledger.js";
 
@@ -51,13 +51,8 @@ export interface MemoirProjection {
   readonly limit?: number;
 }
 
-function soleMeta(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
-  for (const pair of writtenTags(graph, sequence)) {
-    if (pair.name !== rag) continue;
-    return metaTree(graph, pair.occurrence).children[0]?.name ?? null;
-  }
-  return null;
-}
+// `soleMeta` is `influence.ts`'s own `writtenSoleMeta`, imported rather than
+// ported a second time (the gate's cleanup finding: one definition each).
 
 function containmentParent(graph: RenownGraph, built: InfluenceGraph, sequenceToHandle: ReadonlyMap<SequenceId, string>, node: InfluenceNode): string | null {
   let cursor: SequenceId | null = graph.sequences.get(node.sequence)?.sequence[0] ?? null;

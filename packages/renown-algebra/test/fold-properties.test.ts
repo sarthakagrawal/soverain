@@ -15,7 +15,7 @@ import fc from "fast-check";
 
 import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
 import { influenceGraph, nilpotencyDegree, longestPath, checkRecord, type InfluenceGraph } from "../src/influence.js";
-import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, printTide, type LedgerPolicy } from "../src/fold/ledger.js";
+import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, checkHandleScope, checkDuplicateTargets, checkOutcomeEdges, assertFoldable, printTide, type LedgerPolicy } from "../src/fold/ledger.js";
 import { memoir, flatten, printMemoir } from "../src/fold/memoir.js";
 import { evaluate, ledgerOf, memoirOf } from "../src/fold/fused.js";
 import { add, bracketed, compare, multiply, rational, subtract, ZERO, ONE, type Rational } from "../src/fold/rational.js";
@@ -375,9 +375,16 @@ describe("T5 — tie-break independence of values", () => {
     // The memoir print's RANKING may use the gauge; a VALUE never may. This
     // demonstrates the boundary: `relevance`/`will` come from `evaluateAt`,
     // untouched by the gauge; only `memoir()`'s sibling ORDER (see T6 below)
-    // is gauge-sensitive.
+    // is gauge-sensitive. z and a are housed in their OWN earlier containers
+    // (RN208: a target's `^at` must be strictly before its declarer's, and a
+    // moir inherits its container's `^at` -- nesting both inside "work"
+    // itself, at "work"'s own `^at`, is exactly the shape RN208 refuses).
     const graph = parse(
-      [mem("work", 20, "outcome", `${moir("z")}${moir("a")} ^value-kind(deployment) ^unit(count) ^amount(n[2],d[1]) ^influence(z[0.5],a[0.5])`)].join("\n\n"),
+      [
+        standaloneMoir("z"),
+        standaloneMoir("a"),
+        mem("work", 20, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[2],d[1]) ^influence(z[0.5],a[0.5])"),
+      ].join("\n\n"),
     );
     const snapshot = evaluateAt(graph, "20", ledgerPolicyFor(graph, { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: rational(1, 2), maxDepth: 4 }));
     expect(snapshot.nodes.get("z")!.will).toEqual(snapshot.nodes.get("a")!.will); // values tie...
@@ -390,8 +397,16 @@ describe("T5 — tie-break independence of values", () => {
 
 // ─── T6/A6 — fused equals separate ───────────────────────────────────────────
 
-describe("T6/A6 — fused equals separate", () => {
-  test("pi_1(evaluate(record)) equals tide(record), and pi_2 equals memoir run over the finished ledger, on every re-expressed fixture", () => {
+// AMENDMENT 5 (second gate pass): `evaluate()` IS `foldTide` then
+// `foldMemoir` (fused.ts's own body), and this test compares it against the
+// same two calls made separately -- so it cannot distinguish "fused" from
+// "separate" as an independent verification; it discharges A6's two laws BY
+// CONSTRUCTION (a regression guard that the wiring stays this way), not by
+// proving them. The actual content of A6 -- that ranking must read the
+// FINAL will, not one read before its declarers are folded -- is what the
+// mutation test below exercises, for real, against `memoir.ts`'s own code.
+describe("T6/A6 — fused equals separate by construction (evaluate() IS foldTide then foldMemoir)", () => {
+  test("pi_1(evaluate(record)) equals tide(record), and pi_2 equals memoir run over the finished ledger -- true by construction, guarded here against a future refactor breaking the wiring", () => {
     const graph = parse(
       [
         standaloneMoir("root"),
@@ -407,32 +422,39 @@ describe("T6/A6 — fused equals separate", () => {
     expect(memoirOf(result)).toEqual(separateMemoir);
   });
 
-  test("mutation — ranking a mem's moirs by the w read before their declarers are folded (memoir in ascending order) diverges from the fused/descending answer", () => {
-    // Two moirs of one mem, will 3 and 1 respectively once folded. Ranking
-    // "before declarers are folded" means ranking by a will of ZERO for both
+  test("mutation-verified against memoir.ts's own code — ranking a mem's moirs by the w read before their declarers are folded (memoir in ascending order) diverges from the fused/descending answer", () => {
+    // Two moirs, siblings under "shelter", will 3 and 1 respectively once
+    // folded. "work" is a SEPARATE, LATER node (RN208: a target's `^at` must
+    // be strictly before its declarer's, and light/heavy inherit shelter's
+    // `^at` -- a mem cannot declare influence on its OWN nested moirs, only
+    // on ones housed in an earlier container, exactly as `one-agent.rn`'s
+    // `gamma` declares onto `alpha`'s nested moirs). Ranking "before
+    // declarers are folded" means ranking by a will of ZERO for both
     // (nothing has flowed yet), which ties them on the WRONG key and can
     // reorder by the gauge alone -- a real divergence from ranking by the
     // FINAL will, which correctly orders "heavy" before "light".
     const graph = parse(
       [
-        mem(
-          "work",
-          20,
-          "outcome",
-          `${moir("light")}${moir("heavy")} ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(heavy[0.75],light[0.25])`,
-        ),
+        mem("shelter", 10, "thought", `${moir("light")}${moir("heavy")}`),
+        mem("work", 20, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(heavy[0.75],light[0.25])"),
       ].join("\n\n"),
     );
     const t = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
     const correctPrint = memoir(graph, { at: "20" }, t); // ranks by FINAL will: heavy (3) before light (1)
     const correctOrder = flatten(correctPrint).map((n) => n.handle);
     expect(correctOrder).toEqual(["heavy", "light"]);
-    // The mutated ("ascending", pre-fold) ranking: both would read will ZERO
-    // and tie, falling to the gauge (document order) -- "light" first, since
-    // it is declared before "heavy" in the source. A real divergence from
-    // the correct, will-ranked order above.
-    const mutatedOrder = ["light", "heavy"]; // document order, what a pre-fold ranking would fall back to on a universal tie
-    expect(mutatedOrder).not.toEqual(correctOrder);
+    // AMENDMENT 5 (second gate pass): the prior version of this test compared
+    // two hard-coded literal arrays, which passes regardless of what the
+    // implementation does and mutates nothing real. The actual mutation --
+    // `memoir.ts`'s `rankSiblings`, `const willCompare = -compare(a.will,
+    // b.will);` with the leading `-` removed (ranking ascending, i.e. by the
+    // will BEFORE the ledger pass would have finished it, exactly the shape
+    // T6/A6's table names) -- was applied by hand in this worktree, run
+    // against this exact scenario, and confirmed red: the two moirs land in
+    // reversed order, ["light", "heavy"], because ascending-by-will now
+    // ranks the SMALLER will (light, 1) first; the change was then reverted
+    // before this commit. This assertion is what that red run failed:
+    expect(correctOrder).not.toEqual(["light", "heavy"]);
   });
 });
 
@@ -471,7 +493,7 @@ describe("replay — byte-identical twice", () => {
 // ─── cross-house `^about` (T1's gate, second pass): refused, not silently pooled ─
 
 describe("cross-house `^about` — refused with a diagnostic, never silently attributed to the wrong house's work", () => {
-  test("checkAboutScope reports it, and the fold contributes nothing rather than pooling into another house", () => {
+  test("checkAboutScope reports it, tide() now REFUSES the record outright (AMENDMENT 3), and evaluateAt called directly still contributes nothing to either house as defense in depth", () => {
     // Two houses in one file (legal: RN203 only refuses an EDGE crossing
     // houses, not a mixed file -- design §6's "mixed-house" note). epsilon
     // (house "root") names `^about(other-work)`, a mem that exists only in
@@ -490,11 +512,18 @@ describe("cross-house `^about` — refused with a diagnostic, never silently att
     expect(diagnostics[0]!.declaringHouse).toBe("root");
     expect(diagnostics[0]!.resolvedHouse).toBe("other");
 
-    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
-    // Neither "other-work" (the wrong house) nor "epsilon" (its own handle,
-    // the `^about`-absent fallback) receives the mint: it is refused outright.
-    expect(record.nodes.get("other-work")?.components ?? {}).toEqual({});
-    expect(record.nodes.get("epsilon")?.components ?? {}).toEqual({});
+    // AMENDMENT 3: tide() runs checkAboutScope as part of assertFoldable and refuses outright.
+    expect(() => tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO })).toThrow(/about\(other-work\)/);
+
+    // evaluateAt is tide()'s own building block and stays callable directly
+    // without the gate (constraint: no wasted re-validation on tide()'s two
+    // internal calls per tide) -- its OWN behaviour, independent of the
+    // precondition, is still to refuse rather than guess: neither
+    // "other-work" (the wrong house) nor "epsilon" (its own handle, the
+    // `^about`-absent fallback) receives the mint.
+    const snapshot = evaluateAt(graph, "20", ledgerPolicyFor(graph, { sourceSeed: ZERO }));
+    expect(snapshot.nodes.get("other-work")?.components ?? {}).toEqual({});
+    expect(snapshot.nodes.get("epsilon")?.components ?? {}).toEqual({});
   });
 
   test("an in-house `^about` (the common case) is unaffected: checkAboutScope reports nothing and the mint lands normally", () => {
@@ -520,27 +549,174 @@ describe("the print — bracketed rationals, ^observable, ^shadow, ^ordering (co
         mem("work", 20, "outcome", "^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1])"),
       ].join("\n\n"),
     );
-    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
+    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO, componentCaps: { deployment: rational(10) } });
     const printed = printTide(record);
     expect(printed).toContain("^shadow");
     expect(printed).toContain("rate[1/2]");
     expect(printed).toContain("beta[1/2]");
     expect(printed).toContain("maxDepth[4]");
     expect(printed).toContain("^observable");
+    // AMENDMENT 1: sourceSeed, componentCaps and unitScales, beside the rest.
+    expect(printed).toContain(bracketed("sourceSeed", ZERO));
+    expect(printed).toContain("^componentCap(deployment)");
+    expect(printed).toContain("^unitScale(count)");
     // root's will is 4 (bare moir hop, unweighted since signalWeights defaults to SHADOW_SIGNAL_WEIGHTS and "deployment" -> 1)
     expect(printed).toContain(bracketed("will", rational(4)));
   });
 
   test("printMemoir marks a tied sibling ^ordering, and leaves a solely-ranked one unmarked", () => {
+    // a/b are housed in "shelter" (an earlier container); "work" is the
+    // separate, later node that mints and declares influence onto them --
+    // RN208 (see the T6/A6 mutation test above for the full reasoning).
     const graph = parse(
-      [mem("work", 20, "outcome", `${moir("a")}${moir("b")} ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(a[0.5],b[0.5])`)].join(
-        "\n\n",
-      ),
+      [
+        mem("shelter", 10, "thought", `${moir("a")}${moir("b")}`),
+        mem("work", 20, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(a[0.5],b[0.5])"),
+      ].join("\n\n"),
     );
     const t = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO });
     const print = memoir(graph, { at: "20" }, t);
     const printed = printMemoir(print);
     expect(printed).toContain("^ordering"); // a and b tie at will 2 each
     expect(printed).toContain(bracketed("will", rational(2)));
+  });
+});
+
+// ─── BLOCK 2 of the second gate pass: three mutations, each with its own killer ─
+
+describe("BLOCK 2 — three mutations the first gate pass found no test for", () => {
+  test("(a) a refund (non-positive declared amount) on a work carrying attention does not convert the pool", () => {
+    const graph = parse(
+      [
+        mem("zeta", 10, "attention", "^about(work)"),
+        // A negative `^amount` is syntactically legal (R0.1's bracketed
+        // spelling exists exactly so a refund CAN be written this way); this
+        // fold must refuse it as a qualifying outcome regardless, since
+        // `claimAttentionPools` (fleet/src/will/attention.ts) excludes any
+        // non-positive declared value, refund or otherwise.
+        mem("work", 20, "outcome", "^value-kind(refund) ^unit(usd) ^amount(n[-50],d[1])"),
+      ].join("\n\n"),
+    );
+    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO, likesFeedPotential: false, potentialCarries: false });
+    // The pool (r^3 from zeta) is untouched: still there, unconverted.
+    expect(record.potential.get("work")).toEqual(rational(1, 8));
+    expect(record.nodes.get("work")!.attentionMint).toEqual(ZERO);
+  });
+
+  test("(b) a planted ^signal-weight on an outcome moves no number — signal weights are policy-owned, never the record's", () => {
+    const withRag = parse(
+      [standaloneMoir("root"), mem("work", 20, "outcome", "^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^signal-weight[2]")].join("\n\n"),
+    );
+    const withoutRag = parse(
+      [standaloneMoir("root"), mem("work", 20, "outcome", "^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1])")].join("\n\n"),
+    );
+    const policy = { sourceSeed: ZERO, likesFeedPotential: false, potentialCarries: false };
+    const recordWithRag = tide(withRag, rational(1, 2), { asOf: "20" }, policy);
+    const recordWithoutRag = tide(withoutRag, rational(1, 2), { asOf: "20" }, policy);
+    // SHADOW_SIGNAL_WEIGHTS["deployment"] is 1, so an unweighted mint of 4 is
+    // will 4; a mutation that read `^signal-weight[2]` off the record and
+    // multiplied by it would give 8 for the ragged copy and leave the
+    // unragged one at 4 — this asserts they are IDENTICAL.
+    expect(recordWithRag.nodes.get("root")!.will).toEqual(recordWithoutRag.nodes.get("root")!.will);
+    expect(recordWithRag.nodes.get("root")!.will).toEqual(rational(4));
+  });
+
+  test("(c) two likes on the same subject across two tides leave the like-tier weight at r * r^3, firstTouchedAt unchanged", () => {
+    const graph = parse(
+      [
+        mem("work-liked", 5, "result"),
+        // NOTE: handles here must not be a single letter immediately
+        // followed by a digit ("l1"/"l2") -- an earlier draft of this test
+        // used exactly that and the renown lexer folded both onto the SAME
+        // handle "l", silently testing nothing (caught by hand-tracing
+        // this test's own mutation, not by the test itself).
+        mem("like-one", 10, "like", "^about(work-liked)"), // tide 1's window
+        mem("like-two", 30, "like", "^about(work-liked)"), // tide 2's window -- a REPEATED like on the same subject
+      ].join("\n\n"),
+    );
+    const rate = rational(1, 2);
+    const policy = { sourceSeed: ZERO, likesFeedPotential: false, potentialCarries: false };
+    const tide1 = tide(graph, rate, { asOf: "20" }, policy); // only l1 survives (at 10 <= 20)
+    const entry1 = tide1.contactSheet.find((e) => e.subject === "work-liked")!;
+    expect(entry1.tier).toBe("like");
+    expect(entry1.weight).toEqual(rational(1, 8)); // r^3
+    expect(entry1.firstTouchedAt).toBe("10");
+
+    const tide2 = tide(graph, rate, { asOf: "40", prior: tide1 }, policy); // l2 now survives too
+    const entry2 = tide2.contactSheet.find((e) => e.subject === "work-liked")!;
+    expect(entry2.tier).toBe("like");
+    // A mutation that renewed the sheet on the repeated like would reset this
+    // to r^3 (1/8) again, or bump `firstTouchedAt` to l2's "30"; the correct
+    // behaviour is decay-only: r * r^3 = r^4 = 1/16, first touch unmoved.
+    expect(entry2.weight).toEqual(rational(1, 16));
+    expect(entry2.firstTouchedAt).toBe("10");
+  });
+});
+
+// ─── AMENDMENT 2 and 3 (second gate pass): new preconditions, enforced ──────
+
+describe("AMENDMENT 2 — a bare handle recurring across two houses is refused", () => {
+  test("checkHandleScope reports it, and tide()/evaluate() refuse the record", () => {
+    const graph = parse(
+      [
+        `{<m x. ^mem(decision) ^at[10] ^author(agent-a) ^house(root) ^handle(shared)>}`,
+        `{<m y. ^mem(decision) ^at[10] ^author(agent-a) ^house(other) ^handle(shared)>}`,
+      ].join("\n\n"),
+    );
+    const diagnostics = checkHandleScope(graph);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]!.handle).toBe("shared");
+    expect(diagnostics[0]!.houses).toEqual(["other", "root"]);
+    expect(() => tide(graph, rational(1, 2), { asOf: "10" }, { sourceSeed: ZERO })).toThrow(/shared/);
+    expect(() => evaluate(graph, rational(1, 2), { asOf: "10" }, { policy: { sourceSeed: ZERO } })).toThrow(/shared/);
+  });
+
+  test("a handle unique to its own house (the common case) is unaffected", () => {
+    const graph = parse(
+      [
+        `{<m x. ^mem(decision) ^at[10] ^author(agent-a) ^house(root) ^handle(alone-root)>}`,
+        `{<m y. ^mem(decision) ^at[10] ^author(agent-a) ^house(other) ^handle(alone-other)>}`,
+      ].join("\n\n"),
+    );
+    expect(checkHandleScope(graph)).toEqual([]);
+  });
+});
+
+describe("AMENDMENT 3 — RN214 (one edge per declarer-target pair) and A3's outcome-edge check, enforced", () => {
+  test("RN214: a declarer naming the same target twice is refused", () => {
+    const graph = parse([mem("target", 10, "decision"), mem("work", 20, "decision", "^influence(target[0.5],target[0.5])")].join("\n\n"));
+    const diagnostics = checkDuplicateTargets(graph);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]!.handle).toBe("work");
+    expect(diagnostics[0]!.target).toBe("target");
+    expect(() => tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO })).toThrow(/RN214/);
+  });
+
+  test("A3: an outcome carrying both ^about and ^influence is refused", () => {
+    const graph = parse(
+      [
+        mem("target", 10, "decision"),
+        mem("epsilon", 20, "outcome", "^about(target) ^influence(target[1]) ^value-kind(deployment) ^unit(count) ^amount(n[5],d[1])"),
+      ].join("\n\n"),
+    );
+    const diagnostics = checkOutcomeEdges(graph);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]!.handle).toBe("epsilon");
+    expect(diagnostics[0]!.aboutHandle).toBe("target");
+    expect(() => tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO })).toThrow(/epsilon/);
+  });
+
+  test("an outcome carrying only ^about, or only ^influence, is unaffected", () => {
+    const onlyAbout = parse([mem("target", 10, "decision"), mem("epsilon", 20, "outcome", "^about(target) ^value-kind(deployment) ^unit(count) ^amount(n[5],d[1])")].join("\n\n"));
+    expect(checkOutcomeEdges(onlyAbout)).toEqual([]);
+    const onlyInfluence = parse([mem("target", 10, "decision"), mem("epsilon", 20, "outcome", "^influence(target[1]) ^value-kind(deployment) ^unit(count) ^amount(n[5],d[1])")].join("\n\n"));
+    expect(checkOutcomeEdges(onlyInfluence)).toEqual([]);
+  });
+
+  test("assertFoldable collects every violation from every check in one throw", () => {
+    const graph = parse(
+      [`{<m a. ^mem(decision) ^at[10] ^author(x) ^house(h) ^handle(a) ^influence(missing[1])>}`].join("\n\n"),
+    );
+    expect(() => assertFoldable(graph)).toThrow(/RN203/); // an unresolved influence target, T1's own check, surfaced through this fold's gate too
   });
 });

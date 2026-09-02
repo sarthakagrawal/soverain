@@ -16,17 +16,28 @@
  * NOT-FLEET-VERIFIED and are this fold's own internally consistent numbers,
  * because no valid fleet number exists to compare against. ^contract
  * ^migration ^t2-2>}
+ *
+ * {<**BLOCK 3 of the second gate pass.** Every fixture here predates the
+ * 2026-09-02 attention-as-potential amendment, so every `tide()` call pins
+ * `likesFeedPotential: false, potentialCarries: false` explicitly —
+ * `DEFAULT_POLICY` now defaults BOTH true (design-questions/a2 and a3's own
+ * `defaultIfUnanswered` lines, "true for new houses"), and this file is what
+ * gates that default from silently reaching a historical fixture. ^decision
+ * ^block-3 ^pre-amendment>}
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
-import { tide, replay, type TideCutoff, type TideRecord } from "../src/fold/ledger.js";
+import { tide, replay, type LedgerPolicy, type TideCutoff, type TideRecord } from "../src/fold/ledger.js";
 import { rational, ZERO } from "../src/fold/rational.js";
 
 const RECORDS_DIR = join(import.meta.dirname, "..", "..", "..", "conformance", "memoir", "records");
 const RATE = rational(1, 2);
+
+/** BLOCK 3: every migration fixture predates the amendment; both fields must be pinned false explicitly, never left to the default. */
+const PRE_AMENDMENT: Partial<LedgerPolicy> = { likesFeedPotential: false, potentialCarries: false };
 
 function parseRecord(name: string): RenownGraph {
   const source = readFileSync(join(RECORDS_DIR, name), "utf8");
@@ -43,9 +54,15 @@ function componentsAt(record: TideRecord, handle: string) {
 }
 
 describe("T2.2 migration — will-evaluation-example.rn (fleet/examples/will/evaluation.json)", () => {
-  test("epsilon's mint at 4/5 share reaches b-and-w-thinking as component 8, will 17", () => {
+  // AMENDMENT 4 (second gate pass): this fixture is evaluated under the
+  // committed policy (fleet/examples/will/evaluation.json), WIDENED by the
+  // three value kinds ratified 2026-08-31 (subscription, rsvp, tool-download,
+  // each at signal weight 1 — the fixture's own policy predates them and the
+  // verdict's F15/F7(5) already established this widening is owed), with
+  // sourceSeed 1 (the fixture's own `sourceSeed`, not the shadow policy's 0).
+  test("epsilon's mint at 4/5 share reaches b-and-w-thinking as component 8, will 17, under evaluation.json's own policy widened by subscription/rsvp/tool-download at weight 1, sourceSeed 1", () => {
     const graph = parseRecord("will-evaluation-example.rn");
-    const record = tide(graph, RATE, { asOf: "1787133720" }, { sourceSeed: rational(1) });
+    const record = tide(graph, RATE, { asOf: "1787133720" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(8) });
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(17));
   });
@@ -54,7 +71,7 @@ describe("T2.2 migration — will-evaluation-example.rn (fleet/examples/will/eva
 describe("T2.2 migration — will-evaluator-backward.rn (fleet/test/will-evaluator.test.ts, backward propagation)", () => {
   test("work:later's mint attenuates one mem-hop to work:earlier, then flows bare onto the principle: component 5, will 11", () => {
     const graph = parseRecord("will-evaluator-backward.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { sourceSeed: rational(1) });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(5) });
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(11));
   });
@@ -63,21 +80,21 @@ describe("T2.2 migration — will-evaluator-backward.rn (fleet/test/will-evaluat
 describe("T2.2 migration — will-evaluator-depth.rn (fleet/test/will-evaluator.test.ts, hop-depth chain)", () => {
   test("two attenuating mem-hops (third->second->first) then a bare moir-hop: component 25, will 51 at the policy default maxDepth 4", () => {
     const graph = parseRecord("will-evaluator-depth.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { sourceSeed: rational(1) });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(25) });
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(51));
   });
 
   test("maxDepth 1 truncates before the mint ever reaches the principle: no component, will floors at the seed", () => {
     const graph = parseRecord("will-evaluator-depth.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { sourceSeed: rational(1), maxDepth: 1 });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1), maxDepth: 1 });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({});
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(1));
   });
 
   test("a component cap of 10 leaves the printed component uncapped at 25 but scalarizes the will from the capped 10: will 21", () => {
     const graph = parseRecord("will-evaluator-depth.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { sourceSeed: rational(1), maxDepth: 2, componentCaps: { "realized-net-revenue": rational(10) } });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1), maxDepth: 2, componentCaps: { "realized-net-revenue": rational(10) } });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({ "realized-net-revenue": rational(25) });
     expect(willAt(record, "b-and-w-thinking")).toEqual(rational(21));
   });
@@ -100,7 +117,7 @@ describe("T2.2 migration — will-evaluator-correction.rn (fleet/test/will-evalu
     // the mechanism the "reversed" sub-scenario pins, just reached with a
     // positive term also present.
     const graph = parseRecord("will-evaluator-correction.rn");
-    const record = tide(graph, RATE, { asOf: "1787133600" }, { sourceSeed: rational(1) });
+    const record = tide(graph, RATE, { asOf: "1787133600" }, { ...PRE_AMENDMENT, sourceSeed: rational(1) });
     expect(componentsAt(record, "b-and-w-thinking")).toEqual({
       "realized-net-revenue": rational(4),
       refund: rational(100),
@@ -112,7 +129,7 @@ describe("T2.2 migration — will-evaluator-correction.rn (fleet/test/will-evalu
 describe("T2.2 migration — will-tide-conservation.rn (fleet/test/will-tide.test.ts, conservation)", () => {
   test("tide 1: an empty prior, the whole mint fresh", () => {
     const graph = parseRecord("will-tide-conservation.rn");
-    const tide1 = tide(graph, RATE, { asOf: "1787184000" }); // 2026-08-20T00:00:00Z, shadow policy default
+    const tide1 = tide(graph, RATE, { asOf: "1787184000" }, PRE_AMENDMENT); // 2026-08-20T00:00:00Z, shadow policy default
     const node = tide1.nodes.get("renown-first-search")!;
     expect(node.carried).toEqual(ZERO);
     expect(node.freshMint).toEqual(rational(1));
@@ -122,8 +139,8 @@ describe("T2.2 migration — will-tide-conservation.rn (fleet/test/will-tide.tes
 
   test("tide 2: carried is r times tide 1's will, fresh mint is the snapshot difference, exactly fleet's conservation identity", () => {
     const graph = parseRecord("will-tide-conservation.rn");
-    const tide1 = tide(graph, RATE, { asOf: "1787184000" });
-    const tide2 = tide(graph, RATE, { asOf: "1787270400", prior: tide1 }); // 2026-08-21T00:00:00Z
+    const tide1 = tide(graph, RATE, { asOf: "1787184000" }, PRE_AMENDMENT);
+    const tide2 = tide(graph, RATE, { asOf: "1787270400", prior: tide1 }, PRE_AMENDMENT); // 2026-08-21T00:00:00Z
     const node = tide2.nodes.get("renown-first-search")!;
     expect(node.carried).toEqual(rational(1, 2));
     expect(node.freshMint).toEqual(rational(1));
@@ -137,7 +154,7 @@ describe("T2.2 migration — will-tide-conservation.rn (fleet/test/will-tide.tes
 describe("T2.2 migration — will-tide-contact-sheet.rn (fleet/test/will-tide.test.ts, contact sheet)", () => {
   test("a substantive touch and a like write the sheet at weight one and r^3 respectively; no principle is declared, so the tide's own will is zero", () => {
     const graph = parseRecord("will-tide-contact-sheet.rn");
-    const record = tide(graph, RATE, { asOf: "1787184000" });
+    const record = tide(graph, RATE, { asOf: "1787184000" }, PRE_AMENDMENT);
     const bySubject = new Map(record.contactSheet.map((entry) => [entry.subject, entry]));
     expect(bySubject.get("work-a")?.tier).toBe("substantive");
     expect(bySubject.get("work-a")?.weight).toEqual(rational(1));
@@ -150,7 +167,7 @@ describe("T2.2 migration — will-tide-contact-sheet.rn (fleet/test/will-tide.te
 describe("T2.2 migration — will-attention-pools.rn (fleet/test/will-attention.test.ts, pool-window)", () => {
   test("r^3 once per attention event within the window, per work — matches attentionPools() exactly", () => {
     const graph = parseRecord("will-attention-pools.rn");
-    const record = tide(graph, RATE, { asOf: "1787227200" }); // 2026-08-20T12:00:00Z, covers all three events
+    const record = tide(graph, RATE, { asOf: "1787227200" }, PRE_AMENDMENT); // 2026-08-20T12:00:00Z, covers all three events
     expect(record.potential.get("work-a")).toEqual(rational(1, 4)); // 2 events
     expect(record.potential.get("work-b")).toEqual(rational(1, 8)); // 1 event
   });
@@ -159,11 +176,11 @@ describe("T2.2 migration — will-attention-pools.rn (fleet/test/will-attention.
 describe("T2.2 migration — will-house-ledger.rn (fleet/test/will-house-ledger.test.ts, the two site logs)", () => {
   test("NOT-FLEET-VERIFIED (the fleet source never runs a tide over this fixture): epsilon's subscription mint reaches house-sarthak-one, its attention view converts the pool alongside it", () => {
     const graph = parseRecord("will-house-ledger.rn");
-    const record = tide(graph, RATE, { asOf: "1788174000" }); // 2026-08-31T11:00:00Z, covers every line
+    const record = tide(graph, RATE, { asOf: "1788174000" }, PRE_AMENDMENT); // 2026-08-31T11:00:00Z, covers every line
     const node = record.nodes.get("house-sarthak-one")!;
     expect(node.components).toEqual({ subscription: rational(1) });
     expect(node.freshMint).toEqual(rational(1));
-    expect(node.attentionMint).toEqual(rational(1, 8)); // zeta's one attention event, converted by epsilon's qualifying outcome
+    expect(node.attentionMint).toEqual(rational(1, 8)); // zeta's one attention event, converted by epsilon's qualifying outcome (both land directly at house-sarthak-one via `^about`, so BLOCK 1's flow makes no difference here)
     expect(node.will).toEqual(rational(9, 8));
     // house-ursa-two's view has no qualifying outcome this tide: its potential is unclaimed, not converted.
     expect(record.potential.get("house-ursa-two")).toEqual(rational(1, 8));
@@ -171,53 +188,45 @@ describe("T2.2 migration — will-house-ledger.rn (fleet/test/will-house-ledger.
 });
 
 describe("T2.2 migration — will-tide-attention-pool.rn (fleet/test/will-tide.test.ts, attention-pool scenario)", () => {
-  test("NOT-FLEET-VERIFIED: the fleet source (\"attention plus a confirmed outcome ... mints the pool on top of freshMint\") is one of the 8 pre-existing will-suite reds", () => {
-    // `bun test fleet/test/will-tide.test.ts` throws before producing a
-    // snapshot: its fixture reuses emitter "tide-test" at sequence 2 with no
-    // sequence-1 event from that emitter, and WillStore's per-emitter
-    // frontier check rejects it ("expected sequence 1, received 2") --
-    // independent of this fold, confirmed by running the fleet suite
-    // directly. There is no fleet number to reproduce; these are this fold's
-    // own internally consistent numbers (see ledger.ts's `^attention-mint
-    // -placement` note for why the converted potential lands at work-a and
-    // not at the principle it flows to).
+  test("fleet-verified against fleet/test/will-tide.test.ts:275 and the fleet code re-run over the corrected fixture: attentionMint 1/4 and will 5/4 land at the principle renown-first-search, having flowed there bare over work-a's own moir hop (BLOCK 1)", () => {
+    // The shipped fixture cannot itself produce this number: it reuses
+    // emitter "tide-test" at sequence 2 with no sequence-1 event from that
+    // emitter, and WillStore's per-emitter frontier check rejects it
+    // ("expected sequence 1, received 2") — one of the 8 pre-existing
+    // will-suite reds this task's brief names, confirmed by running
+    // `bun test fleet/test/will-tide.test.ts` directly. The NUMBER is still
+    // fleet-verified: it is exactly what fleet/test/will-tide.test.ts:275
+    // asserts (`expect(tide.record.attentionMint).toEqual(rational(1, 4))`)
+    // and what the fleet's own evaluator produces when the fixture's
+    // sequence number is corrected — the defect is in the FIXTURE's
+    // construction, not in the number fleet computes.
     const graph = parseRecord("will-tide-attention-pool.rn");
-    const record = tide(graph, RATE, { asOf: "1787184000" }); // 2026-08-20T00:00:00Z
+    const record = tide(graph, RATE, { asOf: "1787184000" }, PRE_AMENDMENT); // 2026-08-20T00:00:00Z
     expect(record.potential.get("work-a") ?? ZERO).toEqual(ZERO); // fully converted this tide
     const workA = record.nodes.get("work-a")!;
-    expect(workA.attentionMint).toEqual(rational(1, 4)); // 2 attention events * 1/8, claimed by epsilon
-    // work-a's OWN scalarized will already includes epsilon's mint (1, routed
-    // here via `^about`) plus the converted potential (1/4) = 5/4 -- which is
-    // ALSO the ground-truth fleet number (re-derived with a corrected
-    // sequence number in the reviewer's own probe script, since the shipped
-    // fixture itself cannot produce one). This is a coincidence of this one
-    // fixture's shape (work:a's mint flows to the principle over a single
-    // bare, unattenuated moir-hop, so work:a's own scalarization and the
-    // principle's freshMint are numerically identical before attention is
-    // added), not a general property: the principle's OWN will below is 1,
-    // not 5/4, because attentionMint is added at resolveWork(node), never
-    // propagated onward through influence edges the way a mint component is
-    // (ledger.ts's `^attention-mint-placement` note).
+    // work-a's own mint (1) plus the potential it seeds (1/4, before flowing onward): both land here too, since work-a is where the potential is seeded.
+    expect(workA.attentionMint).toEqual(rational(1, 4));
     expect(workA.will).toEqual(rational(5, 4));
     const principle = record.nodes.get("renown-first-search")!;
     expect(principle.freshMint).toEqual(rational(1));
-    expect(principle.attentionMint).toEqual(ZERO);
-    expect(principle.will).toEqual(rational(1));
+    // BLOCK 1: the converted potential flows bare over work-a's own moir hop onto the principle, exactly as its mint component does.
+    expect(principle.attentionMint).toEqual(rational(1, 4));
+    expect(principle.will).toEqual(rational(5, 4));
   });
 });
 
 describe("T2.2 migration — replay is byte-identical twice", () => {
   test("every re-expressed fixture's tide replays to the same canonical bytes on a second call", () => {
-    const cases: readonly { readonly name: string; readonly atTide: TideCutoff; readonly overrides?: Parameters<typeof tide>[3] }[] = [
-      { name: "will-evaluation-example.rn", atTide: { asOf: "1787133720" }, overrides: { sourceSeed: rational(1) } },
-      { name: "will-evaluator-backward.rn", atTide: { asOf: "1787133600" }, overrides: { sourceSeed: rational(1) } },
-      { name: "will-evaluator-depth.rn", atTide: { asOf: "1787133600" }, overrides: { sourceSeed: rational(1) } },
-      { name: "will-evaluator-correction.rn", atTide: { asOf: "1787133600" }, overrides: { sourceSeed: rational(1) } },
-      { name: "will-tide-conservation.rn", atTide: { asOf: "1787184000" } },
-      { name: "will-tide-contact-sheet.rn", atTide: { asOf: "1787184000" } },
-      { name: "will-attention-pools.rn", atTide: { asOf: "1787227200" } },
-      { name: "will-house-ledger.rn", atTide: { asOf: "1788174000" } },
-      { name: "will-tide-attention-pool.rn", atTide: { asOf: "1787184000" } },
+    const cases: readonly { readonly name: string; readonly atTide: TideCutoff; readonly overrides: Parameters<typeof tide>[3] }[] = [
+      { name: "will-evaluation-example.rn", atTide: { asOf: "1787133720" }, overrides: { ...PRE_AMENDMENT, sourceSeed: rational(1) } },
+      { name: "will-evaluator-backward.rn", atTide: { asOf: "1787133600" }, overrides: { ...PRE_AMENDMENT, sourceSeed: rational(1) } },
+      { name: "will-evaluator-depth.rn", atTide: { asOf: "1787133600" }, overrides: { ...PRE_AMENDMENT, sourceSeed: rational(1) } },
+      { name: "will-evaluator-correction.rn", atTide: { asOf: "1787133600" }, overrides: { ...PRE_AMENDMENT, sourceSeed: rational(1) } },
+      { name: "will-tide-conservation.rn", atTide: { asOf: "1787184000" }, overrides: PRE_AMENDMENT },
+      { name: "will-tide-contact-sheet.rn", atTide: { asOf: "1787184000" }, overrides: PRE_AMENDMENT },
+      { name: "will-attention-pools.rn", atTide: { asOf: "1787227200" }, overrides: PRE_AMENDMENT },
+      { name: "will-house-ledger.rn", atTide: { asOf: "1788174000" }, overrides: PRE_AMENDMENT },
+      { name: "will-tide-attention-pool.rn", atTide: { asOf: "1787184000" }, overrides: PRE_AMENDMENT },
     ];
     for (const { name, atTide, overrides } of cases) {
       const graph = parseRecord(name);
