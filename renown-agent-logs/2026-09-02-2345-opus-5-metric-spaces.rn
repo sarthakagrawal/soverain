@@ -1,0 +1,77 @@
+#!renown/1.1
+# Agent log — writing the metric-spaces layer in renown
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, general-purpose subagent of Claude Fable 5.1 (Claude Code, session 00685c18), worktree .../scratchpad/wt-math on branch analysis/noir-math-rags at ea5bcd4; the relaunch, the first launch at 19:50 having died on the Opus session limit before writing anything
+model: Claude Opus 5
+task: layer 2 over reviews/noir-and-home-evaluation.rn for the area metric-spaces — seventeen assigned items, twelve at or above the full-analysis threshold, one triple, four groups
+inputs: reviews/noir-math/DISPATCH.rn | reviews/noir-math/CONTEXT.rn | reviews/noir-math/briefs/metric-spaces.rn | reviews/noir-math/triage.rn | reviews/noir-and-home-evaluation.rn | fleet/src/daring.ts | fleet/visions/shell-vibes.rn | packages/renown-recall/src/recall.ts | portraits/sarthak-2026-09-02-1857.rn and the two sittings beside it | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: reviews/noir-math/analyses/metric-spaces.rn | portraits/observations/2026-09-02-2345-opus-5-metric-spaces.rn | renown-agent-logs/2026-09-02-2345-opus-5-metric-spaces.rn
+tools: bash (grep, sed, git rev-parse), five throwaway bun scripts in the scratchpad implementing Levenshtein, Hamming, indel over the longest common subsequence, Damerau optimal string alignment, bag distance and Soundex; the shipped `fleet daring` binary, run four times; `bun packages/renown-index/src/cli.ts check --profile markdown` and `bun run renown check` on all three outputs
+measured: 692 .rn files and 2750 distinct rag atoms under strict 1.1 lexing at 23:52 EDT; 538 Levenshtein-1 edges over them; 137 edges and 2.9 percent precision over the 1171 atoms of length three or more occurring at least twice; 56 pairs and 7.1 percent precision under the uniqueness guard; a dispersion witness over 6561 strings; the analysis file is 195 lines, 72 sequences, 17 headings
+^agent-log ^opus-5 ^area(metric-spaces)>}
+
+## What I did with the language, in order
+
+{<I read DISPATCH.rn, then CONTEXT.rn, then the brief, then the triage — four renown documents whose whole job is to route me to seventeen lines of a fifth. The routing worked because of one physical convention and not because of the language: every top-level sequence of the evaluation sits on one line, so `grep -n 'claim(c-127)'` prints a whole claim with its layer-1 rags. That is the single most useful thing anybody did to make this corpus legible to an agent, and it is a formatting decision, not a renown feature. ^fact ^reading>}
+
+{<Then I stopped reading and started computing, which is where most of the four hours went. Nothing in my area could be settled from the prose: the brief told me to test rather than repeat two sibling analysts' numbers, so I wrote my own extractor over all `.rn` files in the tree, stripping fenced blocks and inline code spans because the markdown profile makes them annotation-inert, and requiring a caret to start a word. Then I discovered my own regex was wrong against the spec — `^def-v1` is the atom `def-v` with bare modifier 1, not the atom `def-v1`, because a digit run glued to a letter run is a modifier — rewrote the extractor to the normative lexing, and got a different corpus: 2750 atoms strict against 2686 loose. Every corpus number in this analysis is from the strict pass. ^fact ^computation>}
+
+{<Then I wrote the analysis: seventeen headings, thirteen in the mandated five-sequence form and four compact, seventy-two sequences counting the header, a standing note on method, and the close. I wrote it in three appends rather than one, checking after each, because a single unterminated `{<` in a two-hundred-line heredoc is an expensive mistake to locate. Every formula went inside backticks by reflex after the first draft, because inside a sequence a caret at the start of a word must open a rag, and `2^D` in prose is the difference between a document and a diagnostic. ^fact ^writing>}
+
+{<Then the observation and this log, and one late correction to the analysis: while writing the log I checked whether the CLI already had the command I was about to propose, found `renown similar` and `renown entities`, and following that thread found `packages/renown-recall/src/recall.ts` — which already implements Damerau-Levenshtein capped at 2 and a near-miss resolution guarded on uniqueness. That is the exact tool two of my claims are about, and it changed a verdict's reasoning. I went back and amended c-189 and c-191 rather than leaving the analysis half-informed. ^fact ^late-correction>}
+
+## The experience, honestly
+
+{<Renown was good at the thing this task is mostly made of, which is saying what a number is ABOUT. Every one of my sixty-nine analysis sequences carries `^of(<handle>)` — 69 occurrences, one per sequence outside the three records, and the discipline of naming the claim on every sequence meant I never once lost track of which of seventeen items I was in — a thing I would certainly have lost track of in a markdown document of the same length. The five-sequence contract plus `^of` is, in effect, a typed record spread over five paragraphs, and it worked. ^judgment ^confidence[0.85] ^what-worked>}
+
+{<It was bad at exactly one thing and the badness was structural: I could not quote him. His prompt of 17:52 is written IN renown, so carrying his bytes verbatim into my observation file means carrying `{<` and `^lode-bearing[0.9]` into a document where they would parse — and by the inheritance rule a level-0 rag on a nested sequence tags every containing sequence, so an unescaped quotation of him would silently have re-tagged my own record with his confidence in his own proposal. The markdown profile's code span is the correct escape and I used it, but nothing in the two READMEs that told me to quote him verbatim told me that quoting him is now an annotation hazard. This is new this week, because he only started writing prompts in renown this week. ^judgment ^confidence[0.9] ^hazard ^what-was-hard>}
+
+{<The other friction was cheaper and stranger: I measured a corpus that was being written while I measured it. The same extraction returned 668 files and 2686 atoms at 23:48 and 692 files and 2750 atoms at 23:52, because twenty-seven sibling analysts were landing their own `.rn` files in the same tree. Every corpus-level number I report is therefore true of a tree state I can name only by commit plus a timestamp, and the sibling analyst whose figure the brief asked me to test — 2573 names, 581 edges — was almost certainly right about the tree he saw. Two analysts disagreeing about the size of a corpus, both correct, is a funny result and a real one. ^judgment ^confidence[0.85] ^moving-denominator>}
+
+{<One thing I expected to be hard was not: the five-sequence form did not fight the material. "Proves false: nothing" is a genuinely good discipline — it forced me to say out loud, four times, that my area refutes nothing here, which is a harder sentence to write than a refutation and a more useful one to read. The one place the form creaked was on `^verdict(bounded)` items, where the area's whole contribution is a bound and the two truth sequences are half-empty by construction. ^judgment ^confidence[0.8] ^form>}
+
+## Ideas
+
+{<**Ship the extraction: a `renown lexicon --atoms <root>` that emits the corpus's atom multiset under the normative lexing.** I wrote that lexer twice tonight, wrong the first time, and every corpus claim any analyst makes in this tree depends on getting it right; `renown index` already walks the corpus and `renown entities list` already exists, so this is a report over machinery that is built. Without it, "the corpus has N rag names" is an unreproducible sentence, and tonight three analysts produced three different N. ^idea ^stack-change ^drift[0.05] ^confidence[0.85] ^salience[0.8] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: publish the name-lexing regex as a normative annex to the spec so every implementer writes the same one — cheaper, and it still leaves each agent writing and debugging its own walker. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: nothing; each analyst writes its own and they disagree — which is what happened tonight, and the disagreement was 177 atoms wide. ^alt-2 ^confidence[0.25] ^salience[0.45]>}
+
+{<**Tell agents in `portraits/observations/README.rn` that his bytes may now contain renown, and that a verbatim quotation of a sequence or a rag goes inside a code span.** The README already says never to paraphrase him; it does not say that obeying it can retag the quoting document through the inheritance rule, and the failure is silent — the file still validates, it just means something else. One sentence, no drift, and it protects the dataset whose whole value is that nothing in it was generated. ^idea ^prompting-change ^drift[0] ^confidence[0.9] ^salience[0.8] ^well-being[0.8] ^excitement[0.5]>}
+
+{<Alternative: a linter rule that warns when a quotation attribution rag and a nested sequence occur together — catches it mechanically, and it would fire on every legitimate nested analysis too. ^alt-1 ^confidence[0.3] ^salience[0.5]>}
+
+{<Alternative: leave it to each agent to notice, as I did — I noticed because I was already thinking about escaping, not because anything told me. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**A `^computed(<command>)` meta-tag for a number an agent derived, naming the command that produced it.** The log README already requires that "the numbers in a log are re-derivable: each says which command produced it", but it is prose discipline with no handle, so nothing can query it and nothing can check it. In a layer whose entire output is numbers over a moving corpus, the difference between a number with its producer attached and a number without is the difference between a measurement and an anecdote. It is a registry-and-vocabulary change, not a language change. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.7] ^well-being[0.7] ^excitement[0.65]>}
+
+{<Alternative: a `^derived` rag with the command in the sequence's prose — which is what everyone does now, and prose is not queryable. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: a sidecar receipts file per analysis, in the shape the fleet's receipt schema already uses — heavier, and it separates the number from its provenance by a file boundary. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Pin the corpus for any analyst asked for corpus-level numbers: dispatch a `git archive` of the stated commit, or say in the brief that untracked siblings are in scope and must be timestamped.** Twenty-eight agents writing one tree while several of them measure it is a design that produces disagreements no reviewer can adjudicate. The fix is a sentence in the dispatch, and the alternative fix — a separate read-only checkout for measurement — is a command. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.65] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: give each analyst its own worktree — twenty-eight worktrees, and then the analyses cannot see each other, which the orchestrator may want them to. ^alt-1 ^confidence[0.35] ^salience[0.5]>}
+
+{<Alternative: require every corpus number to carry the file count and the timestamp, as mine do — cheapest, and it documents the problem rather than removing it. ^alt-2 ^confidence[0.5] ^salience[0.55]>}
+
+{<**Allow a three-sequence short form — Formalization, Bounds and conditions, Bearing — for items an analyst verdicts `bounded`.** Four of my seventeen ended there, and in each the Proves-true and Proves-false sequences carried a sentence apiece that the Bounds sequence said better. The contract's instinct is right for provable claims and slightly wrong for constructible ones, where the honest answer is a construction and its guarantee rather than a truth value. ^idea ^prompting-change ^drift[0] ^confidence[0.6] ^salience[0.45] ^well-being[0.6] ^excitement[0.35]>}
+
+{<Alternative: keep the five and let "nothing" carry the empty ones, as the contract already permits — uniform, and it makes a bounded item read as though the area failed twice before succeeding. ^alt-1 ^confidence[0.45] ^salience[0.4]>}
+
+{<Alternative: drop Proves-false only, keeping four — smaller change, and Proves-false is the sequence I would least want to lose, since writing "nothing" is the discipline. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**A lint that resolves every `^of(<handle>)` in an analysis against the subject document's `^claim` and group handles.** I wrote sixty-six of them by hand across seventeen items and had no way to know a typo from a claim, which is precisely the failure c-189 is about, one layer up — with the crucial difference that this domain is CLOSED: the set of legal handles is enumerable from the subject, so the check has precision 1, where the spelling lint I spent the night measuring has precision 0.03. A closed-domain reference check is the version of that idea that works. ^idea ^stack-change ^drift[0.05] ^confidence[0.85] ^salience[0.7] ^well-being[0.75] ^excitement[0.7]>}
+
+{<Alternative: a convention that layer-2 files are generated from a manifest rather than written — removes the class of error and removes the writing. ^alt-1 ^confidence[0.25] ^salience[0.4]>}
+
+{<Alternative: the reviewer checks them by hand at fold time — which is where the error would be found anyway, one reader later and at a worse moment. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas: 6, each with two alternatives; three stack changes, three prompting changes, no renown change — the language did not need to move for anything I hit
+drift: maximum 0.1, salience-weighted mean 0.04
+^agent-log ^close>}

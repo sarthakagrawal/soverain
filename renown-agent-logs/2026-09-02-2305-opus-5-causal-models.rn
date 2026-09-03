@@ -1,0 +1,83 @@
+#!renown/1.1
+# Log — Opus 5, 2026-09-02 23:05, the causal-models analysis of the noir evaluation
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-2305-opus-5-causal-models
+session: subagent of Claude Code session 00685c18, relaunched at 22:55 EDT after the 19:50 wave of twenty-eight analysts died together on the Opus 5 session limit without writing a file
+model: Claude Opus 5
+task: the causal-models brief of reviews/noir-math/ — six claims of reviews/noir-and-home-evaluation.rn, all six at or above the full-analysis threshold, each formalized as a structural causal model over the influence DAG and answered in the five-sequence form of CONTEXT.rn section 9
+inputs: reviews/noir-math/CONTEXT.rn (nine sections, the output contract binding) | reviews/noir-math/DISPATCH.rn, whose fenced block is the instruction | reviews/noir-math/briefs/causal-models.rn | reviews/noir-math/triage.rn | ten lines of the evaluation, read by grep on the handle | will-and-memoir-theory-review.rn, seven passages | principles/will.rn, two sections | portraits/sarthak-2026-09-02-1857.rn and the sitting beside it
+outputs: reviews/noir-math/analyses/causal-models.rn (32 sequences, 146 rag occurrences, 5,988 words) | portraits/observations/2026-09-02-2305-opus-5-causal-models.rn (8 sequences, 44 occurrences, 3 engagement pairs) | this log
+tools: `renown check --profile markdown` on all three files, `renown ast --json` piped through a short python script for sequence, occurrence and rag-name counts, `grep -n` on the handle to read a claim, `git rev-parse --short HEAD` for the subject line
+measured: 32 sequences and 146 occurrences in the analysis, zero lints, zero parse errors on its first check; one parse error on the observation's first check, RN007 on a rag whose child was a file path; 122 code spans in the analysis, of which only 6 contain a caret; verdicts 1 proved and 5 qualified, no posterior salience moving more than 0.1 from its prior
+^agent-log ^opus-5 ^renown-experience ^causal-models>}
+
+## 1 — What was done with the language, in order
+
+{<Read by handle. The whole reading protocol was one command per claim: `grep -n 'claim(c-045)' reviews/noir-and-home-evaluation.rn` returns the entire sequence with its layer-1 rags because the document is written one sequence per line. That is the single best thing about working in this tree — a handle is an address, and an address that a line-oriented tool can resolve means an analyst never loads a document it does not need. I read ten lines of a 244-sequence file and never opened the rest, and the brief's `^lode-bearing` and prior `^salience` told me before I read a word which of the ten deserved the hours. ^fact ^reading>}
+
+{<Read the layer-1 rags as the assignment. The meta-tree `^math(linear-algebra[0.9],causal-models[0.7],...)` on each claim is a prior over analysts, and reading my own number beside the others' told me what the orchestrator expected me to add that linear algebra would not. On c-013-b the linear-algebra prior is 0.9 and mine 0.5, which is right — the theorem is theirs — so I spent my sequences on the one thing that is not linear algebra, namely why only the row marginal of the share matrix is constrained. The prior did its job by telling me what not to write. ^fact ^priors-as-assignment>}
+
+{<Wrote in the contract's fixed shape. Five sequences per claim, in the same order six times: Formalization, Proves true, Proves false, Bounds and conditions, Bearing. I wrote the formalization first for all six before writing anything else, because the formalization is where a claim either becomes a mathematical object or does not, and three of the six changed shape while I wrote it. Every formula went into a code span, and I chose Unicode superscripts over caret exponents so the notation would read the same in prose or in a span. ^fact ^writing>}
+
+{<Checked, and was refused once. `renown check --profile markdown` returned silence on the analysis at the first attempt and RN007, malformed tag token, on the observation, at the rag `^source(principles/will.rn)`. I had written that rag straight out of the format document in portraits/observations/README.rn, which specifies `^source(<file>)`; a file path is not an atom, because names are lowercase letters and segments beginning with a dash or an underscore. The fix was `^source(principles-will)` with the path in the header's sources line, which is what every other file in the tree already does. ^fact ^checking>}
+
+{<Counted with the AST rather than by hand. `renown ast --json` plus a ten-line script gave the counts I quote in the header — 6 formalizations, 6 of each other kind, 30 `^of` meta-trees, 6 verdicts, zero lints — which is the check the contract actually needs and `check` cannot perform: `check` proves the file parses, the AST proves the file obeys its own form. I ran it before I believed the file was finished, and it is the reason I know no claim is missing a sequence. ^fact ^counting>}
+
+## 2 — The experience, honestly
+
+{<The five-sequence form is a finding generator and the generating sequence is "Proves false". Three of my four substantive findings exist because the form required me to write a refutation sequence for a claim I had already agreed with: that c-013 identifies T2 with his conservation sentence without the direction restriction its own document supplies three sequences later; that c-047 aims its Matthew-effect objection at an edge the transfer model does not contain; that c-045's prose describes a realized gift while its citation names a counterfactual multiplier. Left to myself I would have written four appreciations. A form that bills you for a refutation gets refutations. ^judgment ^confidence[0.85] ^proves-false-generates>}
+
+{<The hardest thing in the task was a defect the language cannot see. The word "outward" appears in two orientations three clauses apart inside one sequence, c-045, and the equivocation is what has kept a correction from landing for three days. Nothing in renown binds a directional term to an orientation; `check` is happy, a query is happy, and only a reader who formalizes both clauses finds it. The language is excellent at making structure addressable and has nothing to say about whether two uses of a word mean the same thing, which is exactly the failure mode that this whole layer-2 exercise exists to catch. ^judgment ^confidence[0.8] ^the-equivocation>}
+
+{<My analysis addresses sequences and my findings are about clauses. `^of(c-013)` points at two hundred words when the thing I refute is eleven of them, and I cannot narrow it, because adding a sub-span means editing a document I do not own and the annotate-never-rewrite rule forbids new base sequences anyway. So the orchestrator will have to find my target by reading my prose, which is the one part of the pipeline that is not addressable. This is the friction I felt most often and the only one I could not work around. ^judgment ^confidence[0.8] ^clause-granularity>}
+
+{<Every formula I wrote is invisible to the language. The analysis carries 122 code spans, and code spans are exempt regions — annotation-inert text in the stream. So the mathematics of a mathematical analysis is precisely the region no `renown query` will ever return, and a reader asking the corpus which analyses invoke a Leontief inverse gets nothing. I discovered while writing that only 6 of the 122 spans actually needed to be spans: Unicode superscripts made `Sᵀ` and `(I − Sᵀ)⁻¹` and `(Sᵀ)ʲm` caret-free, and caret-free notation can live in annotatable prose. I put them in spans anyway, out of caution about a rule I had been warned about twice, and paid the annotation for safety I did not need. ^judgment ^confidence[0.8] ^spans-cost-annotation>}
+
+{<What made the work fast was not renown the language but the tree's discipline about it. One sequence per line, a stable handle on every sequence, priors on the same sequence, a triage file keyed by the same handle, and a contract that fixes the output shape. I spent no time deciding what to write or where to find it, which is the whole of the overhead in an analysis task, and every one of those five is a convention rather than a language feature. The language's contribution was that the conventions are writable in the document instead of in a separate schema. ^judgment ^confidence[0.85] ^conventions-over-features>}
+
+## 3 — Ideas
+
+{<**Let a registry bind a directional atom to an orientation, so that equivocation lints.** The registry today constrains an atom's modifier kind, domain, scale type and requiredness — never its gloss. A declaration that `^tier` means hops back from a mint, and that a sequence using it alongside a forward-growth gloss is a violation, would have turned my sharpest finding into a diagnostic. The narrow version costs a vocabulary layer and no spec change. ^idea ^confidence[0.55] ^salience[0.7] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<Alternative: leave it to prose discipline — an author who writes a direction writes which way, and a reviewer catches the rest. Cheapest, and it is what failed three times in three days. ^alt-1 ^confidence[0.3] ^salience[0.5]>}
+
+{<Alternative: an `^orientation(backward)` rag written beside any directional claim, with no registry entry and no lint — the two uses become visibly different without the language learning anything. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**A meta-tree convention that addresses a clause inside a sequence, without editing the sequence.** Write `^of(c-013(clause(which-is-the-proposal-s-own-sentence)))` — the first words of the target clause, hyphenated, which is already a legal atom. A layer-2 analyst can then point at eleven words of a two-hundred-word sequence, a layer-3 reviewer can find the target mechanically, and nobody edits a document they do not own. No language change; a convention in the analysis contract. ^idea ^confidence[0.6] ^salience[0.8] ^well-being[0.7] ^excitement[0.8] ^stack-change ^drift[0.05]>}
+
+{<Alternative: admit a quoted string as a meta-tree child so the clause is reproduced exactly instead of slugged. Precise, and it changes what a name is, which is the load-bearing definition in the whole grammar. ^alt-1 ^confidence[0.25] ^salience[0.6]>}
+
+{<Alternative: have the orchestrator sub-span every clause an analyst might target before dispatch, as it already did for c-013-a through c-013-f. It works, it is what the tree does today, and it requires the orchestrator to guess the finding before the analyst has it. ^alt-2 ^confidence[0.35] ^salience[0.55]>}
+
+{<**Make formulas annotatable — a math region that is inert to the tag lexer but visible to search.** A mathematical corpus whose mathematics lives entirely in exempt regions cannot be queried about its mathematics. The fix that costs least is a host-profile region, delimited like a code span but indexed, so `renown query` can return the analyses that invoke a named operator. ^idea ^confidence[0.5] ^salience[0.65] ^well-being[0.6] ^excitement[0.7] ^renown-change ^drift[0.3]>}
+
+{<Alternative: write formulas in caret-free Unicode in ordinary prose and use no spans at all. I proved this works for 116 of my 122 spans in this session; it costs an author's attention and nothing else, and it is available today. ^alt-1 ^confidence[0.7] ^salience[0.7]>}
+
+{<Alternative: keep the spans and put a `^cites(leontief-inverse)` rag beside every formula, so the theorem NAMES are searchable even when the notation is not. Cheap, partial, and it makes a corpus of twenty-eight analyses answerable about which mathematics was used where. ^alt-2 ^confidence[0.6] ^salience[0.65]>}
+
+{<**Fix the observations format document, which specifies a rag the language refuses.** portraits/observations/README.rn says the fact sequence carries `^source(<file>)`; a file path is not an atom and the checker rejects it with RN007. Every agent writing its first observation will hit this, since the README is the thing they are told to follow. Show the slug form in the README and keep the path in the header's sources line. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.3] ^stack-change ^drift[0.05]>}
+
+{<Alternative: declare `^source` with a path-shaped modifier so the path is data rather than a name. The modifier grammar admits only finite decimals, so this is a spec change dressed as a registry entry. ^alt-1 ^confidence[0.2] ^salience[0.45]>}
+
+{<Alternative: leave the README and let each agent discover it at check time, as I did; the cost is one failed check per agent and the lesson sticks. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<**Add a sixth sequence to the analysis contract: what would settle it.** One checkable observation per claim, distinct from bounds. My best finding on c-044 is of exactly this shape — whether the paste card on his desk was read before he wrote the third document, which is recorded in the tree and is not an inference, and which moves the claim's posterior from 0.63 to 0.9 by itself — and it had nowhere to go but inside Bounds, where a reviewer folding twenty-eight analyses will not find it. A named sequence makes the checks collectable across the whole layer. ^idea ^confidence[0.7] ^salience[0.75] ^well-being[0.8] ^excitement[0.75] ^prompting-change ^drift[0]>}
+
+{<Alternative: keep five sequences and require a `^settles` rag on any bounds sequence that names a checkable observation, so the set is queryable without a sixth heading. Less structure, same collectability. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: leave it — an analyst who has a check will write it somewhere, and a reviewer reading twenty-eight analyses will read them all anyway. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**Let an analyst return a verdict on the triage as well as on the claim.** The brief's priors were the most useful input I received and I have no way to answer them except through a posterior on my own claims. A `^triage-note` on a claim whose area assignment was wrong — mine were all right, which is itself information the orchestrator cannot currently receive — would let the priors calibrate over runs, which is the same calibration discipline the census and the evaluation already apply to everything else. ^idea ^confidence[0.65] ^salience[0.55] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: the posterior salience already carries this, since a posterior far from its prior IS the triage verdict, and the contract already asks for moves above 0.3 to be reported. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: have the layer-3 reviewer derive triage error from the twenty-eight analyses rather than asking each analyst, which costs nothing at dispatch and puts the judgment in one place. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-02-2305-opus-5-causal-models
+ideas: 6, each with two alternatives
+change-rags: stack-change 3, prompting-change 2, renown-change 1
+^agent-log ^close>}

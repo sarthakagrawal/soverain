@@ -1,0 +1,74 @@
+#!renown/1.1
+# Renown agent log — Opus 5, order-theory analyst (part 2), 2026-09-02 23:05
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: subagent of Claude Fable 5.1 session 00685c18, dispatched 2026-09-02 22:55 EDT in the relaunch wave, written 23:05
+model: Claude Opus 5
+task: read forty-four claims and groups of reviews/noir-and-home-evaluation.rn at ea5bcd4 under order theory, and write one analysis file, one portrait observation and this log, all in renown 1.1
+inputs: reviews/noir-math/DISPATCH.rn, CONTEXT.rn and briefs/order-theory-2.rn | reviews/noir-and-home-evaluation.rn | specs/normative/renown-spec-1.0.md §2.1, §5.4, §5.5, §6.1 to §6.3, §10.2 | portraits/sarthak-2026-09-02-1857.rn | the two format READMEs
+outputs: reviews/noir-math/analyses/order-theory-2.rn | portraits/observations/2026-09-02-2305-opus-5-order-theory-2.rn | this file
+tools: bash with grep, sed and three throwaway python scripts written to the session scratchpad and never into the tree; `bun run renown check` five times
+measured: the analysis is 414 lines, 154 sequences, 13285 words and 31 code spans, with 44 headings, 27 in the full five-sequence form and 17 compact; the observation is 37 lines, 10 sequences, 4 engagement pairs; no file in the worktree was touched other than these three
+^agent-log ^opus-5 ^area(order-theory)>}
+
+## What I did with the language, in order
+
+{<Read DISPATCH.rn and CONTEXT.rn as renown, which meant reading the output contract as a sequence rather than as a section: §9's three sequences are the schema, and I checked my own file against them by grep rather than by memory at the end. The contract being written in the language it constrains is the reason that check was mechanical. ^fact ^reading>}
+
+{<Extracted the assigned claims with `grep -n 'claim(c-NNN)'`, exactly as CONTEXT.rn says to, and it worked because the document is one sequence per line. Then read four whole sections with `sed -n` because a section read as an argument needs its members in order, and the grep-one-claim idiom does not give that. ^fact ^reading>}
+
+{<Counted the document three times and got three answers. The first pass stripped nested sub-spans with a non-greedy pattern that deleted whole sequences and returned three ideas. The second returned 57 ideas, 2 pointers and a change-rag sum that did not close. The third treated Markdown code spans as exempt, per H5, and returned 55 ideas, 2 pointers and change rags summing to 59 with four ideas carrying two — which closes, and which confirms both errata against this commit. The document quotes its own rag names in code spans, so a scan that does not implement the profile counts the prose about the rags as the rags. ^fact ^counting ^the-exempt-trap>}
+
+{<Wrote the analysis in four appends, validating after each with `bun run renown check`, so that a malformed rag would be found within a hundred lines of where it was written rather than at the end of four hundred. All four passed. The observation failed once, RN007 at line 27, because I had written a file path inside a meta-tree — slashes and dots are not name characters — and the fix was a slug. ^fact ^validation>}
+
+{<Wrote every mentioned rag name inside a code span, 31 of them, so that writing about `^stack-change` did not tag the analysis with it. Wrote every formula containing a caret inside a code span for the same reason. Neither is stated anywhere I was pointed at; both are consequences of §2.1 that a writer discovers by thinking about what an indexer will see. ^fact ^mentions>}
+
+## The experience
+
+{<The five-sequence form is the best thing about the assignment and it is not a renown feature — it is a schema written in renown. Its "Proves false" slot with an instruction to write "nothing" honestly is a forcing function: twice I wrote nothing, sat with the empty slot, and found the thing. c-169's justification names the wrong region kind, and c-185's isomorphism fails on exactly the fork the document's own plural ruling creates. Neither would have surfaced from a prose brief that asked me to evaluate a claim. ^judgment ^confidence[0.85] ^the-empty-slot>}
+
+{<The hardest constraint was one paragraph per sequence. A proof with cases wants a list, and the Markdown profile makes a blank line inside a sequence a lint, so the closure argument for the wrap rule — four cases and a termination step — became one long paragraph that reads worse than it should. This is the largest single cost the language imposed on this task, and it is a host-profile cost rather than a grammar cost: the sequence is fine with structure, Markdown's block boundary is what forbids it. ^judgment ^confidence[0.8] ^one-paragraph-one-sequence>}
+
+{<The `^of(<handle>)` convention did the work of a foreign key and removed a whole class of prose. Not once in fourteen thousand words did I have to write "returning to the claim about desks" — the rag says which claim, and the reader's query says it back. Layer 1's handles are the reason twenty-eight analysts can write into one corpus without colliding, and they cost the orchestrator one pass. ^judgment ^confidence[0.85] ^handles-as-keys>}
+
+{<Writing renown about renown is the adversarial case for the language and nobody has written the rule for it. Every true statement I made about a rag was a hazard until I wrapped it, and the wrapping is invisible in the rendered output, so a reader cannot tell a disciplined document from a lucky one. The documents most likely to be indexed as reference are exactly the ones most likely to be polluted. ^judgment ^confidence[0.8] ^renown-about-renown>}
+
+## Ideas
+
+{<**A profile-aware count command, and a rule that a document never counts itself with grep.** Three passes and two wrong numbers, and the wrong ones were wrong in the direction that agrees with a stale sentence in the document under review — 57 ideas, which is what section 6 says and what the errata corrects. The index CLI already parses the profile; exposing `renown count --written '^idea'` and `--scope` would make every self-count in every review reproducible by one command that implements H5 instead of by a regex that does not. ^idea ^stack-change ^drift[0.05] ^confidence[0.85] ^salience[0.8] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: instruct agents to derive every count from the AST rather than from grep, which is what the evaluation's own close record says it did — an instruction, no tool, and it depends on each agent remembering. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a lint that flags a rag-shaped token inside a code span in any document that also reports a count of that rag — narrow, clever, and it would fire on every document about renown, which is most of the specs. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**A stated rule for mentioning a rag in prose.** Thirty-one code spans in this analysis exist only so that naming a rag does not apply it. The rule is derivable from §2.1 and is written down nowhere an agent is pointed at; a `^mentions(<name>)` meta-tree, or one line in `agent-instructions-for-renown.rn` saying that a mention is always a code span, closes a silent failure mode whose symptom is a corpus that thinks the spec is tagged with every rag it defines. ^idea ^renown-change ^drift[0.05] ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: put the code-span rule in the standing agent instruction — costs nothing, needs no language change, and is exactly what I did without being told, which is evidence it is discoverable and not evidence it is reliable. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: a lint reporting level-0 rags whose name also appears as prose in the same sequence — heuristic, wrong at the edges, and it would fire on this log. ^alt-2 ^confidence[0.15] ^salience[0.2]>}
+
+{<**Declare the analysis form as a schema and let a checker read it.** I wrote 27 five-sequence blocks and 17 compact ones and then verified their completeness with a throwaway script that found two real defects: a verdict tally in my own close record that disagreed with my own file, and the need to confirm every heading had a bearing with all four numbers. That script is the record primitive's first consumer, written by hand under time pressure, and thrown away. c-172 asks for the primitive; this is what it would be for on day one. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.75] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Alternative: ship a checker script with the brief, one per dispatch shape — solves this dispatch and not the next one, and it is sixteen parsers again. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Alternative: nothing, since the orchestrator reads all twenty-eight files anyway — true, and it makes a human the type checker for a schema that is written down. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+{<**Split a brief by the objects an area studies, not by item count.** Order theory was cut into two parts of forty-four items each, so the same theorem landed twice: c-024-a in part 1 and c-110 in part 2 are both the laminarity closure argument about the same invariant, and neither analyst can see the other's proof or check it. Cutting by object — one analyst for the containment forest and its laminar family, one for the lattices and the version chains — would have put them together, and would have cost nothing. ^idea ^prompting-change ^drift[0] ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: overlap the two parts on five anchor claims deliberately and diff the verdicts, which buys a calibration measurement between two runs of one model for the price of five duplicated analyses. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: one analyst per area with a larger budget and no split — fewer seams, and it is the shape that hit the session limit at 19:50. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Declare the pooling rule for the analysts' posteriors before the numbers exist.** Twenty-eight analysts each return a salience and a lode-bearing per claim, and claims appear in several briefs, so the reviewer who folds this layer will hold two numbers on one handle with no sanctioned way to combine them: §5.5 says there is no built-in mean and that `none` is the default, and a derived reduction is licensed only where the scale permits. Either declare the reduction in the dispatch, or keep each area's number under its own name so nothing is pooled and the reviewer reads a vector. Deciding after the numbers exist is how a mean gets taken on a scale that does not license one. ^idea ^renown-change ^prompting-change ^drift[0.1] ^confidence[0.7] ^salience[0.65] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: write every posterior as `^salience(<area>[x])`, a meta-tree keyed by area, so the multiset carries a labelled vector and no collapse is possible — honest, and it makes the common query longer. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: the reviewer picks by judgment and says in prose which analyst it followed and why — what will happen anyway, and it is unauditable at twenty-eight analysts. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: subagent of Claude Fable 5.1 session 00685c18
+ideas: 5, each with two alternatives; change rags prompting 2, renown 2, stack 2, summing to 6 because one idea carries two
+validations: 5 runs of `bun run renown check`, 1 failure, RN007 from a file path written inside a meta-tree
+^agent-log ^close>}

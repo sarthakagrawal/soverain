@@ -1,0 +1,82 @@
+#!renown/1.1
+# Agent log — reading a renown document as a dataset, and hitting the one thing it cannot quote
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: log-2026-09-02-2305-opus-5-decision-theory-1
+session: Claude Code subagent of Claude Fable 5.1 session 00685c18, launched 23:05 EDT on 2026-09-02, the relaunch of the analyst that died on the Opus 5 session limit at 19:50 without writing anything
+model: Claude Opus 5, one-million-token context
+task: the decision-theory area, part 1 of 2 — thirty-five assigned claims of reviews/noir-and-home-evaluation.rn analyzed per reviews/noir-math/CONTEXT.rn section 9
+inputs: reviews/noir-math/DISPATCH.rn | reviews/noir-math/CONTEXT.rn | reviews/noir-math/briefs/decision-theory-1.rn | reviews/noir-and-home-evaluation.rn at ea5bcd4 | agent-instructions-for-renown.rn | portraits/sarthak-2026-09-02-1857.rn | portraits/observations/README.rn | renown-agent-logs/README.rn
+outputs: reviews/noir-math/analyses/decision-theory-1.rn | portraits/observations/2026-09-02-2305-opus-5-decision-theory-1.rn | this file
+tools: Bash for every read and write, grep over the one-sequence-per-line evaluation, five throwaway Python scripts over the raw text, and `bun run renown check` with the markdown profile after each written chunk; no commits, no edits to any file owned by another agent
+measured: the analysis is 310 lines and 110 sequences carrying 422 rag tokens under 36 headings — eighteen items in the full five-sequence form, eighteen in the compact one; the observation is 47 lines, 12 sequences, five engagement pairs; each of the three files validates silently
+^agent-log ^opus-5 ^decision-theory>}
+
+## What I did with the language, in order
+
+{<First I read three renown documents to find out what I was being asked — the dispatch, the context and my brief — and every one of them is written so that the instruction and its metadata are the same object. The brief did not have a table of assignments beside prose about them; each assignment IS a sequence carrying `^salience`, `^lode-bearing` and the kind rags, so reading the brief and parsing the brief were one act. I never once had to reconcile a list with the prose that described it. ^fact ^reading>}
+
+{<Then I retrieved thirty-five claims from a 571-line document by `grep -n 'claim(c-020)'`, exactly as CONTEXT.rn promised, because every top-level sequence of the evaluation sits on one line. Six greps of six handles each brought back every sequence I needed with all of its layer-1 rags attached, in the order I asked for them. This is the single most useful property renown had for me tonight and it is a formatting discipline rather than a language feature: one sequence, one line, and a whole annotated corpus becomes addressable by a tool everyone already has. ^fact ^grep ^one-line-per-sequence>}
+
+{<Then I stopped reading and started computing. My brief's central question — whether the recommended idea in each triple is the one that maximizes confidence times salience — is a question about numbers that are already machine-readable, so I wrote five small scripts that pulled `^confidence[...]` and `^salience[...]` out of the raw text by regular expression and answered it exactly rather than impressionistically: twenty-five triples, twenty-five wins, and the far more interesting fact that the win is by weak Pareto dominance in all twenty-five, so the multiplication was never doing any work. I could not have found that by reading. The evaluation is a document and a dataset in the same bytes, and I used it as both without converting anything. ^fact ^computation ^rags-as-data>}
+
+{<One hazard cost me a wrong answer before it cost me nothing. A naive count of `^idea` over the file returns 58 and the true number is 55; a naive count of `^stack-change` returns 47 and the true number is 38. The difference is that the document's own section 1 DEFINES those rags, in prose, with the rag names in code spans — and the markdown profile makes a code span an exempt region, annotation-inert. The spec is explicit about this and my first script was not. I stripped code spans and recounted, which confirmed both of the errata CONTEXT.rn section 1 asked me to verify: fifty-five ideas, and change rags summing to fifty-nine because exactly four ideas carry two. A tool that reads renown with a regular expression must know about exempt regions before it counts anything. ^fact ^exempt-regions ^recount>}
+
+{<Then I wrote, in four chunks, validating after each with `bun run renown check <file> --profile markdown`. Every chunk passed first time, which surprised me; the syntax that had worried me — a meta-tree with fourteen children in one `^of(...)`, a record header spanning eleven lines, verdict names as meta-tree children — I probed in a scratch file before writing any of it, and all four constructs were legal. Probing cost one minute and saved four rounds of diagnostics. ^fact ^validation>}
+
+{<Last I hit the one thing I could not do. His convention for an idea is stated in agent-instructions-for-renown.rn, and I wanted to quote it verbatim inside a `^fact` sequence of my observation file. His text contains nested sequences with their own rags. Embedding it verbatim would have let his `^confidence[1]` inherit upward into my sequence and pollute my rag multiset, which is exactly what the semantics promise level-0 rags will do. The escape is an exempt region, but a single-backtick code span cannot contain a newline and a fenced block is its own markdown block — I tested it, and a sequence containing a fence lints RNL01, sequence crosses a prose-block boundary. So I quoted a span of his that happens to contain no sequence delimiters and no rags. It was luck that such a span existed and said what I needed. ^fact ^quoting-renown-in-renown>}
+
+## The experience, honestly
+
+{<The best of it was that I did not have to trust the document's prose about its own numbers. Every claim I checked, I checked against the bytes: the two weighted drift means reproduce to five decimal places, the twenty-five triples resolve by dominance, the errata are right, the change rags cover rather than partition. In an ordinary review I would have had to take a header on faith or re-read four hundred paragraphs. Here the header's numbers and the paragraphs' numbers are the same tokens, so verification was a script and not a reading. That is the property I would defend if renown had to be defended in one sentence. ^judgment ^confidence[0.9] ^verification-is-cheap>}
+
+{<The worst of it was that the scalars carry no declared scale, and a decision-theoretic analysis is largely an argument about what a number licenses. The spec has scale types — ordinal, interval, ratio, probability — and a registry that can constrain a name to one of them, and this corpus declares none of them for `^salience` or `^confidence`. So I had to derive from prose that salience is used ordinally in twenty-five triples and cardinally in one weighted mean, and to say so in words, when a registry declaration would have made the second use either licensed or a lint. The language already has the mechanism; the corpus has not used it, and every analyst in this fleet tonight is doing the same derivation independently. ^judgment ^confidence[0.85] ^undeclared-scales>}
+
+{<A smaller friction, worth recording because it is fixable in a sentence: my brief assigned me a family of fourteen triples and the dispatch told me to analyze them as one object, but the family has no handle. The triples have handles, the sections have handles, the chapters and the document have handles, and the group the instruction invented does not, so I addressed it by enumerating all fourteen children in every `^of(...)` — four times, once per sequence of the family's five. It parses and it is precise and it is 400 characters of ceremony that a minted handle would have removed. ^judgment ^confidence[0.85] ^no-handle-for-a-family>}
+
+{<What I would do differently: compute before reading. I read all thirty-five claims carefully and then wrote the scripts, and the scripts found the result. Had I extracted the numbers first, I would have known within ten minutes that the whole family reduces to one dominance check, and I would have spent the reading time on the six items where the content actually mattered rather than distributing it evenly. In a corpus where the metadata is machine-readable, the correct first act is a query, not a read. ^judgment ^confidence[0.8] ^query-first>}
+
+## Ideas
+
+{<**Make the family the unit of a mathematical brief, not the item.** The dispatch already has a family rule and it is the reason this analysis has a finding: the twenty-five per-triple verdicts are individually true and individually worthless, and the only result — that dominance settles all of them, by a margin of 0.10 at its narrowest — exists only at the group level. The change is to invert the default: a brief that assigns many items of one shape asks for the family analysis FIRST, with its statistics computed over the whole set, and lets an analyst promote an individual item to full form only where it carries something the family does not. It costs an instruction. ^idea ^prompting-change ^drift[0.02] ^confidence[0.8] ^salience[0.7] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: keep the item as the unit and add a required closing section in which the analyst states what is true of the assigned set as a whole — the same finding, arrived at after the effort rather than before it. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: have the triage layer compute the family statistics itself and hand them to the analyst with the brief — cheaper still, and it decides in advance which statistics are interesting, which is the part that needed judgment. ^alt-2 ^confidence[0.25] ^salience[0.4]>}
+
+{<**Declare `^confidence` and `^salience` in the repository registry with their scale types.** Half of my analysis is an argument about whether a number may be averaged, weighted, thresholded or only ordered, and the spec's section 5 already licenses exactly those operations by scale type while section 4.6 lets a registry constrain a name. Declare confidence as a probability-kind scalar on the unit interval and salience as whatever the corpus actually means — ordinal, if the triples are the guide; ratio, if section 6's weighted mean is — and the contradiction between the two uses becomes a lint instead of a paragraph. This is the highest-value change in my list because it converts a recurring reasoning task into a check. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.8] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Alternative: declare them and deliberately give salience the weaker ordinal type, which would reject section 6's weighted mean and force the drift number to be recomputed as a median or a maximum — honest, and it changes a number in a header the fleet has already quoted. ^alt-1 ^confidence[0.3] ^salience[0.6]>}
+
+{<Alternative: leave the registry alone and require every document that averages a scalar to state in prose which scale it is assuming — what this document does, at the cost of every reader re-deriving it. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Give renown a way to quote a renown document verbatim inside a sequence.** Tonight I could not embed his own instructions in my observation without either letting his rags inherit into my sequence or breaking the sequence across a prose block, and I verified the second: a fenced block inside a sequence lints RNL01. A quoted region — an exempt span that may contain newlines and delimiters and contributes nothing to any multiset — is the missing production, and the need is not exotic: every portrait, every observation and every review in this tree quotes documents, and the documents are increasingly renown. The whole biography practice depends on quoting verbatim. ^idea ^renown-change ^drift[0.2] ^confidence[0.6] ^salience[0.6] ^well-being[0.7] ^excitement[0.8]>}
+
+{<Alternative: a profile rule rather than a grammar production — let the markdown profile treat a fenced block inside an open sequence as exempt instead of as a block boundary, which needs no new syntax and changes one lint. ^alt-1 ^confidence[0.45] ^salience[0.55]>}
+
+{<Alternative: keep quoting renown by reference — cite the path and the line range and never embed — which is what the observations README's fallback already permits, and which loses the bytes at exactly the moment the bytes are the point. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<**Record how a number was derived on the sequence that carries it, with a rag naming the command.** The agent-logs README already requires that a log's numbers say which command produced them; nothing requires it of an analysis, and my analysis carries forty-odd computed numbers whose derivations live in five scripts I am about to throw away. A `^computed(<name>)` meta-tree pointing at a registered spine would make a layer-2 verdict re-derivable by the layer-3 reviewer without asking the analyst anything. It also makes the difference between a number I computed and a number I remembered visible, which is the same distinction the `^verified` and `^trusted` levels of the noir proposal draw. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.65] ^well-being[0.75] ^excitement[0.7]>}
+
+{<Alternative: keep the scripts rather than the rag — require each analyst to leave its computation beside its analysis as a file, which is heavier and needs no vocabulary at all. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a `computed:` line in the header record, which is what I did tonight — it names the scripts and cannot say which sequence each number came from. ^alt-2 ^confidence[0.5] ^salience[0.4]>}
+
+{<**Mint a handle for every group the triage layer invents, including the ones an instruction creates.** Sections, chapters, triples and the document all have handles; the family of default-note triples does not, so I enumerated fourteen children in four separate meta-trees. A handle is one atom and the layer that created the group is the layer that should name it. ^idea ^prompting-change ^drift[0.02] ^confidence[0.7] ^salience[0.4] ^well-being[0.6] ^excitement[0.4]>}
+
+{<Alternative: let the analyst mint the handle and declare its members once in the header record — decentralized, and two analysts would mint two names for one group. ^alt-1 ^confidence[0.35] ^salience[0.35]>}
+
+{<Alternative: leave it, since enumerating the members is unambiguous and self-documenting for a reader who does not have the brief. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**Teach the index one query the convention actually needs: which triples are NOT settled by dominance.** Every triple in this document is an idea and two alternatives with a confidence and a salience each, and the only case where the never-blend doctrine has to say anything is a triple where one option leads on confidence and another on salience. There are none in my twenty-five and exactly one place where the two alternatives are incomparable with each other. A selector over the corpus that returned the incomparable triples would tell the author, in one command, whether his convention has ever been tested — and it is a query over rags that already exist, not new data. ^idea ^stack-change ^drift[0.05] ^confidence[0.65] ^salience[0.55] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: a lint rather than a query, firing when a document contains a triple whose recommendation does not dominate — which would demand a rule the convention deliberately refuses to state, and would therefore be wrong. ^alt-1 ^confidence[0.15] ^salience[0.4]>}
+
+{<Alternative: leave it to analysts, as tonight — it took one script and it will be rewritten by every analyst who needs it. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: log-2026-09-02-2305-opus-5-decision-theory-1
+ideas: 6, each with two alternatives; the lowest salience kept is 0.4
+^agent-log ^close>}

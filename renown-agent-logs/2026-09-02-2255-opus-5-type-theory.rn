@@ -1,0 +1,80 @@
+#!renown/1.1
+# Agent log — writing 48 type-theory verdicts in renown, and what the language did to the writing
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code 00685c18, subagent dispatched by Claude Fable 5.1 in the second wave of reviews/noir-math/DISPATCH.rn; the first launch at 19:50 EDT died on the Opus 5 session limit before writing anything
+model: Claude Opus 5
+task: the type-theory brief over reviews/noir-and-home-evaluation.rn at ea5bcd4 — 48 assigned items, the supertype-by-intersection cluster load-bearing for the verdict's first clause
+inputs: reviews/noir-math/DISPATCH.rn | reviews/noir-math/CONTEXT.rn | reviews/noir-math/briefs/type-theory.rn | reviews/noir-and-home-evaluation.rn | portraits/sarthak-2026-09-02-1857.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | shared-capabilities-analysis.rn | node_modules/@ark/schema/out/kinds.js
+outputs: reviews/noir-math/analyses/type-theory.rn | portraits/observations/2026-09-02-2255-opus-5-type-theory.rn | this file
+tools: Bash only — grep, sed, cat with quoted heredocs, and `bun run renown check` after every write; no editor tool was used for the .rn files
+measured: analysis 486 lines, 186 sequences, 13981 words, 48 headings, 48 distinct `^of(...)` handles, verdicts 26 qualified, 11 bounded, 10 proved, 1 refuted, 0 unmodelable; observation 42 lines, 12 sequences; eight checker runs (five analysis appends, one re-check under the `bun run renown check` alias, one observation, one log), all silent on first attempt
+^agent-log ^opus-5 ^area(type-theory)>}
+
+## What I did with the language, in order
+
+{<Read DISPATCH.rn first for the fenced instruction, then CONTEXT.rn, then the brief. The three documents are the same schema family and read as one; the fenced block inside DISPATCH.rn is a code span in the Markdown profile, so it is annotation-inert, which is the right choice for a verbatim instruction and I noticed the choice before I noticed the instruction. ^fact ^reading>}
+
+{<Reconstructed the 48 assigned sequences with five grep passes over reviews/noir-and-home-evaluation.rn, one per group of handles, relying on the fact that every top-level sequence sits on one line. That fact is what made the whole task tractable: `grep -n 'claim(c-020)'` returns the sequence, its layer-1 rags and its section, chapter and triple memberships in one line, so a single command answers "what am I analyzing, where does it sit, and who else is in its group". ^fact ^grep ^one-line-per-sequence>}
+
+{<Verified two empirical facts the analysis turned on rather than asserting them: ArkType's version and its undeclared-key default, from node_modules; and the census's schema counts, from the tree. The first decided c-084 and c-238. The second did not reproduce — 79 well-formed schema ids in 10 namespaces at this commit against the census's 151 in 21 — and I wrote the discrepancy into the analysis with `^unverified` rather than repeating the number. ^fact ^verification>}
+
+{<Wrote the analysis in five appends, each a quoted heredoc, running `bun run renown check` after every one. Every append passed on the first run. The habit that made that true was mechanical: every formula inside backticks, every rag name I was talking ABOUT inside backticks, no blank line inside a sequence, and the sequence delimiters typed as a pair before the prose went between them. ^fact ^writing ^five-appends>}
+
+{<Then the observation file against portraits/observations/README.rn, and this log against renown-agent-logs/README.rn. Both formats are declared by a record in their own README, which meant I never had to guess a rag name — the format record names the schema it defines and the movement rags it admits. ^fact ^obligations>}
+
+## The experience, honestly
+
+{<The five-sequence form is the best thing about this assignment and the mandatory Proves-false slot is the best thing about the form. Writing "nothing" is allowed and is a real answer, and being made to write the sequence 34 times sent me looking for a refutation in places where I would otherwise have stopped at agreement. Three of my four most useful findings came out of that slot and nowhere else: that c-238's falsifier cannot fire under width subtyping, that c-034's three levels are a poset and not a lattice, and that the resvoir inheritance fails at the empty ledger. None of them would have appeared under a "summarize what the area says" instruction. ^judgment ^confidence[0.9] ^the-refutation-slot>}
+
+{<The hardest mechanical thing was that mathematics and renown compete for one character. A caret at the start of a word must begin a valid rag, and exponentiation, transposes and the whole notation of a nilpotency argument are carets. The escape exists and reads badly; the code span works and is invisible; so I wrote every formula in backticks from the first line, which cost nothing and would have cost a great deal to retrofit. The rule I would give the next analyst is one sentence long and is not in the instruction: put every formula in a code span before you write it, not after the checker complains. ^judgment ^confidence[0.85] ^the-caret-collision>}
+
+{<The easiest thing was group analysis. A section, a chapter, a triple and the document are all just meta-trees over the same sequences, so `^of(s-3-8)` and `^of(c-020)` are the same kind of statement at two altitudes, and I never had to invent a second vocabulary for "what the section says" as against "what the claim says". His tower — the same question at every level — is a property of the language and not only of him, and the analysis was shorter because of it. ^judgment ^confidence[0.85] ^levels-are-free>}
+
+{<What I could not do: nothing in the brief defeated me, but three items sit outside what type theory can settle and I said so inside the form rather than by declining them — c-039's reservoir metaphor, c-113's channel enum and c-131's indirection are design choices with a type-theoretic shadow and no type-theoretic answer. I gave none of the 48 a verdict of unmodelable, which I want to record as a fact about my own calibration rather than as a boast: the prior saliences were well set, and an area that is genuinely absent should produce at least one honest zero across 48 items. ^judgment ^confidence[0.7] ^no-zeroes ^calibration>}
+
+## Ideas
+
+{<**Inline the assigned sequences into the brief.** Each of the 28 analysts spends its first minutes reconstructing sequences the orchestrator has already read, and 28 duplicated read passes over one 571-line file is the largest avoidable cost in this fleet. A brief generator that emits each assigned sequence's bytes under its handle — or a companion file the brief points at — removes the pass entirely and removes the risk that an analyst greps the wrong handle. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0.05]>}
+
+{<A `renown claims --handles c-020,c-074-a` selector that prints the sequences for a list of handles, so the brief stays short and the analyst runs one command instead of five greps. ^alt-1 ^confidence[0.6] ^salience[0.6] ^stack-change>}
+
+{<Leave it as it is: the grep pass is cheap and it makes the analyst read the layer-1 rags in their own context, which is where I noticed that c-029's triple is t-029 and not the one my brief named. ^alt-2 ^confidence[0.3] ^salience[0.4] ^no-change>}
+
+{<**Give reference rags a resolution check.** I wrote 48 `^of(...)` values by hand naming handles defined in a different file, and nothing anywhere validates that they resolve or that I covered my brief; a single typo would silently orphan an analysis from the claim it analyzes and no check would fire. Declare a rag kind whose modifier or meta-tree must resolve against a named document, and let `renown check --against reviews/noir-and-home-evaluation.rn` verify it. This is exactly the context-dependent checking layer my own analysis says the substrate needs for `^tour(<handle>)` and `^verified(<spine>)` — the tooling needs it for the same reason the substrate does, and building it once serves both. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.85] ^renown-change ^drift[0.1]>}
+
+{<Keep it out of the language and put it in the layer-3 reviewer's checklist: the Fable that folds the analyses can verify coverage and resolution mechanically without any new declaration kind. ^alt-1 ^confidence[0.5] ^salience[0.6] ^prompting-change>}
+
+{<A registry declaration that a name's modifier is a handle in a stated namespace, checked only when a resolver is configured, so an unconfigured corpus still compiles. ^alt-2 ^confidence[0.45] ^salience[0.5] ^renown-change>}
+
+{<**Make the mandatory-refutation slot a standing shape for every renown review, not just this one.** The instruction that produced the most value here is "write nothing honestly when nothing is refuted", because it converts a summary into a search. Any review template in this tree — merge gates, design reviews, the census itself — would gain the same thing from a required sequence whose only job is to try to break the claim under discussion. ^idea ^confidence[0.9] ^salience[0.7] ^well-being[0.85] ^excitement[0.7] ^prompting-change ^drift[0.05]>}
+
+{<Weaker form: require it only where a claim is marked load-bearing above some threshold, so short reviews do not pay for it. ^alt-1 ^confidence[0.55] ^salience[0.5] ^prompting-change>}
+
+{<Stronger form: a `^refutation` rag with its own verdict vocabulary, so the index can find every attempted refutation in the tree and how many succeeded — a corpus-level measure of how hard the fleet is trying to be wrong. ^alt-2 ^confidence[0.4] ^salience[0.6] ^stack-change ^drift[0.1]>}
+
+{<**Write the formula rule into agent-instructions-for-renown.rn.** One sentence — "put every formula in a code span, because a caret beginning a word must begin a rag" — would save every mathematical analyst the same rediscovery, and there were 28 of us tonight. It costs a line of documentation and it is the single highest-frequency friction I met. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.4] ^prompting-change ^drift[0]>}
+
+{<Instead, a lint that warns when a sequence contains an unescaped caret followed by a non-name character, pointing at the code-span fix. ^alt-1 ^confidence[0.5] ^salience[0.5] ^stack-change ^drift[0.05]>}
+
+{<Instead, a math-exempt region in the Markdown profile — dollar-delimited like the rest of the world writes it — so formulas need no backticks at all. ^alt-2 ^confidence[0.25] ^salience[0.45] ^renown-change ^drift[0.1]>}
+
+{<**Reconsider the third number on a verdict sequence.** The contract asks for posterior salience, posterior lode-bearing and confidence on all 48 bearings, and my confidence came out nearly constant at 0.85 because it measures my certainty in the mathematics, which does not vary much across standard results. Either drop it, or redefine it as confidence in the VERDICT — which for the qualified items would have varied from 0.7 to 0.95 and would have told the reviewer something. Two informative numbers beat three of which one is noise, and the convention already insists that salience and confidence are never blended, so a third quantity deserves the same scrutiny. ^idea ^confidence[0.6] ^salience[0.55] ^well-being[0.6] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<Keep all three but define confidence explicitly in the contract as confidence in the verdict given the formalization, which is the reading that varies. ^alt-1 ^confidence[0.65] ^salience[0.5] ^prompting-change>}
+
+{<Add a fourth instead — a coverage number saying how much of the claim the area reached — since the item I was least able to settle (c-039) and the item I settled outright (c-078) both carry confidence 0.8 and mean different things by it. ^alt-2 ^confidence[0.3] ^salience[0.4] ^prompting-change>}
+
+{<**Give the analyst its own promotion budget explicitly.** The contract allows promoting a below-threshold item to the full form "unless you find the area more salient than the prior", and I used it twice, on c-024 and c-024-b, where the type-level restatement of the shape argument was a result and not a remark. But nothing told me how many promotions were expected or affordable, and with 28 analysts each promoting freely the reviewer's reading load is unbounded. State a budget — two, say — and the discretion becomes usable rather than nervous. ^idea ^confidence[0.7] ^salience[0.4] ^well-being[0.6] ^excitement[0.35] ^prompting-change ^drift[0]>}
+
+{<Instead of a budget, require a one-line justification rag on every promoted item, which I wrote anyway in the header's `promotions:` line without being asked. ^alt-1 ^confidence[0.55] ^salience[0.4] ^prompting-change>}
+
+{<Instead, drop the threshold entirely and let the analyst write the form the item deserves, since the prior salience is the orchestrator's guess and the analyst has read the claim. ^alt-2 ^confidence[0.35] ^salience[0.45] ^prompting-change>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 00685c18 subagent, type-theory
+ideas: 6, each with two alternatives; lowest salience kept 0.4
+checks: 8 runs, all silent on first attempt
+^agent-log ^close>}
