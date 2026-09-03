@@ -79,7 +79,19 @@ export {
 // `specs/contracts/r2-interfaces.rn`, named explicitly for the same
 // single-writer reason `influence.ts`'s block above is. ^contract ^adr-0048
 // ^t2-2 ^single-writer>}
-
+//
+// {<**AMENDMENT A, third gate pass.** `evaluateAt` is deliberately NOT
+// re-exported here: it runs none of the five preconditions (`checkRecord`,
+// `checkAboutScope`, `checkHandleScope`, `checkDuplicateTargets`,
+// `checkOutcomeEdges`) and is `tide()`'s own internal building block, called
+// twice per tide for the freshMint diff against a graph `tide()` has
+// already gated. A caller of `@soverain/renown-algebra` reaches the fold
+// only through `tide`, `evaluate` (aliased `evaluateFold` below) and
+// `replay` — the three names AMENDMENT A calls "the entry points" — every
+// one of which is gated. `evaluateAt` stays exported from `fold/ledger.js`
+// directly (imported by this package's own tests, and by a future
+// `arc-core` that wants the ungated primitive on purpose), just not from
+// this flat package surface. ^decision ^amendment-a ^gated-entry-points>}
 export type {
   LedgerPolicy,
   TideCutoff,
@@ -90,6 +102,9 @@ export type {
   ValueVector,
   ContactEntry,
   AboutScopeDiagnostic,
+  HandleScopeDiagnostic,
+  DuplicateTargetDiagnostic,
+  OutcomeEdgeDiagnostic,
 } from "./fold/ledger.js";
 export {
   DEFAULT_POLICY,
@@ -97,8 +112,11 @@ export {
   CONTACT_SHEET_FLOOR,
   SUBSTANTIVE_TOUCH_WEIGHT,
   checkAboutScope,
+  checkHandleScope,
+  checkDuplicateTargets,
+  checkOutcomeEdges,
+  assertFoldable,
   weakestTouchWeight,
-  evaluateAt,
   tide,
   replay,
   printTide,
