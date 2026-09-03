@@ -223,6 +223,81 @@ export interface AboutScopeDiagnostic {
   readonly message: string;
 }
 
+export interface HandleScopeDiagnostic {
+  readonly handle: string;
+  readonly houses: readonly (string | null)[];
+  readonly message: string;
+}
+
+export interface DuplicateTargetDiagnostic {
+  readonly handle: string;
+  readonly target: string;
+  readonly message: string;
+}
+
+export interface OutcomeEdgeDiagnostic {
+  readonly handle: string;
+  readonly aboutHandle: string;
+  readonly message: string;
+}
+
+/**
+ * {<**AMENDMENT C, third gate pass — one graph build, one `^about`
+ * resolution, per `tide()` call.** Before this, `^about` was resolved into
+ * three MODULE-LEVEL mutable lets (`aboutCache`, `refusedAbout`, `hasAbout`)
+ * primed by `primeAboutCache`, which every one of `checkAboutScope`,
+ * `buildContext` and `tide()` called independently — each of THOSE also
+ * called `influenceGraph(graph)` fresh — so one `tide()` call rebuilt the
+ * graph roughly nine times (the four fold-specific checks, `tide()` itself,
+ * and the two `evaluateAt` calls it made, each via their own `buildContext`)
+ * and re-ran the `^about` resolution loop four times. Module-level state
+ * also made the fold non-re-entrant: two concurrent folds would clobber each
+ * other's cache. `FoldGraph` is the fix: `influenceGraph` runs ONCE, in
+ * `prepareFoldGraph`, into an object threaded through every check and
+ * through the fold itself — `checkAboutScope` and the old
+ * `primeAboutCache` were the SAME resolution loop under two names; there is
+ * now exactly one, `prepareFoldGraph` itself, and `checkAboutScope` reads
+ * its `refusedAbout` set rather than re-deriving it. The four public
+ * `check*` functions keep their original `(graph: RenownGraph)` signature
+ * for standalone callers (each is a thin `prepareFoldGraph` + a `*On`
+ * variant that takes the shared object); `assertFoldable` and `tide()` build
+ * ONE `FoldGraph` and pass it to the `*On` variants directly. ^decision
+ * ^amendment-c ^one-build ^re-entrant>}
+ */
+export interface FoldGraph {
+  readonly graph: RenownGraph;
+  readonly built: InfluenceGraph;
+  /** Resolved `^about` target handle, house-scoped-first; `null` when absent OR refused (see `refusedAbout`). */
+  readonly about: ReadonlyMap<string, string | null>;
+  /** Declaring handles whose `^about` failed to resolve within their own house. */
+  readonly refusedAbout: ReadonlySet<string>;
+  /** Declaring handles that WRITE `^about` at all, valid or refused — A3's inertness rule keys off presence, not validity. */
+  readonly hasAbout: ReadonlySet<string>;
+}
+
+export function prepareFoldGraph(graph: RenownGraph): FoldGraph {
+  const built = influenceGraph(graph);
+  const about = new Map<string, string | null>();
+  const refusedAbout = new Set<string>();
+  const hasAbout = new Set<string>();
+  for (const handle of built.handles) {
+    const node = built.nodes.get(handle)!;
+    const aboutHandle = soleMeta(graph, node.sequence, "about");
+    if (aboutHandle === null) {
+      about.set(handle, null);
+      continue;
+    }
+    hasAbout.add(handle);
+    const inHouse = built.nodesByHouse.get(nodeKey(node.house, aboutHandle));
+    if (inHouse !== undefined) about.set(handle, inHouse.handle);
+    else {
+      about.set(handle, null);
+      refusedAbout.add(handle);
+    }
+  }
+  return { graph, built, about, refusedAbout, hasAbout };
+}
+
 /**
  * {<T1's RN211 resolves `^about` by BARE handle, unlike RN203 (`^influence`)
  * and RN212 (`^corrects`), which resolve house-scoped — so a `^about` naming
@@ -236,16 +311,12 @@ export interface AboutScopeDiagnostic {
  * run it alongside `checkRecord(graph)` before folding. ^decision ^about
  * ^cross-house ^gap-closed>}
  */
-export function checkAboutScope(graph: RenownGraph): readonly AboutScopeDiagnostic[] {
-  const built = influenceGraph(graph);
+function checkAboutScopeOn(fg: FoldGraph): readonly AboutScopeDiagnostic[] {
   const found: AboutScopeDiagnostic[] = [];
-  for (const handle of built.handles) {
-    const node = built.nodes.get(handle)!;
-    const aboutHandle = soleMeta(graph, node.sequence, "about");
-    if (aboutHandle === null) continue;
-    const inHouse = built.nodesByHouse.get(nodeKey(node.house, aboutHandle));
-    if (inHouse !== undefined) continue;
-    const anyHouse = built.nodes.get(aboutHandle);
+  for (const handle of fg.refusedAbout) {
+    const node = fg.built.nodes.get(handle)!;
+    const aboutHandle = soleMeta(fg.graph, node.sequence, "about")!; // non-null: membership in refusedAbout implies hasAbout
+    const anyHouse = fg.built.nodes.get(aboutHandle);
     found.push({
       handle,
       aboutHandle,
@@ -257,13 +328,11 @@ export function checkAboutScope(graph: RenownGraph): readonly AboutScopeDiagnost
           : `\`^about(${aboutHandle})\` names a node in house \`${anyHouse.house ?? "(none)"}\`, but \`${handle}\` is in house \`${node.house ?? "(none)"}\`; value is per-house and never pooled`,
     });
   }
-  return found;
+  return found.sort((a, b) => a.handle.localeCompare(b.handle));
 }
 
-export interface HandleScopeDiagnostic {
-  readonly handle: string;
-  readonly houses: readonly (string | null)[];
-  readonly message: string;
+export function checkAboutScope(graph: RenownGraph): readonly AboutScopeDiagnostic[] {
+  return checkAboutScopeOn(prepareFoldGraph(graph));
 }
 
 /**
@@ -284,8 +353,7 @@ export interface HandleScopeDiagnostic {
  * and `evaluate()` do (below). ^decision ^amendment-2 ^multi-house
  * ^precondition>}
  */
-export function checkHandleScope(graph: RenownGraph): readonly HandleScopeDiagnostic[] {
-  const built = influenceGraph(graph);
+function checkHandleScopeOn(built: InfluenceGraph): readonly HandleScopeDiagnostic[] {
   const housesByHandle = new Map<string, Set<string | null>>();
   for (const node of built.nodesByHouse.values()) {
     const houses = housesByHandle.get(node.handle) ?? new Set<string | null>();
@@ -305,10 +373,8 @@ export function checkHandleScope(graph: RenownGraph): readonly HandleScopeDiagno
   return found.sort((a, b) => a.handle.localeCompare(b.handle));
 }
 
-export interface DuplicateTargetDiagnostic {
-  readonly handle: string;
-  readonly target: string;
-  readonly message: string;
+export function checkHandleScope(graph: RenownGraph): readonly HandleScopeDiagnostic[] {
+  return checkHandleScopeOn(influenceGraph(graph));
 }
 
 /**
@@ -329,8 +395,7 @@ export interface DuplicateTargetDiagnostic {
  * within one occurrence's list and a repeat across two occurrences are
  * caught the same way. ^decision ^amendment-3 ^rn214>}
  */
-export function checkDuplicateTargets(graph: RenownGraph): readonly DuplicateTargetDiagnostic[] {
-  const built = influenceGraph(graph);
+function checkDuplicateTargetsOn(built: InfluenceGraph): readonly DuplicateTargetDiagnostic[] {
   const found: DuplicateTargetDiagnostic[] = [];
   for (const [handle, edges] of built.shares) {
     const seen = new Set<string>();
@@ -348,10 +413,8 @@ export function checkDuplicateTargets(graph: RenownGraph): readonly DuplicateTar
   return found;
 }
 
-export interface OutcomeEdgeDiagnostic {
-  readonly handle: string;
-  readonly aboutHandle: string;
-  readonly message: string;
+export function checkDuplicateTargets(graph: RenownGraph): readonly DuplicateTargetDiagnostic[] {
+  return checkDuplicateTargetsOn(influenceGraph(graph));
 }
 
 /**
@@ -368,22 +431,25 @@ export interface OutcomeEdgeDiagnostic {
  * defense in depth for a caller that skipped this precondition. ^decision
  * ^amendment-3 ^a3 ^outcome-edge>}
  */
-export function checkOutcomeEdges(graph: RenownGraph): readonly OutcomeEdgeDiagnostic[] {
-  const built = influenceGraph(graph);
+function checkOutcomeEdgesOn(fg: FoldGraph): readonly OutcomeEdgeDiagnostic[] {
+  const { built } = fg;
   const found: OutcomeEdgeDiagnostic[] = [];
-  for (const handle of built.handles) {
+  for (const handle of fg.hasAbout) {
     const node = built.nodes.get(handle)!;
     if (node.kind !== "outcome") continue;
-    const aboutHandle = soleMeta(graph, node.sequence, "about");
-    if (aboutHandle === null) continue;
     if ((built.shares.get(handle) ?? []).length === 0) continue;
+    const aboutHandle = soleMeta(fg.graph, node.sequence, "about")!;
     found.push({
       handle,
       aboutHandle,
       message: `\`${handle}\` is a \`^mem(outcome)\` carrying \`^about(${aboutHandle})\` and also writing \`^influence\`; an outcome that redirects its mint via \`^about\` may not also declare an edge of its own (A3)`,
     });
   }
-  return found;
+  return found.sort((a, b) => a.handle.localeCompare(b.handle));
+}
+
+export function checkOutcomeEdges(graph: RenownGraph): readonly OutcomeEdgeDiagnostic[] {
+  return checkOutcomeEdgesOn(prepareFoldGraph(graph));
 }
 
 /**
@@ -398,56 +464,27 @@ export function checkOutcomeEdges(graph: RenownGraph): readonly OutcomeEdgeDiagn
  * a caller reaching `evaluateAt` directly is assumed to already be behind
  * `tide()`'s gate or to be a test that constructs its precondition
  * deliberately (as several in `fold-properties.test.ts` do, to exercise
- * `evaluateAt` under a graph shape `tide()` would refuse). ^decision
+ * `evaluateAt` under a graph shape `tide()` would refuse). `assertFoldable`
+ * builds its OWN `FoldGraph` (a caller running it standalone, ahead of a
+ * separate `tide()` call, pays two builds total — `tide()` itself takes an
+ * already-built one via `assertFoldableOn`, paying only one). ^decision
  * ^amendment-3 ^precondition-enforced>}
  */
-export function assertFoldable(graph: RenownGraph): void {
+function assertFoldableOn(fg: FoldGraph): void {
   const violations = [
-    ...checkRecord(graph).map((d) => `${d.code}: ${d.message}`),
-    ...checkAboutScope(graph).map((d) => d.message),
-    ...checkHandleScope(graph).map((d) => d.message),
-    ...checkDuplicateTargets(graph).map((d) => d.message),
-    ...checkOutcomeEdges(graph).map((d) => d.message),
+    ...checkRecord(fg.graph).map((d) => `${d.code}: ${d.message}`),
+    ...checkAboutScopeOn(fg).map((d) => d.message),
+    ...checkHandleScopeOn(fg.built).map((d) => d.message),
+    ...checkDuplicateTargetsOn(fg.built).map((d) => d.message),
+    ...checkOutcomeEdgesOn(fg).map((d) => d.message),
   ];
   if (violations.length > 0) {
     throw new Error(`record is not foldable — ${String(violations.length)} violation(s): ${violations.join("; ")}`);
   }
 }
 
-// `^about` is read once per fold and cached per handle, house-scoped (own
-// house first, refusing a cross-house reference outright rather than the
-// wrong-house fallback a bare-handle lookup would give) — since it is read
-// from the raw graph (not from InfluenceGraph, which does not carry it) and
-// every caller needs the same answer. `null` means "no `^about`, or an
-// `^about` this fold refuses" (checkAboutScope above is how a caller learns
-// which); either way, `resolveWorkOf` falls back to the node's OWN handle
-// only when there was no `^about` at all — a refused cross-house one drops
-// the node's own contribution instead of guessing (see `resolveWorkOf`).
-let aboutCache = new Map<string, string | null>();
-let refusedAbout = new Set<string>();
-/** Every node that WRITES `^about`, valid or refused — separate from `aboutCache`'s resolved answer, because A3's inertness rule keys off the rag's PRESENCE, not its validity. */
-let hasAbout = new Set<string>();
-
-function primeAboutCache(graph: RenownGraph, built: InfluenceGraph): void {
-  aboutCache = new Map();
-  refusedAbout = new Set();
-  hasAbout = new Set();
-  for (const handle of built.handles) {
-    const node = built.nodes.get(handle)!;
-    const aboutHandle = soleMeta(graph, node.sequence, "about");
-    if (aboutHandle === null) {
-      aboutCache.set(handle, null);
-      continue;
-    }
-    hasAbout.add(handle);
-    const inHouse = built.nodesByHouse.get(nodeKey(node.house, aboutHandle));
-    if (inHouse !== undefined) {
-      aboutCache.set(handle, inHouse.handle);
-    } else {
-      aboutCache.set(handle, null);
-      refusedAbout.add(handle);
-    }
-  }
+export function assertFoldable(graph: RenownGraph): void {
+  assertFoldableOn(prepareFoldGraph(graph));
 }
 
 function correctsOf(graph: RenownGraph, node: InfluenceNode): string | null {
@@ -499,11 +536,14 @@ interface GraphContext {
  * `^corrects` has superseded, and whose own outgoing edges are inert (A3).
  * Shared by `evaluateAt` (the value-kind mint) and `flowPotential` (BLOCK 1
  * below) so a converted-potential flow sees exactly the same graph a mint
- * would at the same cutoff.
+ * would at the same cutoff. Takes an already-built `FoldGraph` (AMENDMENT C)
+ * rather than a bare `RenownGraph`, so calling this a second time for a
+ * second cutoff (`tide()`'s baseline snapshot) does not re-run
+ * `influenceGraph` or `^about` resolution — only the cheap, cutoff-dependent
+ * set computation below is redone.
  */
-function buildContext(graph: RenownGraph, cutoffAt: string): GraphContext {
-  const built = influenceGraph(graph);
-  primeAboutCache(graph, built);
+function buildContext(fg: FoldGraph, cutoffAt: string): GraphContext {
+  const { built } = fg;
   const cutoff = BigInt(cutoffAt);
 
   const surviving = new Set<string>();
@@ -519,7 +559,7 @@ function buildContext(graph: RenownGraph, cutoffAt: string): GraphContext {
   for (const handle of surviving) {
     const node = built.nodes.get(handle)!;
     if (node.kind !== "outcome") continue;
-    const targetHandle = correctsOf(graph, node);
+    const targetHandle = correctsOf(fg.graph, node);
     if (targetHandle === null) continue;
     // RN212 (T1's amended influence.ts) already guarantees this resolves to
     // an outcome in the declarer's own house at or before the declarer's own
@@ -541,27 +581,27 @@ function buildContext(graph: RenownGraph, cutoffAt: string): GraphContext {
   const inert = new Set<string>();
   for (const handle of surviving) {
     const node = built.nodes.get(handle)!;
-    if (node.kind === "outcome" && hasAbout.has(handle)) inert.add(handle);
+    if (node.kind === "outcome" && fg.hasAbout.has(handle)) inert.add(handle);
   }
 
   return { built, surviving, inert, superseded };
 }
 
 /** An outcome's unit-scaled amount, under its own `^value-kind`, seeded at resolveWork(node), depth zero. */
-function seedMint(graph: RenownGraph, context: GraphContext, policy: LedgerPolicy): Map<string, ValueVector> {
-  const { built, surviving, superseded } = context;
+function seedMint(fg: FoldGraph, context: GraphContext, policy: LedgerPolicy): Map<string, ValueVector> {
+  const { surviving, superseded } = context;
   const mint = new Map<string, ValueVector>();
   for (const handle of surviving) {
-    const node = built.nodes.get(handle)!;
+    const node = fg.built.nodes.get(handle)!;
     if (node.kind !== "outcome" || superseded.has(handle)) continue;
-    const valueKindRaw = soleMeta(graph, node.sequence, "value-kind");
+    const valueKindRaw = soleMeta(fg.graph, node.sequence, "value-kind");
     const valueKind = valueKindRaw === null ? null : canonicalValueKind(valueKindRaw);
-    const unit = soleMeta(graph, node.sequence, "unit");
-    const amount = amountOf(graph, node.sequence);
+    const unit = soleMeta(fg.graph, node.sequence, "unit");
+    const amount = amountOf(fg.graph, node.sequence);
     if (valueKind === null || unit === null || amount === null) continue;
     const scale = policy.unitScales === "auto" ? undefined : policy.unitScales[unit];
     if (scale === undefined) continue; // an unconfigured unit contributes nothing, same failure shape as the fleet's "unconfigured unit"
-    const work = resolveWorkOf(built, handle);
+    const work = resolveWorkOf(fg, handle);
     if (work === null) continue; // a refused cross-house `^about` (checkAboutScope's diagnostic): the mint lands nowhere rather than the wrong house
     const vector = mint.get(work) ?? {};
     addComponent(vector, valueKind, multiply(amount, scale));
@@ -674,9 +714,9 @@ function propagate(context: GraphContext, seed: ReadonlyMap<string, ValueVector>
   return flat;
 }
 
-export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerPolicy): LedgerSnapshot {
-  const context = buildContext(graph, cutoffAt);
-  const mint = seedMint(graph, context, policy);
+/** The actual work, given an already-built `FoldGraph` and `GraphContext` — `tide()`'s own call, avoiding a fresh `influenceGraph` rebuild per snapshot; returns just the per-node map, since a bare `LedgerSnapshot`'s `atCutoff` is the caller's to attach. */
+function evaluateAtOn(fg: FoldGraph, context: GraphContext, policy: LedgerPolicy): ReadonlyMap<string, NodeEvaluation> {
+  const mint = seedMint(fg, context, policy);
   const flattened = propagate(context, mint, policy);
 
   // Scalarize every surviving node (A2): weighted and capped per kind, here and ONLY here.
@@ -695,7 +735,13 @@ export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerP
     nodes.set(handle, { will: scalar, components: flat });
   }
 
-  return { atCutoff: cutoffAt, nodes };
+  return nodes;
+}
+
+export function evaluateAt(graph: RenownGraph, cutoffAt: string, policy: LedgerPolicy): LedgerSnapshot {
+  const fg = prepareFoldGraph(graph);
+  const context = buildContext(fg, cutoffAt);
+  return { atCutoff: cutoffAt, nodes: evaluateAtOn(fg, context, policy) };
 }
 
 /**
@@ -737,9 +783,9 @@ function flowPotential(context: GraphContext, converted: ReadonlyMap<string, Rat
 }
 
 /** `null` means a refused cross-house `^about` — the caller must skip this node's contribution rather than guess. */
-function resolveWorkOf(built: InfluenceGraph, handle: string): string | null {
-  if (refusedAbout.has(handle)) return null;
-  return aboutCache.get(handle) ?? handle;
+function resolveWorkOf(fg: FoldGraph, handle: string): string | null {
+  if (fg.refusedAbout.has(handle)) return null;
+  return fg.about.get(handle) ?? handle;
 }
 
 // ─── Potential and the contact sheet: the two per-tide side channels ────────
@@ -780,21 +826,20 @@ interface PotentialResult {
 }
 
 function computePotential(
-  graph: RenownGraph,
-  built: InfluenceGraph,
+  fg: FoldGraph,
   priorAt: bigint | null,
   cutoff: bigint,
   rate: Rational,
   policy: LedgerPolicy,
   priorPotential: ReadonlyMap<string, Rational>,
 ): PotentialResult {
-  const window = windowNodes(built, priorAt, cutoff);
+  const window = windowNodes(fg.built, priorAt, cutoff);
   const weight = weakestTouchWeight(rate);
   const fresh = new Map<string, Rational>();
   for (const node of window) {
     const qualifies = node.kind === "attention" || (node.kind === "like" && policy.likesFeedPotential);
     if (!qualifies) continue;
-    const work = resolveWorkOf(built, node.handle);
+    const work = resolveWorkOf(fg, node.handle);
     if (work === null) continue; // a refused cross-house `^about`: no work to pool the potential at
     fresh.set(work, add(fresh.get(work) ?? ZERO, weight));
   }
@@ -810,11 +855,11 @@ function computePotential(
   const qualifyingByWork = new Map<string, boolean>();
   for (const node of window) {
     if (node.kind !== "outcome") continue;
-    const unit = soleMeta(graph, node.sequence, "unit");
+    const unit = soleMeta(fg.graph, node.sequence, "unit");
     if (unit === "like") continue;
-    const amount = amountOf(graph, node.sequence);
+    const amount = amountOf(fg.graph, node.sequence);
     if (amount === null || compare(amount, ZERO) <= 0) continue;
-    const work = resolveWorkOf(built, node.handle);
+    const work = resolveWorkOf(fg, node.handle);
     if (work === null) continue;
     qualifyingByWork.set(work, true);
   }
@@ -833,8 +878,7 @@ function computePotential(
 }
 
 function turnContactSheet(
-  graph: RenownGraph,
-  built: InfluenceGraph,
+  fg: FoldGraph,
   prior: readonly ContactEntry[],
   priorAt: bigint | null,
   cutoff: bigint,
@@ -850,11 +894,11 @@ function turnContactSheet(
       sheet.set(entry.subject, entry);
     }
   }
-  const window = windowNodes(built, priorAt, cutoff).filter((node) => node.kind === "outcome" || node.kind === "like");
+  const window = windowNodes(fg.built, priorAt, cutoff).filter((node) => node.kind === "outcome" || node.kind === "like");
   for (const node of window) {
-    const subject = resolveWorkOf(built, node.handle);
+    const subject = resolveWorkOf(fg, node.handle);
     if (subject === null) continue; // a refused cross-house `^about`: no subject to touch the sheet at
-    const unit = soleMeta(graph, node.sequence, "unit");
+    const unit = soleMeta(fg.graph, node.sequence, "unit");
     const isLikeTier = node.kind === "like" || unit === "like";
     const existing = sheet.get(subject);
     const at = String(atOf(node)!);
@@ -927,27 +971,29 @@ function componentDelta(full: ValueVector, baseline: ValueVector | undefined): V
  * policy so every OTHER call site is unaffected.
  */
 export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, policyOverrides?: Partial<LedgerPolicy>): TideRecord {
-  assertFoldable(graph); // AMENDMENT 3: checkRecord, checkAboutScope, checkHandleScope, RN214, A3 -- all five, thrown together, not left to the caller.
+  // AMENDMENT C (third gate pass): ONE `influenceGraph` build and ONE
+  // `^about` resolution for this whole call — `fg` is threaded through
+  // `assertFoldableOn`, both `buildContext` calls (full and baseline, at
+  // their own cutoffs, since surviving/superseded/inert genuinely differ by
+  // cutoff and cannot be shared) and `computePotential`/`turnContactSheet`.
+  // Before this, `assertFoldable`, `buildContext` (called separately from
+  // `evaluateAt`, at the SAME cutoff `full` also needed) and each of
+  // `evaluateAt`'s two internal calls rebuilt the graph independently —
+  // roughly nine `influenceGraph` calls and four `^about` resolutions per
+  // `tide()` call; this is two graph-cheap `buildContext`s over one build.
+  const fg = prepareFoldGraph(graph);
+  assertFoldableOn(fg); // AMENDMENT 3: checkRecord, checkAboutScope, checkHandleScope, RN214, A3 -- all five, thrown together, not left to the caller.
   const policy = resolvePolicy(graph, policyOverrides);
-  const built = influenceGraph(graph);
-  primeAboutCache(graph, built);
   const prior = atTide.prior ?? null;
   const cutoff = BigInt(atTide.asOf);
   const priorAt = prior === null ? null : BigInt(prior.asOf);
 
-  const context = buildContext(graph, atTide.asOf);
-  const full = evaluateAt(graph, atTide.asOf, policy);
-  const baseline = prior === null ? null : evaluateAt(graph, prior.asOf, policy);
+  const context = buildContext(fg, atTide.asOf);
+  const full: LedgerSnapshot = { atCutoff: atTide.asOf, nodes: evaluateAtOn(fg, context, policy) };
+  const baseline: LedgerSnapshot | null =
+    prior === null ? null : { atCutoff: prior.asOf, nodes: evaluateAtOn(fg, buildContext(fg, prior.asOf), policy) };
 
-  const { nextPerWork, converted } = computePotential(
-    graph,
-    built,
-    priorAt,
-    cutoff,
-    rate,
-    policy,
-    prior?.potential ?? new Map(),
-  );
+  const { nextPerWork, converted } = computePotential(fg, priorAt, cutoff, rate, policy, prior?.potential ?? new Map());
   // BLOCK 1 (second gate pass): converted potential flows through the graph
   // the way a mint does — bare over a `^moir` hop, attenuated over a `^mem`
   // hop — rather than sitting only at the work it converted on. See
@@ -955,9 +1001,10 @@ export function tide(graph: RenownGraph, rate: Rational, atTide: TideCutoff, pol
   // (`will-tide-attention-pool.rn`, matching `fleet/test/will-tide.test.ts:275`
   // exactly once the fixture's own pre-existing sequence-number defect is
   // corrected) and the one case no fixture confirms (attenuation through a
-  // `^mem` hop).
+  // `^mem` hop). Reuses `context` (the SAME one `full` was computed with,
+  // both at `atTide.asOf`) rather than building a third one.
   const potentialFlow = flowPotential(context, converted, policy);
-  const contactSheet = turnContactSheet(graph, built, prior?.contactSheet ?? [], priorAt, cutoff, rate);
+  const contactSheet = turnContactSheet(fg, prior?.contactSheet ?? [], priorAt, cutoff, rate);
 
   const handles = new Set<string>([...full.nodes.keys(), ...(prior?.nodes.keys() ?? [])]);
   const nodes = new Map<string, NodeTide>();

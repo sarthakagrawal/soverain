@@ -15,9 +15,10 @@ import fc from "fast-check";
 
 import { parseDocument, markdownProfile, type DocumentId, type RenownGraph } from "@soverain/renown-core";
 import { influenceGraph, nilpotencyDegree, longestPath, checkRecord, type InfluenceGraph } from "../src/influence.js";
-import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, checkHandleScope, checkDuplicateTargets, checkOutcomeEdges, assertFoldable, printTide, type LedgerPolicy } from "../src/fold/ledger.js";
+import { evaluateAt, tide, replay, ledgerPolicyFor, checkAboutScope, checkHandleScope, checkDuplicateTargets, checkOutcomeEdges, assertFoldable, printTide, type LedgerPolicy, type TideRecord } from "../src/fold/ledger.js";
 import { memoir, flatten, printMemoir } from "../src/fold/memoir.js";
 import { evaluate, ledgerOf, memoirOf } from "../src/fold/fused.js";
+import * as packageSurface from "../src/index.js";
 import { add, bracketed, compare, multiply, rational, subtract, ZERO, ONE, type Rational } from "../src/fold/rational.js";
 
 const SEED = 20260902;
@@ -348,27 +349,47 @@ describe("T4 — mint recovery from will history, the converted-potential term s
 
 describe("T5 — tie-break independence of values", () => {
   test("two moirs tied on will rank by the gauge, and permuting document order never moves a value", () => {
-    const build = (firstHandle: string, secondHandle: string): RenownGraph =>
+    // AMENDMENT B (third gate pass): the prior version of this test had
+    // "work" declare `^influence` onto its OWN just-nested moirs -- an
+    // RN208 violation ("a target's `^at` must be strictly before its
+    // declarer's", and a nested moir inherits its container's `^at`) that
+    // only "worked" because `evaluateAt` is ungated; and it passed
+    // `signalWeights: {}`, under which EVERY component is weighted ZERO at
+    // scalarization (`policy.signalWeights[kind] ?? ZERO`), so both wills
+    // were trivially 0 regardless of any real computation -- the comment
+    // "both get 4*0.5 = 2, unweighted" was wrong about which field that is
+    // true of (the COMPONENT, not the WILL). Rebuilt: moir-a and moir-b each
+    // live in their OWN standalone container at `^at[1]` (RN208-valid,
+    // "work" at `^at[20]` is the separate, later declarer); the two builds
+    // permute which CONTAINER is written first in the document (the gauge
+    // `evaluateAt` must be insensitive to for a VALUE); and the default
+    // `SHADOW_SIGNAL_WEIGHTS.deployment = 1` is left in effect so both the
+    // component (2) and the will (2) are non-zero and actually exercised.
+    const build = (order: readonly [string, string]): RenownGraph =>
       parse(
         [
-          mem(
-            "work",
-            20,
-            "outcome",
-            `${moir(firstHandle)}${moir(secondHandle)} ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(${firstHandle}[0.5],${secondHandle}[0.5])`,
-          ),
+          ...order.map((handle) => standaloneMoir(handle)),
+          mem("work", 20, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^influence(moir-a[0.5],moir-b[0.5])"),
         ].join("\n\n"),
       );
-    const overrides = { sourceSeed: ZERO, signalWeights: {}, componentCaps: {}, hopAttenuation: rational(1, 2), maxDepth: 4 };
-    const original = build("moir-a", "moir-b");
-    const swapped = build("moir-b", "moir-a"); // same handles, opposite declaration order in the SAME `^influence` list -- values must not move
-    const wA1 = evaluateAt(original, "20", ledgerPolicyFor(original, overrides)).nodes.get("moir-a")!.will;
-    const wB1 = evaluateAt(original, "20", ledgerPolicyFor(original, overrides)).nodes.get("moir-b")!.will;
-    const wA2 = evaluateAt(swapped, "20", ledgerPolicyFor(swapped, overrides)).nodes.get("moir-a")!.will;
-    const wB2 = evaluateAt(swapped, "20", ledgerPolicyFor(swapped, overrides)).nodes.get("moir-b")!.will;
+    const overrides = { sourceSeed: ZERO };
+    const original = build(["moir-a", "moir-b"]);
+    const swapped = build(["moir-b", "moir-a"]); // same content, containers written in the OPPOSITE order -- the gauge, not a value, must be all that moves
+    const evalOriginal = evaluateAt(original, "20", ledgerPolicyFor(original, overrides));
+    const evalSwapped = evaluateAt(swapped, "20", ledgerPolicyFor(swapped, overrides));
+    const wA1 = evalOriginal.nodes.get("moir-a")!.will;
+    const wB1 = evalOriginal.nodes.get("moir-b")!.will;
+    const wA2 = evalSwapped.nodes.get("moir-a")!.will;
+    const wB2 = evalSwapped.nodes.get("moir-b")!.will;
     expect(wA1).toEqual(wA2);
     expect(wB1).toEqual(wB2);
-    expect(wA1).toEqual(wB1); // tied: both get 4*0.5=2, unweighted (signalWeights empty here)
+    expect(wA1).toEqual(wB1); // tied, and genuinely non-zero: both are 4*0.5*1 = 2
+    expect(wA1).toEqual(rational(2));
+    // Components too, not just wills: both bare-moir-hop shares of 0.5 on the same mint of 4.
+    expect(evalOriginal.nodes.get("moir-a")!.components).toEqual({ deployment: rational(2) });
+    expect(evalOriginal.nodes.get("moir-b")!.components).toEqual({ deployment: rational(2) });
+    expect(evalSwapped.nodes.get("moir-a")!.components).toEqual(evalOriginal.nodes.get("moir-a")!.components);
+    expect(evalSwapped.nodes.get("moir-b")!.components).toEqual(evalOriginal.nodes.get("moir-b")!.components);
   });
 
   test("mutation — a value that reads the gauge (memoir ranking key including start-byte) is not what T5 permits", () => {
@@ -603,6 +624,25 @@ describe("BLOCK 2 — three mutations the first gate pass found no test for", ()
     expect(record.nodes.get("work")!.attentionMint).toEqual(ZERO);
   });
 
+  test("(d) a ^mem(outcome) carrying ^unit(like) on a work carrying attention does not convert the pool, and reads the contact sheet at the like tier — the gate's own probe", () => {
+    // F5/A5's row: the contact-sheet tier is decided by UNIT, not by mem
+    // kind -- an outcome-kind mem carrying `^unit(like)` is like-tier, and
+    // (per claimAttentionPools's own exclusion) never a qualifying outcome
+    // for pool conversion either, regardless of it being a `^mem(outcome)`.
+    const graph = parse(
+      [
+        mem("zeta", 10, "attention", "^about(work)"),
+        mem("work", 20, "outcome", "^value-kind(explicit-acceptance) ^unit(like) ^amount(n[1],d[1])"),
+      ].join("\n\n"),
+    );
+    const record = tide(graph, rational(1, 2), { asOf: "20" }, { sourceSeed: ZERO, likesFeedPotential: false, potentialCarries: false });
+    expect(record.potential.get("work")).toEqual(rational(1, 8)); // r^3, unconverted
+    expect(record.nodes.get("work")!.attentionMint).toEqual(ZERO);
+    const entry = record.contactSheet.find((e) => e.subject === "work");
+    expect(entry?.tier).toBe("like");
+    expect(entry?.weight).toEqual(rational(1, 8));
+  });
+
   test("(b) a planted ^signal-weight on an outcome moves no number — signal weights are policy-owned, never the record's", () => {
     const withRag = parse(
       [standaloneMoir("root"), mem("work", 20, "outcome", "^influence(root[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1]) ^signal-weight[2]")].join("\n\n"),
@@ -671,6 +711,47 @@ describe("AMENDMENT 2 — a bare handle recurring across two houses is refused",
     expect(() => evaluate(graph, rational(1, 2), { asOf: "10" }, { policy: { sourceSeed: ZERO } })).toThrow(/shared/);
   });
 
+  test("AMENDMENT A's own probe: evaluateAt, called directly and ungated, silently keeps only ONE house's mint under a colliding bare handle -- exactly why it is not a package entry point", () => {
+    // The gate's shape: houses "root" and "other" both declare
+    // `^handle(shared)` and each mints onto its own (3 and 5). `tide()`
+    // refuses it outright (checkHandleScope, via assertFoldable); `evaluateAt`
+    // -- deliberately still exported from `fold/ledger.js` as `tide()`'s own
+    // ungated building block, but NOT re-exported from this package's
+    // `index.ts` (AMENDMENT A) -- reads only ONE of the two ("root"'s 3,
+    // document order deciding which via `influence.ts`'s own
+    // first-occurrence-wins `nodes` map, which `seedMint` and `propagate`
+    // both key off of) and DROPS the other (5) without a trace, rather than
+    // summing them to 8: the `^multi-house-gap` `propagate` already names is
+    // silent data loss, not deterministic pooling, and precisely which
+    // house's number survives depends on which sequence the parser visits
+    // first -- worse than a wrong sum, since nothing about the number 3
+    // signals that anything was dropped. This is the failure mode the five
+    // preconditions exist to prevent, reproduced deliberately to prove the
+    // gate on `tide()`/`evaluate()` is what actually prevents it reaching a
+    // caller -- `evaluateAt` itself is not, and must never be handed to one
+    // through this package's flat surface.
+    const graph = parse(
+      [
+        mem("shared", 10, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[3],d[1])").replace("^house(h)", "^house(root)"),
+        mem("shared", 10, "outcome", "^value-kind(deployment) ^unit(count) ^amount(n[5],d[1])").replace("^house(h)", "^house(other)"),
+      ].join("\n\n"),
+    );
+    expect(checkRecord(graph)).toEqual([]); // checkRecord-clean, per the gate's own framing
+    // Every public entry of `@soverain/renown-algebra` refuses it -- the three
+    // that take a raw record throw, and `evaluateAt` is not among the names a
+    // caller of the package can reach at all (AMENDMENT A's actual cure; this
+    // assertion is what reddens if someone re-adds it to `index.ts`).
+    expect(Object.keys(packageSurface)).not.toContain("evaluateAt");
+    expect(() => packageSurface.tide(graph, rational(1, 2), { asOf: "10" }, { sourceSeed: ZERO })).toThrow(/shared/);
+    expect(() => packageSurface.replay(graph, rational(1, 2), { asOf: "10" }, { sourceSeed: ZERO })).toThrow(/shared/);
+    expect(() => packageSurface.evaluateFold(graph, rational(1, 2), { asOf: "10" }, { policy: { sourceSeed: ZERO } })).toThrow(/shared/);
+    expect(() => tide(graph, rational(1, 2), { asOf: "10" }, { sourceSeed: ZERO })).toThrow(/shared/);
+    const snapshot = evaluateAt(graph, "10", ledgerPolicyFor(graph, { sourceSeed: ZERO }));
+    // Silently wrong either way: only "root"'s 3 survives, "other"'s 5 is gone.
+    expect(snapshot.nodes.get("shared")!.components).toEqual({ deployment: rational(3) });
+    expect(snapshot.nodes.get("shared")!.will).toEqual(rational(3));
+  });
+
   test("a handle unique to its own house (the common case) is unaffected", () => {
     const graph = parse(
       [
@@ -718,5 +799,134 @@ describe("AMENDMENT 3 — RN214 (one edge per declarer-target pair) and A3's out
       [`{<m a. ^mem(decision) ^at[10] ^author(x) ^house(h) ^handle(a) ^influence(missing[1])>}`].join("\n\n"),
     );
     expect(() => assertFoldable(graph)).toThrow(/RN203/); // an unresolved influence target, T1's own check, surfaced through this fold's gate too
+  });
+});
+
+// ─── AMENDMENT C — the fold carries its context per call, and is re-entrant ──
+
+/**
+ * {<**AMENDMENT C, third gate pass.** The second gate found `^about`
+ * resolved into three MODULE-LEVEL mutable lets (`aboutCache`,
+ * `refusedAbout`, `hasAbout`), re-primed by whichever of `checkAboutScope`,
+ * `buildContext` or `tide()` ran last. Deterministic for one fold at a time;
+ * NOT re-entrant — a second fold begun while a first is in flight re-primes
+ * the maps under the first one's feet, and every `resolveWorkOf` the first
+ * fold has left to do then reads the SECOND record's `^about` table. Since
+ * a missing entry falls back to the node's own handle, the failure is
+ * silent: a redirected mint lands on the redirector instead of the work, no
+ * throw, no diagnostic. `FoldGraph` (`prepareFoldGraph`) is the cure — one
+ * build, one resolution, threaded per call — and this is the test that has
+ * teeth on it. `sequences` is the property `soleMeta` reads on every rag
+ * lookup, so re-entering on every 97th read drops a whole fold of record B
+ * into the middle of record A's, over and over, at points no arrangement of
+ * the source could reach by hand. ^method ^amendment-c ^re-entrant>}
+ */
+describe("AMENDMENT C — per-call fold context: two records folded interleaved match each folded alone", () => {
+  const OVERRIDES = { sourceSeed: ZERO };
+
+  // Both records redirect a mint through `^about` and pool attention at the
+  // redirected work — the two things the module-level cache used to own, and
+  // the two a clobbered cache silently gets wrong.
+  const RECORD_A = parse(
+    [
+      standaloneMoir("root-a"),
+      mem("att-a", 10, "attention", "^about(work-a)"),
+      mem("work-a", 20, "outcome", "^influence(root-a[1]) ^value-kind(deployment) ^unit(count) ^amount(n[4],d[1])"),
+      mem("note-a", 30, "outcome", "^about(work-a) ^value-kind(qualified-usage) ^unit(count) ^amount(n[2],d[1])"),
+    ].join("\n\n"),
+    "record-a.rn",
+  );
+  const RECORD_B = parse(
+    [
+      standaloneMoir("root-b"),
+      mem("att-b", 10, "attention", "^about(work-b)"),
+      mem("work-b", 20, "outcome", "^influence(root-b[1]) ^value-kind(realized-net-revenue) ^unit(count) ^amount(n[9],d[1])"),
+      mem("note-b", 30, "outcome", "^about(work-b) ^value-kind(verified-reuse) ^unit(count) ^amount(n[3],d[1])"),
+    ].join("\n\n"),
+    "record-b.rn",
+  );
+
+  /** Wraps `graph` so that every `every`-th read of `sequences` re-enters the fold on `other`, guarded against recursing into itself. */
+  function interleaving(graph: RenownGraph, other: RenownGraph, every: number): { readonly proxy: RenownGraph; readonly nested: TideRecord[] } {
+    const nested: TideRecord[] = [];
+    let reads = 0;
+    let inside = false;
+    const proxy = new Proxy(graph, {
+      get(target, property, receiver) {
+        if (property === "sequences") {
+          reads += 1;
+          if (!inside && reads % every === 0) {
+            inside = true;
+            try {
+              nested.push(tide(other, RATE, { asOf: "30" }, OVERRIDES));
+            } finally {
+              inside = false;
+            }
+          }
+        }
+        return Reflect.get(target, property, receiver) as unknown;
+      },
+    });
+    return { proxy: proxy as RenownGraph, nested };
+  }
+
+  test("record A folded with a fold of record B re-entering it repeatedly, mid-flight, equals record A folded alone — and every nested B equals B alone", () => {
+    const aloneA = tide(RECORD_A, RATE, { asOf: "30" }, OVERRIDES);
+    const aloneB = tide(RECORD_B, RATE, { asOf: "30" }, OVERRIDES);
+
+    // The redirected mints really are redirected, or the test would have no grip:
+    expect(aloneA.nodes.get("work-a")!.components).toEqual({ deployment: rational(4), "qualified-usage": rational(2) });
+    expect(aloneA.nodes.get("note-a")!.components).toEqual({});
+    expect(aloneB.nodes.get("work-b")!.components).toEqual({ "realized-net-revenue": rational(9), "verified-reuse": rational(3) });
+
+    const { proxy, nested } = interleaving(RECORD_A, RECORD_B, 97);
+    const interleavedA = tide(proxy, RATE, { asOf: "30" }, OVERRIDES);
+
+    expect(nested.length).toBeGreaterThan(3); // the interleave really happened, many times over, inside one fold
+    expect(printTide(interleavedA)).toEqual(printTide(aloneA));
+    expect(interleavedA.nodes).toEqual(aloneA.nodes);
+    expect(interleavedA.potential).toEqual(aloneA.potential);
+    expect(interleavedA.contactSheet).toEqual(aloneA.contactSheet);
+    for (const record of nested) {
+      expect(printTide(record)).toEqual(printTide(aloneB));
+      expect(record.nodes).toEqual(aloneB.nodes);
+    }
+  });
+
+  test("the same two records folded in strict alternation across two tides each — A's second tide reads A's own prior, never B's", () => {
+    const a1 = tide(RECORD_A, RATE, { asOf: "20" }, OVERRIDES);
+    const a2 = tide(RECORD_A, RATE, { asOf: "30", prior: a1 }, OVERRIDES);
+    const b1 = tide(RECORD_B, RATE, { asOf: "20" }, OVERRIDES);
+    const b2 = tide(RECORD_B, RATE, { asOf: "30", prior: b1 }, OVERRIDES);
+
+    const x1 = tide(RECORD_A, RATE, { asOf: "20" }, OVERRIDES);
+    const y1 = tide(RECORD_B, RATE, { asOf: "20" }, OVERRIDES);
+    const x2 = tide(RECORD_A, RATE, { asOf: "30", prior: x1 }, OVERRIDES);
+    const y2 = tide(RECORD_B, RATE, { asOf: "30", prior: y1 }, OVERRIDES);
+
+    expect(printTide(x1)).toEqual(printTide(a1));
+    expect(printTide(y1)).toEqual(printTide(b1));
+    expect(printTide(x2)).toEqual(printTide(a2));
+    expect(printTide(y2)).toEqual(printTide(b2));
+  });
+
+  test("the four standalone precondition checks carry no state between records either", () => {
+    const crossHouse = parse(
+      [
+        `{<m a. ^mem(decision) ^at[10] ^author(x) ^house(root) ^handle(target-elsewhere)>}`,
+        `{<m b. ^mem(outcome) ^at[20] ^author(x) ^house(other) ^handle(pointer) ^about(target-elsewhere) ^value-kind(deployment) ^unit(count) ^amount(n[1],d[1])>}`,
+      ].join("\n\n"),
+      "cross-house.rn",
+    );
+    // A refusing record between two clean calls must not colour either of them.
+    expect(checkAboutScope(RECORD_A)).toEqual([]);
+    expect(checkAboutScope(crossHouse)).toHaveLength(1);
+    expect(checkAboutScope(RECORD_A)).toEqual([]);
+    expect(checkOutcomeEdges(RECORD_B)).toEqual([]);
+    expect(checkAboutScope(crossHouse)).toHaveLength(1);
+    expect(checkOutcomeEdges(RECORD_B)).toEqual([]);
+    expect(() => assertFoldable(RECORD_A)).not.toThrow();
+    expect(() => assertFoldable(crossHouse)).toThrow(/never pooled/);
+    expect(() => assertFoldable(RECORD_A)).not.toThrow();
   });
 });
