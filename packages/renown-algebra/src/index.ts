@@ -69,3 +69,67 @@ export {
   longestPath,
   checkRecord,
 } from "./influence.js";
+
+// ─── fold/{ledger,memoir,fused}.ts — the fused evaluator (T2.2) ─────────────
+//
+// {<[ADR-0048] T2.2, R0.3: one evaluator, two prints. `tide`, `replay`,
+// `memoir` and `evaluate` are the plan's four names; everything else here is
+// the pinned-policy and print-shape surface constraint 15 requires ("no
+// default hard-coded where a field would do"). Not a contract surface of
+// `specs/contracts/r2-interfaces.rn`, named explicitly for the same
+// single-writer reason `influence.ts`'s block above is. ^contract ^adr-0048
+// ^t2-2 ^single-writer>}
+//
+// {<**AMENDMENT A, third gate pass.** `evaluateAt` is deliberately NOT
+// re-exported here: it runs none of the five preconditions (`checkRecord`,
+// `checkAboutScope`, `checkHandleScope`, `checkDuplicateTargets`,
+// `checkOutcomeEdges`) and is `tide()`'s own internal building block, called
+// twice per tide for the freshMint diff against a graph `tide()` has
+// already gated. A caller of `@soverain/renown-algebra` reaches the fold
+// only through `tide`, `evaluate` (aliased `evaluateFold` below) and
+// `replay` — the three names AMENDMENT A calls "the entry points" — every
+// one of which is gated. `evaluateAt` stays exported from `fold/ledger.js`
+// directly (imported by this package's own tests, and by a future
+// `arc-core` that wants the ungated primitive on purpose), just not from
+// this flat package surface. ^decision ^amendment-a ^gated-entry-points>}
+export type {
+  LedgerPolicy,
+  TideCutoff,
+  TideRecord,
+  NodeTide,
+  NodeEvaluation,
+  LedgerSnapshot,
+  ValueVector,
+  ContactEntry,
+  AboutScopeDiagnostic,
+  HandleScopeDiagnostic,
+  DuplicateTargetDiagnostic,
+  OutcomeEdgeDiagnostic,
+} from "./fold/ledger.js";
+export {
+  DEFAULT_POLICY,
+  SHADOW_SIGNAL_WEIGHTS,
+  CONTACT_SHEET_FLOOR,
+  SUBSTANTIVE_TOUCH_WEIGHT,
+  checkAboutScope,
+  checkHandleScope,
+  checkDuplicateTargets,
+  checkOutcomeEdges,
+  assertFoldable,
+  weakestTouchWeight,
+  tide,
+  replay,
+  printTide,
+} from "./fold/ledger.js";
+
+export type { MemoirPrint, MemoirNode, MemoirProjection } from "./fold/memoir.js";
+export { memoir, flatten, relevance, printMemoir } from "./fold/memoir.js";
+
+export type { FusedResult } from "./fold/fused.js";
+// `evaluate` collides with §1.3's r2 posting-list `evaluate` above (a frozen
+// contract surface this task does not touch); the fold's own module
+// (`fold/fused.ts`) keeps the plan's literal name, aliased only at this flat
+// top-level re-export.
+export { evaluate as evaluateFold, ledgerOf, memoirOf } from "./fold/fused.js";
+
+export { rational as foldRational, bracketed as foldBracketed } from "./fold/rational.js";

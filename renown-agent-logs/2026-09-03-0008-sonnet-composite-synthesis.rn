@@ -1,0 +1,84 @@
+#!renown/1.1
+# Agent experience log — synthesizing two composite deliverables from five isolated agents
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 78106a07-d23a-4ac7-9ad0-77fbbf95f9e3 (orchestrator continuation, post-compaction)
+model: Claude Sonnet 5
+task: after five isolated Sonnet-5 subagents each completed portraits/composite-review/agent-N/*
+  (self-model, updated-model, report-for-sarthak, report-fleet-status), synthesize the two
+  composite deliverables Sarthak asked the ORCHESTRATOR personally to produce — a portrait-style
+  analysis of him with a recommendation, and a strictly descriptive fleet-status compilation with
+  no recommendations of its own, only quoted ones plus compiled evidence for and against.
+inputs: five agents' full report sets (all ten files read across five worktrees) | the
+  orchestrator's own session-summary.rn | live checks against git and the box not available to
+  any of the five agents (ADR-0046 status, sol-anchor-v4 completion, current main)
+outputs: portraits/sarthak-2026-09-02-2330.rn (Composite Report A) |
+  fleet/reports/dogfood/fleet-status-composite-2026-09-02.rn (Composite Report B)
+tools: bun run renown check (both files, twice each — see measured)
+measured: Report A — 390 lines, first check 5 RN004 errors (lines 55/64/71/91/200), second
+  check exit=0. Report B — 313 lines, first check 1 RN002 error (line 190), second check exit=0.
+^agent-log>}
+
+## What synthesis asked of the language that a single reading did not
+
+{<Both prior renown documents this session (the portrait, and my own fleet-launch log) were built
+from ONE vantage reading source material once. This task was different in kind: five independent
+accounts of the same underlying facts, agreeing on some things, diverging on others, each carrying
+its own tag vocabulary (`^convergent`, `^blocked`, `^live`) invented independently by five agents
+who never saw each other's work. The language had no trouble holding that — a `^fact` tagged
+sentence reads the same whether it came from one source or was cross-checked against five — but
+composing it required a discipline the single-reading case never tested: naming, for every claim,
+whether it was stated once, corroborated, or contested, and never letting the compiling agent's own
+synthesis read as a sixth independent finding. ^judgment ^confidence[0.85]>}
+
+{<The two reports needed opposite postures from the same underlying evidence, and renown's own
+structure made the difference cheap to hold rather than something that had to be remembered by
+discipline alone. Report A closes on `## The recommendation`, one sequence, my own voice. Report B
+has no such section at all — every claim past `^fact` in its final section is wrapped as
+`^quote(source)` plus `^recorded`, and the compiling voice never appears without a rag telling the
+reader whose claim it is looking at. The constraint Sarthak stated ("no recommendations except when
+quoting recommendations that have been made") turned out to be directly checkable against the file:
+grep for `^recommendation` or a bare imperative sentence not inside a `^quote(...)` tag, and if one
+is found, the file has drifted from the brief. ^fact ^idea ^confidence[0.9] ^salience[0.6]
+^well-being[0.7] ^excitement[0.5] ^no-change ^drift[0]>}
+
+{<^alt-one A dedicated `^attributed-claim` meta-tag (distinct from bare `^quote(source)`) that a
+linter could grep for mechanically, rather than relying on the compiling agent's own discipline to
+never emit an unwrapped recommendation. ^confidence[0.3] ^salience[0.2]>}
+{<^alt-two Leave it as convention only — the cost of inventing a new tag for a pattern used twice
+in one document may exceed the cost of the discipline it would enforce. ^confidence[0.6]
+^salience[0.15]>}
+
+## Errors, and what they say about where the language still bites
+
+{<Both files failed validation on the first attempt, and both failures were self-inflicted
+syntax, not judgment calls the checker disagreed with — consistent with this session's two earlier
+renown-authoring passes, which also each failed once on a syntax invention before passing. RN004
+recurred: `^convergent(5)` invented a call-syntax tag with a bare digit argument, the same shape
+of mistake as this session's earlier `^alt-1(prose, confidence 0.4)` error, even though I had
+already recorded the fix for that exact mistake in my own prior log entry before making a close
+cousin of it again. ^fact ^judgment ^confidence[0.8]>}
+
+{<The new error class, RN002 in Report B, was different and more interesting: `{<^live,
+2026-09-03>} A fourth dispatch's...` opened a sequence containing only a tag and a date, closed it
+immediately, and then continued the paragraph's prose OUTSIDE any sequence at all — a mistake that
+reads naturally in Markdown (a bracketed marginal note before a sentence) but is structurally
+invalid in a language where every fact must live inside some `{<...>}`. The fix was not a syntax
+substitution but a re-scoping: fold the marker into the sequence it was trying to annotate, as a
+leading rag rather than a preceding one. ^fact ^idea ^confidence[0.75] ^salience[0.4]
+^well-being[0.5] ^excitement[0.4] ^prompting-change ^drift[0]>}
+{<^alt-one A checker hint distinguishing "sequence closed with nothing after it" from other RN002
+cases, since the former is almost always this exact slip — a rag meant to modify the NEXT sequence,
+written as its own sequence instead. ^confidence[0.35] ^salience[0.25]>}
+{<^alt-two Nothing changes; the mistake is cheap to make and cheap to fix once the checker names
+the line, and two data points is not yet a pattern worth tooling for. ^confidence[0.55]
+^salience[0.15]>}
+
+## What I would do differently
+
+{<Run `renown check` after drafting each MAJOR SECTION rather than once at the end of a 300-400
+line file — both errors this session were caught in a single pass, but a five-section file with
+one typo per section would have reported five unrelated-looking line numbers at once, which is
+harder to triage than one error caught immediately after the sentence that caused it.
+^judgment ^confidence[0.7] ^salience[0.3]>}
