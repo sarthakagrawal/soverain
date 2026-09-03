@@ -310,7 +310,7 @@ export interface InfluenceGraph {
  * occurrence wins" silently resolved a declarer's own in-house target to the
  * WRONG house's node, raising a false RN203. This is the exact key every
  * house-scoped lookup uses instead. ^decision ^house-scoped-keys ^why>} */
-function nodeKey(house: string | null, handle: string): string {
+export function nodeKey(house: string | null, handle: string): string {
   return `${house ?? ""} ${handle}`;
 }
 
@@ -322,7 +322,7 @@ function nodeKey(house: string | null, handle: string): string {
  * own house catches the mismatch. `undefined` when the handle resolves
  * nowhere in the record at all.
  */
-function resolveTarget(built: InfluenceGraph, declarerHouse: string | null, handle: string): InfluenceNode | undefined {
+export function resolveTarget(built: InfluenceGraph, declarerHouse: string | null, handle: string): InfluenceNode | undefined {
   return built.nodesByHouse.get(nodeKey(declarerHouse, handle)) ?? built.nodes.get(handle);
 }
 
@@ -341,7 +341,7 @@ function textSequences(graph: RenownGraph): readonly SequenceId[] {
 }
 
 /** The first meta-rag name under a `^<rag>(<name>)` written on `sequence`. */
-function writtenSoleMeta(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
+export function writtenSoleMeta(graph: RenownGraph, sequence: SequenceId, rag: string): string | null {
   for (const pair of writtenTags(graph, sequence)) {
     if (pair.name !== rag) continue;
     const child = metaTree(graph, pair.occurrence).children[0];
