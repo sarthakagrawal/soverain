@@ -1,0 +1,258 @@
+#!renown/1.1
+# The lifts — a design for `@soverain/soverain-lifts`, the package the stack's own ruling requires and nobody built
+
+{<record: architecture-note
+schema: soverain/architecture-note@1
+id: lifts-design-2026-09-04
+subject: the design of `@soverain/soverain-lifts` — the lift type, the census of lifts the stack needs, the one it most needs built out, the relation between lifting and grounding, and the governance the package needs
+author: Claude Opus 5, design agent, session 9cc94305, 2026-09-04, under his model policy (Opus 5 for architecture design)
+reads: specs/normative/CONFLICTS.md in full (21 lines); specs/normative/definition-protocol-1.0.md in full (89 lines); design/recursive-types/THE-CONTRACT.rn, KERNEL-AND-IR.rn and THE-THESIS.rn in full; packages/soverain-kernel/src/types.ts and packages/soverain-ir/src/types.ts in full; packages/harkness-core/src/types.ts in full; packages/harkness-core/src/ground.ts and src/scope.ts by span; packages/harkness-run/src/broker.ts and src/landlock-subset.ts by span; packages/writ-core/src/desk.ts by span; packages/sprint-core/src/spawner.ts and src/types.ts by span; design_questions/isomorphic-scopes/README.md sections 1 to 4; specs/normative/kernel-1.0.md sections 5 and 7; specs/normative/authority-model-1.0.md section 7; specs/contracts/m5-interfaces.rn and m6-interfaces.rn by span; dev_plan.rn M6; conformance/harkness/composition-invariants.ts by span
+status: a design, not a build. Every citation is by path and line and was read; the counts are from the tree at this worktree's tip
+^architecture-note ^lifts ^design ^cross-sort>}
+
+## 0 — The gap, verified rather than inherited
+
+{<`packages/` holds twenty-one directories and none of them is `soverain-lifts`. The name is written in five normative or contractual places — specs/normative/CONFLICTS.md:18, specs/normative/definition-protocol-1.0.md:87, specs/normative/authority-model-1.0.md:93, specs/normative/kernel-1.0.md:18, and adr/0006-wave-b-public-interfaces.rn:79 — and in four shipped source comments that decline to do its job: packages/writ-core/src/desk.ts:15, packages/writ-core/src/index.ts:19, packages/harkness-core/src/index.ts:12, packages/harkness-run/src/index.ts:18. It is planned at dev_plan.rn:202 with a list of five adapters. It is enforced in its absence at conformance/harkness/composition-invariants.ts:920-947, which fails the build if any harkness surface exports a name containing a sort word or a lifting word. Nine files name the package; zero files are the package. ^fact ^verified ^the-gap>}
+
+{<The shape of that enforcement is worth stating precisely, because it is the stack's honest position rather than an oversight. `checkTypedLiftingOnly` (conformance/harkness/composition-invariants.ts:919-947) is a NEGATIVE boundary: it sweeps the exported names of `@soverain/harkness-core` and `@soverain/harkness-run`, and returns a failure if any of them contains a sort word or one of nineteen lifting words — the list at lines 890-909 runs `lifts`, `lifted`, `lifting`, `rebrand`, `coerce`, `reinterpret`, `upcast`, `downcast`, `promote`, `escalate`, `widen` and their inflections. The sweep also asserts it harvested at least twenty-five names from harkness-core and ten from harkness-run, "because a harvest that found nothing would pass forever" (line 921 comment). The stack has therefore built a working detector for the thing it forbids and no home for the thing it requires. ^fact ^judgment ^confidence[0.9] ^the-detector-without-the-home>}
+
+{<And the sorts cannot reach each other today, which is why nothing is broken yet. `packages/writ-core/package.json` depends on the kernel alone; `packages/sprint-core/package.json` on the kernel, the IR and sqlite; `packages/harkness-core/package.json` on the kernel and the IR; `packages/harkness-run/package.json` on harkness-core and sqlite. No package that owns one sort depends on a package that owns another. The prohibition holds by DISCONNECTION rather than by mediation, and every finding below is latent rather than active. That distinction is the difference between a design that fixes a bug and a design that prevents one, and this is the second. ^fact ^judgment ^confidence[0.9] ^holds-by-disconnection>}
+
+## 1 — The lift type
+
+{<Prohibition 3 of definition-protocol-1.0 §5 (line 86-87) names three properties: "every cross-sort adapter is a named function in `@soverain/soverain-lifts` declaring direction, information loss, and revision binding". The design below turns each of the three into data, and the turning is not mechanical in any of the three cases — each property is richer than its name suggests, and the extra structure is exactly what the refutation at design_questions/isomorphic-scopes/README.md §2 says is needed. ^design ^three-properties>}
+
+### 1.1 — Direction is a triple, not a pair, because a sort has faces and a lift is a choice
+
+{<A source sort and a target sort do not identify a lift, and design_questions/isomorphic-scopes/README.md:90-107 (§2.2) says why in the case that matters: a Spectacle "can be lifted into a trace constraint when it is used as a validator, or into a trace generator when it is used as an executor. Those are useful interpretations, but the role must be explicit." Two arrows, one source sort, one target sort, different meanings. A pair cannot tell them apart, so direction carries a third field — the READING — and the reading is the lift's identity. ^design ^judgment ^confidence[0.9] ^the-reading-is-the-identity ^quote(isomorphic-scopes) ^verbatim>}
+
+{<A sort also has more than one liftable face, and conflating them is the exact error CONFLICTS #9 adjudicated. A desk has an INTENSION — a `DeskDefinition`, which is a kernel `Book` (packages/writ-core/src/desk.ts:40-43) — and an EXTENSION, a `DeskSnapshot` with `members`, a `treeRef` and a `digest` (packages/writ-core/src/desk.ts:261-268). These lift differently, lose differently, and one of them is possible where the other is not. So an endpoint is a sort plus a face. ^design ^judgment ^confidence[0.9] ^sorts-have-faces>}
+
+{<The faces are exactly two, and the omission is load-bearing. `intension` and `extension` are admitted; GUIDANCE IS NOT A FACE. The kernel already states the law at packages/soverain-kernel/src/types.ts:110-115, whose comment says guidance "can never add a member to the extension", and design_questions/isomorphic-scopes/README.md:109-122 (§2.3) argues it at length: treating guidance as a Boolean predicate "would make a nondeterministic interpretation look like a deterministic access control decision." By leaving guidance out of the face alphabet, the type makes the thesis's `lw-104` unstatable rather than merely forbidden — there is no way to spell a lift out of guidance, so no reviewer has to catch one. ^design ^judgment ^confidence[0.85] ^guidance-is-not-a-face ^implements(lw-104)>}
+
+```ts
+/** One of the seven nominal sorts (definition-protocol-1.0 §2), seen from one side. */
+export interface Endpoint {
+  readonly sort: DefinitionKind;
+  /** Guidance is deliberately absent: there is no arrow out of prose (kernel types.ts:110-115). */
+  readonly face: "intension" | "extension";
+}
+
+export interface Direction {
+  readonly from: Endpoint;
+  readonly to: Endpoint;
+  /** The choice of reading. Two lifts may share `from` and `to` and differ only here. */
+  readonly reading: CompoundNoun;
+}
+```
+
+### 1.2 — Information loss is three kinds, because there are three ways to lose and each owes something different
+
+{<A single list of dropped field names is the obvious encoding and it is wrong, because it cannot distinguish the three things the specs actually ask a lift to declare, and the three carry different obligations. FORGETTING is a field of the source for which the target has no place — `blobSha` has nowhere to go in a resource rule. DISCHARGE is a parameter the source's condition mentioned which the lift fixes at a value — the tree a desk snapshot was taken at. WIDENING is a target extension that is not the faithful image — specs/contracts/m5-interfaces.rn:552-554 requires exactly this of one lift, that projecting a spectacle's never onto harkness's embedding "is information-losing and may only widen the denial; the lift declares that loss." Three kinds, three obligations: forgetting owes an admission, discharge owes a WITNESS, widening owes a DIRECTION and a safety argument. ^design ^judgment ^confidence[0.9] ^three-kinds-of-loss ^quote(memore-contract) ^verbatim>}
+
+```ts
+export type Loss =
+  /** Fields of the source the target cannot hold. Never recoverable; the admission is the point. */
+  | { readonly kind: "forgets"; readonly fields: readonly string[] }
+  /** A parameter the source's condition mentioned, fixed here at one value.
+   *  The witness is that value's revision-bound reference — without it the target is a
+   *  member of a family masquerading as a base case (THE-THESIS.rn §3). */
+  | { readonly kind: "discharges"; readonly parameter: CompoundNoun; readonly witness: DefinitionRef }
+  /** The target's extension is not the faithful image. `toward` is the safety direction. */
+  | { readonly kind: "widens"; readonly toward: "allow" | "deny"; readonly why: string };
+
+/** Invertibility is a separate claim from loss: a lift may forget fields and still embed back. */
+export type Inverse =
+  | { readonly kind: "none" }
+  | { readonly kind: "right"; readonly lift: LiftName };
+```
+
+{<Keeping `Inverse` separate from `Loss` is the correction the README's chain most needed. The chain asserted an isomorphism; the refutation at design_questions/isomorphic-scopes/README.md:53-67 (§2) says an isomorphism "requires a structure-preserving bijection with an inverse" and that the condition "does not hold for the proposed types". A lift that forgets `blobSha` may still have a right inverse into the sort it came from, and a lift that forgets nothing may have none. Folding the two into one field is how "these are the same shape" becomes "these are the same thing", which is the single error the register adjudicated. ^design ^judgment ^confidence[0.85] ^inverse-is-not-loss ^quote(isomorphic-scopes) ^verbatim>}
+
+### 1.3 — Revision binding is a house and a counter, not a clock
+
+{<`DefinitionRef` (packages/soverain-ir/src/types.ts:82-86) already carries `id`, `revision` and `digest`, so the source's binding is solved. What is not solved is the binding of the APPLICATION. KERNEL-AND-IR.rn §4 corrects the naive answer from the code: `ProtectedManifest` (packages/harkness-core/src/types.ts:137-147) carries `groundingRevision`, documented at line 141 as a "Canonical integer string, monotone per broker + workspace", and `groundedAt` beside it. The order that well-founds anything here is the pair of a workspace identity and a monotone counter, local and total per house; the timestamp is decoration a human reads. A lift's binding therefore names the house and the counter, and the witnesses of every discharge, in loss order. ^design ^judgment ^confidence[0.85] ^inherits(logical-not-wall)>}
+
+```ts
+export interface RevisionBinding {
+  /** What was lifted: id + revision + digest. */
+  readonly source: DefinitionRef;
+  /** Every `discharges` witness, in the order the loss list declares them. */
+  readonly witnesses: readonly DefinitionRef[];
+  /** Workspace identity — revisions are monotone per house, never across houses. */
+  readonly house: string;
+  /** The house's counter at application. */
+  readonly revision: RevisionId;
+}
+```
+
+### 1.4 — The lift, and what makes one well-formed
+
+```ts
+export interface Lift<A extends DefinitionKind, B extends DefinitionKind> {
+  readonly name: LiftName;                  // `lf-NNN` + a compound noun
+  readonly direction: Direction;
+  readonly loss: readonly Loss[];           // `[]` means faithful, and must be provable
+  readonly inverse: Inverse;
+  readonly effects: readonly EffectTag[];   // the lift's own effect surface (ir types.ts:63-70)
+  apply(source: Definition<A>, args: LiftArgs): LiftOutcome<B>;
+}
+
+export type LiftOutcome<B extends DefinitionKind> =
+  | { readonly ok: true; readonly definition: Definition<B>; readonly binding: RevisionBinding }
+  | { readonly ok: false; readonly errors: readonly LfIssue[] };
+```
+
+{<**`lf-101`, sorts are nominal.** `from.sort` differs from `to.sort`. A same-sort map is `meet`, `join` or `difference` (definition-protocol-1.0.md:57-59), not a lift, and both endpoints name one of the seven kinds at definition-protocol-1.0.md:42. ^law ^handle(lf-101)>}
+
+{<**`lf-102`, guidance is not a face.** Enforced by the type: `face` has two inhabitants. The kernel's own law (packages/soverain-kernel/src/types.ts:110-115) becomes unstatable rather than checkable. ^law ^handle(lf-102)>}
+
+{<**`lf-103`, the reading is total and named.** No two registered lifts share `from`, `to` and `reading`. The pair does not identify the arrow; the triple does. ^law ^handle(lf-103)>}
+
+{<**`lf-104`, loss is exhaustive, and the check is a scan.** Every source field the target does not determine appears in a `forgets` entry; every parameter the source's condition mentions and the target's does not appears in a `discharges` entry with a witness. This is THE-THESIS.rn §3's parameter-debt scan run ACROSS an arrow rather than down a record, and it is the same linear computation. A lift with an unpaid debt is a family presented as a type, one level up. ^law ^handle(lf-104) ^generalizes(the-search-is-a-scan)>}
+
+{<**`lf-105`, safety has a direction.** A lift whose `to.sort` is `scope` may declare `widens` only with `toward: "deny"`. This makes specs/contracts/m5-interfaces.rn:552-554's forward pin a type-level obligation instead of a sentence in a contract, and it is the one law that would have to be relaxed by ADR rather than by argument. ^law ^handle(lf-105) ^binds(the-memore-pin)>}
+
+{<**`lf-106`, the import graph IS the binding.** The output definition's `importGraph` equals `[binding.source, ...binding.witnesses]` in canonical order. definition-protocol-1.0.md:66 closes the op table with "Every operation's output records its inputs by `{id, revision, digest}` in `importGraph`"; this law says a lift is an operation for that purpose, so the contract's closing rule holds for lifts by construction rather than by discipline. It is also mechanically checkable, which no prose statement of it is. ^law ^handle(lf-106) ^generalizes-the-contract>}
+
+{<**`lf-107`, staleness is a denial, not a throw.** Applying a lift whose source no longer digests to its ref returns `ok: false` with a `stale-source` issue. The stack already has this shape: `DecisionReason` includes `"stale-revision"` (packages/harkness-core/src/types.ts:158) and `staleDecision` (packages/harkness-run/src/spawn.ts:180-192) builds a denial rather than raising, under the comment "A denial the plan never got to weigh in on: the manifest itself is out of date." A lift copies that discipline exactly, and copying it is worth more than inventing a better one. ^law ^handle(lf-107) ^copies(the-stale-decision)>}
+
+## 2 — Ops and lifts: the same layer, differently governed
+
+{<The question is whether a named op IS a lift, and the answer is that seven of the eight are not, one of them is, and the two are not different layers at all. Take the op table at definition-protocol-1.0.md:55-64 row by row. `meet`, `join` and `difference` are same-sort and fail `lf-101`. `then` is sprint to sprint, same-sort. `restrict_resources` (scope × desk-snapshot) and `govern` (spectacle × process-def) are BINARY and their output sort equals one of their input sorts — they are combinators that USE a foreign sort, not arrows that CROSS into one. `annotates` (renown-occurrence × any) is an edge that "carries no authority" — a relation, not a coercion. And `worklist_of` is unary, sort-crossing, sprint to desk-snapshot, and marked "explicitly lossy projection (order and state dropped)". It has a direction, it has a loss, and its output records its inputs. It satisfies all three of prohibition 3's criteria. It is a lift. ^finding ^judgment ^confidence[0.9] ^one-op-is-a-lift>}
+
+{<So the precise difference is not one of layer but one of DETERMINACY and of GOVERNANCE. An op is determined by its inputs: `meet(a,b)` has one answer, and the name labels a unique operation. A lift is a CHOICE among readings that the source does not determine — the validator-or-executor problem at isomorphic-scopes §2.2 is exactly the statement that the source value does not know which arrow it wants — and a lift's name SELECTS rather than labels. That is why the contract requires lifts to be named functions while ops are named operations: the naming is doing different work in the two cases. ^finding ^judgment ^confidence[0.85] ^label-versus-selection>}
+
+{<The governance consequence is the one that matters for a build. The op table is CLOSED — `IrOpName` is a frozen union at packages/soverain-ir/src/types.ts:141-149 with a compile-time exhaustiveness assertion at lines 175-179, and definition-protocol-1.0.md:10 makes breaking the golden vectors "a contract change (ADR required)". The lift registry is OPEN: adding a lift is a declaration in a package, not an amendment to a frozen spec. So the op table is the frozen subset of the lift space that the contract chose to fix, and `@soverain/soverain-lifts` is the open remainder. `worklist_of` is the proof they are one space: it is a lift that was promoted into the op table because the stack needed exactly one sprint-to-desk projection and wanted its reading frozen. ^finding ^judgment ^confidence[0.85] ^frozen-subset-open-remainder>}
+
+{<One practical rule follows, and it is the rule a reviewer needs. A cross-sort arrow whose reading the stack wants to FIX FOREVER is promoted to the op table by ADR; a cross-sort arrow whose reading is one defensible choice among several stays a lift. `worklist_of` was promoted; `deskSnapshot → resourceRule` should not be, because §2.1's argument shows a desk has at least two defensible projections and freezing one would repeat the chain's error at a smaller scale. ^judgment ^confidence[0.8] ^when-to-promote>}
+
+## 3 — The census
+
+{<Fifteen arrows, given handles `lf-001` to `lf-015`. Provenance is one of three: NAMED, written in a spec or plan; REFUTED, one of the four coercions in the README chain that CONFLICTS #9 struck down and which must now each be explicit or explicitly absent; FOUND, read out of shipped code by this design and named nowhere. `EXISTS` says what is in the tree today under another name. ^census ^fifteen>}
+
+| handle | arrow | direction (face to face) | loss | provenance | exists today |
+|---|---|---|---|---|---|
+| `lf-001` | desk snapshot to resource rule | desk[extension] → scope[intension] | forgets `blobSha`, `definitionDigest`; discharges `tree-ref` | NAMED dev_plan.rn:202; m5-interfaces.rn:630 | no — writ-core/src/desk.ts:13-15 declines it by name |
+| `lf-002` | sprint to worklist | sprint[intension] → desk[extension] | forgets order and state | NAMED as the op `worklist_of`, definition-protocol-1.0.md:64 | name only — `IrOpName` at soverain-ir/src/types.ts:149, no semantics (types.ts:162) |
+| `lf-003` | spectacle guarantee to exclusion | spectacle[intension] → scope[intension] | forgets the executor; widens toward deny | NAMED dev_plan.rn:202; m5-interfaces.rn:629 | no — and unbuildable, no memore-core package |
+| `lf-004` | spectacle never to scope exclusion | spectacle[intension] → scope[intension] | widens toward deny | NAMED m5-interfaces.rn:628-629 | no — unbuildable, no memore-core |
+| `lf-005` | spectacle never to proc-exec never | spectacle[intension] → scope[intension] | widens toward deny; forgets argv precision | NAMED m5-interfaces.rn:552-554 | no — unbuildable, no memore-core |
+| `lf-006` | document rag to policy template | rag-declaration[intension] → desk-or-scope[intension] | INCURS a parameter: the authenticated grant | NAMED CONFLICTS.md:19 (row 10, the hat trick) | no |
+| `lf-007` | process definition family | five sorts → process[intension], five arrows | forgets nothing; discharges nothing | NAMED dev_plan.rn:202 | shape only — `ProcessBody`, soverain-ir/src/types.ts:102-108 |
+| `lf-008` | sprint to spectacle | sprint[intension] → spectacle[intension] | forgets `next`; ordering leaves the algebra | REFUTED — chain link 1 | no |
+| `lf-009` | spectacle to rag | spectacle[intension] → rag-declaration[intension] | INCURS the role; forgets the executor | REFUTED — chain link 2, isomorphic-scopes §2.2 | no |
+| `lf-010` | rag to desk | rag-declaration[intension] → desk[intension] | DOES NOT EXIST — no total compiler | REFUTED — chain link 3, isomorphic-scopes:83-87 | no, and must be declared absent |
+| `lf-011` | desk to scope, at the intension | desk[intension] → scope[intension] | DOES NOT EXIST at this face | REFUTED — chain link 4 | no, and must be declared absent |
+| `lf-012` | desk to resource rag | desk[extension] → rag-declaration[intension] | forgets the selector, its cost, its failure mode | REFUTED-BUT-ADMITTED, isomorphic-scopes:88-89 | no |
+| `lf-013` | writ atom to harkness atom | carrier-level, below the sorts | forgets `blobSha`; `operation` and `method` disagree; `resource` ranges differ | FOUND — this design | no; the divergence exists, the passage does not |
+| `lf-014` | sprint step atom to harkness atom | carrier-level, below the sorts | `operation: "sprint.step"` is outside `KNOWN_OPERATIONS` | FOUND — this design | no; would deny `unknown-operation` |
+| `lf-015` | guidance to predicate | PROHIBITED | — | isomorphic-scopes §2.3; kernel types.ts:110-115 | never; `lf-102` makes it unspellable |
+
+{<**The count.** Fifteen arrows the stack must eventually say something about. Twelve are arrows it needs; two (`lf-010`, `lf-011`) are arrows it must declare ABSENT, which is a deliverable of the package and not an omission from it; one (`lf-015`) is prohibited by construction. Of the twelve it needs, ZERO exist as lifts. One exists as a name in a frozen union with no semantics. One exists as a record shape with no arrow into it. Three are unbuildable today for want of a `memore-core` package that `packages/` does not contain. And two are the divergence this design found in shipped code, which is not yet a bug only because no package can reach another. ^finding ^judgment ^confidence[0.85] ^twelve-needed-zero-built>}
+
+{<**The chain, resolved link by link, is the census's most useful product.** The README claimed "Sprints are spectacles, which are tags, which are desks, which are scopes" (quoted at CONFLICTS.md:18). Link 1 (`lf-008`) survives with a loss: a sprint's `next` has no image, because authority-model-1.0.md:95-96 puts ordering outside the commutative algebra. Link 2 (`lf-009`) survives only with an added argument: the role. Link 3 (`lf-010`) does NOT survive: isomorphic-scopes:83-87 says there is "no total compiler from an arbitrary noun such as `misleading-document` to a terminating Desk materializer", so the arrow is absent and its absence is the finding. Link 4 is the interesting one and it splits: `lf-011`, desk-intension to scope-intension, does not exist; `lf-001`, desk-EXTENSION to scope-intension, does. THE CHAIN'S LAST LINK IS FALSE AT THE INTENSION AND TRUE AT THE EXTENSION, AND THE DIFFERENCE BETWEEN THEM IS EXACTLY ONE SNAPSHOT. That sentence is what the face field in `Direction` was built to be able to say. ^finding ^judgment ^confidence[0.85] ^the-chain-splits-at-the-snapshot>}
+
+{<**The divergence found in code, stated exactly, because it is the reason the first lift is hard.** Four sites construct a `WorkAtom` and they do not agree on what the fields mean. `fileAtom` (packages/writ-core/src/desk.ts:173-185) sets `process: "writ"`, `operation: "exists"`, `method: "git"`, `resource` to a repository-relative path read from `git ls-tree` at `HEAD^{tree}`, and `after` to a blob sha. `embed` (packages/harkness-core/src/scope.ts:298-310, repeated verbatim at packages/harkness-core/src/ground.ts:424-436) sets `process: "harkness"`, `method: "propose"`, `operation` to one of the six `KNOWN_OPERATIONS` (packages/harkness-core/src/types.ts:40-47), and `resource` to a canonical workspace-relative path. `stepAtom` (packages/sprint-core/src/spawner.ts:131-147) sets `process: "sprint:<noun>"`, `operation: "sprint.step"`, `method` to the step's noun, and `resource` to a spine artifact. A fifth, memore's, is pinned but unshipped at specs/contracts/m5-interfaces.rn:541-543 with `process: "memore-shim"` and `resource` the whole argv line. ^fact ^four-embeddings ^found>}
+
+{<What makes that divergence dangerous rather than merely untidy is that two of the sorts are restricted to the SAME field. A desk rule may speak about `resource` and nothing else (packages/writ-core/src/desk.ts:49, `DESK_FIELD`, under the M4 pin). A scope template may speak about `operation` and `resource` and nothing else (packages/harkness-core/src/scope.ts:76-80). So `glob("resource", "src/**")` is a legal desk rule and a legal scope rule, spelled identically, and it means two different things: over git-tracked blob paths at a committed tree in one case, over a live filesystem walk in the other. The filesystem walk (packages/harkness-run/src/broker.ts:1043-1066) includes DIRECTORIES as entries, skips dot-segments and `node_modules`, and never follows symlinks; the git read includes only blobs at `HEAD`, so a working-tree edit "is simply not part of the desk until it is committed" (packages/writ-core/src/desk.ts:310-313). Two universes, one syntax, no declared arrow between them. ^finding ^judgment ^confidence[0.9] ^one-syntax-two-universes>}
+
+## 4 — The one the stack most needs: `lf-001`, built out
+
+{<**The argument for `lf-001` over the other eleven.** Three of the candidates (`lf-003`, `lf-004`, `lf-005`) are unbuildable for want of memore-core and cannot be the first slice whatever their merit. `lf-002` is already frozen into the op table, so building it is an ADR conversation about semantics rather than a design gap. `lf-006`, the hat trick, is the one with the highest authority stakes and therefore the WORST first lift: it is the only arrow that manufactures authority, CONFLICTS.md:19 gates it behind "an authenticated external grant source", and shipping the authority-manufacturing arrow before the machinery that declares loss has ever run once is precisely backwards. `lf-013` and `lf-014` are below the sorts and are fixed by a shared embedding rather than by an arrow. What remains is `lf-001`, and it is also independently the most damaging absence, for a reason none of the specs state: it is the only arrow both of whose endpoints have SHIPPED PACKAGES, both of whose sorts are restricted to the same kernel field, and whose two universes silently disagree. It is the arrow the stack is closest to taking by accident. ^judgment ^confidence[0.85] ^the-one ^argument>}
+
+### 4.1 — Signature
+
+```ts
+export const deskSnapshotToResourceRule: Lift<"desk", "scope"> = {
+  name: "lf-001/desk-snapshot-to-resource-rule",
+
+  direction: {
+    from: { sort: "desk",  face: "extension" },
+    to:   { sort: "scope", face: "intension" },
+    reading: "members-at-a-tree",   // not "pattern-as-written": see 4.2
+  },
+
+  loss: [
+    { kind: "forgets", fields: ["members[].blobSha", "definitionDigest", "schemaVersion"] },
+    { kind: "discharges", parameter: "tree-ref", witness: /* the snapshot's own ref */ },
+    // NO `widens` entry: the produced rule is an `in` over a finite member list, so the
+    // scope's extension is exactly the snapshot's. `lf-105` is satisfied vacuously.
+  ],
+
+  inverse: { kind: "none" },
+  effects: [],                       // pure: the snapshot arrives already taken
+
+  apply(snapshot: Definition<"desk">, args: { readonly namespace: NamespaceId }): LiftOutcome<"scope">,
+};
+```
+
+{<The produced intension, written in the kernel's own vocabulary and nothing else: an `in` rule over the member paths, wrapped as a `Paper` atom whose noun is the desk's name and whose guidance names the tree. In the kernel's constructors (packages/soverain-kernel/src/types.ts:79-89 for `Rule`, :181-183 for `paper`) that is `paper({ noun: <desk name>, rule: { op: "in", field: "resource", values: <the member paths> }, guidance: "…at tree <treeRef>…" })`. The rule mentions no parameter, so by THE-THESIS.rn §2 it is a base case and decidable from its own bytes — which is exactly what makes recording the discharged tree mandatory rather than decorative. ^design ^judgment ^confidence[0.85] ^the-produced-intension>}
+
+### 4.2 — The loss statement, and the reading it rules out
+
+{<`forgets` is three fields and each is a real loss with a name. `members[].blobSha` is the content identity of every file, present in the snapshot (packages/writ-core/src/desk.ts:256-259) and absent from any rule the kernel can express, since a scope may speak about `operation` and `resource` alone — so the lifted scope cannot tell a file from a differently-edited file at the same path. `definitionDigest` is the desk's own intension digest and has no field in a `Paper`. `schemaVersion` is `"writ/snapshot@1"` and does not survive the crossing. ^design ^fact ^the-forgetting>}
+
+{<`discharges` is one parameter and it is the whole reason this lift is honest. A `DeskSnapshot` carries `treeRef` (packages/writ-core/src/desk.ts:265), and the snapshot's `digest` is documented at packages/writ-core/src/desk.ts:369-370 as covering the governed fields "and nothing else — no commit sha, no clock, no platform". The member list is therefore a FAMILY member: it is what the desk's Book selects AT THAT TREE, and at another tree it is another set. The rule the lift produces mentions no tree, so without the witness it would be a member of a family wearing a base case's clothes — the precise defect THE-THESIS.rn §3 named in the shipped manifest, reappearing one sort over. The witness is the snapshot's own `{id, revision, digest}`, and `lf-106` puts it in `importGraph`. ^design ^judgment ^confidence[0.9] ^the-discharge-is-the-point>}
+
+{<**The reading this lift does NOT take, and why the field exists.** A second projection is defensible and would be wrong here: lift the desk's PATTERN rather than its members — take the Book's `glob("resource", "src/**")` and hand the same rule to the scope. It is tempting because it is lossless-looking, it needs no snapshot, and the two sorts spell it identically. It is wrong for the reason §3 above documents: the two `resource` fields range over different universes, so the same glob selects committed blobs on one side and a live filesystem walk including directories on the other, and the scope would silently grant over files the desk never contained. `reading: "members-at-a-tree"` records that this arrow refused that shortcut, and a future `reading: "pattern-as-written"` would be a DIFFERENT registered lift owing a `widens: { toward: "allow" }` entry — which `lf-105` then forbids into a scope. The type turns the tempting mistake into an unregisterable one. ^design ^judgment ^confidence[0.85] ^the-refused-reading ^the-safety-law-earns-its-keep>}
+
+### 4.3 — Revision binding and the stale diagnostic
+
+{<The binding is the snapshot's ref as `source`, that same ref as the single `witness`, the workspace identity as `house`, and the broker's counter as `revision`. Staleness has two distinct failures here and they deserve two diagnostics, because they fail at different seams. A STALE SOURCE is a snapshot whose `digest` no longer equals the ref it was registered under — the desk was re-snapshotted at a newer tree. A STALE HOUSE is a binding whose `revision` is behind the broker's current counter for that workspace, which is the condition `Broker.isCurrent(workspaceId, groundingRevision)` already tests at packages/harkness-core/src/ground.ts:107-110. ^design ^two-stalenesses>}
+
+{<The diagnostic follows `lf-107` and copies the shipped wording rather than inventing better. `staleDecision` at packages/harkness-run/src/spawn.ts:180-192 returns a `ScopeDecision` with `reason: "stale-revision"`, `canonical: null` and `allowed: false`, under the comment "A denial the plan never got to weigh in on: the manifest itself is out of date." The lift returns `{ ok: false, errors: [{ code: "LF001", path: ["source","digest"], message: "desk snapshot <id>@<rev> digests to <actual>, not the <expected> this lift was bound to; re-snapshot the desk and re-apply" }] }`. Two properties are load-bearing and both are borrowed: it is an OUTCOME and not a throw, matching the stack's rule that operational failure denies while programmer misuse throws (packages/harkness-core/src/types.ts:194-199); and it names both digests, because a diagnostic that says only "stale" cannot tell a re-snapshot from a corrupted ref. ^design ^judgment ^confidence[0.85] ^the-diagnostic ^quote(harkness) ^verbatim>}
+
+### 4.4 — A worked example against files in this tree
+
+{<Take the desk `normative-specs`, defined over this repository as `writ desk create normative-specs --pattern 'specs/normative/**'`. Its `DeskDefinition` is a `Book` whose rule is `glob("resource", "specs/normative/**")` (the pattern sugar at packages/writ-core/src/desk.ts, compiled per the M4 pin). `snapshotDesk` (packages/writ-core/src/desk.ts:375-377) reads `HEAD^{tree}`, runs `ls-tree -r -z`, filters by `evaluateForm` over `fileAtom`, and returns members sorted by path. Against this worktree that snapshot's members are the eleven files of `specs/normative/`: `CONFLICTS.md`, `authority-model-1.0.md`, `definition-protocol-1.0.md`, `harkness-grounding-1.0.md`, `kernel-1.0.md`, `products-1.0.md`, `renown-authority.json`, `renown-spec-1.0.md`, `renown-spec-1.1.md`, `renown-types-1.0.md`, `renown-types-1.1.md` — a directory listing verified at this tip. ^example ^fact ^the-desk>}
+
+{<Apply `lf-001`. The output is a `Definition<"scope">` whose `intension` is `{ expr: "form", form: paper({ noun: "normative-specs", rule: { op: "in", field: "resource", values: <those eleven paths> }, guidance: "The eleven files of specs/normative/ as committed at tree <treeRef>." }) }`, whose `importGraph` is the one-element list holding the snapshot's `{id, revision, digest}`, and whose `requiredEffects` is empty. Ground it through `LocalBroker` and `planFromUniverse` (packages/harkness-run/src/landlock-subset.ts:345) assigns `access: "read"` to those eleven paths and `"none"` to every other file in the walk. ^example ^the-application>}
+
+{<Three things this example makes visible that no prose about the package could. FIRST, the eleven paths are a member of a family and the produced rule cannot say so — only the witness can, which is why `lf-106` is worth a law. SECOND, the specs directory is ADR-guarded: kernel-1.0.md:8-10 declares "This path is ADR-guarded: changes require an accepted `[ADR-NNNN]` reference", so a lifted read-scope over exactly these files is a real thing a reviewing agent would want, which is the closest this design comes to finding a consumer. THIRD, and this is the finding the example was built to expose: if the working tree has an UNCOMMITTED edit to `CONFLICTS.md`, the desk snapshot still lists it (membership is `HEAD`'s blobs) and the scope still grants read on it — but the bytes granted are the working tree's, not the tree the witness names. The lift's loss statement forgets `blobSha`, and forgetting `blobSha` is exactly the field that would have caught it. THE LOSS STATEMENT IS NOT PAPERWORK; IT IS THE PLACE WHERE THIS CLASS OF BUG IS WRITTEN DOWN BEFORE IT HAPPENS. ^example ^finding ^judgment ^confidence[0.85] ^the-loss-statement-is-the-bug-report>}
+
+## 5 — Lifts and the parameter lemma: different operations, one arithmetic
+
+{<THE-THESIS.rn §1 states the lemma: a condition carrying parameters determines a FAMILY of subsets indexed by the parameters, not a subset; "Grounding is the operation that supplies a parameter and picks a member." The question is whether a lift is the same operation at a different arity. It is not, and the sharp way to say why is that THE TWO MOVE IN OPPOSITE DIRECTIONS ALONG THE SAME AXIS. ^judgment ^confidence[0.85] ^the-question>}
+
+{<Grounding takes an intension and a parameter and yields an extension. The shipped instance is exact: `planFromUniverse(form: FormExpr, universe: ResourceUniverse): GroundingPlan` (packages/harkness-run/src/landlock-subset.ts:345) takes a `Paper` — a condition mentioning a resource universe — plus the universe, and returns a sorted, digested per-file decision list. It DISCHARGES a parameter and moves from intension to extension, and its sort does not change: a scope goes in and a scope's plan comes out. ^judgment ^confidence[0.9] ^grounding-discharges>}
+
+{<`lf-001` runs the other way along that axis. Its source is a `DeskSnapshot`, which is already an extension — a member list computed at a tree. Its target is a rule, which is an intension. It takes a computed member list and RE-EXPRESSES it as a condition that mentions nothing. The parameter that grounding discharged (which tree?) is not supplied by the lift; it was supplied before the lift ran, and the lift's whole obligation is to carry the receipt. So a lift is not grounding at another arity: grounding is intension-plus-parameter to extension within one sort, and this lift is extension to intension across two. ^judgment ^confidence[0.85] ^opposite-directions>}
+
+{<**But the prompt's conditional holds, and this is the contribution.** They are different operations that share one arithmetic, because a lift is a MORPHISM OF FAMILIES and its signature is completely determined by the difference of two parameter sets. Write `P(A)` for the parameters the source's condition mentions and `P(B)` for the target's. Then exactly three cases exhaust the arrows, and each case is one of the three `Loss` kinds — which is why the loss type has three constructors and not one. ^judgment ^confidence[0.8] ^the-contribution ^loss-is-the-parameter-difference>}
+
+{<**Case one, `P(B) = P(A)`.** The lift reindexes nothing; it changes sort and nothing else must be supplied. Its loss can only be `forgets`, and `forgets` is loss proper — fields with no home, unrelated to parameters. `lf-012` (desk to resource rag) is this case: both sides are conditions over the same universe, and what is lost is the selector's cost and failure mode, which isomorphic-scopes:78-82 lists precisely. ^judgment ^confidence[0.8] ^case-one>}
+
+{<**Case two, `P(B)` is a proper subset of `P(A)`.** The lift discharges parameters on the way across. This is `discharges`, and the obligation is a WITNESS — the discharged value's revision-bound reference — because the target's condition no longer mentions what the source's did, and a reader of the target alone could not otherwise know that a choice was made. `lf-001` is this case, discharging `tree-ref`. So: DISCHARGED PARAMETERS ARE LOSS THAT MUST BE CARRIED RATHER THAN ADMITTED, and that is why `Loss` needed a constructor that holds a `DefinitionRef` while the other two hold only prose. ^judgment ^confidence[0.85] ^case-two ^witnesses-are-carried-loss>}
+
+{<**Case three, `P(B)` is not contained in `P(A)`.** The target's condition mentions something the source never had. The lift is then NOT A FUNCTION at all — it is a family of functions, and the extra parameters are ARGUMENTS it must take. `lf-009` (spectacle to rag) is this case, and the role is the argument; isomorphic-scopes §2.2's "the role must be explicit" is exactly the statement that `P(B)` exceeds `P(A)` by one. `lf-006`, the hat trick, is the case's dangerous instance: the grant is a parameter the document never carried, which is why CONFLICTS.md:19 requires it come from "an authenticated external grant source" and calls the result "a visible lift, never an implicit coercion". ^judgment ^confidence[0.85] ^case-three ^arity-is-the-parameter-excess>}
+
+{<**The two-line statement, which is the answer to the question as asked.** LOSS = parameters discharged, plus fields forgotten. ARITY = parameters incurred. A lift's loss statement and its argument list are the negative and positive halves of one subtraction, `P(A)` minus `P(B)`, and neither is free to be written independently of the other. That yields a well-formedness law stronger than `lf-104` and worth stating on its own: A LIFT IS ILL-FORMED IF `P(B)` IS NOT CONTAINED IN `P(A)` UNION ITS OWN ARGUMENTS — because then the target mentions a parameter nobody supplied, and the lift has manufactured a family while claiming to have produced a type. ^law ^handle(lf-108) ^judgment ^confidence[0.8] ^loss-and-arity-are-one-subtraction>}
+
+{<What this buys, beyond tidiness: the parameter-debt scan of THE-THESIS.rn §3 becomes compositional. The debt of a lifted definition is computable from the debt of its source and the lift's declaration alone, without re-reading the target — debt(B) equals debt(A), minus the discharges that carry witnesses, plus any argument the caller left unbound. A scan that had to be run afresh on every derived object becomes a scan run once at each arrow, which is the difference between a linear pass and a fixed point. ^judgment ^confidence[0.75] ^debt-composes>}
+
+## 6 — Governance and sequencing
+
+{<**The ADR is owed, it is owed by name, and the spec says so.** specs/contracts/m6-interfaces.rn:741-747 records the fence in full: "`@soverain/soverain-lifts` is not in M6. It depends on kernel, ir, harkness-core, writ-core, memore-core **and** sprint-core, so it is a Wave-C **fan-in**, not a member of either parallel stream — putting it in M6 would couple M5 and M6 and destroy the wave's parallelism. It needs its own contract section and its own dispatch after both streams merge… Raised for the Wave-C ADR." So the package's own contract says it needs its own ADR and its own contract section, and it names the reason. The next free number in `adr/` is 0049 — the directory runs to 0048-one-substrate-two-evaluators.rn. ^governance ^fact ^quote(sprint-contract) ^verbatim ^the-adr-is-owed>}
+
+{<**What it depends on, and what that rules out.** The full package depends on six packages and `packages/` contains five of them: there is no `memore-core`. So `lf-003`, `lf-004` and `lf-005` — every spectacle arrow — are unbuildable, and an ADR that scopes the package as the six-way fan-in cannot be satisfied. The ADR must therefore scope a SLICE, and the slice is determined by what ships: kernel, ir, harkness-core and writ-core are all present, so the desk-times-scope pair is buildable in full today and nothing else is. ^governance ^judgment ^confidence[0.9] ^scope-the-slice>}
+
+{<**What it must not touch.** Four things, each with a citation. It must not add or rename an entry in `IrOpName` (packages/soverain-ir/src/types.ts:141-149) — the union is frozen with an exhaustiveness assertion at lines 169-179 and the golden vectors in `conformance/fixtures/ir/` are "the cross-language contract" (definition-protocol-1.0.md:76-77). It must not add a sort: the seven at definition-protocol-1.0.md:42 are nominal and a lift crosses them rather than joining them. It must not export from harkness or writ: `checkTypedLiftingOnly` (conformance/harkness/composition-invariants.ts:919-947) fails the build on any lift-shaped export from either harkness package, and the correct change is to keep that sweep passing, not to relax it. And it must not make anything an authority: prohibition 4 (definition-protocol-1.0.md:88-89) holds that "the IR's `scope` kind is an InertTemplate until grounded", so `lf-001` produces a template that still needs `ground()`, and the lift is not a shortcut around the visa. ^governance ^judgment ^confidence[0.9] ^four-fences>}
+
+{<**The first shippable slice**, in one sentence: the lift type of §1 plus `lf-001` alone plus the registry law `lf-106` as an executable check, in a package depending on kernel, ir, writ-core and harkness-core, with the negative sweep at conformance/harkness/composition-invariants.ts left untouched and passing — because a lift living in the lifts package is exactly what that sweep was written to permit. Two further slices follow and neither is first: the shared embedding that reconciles `lf-013` and `lf-014` (a carrier-level fix, not an arrow), and the absence declarations for `lf-010` and `lf-011`, which are cheap, are the census's most surprising product, and want no code at all. ^governance ^judgment ^confidence[0.85] ^first-slice>}
+
+## 7 — The consumer, answered honestly
+
+{<His demand-pull discipline is explicit in the tree and this design will not pretend to satisfy it. NO CONSUMER BLOCKS ON THIS PACKAGE TODAY, and the evidence is four-fold. First, the plan that scheduled it no longer governs: dev_status.rn:2-5 records "PLAN v2 (consumer inversion) RATIFIED [ADR-0023] — `plans/PLAN_consumer-inversion_20260819.rn` supersedes the M5–M17 graph", and `soverain-lifts` was an M6 item at dev_plan.rn:202. Second, the governing plan does not mention it: a case-insensitive search of plans/PLAN_consumer-inversion_20260819.rn for "lift" returns zero matches. Third, the products that were to consume it do not exist — dev_plan.rn:223 puts `products/written/src/lock.ts` on "scope integration via soverain-lifts", and `products/` contains darksight, reckon, renown-vscode, shore and svrn-vscode, none of them Written or Harken. Fourth, the packages that would exchange values across it cannot import each other: no package owning one sort depends on a package owning another, verified in the four `package.json` dependency blocks. ^consumer ^fact ^judgment ^confidence[0.9] ^no-consumer-blocks>}
+
+{<So the package is owed to a RULING, not to a consumer, and the ruling is real: CONFLICTS.md:18 adjudicated the stack's deepest type question and its resolution names this package as the mechanism; definition-protocol-1.0.md:86-87 makes it binding; and the tree contains a passing conformance check whose comment says the obligation is "the negative one" only "until M6" (conformance/harkness/composition-invariants.ts:912-914). A package owed to a ruling is a weaker warrant than a blocked consumer and it should be recorded as weaker. ^consumer ^judgment ^confidence[0.85] ^owed-to-a-ruling>}
+
+{<The honest strengthening, and it is not a consumer either: the FIRST cross-sort passage anyone attempts will be taken without a lift, because the two sorts spell the same rule in the same field and the shortcut looks free. §3 above shows what it would cost. That makes this package a thing to have BEFORE its consumer arrives rather than after, which is the one argument that survives demand-pull without cheating — the demand it answers is a mistake that has not been made yet, and the reason to write it down now is that the mistake is spelled identically to the correct thing. If a consumer is wanted before the ADR, the cheapest true one is a read-scope over the ADR-guarded `specs/normative/` desk, per §4.4, which a reviewing agent could use today and which needs `lf-001` and nothing else. ^consumer ^judgment ^confidence[0.75] ^before-not-after>}
+
+{<record: architecture-note-close
+schema: soverain/architecture-note@1
+id: lifts-design-2026-09-04
+verified: `packages/` has no `soverain-lifts` (21 directories listed); nine files name it; no `memore-core`; `products/` has no Written or Harken; PLAN v2 mentions no lift; no sort-owning package depends on another
+owed: ADR-0049, scoping the slice rather than the six-way fan-in m6-interfaces.rn:741-747 describes
+census: 15 arrows — 12 needed, 2 to be declared absent, 1 prohibited; 0 built, 1 named in a frozen union, 3 unbuildable for want of memore-core
+^architecture-note ^close>}
