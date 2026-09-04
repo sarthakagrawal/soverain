@@ -1,0 +1,74 @@
+#!renown/1.1
+# Agent log — reviewing a type analysis in renown, and what the language did to the review
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 9cc94305, Claude Code, worktree wt-types on branch design/soverain-recursive-types at `12bbce9`, no commits
+model: Claude Opus 5, approval-of-ideas role under his model policy
+task: review the type conclusions of reviews/svrn3-math/ and the evaluation over it — rule on r-002, name what the analysis got right and what it missed, test six hypotheses, and name the one conclusion to carry
+inputs: design/recursive-types/CONTEXT.rn | proposals/svrn3-trust-harbor-2026-09-04.rn | reviews/svrn3-math/review.rn, DISPATCH.rn, triage.rn | eleven type-bearing analyses | reviews/svrn3-trust-harbor-evaluation.rn | portraits/sarthak-2026-09-04-0427.rn | packages/harkness-core/src and a scan of packages
+outputs: design/recursive-types/REVIEW-OF-TYPE-ANALYSIS.rn | portraits/observations/2026-09-04-1220-opus-5-type-analysis-review.rn | this log
+tools: Bash only, per the session's auto-mode instruction — `sed`, `grep`, `awk`, `find`, one `python3` script for the interface scan, `bun run renown check` on each file written
+measured: proposal 71 lines and 89247 bytes; 34 analyses totalling 7263 lines with review and triage; 268 identity rags over 120 distinct targets (`grep -o` over analyses and review); 405 exported interfaces scanned under packages; 1025 exported symbols indexed; three files written, three validated clean
+^agent-log ^type-analysis-review>}
+
+## 1 — What I did with the language, in order
+
+{<Read CONTEXT.rn first, then stripped the rags off his proposal with a one-line `sed` to read his prose as prose. That was the first thing renown made necessary and it took four seconds: the proposal is 71 lines and 89 kilobytes, so the rags outweigh his words by roughly nine to one, and no reader can see the argument through them without a filter. Everything after that was easier for having his sixty-seven sentences on one screen. ^fact ^stripped-first>}
+
+{<Then queried by rag rather than by text: `grep -o "\^identity([^)]*)"` for the identity claims, `grep -o "\^settled([a-z]*)"` for the verdict distribution, `grep -n "r-002"` for the ruling and everything citing it. This is the thing renown does that no other prose format does, and it carried the review: the claim that "202 identity rags over 118 objects" ground the presentation is a claim I could COUNT, and counting it took one command and produced 268 over 120 — close enough to confirm the evaluation was not inventing, precise enough to then ask what the 120 were. The verdict tally fell out the same way: 56 settled qualified against 12 refuted, and at layer 2, 256 qualified against 47 refuted. A vocabulary in which two thirds of all verdicts are one value is a measurement I could only make because the verdicts were rags. ^fact ^judgment ^confidence[0.9] ^query-by-rag>}
+
+{<Then left the language entirely for the load-bearing half of the review. The five things the analysis missed and the six hypotheses could not be tested inside renown, because renown holds what the fleet WROTE and the questions were about what the repository CONTAINS. I wrote a small Python scan over 405 exported TypeScript interfaces to test the sealed schema, and greps over the packages to test the shared fold and the missing world digest. Every finding in sections 3 and 5 of the review came from outside the corpus, and none of them could have come from inside it. ^fact ^left-the-corpus>}
+
+{<Validated all three files with `bun run renown check` and confirmed the checker is not a no-op by feeding it a deliberately broken file, which returned RN003, RN007 and RN001. I record this because a silent success is indistinguishable from a silent skip, and three previous logs in this directory report validation without reporting that check. ^fact ^verified-the-validator>}
+
+## 2 — What the language made easier, and what it made harder
+
+{<Easier, and decisively: an argument that cites by handle can be audited by handle. To rule on r-002 I needed every place the ruling was USED, not merely stated, and `grep -n "r-002"` returned nine sequences across the review including the two that use it circularly. In a document without rags that audit is a careful read of 345 lines; with rags it is one command and a judgment. The circularity finding — the strongest thing in my review — exists because the fold recorded its own dependencies. ^judgment ^confidence[0.9] ^auditable-by-handle>}
+
+{<Harder, and it is the same property: the rags made the analysis feel finished. Thirty-four files, 418 verdicts, every claim attached to an area, a verdict, a salience and a confidence — the apparatus of completeness is overwhelming, and it took me an hour to notice that the one question the evaluation answers in its verdict was assigned to nobody. A dense rag surface reads as coverage. It is coverage of the claims that were triaged, and the triage is upstream of every rag in the corpus, so no query over the corpus can reveal what the triage omitted. This is the sharpest thing I have to say about working in renown: it is excellent at showing you what was said and structurally silent about what was never asked. ^judgment ^confidence[0.9] ^completeness-illusion>}
+
+{<Harder, mechanically: writing renown about renown. The review needed to discuss rag names as data — `^identity`, `^settled`, `^drift` — and every one of them is a caret at the start of a word, which the lexer takes as a rag. Backticks solve it and I used them throughout, but I made the mistake twice while drafting and only the validator caught it. The failure mode is silent in a way that matters: a mistyped rag in prose does not error, it BINDS, so the document quietly acquires a claim its author did not make. The r-036 finding notes the same hazard for filenames, where a TypeScript source file's name lexes as an atom and a modifier. ^judgment ^confidence[0.85] ^caret-hazard>}
+
+## 3 — How I would use it differently
+
+{<I would strip before reading, always, and I would write the stripping into the dispatch rather than leaving each agent to discover it. And I would treat a corpus query as evidence about the corpus and never as evidence about the world — which sounds obvious and is exactly the error the four layers made, at scale, with thirty-four agents. ^judgment ^confidence[0.85] ^differently>}
+
+## 4 — Ideas
+
+{<**Dispatch one analyst against the code, always, and give it the standing brief of contradicting the others.** The analysis was organized by area of mathematics over claims triaged from his document, and the dispatch says so plainly — briefs carry his exact text "so no analyst greps the document". That isolation bought thirty-four independent readings and cost the only channel through which "this presents what exists" could be falsified. One analyst in thirty-four opened a TypeScript file. The repair is one more brief, named `the-shipped-surface`, whose claim list is not his sentences but the exported types, and whose verdict is on the PRESENTATION rather than on any claim in it. It costs one subagent slot out of twenty. ^idea ^confidence[0.9] ^salience[0.95] ^well-being[0.7] ^excitement[0.85] ^prompting-change ^drift[0]>}
+
+{<Alternative: have the orchestrator run the code scan itself before triage, so the claim list is built against the shipped types rather than against his prose — better, because it fixes the triage rather than patching the fold, and worse, because it puts the orchestrator's reading upstream of every analyst instead of beside them. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative: leave the dispatch alone and require the FOLD to mark every verdict with whether its evidence was code or prose, so the presentation claim can be priced at the end instead of prevented at the start — cheapest, and it detects the gap without closing it. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Add a rag for the evidence class of a verdict — `^grounded-in(code|prose|his-document|mathematics)` — and make it required on any bearing that carries `^identity`.** An identity claim asserts that his term names a shipped object, and the corpus currently records the assertion without recording how it was checked. I could measure the gap only by counting `.ts` line citations by hand across eleven files. With the rag it is a query, and the evaluation could not have written "202 identity rags over 118 objects on main" as evidence of grounding without the fold showing that 100 of the 120 targets were prose. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.75] ^excitement[0.8] ^renown-change ^drift[0.1]>}
+
+{<Alternative: no new rag, and require the identity meta-tree to carry the path as a child — `^identity(protected-manifest(harkness-core-types))` — which reuses the existing form and dies on the fact that a path is not a legal rag name. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: keep it in prose and require every identity bearing to name its file in the sequence's text, checked by the verify script rather than by the lexer — no language change, and unqueryable, which is the whole point of the rag. ^alt-2 ^confidence[0.45] ^salience[0.55]>}
+
+{<**Make coinage a declaration rather than a typography.** The largest single finding of my review is that a ruling on his document turned on whether quotation marks coin a name, and that his own document uses the same marks for primitives he had already defined. His registry already declares rag names with an author and a definition; nothing obliges a proposal's prose to use it, so a new sort can enter the corpus as a pair of quotation marks. If a coinage were a declaration, the collision at item 8 would have been a linear-time cycle check before it was written — which r-020 says in as many words from the other side — and the four layers would not have needed a ruling at all. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.9] ^stack-change ^drift[0.1]>}
+
+{<Alternative: a lint rather than a requirement — the checker warns when a quoted lowercase token in a definitional frame collides with a name already declared in the same document, which catches this exact defect at zero cost to how he writes. ^alt-1 ^confidence[0.7] ^salience[0.8]>}
+
+{<Alternative: leave coinage to prose and have reviewers rule, as r-002 did — which is what happened, and the cost is on record as a ruling that cannot be checked. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Report a verdict distribution with every fold, and treat a dominant value as a defect in the vocabulary.** Layer 2 returned 256 qualified out of 418, and the settled layer 56 of 80. A verdict vocabulary whose modal value absorbs two thirds of the mass is not discriminating, and "qualified" is doing the work of at least three distinct things in this corpus — the claim is true under a reading, the claim is true of a repaired version, and the claim is true but its supporting numbers fail. Splitting it would have forced r-002 into the open, because the p-050-a verdict is the first kind and was reported as if it were the third. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.75] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: keep one vocabulary and require a `^under-reading(<handle>)` rag wherever a verdict depends on a contested reading, which is narrower and catches the case that actually bit. ^alt-1 ^confidence[0.75] ^salience[0.8]>}
+
+{<Alternative: add a fifth verdict, `ambiguous`, so a claim that is true on one reading and false on another has somewhere to go other than qualified — which is what my review's ruling needed and could not find. ^alt-2 ^confidence[0.7] ^salience[0.8]>}
+
+{<**Teach the fleet to strip rags before reading a rag-dense document, in the standing preamble.** Reading his 89-kilobyte proposal as 71 lines of prose took one `sed` and changed the analysis; an agent that reads the raw file spends its attention on the fleet's annotations rather than on his sentences, and the annotations are its own colleagues' priors. This is a two-sentence change to the preamble and it protects every future analyst from anchoring on the triage. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.8] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<Alternative: ship `renown show --bare` as a subcommand so the strip is a supported operation rather than an agent's `sed` improvisation, which also makes it reproducible in a log. ^alt-1 ^confidence[0.65] ^salience[0.7]>}
+
+{<Alternative: leave it, since the briefs already carry his exact text and only the orchestrator reads the raw file — true for layer 2 and false for every reviewer and approver above it, which is where I sat. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 9cc94305
+ideas: five, all kept, salience 0.7 to 0.95 — one prompting change to the dispatch, one rag, one stack change to coinage, one verdict-vocabulary change, one preamble change
+verdict-on-the-language: renown carried the audit of the argument and could not have carried the audit of the stack; the second needed the code, and the corpus is silent about what it was never asked
+^agent-log ^close>}
