@@ -1,0 +1,83 @@
+#!renown/1.1
+# The visa demonstration — what runs, what it showed, and where it corrected the brief
+
+{<record: demo
+schema: soverain/demo@1
+id: visa-provenance-demo-2026-09-04
+subject: design/recursive-types/demo/visa-provenance.test.ts and ./sealed-manifest.ts — a running demonstration of THE-VISA-BUILT-TWICE.rn's claim that sprint-core's RunManifest and harkness-core's ProtectedManifest are one construction at two grades
+author: Claude Sonnet 5, session 9cc94305, worktree wt-types, branch design/soverain-recursive-types, 2026-09-04
+context: design/recursive-types/THE-VISA-BUILT-TWICE.rn (the specification), design/recursive-types/THE-THESIS.rn sections 1-3
+verified-by: `bun test design/recursive-types/demo/visa-provenance.test.ts`, real output pasted in section 2 below, five repeated runs for the cost numbers in section 3
+status: all four commissioned parts built and passing; one finding revises the specification's central claim rather than confirming it outright, given equal prominence in section 4
+^demo ^visa ^provenance>}
+
+## 0 — What was and was not touched
+
+{<Nothing under `packages/` or `products/` was read for writing, and `git status --porcelain -- packages/ products/` returns empty from this worktree at the time of writing. Every file this demo adds lives under `design/recursive-types/demo/`: `sealed-manifest.ts` (the repair) and `visa-provenance.test.ts` (the demonstration), plus this file. The repair's wrapper, `sealedGround`, calls the real, unmodified `ground()` (packages/harkness-core/src/ground.ts:566-657) and reads the `BrokerGrant` only by spying on the injected `Broker` seam — the seam `ground()` already exposes at ground.ts:107-110 for exactly this kind of wrapping. ^fact ^no-shipped-code-touched>}
+
+## 1 — What the demonstration shows, part by part
+
+{<**Part 1 — the complete construction holds, exactly as claimed.** Using the real exports of `packages/sprint-core/src/manifest.ts` (`draftManifest`, `freezeManifest`, `manifestDigest`, `verifyManifest`, imported from the package's own `@soverain/sprint-core` surface, no deep imports), six tests confirm: `runId` is the literal string `"run:"` followed by `digest` (manifest.ts:220); recomputing `manifestDigest` over the frozen fields reproduces `digest` exactly (manifest.ts:212-214); re-freezing the identical draft at a later clock reading leaves `digest` unchanged while `frozenAt` moves — the stamp really does hang outside the digest; and tampering with a top-level field, a nested array-element field, and a nested object field are each independently caught by `verifyManifest` with diagnostic code SP004 (manifest.ts:227-254). No guessed export: the verifier's real name, `verifyManifest`, and its diagnostic code, `"SP004"`, were both read directly out of manifest.ts before being asserted on. ^finding ^judgment ^confidence[0.95] ^part-1-confirmed>}
+
+{<**Part 2 — the incomplete construction is incomplete in exactly the way claimed, with one honest qualification.** Using the real `ground()` from `packages/harkness-core/src/ground.ts` with a stub `Broker` and a stub `Clock` (the seams `ground.ts:95-110` inject), five tests establish, in order: harkness-core exports no function whose name matches `/verify/i` at all — there is no `ProtectedManifest` analogue of `verifyManifest`, checked by importing the real module and enumerating `Object.keys` at runtime, not by a search; two GENUINELY different `ResourceUniverse` values — one has an extra, empty directory entry the other lacks — ground to a byte-identical `ProtectedManifest` in all seven of its declared fields (types.ts:137-147), verified both by `toEqual` and by comparing `JSON.stringify` output directly; a THIRD universe that differs by a real file (not an empty directory) DOES produce a different `plan.decisions`/`plan.planDigest` — see section 4, this is the finding that revises the brief; `ground()` accepts a broker's fabricated `planDigest` string with zero verification, propagating it into the returned manifest unchanged (ground.ts:485-496); and a broker that returns a non-string `planDigest` is silently normalized to `""` (ground.ts:488, 494) — both read directly off `planOf`'s two load-bearing lines, not paraphrased. ^finding ^judgment ^confidence[0.9] ^part-2-confirmed-with-a-revision>}
+
+{<**Part 3 — the repair works, and it is a wrapper, not a fork.** `SealedManifest` (./sealed-manifest.ts) adds the four fields `RunManifestDraft`/`RunManifest` has and `ProtectedManifest` does not: `universeDigest` (sha256 over a canonical encoding of the `ResourceUniverse`), a locally recomputed `planDigest` (never the broker's own claim), a `digest` over the timeless projection of both plus the manifest's timeless fields, and an `identity` that is `` `seal:${digest}` ``, mirroring `runId` exactly. `sealedGround` produces this by spying on the `Broker` seam around the real `ground()` — no shipped file changes. Four tests confirm: the same two-world case from Part 2, sealed, now DOES distinguish the two worlds (`universeDigest`, `digest` and `identity` all differ, while the underlying `ProtectedManifest` is still byte-identical, proving the wrapper adds information rather than changing `ground()`'s own behavior); the seal's `identity` is its own digest; a fabricated broker `planDigest` is recomputed away rather than propagated (contrast Part 2's finding that `ground()` itself propagates it); and `verifySealedManifest` — the verifier `ProtectedManifest` never had — catches a tampered `universeDigest` with diagnostic `SL003`, a demo-local code shaped like `HkIssue`/`SpIssue` but deliberately not claiming either real code space. ^finding ^judgment ^confidence[0.9] ^part-3-confirmed>}
+
+{<**Part 4 — the honest limits hold, and the cost is real and small.** Two tests establish the ceiling of what sealing buys: `sealManifest` called directly (bypassing `sealedGround`'s discipline) with a universe that was never actually grounded produces an internally consistent seal about the WRONG world — `verifySealedManifest` returns `ok: true` because the digest matches the recorded fields, which is all it can ever check; and a broker that reports one universe to `ground()` while actually planning against another (a lie `sealedGround` has no way to catch, since it only ever sees what `BrokerGrant.universe` claims) produces a seal that faithfully digests the lie. Two more tests measure the actual cost: computing `universeDigest` over a synthetic universe of 1,000 file entries and of 10,000 file entries — see section 3 for the real numbers, repeated across five runs for stability. ^finding ^judgment ^confidence[0.9] ^part-4-confirmed>}
+
+## 2 — Exact commands, and real output
+
+Run from the repository root of this worktree:
+
+```
+bun test design/recursive-types/demo/visa-provenance.test.ts
+```
+
+{<The command above needs nothing else: no directory to create, no Docker, no real filesystem — every seam (`Broker`, both `Clock`s) is stubbed in the test file itself. ^fact ^method>}
+
+Real output, one representative run — the pass/fail shape was identical across five repeated runs; only the cost timings on the last two lines move, see section 3:
+
+```
+bun test v1.3.10 (30e609e0)
+
+design/recursive-types/demo/visa-provenance.test.ts:
+[cost] universeDigest over 1,000 entries: 0.555ms
+[cost] universeDigest over 10,000 entries: 6.002ms
+
+ 19 pass
+ 0 fail
+ 55 expect() calls
+Ran 19 tests across 1 file. [93.00ms]
+```
+
+{<19 tests, 55 assertions, 0 failures: 6 in Part 1, 5 in Part 2, 4 in Part 3, 4 in Part 4 (2 of which are the cost measurements). No test was retried to get a passing result; the one genuine failure encountered while building this file — a self-inflicted test bug, recomputing a digest over the full sealed object instead of its draft projection — is recorded in section 5 rather than quietly fixed and forgotten. ^fact ^verified ^real-output ^no-retries-to-pass>}
+
+## 3 — The measured cost
+
+{<`universeDigest` (./sealed-manifest.ts) canonicalizes every entry of a `ResourceUniverse` (sort by path, `JSON.stringify`-escape, sha256 the result) — the cost the repair adds at grounding time, on top of whatever the broker already spent enumerating the universe. Measured with `performance.now()` around the call, five repeated `bun test` runs, Bun 1.3.10 on this machine: ^measurement ^fact>}
+
+| universe size | run 1 | run 2 | run 3 | run 4 | run 5 |
+|---|---|---|---|---|---|
+| 1,000 entries | 0.573ms | 0.558ms | 0.671ms | 0.576ms | 0.555ms |
+| 10,000 entries | 5.734ms | 5.723ms | 5.791ms | 5.828ms | 6.002ms |
+
+{<The scaling from 1,000 to 10,000 entries (roughly 10x the work for roughly 10x the time, ~0.6ms to ~5.8ms) is consistent with the linear-in-entry-count cost the algorithm actually does — one comparison-sort plus one JSON-stringify-and-hash pass over the whole universe, no quadratic step anywhere in `canonicalUniverse`. At these sizes the cost is small in absolute terms (single-digit milliseconds even at 10,000 entries) and is paid once per grounding, not once per `allows()` call — `ground()` itself already does comparable work (`planFromUniverse` sorts and hashes the derived plan on every grounding, packages/harkness-run/src/landlock-subset.ts:345-413), so this is not a new order of cost, it is roughly one more pass of the same shape over the same data. Whether 10,000 entries is a realistic upper bound for a real workspace's file count was not measured here — this demo timed the digest function in isolation, not a full grounding against a real, large, on-disk workspace. ^judgment ^confidence[0.75] ^linear-and-small ^scope-of-what-was-measured>}
+
+## 4 — Where this came out contrary to the specification, given equal prominence
+
+{<**The strongest form of "two manifests from different worlds are indistinguishable" is false for a faithful broker; the demonstration required narrowing it, and the narrowed form is what actually holds.** THE-VISA-BUILT-TWICE.rn frames the gap as general: "a grounded scope that was correct against one filesystem ... cannot be told from one that is still sound" (section 4). Built with a broker that faithfully mirrors the shipped `planFromUniverse` (one access decision per file in the universe, including files the template grants nothing on), an added FILE always changes `plan.decisions` and therefore `plan.planDigest` — Part 2's third test demonstrates this directly: universe A vs. universe C (A plus one file) ground to manifests that DIFFER, not coincide. The "indistinguishable" case that DOES hold, and is what Part 2's second test actually exhibits, is narrower: universe A vs. universe B, where B differs from A by exactly one EMPTY directory with no files under it. That narrowness is not incidental — it follows from reading `packages/harkness-run/src/landlock-subset.ts:364-366` directly: a directory contributes to `writeSubtrees`/`listableDirs` only when at least one file lies under it (`under.length === 0` on line 366 causes an unconditional `continue`), and directories never appear in `decisions` at all (only files do). So the true, unqualified gap is not "any two different universes ground identically" — it is narrower and, I think, more precisely stated as: **`ProtectedManifest` records no digest of the raw universe at all, only of a DERIVED plan whose shape happens to witness most — but not all — universe differences, as a side effect of one particular broker's choice to enumerate one decision per file.** A broker that (legitimately, per the `Broker` interface's contract) chose to omit "none"-access files from `decisions`, or a universe that differs only in directory structure with no files added or removed, would each independently reproduce the "indistinguishable" result on file-level differences too. The repair (Part 3) closes the gap in its general form regardless of broker choice, because `universeDigest` digests the raw universe directly rather than relying on what a particular plan-derivation happens to expose. ^finding ^judgment ^confidence[0.85] ^revises-the-central-claim ^narrower-but-real>}
+
+{<**A smaller, second correction: the specification's own citation `ground.ts:484-495` for `planOf` is one line short of the function's actual closing brace.** Read directly: `planOf` opens at line 485 and closes at line 496 (line 484 is a blank separator line, not part of the function). This is stated for the record because the brief insists line numbers be verified by reading rather than copied forward, and this citation was copied forward once already, from THE-VISA-BUILT-TWICE.rn's own section 4 into an earlier draft of this file's comments, before being checked against the source and corrected to `485-496` throughout `sealed-manifest.ts` and `visa-provenance.test.ts`. Likewise `landlock-subset.ts`'s empty-directory skip is on line 366 alone, not "365-366" as an earlier draft of this file's comments had it. ^finding ^judgment ^confidence[0.95] ^citation-corrected>}
+
+{<**Everything else in the specification held without qualification.** The six-condition reading of `RunManifest` as the complete construction (THE-VISA-BUILT-TWICE.rn section 1); the three concrete gaps named for `ProtectedManifest` — no universe digest, a `planDigest` accepted on faith with an empty-string fallback, no self-digest or verifier at all (section 2); the digest-boundary law that a stamp must hang outside what is digested (section 3); and the shape of the four-field repair (section 4) — all of these were built exactly as specified and all their tests pass. The one place this demo pushed back was the STRENGTH of the "indistinguishable" claim, not its DIRECTION: the gap is real, the repair is needed and it works, and the honest boundary drawn in this section is a sharpening of the finding, not a refutation of it. ^judgment ^confidence[0.9] ^everything-else-held>}
+
+## 5 — One mistake made and corrected while building this
+
+{<An early version of the "seal's identity is its own digest" test called `sealDigest(result.sealed)` directly and asserted it equalled `result.sealed.digest` — this failed on the first run, because `result.sealed` carries three extra fields (`digest`, `identity`, `groundedAt`) beyond the draft `sealDigest` is defined over, so hashing the full object naturally produces a different digest than hashing the draft alone. This was not a bug in `sealed-manifest.ts` — `verifySealedManifest` already strips those three fields before recomputing, correctly — it was an overspecified assertion in the test. The fix was to remove the redundant direct call and rely on `verifySealedManifest(result.sealed).ok === true`, which is the check that actually matters and was passing throughout. Recorded here per instruction: a real failure encountered, not smoothed over. ^fact ^self-correction ^real-failure-recorded>}
+
+{<record: demo-close
+schema: soverain/demo@1
+id: visa-provenance-demo-2026-09-04
+files: design/recursive-types/demo/sealed-manifest.ts, design/recursive-types/demo/visa-provenance.test.ts, design/recursive-types/demo/README.rn
+test-count: 19 tests, 55 assertions, 0 failures, 0 skipped
+^demo ^close>}
