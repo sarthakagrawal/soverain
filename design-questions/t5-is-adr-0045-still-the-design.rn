@@ -1,0 +1,15 @@
+{<record: design-question
+schema: soverain/design-question@1
+id: t5-is-adr-0045-still-the-design
+kind: question
+status: open
+phase: the recursive-types commission of 2026-09-04, not scheduled
+title: ADR-0045 was accepted and never built. Is it still the design?
+question: ADR-0045 specifies a git-native micro-commit engine for writ — chains, anchor commits, checkpoints, refs under `refs/writ/*`. It is Accepted, it runs to 1,981 lines, and it passed six independent Fable gate rounds to zero findings and zero unresolved. None of it exists. The nine source files of `packages/writ-core` implement the older `specs/contracts/m4-interfaces.rn` design instead: a plain git runner, a desk as a kernel Book, history read by walking `git rev-list`. Meanwhile `products/renown-vscode` does not import `writ-core` at all; three of its files call git directly and two of them independently hand-roll journaled crash-recovery transaction engines — the same machinery ADR-0045 spends many rounds deriving. The stack therefore has one accepted design, one shipped contract that contradicts it, and two hand-rolled reimplementations of the accepted design's hardest part.
+whyFundamental: An accepted ADR that nothing implements is either a plan or a fiction, and which one it is changes what every later document may assume. Only you can say, because the ADR was ratified by your ceremony and superseding it is a governance act.
+options: A — it stands as the design; the m4 contract is legacy, the gap is scheduled work, and the two hand-rolled engines are the consumer that blocks || B — it is superseded; write the ADR that says so and make the m4 contract the design of record || C — it stands, and the immediate action is narrower — pull the two hand-rolled transaction engines into `writ-core` under the m4 shape now and leave the git-native question open
+recommendation: C — it removes the measured duplication this week without ruling on the larger design, and it makes the eventual choice cheaper either way.
+defaultIfUnanswered: A — the ADR stands unimplemented and the divergence stays recorded but unaddressed, which is the state as of this branch.
+unblocks: the version primitive (five unrelated shapes ship today), the writ half of the lifts census, and whether `renown-vscode` becomes a consumer of the stack rather than a reimplementation of it.
+answer:
+^design-question>}

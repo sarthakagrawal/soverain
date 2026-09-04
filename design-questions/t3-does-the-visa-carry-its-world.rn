@@ -1,0 +1,15 @@
+{<record: design-question
+schema: soverain/design-question@1
+id: t3-does-the-visa-carry-its-world
+kind: question
+status: open
+phase: the recursive-types commission of 2026-09-04, not scheduled
+title: Does a visa carry the digest of the world it was grounded against?
+question: `ProtectedManifest` records the digest of the policy it compiled, computed locally and round-trip verified. It records a plan digest read off the broker's own plan object, with the empty string substituted when that field is not a string. It records nothing at all for the resource universe, which enters grounding on the broker's grant, is used to compute the plan, and is never digested anywhere in the tree. So a manifest cannot be re-verified: the second argument of the function that produced it was not recorded, and a grounded scope that was correct against one filesystem cannot be told from one still sound. `sprint-core`'s `RunManifest` already does it right — content-addressed, self-verifying, carrying the digest of both the template it ran and the thing it ran over, with a verifier that recomputes and a diagnostic when it disagrees. Do the four fields go on the manifest?
+whyFundamental: It changes a record named in `specs/normative/harkness-grounding-1.0.md` and its amendments, so it is a contract change and needs an ADR; and it is a security-adjacent claim about what a grounded scope proves, which your standing rule reserves for your explicit sign-off.
+options: A — all four: a universe digest computed at grounding, a locally computed plan digest, the manifest's own digest over its timeless projection, and an identity that is that digest, with a verifier and a diagnostic || B — the universe digest only, as the smallest change that makes re-verification possible || C — none; record the limitation in the normative document instead, so the manifest's guarantee is stated accurately rather than strengthened
+recommendation: A, because the reference implementation is already in your repository and the refactor has four known call sites; B if the ADR cost is the binding constraint.
+defaultIfUnanswered: C — nothing changes in the code and the limitation is written down where the guarantee is claimed.
+unblocks: the shared sealed type across the five independent implementations; whether a visa can cross a house boundary; the broker-identity repair filed beside this one.
+answer:
+^design-question>}
