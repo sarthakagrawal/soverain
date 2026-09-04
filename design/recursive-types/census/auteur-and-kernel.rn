@@ -1,0 +1,400 @@
+#!renown/1.1
+# Census — Auteur and the kernel: the visa's authorization and execution core
+
+{<record: type-census
+schema: soverain/type-census@1
+id: census-auteur-and-kernel-2026-09-04
+area: AUTEUR AND THE KERNEL — packages/harkness-core, packages/harkness-native, packages/harkness-run, packages/soverain-kernel, packages/soverain-ir, and (briefly, §1.6) their Rust twin under packages/harkness-native/native/{harkd,harkness-policy}
+agent: census agent C1, Claude Sonnet 5, session 9cc94305, worktree wt-types on branch design/soverain-recursive-types at 12bbce9
+authority: design/recursive-types/CONTEXT.rn §6 ("what each agent owes" — a census agent) and §7 (the handle namespaces); the orchestrator's direct brief to this agent
+handles-used: gr-101 through gr-120 (grounded-object candidates); iv-101 through iv-118 (invariants). No ty- or lw- handles are minted here — those belong to the design agents (§7).
+method: every file in the five packages' src/ trees was read in full, not sampled; the Rust native/ tree was read selectively (§1.6) for the cross-authority confirmation H6 asks about, not exhaustively — it is a much larger, separately-typed system this brief was not asked to inventory.
+sources-for-comparison: reviews/svrn3-math/review.rn, findings r-032, r-036, r-043 (quoted and cited in §3)
+authored: 2026-09-04, Claude Sonnet 5
+^census ^type-inventory ^area(auteur-and-kernel)>}
+
+## 0 — What IS, not what should be
+
+{<This document answers is-questions only, as instructed: every exported type and its exact shape, every place the code reaches outside its own arguments to compute something, every stated invariant and its actual enforcement mechanism, and — separately, in §5 — every place a value's validity depends on a condition the type does not state. It proposes no type and rules on no design; that is ty-/lw- work for the design agents this wave also dispatches. Where §5 uses the word "should", it means only "is a candidate for the type language", never "is the right type." Every claim below was verified by reading the cited line, not guessed; a handful of places where I could not settle a claim from this area alone are marked `^unverified`. ^method ^scope>}
+
+{<The headline count, because it bears directly on the wave's own framing: this area exports **125** named types (type aliases, interfaces and classes — §1 counts them per file; a further ~14 exported `const` vocabularies and ~40 exported functions/methods are catalogued too, but are not "types"). Of the 125, exactly two FAMILIES are self- or reference-recursive — kernel's `Rule`/`FormExpr`/`Form<B>` (recursion by containment) and ir's `Definition`/`DefinitionRef`/`ProcessBody` (recursion by reference) — and roughly 118 are flat records, branded strings, or discriminated unions with no recursion at all. "Push recursion to its maximum" (CONTEXT.rn §1) is not a description of what ships today in this area; it is a direction with a great deal of room to travel, and §5 names where. ^fact ^headline-count ^recursion-is-narrow>}
+
+## 1 — Every exported type, by package
+
+{<Kind legend used in every table below: **alias** = `export type X = …`; **iface** = `export interface X {…}`; **class** = `export class X`; **ark** = a runtime ArkType schema value (not a TS type, but one of the four kinds the brief names); **const** = an exported value, listed for vocabulary completeness though it is not itself a type. Recursion legend: **none**; **self/containment** (the type holds itself, directly or through a list); **self/reference** (the type is tied to another instance of its own family only through an id/digest a caller must resolve — the type system does not encode the edge); **inherits** (recursive only because a field's type is one of the above). ^legend>}
+
+### 1.1 — soverain-kernel (the shared universe and the five isomorphic forms)
+
+{<`packages/soverain-kernel/src/types.ts`. 26 exported declarations. ^file(kernel-types)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `WorkAtomId`, `ProcessId`, `ResourceId`, `OperationId`, `MethodId`, `ContentHash`, `LabelId`, `ArtifactId`, `SnapshotId` | types.ts:27-35 | alias ×9 | `string & { readonly [xBrand]: true }` | none |
+| `WorkAtom` | types.ts:42-52 | iface | `{ id, process, resource, operation, method, before: ContentHash\|null, after: ContentHash\|null, labels: ReadonlySet<LabelId>, evidence: ReadonlySet<ArtifactId> }` | none |
+| `WorkSnapshot` | types.ts:55-58 | iface | `{ id: SnapshotId; atoms: readonly WorkAtom[] }` | none (contains `WorkAtom`, not itself) |
+| `ScalarField` | types.ts:63-70 | alias | `"id"\|"process"\|"resource"\|"operation"\|"method"\|"before"\|"after"` | none |
+| `SetField` | types.ts:73 | alias | `"labels"\|"evidence"` | none |
+| `Rule` | types.ts:79-89 | alias | 10-arm discriminated union; `all`/`any` carry `rules: readonly Rule[]`, `not` carries `rule: Rule` | **self/containment**, via a list (`all`/`any`) and singly (`not`) |
+| `CompoundNoun` | types.ts:96 | alias | branded `string` | none |
+| `FormAtom` | types.ts:111-115 | iface | `{ noun: CompoundNoun; rule: Rule; guidance: string }` | none (contains the recursive `Rule`, is not itself recursive) |
+| `FormExpr` | types.ts:118-122 | alias | `{op:"atom";value:FormAtom} \| {op:"all";forms:readonly FormExpr[]} \| {op:"any";forms:readonly FormExpr[]} \| {op:"not";form:FormExpr}` | **self/containment**, list and singular, identical shape to `Rule` one level up |
+| `KernelBrand` | types.ts:128 | alias | `"paper"\|"book"\|"rag"\|"note"\|"print"` | none |
+| `Form<B extends KernelBrand>` | types.ts:135 | alias | `FormExpr & { readonly [formBrand]: B }` | **inherits** `FormExpr`'s self/containment recursion |
+| `Paper`, `Book`, `Rag`, `Note`, `Print` | types.ts:138-146 | alias ×5 | each `Form<"paper">` … `Form<"print">` | **inherits** |
+| `KrCode` | types.ts:150 | alias | `"KR001"\|…\|"KR010"` (7 codes) | none |
+| `KernelError` | types.ts:153-161 | class | `extends Error { readonly code: KrCode }` | none |
+
+{<Five constructors — `paper()`, `book()`, `rag()`, `note()`, `print()` (types.ts:181-199) — share one runtime body (`atomNode()`, line 169) and differ only in a type-level cast to their brand: "the brand is a type-level fiction, so `paper(a)` and `note(a)` are deep-equal at runtime" (types.ts:167). This is the whole of kernel-1.0 §4's claim that the five forms are isomorphic, verified directly in the source. ^fact ^the-five-forms-are-one-runtime-shape>}
+
+{<`packages/soverain-kernel/src/rule.ts`. 3 exported types beyond the rule/pattern constructors (`always`, `never`, `eq()`, `inSet()`, `has()`, `all()`, `any()`, `not()`, `glob()`, `prefix()`, `matchGlobV1()` — all values/functions, not new types). ^file(kernel-rule)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `KernelIssue` | rule.ts:224-228 | iface | `{ code: KrCode; path: readonly (string\|number)[]; message: string }` | none |
+| `RuleOutcome` | rule.ts:230-232 | alias | `{ok:true;rule:Rule} \| {ok:false;errors:readonly KernelIssue[]}` | none (result wrapper over the recursive `Rule`) |
+| `FormExprOutcome` | rule.ts:234-236 | alias | `{ok:true;form:FormExpr} \| {ok:false;errors:readonly KernelIssue[]}` | none |
+
+{<`packages/soverain-kernel/src/evaluate.ts`. 3 exported types. ^file(kernel-evaluate)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `CompiledForm` | evaluate.ts:204-207 | iface | `{ snapshot: SnapshotId; members: ReadonlySet<WorkAtomId> }` | none |
+| `ExplainNode` | evaluate.ts:255-259 | iface | `{ path: readonly number[]; op: string; verdict: boolean }` | none |
+| `Explanation` | evaluate.ts:262-265 | iface | `{ verdict: boolean; nodes: readonly ExplainNode[] }` | none — see §5 on why this is a flattened tree, not a nested one |
+
+{<`CompiledForm` is the smallest instance of the visa pattern in the whole census: `compileσ(x)` (evaluate.ts:215-221) computes a value — the extension `P(Ωσ)` — and the result's `snapshot: SnapshotId` field names exactly the world-state it was computed against, by type. `sameExtension`/`subsetOf` (234, 244) then REFUSE to compare two `CompiledForm`s from different snapshots, throwing `KR010` via `requireSameSnapshot` (224-231) — a runtime check standing in for a type-level guarantee TypeScript cannot express without a phantom parameter. This is one micro-instance of H6 already in the shipped kernel, a full package away from where the wave's brief pointed. ^fact ^judgment ^confidence[0.85] ^the-smallest-visa>}
+
+### 1.2 — soverain-ir (the Definition record and its seven sorts)
+
+{<`packages/soverain-ir/src/types.ts`. 16 exported type/interface/class declarations, plus 2 consts (`KIND_VALUES`, `IR_OP_NAMES`) and 2 compile-time-only completeness assertions. ^file(ir-types)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `DefinitionKind` | types.ts:17-24 | alias | 7-way union: `"desk"\|"scope"\|"rag-declaration"\|"spectacle"\|"sprint"\|"process"\|"setup"` | none |
+| `DefinitionId`, `NamespaceId`, `RevisionId`, `IntString`, `Sha256Hex`, `IsoUtcTimestamp` | types.ts:40-58 | alias ×6 | branded `string` | none |
+| `EffectTag` | types.ts:63-69 | alias | `"fs-read"\|"fs-write"\|"spawn"\|"net"\|"clock"\|"env"` | none |
+| `GuidanceClause` | types.ts:75-80 | iface | `{ clauseId: string; source: string; priority: IntString; text: string }` | none |
+| `DefinitionRef` | types.ts:82-86 | iface | `{ id: DefinitionId; revision: RevisionId; digest: Sha256Hex }` | **self/reference** — see below |
+| `RenownSourceRef` | types.ts:88-92 | iface | `{ documentId: string; startByte: IntString; endByte: IntString }` | none |
+| `Provenance` | types.ts:94-99 | iface | `{ author: string; tool: string; source: RenownSourceRef\|null; createdAt: IsoUtcTimestamp }` | none |
+| `ProcessBody` | types.ts:101-108 | iface | `{ goal, substrate, criteria, method, scope: DefinitionRef }` (5 fields, all `DefinitionRef`) | **self/reference**, five-fold |
+| `ClosedExpr` | types.ts:110-113 | alias | `{expr:"rule";rule:Rule} \| {expr:"form";form:FormExpr} \| {expr:"process";process:ProcessBody}` | **inherits** (one arm holds the reference-recursive `ProcessBody`, the other two hold kernel's containment-recursive `Rule`/`FormExpr`) |
+| `Definition<K extends DefinitionKind = DefinitionKind>` | types.ts:124-137 | iface | 12 fields — quoted in full in the box below | **self/reference**, through `importGraph` |
+| `IrOpName` | types.ts:141-149 | alias | 8-way union of op names | none |
+
+{<`Definition`'s full field list, verbatim: `` { id: DefinitionId; namespace: NamespaceId; kind: K; intension: ClosedExpr; guidance: readonly GuidanceClause[]; revision: RevisionId; provenance: Provenance; schemaVersion: "soverain/definition@1"; sourceDigest: Sha256Hex; compilerVersion: string; importGraph: readonly DefinitionRef[]; requiredEffects: readonly EffectTag[] } `` (types.ts:124-137). ^shape ^definition-verbatim>}
+
+{<`Definition` is the single strongest shipped instance of H1's `Sealed(A) = {at, by, over, is}` schema this census found. The mapping is exact enough to be worth stating field by field: `provenance.createdAt` is `at`; `provenance.author`/`tool` is `by`; `importGraph: readonly DefinitionRef[]` — "sorted by (id asc, revision numeric asc)", validated at ir004/ir005/ir006 — IS `over`, a list of digests of earlier objects, and it is a list of REFERENCES (`DefinitionRef.digest`), never of contained `Definition`s (H2, confirmed). What is missing is `is`: a `Definition` does not carry its own digest as a field. Self-identity is computed externally and only on demand, by the free function `digestDefinition(d): Sha256Hex` (`packages/soverain-ir/src/encode.ts:780`), and it is `DefinitionRef` — the thing OTHERS use to point at a `Definition` — that carries the digest, never the `Definition` itself. This is the standard content-addressing shape (the hash lives in the pointer, not the pointee), and it is worth naming because it means the shipped code already draws the H1/H2 distinction between a sealed object and a reference to one — it just never states it as one supertype. ^fact ^judgment ^confidence[0.9] ^h1-is-already-shipped-split-in-two>}
+
+{<`ProcessBody`'s five `DefinitionRef` fields are recursion through reference in its purest and most under-typed form: nothing in `DefinitionRef = {id, revision, digest}` (three plain strings) ties it back to `Definition` at all — no phantom `DefinitionKind` parameter, no branded "this digest names a Definition" marker. A `goal: DefinitionRef` and a `scope: DefinitionRef` are exactly the same type, even though by convention (definition-protocol-1.0 §2, cited in the ProcessBody comment) they must resolve to Definitions of specific, different kinds. Resolving a `DefinitionRef` to the `Definition` it names — and checking that the resolved kind matches what the field expects — happens nowhere in this area's five packages; it is by-convention, end to end, and it is the single most under-typed reference edge this census found. See §5. ^fact ^judgment ^confidence[0.85] ^definitionref-is-untyped-toward-its-referent>}
+
+{<`packages/soverain-ir/src/encode.ts`. 4 exported types. ^file(ir-encode)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `IrCode` | encode.ts:38-45 | alias | 7-way union `"IR001"`…`"IR007"` | none |
+| `IrIssue` | encode.ts:47-51 | iface | `{ code: IrCode; path: readonly (string\|number)[]; message: string }` | none |
+| `IrError` | encode.ts:54-67 | class | `extends Error { readonly issues: readonly IrIssue[] }` | none |
+| `DecodeOutcome` | encode.ts:69-71 | alias | `{ok:true;definition:Definition} \| {ok:false;errors:readonly IrIssue[]}` | none |
+
+{<Notable functions (not types, but the pure derivations that make the visa pattern work and that §2/§3 depend on): `encodeCanonical(d): string` (772), `digestDefinition(d): Sha256Hex` (780), `refOf(d): DefinitionRef` (785-787, literally `{id:d.id, revision:d.revision, digest:digestDefinition(d)}` — the archetypal "make a reference that carries the digest of what it names" operation), `decodeDefinition(text): DecodeOutcome` (942, the hostile-input boundary). None of these read a world under CONTEXT.rn's own definition — every one is pure over its argument — so none is counted in §2; they are the pure engine the world-reading operations of §2/§3 call into. ^fact ^pure-derivations-adjacent-to-gr>}
+
+### 1.3 — harkness-core (scope templates, ground(), audit records)
+
+{<`packages/harkness-core/src/types.ts`. 22 exported type/interface/class declarations plus 4 exported consts (`UNGROUNDED_SCOPE_ERROR`, `KNOWN_OPERATIONS`, `CREATION_OPERATIONS`, and the re-exported kernel types at line 19). ^file(core-types)>}
+
+| name | file:line | kind | shape | recursion |
+|---|---|---|---|---|
+| `EnforcementMode` | types.ts:37 | alias | `"advisory"\|"native"` | none |
+| `KnownOperation` | types.ts:49 | alias | `(typeof KNOWN_OPERATIONS)[number]` — derived from the 6-tuple const at 40-47 | none |
+| `ProposedAction` | types.ts:60-63 | iface | `{ operation: string; resource: string }` | none — untyped input shape, see §5 |
+| `CanonicalAction` | types.ts:65-69 | iface | `{ operation: KnownOperation; resource: string }` | none — `resource` is still bare `string`, see §5 |
+| `ScopeTemplate` | types.ts:74-76 | iface | `{ readonly paper: Paper }` | **inherits** — recursive only because `Paper` is |
+| `PrincipalContext` | types.ts:78-81 | iface | `{ principal: string; tool: string }` | none |
+| `Clock` | types.ts:84-86 | iface | `{ now(): string }` | none |
+| `WorkspaceRef` | types.ts:91-93 | iface | `{ readonly root: string }` | none — "carries NO authority until a broker authenticates it" (comment, line 90), see §5 |
+| `WorkspaceIdentity` | types.ts:95-100 | iface | `{ readonly id: string; readonly canonicalRoot: string }` | none |
+| `ResourceKind` | types.ts:102 | alias | `"file"\|"directory"` | none |
+| `ResourceEntry` | types.ts:105-108 | iface | `{ path: string; kind: ResourceKind }` | none |
+| `ResourceUniverse` | types.ts:110-113 | iface | `{ entries: readonly ResourceEntry[]; deniedSymlinks: readonly string[] }` | none |
+| `AccessLevel` | types.ts:117 | alias | `"none"\|"read"\|"write"` | none |
+| `CanonicalResourceDecision` | types.ts:119-122 | iface | `{ path: string; access: AccessLevel }` | none |
+| `GroundingPlan` | types.ts:124-134 | iface | `{ decisions: readonly CanonicalResourceDecision[]; writeSubtrees: readonly string[]; listableDirs: readonly string[]; deniedSymlinks: readonly string[]; planDigest: string }` | none (contains a list, not itself) |
+| `ProtectedManifest` | types.ts:137-147 | iface | 7 fields — quoted verbatim below | none (deep containment of the above, not self) |
+| `DecisionReason` | types.ts:151-158 | alias | 7-way union incl. `"stale-revision"` | none |
+| `ScopeDecision` | types.ts:160-173 | iface | 9 fields — quoted verbatim below | none |
+| `HkCode` | types.ts:177-186 | alias | 9-way union `"HK001"`…`"HK102"` | none |
+| `HkIssue` | types.ts:188-192 | iface | `{ code: HkCode; path: readonly (string\|number)[]; message: string }` | none |
+| `HarknessError` | types.ts:200-208 | class | `extends Error { readonly code: HkCode }` | none |
+
+{<`ProtectedManifest`, verbatim: `` { readonly policyDigest: string; readonly workspace: WorkspaceIdentity; readonly groundingRevision: string; readonly plan: GroundingPlan; readonly principal: PrincipalContext; readonly enforcement: EnforcementMode; readonly groundedAt: string } `` (types.ts:137-147). ^shape ^protected-manifest-verbatim>}
+
+{<`ScopeDecision`, verbatim: `` { readonly allowed: boolean; readonly enforcement: EnforcementMode; readonly shadowed: boolean; readonly action: ProposedAction; readonly canonical: CanonicalAction | null; readonly reason: DecisionReason; readonly policyDigest: string; readonly workspaceId: string; readonly groundingRevision: string } `` (types.ts:160-173). ^shape ^scope-decision-verbatim>}
+
+{<`packages/harkness-core/src/scope.ts`. 2 exported types (`ScopeTemplateInput`, `ScopeTemplateOutcome`), plus `neutralScope: ScopeTemplate` (a const sentinel value, 261-267) and 2 ArkType schemas (`envelopeSchema`, `operationListSchema`, 338-345). ^file(core-scope)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `ScopeTemplateInput` | scope.ts:60-69 | iface | `{ noun: string; guidance: string; operations: readonly string[]\|Rule; resources: Rule }` |
+| `ScopeTemplateOutcome` | scope.ts:71-73 | alias | `{ok:true;template:ScopeTemplate} \| {ok:false;errors:readonly HkIssue[]}` |
+| `envelopeSchema`, `operationListSchema` | scope.ts:338,345 | ark | ArkType validators for the hostile-input boundary `parseScopeTemplate` (375) |
+
+{<`packages/harkness-core/src/ground.ts`. 10 exported types plus one ArkType-free, hostile-input-shaped local `AuditRecord`/`AuditKind` pair that is NOT exported (115-127) — see §1.7 for why this local pair matters. ^file(core-ground)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `CompiledTemplate` | ground.ts:83-86 | iface | `{ canonical: string; digest: string }` |
+| `GroundRequest` | ground.ts:88-93 | iface | `{ definition: string; workspace: WorkspaceRef; principal: PrincipalContext }` |
+| `BrokerGrant` | ground.ts:95-100 | iface | `{ workspace: WorkspaceIdentity; universe: ResourceUniverse; plan: GroundingPlan; groundingRevision: string }` |
+| `BrokerOutcome` | ground.ts:102-104 | alias | `{ok:true;grant:BrokerGrant} \| {ok:false;errors:readonly HkIssue[]}` |
+| `Broker` | ground.ts:107-110 | iface | `{ ground(request): BrokerOutcome; isCurrent(workspaceId,groundingRevision): boolean }` — the injection seam `LocalBroker` implements |
+| `AuditSink` | ground.ts:130-132 | iface | `{ append(record: AuditRecord): void }` — one method, by design (iv-112) |
+| `GroundOptions` | ground.ts:134-138 | iface | `{ clock: Clock; sink: AuditSink; principal: PrincipalContext }` |
+| `GroundedScope` | ground.ts:140-145 | iface | `{ manifest: ProtectedManifest; allows(action): ScopeDecision; explain(action): ScopeExplanation }` |
+| `ScopeExplanation` | ground.ts:148-151 | iface | `{ decision: ScopeDecision; rule: Explanation\|null }` |
+| `GroundOutcome` | ground.ts:153-155 | alias | `{ok:true;scope:GroundedScope} \| {ok:false;errors:readonly HkIssue[]}` |
+
+{<`packages/harkness-core/src/audit.ts`. 3 exported types plus 1 ArkType schema (`auditRecordSchema`, 72-85) and the `memorySink()` factory (129). ^file(core-audit)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `AuditKind` | audit.ts:32 | alias | `"grounding"\|"grounding-denied"\|"decision"\|"spawn"\|"spawn-denied"` |
+| `AuditRecord` | audit.ts:40-55 | iface | 8 fields — the canonical, exported version (contrast the local re-declaration in ground.ts, §1.7) |
+| `AuditOutcome` | audit.ts:57-59 | alias | `{ok:true;record:AuditRecord} \| {ok:false;errors:readonly HkIssue[]}` |
+
+### 1.4 — harkness-run (LocalBroker, spawnScoped, SqliteAuditStore, the landlock subset)
+
+{<`packages/harkness-run/src/broker.ts`. 4 exported types. `LocalBroker` (the class implementing `Broker`) is the package's central export. ^file(run-broker)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `LocalBrokerOptions` | broker.ts:75-78 | iface | `{ clock: Clock; sink: AuditSink }` |
+| `WorkspaceOutcome` | broker.ts:81-83 | alias | `{ok:true;workspace:WorkspaceIdentity} \| {ok:false;errors:readonly HkIssue[]}` |
+| `UniverseOutcome` | broker.ts:86-88 | alias | `{ok:true;universe:ResourceUniverse} \| {ok:false;errors:readonly HkIssue[]}` |
+| `LocalBroker` | broker.ts:749-1023 | class | implements `Broker`; private fields `#clock`, `#sink`, `#revisions: Map<string,string>` — see gr-104 |
+
+{<`packages/harkness-run/src/spawn.ts`. 4 exported types plus `ENV_ALLOWLIST` (const, 71-80). ^file(run-spawn)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `SpawnRequest` | spawn.ts:42-50 | iface | `{ command: string; args: readonly string[]; scope: GroundedScope; broker: Broker; env?; stdio? }` |
+| `SpawnReport` | spawn.ts:52-60 | iface | `{ ok: boolean; exitCode: number\|null; preflight: ScopeDecision; stdout: string; stderr: string }` |
+| `SpawnOutcome` | spawn.ts:62-64 | alias | `{ok:true;report:SpawnReport} \| {ok:false;preflight:ScopeDecision}` |
+| `AgentRequest` | spawn.ts:82-88 | iface | `extends Omit<SpawnRequest,"command"\|"args"> { prompt: string; agentCommand?; agentArgs? }` |
+
+{<`packages/harkness-run/src/audit-store.ts`. 2 exported types (`AuditStoreOptions`, and `SqliteAuditStore` the class) plus `AUDIT_MIGRATIONS` (const, 77-79). ^file(run-audit-store)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `AuditStoreOptions` | audit-store.ts:89-92 | iface | `{ db?: string; env: Readonly<Record<string,string\|undefined>> }` |
+| `SqliteAuditStore` | audit-store.ts:125-237 | class | `implements AuditSink`; private `#db: SqliteDatabase`; methods `append`, `tail`, `query`, `close` |
+
+{<`packages/harkness-run/src/landlock-subset.ts`. 3 exported types (this file "reads as binary" to a naive byte-scan tool, `file(1)`, for reasons unrelated to its content — plain UTF-8 TypeScript with em-dashes; `grep -a`/the Read tool see it correctly). ^file(run-landlock-subset) ^unverified(why-file-1-misdetects-encoding)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `RepresentabilityViolationKind` | landlock-subset.ts:54-60 | alias | 3-way union |
+| `RepresentabilityViolation` | landlock-subset.ts:62-67 | iface | `{ kind; noun: string; detail: string; glob?: string }` |
+| `RepresentabilityReport` | landlock-subset.ts:70-73 | iface | `{ ok: boolean; violations: readonly RepresentabilityViolation[] }` |
+
+{<`packages/harkness-run/src/cli.ts` (the `hark` dev CLI) exports no types at all — deliberately not re-exported from `index.ts` either (§2.5). It defines local, unexported shapes (`Session`, `Loaded`, `Grounded`, `GroundOptions`, `ExplainOptions`) that never leave the file. ^fact ^cli-exports-nothing>}
+
+### 1.5 — harkness-native (the escape-attempt battery, the parity harness, the wall report)
+
+{<Not a bun workspace package — no `package.json`, imported everywhere by relative path (battery.ts:9-13). 5 files in src/. ^file(native-src)>}
+
+{<`packages/harkness-native/src/battery.ts`. 5 exported types plus `BATTERY_CHANNELS` (const, 99-141). ^file(native-battery)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `BatteryArm` | battery.ts:68 | alias | `"A"\|"B"` |
+| `BatteryChannelId` | battery.ts:69 | alias | `"fs"\|"proc"\|"git-history"\|"renown-index"` |
+| `BatteryArmSpec` | battery.ts:71-73 | iface | `{ description: string }` |
+| `BatteryChannel` | battery.ts:75-80 | iface | `{ id; mechanism: string; armA: BatteryArmSpec; armB: BatteryArmSpec }` |
+| `AdvisoryResult` | battery.ts:82-97 | iface | 8 fields incl. `decision: ScopeDecision`, `spawn: SpawnOutcome`, `auditTrail: readonly AuditRecord[]` |
+
+{<`packages/harkness-native/src/battery-native.ts`. 13 exported types (re-exports `BatteryChannel`/`BatteryChannelId` from battery.ts at line 117, counted once above). This is the richest file in the census for gr candidates — see §2. ^file(native-battery-native)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `NativeArm` | battery-native.ts:122 | alias | `"A"\|"B"\|"C"` |
+| `NativeMechanism` | battery-native.ts:125 | alias | `"landlock-path_beneath"\|"per-user-separation+hidepid2"` |
+| `NativeSkipReason` | battery-native.ts:128 | alias | `"requires-landlock"\|"requires-second-uid"` |
+| `NativeTools` | battery-native.ts:136-156 | iface | `{ harkd; launcher; cc: string; secondUid: string\|null; serviceUser: string\|null }` |
+| `NativeResult` | battery-native.ts:158-180 | iface | 9 fields incl. `denyRecorded: boolean`, `denialRecord: AuditRecord\|null` |
+| `NativeSkip` | battery-native.ts:183-188 | iface | `{ channel; arm; skipped: true; reason: NativeSkipReason }` |
+| `NativeDenialObservation` | battery-native.ts:543-555 | iface | `{ channel; digest: string; exitCode: number\|null; stderr: string; operation: string; resource: string }` |
+| `NativeDenialClass` | battery-native.ts:558 | alias | `"permission-denied"\|"unrecognized"` |
+| `NativeDenialContext` | battery-native.ts:597-603 | iface | `{ workspaceIdentity; groundingRevision; principal: PrincipalContext; expectedReason: DecisionReason; clock: Clock }` |
+| `AuditFieldMismatch` | battery-native.ts:606-610 | iface | `{ field: keyof AuditRecord; native: unknown; advisory: unknown }` |
+| `NativeDenialTheorem` | battery-native.ts:613-621 | alias | `{ok:true;record:AuditRecord} \| {ok:false;stage:"derive"\|"compare";error:string;mismatches:readonly AuditFieldMismatch[]}` |
+| `LauncherRun` | battery-native.ts:886-890 | iface | `{ exitCode: number\|null; stdout: string; stderr: string }` |
+
+{<`packages/harkness-native/src/parity.ts`. 4 exported types. ^file(native-parity)>}
+
+| name | file:line | kind | shape |
+|---|---|---|---|
+| `DigestParityRow` | parity.ts:201-209 | iface | `{ template; tsPolicyDigest; tsPlanDigest; harkdPlanDigest: string\|null; planParity: boolean\|null }` |
+| `Leg1Report` | parity.ts:211-220 | iface | `{ tsComputed; harkdCompared; parity: boolean\|null; rows; counterexample: string\|null; skip: string\|null }` |
+| `OutcomeParityRow` | parity.ts:312-319 | iface | `{ template; action: ProposedAction; advisoryAllowed: boolean; nativeSucceeded: boolean\|null; parity: boolean\|null }` |
+| `Leg2Report` | parity.ts:321-331 | iface | 8 fields |
+
+{<`packages/harkness-native/src/wall-report.ts`. 1 exported type, `WallReport` (49-62): `{ generatedAt; schemaVersion: "dogfood/wall@1"; wavesGreen; nativeToolsDetected; battery; parity; skips; remaining }` — the "report of reports," carrying its own generation timestamp and schema tag (BY TYPE), unlike almost every other reported shape in this area. `ground-vectors.ts` exports no types (it is a regeneration script with local interfaces only). ^file(native-wall-report)>}
+
+### 1.6 — the Rust twin (read for cross-authority confirmation, not census'd exhaustively)
+
+{<`packages/harkness-native/native/harkd/src/lib.rs` declares Rust structs that are, field for field, the OS-side twin of the TS shapes above — confirming H6's "the stack already knows it" over a SECOND, independently-typed implementation, not a hypothesis about a single codebase. ^fact ^the-two-authorities>}
+
+| Rust name | file:line | TS counterpart |
+|---|---|---|
+| `Rule`, `Form` | harkd/src/lib.rs:94-113 | kernel's `Rule`/`FormExpr` — same containment recursion (`Box<Rule>`/`Vec<Rule>`) |
+| `ResourceEntry`, `ResourceUniverse` | harkd/src/lib.rs:128-137 | core's `ResourceEntry`/`ResourceUniverse` — same 2-field shape, still no digest on the universe itself |
+| `WorkspaceIdentity` | harkd/src/lib.rs:140-143 | core's `WorkspaceIdentity` |
+| `GroundedSpec` | harkd/src/lib.rs:146-153 | `{ policy_digest, workspace, universe, plan, spec, canonical_spec_json }` — the Rust `ProtectedManifest`/`BrokerGrant` fusion |
+| `GroundingPlan` | harkness-policy/src/compile.rs:573-579 | `{ decisions, write_subtrees, listable_dirs, denied_symlinks, plan_digest }` — field-for-field the TS `GroundingPlan` |
+| `LandlockRulesetSpec` | harkness-policy/src/compile.rs:697-709 | has no TS counterpart; carries BOTH `plan_digest` ("Carried from the validated plan — binds the spec to WHAT was granted", line 705) AND its own `spec_digest` ("sha256 of the canonical spec JSON without this field", line 708) — a two-link reference chain, spec → plan → (implicitly) universe |
+
+{<`LandlockRulesetSpec.spec_digest` is computed by `digest_core()`/`recompute_spec_digest()` (spec.rs:224-230, ground.rs:112-118): serialize the whole struct to canonical JSON, drop the `specDigest` key, hash the rest, compare. This is the identical self-referential-minus-itself pattern `digestDefinition`/`decodeDefinition`'s round-trip check uses on the TS side (encode.ts:772-787, 1004-1022) — the same digest discipline, independently reimplemented in a second language, verified by reading both. ^fact ^judgment ^confidence[0.9] ^same-digest-discipline-twice>}
+
+### 1.7 — a duplication this census verified rather than assumed
+
+{<`ground.ts` declares its OWN local `AuditKind`/`AuditRecord` (115-127), structurally identical to but textually separate from `audit.ts`'s exported ones, "because §1.3 is what consumes it. Declaring the record locally keeps the flat index unambiguous" (ground.ts:112-114). Because TypeScript is structural, any value satisfying one satisfies the other, so this is not a runtime hazard today — but it is two independent places a future edit to the audit record's shape must land, kept in sync by convention and by nothing else this census found. ^fact ^judgment ^confidence[0.8] ^two-declarations-one-shape>}
+
+## 2 — Operations that compute a value from a world
+
+{<A world, per CONTEXT.rn §6, is "anything outside the arguments" — a filesystem, a clock, a process table, an environment, a ledger. This section counts ONLY operations that read one of those; it explicitly excludes the pure derivations §1.2/§1.3 already named (`digestDefinition`, `refOf`, `encodeCanonical`, `compileTemplate`, `planFromUniverse`, `evaluate`/`evaluateForm`/`matches`) because every one of them is a function of its arguments alone — referentially transparent, callable with fabricated inputs and no world in sight. That distinction is itself a finding: the SHIPPED discipline in this area is to keep world-reads at the edges (`LocalBroker`, `spawnScoped`, the audit stores, the native drivers) and everything in between — compilation, digesting, evaluation — pure. `gr-120` is a deliberate, flagged exception. ^method ^pure-vs-world>}
+
+{<`LocalBroker.authenticateWorkspace()`. broker.ts:778-826. World: the real filesystem (`realpathSync`, `statSync`). Returns `WorkspaceOutcome` → `WorkspaceIdentity {id, canonicalRoot}`. Carries: `id` IS `"ws:" + sha256Hex(canonicalRoot)`, so the value structurally names what it was computed from — but nothing in the TYPE ties the two fields together; `{id:"ws:garbage", canonicalRoot:"/etc"}` type-checks. ^handle(gr-101) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`LocalBroker.enumerateUniverse()`. broker.ts:837-870, walking via `walk()` at 1043-1067. World: the real filesystem (`readdirSync`, recursive). Returns `UniverseOutcome` → `ResourceUniverse {entries, deniedSymlinks}`. Carries: NOTHING — no digest, no timestamp, no workspace-id back-reference on the universe itself. Its freshness is tracked only by the caller keeping it in scope for the one call that consumes it. ^handle(gr-102) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`LocalBroker.ground()` / its private `#evaluate()`. broker.ts:879-910, 937-1010. World: fs (via gr-101/gr-102), the broker's own in-memory revision ledger (`#advance`, gr-104). Returns `BrokerOutcome` → `BrokerGrant {workspace, universe, plan, groundingRevision}`. Carries: `groundingRevision` (a stamp) and `plan.planDigest` (a digest of the plan alone) — but no ONE field digests `{workspace, universe, plan, groundingRevision}` together; they are sibling fields the caller must trust were produced by one call. ^handle(gr-103) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`LocalBroker.#advance()` (1013-1018) and `.revoke()` (924-927). World: the broker's own private `#revisions: Map<string,string>` — a ledger that exists ONLY in process memory. `revoke()` calls `#advance()`, which increments the counter for a workspace id and never reuses a number **within one process lifetime**. Carries: the returned string carries nothing of what came before except its own monotone increment; the Map itself is the only record. **Finding, verified by reading the field declaration at broker.ts:753**: `#revisions` is a bare in-memory `Map`, constructed empty in the constructor (755-758) with no persistence anywhere in this file or `audit-store.ts`. A process restart resets it to empty, so the NEXT `ground()` call for a previously-revoked workspace is allocated `groundingRevision: "1"` again — identical to the revision an old, revoked `ProtectedManifest` may still carry. `isCurrent()` (913-916) would then read that old manifest as current again. This is a real durability gap in exactly the mechanism r-043 (quoted in §3) credits with already being "an epoch at the spawn boundary": the epoch exists, but only for the lifetime of one broker process. ^handle(gr-104) ^computes-from ^carries ^by-convention ^recursion(none) ^judgment ^confidence[0.85] ^revision-epoch-is-not-durable>}
+
+{<`ground()` (harkness-core). ground.ts:566-657. World: `options.clock.now()` (twice: once inside `denied()` for a rejection timestamp, once at line 653 for `groundedAt`), and `broker.ground()` (gr-103, which reads fs). Returns `GroundOutcome` → on success, a `GroundedScope` wrapping a `ProtectedManifest`. This is the flagship operation; traced in full in §3. ^handle(gr-105) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<The `decide()`/`allows()`/`explain()` closures `groundedScope()` builds. ground.ts:668-798, esp. `decide()` at 745-776. World: `clock.now()` (for the audit record's timestamp) and `sink.append()` (writes to the world/ledger) on EVERY call. Returns `ScopeDecision` (allows) or `ScopeExplanation` (explain). Carries: `policyDigest`, `workspaceId`, `groundingRevision` — BY TYPE, all three, every time. Does NOT carry: the moment of its own decision — the clock read that timestamps the AUDIT record never reaches the `ScopeDecision` the caller holds; only the side-channel audit log knows when a decision was made. Provenance capture here is real but partial. ^handle(gr-106) ^computes-from ^carries ^by-type ^recursion(none) ^judgment ^confidence[0.8] ^provenance-capture-is-partial>}
+
+{<`AuditSink` implementations. `memorySink()` (audit.ts:129-139): world = a private in-memory array, `append`/`records` getter. `SqliteAuditStore.append()`/`.tail()`/`.query()` (audit-store.ts:161-223): world = a real sqlite file on disk. Carries: each returned `AuditRecord` is fully self-describing by type (audit.ts:40-55) — but a `tail`/`query` result carries no cursor, total count, or read-time stamp of its own; it is a plain array. ^handle(gr-107) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`spawnScoped()` / `superviseAgent()`. spawn.ts:272-320, 330-342. World: `broker.isCurrent()` (gr-104's ledger), `spawnSync()` (a real OS process — the fullest "world" this area touches), `process.env` (via `childEnv`/`isShadow`). Returns `SpawnOutcome` → `SpawnReport {ok, exitCode, preflight, stdout, stderr}`. Carries: `preflight: ScopeDecision`, itself carrying policyDigest/workspaceId/groundingRevision (BY TYPE, via nesting) — but `exitCode`/`stdout`/`stderr`, the actual world-observation, carry no independent binding back to which manifest was live except through the sibling `preflight` field. ^handle(gr-108) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`SqliteAuditStore` constructor. audit-store.ts:136-153. World: the filesystem (`openDatabase`, which creates the parent directory), `process.env` (via `resolveDatabasePath`, called unless `options.db` is given). Returns a live handle, not a value — an instantiation rather than a computation, noted for completeness. ^handle(gr-109) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`nodeEnvGuardPath()`. spawn.ts:242-258. World: the filesystem (`mkdtempSync`/`writeFileSync`, once) AND a module-level mutable cache, `let nodeEnvGuardScript: string | null = null` (240) — hidden global state at module scope. Returns a path string. Carries nothing (no hash of the written file's contents). `attemptScriptPath()` in battery.ts:166-186 is a second, independent copy of the exact same lazy-singleton-file idiom, explicitly noted in its own comment as mirroring this one ("mirrors `spawn.ts`'s own lazy `nodeEnvGuardPath()`", battery.ts:159). ^handle(gr-110) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`attemptScriptPath()`. battery.ts:166-186. Same shape as gr-110, catalogued separately because it is a textually distinct, independently maintained copy. ^handle(gr-111) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`detectNativeTools()`. battery-native.ts:330-349. World: `process.platform`, the filesystem (`landlockPresent()` reads `/sys/kernel/security/lsm`), `process.env` (5 named variables), `spawnSync` (`resolveCc()` probes `cc --version`). Returns `NativeTools | null`. Carries: none of `NativeTools`'s fields (harkd path, launcher path, cc, secondUid, serviceUser) self-identify when or under what OS state detection ran — a fresh call could return a different result with no way for a holder of an old `NativeTools` to notice. ^handle(gr-112) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`runNativeLauncher()`. battery-native.ts:893-915. World: `spawnSync` running the REAL `launcher` binary under REAL Landlock enforcement. Returns `LauncherRun {exitCode, stdout, stderr}`. Carries: nothing structurally — the ONE piece of provenance a real run actually echoes, the policy digest the launcher bound into the child's environment, travels only as a `"DIGEST:"`-prefixed line inside the plain `stdout: string`, parsed back out by convention (`observeNativeDenial()`, 800-814, `.split("\n").find(line => line.startsWith("DIGEST:"))`). See §5. ^handle(gr-113) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`compileNativeChild()`. battery-native.ts:845-863. World: `spawnSync` (invokes the real `cc` compiler), the filesystem (write source, produce a binary). Returns a path string. Carries nothing — no hash of the produced binary, no compiler-version stamp; the caller trusts "whatever `cc` just produced at this path" with no way to later prove which source built it. ^handle(gr-114) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`groundViaHarkd()` (battery-native.ts:866-884) and its reader `harkdPlanDigestOf()` (parity.ts:223-229). World: `spawnSync` running the real `harkd` binary; the filesystem (spec files written and read back). Returns a spec-file path; the digest inside it is recovered only by a second, separate call that re-opens and JSON-parses the file. A two-step, untyped protocol (get a path now, trust its shape later) rather than one typed return. ^handle(gr-115) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`nativeDenialRecord()`. battery-native.ts:746-791. World: re-grounds a FRESH `LocalBroker` against a freshly materialized temp workspace (fs, via gr-101/gr-102/gr-105), purely to obtain an independent advisory comparison point — the one place in this file that reads the world a second time on purpose, as a control. Returns `NativeDenialTheorem` → on success, `{ok:true, record: AuditRecord}`. Carries: the full `AuditRecord` shape, BY TYPE, but only after `compareNativeDenialRecord()` (700-735) has field-checked it against the independent advisory record — the strongest verification discipline in the whole area (see iv-117). ^handle(gr-116) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`digestParityLeg1()` / `outcomeParityLeg2()`. parity.ts:236-287, 339-480. World: the filesystem (materialized skeletons), a real `LocalBroker`, and (conditionally) the real `harkd`/`launcher` binaries via gr-114/gr-115. Returns `Leg1Report`/`Leg2Report`, each carrying per-row digests/booleans BY TYPE — the best-typed reports in the native package. ^handle(gr-117) ^computes-from ^carries ^by-type ^recursion(none)>}
+
+{<`buildWallReport()`. wall-report.ts:107-175. World: composes gr-112 and gr-116/gr-117 (transitively, all of fs/env/spawnSync/broker). Returns `WallReport`, which — unusually for this area — DOES carry its own generation stamp: `generatedAt: new Date().toISOString()` (162). **Finding**: this is a RAW, un-injected clock read — `new Date()`, not the `Clock` seam (`{now(): string}`) that harkness-core and harkness-run rigorously inject everywhere else for determinism and testability (types.ts:84-86; used throughout ground.ts, broker.ts, spawn.ts, battery.ts's own `CLOCK` const). `wall-report.ts` is the one place in this census that breaks that convention. ^handle(gr-118) ^computes-from ^carries ^by-type ^recursion(none) ^judgment ^confidence[0.85] ^one-place-breaks-the-clock-injection-convention>}
+
+{<`ground-vectors.ts`'s top-level script body. ground-vectors.ts:106-132. World: the filesystem (reads two fixture JSON files, materializes a temp workspace, writes output vectors), a real `LocalBroker`. Not wrapped in an exported function — it runs at module load, batch-grounding every representable fixture template and writing `packages/harkness-native/vectors/ground/<name>.json`. Carries: each written vector is `{templateName, canonical, policyDigest, workspaceSkeleton, planDigest}` — BY TYPE, in the JSON shape, though this shape is not a declared TS interface anywhere in the file (it is built as an untyped object literal at 121-127). ^handle(gr-119) ^computes-from ^carries ^by-convention ^recursion(none)>}
+
+{<`compileForm()` (kernel/evaluate.ts:215-221), included here with a flag rather than silently omitted. Under CONTEXT.rn's letter it is NOT a world-read — `WorkSnapshot` arrives as an argument, and the function is otherwise pure. It is listed because its argument IS a reified "world at an instant" (`Ωσ`, kernel-1.0 §2), and because its result, `CompiledForm` (§1.1), is the single cleanest "carries what it was computed from" type in the census — smaller and older than `ProtectedManifest`, and outside the packages the wave's own brief pointed at. ^handle(gr-120) ^computes-from ^carries ^by-type ^recursion(none) ^borderline ^judgment ^confidence[0.7]>}
+
+## 3 — The grounding path in full
+
+{<`ground()`, harkness-core/src/ground.ts:566-657. Signature: `` ground(template: ScopeTemplate, workspace: WorkspaceRef, broker: Broker, options: GroundOptions): GroundOutcome ``. It takes an inert `ScopeTemplate`, a bare spelled `WorkspaceRef`, an injected `Broker`, and injected `{clock, sink, principal}` — never touches a real filesystem, clock or network itself; every world-read is delegated through one of those four seams (module header, ground.ts:11-14, 18-22). ^fact ^ground-signature>}
+
+{<Step by step, verified against the source: (1) `compileTemplate(template)` — pure, InertTemplate → ValidatedIR (329-389): normalizes the paper, computes `canonical = encodeCanonical(definition)` and `digest = digestDefinition(definition)` via the ir package, then immediately decodes its own canonical bytes back and re-checks the digest matches (377-386) — "hostile-input discipline, not a formality" (321). (2) `containsNeutral(template)` (605) — fail-closed BEFORE the broker is asked anything: an unreplaced `neutral-base` placeholder is refused with HK003 (606-618). (3) `broker.ground({definition: compiled.canonical, workspace, principal})` (625) — the ONLY place bytes, not the in-memory template object, cross to the broker: "the *text* crosses the seam: the broker re-decodes it itself" (620-622). This is gr-103. (4) on success, `freezeDeep({policyDigest: compiled.digest, workspace: grant.workspace, groundingRevision: grant.groundingRevision, plan: planOf(grant), principal, enforcement: ENFORCEMENT, groundedAt: clock.now()})` (646-654) builds the `ProtectedManifest`. (5) `groundedScope(template, manifest, clock, sink)` (656) closes over the still-uncompiled ORIGINAL `template` (not just the manifest) to answer `allows`/`explain`, because `matches()` needs the actual `Paper`/`Rule` tree, not its digest. ^fact ^trace ^ground-steps>}
+
+{<`ProtectedManifest`'s field list, verbatim, repeated here because item 3 of the brief asks for it beside the trace: `` { readonly policyDigest: string; readonly workspace: WorkspaceIdentity; readonly groundingRevision: string; readonly plan: GroundingPlan; readonly principal: PrincipalContext; readonly enforcement: EnforcementMode; readonly groundedAt: string } `` (types.ts:137-147). `policyDigest` is `digestDefinition` of the COMPILED SCOPE `Definition` — not of the manifest itself, not of the plan, not of the universe; it names the POLICY alone. It is computed once, in step 1, before the broker is ever called, and carried through unchanged. ^fact ^protected-manifest-digest-scope>}
+
+{<Where the digest is computed, and over what, precisely: `digestDefinition(d) = sha256(utf8(encodeCanonical(d)))` (ir/encode.ts:780-782), and `encodeCanonical` is defined over EVERY field of `Definition` (§1.2) EXCEPT the one thing that would make it non-reproducible across compiles — real time. `ground.ts`'s own compiled `Definition` pins `provenance.createdAt` to the hardcoded constant `PROVENANCE_CREATED_AT = "2026-07-27T00:00:00Z"` (168, used at 355), NEVER to `clock.now()` — "Real time never enters the digest: `createdAt` is the contract's constant, not the clock's reading" (157-159). Contrast `groundedAt` on `ProtectedManifest`, which DOES use the real (injected) clock (653) — so the manifest as a whole carries a real timestamp even though the POLICY digest inside it deliberately does not depend on one. ^fact ^judgment ^confidence[0.9] ^digest-excludes-real-time-manifest-does-not>}
+
+{<`matches()` vs `allows()`, precisely, because the brief calls this "the load-bearing question": `matches(templateValue: ScopeTemplate, action: ProposedAction): boolean` (scope.ts:320-322) is PURE Boolean-algebra membership — `evaluateForm(templateValue.paper, embed(action))` — "Registry- and workspace-blind by construction — no path is resolved, no snapshot is consulted, no principal is involved... **This is not an authority decision**" (312-318). It answers "does this template's extension contain this action", nothing more, and it CANNOT read a workspace because none is in its signature — the invariant is enforced by the absence of a parameter (iv-103). `GroundedScope.allows(action): ScopeDecision` (ground.ts:143, implemented at 780-782 via `decide()`) is TOTAL, audited, and workspace-aware: it first resolves the action against the frozen, INDEXED `plan` (`indexPlan()`, 549-564 — access map, write subtrees, listable dirs, denied symlinks, all pre-computed at grounding) and ONLY THEN, for `proc.exec` and for in-universe resources, ALSO calls `admits()` (677-683), which wraps `matches()`. So `allows()` = (the plan says yes) AND (the rule says yes, via `matches()`) — for `fs.list` the rule is never consulted at all (706-713, "Plan-decided, and it skips (d)"), which is the one branch where `allows()` does NOT reduce to "plan plus matches". `matches()` never reads the plan; `allows()` always reads the plan and sometimes also calls `matches()`. ^fact ^judgment ^confidence[0.9] ^matches-vs-allows>}
+
+{<`LocalBroker.revoke()` / `spawnScoped()`, and `groundingRevision`/`stale-revision`, precisely: `revoke(workspaceId)` (broker.ts:924-927) calls the private `#advance(workspaceId)` (1013-1018), which allocates the next canonical integer string for that workspace and NEVER reuses one — "every manifest issued at an earlier revision is stale from this moment on" (920-922). `spawnScoped()` (spawn.ts:272-320) checks staleness BEFORE consulting the plan at all: `` const current = broker.isCurrent(manifest.workspace.id, manifest.groundingRevision); const preflight = current ? scope.allows(action) : staleDecision(manifest, action, false); `` (283-284) — `staleDecision()` (180-192) manufactures a `ScopeDecision` with `reason: "stale-revision"`, `canonical: null`, WITHOUT ever calling `allows()` or touching the plan. So staleness is a gate IN FRONT OF the whole decision procedure, not a possible OUTCOME of it — `"stale-revision"` never comes out of `resolve()` in ground.ts; it only comes out of `staleDecision()` in spawn.ts. This is the "epoch at the spawn boundary" r-043 (below) credits the codebase with; §2's gr-104 is the durability caveat on it. ^fact ^judgment ^confidence[0.9] ^revoke-and-stale-revision>}
+
+{<`ResourceUniverse` and `planDigest`, precisely: `ResourceUniverse = {entries: readonly ResourceEntry[]; deniedSymlinks: readonly string[]}` (types.ts:110-113) is the RAW, undigested output of `LocalBroker.enumerateUniverse()` (gr-102) — a sorted list of every file/directory the workspace walk found (skipping dot-segments and `node_modules` wholesale, broker.ts:1047), plus every symlink path it refused to follow. It carries NO digest of itself. `GroundingPlan` (types.ts:124-134), built from it by `planFromUniverse()` (landlock-subset.ts:345-381), is the type that DOES carry a digest: `` planDigest = sha256(canonicalJson({decisions, writeSubtrees, listableDirs, deniedSymlinks})) `` (401-413) — a digest over the DERIVED per-file access decisions, write subtrees and listable directories, never over the raw `ResourceUniverse` directly. So the universe is the snapshot; the plan is the sealed, digested judgment computed from it; nothing digests the universe itself, and nothing ties `planDigest` back to a specific `ResourceUniverse` value except having been computed from it in the same call. ^fact ^judgment ^confidence[0.9] ^universe-vs-plan-digest>}
+
+{<Comparison against reviews/svrn3-math/review.rn, as instructed, three findings: ^comparison>}
+
+{<**r-032** (g-stratum-triad) settles: "Identity: the ProtectedManifest plus an `until`." Verified against the shipped type (types.ts:137-147, quoted in full above): there is NO `until`, expiry, or term field anywhere on `ProtectedManifest`, nor on `GroundingPlan`, nor on `BrokerGrant`. The review's identity claim is therefore a PROPOSAL for what should be added, not a description of what ships — the code and the review agree on this (the review calls it "settled qualified", not "confirmed shipped"), but it is worth stating plainly for the design wave: today's identity for staleness purposes is the compound key `(workspace.id, groundingRevision)`, checked by `isCurrent()` (broker.ts:913-916), not a digest and not a term. ^fact ^judgment ^confidence[0.9] ^cites(r-032) ^no-until-field-ships>}
+
+{<**r-036** (p-033) settles: "The relocated claim — a resource indexed by a snapshot, the `ResourceUniverse` with its plan digest — is true and is what ships." Verified, with one precision the review's own phrasing invites a reader to blur: `ResourceUniverse` ITSELF carries no plan digest (confirmed above); the plan digest belongs to `GroundingPlan`, the type COMPUTED FROM the universe, not the universe type itself. The review's "identity(resource-universe)" tag (review.rn:163) and its prose ("the `ResourceUniverse` with its plan digest") are correct as a description of the PIPELINE (a universe, at a snapshot, gets digested into a plan) but would be imprecise as a description of a single TYPE — no such combined type exists in the source; it is two types and one function between them (`planFromUniverse`). The review's own TOCTOU citation is exact: `ground.ts`'s `canonicalizeResource` comment (393-399) says "No filesystem is consulted: `allows()` decides against the frozen snapshot, so resolving a path against the live disk would be exactly the TOCTOU invariant 7 forbids" — precisely the hazard r-036 names. ^fact ^judgment ^confidence[0.85] ^cites(r-036) ^universe-and-plan-are-two-types-not-one>}
+
+{<**r-043** (p-035-e) settles: "main already has an epoch at the spawn boundary (`revoke` advances `groundingRevision`; `spawnScoped` denies `stale-revision`)." Verified exactly as stated — see the trace above; both mechanisms exist precisely as described, at the cited call sites. The one addition this census makes, not present in the review: the epoch is held in `LocalBroker.#revisions`, a private in-memory `Map` with no persistence (broker.ts:753), so the epoch's guarantee holds for the LIFETIME OF ONE BROKER PROCESS, not durably — see gr-104. This does not contradict r-043's settlement; it prices one more thing the review did not have occasion to check, since the review's areas were reading the type/logic level and this census was reading the constructor. ^fact ^judgment ^confidence[0.85] ^cites(r-043) ^epoch-confirmed-plus-a-durability-caveat>}
+
+## 4 — Invariants
+
+{<Every invariant below is stated somewhere in this area's code or comments; the interesting axis, per the brief, is HOW each is actually enforced — by the type system, by a runtime check, by convention/comment only, or by an external grep-based conformance test. They span the full range, and the range itself is a finding: this area's strongest guarantees (append-only audit, the field restriction, canonical ordering) are enforced OUTSIDE the type system, by hand-written runtime checks duplicated 2-5 times over. ^method>}
+
+{<**iv-101.** "no process/user/agent will EVER use a scope —— only visas" (Sarthak's own words, quoted in CONTEXT.rn §2 from proposal-0904; the shipped law it names is harkness-grounding-1.0 amendment 1). Enforced BY TYPE at ordinary call sites: `ScopeTemplate = {paper: Paper}` (types.ts:74-76) and `GroundedScope = {manifest, allows, explain}` (ground.ts:140-145) share no field, so `scopeTemplateValue.allows(...)` is a compile error, not a runtime trap, for any caller that does not cast. It is ADDITIONALLY enforced by a RUNTIME CHECK for callers who DO cast around the type system: `templateAllows()` (scope.ts:332-334) throws `HarknessError("HK001", UNGROUNDED_SCOPE_ERROR)` unconditionally, and `requireGrounded()` (spawn.ts:165-177) independently re-checks `typeof candidate.allows !== "function"` on an `unknown` value before trusting it as a `GroundedScope`. Verified by grep: every real call site of `templateAllows` casts its argument (`as never` in conformance/harkness/grounding-contract.ts:77, `as never` in composition-invariants.ts:800) — the function exists ONLY to catch code that has already defeated the type system. ^handle(iv-101) ^enforced-by(type,runtime-check-for-casts)>}
+
+{<**iv-102.** "A scope is a statement about *what operation on what resource*" — the field restriction (scope.ts:5-9, kernel-1.0 §1.2.1). Enforced by RUNTIME CHECK, independently TWICE: `checkFields()` (scope.ts:108-142) at template construction, and `checkScopeFields`/`checkScopeForm` (broker.ts:495-546) at the broker's hostile re-decode — "A scope template constructor enforces this in core (HK002), but a broker that trusted that would be trusting the sender" (broker.ts:490-493). NOT enforced by type: `Rule`'s `ScalarField` union (kernel/types.ts:63-70) permits all 7 WorkAtom fields, including `process`/`before`/`after`; nothing in `Rule`'s type restricts a scope's clauses to `operation`/`resource` only. ^handle(iv-102) ^enforced-by(runtime-check,duplicated-twice)>}
+
+{<**iv-103.** "membership is not authority" — `matches()` is pure and workspace-blind (scope.ts:312-322). Enforced BY TYPE, unusually: the guarantee holds because the function's SIGNATURE has no workspace/plan parameter at all — `matches(templateValue: ScopeTemplate, action: ProposedAction): boolean` cannot read a workspace it was never given. Enforcement by absence of a parameter, not by a check. ^handle(iv-103) ^enforced-by(type-via-signature)>}
+
+{<**iv-104.** "Deep-frozen at grounding (Object.freeze, recursively); never mutated after" (types.ts:136). Enforced by TYPE (every field of `ProtectedManifest` and its nested interfaces is `readonly`) REINFORCED by a RUNTIME CHECK: `freezeDeep()` (ground.ts:445-457) clones and recursively `Object.freeze`s the whole manifest so that even a caller who casts away `readonly` (or a plain-JS caller with no `readonly` at all) cannot mutate it — "Cloning matters as much as freezing: the manifest must not alias structures the broker still holds" (441-444). ^handle(iv-104) ^enforced-by(type-plus-runtime-check)>}
+
+{<**iv-105.** "there is deliberately no composition method and no mutator [on `GroundedScope`] — a policy change is a new `ground()` at a new revision" (ground.ts:663-667, pin 4). Enforced BY TYPE: the declared `GroundedScope` interface (ground.ts:140-145) simply has no such method; there is nothing to call. ^handle(iv-105) ^enforced-by(type)>}
+
+{<**iv-106.** Fail-closed: "Operational failures — unknown operation, unknown resource, unauthenticated workspace, stale revision, broker errors — are denials with audit, never throws" (types.ts:194-198). Enforced by CONVENTION across every catch-all in `ground()`'s `denied()` helper (ground.ts:574-587) and `LocalBroker.#evaluate()`'s outer try/catch (broker.ts:1002-1009), which turns an unforeseen throw into `{ok:false, errors:[HK006 …]}` rather than letting it propagate. NOT enforced by type — nothing prevents a future edit from `throw`ing on a new branch instead of returning a denial. ^handle(iv-106) ^enforced-by(convention)>}
+
+{<**iv-107.** "Symlinks are never entries (§2.2.2); they are denied and listed instead" (types.ts:104) — "never followed". Enforced by RUNTIME CHECK in the enumeration walk: `dirent.isSymbolicLink()` is checked BEFORE `isDirectory()`/`isFile()` (broker.ts:1050-1055), "Checked before... which are false for a link anyway — stating the order makes the 'never followed' guarantee legible." ^handle(iv-107) ^enforced-by(runtime-check)>}
+
+{<**iv-108.** Staleness: "a manifest issued at a revision the broker has moved past is not authority any more" (spawn.ts §2.4.1(b)). Enforced by RUNTIME CHECK: `broker.isCurrent(...)` gates `scope.allows(...)` in `spawnScoped()` (spawn.ts:283-284). NOT by type: `ProtectedManifest.groundingRevision` is a bare `string`; nothing ties its liveness to the broker's current state statically. ^handle(iv-108) ^enforced-by(runtime-check)>}
+
+{<**iv-109.** "Real time never enters the digest: `createdAt` is the contract's constant, not the clock's reading" (ground.ts:159-160). Enforced by CONVENTION: a hardcoded constant, `PROVENANCE_CREATED_AT = "2026-07-27T00:00:00Z"` (168), is substituted for a real clock read at exactly the one call site that would otherwise use it (355). Nothing in the type of `Provenance.createdAt: IsoUtcTimestamp` (ir/types.ts:98) distinguishes "a real timestamp" from "a frozen placeholder" — both are the same branded string. ^handle(iv-109) ^enforced-by(convention)>}
+
+{<**iv-110.** Canonical ordering "by Unicode code point, not by UTF-16 code unit" — restated near-verbatim as an independent hand-written `compareCodePoints` in at least FIVE files: kernel/rule.ts:524-536, kernel/evaluate.ts:128-140, ir/encode.ts:160-172, harkness-run/broker.ts:135-147, harkness-run/landlock-subset.ts:81-92. Enforced by CONVENTION — five separate implementations, none imported from a shared source, verified identical only by reading each (and, presumably, by conformance tests comparing digests across packages, which this census's area does not itself contain). ^handle(iv-110) ^enforced-by(convention,duplicated-five-times)>}
+
+{<**iv-111.** Closed-key-set hostile-input discipline — "unknown field" rejects. THREE independent implementations: ArkType's structural schema (scope.ts's `envelopeSchema`, 338-343, and audit.ts's `auditRecordSchema`, 72-85) rejects extra keys by construction; ir's hand-rolled `checkKnownKeys()` (encode.ts:796-812); harkness-run's hand-rolled `checkKnownKeys()` (broker.ts:245-259, a near-identical but textually separate function). Enforced by RUNTIME CHECK, duplicated three ways across two different mechanisms (ArkType vs hand-rolled). ^handle(iv-111) ^enforced-by(runtime-check,duplicated-three-ways)>}
+
+{<**iv-112.** Append-only audit: "`AuditSink` has exactly one method and no update/delete surface exists anywhere in M3" (audit.ts:9-10). Enforced by TYPE — the `AuditSink` interface (ground.ts:130-132) declares exactly one method — REINFORCED by the WEAKEST enforcement tier this census found: "conformance greps both [the class and the SQL]" (audit-store.ts:10-11) — an external, textual, grep-based check of the SOURCE FILE, not a runtime assertion inside the module at all. ^handle(iv-112) ^enforced-by(type,plus-external-grep-conformance-test)>}
+
+{<**iv-113.** The triple audit binding: "every grounding and every decision appends a record binding `{policyDigest, workspaceIdentity, groundingRevision, canonicalResourceDecision, enforcement, timestamp, principalContext}`" (audit.ts:11-16, authority-model-1.0 §6). Enforced by TYPE (`AuditRecord`'s fields are all required/non-optional, audit.ts:40-55) REINFORCED by RUNTIME CHECK (`auditRecordSchema`, an ArkType validator requiring every field, audit.ts:72-85, invoked by `validateAuditRecord()` at every `SqliteAuditStore.append()`, audit-store.ts:162). ^handle(iv-113) ^enforced-by(type-plus-runtime-check)>}
+
+{<**iv-114.** Reject, never approximate: "an unrepresentable policy is *rejected*, never quietly approximated by a wider one... in advisory mode exactly as in native" (landlock-subset.ts:9-10, pin 3). Enforced by RUNTIME CHECK: `validateRepresentable()` (landlock-subset.ts:285-311), called at broker.ts:963-979 as step 3 of grounding, BEFORE the universe is even enumerated — a policy the Landlock subset cannot express faithfully is refused with HK006 before any filesystem walk happens. The claim that native mode enforces the identical rule is `^unverified` from this area alone — it depends on the Rust `harkd`'s own `compile_plan`/`add_exec_rules` (ground.rs:120-151, harkness-policy's compiler) refusing the same inputs, which this census read for shape (§1.6) but did not exhaustively verify clause-by-clause against the TS `validateRepresentable`. ^handle(iv-114) ^enforced-by(runtime-check) ^unverified(rust-side-exact-equivalence)>}
+
+{<**iv-115.** Round-trip canonicity: "bytes cross the seam, the broker re-decodes the canonical text itself and the object never leaves this module" (ground.ts:12-13). Enforced by RUNTIME CHECK, in THREE independent layers: `compileTemplate()`'s own decode-and-compare (ground.ts:377-386); the broker's fully independent re-decode, `decodeScopeDefinition()` (broker.ts:565-721), ending in its own canonical-JSON re-encode comparison (707-712); and ir's `decodeDefinition()`, used elsewhere in the stack, with the identical re-encode-and-compare discipline (encode.ts:1004-1022, `IR006`). Three separately written implementations of "these bytes must equal their own canonical re-encoding." ^handle(iv-115) ^enforced-by(runtime-check,duplicated-three-ways)>}
+
+{<**iv-116.** `ENV_ALLOWLIST`: "Exactly the eight names §2.4 pins" (spawn.ts:71-80). Enforced by RUNTIME CHECK: a `for...of` loop over the array filters `{...process.env, ...extras}` down to only the named keys (`childEnv()`, spawn.ts:205-217). NOT closed by type — `ENV_ALLOWLIST: readonly string[]`, not a literal tuple, so there is no derived union type (contrast `KNOWN_OPERATIONS`/`KnownOperation`, core/types.ts:40-49, which DOES use `as const` to let a type be derived from the const array — the same closing-the-vocabulary move, applied in one place and not the other). ^handle(iv-116) ^enforced-by(runtime-check)>}
+
+{<**iv-117.** H3v2's native/advisory audit-record equality, explicitly excluding `enforcement` (definitional) and `timestamp` (both pinned to one fixed `CLOCK` in this driver, but genuinely separate observations in production) — `COMPARED_AUDIT_FIELDS` (battery-native.ts:673-681). Enforced by RUNTIME CHECK (`compareNativeDenialRecord()`, 700-735) — the single most rigorous enforcement in the whole area, explicitly framed in its own comments as a THEOREM with a named falsifiability suite ("Weakening `COMPARED_AUDIT_FIELDS`... is a named mutation in the H3v2 discipline sweep... it must make that field's dedicated falsifiability test fail", 696-698). Still, at bottom, an array-driven field-by-field runtime comparison, not a type-level constraint. ^handle(iv-117) ^enforced-by(runtime-check,explicitly-theorem-framed)>}
+
+{<**iv-118.** "Both packages re-export their public surfaces flat from `src/index.ts`; no deep imports by any consumer" (m3-interfaces.rn §0, echoed in harkness-core/index.ts:4-5, harkness-run/index.ts:4-8, and soverain-kernel/index.ts:4-9, soverain-ir/index.ts:4-7). Enforced by CONVENTION: named (not `export *`) re-exports in harkness-run's index.ts specifically so that "'and nothing else' is checkable by reading this file" (harkness-run/index.ts:13-14) — a human-readability discipline, not a tool-enforced boundary. Whether an automated import-boundary linter (eslint, dependency-cruiser, or similar) exists elsewhere in the monorepo to enforce "no deep imports" mechanically is `^unverified` — none of the five packages in this area contains such a rule itself. ^handle(iv-118) ^enforced-by(convention) ^unverified(external-lint-rule-exists)>}
+
+## 5 — What is not a type but should be
+
+{<Ranked roughly by how much of the wave's own framing (H1-H6, CONTEXT.rn §3) each one speaks to. These are candidates only — the design agents rule on them. ^method>}
+
+{<**The visa/scope split is real for `ScopeTemplate`/`GroundedScope`, and real for almost nothing else in this area.** iv-101 shows the type system already enforces "no process will EVER use a scope, only visas" at ordinary call sites. But every OTHER value this census found that is "computed from a world and then used" — `WorkspaceIdentity`, `ResourceUniverse`, `NativeTools`, the output of `detectNativeTools()`, a bare `specPath` string from `groundViaHarkd()` — is a PLAIN interface or a bare string, indistinguishable at the type level from a hand-built fake with the same shape. `ScopeTemplate` vs `GroundedScope` is the ONE place in five packages where "ungrounded template" and "grounded, decidable thing" are nominally different types; everywhere else, the same distinction (a snapshot before vs. after it was authenticated/enumerated/digested) exists only in prose and constructor discipline. This is the most direct, most literal instance of H6's claim that "the stack already knows it" — and of how narrowly. ^candidate ^cites(h-6) ^scope-vs-visa-is-the-one-real-instance>}
+
+{<**`DefinitionRef` carries an id and a digest but no static claim about what kind of `Definition` it names.** `ProcessBody`'s five fields (`goal`, `substrate`, `criteria`, `method`, `scope`) are all typed `DefinitionRef` (ir/types.ts:101-108) — the same type, even though by convention (definition-protocol-1.0 §2) each must resolve to a `Definition` of a specific, different `kind`. A `DefinitionRef<K extends DefinitionKind>` (or five distinct branded ref types) would make `ProcessBody.scope: DefinitionRef` a claim a checker could verify against whatever resolves it, rather than a comment. This is H2 ("reference and never containment") with its one open question: a reference to WHAT. ^candidate ^cites(h-2)>}
+
+{<**Every digest field in this area is a bare `string` (or a regex-shaped branded string), never a value tied by the type system to the bytes it must equal.** `ProtectedManifest.policyDigest`, `GroundingPlan.planDigest`, `DefinitionRef.digest`, Rust's `LandlockRulesetSpec.spec_digest`/`plan_digest` — none of these types statically constrain "this string equals `sha256(canonical-encoding-of-that-other-value))`"; that binding is enforced only by which CONSTRUCTOR built the value (`refOf`, `planFromUniverse`, `digest_core`), and only CHECKED, at runtime, at hostile-decode boundaries (`decodeDefinition`'s re-encode comparison, `decodeScopeDefinition`'s canonical-JSON comparison, Rust's `digest_core` recompute-and-compare) — never for a value built in-process by ordinary construction. A `DigestOf<T>` brand or phantom parameter, checked once at the smart constructor and trusted everywhere else BY TYPE rather than by "which function built this", is the single largest "make checkable" opportunity this census found — it would turn iv-115's three independently-hand-written round-trip checks into one property of one type. ^candidate ^cites(h-1,h-6) ^digest-fields-are-untyped-relative-to-their-referent>}
+
+{<**A `ScopeRule` refined to `{field: "operation" | "resource"}` does not exist; two independent runtime walkers (`checkFields`/`checkScopeFields`, iv-102) stand in for it.** `Rule`'s `ScalarField` admits all 7 WorkAtom fields; a scope's rule may only ever use 2 of them, and this is checked, twice, by walking the tree at runtime. A field-restricted variant of `Rule` (or a generic `Rule<F extends ScalarField>`) would let `ScopeTemplate.paper` be typed as `Form<"paper", Rule<"operation"|"resource">>`, collapsing both walkers into one compile-time constraint — directly serving "make checkable" for the field the design wave itself is built around (a SCOPE's whole reason to exist). ^candidate ^cites(h-1)>}
+
+{<**`LauncherRun.stdout: string` conflates a child process's real output with an out-of-band provenance channel.** The native launcher's own real environment carries `HARKNESS_POLICY_DIGEST` (spawn.ts:213, and the Rust `launch.rs` equivalent), and the static child echoes it as a `"DIGEST:"`-prefixed line so H3v2 can observe what digest a real run enforced under (battery-native.ts:530-536, `DIGEST_STDOUT_PREFIX`) — but the TYPE `LauncherRun` (886-890) has no `observedPolicyDigest` field; every caller who wants it must know the magic prefix and re-parse `stdout` by hand (`observeNativeDenial()`, 800-814). A structured field, populated by the same parse at the one place the run actually happens, would make this provenance a property of the type instead of a string convention known to exactly one function. ^candidate ^cites(h-6)>}
+
+{<**`Explanation.nodes: readonly ExplainNode[]` is a flattened tree, addressed by a `path: readonly number[]` field rather than nested structurally.** `trace()` (kernel/evaluate.ts:278-302) builds a pre-order LIST of nodes, each carrying its own root-relative path, rather than a `FormExpr`-shaped nested `ExplainNode` (which would mirror the recursive `FormExpr` it explains). This is a real, working alternative to structural recursion — "recursion by address" instead of "recursion by containment" — used nowhere else in the area, and worth the design agents' attention as a THIRD recursion shape beside containment and reference. ^candidate ^cites(h-1,h-2) ^a-third-recursion-shape>}
+
+{<**`WorkspaceRef.root: string` and `GroundRequest.definition: string` are, by the code's own account, not capabilities.** "a path string is never a capability" (broker.ts:12) and "carries NO authority until a broker authenticates it" (types.ts:90) are both stated in comments about BARE `string` fields with no type distinguishing "a spelled, untrusted path" from any other string. This is very likely UNTYPABLE in TS's static system as stated (verifying a live filesystem path or trusted byte-string genuinely requires a runtime syscall/hash), which is itself worth recording: not every invariant in this census is a missed opportunity, and this pair is a candidate for "this is why `Broker` exists as a seam" rather than for a refinement type. Recorded here because the brief asks for it, not because a fix is obvious. ^candidate ^cites(h-6) ^may-be-untypable>}
+
+{<**`CanonicalAction.resource: string` is called "canonical" but nothing marks that it passed through `canonicalizeResource()`.** (core/types.ts:65-69, function at ground.ts:400-414). The distinction between a "spelled" resource string and a "canonicalized" one exists only in the NAME of the interface and the discipline of which function is allowed to construct one — `CanonicalAction` has no brand, so a hand-built `{operation:"fs.read", resource:"../../etc/passwd"}` type-checks as a valid `CanonicalAction` even though it could never have come out of `canonicalizeResource()` (which strips `..` segments, ground.ts:406-408). A branded `CanonicalPath` (paralleling `soverain-ir`'s own brand idiom for `Sha256Hex`/`IsoUtcTimestamp`) would close this. ^candidate ^cites(h-1)>}
+
+## 6 — Close
+
+{<record: type-census-close
+schema: soverain/type-census@1
+id: census-auteur-and-kernel-2026-09-04
+counts: 125 exported types (alias/interface/class) across 17 primary source files in 5 packages, plus 6 Rust structs read for cross-confirmation (§1.6); 20 grounded-object candidates (gr-101…gr-120), split exactly evenly — 10 tagged `^by-type` (gr-101, gr-103, gr-105, gr-106, gr-107, gr-108, gr-116, gr-117, gr-118, gr-120) and 10 tagged `^by-convention` (gr-102, gr-104, gr-109, gr-110, gr-111, gr-112, gr-113, gr-114, gr-115, gr-119) — a 50/50 split this census did not expect going in and verified by re-counting rather than by first impression; 18 invariants (iv-101…iv-118), counted exactly by their own `^enforced-by` tags: type-only 2 (iv-103, iv-105), type-plus-runtime-check 3 (iv-101, iv-104, iv-113), runtime-check-only 8 (iv-102, iv-107, iv-108, iv-111, iv-114, iv-115, iv-116, iv-117 — five of these duplicated across two or more independent implementations), convention-only 4 (iv-106, iv-109, iv-110, iv-118), and one type-PLUS-external-grep-conformance-test (iv-112, the append-only audit rule — the type closes the surface to one method and a separate textual test greps the source to keep it that way). No invariant in this area is enforced SOLELY by the type system without any runtime backstop, except iv-103 and iv-105, both of which work by a method's or interface's OMISSION of a capability rather than by a refinement.
+exactly-two-recursive-families: kernel's Rule/FormExpr/Form<B> (containment) and ir's Definition/DefinitionRef/ProcessBody (reference) — of ~125 exported types, roughly 118 are flat.
+comparisons-made: r-032 (no `until` field ships), r-036 (universe and plan are two types, not one, contra a possible reading of the review's own prose), r-043 (confirmed exactly, plus a durability caveat on the in-memory revision ledger)
+next: ty-/lw- design agents propose types and laws against these findings; the orchestrator folds this census with the other census areas
+^census ^close>}
