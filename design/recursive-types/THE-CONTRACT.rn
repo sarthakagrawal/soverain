@@ -43,10 +43,18 @@ status: the decisive reading of the project. It refutes two of the orchestrator'
 
 {<The one wager of the orchestrator's that the contract strengthens rather than refutes is the oracle seal, `ty-014`. Nothing in the contract covers a judgment, because every sort it names has a deterministic extension. A portrait's reading, an analyst's verdict, a merge gate's approval and his own answer on a design question are none of them decidable, and the contract's machinery still fits them exactly: an intension that is the claim, guidance that is the reasoning, provenance that is the judge, a source digest that is what was judged, and an import graph that is what it was judged over. What cannot be verified can still be sealed, and sealing is what makes a later reader able to ask whether the thing judged has changed since. ^judgment ^confidence[0.85] ^the-surviving-wager>}
 
+## 6 — The recursion is built, validated, and empty
+
+{<`importGraph` is the reference recursion of the whole stack, and it is populated in exactly one place in the shipped code: `packages/sprint-core/src/manifest.ts:129`, where a sprint step carries a single reference to its successor — `importGraph: successor === null ? [] : [refOf(successor)]`. Every other construction sets it to the empty array, including the compiled scope template that grounding produces (`packages/harkness-core/src/ground.ts:360`). The graph therefore has a maximum out-degree of one, one edge kind, and one producer. ^finding ^fact ^confidence[0.95] ^one-line>}
+
+{<The validation around it is complete and severe. The encoder requires the array to be sorted by id ascending and revision numerically ascending and refuses to re-sort it (`packages/soverain-ir/src/encode.ts:515-556`, diagnostics IR003 and IR005), rejects duplicate entries by id and revision, and checks every entry's key set against exactly id, revision and digest at decode (encode.ts:985-990). The broker validates the same field independently in `packages/harkness-run/src/broker.ts:650-660` under HK004. Two packages validate, in two error families, a field that one line writes. ^finding ^fact ^confidence[0.95] ^validated-twice>}
+
+{<That is the state of the recursion he asked to maximize, said as plainly as the evidence allows: the machinery for a content-addressed, revision-bound, digest-carrying reference graph over every definition in the stack is designed, frozen in a v1 contract, implemented, and validated in two independent packages — and the graph it maintains is a linked list of sprint steps. Nothing else in soverain references anything. The proposal this project owes him is therefore not "build a recursive type system"; it is "populate the one you built", and the first two edges to add are the ones the census and the parameter lemma already name: a grounded scope pointing at the world it was grounded against, and a record of the fleet's corpus pointing at what it was made from. ^judgment ^confidence[0.85] ^populate-what-you-built ^the-real-ask>}
+
 {<record: architecture-note-close
 schema: soverain/architecture-note@1
 id: the-contract-2026-09-04
-read: specs/normative/definition-protocol-1.0.md in full (89 lines); specs/normative/CONFLICTS.md in full (21 lines)
+read: specs/normative/definition-protocol-1.0.md in full (89 lines); specs/normative/CONFLICTS.md in full (21 lines); every importGraph occurrence in packages/ (28 hits, one of them a write)
 refuted-of-my-own: h-1 and ty-008 by prohibition 2 and CONFLICTS row 9; ty-012 and ty-002 and ty-003 and ty-005 as proposals, since the contract already specifies them
 next: the design wave builds the lifts package, the grounds taxonomy, and the corpus sorts; the approval wave rules on the corpus sorts, which are the only genuinely new thing proposed
 ^architecture-note ^close>}
