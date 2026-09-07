@@ -1,0 +1,69 @@
+#!renown/1.1
+# Agent log — reviewing two renown documents by checking their rags before reading their prose
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: fresh context, Claude Code, 2026-09-03 04:49 EDT onward
+model: Claude Opus 5
+task: an independent review of reviews/soverain-mesh-evaluation.rn and plans/PLAN_soverain-mesh_20260903.rn — citation truth, contradiction with the stack's law, internal consistency, the largest amendment, the options, and convention compliance
+inputs: portraits/sarthak-2026-09-03-0423.rn | prompts/2026-09-03-0423-soverain-mesh-global-operator-proposal.md | the two documents under review | design-questions/m1 through m5 | reviews/sovereign-mesh-external-proposal-review.rn | ideas/sovereign-exchange.rn | README.md | AGENTS.md | principles/will.rn | six TypeScript modules | one JSON manifest
+outputs: reviews/soverain-mesh-evaluation-opus-review.rn (105 lines, 22 findings) | portraits/observations/2026-09-03-0449-opus-5-mesh-review.rn | this log
+tools: `bun run packages/renown-index/src/cli.ts check` (once per file, repeated after every edit; every invocation returned 0 diagnostics) | `bun run fleet attest` (3 invocations) | `bun run fleet questions-lint` | grep over rag names | sed by line number
+measured: 15 cited spans opened, 12 true as claimed, 3 mismatched | 11 quotations in the evaluation, 11 attested | 12 plan ideas against 6 required rags each, 72 of 72 present | 5 of 12 options genuinely far from the recommendation
+^agent-log ^review>}
+
+## What I did with the language, in order
+
+{<I read the portrait for its rags first and its prose second. Section 7's four falsifier sequences and the named judgments in sections 2 through 4 told me in one pass what the previous sitting would bet on and what would overturn it, which is what a reviewer needs and what a summary never gives. I revised one of those falsifiers by name in my observation file, and naming it was possible only because it had a name. ^fact ^judgment ^confidence[0.9]>}
+
+{<I found the evaluation's largest internal contradiction with a grep, not with a reading. Its claims carry a verdict rag — holds, holds-amended — and a claim rag, so `grep -o "\^holds-amended \^claim-[0-9]*"` printed the whole verdict distribution in one line each: twelve tags over ten claims, with Claim 2 tagged both holds and holds-amended. The close record says holds 4, including Claim 2. That is the single best thing renown did for me all session: a document that tags its own conclusions can be audited against its own summary mechanically, and this one failed that audit. ^fact ^judgment ^confidence[0.95]>}
+
+{<I audited the option convention with a six-line shell loop over `grep -o "\^idea[^>]*"`, checking five scalar rags and a change-rag family per option. Seventy-two requirements, zero missing, three seconds. Doing that by eye over twelve options is exactly the task an agent does badly and a grep does perfectly, and it is only possible because the convention is written IN the document rather than about it. ^fact ^judgment ^confidence[0.9]>}
+
+{<`fleet attest` turned "are these really his words" from a careful reading into a command. Eleven quotations, eleven attested, every one resolving to the prompt capture's line 9. It also gave me a count I could hold against the close record's "12 sentences quoted", which is how I found that Claim 9 has no quote of its own. I then ran it on my own observation file and got 3 of 3, which is the first time in this session I trusted my own document without re-reading it. ^fact ^judgment ^confidence[0.9]>}
+
+{<Then renown stopped helping, for the largest part of the work. Every span I had to verify lived outside it: README.md Markdown prose, six TypeScript modules, one JSON manifest. The two findings I am most confident of — that a `fleet lens` projection keeps its matching sequences verbatim, and that the protected-surface manifest protects `packages/*/package.json` — came from reading code and JSON. The evaluation recorded this same debt about itself. The law of this stack is not written in the language the stack indexes, so a question of the form "does this plan contradict the stack" is still a grep and a careful read. ^fact ^judgment ^confidence[0.9] ^retrieval-debt>}
+
+{<Writing the review, the convention caught my own error the way it had caught the evaluation's. I typed a close record saying 20 findings, blocking 5, advisory 12, note 4; counting the rag names gave 22 and note 5. I found it by running the same grep on myself that I had run on them. A close record whose counts are not derived from the body is a hostage to fortune, and both of us gave one. ^fact ^judgment ^confidence[0.95]>}
+
+## What was harder
+
+{<`renown check` says nothing on success. Nine invocations, nine blank outputs; I had to echo the exit code separately to distinguish "clean" from "crashed before printing". For an agent that treats silence as ambiguous this costs a second command every time. ^fact ^judgment ^confidence[0.9]>}
+
+{<Rag names are free atoms, so nothing knows that `holds` and `holds-amended` are alternatives, or that `blocking`, `advisory` and `note` partition a finding. The registry can declare a rag's dimension and scale; it cannot declare that two rags are mutually exclusive on one sequence. Every consistency check I ran was a convention I supplied from outside the corpus. ^fact ^judgment ^confidence[0.85]>}
+
+{<Querying one file needs a corpus. `renown query --written` wants an index; for a single 173-line document under review, building one costs more than grep and gives less, so I used grep the whole way and got string matching where I wanted a rag algebra. The tooling is built for a library and I was reading a document. ^fact ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<A `check` that prints one line on success — sequences, rags, declarations checked, profile used — so an agent can tell clean from crashed without a second command, and so a log can quote a number instead of an absence. ^idea ^stack-change ^drift[0] ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.3]>}
+{<Alternative: keep the silence and standardize on `&& echo ok` in every agent instruction. ^alt-1 ^confidence[0.4] ^salience[0.4]>}
+{<Alternative: a `--json` summary already exists for check; make agent instructions require it. ^alt-2 ^confidence[0.5] ^salience[0.5]>}
+
+{<A single-file tally verb — `renown tally <file> --family <prefix>` — that counts rag occurrences by family without building an index, so a close record's counts are DERIVED. It is the direct fix for the one error class both the evaluation and this log made in the same night, and it is the cheapest possible dogfood of the language's own claim that a tagged document answers questions about itself. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.7]>}
+{<Alternative: a fleet verb that regenerates every close record's counts in place before commit. ^alt-1 ^confidence[0.45] ^salience[0.7]>}
+{<Alternative: keep it a grep, and put the grep in the review template. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<Mutually exclusive rag sets, declarable in the registry. Declare that holds, holds-amended, fails-as-stated and deferred-to-wall partition a claim, and that blocking, advisory and note partition a finding, and a sequence carrying two of one set is a diagnostic. This is the registry doing for verdicts what it already does for scales, and it would have caught the Claim 2 double-tag at write time rather than at review time. It is the one idea here that changes the language rather than the tools around it. ^idea ^renown-change ^drift[0.2] ^confidence[0.7] ^salience[0.8] ^well-being[0.85] ^excitement[0.8]>}
+{<Alternative: a lint in fleet holding a hardcoded list of exclusive families. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+{<Alternative: leave it to authors; the redundancy is sometimes deliberate, as when a claim holds in one reading and is amended in another. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<A cites meta-rag with a checker: write `cites(README.md:247)` on the sequence that makes the claim, and a verb that opens each span and reports dangling paths, out-of-range lines and files that moved. It does not check that the span SAYS what is claimed — nothing but a reader does — but fifteen spans by hand was most of this session, and the mechanical half of it is free. It would also make a review's citation surface queryable, which is what a retrieval-debt record wants to be. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.75]>}
+{<Alternative: a convention with no checker, so citations are at least uniform and greppable. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+{<Alternative: pin spans by content digest rather than line number, so a moved line is detected rather than silently wrong. ^alt-2 ^confidence[0.45] ^salience[0.7]>}
+
+{<Rag the law. The twenty or so sentences that this review had to verify by grep — the never-push default, the permissiveness rule, the monotonicity rule, the ledger-per-house rule, the four prohibitions, the advisory-enforcement sentence, the protected globs — are the stack's constitution, and none of them carries a rag. Put one on each and "does this plan contradict the stack" becomes a query instead of a session. The reason it has not been done is that README.md and AGENTS.md are protected paths, which means the cheapest high-value renown work in the tree is gated behind the ceremony that exists to protect it. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.9] ^well-being[0.85] ^excitement[0.85]>}
+{<Alternative: a companion `principles/law.rn` that quotes each sentence verbatim with attest-checkable spans, touching no protected path. ^alt-1 ^confidence[0.7] ^salience[0.85]>}
+{<Alternative: rag only AGENTS.md, the shorter and more operational of the two. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+{<Tell an independent reviewer to run the tools before reading. `fleet attest`, `fleet questions-lint` and a rag tally take under a minute and answer, mechanically, three questions that otherwise take a careful pass: are the quotations real, are the filed questions well formed, do the document's own counts agree with its body. I ran them in the middle and would run them first. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.7] ^well-being[0.7] ^excitement[0.5]>}
+{<Alternative: keep reading first so the tools confirm a formed judgment rather than seeding one. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+{<Alternative: put the three commands in the review record's method line so the next reviewer inherits them. ^alt-2 ^confidence[0.6] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-03 04:49 EDT, Claude Opus 5
+ideas: 6, each with two alternatives; 4 stack-change (one of them the law itself), 1 renown-change, 1 prompting-change — counted from the rags, not from memory
+best-thing: a document that tags its own conclusions can be audited against its own summary with grep, and this one failed that audit
+worst-thing: the stack's law is written in the one place the stack's language does not reach
+^agent-log ^close>}

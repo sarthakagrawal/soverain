@@ -1,0 +1,542 @@
+#!renown/1.1
+# Manifest rags — the word that is also its own link, steelmanned and then broken
+
+## Status
+
+{<DRAFT — an evaluation of Sarthak's proposal of 2026-09-07 19:16 EDT, quoted
+byte for byte in section 1, answering his instruction "steelman and break that
+down". It evaluates and amends renown-replaces-html-proposal.rn (this session,
+2026-09-04), whose section 4 proposed a different fix for the same defect.
+^status ^draft ^evaluation ^user-directive>}
+
+{<Sources: specs/normative/renown-spec-1.0.md — sections 3.2 (the EBNF), 3.3
+rules 5 through 12, 4.6 (the registry), the D3 note at the head of the file, and
+invariant I3; specs/normative/renown-spec-1.1.md section 2 (the name grammar
+delta); renown-replaces-html-proposal.rn; portraits/sarthak-2026-09-03-0423.rn
+(the mesh sitting, read for the privacy partition); prompts/2026-09-04-0528 and
+prompts/2026-09-07-1916. Every grammar claim below is quoted or derived from the
+normative files and can be checked against them by line. ^sources ^provenance>}
+
+---
+
+## 0 — The verdict, before the argument
+
+{<**The idea is right, the framing is over-claimed, and the version that
+survives is narrower and better than either of the two proposals it replaces.**
+He has found the correct shape of the fix — an address should be a rag, and it
+should render — and he is wrong that it repairs everything. It repairs the one
+defect that was blocking everything else, which is a much better thing to have
+found than a general repair. ^verdict ^central-claim ^confidence[0.85]>}
+
+{<Three sentences of decomposition. **It repairs hypertext for the case where
+the link text is the address**, which is one case of one of the five structural
+absences the earlier proposal identified, and it repairs it more elegantly than
+an indirection record does. **It does not repair the other four absences at
+all** — block structure, embedding, interaction, live state — nor layout, nor
+error recovery, nor the installed base. **And it costs three things he has not
+counted**: the typed-superset guarantee as currently stated, the registry-blind
+canonicalization invariant, and — the one that should stop him — the rag/sequence
+partition his own mesh design uses as its privacy line. ^verdict ^decomposition
+^confidence[0.85] ^three-uncounted-costs>}
+
+{<What to build: a **manifest rag** — a rag that renders — as a declared
+disposition rather than a spelling accident, with one anchor rule that covers
+both the bare-address case and the anchor-text case, addresses in their own
+namespace, and the default scheme declared in the source rather than looked up
+in a registry. Section 6 specifies it. The indirection record of the earlier
+proposal survives beside it and is not competing with it. ^verdict
+^recommendation ^confidence[0.8]>}
+
+---
+
+## 1 — His words, and the one line of the specification they change
+
+{<"what if we modify renown to allow making words that appear in a sequence also function as rags (e.g. in the sentence "Check out ^google.com" the sequence renders as "Check out google.com" and google.com is also a rag that contains the https:// (or other) link to google? we can syntactic sugar new links in the right format as canonical rags using the address system you want, e.g. I want https." ^quote(sarthak) ^verbatim ^source(prompt-1916) ^fact>}
+
+{<"this clearly repairs everything and allows us to create an alternate internet written in renown not html -- steelman and break that down" ^quote(sarthak) ^verbatim ^source(prompt-1916) ^fact>}
+
+{<The proposal amends exactly one clause of the normative specification. Rule 7,
+Placement: *a tag token may appear anywhere inside its sequence and is removed
+from rendered prose.* Everything else in the idea follows from deleting the
+second half of that sentence for some rags. It is a remarkably small edit for
+the size of the claim attached to it, and that is the first thing in its favour.
+^fact ^judgment ^confidence[0.9] ^one-clause>}
+
+{<It does **not** require a change to the type. `Sequence` is `[parent, value,
+rags]` and `Rag` is a restriction of it — `[target, value, metaRags]`. Nothing
+in either tuple says a rag's `value` is unrendered; the invisibility of rags is
+a *compiler* rule, not a *type* rule. A manifest rag is a rag whose value is
+also prose, and the existing type already admits it. Anyone reading this as a
+foundational change to renown's model is reading it wrong: it is a change to
+what the stripper does, not to what the language is. ^judgment ^confidence[0.8]
+^the-type-already-admits-it ^strongest-point-in-its-favour>}
+
+---
+
+## 2 — The steelman, at full strength
+
+{<**S1 — It collapses a redundancy that has been sitting in the language since
+the first draft.** Today, writing a link means writing the address twice: once
+as prose the reader sees, once as annotation the machine sees. Every markup
+language that has ever done this has been resented for it, and the resentment is
+correct, because the two copies can disagree and one of them is a lie. A
+manifest rag makes the visible token and the machine token the same token, which
+means they cannot disagree. That is not sugar. That is an invariant obtained by
+deletion. ^steelman ^judgment ^confidence[0.85] ^one-token-cannot-lie>}
+
+{<**S2 — The link graph and the semantic graph become one graph, in one index.**
+This is the argument that carries the "alternate internet" claim and it is much
+stronger than it first sounds. If an address is a rag, then every link in a
+corpus is an occurrence in the same posting list as every other rag, and the
+three query kinds answer the three questions a network has always needed and has
+never been able to ask locally: `--written` on an address gives every anchor
+pointing at it, `--scope` gives every span that inherits the citation, and
+`--inspect` gives the meta-tree — *what kind of citation this was.* **Backlinks
+become a hash probe.** The web needed a company with a datacenter to compute
+what this makes a local index operation, and it needed one only because HTML
+throws the reverse edge away at authoring time. ^steelman ^judgment
+^confidence[0.85] ^backlinks-are-a-hash-probe ^the-real-prize>}
+
+{<**S3 — Links acquire meta-trees, and nothing on the web has ever had that.**
+An address that is a rag can carry `(cited)`, `(disputed)`, `(confidence[0.3])`,
+`(author(builder))`, `(refuted-by(...))`. HTML's entire vocabulary for this is
+the `rel` attribute: a closed list of about twenty values, no modifiers, no
+nesting, no judgment. A typed, valued, meta-annotated hyperlink is a genuinely
+novel primitive, and in a world where most citation is done by machines that
+should be saying how much they believe what they cite, it is the primitive that
+is actually missing. ^steelman ^judgment ^confidence[0.85] ^judged-links ^novel>}
+
+{<**S4 — It is the cheapest possible repair of the blocking defect.** The
+earlier proposal found that renown cannot express a link and proposed a
+`soverain/reference@1` record: an id-lexeme in the rag, a uri in a record
+elsewhere. That works and it costs the author an indirection for every link,
+which is the tax BibTeX charges. His version charges nothing for the common case
+— you type the address where you mean it — and that difference is the difference
+between a language people annotate heavily and a language they annotate when it
+is worth the ceremony. **Authoring cost is the whole reason renown exists rather
+than XML, and his fix is the one that respects that reason.** ^steelman
+^judgment ^confidence[0.85] ^authoring-cost-is-the-point>}
+
+{<**S5 — Typo-linting on addresses falls out for free, and it is a real
+feature.** The registry lints near-misses on rag names — the mechanism that
+catches a mistyped tag. If addresses are rags, the same mechanism catches a
+mistyped host, which is a class of defect no markup language has ever caught at
+compile time, and which is the mechanism behind a meaningful share of phishing.
+Section 5 argues that putting addresses in the vocabulary namespace is a
+mistake; this is the one thing that would be lost by fixing it, and it is worth
+keeping deliberately rather than by accident. ^steelman ^judgment
+^confidence[0.7] ^typo-lint>}
+
+{<**S6 — The scheme sugar is the right instinct about defaults.** "I want https"
+is a statement that the address system's *policy* belongs to the author and not
+to the format. That is the same move as a Hue lens and the same move as the
+mesh's declared vocabulary: the thing that is usually hardcoded becomes a
+declaration a house makes. Section 5 shows the specific place he cannot put that
+declaration, but the instinct is right and the repair is one line. ^steelman
+^judgment ^confidence[0.75]>}
+
+---
+
+## 3 — What it repairs, precisely
+
+{<It repairs **the bare-address case of hypertext**: a link whose visible text is
+the address itself. That is a real and common case — it is most citations in
+technical prose, every reference in this repository's records, and the majority
+of links in machine-written text. In that case his design is strictly better
+than the indirection record, and the earlier proposal's section 4 is amended
+accordingly. ^repairs ^judgment ^confidence[0.85]>}
+
+{<It also repairs, as a side effect and only if section 6's anchor rule is
+adopted, **the point-and-void problem** — HTML job 4, the one where a rag needs
+a span and an image is a position. A manifest rag *is* a point that carries
+annotation, which is exactly the object the earlier proposal was reaching for
+with its empty-sequence doctrine. Two absences for one rule is a good trade and
+it was not part of his argument. ^repairs ^judgment ^confidence[0.7]
+^unclaimed-benefit>}
+
+---
+
+## 4 — What it does not repair
+
+{<"Clearly repairs everything" is the claim to break, and it breaks on counting.
+The earlier proposal found five structural absences. This repairs one and a
+half. ^breaks ^judgment ^confidence[0.9]>}
+
+| absence | repaired? | why |
+|---|---|---|
+| hypertext | **partly** | bare addresses yes; anchor text no, without section 6's rule |
+| embedding / points | **partly** | the point exists; rendering an image is a projection concern, not a syntax concern |
+| block structure | no | headings, lists and tables still come from Markdown; renown still owns none of them |
+| interaction and forms | no | nothing in the idea touches events, input or submission |
+| live state and the DOM | no | a rendered rag is still a file, not a mutable object graph |
+
+{<And three things that were never on the absence list and are still true.
+**Layout is untouched** and remains the single strongest argument against a
+renown user agent — a document format that renders addresses still cannot lay
+out a page. **Error recovery is untouched and is made slightly worse**, because
+addresses are the most mistyped tokens in written language and this design puts
+them under a parser that must fail rather than guess. **The installed base is
+untouched**, and it was always the cost that bounded the ambitious levels.
+^breaks ^judgment ^confidence[0.85] ^three-still-true>}
+
+{<The precise form of the over-claim is worth naming, because it is a good
+mistake rather than a careless one: **he has found the load-bearing repair and
+inferred that it is a general one.** It was load-bearing — the earlier proposal
+said nothing above a compile-to-HTML backend could be built until the language
+could link. Removing the blocker makes the rest *possible*; it does not make the
+rest *done*. ^breaks ^judgment ^confidence[0.85] ^load-bearing-is-not-general>}
+
+---
+
+## 5 — Three costs he has not counted
+
+### 5.1 — The typed-superset guarantee, as currently stated
+
+{<His example — "Check out ^google.com" — has no sequence delimiters, and
+under rule 9 of the normative specification *a `^`-word outside a sequence is
+literal prose.* That rule is not an accident of drafting. It is what makes the
+founding guarantee true: every Markdown document without the digraphs is a valid
+renown document that compiles to itself. Repeal it and every caret in every
+existing document becomes significant — exponent notation, regular expressions,
+shell transcripts, diff markers, ASCII art — and a very large class of documents
+that compile today either fail or change meaning. **The example as written
+requires repealing the rule that the guarantee rests on.** ^cost ^cost-1
+^judgment ^confidence[0.9] ^rule-9 ^the-guarantee>}
+
+{<The repair is cheap and he will not like it: **keep rule 9, and require the
+sequence.** `{<Check out ^google.com>}` — wait: that spelling is the thing
+section 5.2 also has to fix, so read it as "the address token appears inside a
+sequence like every other rag". The cost is that the ergonomic he actually wants
+— type a link in a bare sentence and have it work — is exactly the thing rule 9
+forbids. Everything else in his idea survives; this one clause of it does not.
+^cost-1 ^judgment ^confidence[0.85] ^the-repair-he-will-not-like>}
+
+{<The alternative repair, which is real and should be measured rather than
+argued: **give manifest rags a distinct sigil** that is rare in prose, so rule 9
+keeps protecting the bare caret while the new token works outside sequences. The
+measurement is cheap and nobody has run it: take a corpus of ordinary Markdown —
+this repository is nine hundred files and a fair sample — and count occurrences
+of each candidate sigil outside code. A sigil with zero occurrences in a real
+corpus is a sigil that preserves the guarantee empirically even if not
+formally. **This is the one experiment that decides the shape of the feature and
+it is an afternoon.** ^cost-1 ^idea ^stack-change ^drift[0.05] ^cost(s)
+^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.75]
+^the-afternoon-experiment>}
+
+{<Alternative: no new sigil, sequences required, and the editor supplies the
+delimiters on paste so the author never types them — the ergonomic recovered in
+tooling rather than in grammar. ^alt-1 ^confidence[0.55] ^salience[0.75]>}
+
+{<Alternative: repeal rule 9 and accept the break, on the argument that renown
+1.x has one corpus and one author and the guarantee costs more than it earns —
+which is defensible today and indefensible the moment anyone else adopts it.
+^alt-2 ^confidence[0.15] ^salience[0.5]>}
+
+### 5.2 — The grammar, in detail, because the details decide it
+
+{<The good news first, and it is better than expected. The dot is **free at tree
+level**: the normative EBNF permits a period only inside a modifier, where
+`real ::= "-"? integer ( "." digit+ )?`, and a bare modifier is an integer only.
+So `google` followed by `.` is currently a terminator, not a competing parse. And
+the trailing-punctuation problem that every autolinker in history has got wrong
+— "Check out google.com." — is decidable here with **one character of
+lookahead**, the same budget the specification already spends distinguishing a
+meta-tree from an interval: a period followed by a letter or digit continues the
+address, a period followed by space or end-of-line does not. Renown is in an
+unusually good position to get this right. ^cost ^cost-2 ^fact ^judgment
+^confidence[0.85] ^the-dot-is-free>}
+
+{<The bad news is four characters, and they are not negotiable by argument.
+**`(`** opens a meta-tree — and URLs contain parentheses, most famously
+Wikipedia's. **`,`** separates siblings at tree level — and URLs contain commas.
+**`[` and `{`** open interval and set modifiers — and both appear in real URLs.
+Admitting any of them into an address moves a token boundary that other parts of
+the grammar depend on. The only clean resolution is that an address token admits
+a *restricted* character set and everything else is percent-encoded, which is
+what URIs were designed for and which costs the author nothing in the common
+case and costs them legibility in the uncommon one. ^cost-2 ^fact ^judgment
+^confidence[0.85] ^four-characters>}
+
+{<One narrower collision, for the record: name lexing is maximal and digits glued
+to a final letter run are a bare modifier, so `^model_year1996` is an atom with
+scalar 1996. An address of the form name-digits-dot — a version string, or an IP
+literal — is therefore genuinely ambiguous and must be excluded from the bare
+form or bracketed. Hostnames are unaffected. ^cost-2 ^fact ^confidence[0.85]>}
+
+### 5.3 — Registry-blind canonicalization, and the place the default scheme cannot live
+
+{<The specification's D3 note states that **exact-mode canonicalization stays
+registry-blind**, with overlap and dimension modes registry-aware. That is the
+invariant that makes an exact query mean the same thing to every reader
+regardless of whose registry is loaded. "Sugar new links in the right format
+using the address system you want, e.g. I want https" describes a default that
+turns `google.com` into `https://google.com` — and if that default is read from
+a registry, exact canonicalization has become registry-aware and the invariant
+is gone. Two readers with different registries would then disagree about what
+one document says. ^cost ^cost-3 ^fact ^judgment ^confidence[0.85] ^d3>}
+
+{<The repair is one line and it is the same shape as the version directive the
+language already has: **the default scheme is declared in the source**, on the
+`#!renown` line or in a document record, never looked up. Then the address is
+canonical from the bytes alone, canonicalization stays registry-blind, and his
+policy-belongs-to-the-author instinct is fully served. This is a case where the
+invariant and the feature are compatible and only the implementation route was
+wrong. ^cost-3 ^idea ^renown-change ^drift[0.1] ^cost(s) ^confidence[0.85]
+^salience[0.8] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: no default at all — the scheme is always written, `https` and all
+— which is uglier, costs nothing to specify, and is what a format meant to
+outlive its schemes would do. ^alt-1 ^confidence[0.45] ^salience[0.7]>}
+
+{<Alternative: the default is a corpus-level declaration and exact mode is
+explicitly excused from D3 for address-kind rags only — a scoped exception,
+honest but load-bearing in a way exceptions usually turn out to be.
+^alt-2 ^confidence[0.25] ^salience[0.6]>}
+
+### 5.4 — The cost that should stop him: it dissolves his own privacy line
+
+{<This is the finding he should read first. His mesh design of 2026-09-03 draws
+the sovereignty line along the rag/sequence boundary in his own words: the
+operator "would be able to see rags by default" and "would not be able to see
+base sequence content by default". That partition is syntactic — rags are
+metadata, sequences are content — and it is what makes the mesh's privacy claim
+checkable rather than promised. **A manifest rag is a rag that is content.** The
+moment a rag renders, the sentence "the operator sees rags but not content"
+stops being well-formed, because the two categories now intersect. ^cost
+^cost-4 ^judgment ^confidence[0.85] ^the-partition ^stop-and-read-this>}
+
+{<And the intersection is not a corner case, it is the main case. If addresses
+are rags, then **every citation, source and destination a member writes is in
+the visible half by default** — which means the operator's default view includes
+the entire citation graph of the network. That is a browsing-history-shaped
+object, it is the most commercially valuable and most politically dangerous data
+in any network, and his design acquires it by accident through a syntax change
+he proposed for ergonomic reasons. He is the author who named a sanctions ban as
+his first example of a mesh policy; he is not a man who wants to hold this by
+accident. ^cost-4 ^judgment ^confidence[0.8] ^the-citation-graph>}
+
+{<The repair exists and it is the reason section 6 makes manifest a *declared
+disposition* rather than a spelling: if manifest and latent are a declared
+property of a rag kind, the mesh's visibility rule becomes "latent rags are
+visible to the operator, manifest rags are content" — checkable, one line, and
+it keeps the partition as a partition. The cost is that the line is no longer
+syntactic. It becomes declarative, which means it can be got wrong by a
+declaration in a way a syntax rule could not. **That trade should be his to
+make explicitly, not a consequence of a grammar change made for other reasons.**
+^cost-4 ^judgment ^confidence[0.8] ^his-call>}
+
+### 5.5 — Two smaller ones, named for completeness
+
+{<**Homograph display.** A rag that renders puts author-controlled text into
+rendered output. Addresses are the one string class where visually identical
+spellings resolve to different destinations, and the browsers spent about twenty
+years arriving at a display policy for it. Renown would inherit that problem on
+the day it ships this feature, and it does not currently have a concept of a
+display policy at all. ^cost ^homograph ^confidence[0.8]>}
+
+{<**Never validate reachability at compile.** With addresses as first-class
+tokens, someone will propose checking that they resolve. Under a fail-loud
+compiler this makes a document's validity depend on the state of the network,
+which means a corpus that compiled yesterday fails today because somebody else's
+server moved. The rule should be written down before the temptation arrives:
+address syntax is checked, address reachability never is. ^cost ^link-rot
+^idea ^renown-change ^drift[0.02] ^cost(s) ^confidence[0.9] ^salience[0.7]
+^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: reachability is a lint, never an error, reported by a separate
+verb the way `renown track` is separate. ^alt-1 ^confidence[0.6]
+^salience[0.65]>}
+
+{<Alternative: reachability is checked at publish time in the mesh, where a dead
+citation is a network-health signal and the operator already looks at rags.
+^alt-2 ^confidence[0.4] ^salience[0.6]>}
+
+---
+
+## 6 — What survives: the manifest rag, specified
+
+{<**The one gap his version leaves that section 4 did not list separately,
+because it deserves its own paragraph: anchor text.** Hypertext's defining move
+is that the visible words differ from the destination — that is what made it
+hypertext rather than a bibliography. A rag that renders *as its own lexeme*
+handles only the case where they coincide. "Check out google.com" works; "read
+the specification" pointing at a URL does not, and it is the more common case in
+written prose. ^judgment ^confidence[0.9] ^anchor-text ^the-real-gap>}
+
+{<**The anchor rule, which fixes it in one sentence and subsumes the earlier
+proposal's empty-sequence doctrine:** an address rag anchors its target span; if
+the target span has no prose of its own, the address renders as its own anchor.
+So a sequence with prose gets that prose as the anchor and the rag stays
+invisible, and a sequence with no prose renders the address. One rule, both
+cases, and the second case is also the point-and-void primitive that embedding
+needs. ^idea ^renown-change ^drift[0.2] ^cost(m) ^confidence[0.8]
+^salience[0.95] ^well-being[0.85] ^excitement[0.9] ^the-anchor-rule>}
+
+{<Alternative: two token kinds — one that renders and one that anchors — which
+is more explicit and asks the author to choose a spelling for something the
+context already determines. ^alt-1 ^confidence[0.4] ^salience[0.7]>}
+
+{<Alternative: anchor text is always the reference record's business and the
+manifest form is only ever the bare case, keeping each mechanism doing one
+thing. ^alt-2 ^confidence[0.45] ^salience[0.75]>}
+
+{<**Manifest is a declared disposition, not a spelling.** A tag declaration
+already accepts an ArkType type; it gains a render disposition — latent by
+default, manifest where declared. This is what makes the privacy line of section
+5.4 repairable, it keeps the grammar from having to encode presentation, and it
+means the same address token can be manifest in a public document and latent in
+a private one without the source changing. ^idea ^renown-change ^drift[0.2]
+^cost(m) ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: manifest is a property of the *kind* (all addresses render, no
+names do), which is simpler and gives up the public/private asymmetry.
+^alt-1 ^confidence[0.5] ^salience[0.75]>}
+
+{<Alternative: manifest is a lens concern — Hue decides what renders — which is
+the most orthodox reading of the stack and pushes a compiler question into a
+projection layer that does not exist yet. ^alt-2 ^confidence[0.35]
+^salience[0.7]>}
+
+{<**Addresses are their own namespace.** A rag name is a member of a vocabulary:
+small, curated, lintable, reused across documents, and the thing the registry
+and every declaration are built for. An address is a member of an address space:
+unbounded, uncurated, and usually singular. Putting them in one namespace makes
+the registry stop being a vocabulary — completion, rename and dimension queries
+all degrade — and it is the change most likely to be regretted quietly two years
+later. Separate kinds, one index, near-miss lint kept for addresses as an opt-in
+because section 2's S5 is right that it is worth having. ^idea ^renown-change
+^drift[0.2] ^cost(m) ^confidence[0.8] ^salience[0.8] ^well-being[0.75]
+^excitement[0.7] ^vocabulary-is-not-an-address-space>}
+
+{<Alternative: one namespace, on the argument that the distinction is a
+tooling concern and the language should not know about it — cheaper, and it
+gives up the registry's meaning. ^alt-1 ^confidence[0.3] ^salience[0.65]>}
+
+{<Alternative: three kinds rather than two — name, address, and identifier —
+where the third is the earlier proposal's reference id, making the relationship
+between the two proposals explicit in the type. ^alt-2 ^confidence[0.45]
+^salience[0.75]>}
+
+{<**The reference record survives and is not a competitor.** Manifest addresses
+are the ergonomic surface for the case where the address is the text. The record
+is the indirection surface, and it is still the only thing that gives a stable
+id for a target that moves, a relative path inside a corpus, or a citation whose
+target is described rather than located. The correct reading is that his
+proposal supplies the *notation* and the earlier one supplies the *indirection*,
+and a language for documents needs both — which is exactly the arrangement
+between a URL and a bibliography key. ^judgment ^confidence[0.8]
+^both-not-either>}
+
+---
+
+## 7 — The alternate internet, re-priced
+
+{<His second claim — that this "allows us to create an alternate internet written
+in renown not html" — is the one where the steelman survives the break almost
+intact, but not for the reason he gives. It does not become *cheaper*. Layout,
+interaction, live state and the installed base were the costs, and every one of
+them is exactly where it was. **What changes is the reason for it to exist.**
+^alternate-internet ^judgment ^confidence[0.8] ^not-cheaper-but-worth-more>}
+
+{<The earlier proposal could only recommend a renown network as a deliberately
+small parallel one, on the argument that fail-loud documents of record are
+worth having somewhere. That is a modest reason. **S2 is not a modest reason.**
+A network whose link graph is its semantic index — where backlinks are a hash
+probe, where every citation carries a judgment and a confidence, and where the
+reverse edge is authored rather than crawled — is a network with a property the
+web structurally cannot have, because HTML discards the reverse edge at
+authoring time and no amount of crawling fully recovers it. That is a reason to
+build a second network rather than an excuse for one. ^alternate-internet
+^judgment ^confidence[0.75] ^the-reverse-edge>}
+
+{<Priced honestly: it moves the ambitious level from "a decade, and probably
+pointless" to "a decade, with one property nobody else can offer". A decade is
+still a decade, and the recommendation of the earlier proposal does not change —
+build the compile target, publish inside the mesh, specify the rest. But the
+*order* changes, because S2 says the address work is not a prerequisite for a
+browser; it is a prerequisite for the index, and the index is the product.
+**Build the address, index the citations, and let the network be a consequence
+of the index rather than a project of its own.** ^alternate-internet ^idea
+^stack-change ^drift[0.1] ^cost(m) ^confidence[0.75] ^salience[0.9]
+^well-being[0.85] ^excitement[0.9] ^the-index-is-the-product>}
+
+{<Alternative: the citation index is a Writ concern, not a Renown one — the
+reverse edge is history and history is Writ's substrate. ^alt-1
+^confidence[0.35] ^salience[0.7]>}
+
+{<Alternative: no network at all; the corpus-local backlink index is worth
+building for one writer with nine hundred files, and it is the consumer that
+exists today. ^alt-2 ^confidence[0.6] ^salience[0.85]>}
+
+---
+
+## 8 — Recommendation
+
+{<**Adopt the idea, refuse the framing, and build it in four steps in this
+order.** (1) Run the sigil experiment of section 5.1 — count candidate sigils
+across a real Markdown corpus — because it decides whether rule 9 survives, and
+it is an afternoon. (2) Specify the address kind: restricted character set,
+percent-encoding for the four colliding characters, one-character lookahead for
+trailing punctuation, source-declared default scheme, and a written rule that
+reachability is never checked at compile. (3) Specify the anchor rule of section
+6, which is the single highest-value line in this document because it converts a
+bare-address feature into hypertext and gives embedding its point primitive at
+the same time. (4) Put the manifest disposition and the mesh visibility question
+in front of him as a decision, not as an implementation detail — section 5.4 is
+his call and it changes what his network knows about its members.
+^recommendation ^idea ^renown-change ^drift[0.2] ^cost(m) ^confidence[0.8]
+^salience[0.95] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative to the recommendation: adopt the manifest rag only for addresses
+inside sequences, ship nothing else, and see whether a month of writing with it
+produces the ergonomic he is after — the cheapest possible test of the whole
+idea, and the one most likely to change the design before it is expensive.
+^alt-1 ^confidence[0.6] ^salience[0.9]>}
+
+{<Alternative to the recommendation: keep the indirection record alone and
+refuse the manifest rag on the grounds that a rag that renders is a category
+error the language will regret — the strongest conservative position, and it
+trades an authoring cost he has never been willing to pay for an invariant he
+has never been asked to give up. ^alt-2 ^confidence[0.3] ^salience[0.8]>}
+
+---
+
+## 9 — Open questions
+
+{<**Q6.** Which sigil, and does any candidate occur zero times in a real
+Markdown corpus outside code? The measurement decides whether the founding
+guarantee survives the feature. ^question ^cheap ^blocking(cost-1)>}
+
+{<**Q7.** Manifest or latent — who decides, and does the mesh's operator see
+addresses? This is section 5.4 and it is a governance question wearing a syntax
+question's clothes. ^question ^governance ^salience[0.95] ^his-call>}
+
+{<**Q8.** Is an address a rag name, or a third kind beside names and reference
+ids? The registry's meaning depends on the answer and so does every declaration
+written after it. ^question ^architecture ^salience[0.85]>}
+
+{<**Q9.** Does the anchor rule's empty-target case give the language its point
+primitive, and therefore embedding — or is rendering an image a projection
+concern that should never touch the grammar? ^question ^architecture
+^salience[0.75]>}
+
+{<**Q10.** If the citation index is the product, whose index is it — a corpus's,
+a house's, or the mesh's — and does a member publish their backlinks or only
+their forward links? The asymmetry is the whole privacy design of a citation
+network. ^question ^mesh ^salience[0.9] ^new>}
+
+---
+
+{<record: evaluation-close
+schema: soverain/evaluation@1
+id: manifest-rags-evaluation
+subject: Sarthak's proposal of 2026-09-07 19:16 EDT — words in a sequence that are also rags, carrying addresses
+status: DRAFT — not ratified, no ADR, no work scheduled
+authority: prompts/2026-09-07-1916-manifest-rags-words-that-are-also-links.md
+authored: Claude Opus 5 (Claude Code, desktop app), 2026-09-07
+verdict: the idea is right, the framing is over-claimed, and the surviving design is narrower and better than either proposal it replaces
+repairs: hypertext for bare addresses, and — with the anchor rule — points and voids
+does-not-repair: block structure, interaction, live state, layout, error recovery, the installed base
+uncounted-costs: rule 9 and the typed-superset guarantee | registry-blind exact canonicalization | the rag/sequence partition the mesh uses as its privacy line
+amends: renown-replaces-html-proposal.rn section 4 — the reference record survives beside the manifest rag rather than instead of it
+^evaluation ^close>}

@@ -1,0 +1,718 @@
+#!renown/1.1
+# Renown instead of HTML — the replacement, decomposed into five levels and priced at each
+
+## Status
+
+{<DRAFT — a proposal, not ratified, not a decision. Written 2026-09-04 from
+Sarthak's prompt of 05:28 EDT: "create a proposal for how you could use renown
+to replace all of HTML, and describe the benefits and costs in doing so, all
+possible". The prompt asks for a replacement and for the whole ledger on both
+sides; this document answers both, and its central finding is that "replace" is
+five different proposals wearing one word, four of which are affordable and one
+of which is not. ^status ^draft ^user-directive>}
+
+{<Sources: README.md §Renown and §Hue; specs/normative/renown-spec-1.0.md and
+renown-spec-1.1.md; renown/renown-spec-0.7.rn §rule 7 and its overlap-problem
+discussion; renown-types.rn; lenses/example.rn (the `soverain/lens@1` record
+that already runs); print-proposal.rn §0 (spine and tissue) and its projection
+ladder; personas-as-lenses.rn; portraits/sarthak-2026-09-03-0423.rn (read first,
+per the standing preamble). Facts about HTML, its parsing algorithm, and the
+history of its attempted replacements are the author's, not quoted from the
+tree, and are marked where they carry weight. ^sources ^provenance>}
+
+---
+
+## 0 — The bottom line
+
+{<**Renown can replace HTML as the thing anyone writes, reads, stores, diffs,
+queries or signs. It cannot replace HTML as the thing three browser engines
+execute — not because renown is too weak, but because that job is not a markup
+job at all, and HTML has not really been a markup language since 2008.** The
+proposal is therefore not "renown instead of HTML" as a swap of one language for
+another. It is: **demote HTML from a language to an instruction set.** Nobody
+writes x86 either. ^bottom-line ^central-claim ^confidence[0.85]>}
+
+{<Stated as the stack already states things: HTML today is *both* halves of the
+dyad at once and confuses them. It is a spine — a byte-exact wire format three
+engines implement identically — and it is a tissue — a vocabulary of a hundred
+element names that make claims about what text MEANS. Renown's contribution is
+that it separates them. The rag is the tissue and it is open, valued, queryable
+and attributable; the compile target is the spine and it can be HTML, PDF,
+speech, braille or a terminal. HTML's failure is not that its vocabulary is bad.
+It is that its vocabulary is *closed* and *fused to its renderer*, so every
+meaning anyone ever wanted that `<h1>` and `<em>` did not cover had to be
+smuggled in through `class=`, `data-`, microdata, RDFa, JSON-LD, ARIA and
+OpenGraph — six parallel annotation systems, none of them queryable together,
+all of them invented because the language had no room. Renown has exactly the
+room those six were built to fake. ^central-claim ^the-dyad ^judgment
+^confidence[0.8]>}
+
+{<The ladder in one line each, with the recommendation: **L1** (renown compiles
+to HTML — do it, weeks); **L2** (renown on the wire, HTML only inside the
+browser — do it, months, and it is the sovereign-document story the mesh wants);
+**L3** (the rag graph replaces the DOM as what scripts and styles address —
+a research program, years, worth specifying now); **L4** (a renown user agent,
+no HTML anywhere on a network of its own — a decade, and it should be attempted
+only as a *second* network, never as a competitor to the first); **L5** (the
+existing web converted — not possible and not desirable; the reasons are in §8
+and they are somebody else's corpse). ^recommendation ^ladder ^confidence[0.8]>}
+
+---
+
+## 1 — What HTML actually is: thirteen jobs in one trench coat
+
+{<A replacement proposal that says "HTML is a document markup language" has
+already lost, because HTML stopped being only that around 1996 and stopped being
+mostly that around 2010. Below is the full job list. Renown's honest scorecard
+against it is the right-hand column, and it is not flattering everywhere.
+^decomposition ^method ^fact>}
+
+| # | HTML's job | what it means concretely | renown today |
+|---|---|---|---|
+| 1 | document structure | one ordered tree; block vs inline; sectioning | **partial** — sequences nest above Markdown; block structure is *borrowed* from Markdown, not owned |
+| 2 | semantics | ~110 element names carry fixed meaning | **better** — open vocabulary, valued, non-exclusive, lintable, optionally ArkType-gated |
+| 3 | hypertext | `<a href>`, `<link>`, fragments — the defining feature | **absent.** A URL is not a legal rag name. See §4 |
+| 4 | embedding | img, video, audio, canvas, svg, iframe | **absent** — no way to annotate a *point*; a rag needs a span |
+| 5 | forms and input | input/select/button, submission, validation | **absent** — no interaction model of any kind |
+| 6 | style hook surface | class/id/attributes as CSS selector targets | **better as selectors, absent as layout** — see §6.4, §7.4 |
+| 7 | scripting substrate | the DOM: a live mutable object graph with events | **absent** — renown is files and an index, not an object graph |
+| 8 | accessibility tree | ARIA roles/states mapped to assistive technology | **better in theory, zero in practice** — see §6.6, §7.5 |
+| 9 | machine-readability | head/meta, microdata, RDFa, JSON-LD, OpenGraph | **strictly better** — this is precisely what rags are |
+| 10 | error recovery | the tree-construction algorithm; parsing *never fails* | **opposite by design** — faithfully or loudly, no third outcome |
+| 11 | wire interoperability | three engines, a billion hostnames, thirty years of content | **zero** — one implementer, one author |
+| 12 | authoring surface | contenteditable, WYSIWYG, every CMS on earth | **worse for non-technical authors** — `{<` `>}` is markup, and people do not write markup |
+| 13 | security boundary | the parse the same-origin policy, CSP and sanitizers key off | **smaller surface, no ecosystem** — see §6.9, §7.6 |
+
+{<Read the column: renown is better at four jobs, structurally absent at five,
+worse at two, and opposite-by-design at one. **The five absences are the whole
+proposal.** Four of them (3, 4, 5, 7) are designable and are designed in §4 and
+§5; one of them (11) is not designable by anyone, at any budget, because it is
+not a technical property — it is an installed base. ^scorecard ^judgment
+^confidence[0.85] ^the-five-absences>}
+
+---
+
+## 2 — What renown actually is, said precisely enough to argue with
+
+{<Renown is a compiler and an index over two constructs. A sequence is a
+contiguous span of a character stream. A rag is a lexeme written inside a span
+that modifies it, recursively, and is itself a sequence. Rags flow upward;
+meta-tags do not flow. Every sequence is the triple (parent, value, rags). The
+typed-superset guarantee has two halves: every Markdown document without the
+delimiters compiles to itself, and no document is ever silently corrupted.
+Three query kinds — written, scope, inspect — each with one fixed result policy,
+backed by a hash probe for exact matches and an R\*-tree for interval matches.
+^definition ^fact>}
+
+{<Three properties matter for this proposal and are usually missed:
+**(a)** *Rag flow is upward.* A tag on an inner span tags every containing span.
+CSS inheritance flows downward and has no upward analogue at all — there is no
+selector meaning "a section containing a footnote". Renown gets both directions
+free, because `--written` reads down and `--scope` reads up.
+**(b)** *Rule 7 forbids partial overlap.* Renown is a tree, exactly like HTML.
+It did not solve the overlap problem; renown/renown-spec-0.7.rn says so in its
+own words and calls it a trade. Anyone paying full replacement cost would ask
+why they are not getting the general solution, and the answer — decidable
+queries with canonical, non-double-counting result policies — is a good answer
+but it is an answer, not a win.
+**(c)** *Renown owns no block structure.* Headings, lists and tables come from
+the Markdown underneath. Replacing HTML means renown must own them, and the
+moment it does, the typed-superset guarantee acquires a second host language to
+be a superset of. ^definition ^judgment ^confidence[0.85] ^three-properties>}
+
+---
+
+## 3 — The ladder: five things "replace HTML" can mean
+
+{<Each level is stated as what changes, what it needs, what it buys and what it
+costs. Levels compose upward: each assumes the one below it shipped. Costs use
+the tree's own sizing — s, m, l — plus a wall-clock estimate the author is
+willing to be wrong about in public. ^ladder ^method>}
+
+### L1 — HTML becomes a compile target
+
+{<**Renown replaces HTML as the language a human or an agent writes.** `renown
+compile --to html` joins `renown compile` (which already emits Markdown). Rags
+project to elements, attributes, ARIA roles and JSON-LD by a *projection
+registry* — a declared, versioned map from rag lexeme to HTML construct — and
+anything with no declared projection falls through to `<span data-rag="...">`
+so no meaning is ever lost, only degraded. Nothing about the browser changes.
+Nothing about the web changes. ^level ^level-1 ^definition>}
+
+{<**Needs:** a projection registry format (one more `soverain/*@1` record kind,
+which the tree already knows how to write — see lenses/example.rn); an HTML
+backend for the existing compiler; a default projection covering the ~40
+elements anybody uses; the link record of §4, without which no page can point at
+another page. **Buys:** everything in §6.1, §6.2, §6.3, §6.4, §6.7, §6.10 and
+§6.11 — authoring cost, non-exclusive semantics, valued semantics,
+queryability, per-span provenance, target neutrality, AI-legibility — at zero
+ecosystem cost, because the output is ordinary HTML that every crawler, screen
+reader and browser already handles. **Costs:** the projection registry is a new
+vocabulary to govern, and a bad default projection produces bad accessibility
+silently. **Verdict: do this, and do it first. It is the whole benefit column
+for a small fraction of the cost column, and it is what Markdown did.**
+^level-1 ^idea ^cost(m) ^confidence[0.9] ^salience[0.9] ^well-being[0.8]
+^excitement[0.75] ^recommended>}
+
+{<Alternative to L1: skip the compiler backend and publish a *conformance
+profile* instead — a documented `data-rag` convention plus a JS reader — so
+that renown semantics ride existing HTML with no new tool. Cheaper by an order
+of magnitude and captures most of §6.4. ^alt-1 ^confidence[0.4]
+^salience[0.7]>}
+
+{<Alternative to L1: make the first backend not HTML but *print* — the ladder
+in print-proposal.rn — since PDF is the target where HTML is genuinely weak and
+where the stack would win on merit rather than on parity. ^alt-2
+^confidence[0.3] ^salience[0.55]>}
+
+### L2 — HTML stops being an interchange format
+
+{<**The `.rn` file is what crosses the network.** A page ships its renown source
+plus a small WASM compiler (or a service worker that caches one); HTML exists
+only as bytes the compiler hands the browser's parser, never as something stored,
+signed, served, archived or diffed. The document of record is the renown. The
+HTML is exhaust. ^level ^level-2 ^definition>}
+
+{<**Needs:** L1; the compiler in WASM under a size budget (the whole argument
+dies above a few hundred kilobytes); a MIME type; a signature story — and this
+is where it gets interesting, because a signed `.rn` with per-span `^author`
+rags is a document whose *provenance survives quotation*, which no HTML page
+has ever managed. **Buys:** the sovereign-document story outright. Every page
+is queryable by its reader with the same three query kinds the author used; a
+reader can run `--scope '^confidence[0.9,1]'` over a stranger's essay and see
+only what was asserted strongly. Lenses (Hue) become real on the open network,
+because the *reader* picks the projection, not the publisher. **Costs:** a
+compile step between wire and paint is a latency budget and a security boundary,
+and the compiler becomes the most attacked code in the system; no-JS clients get
+nothing; SEO crawlers see nothing until they learn the format, which is a
+commercial death sentence for any site that lives on search. **Verdict: build it
+for the mesh, not for the web.** The mesh already assumes members run the stack;
+inside it, L2 has no crawler problem, and it is the concrete answer to "what does
+the mesh publish". ^level-2 ^idea ^cost(l) ^confidence[0.75] ^salience[0.85]
+^well-being[0.8] ^excitement[0.85]>}
+
+{<Alternative to L2: ship HTML *and* the `.rn` beside it (a `<link
+rel="renown-source">`), so the document of record is renown while the network
+sees ordinary pages. Loses the reader-picks-the-lens property; keeps
+everything else; costs almost nothing. ^alt-1 ^confidence[0.5]
+^salience[0.75]>}
+
+{<Alternative to L2: no wire change at all — put the renown in the writ history
+and let the published HTML be a build artifact, which is what this repository
+already does with its viewers. ^alt-2 ^confidence[0.35] ^salience[0.6]>}
+
+### L3 — the rag graph replaces the DOM
+
+{<**Scripts and stylesheets stop addressing elements and start addressing rags.**
+`querySelector('.claim')` becomes a scope query; a stylesheet becomes a list of
+rag patterns with declarations; an event handler binds to a rag rather than to a
+node. The document's live state is not a mutable tree of elements but an indexed
+graph of spans and modifications, with the index maintained incrementally.
+^level ^level-3 ^definition>}
+
+{<**Needs:** everything renown does not have — a mutation model, an event model,
+a layout model, and an incremental re-index that keeps up with a scroll handler.
+The stack has candidates for two of the four and should say so plainly: an event
+is a **sprint** (a pinned trigger, a judged outcome, a pointer to the next
+pass), and page state is a **memore** record (the mem is what happened, the moir
+is what the application decided it meant). That is a genuinely better story than
+`addEventListener` plus a Redux store, and it is entirely unbuilt. Layout has no
+candidate at all, and importing CSS means not having replaced the hard part.
+**Buys:** selector expressiveness nothing in CSS can reach — non-exclusive,
+valued, interval-matched, upward-and-downward — with an index behind it instead
+of live selector matching. Styling by `^confidence[0.9,1]` is a thing no
+stylesheet can express. **Costs:** this is where a proposal becomes a browser
+project. Thirty years of incremental layout, compositing and hit-testing sit on
+the other side, and none of it is renown's problem to solve well — only to solve
+adequately, which is still years. **Verdict: specify it, prototype it over a
+canvas or a terminal, do not ship a browser.** ^level-3 ^idea ^cost(l)
+^confidence[0.6] ^salience[0.6] ^well-being[0.7] ^excitement[0.9]>}
+
+{<Alternative to L3: implement the rag-selector language *inside* the browser as
+a library over `data-rag` output from L1 — 90% of the styling win, none of the
+engine. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative to L3: bind rags to Web Components and let the existing DOM be the
+object graph, with the rag index as a sidecar view over it. ^alt-2
+^confidence[0.3] ^salience[0.5]>}
+
+### L4 — a renown user agent on a network of its own
+
+{<**No HTML anywhere.** A `text/renown` document served over HTTP (or over
+something smaller), rendered by a client that has never heard of a `<div>`.
+Fail-loud parsing is the feature: a document that does not compile does not
+render, and on a network of records that is correct behaviour. ^level ^level-4
+^definition>}
+
+{<**Needs:** L1–L3, plus the four missing primitives of §5 fully specified, plus
+a client, plus — the actual requirement — *a reason for anyone to be there.*
+**Buys:** a network where every document is queryable, every span is attributed,
+every claim carries its confidence, and no lens is privileged. That is not a
+worse web; for contracts, medical records, court filings, scientific claims,
+model outputs and anything else that must be a record rather than an experience,
+it is a straightforwardly better one. **Costs:** a decade, an ecosystem, and the
+whole of §7. **Verdict: viable only as a deliberately parallel small network in
+the Gemini mould — never as a competitor to the web, and never framed as
+replacing it.** Framed as competition it fails for the reason in §8. Framed as
+*the network for documents the web was never good at*, it has a real
+constituency. ^level-4 ^idea ^cost(l) ^confidence[0.55] ^salience[0.5]
+^well-being[0.75] ^excitement[0.9]>}
+
+{<Alternative to L4: no client at all — the network is a *registry* of signed
+`.rn` documents that any tool can compile locally, which is the mesh with a
+publishing verb and nothing more. Almost all of the value, none of the browser.
+^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<Alternative to L4: an email-shaped network instead of a web-shaped one —
+documents arrive rather than being fetched, which sidesteps crawling, ranking
+and the entire SEO economy. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+### L5 — the existing web, converted
+
+{<**Every page on the internet becomes a `.rn` file.** This is the reading of
+"all of HTML" that the prompt's word "all" invites, and it is the one level this
+proposal refuses. Conversion requires ingesting documents that were written
+against a parser that never fails, using a parser that must fail; the mapping is
+lossy in the direction that matters (a `<div>` soup carries no meaning to
+recover); and even a perfect converter converts nothing, because the pages are
+not ours. **Verdict: not possible, not desirable, and naming it is the honest
+part of the answer.** ^level ^level-5 ^judgment ^confidence[0.9] ^refusal>}
+
+---
+
+## 4 — The one true gap: renown cannot express a link
+
+{<**This is the finding of the document.** HTML's defining feature — the one it
+is named for, the one that made it win — is hypertext, and renown 1.1 cannot
+express it. A rag lexeme is `letters ( ("-"|"_") (letters|digit-run) )*` with an
+optional mathematical modifier. `https://example.com/a?b=c` contains a colon,
+slashes, a dot and an equals sign, none of which the name grammar admits, and a
+modifier is a scalar, an interval or a finite set of reals — never a string. A
+renown document, today, cannot point at another document. ^gap ^gap-1
+^hypertext ^fact ^confidence[0.95]>}
+
+{<The tempting fix is to widen the modifier to admit strings. **It should be
+refused.** The moment a modifier can be an arbitrary string, three things break
+at once: the exact-mode hash probe over `(name, canonical value)` acquires an
+unbounded key space; field mode has nothing to intersect; and the doctrine that
+a rag is "a single concept expressed by a finite set of hyphenated words,
+optionally modified by a value in standard mathematical notation" — the
+doctrine that makes rags a *countable* contextualization — is gone. Hypertext
+would be bought by making every other property of the language worse. ^gap-1
+^judgment ^confidence[0.85] ^refused-fix>}
+
+{<**Proposal: indirection, in the shape the tree already uses.** A link is a rag
+whose meta-tree names an identifier, and a record binds the identifier to a
+reference. The rag stays a lexeme; the URI lives in a record field, where
+arbitrary text is already legal — `soverain/lens@1` and `soverain/cascade-rule@1`
+both carry free text after a `field:` today. The grammar does not move at all;
+this is a vocabulary addition, drift 0.1, not a spec overlay. The shape, written
+out below this sequence as an example and not as a live record: a `^link` rag
+whose meta-tree names an id, and a `soverain/reference@1` record binding that id
+to a uri and a kind. ^gap-1 ^idea ^renown-change ^the-link-record>}
+
+```renown
+{<the parser is single-pass ^link(spec-1-1) ^confidence[0.95]>}
+
+{<record: reference
+schema: soverain/reference@1
+id: spec-1-1
+uri: specs/normative/renown-spec-1.1.md
+kind: document
+^reference>}
+```
+
+{<Three properties follow for free and none of them are true of `<a href>`.
+*Links become queryable*: `renown query --written '^link(spec-1-1)'` is every
+place a document was cited, across a corpus, in O(1). *Links become typed*: the
+reference record is an ArkType-declarable shape, so a corpus can require that
+every `kind: claim` reference resolve. *Links become repairable*: a moved target
+is one record edit, not a thousand find-and-replace. The cost is one indirection
+an author must maintain, which is exactly the cost BibTeX charges and exactly
+the reason BibTeX won. ^gap-1 ^idea ^renown-change ^drift[0.1] ^cost(s)
+^confidence[0.8] ^salience[0.95] ^well-being[0.85] ^excitement[0.8]
+^the-link-record>}
+
+{<Alternative: a percent-encoded or base32 lexeme carrying the URI inline, so no
+record is needed — legal under the name grammar if the alphabet is restricted,
+and unreadable, which for a language whose whole claim is that the source stays
+readable is close to disqualifying. ^alt-1 ^confidence[0.25] ^salience[0.6]>}
+
+{<Alternative: a fourth token kind — a *reference token* beside the sequence
+delimiters and the rag token, e.g. `^^id` — admitting a restricted URI grammar
+directly. Cleanest to write, but it is a grammar change (drift 0.5) and it
+splits the "everything is a sequence" identity that the type in renown-types.rn
+depends on. ^alt-2 ^confidence[0.3] ^salience[0.7]>}
+
+---
+
+## 5 — The other four absences, with designs
+
+{<**Points and voids (HTML job 4).** A rag needs a span, and an image is not a
+span — it is a position. Proposal: an *empty sequence* `{<^image(fig-3)>}` is
+already legal syntax (a sequence whose literal value is the empty string), so
+this may cost nothing but a doctrine: an empty sequence is a point, its rags
+describe what occupies the point, and a `soverain/reference@1` record supplies
+the payload. Worth checking against the compiler before believing. ^gap ^gap-2
+^idea ^stack-change ^drift[0.05] ^cost(s) ^confidence[0.7] ^salience[0.7]
+^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: images stay Markdown's `![]()` and renown never owns embedding —
+correct at L1, fatal at L4. ^alt-1 ^confidence[0.45] ^salience[0.6]>}
+
+{<Alternative: a reference record with `kind: media` rendered by the projection
+registry, no empty-sequence doctrine at all. ^alt-2 ^confidence[0.4]
+^salience[0.55]>}
+
+{<**Block structure (HTML job 1).** At L1 and L2 renown borrows Markdown's
+blocks and that is fine. At L3 and above it must own them, and the honest
+observation is that owning them means renown acquires a second thing to be a
+superset of, or stops being a superset at all. The least destructive design is
+that block structure is *also* rags — `^section`, `^list-item`, `^cell(2,3)` —
+so the language gains no syntax and the projection registry does the work. This
+is elegant and it is the point at which someone should ask whether a language
+whose every construct is a rag is still readable as prose. ^gap ^gap-3 ^idea
+^stack-change ^drift[0.2] ^cost(m) ^confidence[0.6] ^salience[0.65]
+^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: renown declares Markdown its permanent host and never replaces
+HTML above L2 — a smaller, more defensible claim. ^alt-1 ^confidence[0.5]
+^salience[0.7]>}
+
+{<Alternative: a block grammar in the spec proper, accepting the loss of the
+one-host superset guarantee. ^alt-2 ^confidence[0.2] ^salience[0.45]>}
+
+{<**Interaction (HTML job 5) and the live object graph (job 7).** Named together
+because the stack answers them together, and this is the most attractive
+unbuilt idea in the document: **an event is a sprint and page state is a
+memore.** A form submission is a sprint whose spine is the pinned inputs and
+whose tissue is the judged outcome; a click is a trigger; the application's
+state is a chain of mems with the application's own moir over them. This gives
+a page something no DOM has — a *history of what happened and what it was taken
+to mean*, in the same record, replayable, attributable, and diffable in writ.
+It is also four primitives deep and entirely speculative. ^gap ^gap-4 ^idea
+^stack-change ^drift[0.3] ^cost(l) ^confidence[0.5] ^salience[0.7]
+^well-being[0.9] ^excitement[0.95] ^event-is-a-sprint>}
+
+{<Alternative: interaction stays JavaScript's job forever and renown is a
+document format, full stop — which is what Markdown chose and why Markdown is
+everywhere. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: declarative interaction only — rags that name state transitions,
+no general computation, in the mould of HTML forms before scripting. ^alt-2
+^confidence[0.35] ^salience[0.55]>}
+
+{<**Layout (HTML job 6, output half).** There is no candidate in the stack and
+none is proposed here. Either the renown user agent imports CSS — in which case
+the hardest part of the browser was not replaced, only re-skinned — or it
+invents a layout model, which is a decade of work that has nothing to do with
+markup. **This absence is the strongest single argument against L4** and it
+deserves to be stated without a mitigation, because it does not have one.
+^gap ^gap-5 ^judgment ^confidence[0.85] ^no-mitigation>}
+
+---
+
+## 6 — Benefits, all of them
+
+{<**6.1 Authoring cost and readability.** A renown source stays prose. An HTML
+source stops being prose at the first tag. The typed-superset guarantee means
+the un-annotated 95% of a document costs nothing at all, whereas HTML charges
+for every paragraph whether it means anything or not. ^benefit ^authoring
+^confidence[0.9]>}
+
+{<**6.2 Version control over documents.** This is underrated and it may be the
+largest practical benefit in the list. A renown diff is a prose diff; an HTML
+diff is noise, which is why no writer has ever meaningfully reviewed a pull
+request against a rendered document. Put renown under writ and a document
+acquires the reviewability of code. Nothing about HTML can be fixed to give this,
+because the markup-to-prose ratio is the problem. ^benefit ^version-control
+^confidence[0.85] ^underrated>}
+
+{<**6.3 Non-exclusive, valued semantics.** One span can simultaneously be a
+quotation, a claim at confidence 0.8, authored under one scope, salient at 0.6
+and part of a thesis. HTML forces a single element, an arbitrary nesting order
+among wrappers that mean nothing, and a pile of untyped `data-` strings. Rags
+are non-exclusive by construction and carry scalars, intervals and finite sets
+in standard notation. ^benefit ^semantics ^confidence[0.9]>}
+
+{<**6.4 A corpus becomes a database without a database.** Three query kinds,
+each with one fixed result policy, over a hash probe and an R\*-tree. The web has
+no query language over document meaning at all — you scrape, and scraping is the
+tax the whole industry pays for HTML's missing semantics. `--scope
+'^confidence[0.9,1]'` over a corpus is a question no amount of HTML will ever
+answer. ^benefit ^queryability ^confidence[0.9] ^largest>}
+
+{<**6.5 Typed, governed, open vocabulary.** New tags cost nothing to coin; the
+registry lints near-misses instead of rejecting; declarations are ArkType types
+that gate at compile time and are *monotone* — adding one fails exactly the
+documents that violate it, removing one never breaks a compiling corpus. HTML's
+vocabulary can only be extended by a standards body, over years, for everyone at
+once. ^benefit ^vocabulary ^confidence[0.85]>}
+
+{<**6.6 Accessibility as a first-class reading rather than a parallel one.**
+ARIA exists because HTML's vocabulary is closed: everything the element names do
+not cover had to be bolted on as a second, redundant, famously misused
+annotation system. In renown, the accessible reading is not a parallel
+vocabulary — it is a lens, and Hue's founding claim is that no lens is
+privileged. A braille lens, a speech lens, an ASL lens and a visual lens are
+four projections of one document, and the *reader* chooses. HTML privileges one
+lens so deeply that its accessibility story is thirty years of apologising for
+that choice. ^benefit ^accessibility ^hue ^confidence[0.8] ^the-strongest-argument>}
+
+{<**6.7 Per-span provenance, which is the argument of this decade.** `^author`
+with an Auteur scope in its meta-tree records who wrote which span, under which
+authorization, at the granularity of a phrase — and it survives quotation,
+because the rag travels with the span. HTML has no per-span provenance at all;
+the entire content-credentials industry exists to paper over that hole at the
+file level, which is the wrong level. In a world where most text is written by
+models, a document format that cannot say *which sentence was whose* is not fit
+for purpose, and HTML cannot say it. ^benefit ^provenance ^confidence[0.85]
+^the-moment>}
+
+{<**6.8 A grammar one person can implement.** Two digraphs, one name grammar,
+one modifier notation. Against roughly a hundred and ten elements, thirty
+content models and a tree-construction algorithm whose specification runs to
+tens of thousands of words and which exists to make malformed input deterministic.
+Implementability by an individual is not an aesthetic preference; it is the
+precondition for sovereignty, and it is the reason there are three browser
+engines and not thirty. ^benefit ^implementability ^confidence[0.85]>}
+
+{<**6.9 Faithfully or loudly, and a smaller attack surface.** For anything that
+must be a record — a contract, a prescription, a filing, a model's cited claim —
+"the parser guessed" is a defect, not a feature. And a document format with no
+in-band scripting has no injection-to-execution path by construction, which
+deletes a whole class of vulnerability rather than mitigating it. ^benefit
+^integrity ^security ^confidence[0.8]>}
+
+{<**6.10 Target neutrality.** HTML is a screen format that never fully solved
+print and never seriously attempted speech. Renown is a source, and HTML, PDF,
+ePub, TTS, braille and a terminal are all projections — which is the print
+proposal's ladder, already argued in the tree. ^benefit ^targets
+^confidence[0.85]>}
+
+{<**6.11 AI-legibility, in both directions.** Reading: a model given a `.rn`
+gets structure, confidence, salience and authorship for free, where a model
+given HTML gets a stripping problem it solves badly. Writing: rags are how a
+model can say what it could not otherwise say in linear text — the README's own
+claim, and the reason this repository's agents write renown rather than
+Markdown. And a rag corpus is a retrieval index that a human already maintained
+for their own reasons, which is the hardest part of building a RAG system,
+obtained as a side effect. ^benefit ^ai ^confidence[0.85]>}
+
+---
+
+## 7 — Costs, all of them
+
+{<**7.1 The installed base, which is not a technical problem.** Three engines,
+on the order of a billion hostnames, every CMS, every crawler, every ad network,
+every analytics tool, every email client, every archive. No property of a better
+format touches any of this. This cost alone bounds L4 and L5 and is the reason
+the recommendation stops at L2 for anything facing outward. ^cost ^installed-base
+^confidence[0.95] ^decisive>}
+
+{<**7.2 The permissiveness conflict, which is philosophical and unresolvable.**
+The web is the size it is *because* HTML never fails. Every beginner's broken
+page rendered anyway; that is not a bug that survived, it is the growth
+mechanism. Renown's guarantee is the exact opposite, and it is the right
+guarantee for records and the wrong one for a mass medium. A replacement cannot
+have both, and pretending otherwise is how proposals like this one usually lie.
+^cost ^permissiveness ^confidence[0.9] ^fundamental>}
+
+{<**7.3 Five structural absences, four of which are unbuilt designs and one of
+which has no design.** §4 and §5. Hypertext is a gap in a language that claims
+to replace hypertext markup — that sentence should be read twice before anything
+is built. ^cost ^absences ^confidence[0.95]>}
+
+{<**7.4 No layout model, and importing CSS is a concession, not a solution.**
+§5, gap 5. ^cost ^layout ^confidence[0.85]>}
+
+{<**7.5 Accessibility starts at zero regardless of theoretical superiority,
+and the exposure is legal.** Screen readers are keyed to the HTML and ARIA
+accessibility trees; assistive technology does not follow formats, it follows
+markets. A theoretically better model that no screen reader implements is worse
+for a blind user than a mediocre model every screen reader implements, on day
+one and for years. WCAG conformance, EN 301 549 and ADA litigation attach to
+what the user agent exposes, and a novel format has no answer. **This is the
+cost that most directly contradicts the benefit in §6.6, and both are true.**
+^cost ^accessibility ^confidence[0.9] ^contradicts(benefit-6-6)>}
+
+{<**7.6 Thirty years of security lessons, re-learned from zero.** No sanitizer
+ecosystem, no CSP analogue, no Trusted Types, no fuzzing corpus, no threat model
+for the projection registry (a malicious projection is an XSS engine), and the
+compiler becomes the most privileged code in the stack. The smaller grammar
+helps and does not exempt. ^cost ^security ^confidence[0.85]>}
+
+{<**7.7 Authoring for people who do not write markup.** HTML is tolerable to
+non-technical authors only because nobody writes it — WYSIWYG editors do. Renown
+has no such editor, and the `{<` `>}` digraph is more hostile on a phone keyboard
+than a `<b>` tag ever was. Every level above L1 needs an editing story that does
+not exist. ^cost ^authoring ^confidence[0.85]>}
+
+{<**7.8 Governance and bus factor.** HTML is a living standard with three
+implementers and an adversarial review process. Renown has one implementer, one
+author, and a specification that has moved through five drafts in weeks. That
+velocity is an asset while the corpus is one person's and a liability the day it
+is a network's. ^cost ^governance ^confidence[0.85]>}
+
+{<**7.9 Unbenchmarked performance where it matters most.** The index story is
+convincing for a corpus at rest and unproven for a document under mutation,
+which is the DOM's entire job and the thing browsers have spent thirty years
+making incremental. No claim in this document about L3 performance should be
+believed without a benchmark. ^cost ^performance ^confidence[0.8]>}
+
+{<**7.10 The overlap ceiling.** Rule 7 forbids partial overlap, so renown is a
+tree — the same shape as HTML, with the same limitation that document theory has
+been trying to escape since SGML's CONCUR. Paying replacement prices to arrive
+at the same topology is a weak trade, and the honest defence is that the
+decidable, non-double-counting query semantics are worth more than generality.
+The tree's own 0.7 spec calls this a trade in exactly those terms. ^cost
+^overlap ^confidence[0.85]>}
+
+{<**7.11 SEO, discovery and the commercial reality.** A page whose content is
+behind a compile step is invisible to search, and search is how the web is
+monetised. This is not a cost that engineering fixes; it is why AMP existed and
+why AMP was resented. ^cost ^discovery ^confidence[0.85]>}
+
+{<**7.12 Opportunity cost inside Soverain.** Five primitives are partly built;
+the renown compiler and index are the load-bearing ones and have a spec that
+changed twice this month. A browser is a decade that this program does not have,
+and L1 plus the link record is the version of this idea that makes the existing
+primitives better rather than adding a sixth unfinished one. ^cost
+^opportunity ^confidence[0.85] ^salience[0.9]>}
+
+---
+
+## 8 — What happened to everyone who tried this before
+
+{<**XHTML 2.0 is the corpse in the room, and it is this proposal's corpse
+specifically.** It was a semantically purer, backward-incompatible replacement
+for HTML with draconian error handling — a document that did not parse did not
+render. It had the W3C behind it. It died, its working group was closed at the
+end of 2009, and the thing that killed it was HTML5, whose central innovations
+were *permissiveness* and *compatibility with what people had already written*.
+Every argument in §6 was made for XHTML 2.0 and every argument in §7 killed it.
+A proposal to replace HTML that does not answer XHTML 2.0 is not a serious
+proposal. **This document's answer is that it does not compete with HTML at L1
+or L2, and at L4 it competes on a different network for a different corpus.**
+^history ^xhtml-2 ^judgment ^confidence[0.9] ^the-precedent>}
+
+{<**Markdown is the counter-example, and it is the model.** It replaced HTML
+completely as the thing people write, for an enormous fraction of the world's
+prose, by never once attempting to replace HTML as the thing browsers execute.
+It compiled down. That is L1, and L1 is the level the historical record
+endorses. ^history ^markdown ^judgment ^confidence[0.9] ^the-model>}
+
+{<**Gemini is the model for L4.** A deliberately small, deliberately
+non-competing parallel network with its own document format, which succeeded at
+being what it is precisely because it never claimed to be a better web. If L4 is
+attempted, it is attempted this way. ^history ^gemini ^confidence[0.8]>}
+
+{<**AMP is the anti-model.** A restricted HTML subset with real technical merit,
+adopted through search-ranking pressure and resented for it, ultimately withdrawn
+as a ranking signal. Coercion is not adoption. ^history ^amp
+^confidence[0.85]>}
+
+{<**Also on the record and worth the reader's time:** XML with XSLT (correct,
+general, and defeated by developer ergonomics); DocBook and TEI (won their
+niches by not leaving them, and TEI has been fighting the overlap problem for
+thirty years without a clean win); TeX (owns typesetting absolutely, precisely
+because it never chased the web); Web Components (the reform-from-within
+competitor, which extends HTML's vocabulary at the cost of accepting all of
+HTML). The pattern is consistent: **formats win by compiling to the incumbent or
+by owning a niche the incumbent never wanted. None has ever won by replacing
+it.** ^history ^pattern ^judgment ^confidence[0.85]>}
+
+---
+
+## 9 — The option that must be beaten before any of this is built
+
+{<Before L1, someone will ask: why not just express renown as an HTML
+convention — `<span data-rag="confidence" data-value="0.95">` — plus a JavaScript
+reader? It needs no compiler, no new format, no adoption, and it delivers §6.3,
+§6.4 and §6.7 into every existing browser this afternoon. **This is a serious
+option and it is cheaper than everything above it.** What it does not deliver is
+§6.1 and §6.2 — the source stops being prose, the diffs go back to being noise —
+which is the same thing as saying it delivers renown's queries without renown's
+authoring. Since authoring is the half that made this repository adopt renown in
+the first place, the option loses here; but it should be *named* in any decision
+record, because a proposal that has not named its cheapest competitor has not
+been reviewed. ^competitor ^judgment ^confidence[0.8] ^name-the-cheap-option>}
+
+---
+
+## 10 — Recommendation
+
+{<**Build L1. Specify the link record. Publish L2 inside the mesh. Write L3
+down and prototype it somewhere that is not a browser. Attempt L4 only as a
+second network, and never say the word "replace" in public about the first
+one.** ^recommendation ^headline>}
+
+{<Concretely, in order: (1) the `soverain/reference@1` record of §4, because
+nothing else can be built over a language that cannot link, and it is a
+vocabulary addition at drift 0.1; (2) `renown compile --to html` with a declared
+projection registry and a fall-through that never loses a rag; (3) an
+accessibility default projection reviewed by someone who uses a screen reader,
+before the first page ships, because §7.5 is a real liability and not a
+theoretical one; (4) the mesh publishing verb of L2's first alternative — HTML
+served with the `.rn` beside it — which gets the sovereign-document story with
+none of the crawler cost; (5) a written spec for events-as-sprints, unbuilt, so
+that the idea is on the record before somebody reinvents a worse one.
+^recommendation ^idea ^stack-change ^drift[0.1] ^cost(m) ^confidence[0.8]
+^salience[0.9] ^well-being[0.85] ^excitement[0.8]>}
+
+{<Alternative to the recommendation: do nothing about HTML at all, and spend the
+same effort on the five half-built primitives — the strongest argument against
+this whole document, and it rests on §7.12. ^alt-1 ^confidence[0.45]
+^salience[0.85]>}
+
+{<Alternative to the recommendation: go straight to the L2 wire format for the
+mesh and skip the general HTML backend, on the grounds that the mesh is the only
+audience that will ever run the compiler and a general backend is a
+consumer-less generality — the consumer-inversion rule this program already
+adopted, applied to this proposal. ^alt-2 ^confidence[0.4] ^salience[0.8]>}
+
+---
+
+## 11 — Open questions, for the desk
+
+{<**Q1.** Is an empty sequence `{<^image(fig-3)>}` legal today, and does the
+compiler emit it faithfully? The whole point-and-void design of §5 depends on
+the answer and it is a ten-minute check, not a judgment. ^question ^cheap
+^blocking(gap-2)>}
+
+{<**Q2.** Does the reference record belong to renown or to the stack? If a `.rn`
+file needs a `soverain/reference@1` record to link, then renown no longer
+depends on nothing — the README's "Renown alone" claim acquires a footnote.
+^question ^doctrine ^salience[0.8]>}
+
+{<**Q3.** Who governs the projection registry, and is a projection a lens? They
+look identical — a declared, versioned, non-privileged mapping from rags to an
+output — and if they are the same object then Hue owns HTML output and this
+proposal is a Hue proposal wearing a Renown hat. ^question ^architecture
+^salience[0.85] ^possibly-a-hue-proposal>}
+
+{<**Q4.** Does the mesh publish? The mesh proposal of 2026-09-03 says the
+operator sees rags and not sequences; L2 says a member's *published* document is
+a `.rn` whose rags are exactly what the network can read. These are the same
+partition seen twice, and if that is right then L2 is not a web proposal at all,
+it is the mesh's publishing format. ^question ^mesh ^salience[0.9]
+^the-same-partition>}
+
+{<**Q5.** What is the fail-loud policy on a network? A document that does not
+compile does not render is correct for a record and catastrophic for a page.
+Is there a third posture — compile-loud, render-degraded — that does not break
+the no-third-outcome guarantee? ^question ^fundamental ^salience[0.75]>}
+
+---
+
+{<record: proposal-close
+schema: soverain/proposal@1
+id: renown-replaces-html
+status: DRAFT — not ratified, no ADR, no work scheduled
+authority: Sarthak's prompt of 2026-09-04 05:28 EDT, prompts/2026-09-04-0528-renown-to-replace-all-of-html.md
+authored: Claude Opus 5 (Claude Code, desktop app), 2026-09-04
+finding: renown replaces HTML as a source language cheaply and as an execution target not at all; the gap that blocks everything is that renown cannot express a link
+recommends: the soverain/reference@1 record, then renown compile --to html, then the mesh publishing verb
+refuses: L5 — conversion of the existing web
+companions: print-proposal.rn (the projection ladder) | personas-as-lenses.rn and lenses/example.rn (Hue's lens records) | ideas/sovereign-exchange.rn and plans/PLAN_soverain-mesh_20260903.rn (the audience for L2)
+^proposal ^close>}

@@ -1,0 +1,106 @@
+#!renown/1.1
+# Agent experience log — independent audit of a protected-change candidate
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: fresh-context auditor, r1-harkness-wall protected-change candidate
+model: Claude Sonnet 5
+task: independently audit an agent-authored ADR-0022 protected-change candidate
+  (conformance/harkness/native-execution.ts + .test.ts) with no access to the implementer's
+  reasoning — recompute manifest/candidate digests from the controller's own functions, re-run
+  the three required gates, independently live-mutate free-module code to confirm each of eight
+  claimed guarantees is real rather than merely stated, then write fleet/protected-changes/
+  r1-harkness-wall/audit.json to the exact schema fleet/src/protected-change.ts enforces.
+inputs: fleet/protected-changes/r1-harkness-wall/{manifest.json,evidence.json} | the two untracked
+  payload files | fleet/type-change-proposals/r1-harkness-wall-boundary.rn | commit bdbaf65 |
+  fleet/src/protected-change.ts (the controller whose own verifyAudit/verifyEvidence/verifyPayload
+  logic is the actual audit spec) | fleet/schemas/protected-change-audit.schema.json
+outputs: fleet/protected-changes/r1-harkness-wall/audit.json (outcome: pass) |
+  fleet/.local/protected-changes/r1-harkness-wall/clarification.rn |
+  portraits/observations/2026-09-03-0400-sonnet-5-r1-harkness-wall-audit.rn
+tools: bun run packages/renown-index/src/cli.ts check (clarification.rn: 1 pass, clean;
+  observation file: 1 fail then 1 pass — see measured)
+measured: clarification.rn — 33 lines, first check exit=0. Observation file — 44 lines, first
+  check 1 RN007 error at line 19 (malformed tag token), second check exit=0.
+^agent-log>}
+
+## Renown as an audit artifact's prose, not the artifact itself
+
+{<The controlling document of this task was never renown — it was fleet/schemas/protected-change-
+audit.schema.json and the exactKeys/loadAudit functions in fleet/src/protected-change.ts, which
+require a flat, `additionalProperties: false` JSON object with typed string fields for `note` and
+`summary`. Renown entered only at the edges: the clarification note the schema requires me to pin
+by digest, and the two files the standing preamble separately requires. This is a narrower use of
+the language than the portrait-synthesis and evaluation work logged elsewhere in this directory —
+here renown was the wrapper around one paragraph of reasoning, not the medium for the deliverable
+itself, because the deliverable's own consumer is a TypeScript parser with `exactKeys()` calls that
+would reject a renown sequence sitting inside a JSON string field. ^fact ^judgment ^confidence[0.85]
+^well-being[0.6] ^excitement[0.4] ^no-change ^drift[0]>}
+
+## The RN007 I hit, and what it says about an undocumented constraint
+
+{<`^source(portraits/sarthak-2026-09-02-2330.rn)` failed RN007 ("malformed tag token") because
+`^name(...)` is parsed as a meta-tree whose parenthesized content must itself be a nested rag
+name — letters, digits, hyphens — never an arbitrary string. Every existing example in this
+directory and in portraits/observations/ already follows this constraint by convention
+(`^source(prompt-1857)`, `^source(noir-proposal)`, both slug-shaped), but neither
+portraits/observations/README.rn nor renown-agent-logs/README.rn states the constraint outright —
+an author has to either notice the pattern in existing files or discover it from the checker, which
+is what happened here. The fix was one line: alias the file in the header's `sources:` line to a
+short slug (`portrait-2330`) and cite the slug instead of the path. ^fact ^idea ^confidence[0.8]
+^salience[0.35] ^well-being[0.55] ^excitement[0.45] ^prompting-change ^drift[0]>}
+{<^alt-1 Document the constraint explicitly in both README.rn files — one sentence stating that a
+meta-tree tag's parenthesized argument is a rag-name token, not free text, with the slug-aliasing
+convention named as the fix. Cheap, and would have saved this exact round-trip.
+^confidence[0.55] ^salience[0.25]>}
+{<^alt-2 Extend the grammar so `^source(...)` specifically (or meta-trees generally) accept a
+quoted-string child alongside a nested-rag child, so a raw path could be cited without inventing an
+alias. Higher-value for authors who forget the alias step, but a grammar change for one tag's
+convenience where the alias workaround already costs one line. ^confidence[0.25] ^salience[0.15]>}
+
+## What independent audit felt like as a task shape
+
+{<Every other renown-authoring task logged in this directory was building something new from
+source material. This one was adversarial-by-design against a document also written by an agent —
+the brief explicitly forbade treating the implementer's manifest, evidence, or proposal prose as
+ground truth, and the task's own value depended on NOT rubber-stamping. That changed how I read: I
+did not skim toward confirmation, I re-derived each digest from `canonicalCandidateDigest` and
+`protectedChangeManifestDigest` myself rather than eyeballing the JSON, and where the proposal
+claimed a mutation was "demonstrated" (the channel-set pin, B2) I reproduced the mutation myself
+against the live free module rather than accepting the commit message's account of a past Fable
+review. One claim did not survive contact: the proposal's "8 pre-existing will-replay.test.ts
+failures" was actually 8 failures spread across five Will-policy test files. The substance held
+(none touch harkness/conformance, confirmed by stashing the candidate and re-running fleet/test on
+bare base), but the attribution was imprecise — worth a non-blocking finding rather than either
+silently correcting it in my own prose or treating it as disqualifying. ^fact ^judgment
+^confidence[0.8] ^salience[0.3] ^well-being[0.65] ^excitement[0.5] ^no-change ^drift[0]>}
+
+## A defect I found in my own instructions, not the candidate
+
+{<The task suggested writing the clarification file "anywhere reasonable under
+fleet/protected-changes/r1-harkness-wall/". I did that first, then found `protected-change verify`
+now failed on an EXTRA error — not just the expected missing-approval error, but a path-set mismatch
+because the untracked clarification.rn sat inside the manifest's own protected-changes directory,
+which `verifyProtectedChange`'s exact-path-set check does not expect. `fleet/.local/protected-
+changes/<changeId>/` is the prefix the controller explicitly excludes from that comparison
+(it's where `freezeProtectedChange` already puts its own working files), so moving the file there
+fixed it with no digest change. This was a real, if minor, planning gap in how I was briefed —
+worth surfacing rather than quietly working around, since a future auditor briefed the same way
+would hit the same false-positive error and might mistake it for a defect in the candidate itself.
+^fact ^idea ^confidence[0.9] ^salience[0.4] ^well-being[0.5] ^excitement[0.35] ^prompting-change
+^drift[0]>}
+{<^alt-1 State the fleet/.local/protected-changes/<changeId>/ exclusion explicitly in whatever
+future briefing hands this task to an auditor, rather than "anywhere reasonable" — the reasonable-
+sounding default location is actually wrong under the controller's own path-equality check.
+^confidence[0.6] ^salience[0.3]>}
+{<^alt-2 Leave the instruction as-is; discovering the exclusion by running `verify` once and reading
+its error is itself part of what "independent" should mean, and it cost only one extra command.
+^confidence[0.4] ^salience[0.15]>}
+
+## What I would do differently
+
+{<Run the mutation-based verification (live-editing a free module to confirm a guarantee is load-
+bearing, then restoring it) before drafting any prose about that guarantee, rather than reading the
+code, forming a belief, and then testing it — the order I actually used here worked, but writing the
+disposition text first creates a small pull toward finding what confirms the draft rather than what
+the mutation actually shows. ^judgment ^confidence[0.65] ^salience[0.2]>}
