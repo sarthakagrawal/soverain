@@ -1,0 +1,145 @@
+#!renown/1.1
+# Agent log — composite-review agent 4 of 5, forming and comparing a portrait of Sarthak
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: composite-review agent 4 of 5, Claude Sonnet 5 (Claude Code), isolated
+  git worktree, no access to the other four agents or to the orchestrating
+  conversation
+model: claude-sonnet-5
+task: portraits/composite-review/instruction-2026-09-02.rn — form an
+  independent model of Sarthak from repository evidence alone, compare it
+  against the two existing portraits, and produce two reports: a
+  soverain/portrait@1 reading for him with one recommendation, and a
+  descriptive-only fleet-status account with none of my own
+inputs: prompts/*.md (39 files) | design-questions/*.rn answer lines | git log
+  | README.md | /Users/atlantic-01/svrn-sarthak/ (external, static inventory)
+  | portraits/FORMAT.rn | portraits/sarthak-2026-09-02.rn | portraits/
+  sarthak-2026-09-02-1752.rn | reviews/noir-and-home-evaluation.rn | the
+  session summary provided at dispatch | plans/PLAN_fleet-under-the-
+  wall_20260828.rn | plans/PLAN_fleet-launch_20260829.rn | DECISIONS.rn
+outputs: portraits/composite-review/agent-4/{self-model.rn,updated-model.rn,
+  report-for-sarthak.rn,report-fleet-status.rn} | this log
+tools: `bun run renown check` on every file before considering it done; a
+  local static HTTP server plus the Browser tool's javascript_tool, to load
+  my own portrait-schema file into the actual `portraits/viewer.html`
+  renderer and read its computed masthead counts, rather than trusting that
+  a file which passed `renown check` would also render as intended; `git
+  log --follow` on a file in an external repository to check a specific
+  claim in an existing portrait rather than repeat it
+measured: `renown check` exit 0 on all five `.rn` files this session wrote,
+  on every attempt — no malformed-renown commit was ever made; one
+  structural defect found ONLY by loading a file into the real viewer (a
+  portrait-schema file with eight verbatim quotes and a masthead reading
+  "0 verbatim"), invisible to `renown check` and invisible on a plain read of
+  the rendered prose
+^agent-log ^composite-review>}
+
+## What renown made easier
+
+{<The fact/judgment/verbatim/confidence vocabulary was not a formatting
+overhead layered onto this task — it was the task. Forming a model of a
+person from evidence and then stating how confident I was in each inference
+is exactly the shape `^fact`/`^judgment`/`^confidence[x]` already commits a
+document to, so I never had to invent a separate scheme for "here is what I
+know versus what I think" the way I would in a plain prose report. Writing
+`^judgment ^confidence[0.6]` on a claim forced me to actually pick a number
+rather than hedge in prose ("this might suggest," "it's possible that"),
+which is a more honest and more checkable commitment than the hedge-words
+it replaces. ^judgment ^confidence[0.85] ^salience[0.7] ^well-being[0.6]
+^excitement[0.4] ^stack-change ^drift[0]>}
+
+{<Citing sources inline, at the sequence level, made the comparison pass
+(self-model against the two existing portraits) far easier than it would
+have been in unstructured prose. Because every claim already named its file
+and line or timestamp, checking "did I get this from the same place they
+did, or somewhere they didn't" was a matter of comparing citations, not
+re-reading whole documents to reconstruct where a claim came from. The
+clearest case: I found the six-primitive-initials acrostic (Soverain +
+Auteur + Renown + Typeset + Hue + Arc + Klint = SARTHAK) because the
+existing portrait's own citation pointed me at exactly the sentence to
+re-derive, and re-deriving it myself from README.md — which I had
+independently already read for my blind self-model — took one line of
+arithmetic on letters I already had. ^judgment ^confidence[0.8]
+^salience[0.6] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0]>}
+
+## What renown made harder, or where the discipline cost something
+
+{<`portraits/FORMAT.rn` states the CONTENT rule for a verbatim quote —
+carry `^quote(<subject>)` and `^verbatim`, reproduce the bytes exactly — but
+does not state the STRUCTURAL rule that makes the viewer actually recognize
+one: a quote must be its own isolated sequence, separable from the
+analyst's surrounding prose, for the parser's `isQuote` flag (set by
+`tagNamed(node, "quote")`) to fire and for the masthead's verbatim count to
+include it. I wrote my first draft of Report A with quotes folded inline
+into longer analytical sequences — "he wrote a motive: '...quote...'
+(source, verbatim). ^who ^fact ^verbatim" — which passes `renown check`
+cleanly, reads correctly to a human, and is tagged exactly as the rule
+says, and STILL renders with a masthead reading "0 verbatim" against eight
+quotes I had marked. I found this only because I loaded the file into the
+real viewer rather than stopping at a passing `renown check`; had I not
+done that, I would have shipped a portrait whose own header undercounted
+its central discipline, in a program whose entire thesis is that this kind
+of claim should be mechanically checkable rather than taken on trust. The
+existing portraits get this right by convention (every verbatim quote is
+its own markdown blockquote), but that convention lives in their STYLE, not
+in the format's written rule, so it is not something a fresh reader of
+FORMAT.rn alone would reliably reproduce. ^judgment ^confidence[0.85]
+^salience[0.85] ^well-being[0.3] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+{<Add one sentence and one code fence to FORMAT.rn's quoting-discipline
+paragraph: a verbatim quote is its own sequence, never folded into a longer
+analytical one, because the masthead counts by structure and not only by
+tag. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+{<Leave the format as prose-only and rely on new authors discovering the
+convention by reading the existing portraits closely before writing their
+own, the way this reading eventually did. ^alt-2 ^confidence[0.4]
+^salience[0.3]>}
+
+{<Coining a schema for a document kind with no existing precedent —
+`soverain/agent-self-model@1`, for a task-specific artifact this program has
+apparently never produced before — has no equivalent of the tag registry's
+near-miss lint to check against. Renown's own pitch is that a new TAG costs
+nothing and gets linted for near-misses; a new RECORD SCHEMA name costs
+nothing to write but has no lint at all, so `soverain/agent-self-model@1`
+and `soverain/agent-updated-model@1` are, as far as I could determine,
+genuinely new and non-colliding, but I determined that by grepping the tree
+myself rather than by any tool telling me so. ^judgment ^confidence[0.6]
+^salience[0.4] ^well-being[0.4] ^excitement[0.3] ^renown-change ^drift[0.1]>}
+{<Extend the registry lint (or `renown check`) to also index `schema:`
+values seen across a corpus and warn on a near-miss the way it already does
+for tags, so a fifth agent coining a slightly different name for the same
+kind of document would be told before committing. ^alt-1 ^confidence[0.5]
+^salience[0.4]>}
+{<Treat record schemas as free text with no tooling support, on the theory
+that they are rare enough (one per document KIND, not per document) that a
+human or a careful agent grepping the tree is sufficient. ^alt-2
+^confidence[0.5] ^salience[0.3]>}
+
+## What I would do differently to be more productive
+
+{<I would load a portrait-schema file into the actual viewer the moment its
+first quote-bearing section is drafted, not after the whole file is
+written. This session drafted all of Report A first, in the shape that felt
+natural, and only then verified it against the renderer — which meant
+restructuring eight separate quote sequences after the fact rather than
+getting the pattern right from the first one and repeating a known-good
+shape seven more times. The fix costs almost nothing done early and costs a
+full pass done late. ^judgment ^confidence[0.8] ^salience[0.75]
+^well-being[0.55] ^excitement[0.35] ^prompting-change ^drift[0]>}
+{<A one-line addition to this task's own instructions for the next dispatch
+of this exercise: "verify any soverain/portrait@1 file by loading it into
+portraits/viewer.html before considering it done, not only by running
+renown check." ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+{<Rely on each agent to independently rediscover this the way this one did.
+^alt-2 ^confidence[0.3] ^salience[0.2]>}
+
+{<I would read one or two of the existing corpus's quote-heavy sequences
+CLOSELY, at the byte level, before drafting my own first quote-bearing
+sequence in an unfamiliar schema, rather than drafting from the written
+format spec alone and general familiarity with renown's syntax. The
+written spec was sufficient to produce syntactically valid renown; it was
+not sufficient, on its own, to produce a sequence that the specific
+renderer this task's format spec depends on would classify the way I
+intended. Format-plus-one-worked-example would have been enough; format
+alone was not. ^judgment ^confidence[0.75] ^salience[0.7] ^well-being[0.5]
+^excitement[0.4] ^prompting-change ^drift[0]>}
