@@ -1,0 +1,140 @@
+#!renown/1.1
+# PLAN — clean working state: one checkout per session, every branch decided, every stream on the ledger
+
+{<record: plan
+schema: soverain/plan@1
+authored: 2026-09-07 (Claude Fable 5.1, Claude Code, desktop app) — for Sarthak first, then for whichever orchestrator he hands it to
+status: DRAFT — the mechanical steps are executable on his word; steps marked his-act need him
+ruling: Sarthak, 2026-09-07 ~19:30 EDT, verbatim — "look at the status of the soverain2 repo and make a plan to get it to a clean working state and ensure tracking all the work that is being done in, is done, and is in progress is happening"
+inventory: taken 2026-09-07 19:20–19:35 EDT from the primary checkout at /Users/atlantic-01/dev/soverain2 on main @ 95916c5; every number below is from that inventory and is stale the moment a session commits — and a second session WAS committing files into this tree while the inventory ran
+predecessor: plans/PLAN_repo-health_20260902.rn — its H0–H5 executed; this plan is what five more days of work did to that result
+governs: the working tree, .worktrees/, .claude/worktrees/, refs/heads, refs/tags, origin/main, dev_status.rn, DECISIONS.rn, progress/; protected and governance paths only through their own routes
+^plan ^repo-health ^clean-state ^tracking>}
+
+## 0 — Diagnosis: the repo is healthy at the commit level and untracked at the session level
+
+{<The 2026-09-02 plan fixed the shape it found — six worktrees each believing it was the repository. Five days later the shape has inverted: the primary checkout IS on main, main is 13 commits ahead of origin/main and 0 behind (a fast-forward push, nothing pushed since the night of 2026-09-02), 22 branches are fully merged and merely undeleted, and no tracked file is dirty except the two the other live session is editing. The disease now is not divergence but SHARING: at least two Claude Code sessions (an Opus 5 session on the manifest-rags and hetzner prompts, and this one) are writing into the SAME working tree, so each one's untracked files appear in the other's `git status`, and a commit from either can capture the other's half-written file. That happened once during this inventory: 95916c5 committed `reviews/manifest-rags-evaluation.rn` complete-as-of-19:21, and the file was modified again within the minute. Nothing was lost — the later bytes are still in the tree — but the commit's snapshot of that file is not the file's author's snapshot. ^diagnosis ^fact ^root-cause ^shared-checkout>}
+
+The inventory, outside any sequence; the claims about it are the sequences after it.
+
+| state | count | what it is |
+|---|---|---|
+| main vs origin/main | 13 ahead, 0 behind | fast-forward push owed since 2026-09-02 night |
+| committed this session | 27 files (95916c5) | the 2026-09-03/04 mesh-proposal artifacts: design-questions m1–m5, the 09-03 portrait sitting, four observations, four agent logs, three prompt captures, four reviews, the mesh plan, the renown-replaces-html proposal, both viewers regenerated |
+| untracked, another live session's in-flight work | 6 paths | `portraits/observations/2026-09-07-1916-opus-5-manifest-rags.rn`, `renown-agent-logs/2026-09-07-1916-opus-5-manifest-rags.rn`, `prompts/2026-09-07-1921-review-the-hetzner-soverain-server.md`, `scripts/sigil-scan.ts`, and the modified `renown-replaces-html-proposal.rn` and `reviews/manifest-rags-evaluation.rn` — not this session's to commit |
+| untracked since 2026-09-02, a Codex session's | 5 paths | `plans/PLAN_soverain2-state-to-target_20260902.rn`, `plans/build-viewer.ts`, `plans/build-viewer.test.ts`, `plans/viewer.html` (4413 lines), `lexemes/` (7 files) — dev_status.rn 2026-09-02 recorded them "not mine, left in place for Sarthak"; five days later still unruled |
+| untracked, not repo content | 1 dir | `.claude/` — `settings.local.json` (globally gitignored) plus five agent worktree checkouts that make the directory show as untracked |
+| branches fully merged into main | 22 | delete-candidates; verified `git log main..<branch>` empty for each (list in C2) |
+| branches to merge | 1 | `fix/darksight-oversight-tsc` — 5 files, +19/−17, no conflict |
+| branches held for a ruling | 5 | `analysis/svrn3-math` (14 ahead), `design/soverain-recursive-types` (47 ahead, based EXACTLY on svrn3-math's tip 12bbce9), `writ/native-oneshot` (59), `merge/writ-all` (60 — native-oneshot plus one merge commit), `wall/r1-ceremony-candidate` (1) |
+| branches that are raw inputs never folded | 5 | `worktree-agent-*` — each one composite-review agent's `self-model`, `updated-model`, `report-*` and log, 5–6 commits off b9b8c27; main carries only `portraits/composite-review/instruction-2026-09-02.rn`. The synthesis those five were commissioned for does not exist on main |
+| branches that must not merge | 12 | 7 `stash/2026-09-02-*` (literal stashes, also on origin), 3 experiment arms (`experiment/two-arm-decision-memos`, `memos/arm-a-unprimed`, `memos/arm-b-grounded`), `wip/writ-redesign-2026-08-21` (superseded by its own message), `reckon` (one WIP checkpoint) |
+| branch in conflict | 1 | `codex/narrowing-delegation` — 6 harness files conflict with main; already preserved as tag `archive/codex-narrowing-delegation` and on origin |
+| worktrees | 22 | 8 `prunable` (scratchpads of ended sessions), 5 under `.claude/worktrees/`, 7 under `.worktrees/`, 1 locked remote-mount scratch (detached at 09a2107), the primary |
+| stashes | 0 | — |
+| tags | 43 | 42 `archive/*` + 1; the seven stash branches are NOT tagged |
+
+## 1 — Findings that change the procedure
+
+{<**Sessions must stop sharing the primary checkout.** Every hazard in §0 — interleaved untracked files, a commit capturing another author's mid-edit bytes, `.claude/` showing untracked because agent worktrees live inside it — has one cause: work is done in `/Users/atlantic-01/dev/soverain2` itself. The 2026-09-02 plan's remedy was "one checkout per branch"; the remedy now is one checkout per SESSION: a session that will write files takes a worktree under `.worktrees/<slug>` on its own branch and merges through the gate, and the primary checkout is where main is read, pulled, and pushed — never where a second author types. This is a working rule, not a hook; it is recorded in DECISIONS (C0) so the next session reads it before it writes. ^finding ^decision ^rule ^one-checkout-per-session>}
+
+{<**The ledger stopped at 2026-09-03 while the work did not.** dev_status.rn's head entry is the night of 2026-09-02; its only later line is the 09-03 noir-math section, and its `As of` line still says 2026-08-20. DECISIONS.rn's last heading is 2026-09-03. progress/records.rn's last dated record is 2026-08-31. Between 09-03 and 09-07 the tree gained: the mesh proposal and m1–m5 (09-03), the svrn3 math layers with a Fable review folded (09-04, on a branch), the recursive-types commission (09-04, on a branch, 20.8K lines), the renown-replaces-html proposal (09-04), the manifest-rags evaluation and the hetzner review (09-07, in flight). None has a dev_status line. "Is in progress" is currently answerable only by reading `git branch -vv` and the other session's window — which is the state this plan exists to end. ^finding ^fact ^ledger-stale>}
+
+{<**The composite-review inputs are five branches that nothing references.** Five agents wrote self-models, updated models and reports for the composite review of 2026-09-02 and committed them to `worktree-agent-*` branches inside `.claude/worktrees/`. Main holds the instruction and no fold. If those worktrees are cleaned up as scratch — which their location invites — the branches survive but nothing points at them. Decision, sub-L6: land the five as one `docs(composite-review)` merge after a docs gate, so the inputs are on main beside their instruction, and file the missing fold as owed work on the ledger rather than pretending it happened. ^finding ^decision ^unfolded-inputs>}
+
+{<**The standing instruction points at files that do not exist.** The harness rules in the parent-directory CLAUDE.md name `DECISIONS.md`, `dev_status.md`, `DEVELOPMENT_PLAN.md`, `.cestpenguin/runtime/pending-proposals.md` and `.cestpenguin/runtime/proposal-events.md`; this repo has the `.rn` forms of the first three and no `.cestpenguin/` at all, and no CLAUDE.md of its own — `AGENTS.md` is the local instruction file. Every session begins by failing to read five paths. That CLAUDE.md sits at `/Users/atlantic-01/dev/CLAUDE.md`, above this repo, and is written for a different repository (a supabase-js monorepo); it is not this repo's file to edit and is his-act to fix or remove. Recorded here so it stops being rediscovered. ^finding ^fact ^instruction-drift ^his-act>}
+
+{<**The writ-native build is the one place the plan says "done" and the tree says "not."** ADR-0045 is Accepted; `packages/writ-core/src/native/` does not exist on main; the 59-commit branch holds 9 of 13 modules with two real defects (invariant replay, bench at 2.02x against a 1.5x law) and two unwritten (`merge.ts`, `attr-index.ts`). It is not a merge candidate and not a delete candidate; it is a build in progress with no session on it, and the ledger must say so in those words. ^finding ^fact ^writ-in-progress>}
+
+## 2 — Steps, in order
+
+{<Every step is a task record. Executors: Sonnet 5 for mechanical git work under a narrowing-only envelope; Fable gates every merge from a fresh clone (ADR-0044); steps marked his-act are Sarthak's. Nothing is deleted before it is tagged or confirmed on origin; nothing lands on main from a dirty tree; a file another live session is editing is never staged by anyone but that session; protected paths move only by their own routes. ^rule ^confidence[0.95]>}
+
+{<record: task
+id: C0
+title: the one-checkout-per-session rule, recorded before anything else moves
+executor: this session (docs only)
+outputs: one DECISIONS.rn entry stating §1's rule and its reason (95916c5's captured mid-edit file, named); one line in AGENTS.md under the working rules; this plan committed with the two prompt captures of 2026-09-07 19:17 and 19:30
+done-when: the three files are on main in one commit; no other session's file is in that commit
+reversal: git
+^task ^c0 ^confidence[0.95]>}
+
+{<record: task
+id: C1
+title: let the other live session finish and commit its own files
+executor: his-act (tell that session to commit), or wait for it to end
+outputs: the six in-flight paths of §0 committed by their author, or — if the session has ended without committing — committed by the next session as `docs(manifest-rags)` with the commit body saying they were found untracked and whose they were
+done-when: `git status --porcelain` shows none of the six
+reversal: git
+^task ^c1 ^his-act ^confidence[0.9]>}
+
+{<record: task
+id: C2
+title: delete the 22 merged branches, prune the 8 stale worktrees, tag the 7 stash branches
+executor: sonnet-5
+outputs: `git branch -d` (lower-case d, which refuses anything unmerged) for `_tmp_check_anchor analysis/convergence analysis/noir-math-rags build/one-substrate-t1 build/one-substrate-t22 build/svrn3-rust d2f/launch-list design/one-substrate-fold design/print-proposal docs/board-colophon docs/closing-2026-09-02 docs/gate-verdicts-2026-09-02 docs/ledger-2026-09-02-pm docs/ledger-t1-landed docs/plan-t41-shore-inputs feat/reckon-recursive-agent-loop fix/bun-hoisted-linker fix/prompts-immutable-blobs fix/reckon-cli-mode sol/credential-anchor review/noir-tournoir-evaluation merge/d2f-launch-list`, removing each one's worktree first where it has one (`.worktrees/convergence`, `svrn3-rust`, `reckon-agent`, `sol-anchor`, `noir-evaluation`, the `wt-math`/`wt-fold`/`wt-t1`/`wt-t22` scratchpads); `git worktree prune`; `git tag snapshot/2026-09-02/stash-<n>` on each of the seven stash branches, then `git branch -D` them (they remain on origin and under the tags); `codex/narrowing-delegation` deleted locally (tag `archive/codex-narrowing-delegation` and origin already hold it)
+done-when: `git branch --merged main` lists only main; `git worktree list` shows the primary, `.worktrees/{r1-ceremony,reckon}`, the five `.claude/worktrees/agent-*` until C4, and the locked remote-mount scratch; every deleted stash branch has a tag
+reversal: the tags and origin; `git branch -d` cannot delete unmerged work
+^task ^c2 ^confidence[0.95]>}
+
+{<record: task
+id: C3
+title: merge fix/darksight-oversight-tsc through the gate
+executor: sonnet-5 rebases; fable gates
+outputs: the branch rebased on main, gated in a fresh clone (suite delta vs main = 0 new reds; `bunx tsc -b` exit 0 for darksight), merged with a `fix(darksight)` merge commit, branch deleted
+done-when: the gate verdict is in `reviews/gates/`; `git branch --no-merged main` no longer lists it
+gate: fable
+^task ^c3 ^confidence[0.9]>}
+
+{<record: task
+id: C4
+title: land the five composite-review input branches as docs; file the fold as owed
+executor: sonnet-5 merges; fable gates as docs
+outputs: one octopus or five sequential merges of `worktree-agent-{a396fee838694d583,a3cf3b4eb589c0076,a63a5658f418f9eaa,ac25ad7d151a0ab90,aeaa726ce3e8368f9}` — docs-only, so the gate is `renown check` on every `.rn` plus a full-suite run showing zero delta; then the five `.claude/worktrees/agent-*` removed and the five branches deleted; one ledger line: "composite review of 2026-09-02: five inputs on main, fold OWED"
+done-when: `portraits/composite-review/agent-{1..5}/` exist on main; `.claude/` no longer shows as untracked
+gate: fable (docs)
+^task ^c4 ^confidence[0.8]>}
+
+{<record: task
+id: C5
+title: rule the four held branches and the Codex files — his-act, with defaults
+executor: his-act; sonnet-5 executes the ruling; fable gates any merge
+outputs: one ruling per item, defaults in effect if he says nothing by 2026-09-14 —
+(a) `analysis/svrn3-math` then `design/soverain-recursive-types`, in that order or the second alone (it contains the first): DEFAULT merge as docs through the gate, after the untracked-duplicate sweep memory records as owed (files present on both the branch and this tree under the same path must be byte-compared first);
+(b) `writ/native-oneshot`: DEFAULT keep, tagged `snapshot/2026-09-07/writ-native-oneshot`, listed on the ledger as IN PROGRESS with its 9/13 and two defects quoted; `merge/writ-all` deleted after tagging (it is the same tree plus a merge commit);
+(c) `wall/r1-ceremony-candidate`: DEFAULT keep until the R1 ceremony; its worktree stays;
+(d) the three experiment arms and `wip/writ-redesign-2026-08-21` and `reckon`: DEFAULT tag `snapshot/2026-09-07/<branch>` and delete locally — `reckon`'s single ADR-0047 draft commit is first checked against main's `adr/0047-*` and, if main's is the later text, deleted with the tag as its only home;
+(e) the five Codex paths of 2026-09-02: DEFAULT commit to a branch `wip/codex-2026-09-02` off main, tag it, delete the files from the primary tree — tracked without landing, exactly as H1(b) did for the writ payload; if he says they are his and current, they go to main as `chore(plans)` instead
+done-when: every branch in `git branch --no-merged main` is either on the ledger as in-progress with a named owner or tagged and gone
+^task ^c5 ^his-act ^confidence[0.75]>}
+
+{<record: task
+id: C6
+title: bring the ledger to today and give "in progress" a home
+executor: this session or the next (docs)
+outputs: (a) a dev_status.rn head entry for 2026-09-03→09-07 naming each stream with one of three words — LANDED (mesh proposal + m1–m5; noir-math), ON A BRANCH (svrn3-math; recursive-types; composite-review inputs), IN FLIGHT (manifest-rags; hetzner review; writ-native with no session) — and the `As of` line moved to 2026-09-07; (b) a new section at the top of dev_status.rn, **Streams**, a table with one row per unmerged branch or live session: branch, tip, owner/session, state, next act, last touched — the single surface that answers "what is in progress"; (c) DECISIONS.rn entries for C0 and for whatever C5 rules; (d) progress/records.rn regenerated and the board republished, since its last record is 2026-08-31
+done-when: every row of the Streams table names a branch that exists or a session that is running; `git branch --no-merged main` and the table agree
+reversal: git
+^task ^c6 ^confidence[0.85]>}
+
+{<record: task
+id: C7
+title: push main
+executor: his-act
+outputs: `git push origin main` — a fast-forward of 13+ commits; nothing force-pushed
+done-when: `git rev-list --left-right --count origin/main...main` reads `0 0`
+^task ^c7 ^his-act ^confidence[0.95]>}
+
+{<record: task
+id: C8
+title: the standing instruction stops naming absent files
+executor: his-act
+outputs: `/Users/atlantic-01/dev/CLAUDE.md` either removed from above this repo or scoped to the repository it describes; this repo's `AGENTS.md` confirmed as the file every session reads, with the `.rn` names of the three ledgers
+done-when: a fresh session's first five reads all succeed
+^task ^c8 ^his-act ^confidence[0.9]>}
+
+## 3 — What "clean" means when this plan is done
+
+{<`git status --porcelain` empty in the primary checkout and in every worktree; `git branch --no-merged main` equal, row for row, to the Streams table in dev_status.rn; every deleted branch under a tag or on origin; origin/main equal to main; no worktree under `.claude/`; no author but the primary's own session typing in the primary. The test is not "nothing is unmerged" — writ-native and the R1 candidate will stay unmerged for good reasons — but "everything unmerged is named, owned, and dated on one surface." ^definition ^done ^clean-state>}
+
+{<Cost, stated: C2–C4 are two to three hours of Sonnet 5 plus two Fable gates; C5 is minutes of his and one gate per merge he rules for; C6 is an hour of docs. The order matters only in that C0 precedes every write and C1 precedes any commit that would touch the other session's paths. ^estimate ^confidence[0.7]>}
