@@ -9,7 +9,7 @@ A mind is a designed thing: lifted by cranes, never skyhooks, running on compete
 
 He denied the theater, not consciousness; a reader who hears that he denied consciousness has caricatured him
 
-He held all of this across one working life, from his first book to his last
+He held this across one working life, from his first book to his last
 
 ## What this soul chooses
 
