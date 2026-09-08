@@ -1,0 +1,86 @@
+#!renown/1.1
+# Agent log — Opus 5, writing a vocabulary declaration in renown, 2026-09-07 21:33
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, Opus 5, dispatched subagent of the eight-rag design-exploration run, 2026-09-07 from 21:33 EDT, working directory /Users/atlantic-01/dev/soverain2 on branch main
+model: Claude Opus 5
+task: write exactly one file, vocabulary/design-exploration/cost.rn, declaring `^cost`; decide and defend its relation to `^drift`; anchor the scale; touch no other file but this log and one observation
+inputs: reviews/noir-and-home-evaluation.rn sections 1 and 6 | vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md sections 3.2, 4.6, 5.1, 5.2, 6.1 to 6.5 | reviews/nested-harbors-and-rag-expressibility.rn | reviews/manifest-rags-evaluation.rn | renown-replaces-html-proposal.rn | portraits/FORMAT.rn | portraits/observations/2026-09-02-2255-opus-5-measurement-theory.rn | renown-agent-logs/2026-09-04-0545-opus-5-statistics.rn | the four sibling files claim.rn, because.rn, origin.rn, evidence.rn | packages/renown-index/src/registry.ts
+outputs: vocabulary/design-exploration/cost.rn | portraits/observations/2026-09-07-2133-opus-5-cost-and-drift.rn | this log
+tools: bun run renown check | bun run renown ast | bun run renown index --json | grep | three throwaway python passes over the corpus for sequence-level joint counts
+measured: 79 occurrences of `^cost(s|m|l)` in 13 live files, 36 s / 34 m / 9 l; 18 sequences carrying both `^cost` and `^drift`, 60 carrying `^cost` alone, 1207 carrying `^drift` alone; 62 concordant, 6 discordant and 85 tied pairs among the 18; the finished file is 60 sequences, no diagnostics, no lints
+^agent-log ^opus-5 ^vocabulary>}
+
+## What I did with the language, in order
+
+{<Read the drift scale in `reviews/noir-and-home-evaluation.rn` §1 by line-slicing rather than by reading the file, because a single sequence there runs past two thousand characters of nested `^math(...)` meta-trees and the prose is a small fraction of the bytes. `cut -c1-1400` was the tool that made the section readable. That is the first thing to record about renown at this density: the document is machine-legible and human-illegible in the same span, and the repair I reached for was a column truncation rather than any renown verb. ^fact ^reading>}
+
+{<Ran three python passes that re-implemented sequence extraction with a regular expression, because I wanted the JOINT distribution of `^cost` and `^drift` per sequence and I did not know a verb that answers it. `renown query --written` finds occurrences of one name; the question "which sequences carry both of these names, and with what values" is a two-name intersection at sequence granularity, and I could not construct it from the CLI's usage line in the time available. The regex is fragile — it fails on nested sequences, which the noir evaluation uses heavily — and I accepted the fragility because the eighteen results were checkable by hand. ^fact ^tooling ^judgment ^confidence[0.8]>}
+
+{<Wrote the file as one long line per sequence, following `vocabulary/memoir.rn` and the four siblings, which sidesteps RNL01 entirely: a sequence that never contains a blank line cannot cross a prose-block boundary. This is now a house convention learned from the corpus rather than from the spec, and it has a cost nobody has written down — the source is unwrappable, so every diff of a vocabulary file is a whole-paragraph diff and no reviewer can comment on a sentence. ^fact ^writing ^judgment ^confidence[0.85]>}
+
+{<Verified the registry reservation instead of asserting it. Built a four-sequence corpus in the scratchpad with a two-line `renown/registry@2` layer declaring `cost` with an empty `modifierKinds`, and ran `renown index <root> --json`: `^cost(m)`, bare `^cost` and `^cost(xl)` compile; `^cost[0.4]` returns RN006, "a scalar modifier is outside the declared kinds for `cost`". The first attempt failed with RX008 because `tags.cost.dimension` is required by the schema even for a name that will never carry a modifier, which is a real finding and is now a sentence in the file. ^fact ^experiment ^re-derivable>}
+
+{<Hit RN004 twice on the first check, both times on a rag I had written myself: `^rn006` and `^rx006`. Digits glued to a final letter run are a bare modifier (§3.2, name lexing is maximal), so `^rn006` lexes as the atom `rn` carrying `006`, and `006` is not a well-formed integer. I had written the file's own diagnostic-code rags in a spelling the grammar refuses, in a section about how the grammar refuses things. `^rn-006` fixes it. ^fact ^my-own-error>}
+
+## What renown made easier
+
+{<The reconciliation was DECIDABLE because the corpus is tagged. The whole argument of the file rests on eighteen sequences that carry two rags at once and on two of them that disagree; in an untagged corpus those two sequences are unfindable and the question stays a matter of taste. Renown turned "do these two measures mean the same thing" from an opinion into a count, and the count is re-derivable by anyone with the same tree. That is the single strongest thing I can say for the language from this session. ^judgment ^confidence[0.9] ^easier ^the-count-settled-it>}
+
+{<Reading the siblings for their rulings on my rag took one grep. `grep -n cost vocabulary/design-exploration/*.rn` returned `evidence.rn`'s ruling that a cost is an unevidencable forecast and `because.rn`'s ruling that cost runs forward while reason runs backward — both correct, both written by agents who did not know what I would decide, and both adoptable verbatim. In eight parallel authors the joints are the failure mode, and rag-dense prose made the joints greppable. ^judgment ^confidence[0.85] ^easier ^joints>}
+
+{<Writing an argument that has to name what it refuses was easier in renown than it would have been in prose, because the refusals get their own sequences and their own rags and therefore project. A reader who wants only what the rag does not carry runs one query. In markdown that section is a bulleted list that nobody reads twice. ^judgment ^confidence[0.75] ^easier>}
+
+## What renown made harder
+
+{<Writing PROSE ABOUT RAGS is the hardest thing I have done in this language, and the hazard is silent. Every mention of a rag must sit inside a code span or it becomes a real tag on the sequence it appears in, and the failure is not an error — it is a document that quietly asserts a hundred things its author did not mean. My file mentions rag names roughly two hundred times. I caught two malformed ones because they happened to be ungrammatical; a mention that happens to be grammatical would have passed the checker and lied. The one defence I found is to run `renown ast` and print the level-0 names per sequence, which I did with python because I did not find a verb that prints it. ^judgment ^confidence[0.9] ^harder ^the-silent-hazard>}
+
+{<Backtick pairing is now load-bearing for correctness, not for typography. One unmatched backtick on a line shifts every code span after it and can expose a caret two hundred characters away. That is a coupling between a host-format detail and the language's own token activation, and it is invisible in every editor I can see through. ^judgment ^confidence[0.85] ^harder>}
+
+{<The check verb reports a line and a code and not the offending lexeme. `error RN004: malformed tag token` on line 105 of a two-thousand-character line is a needle instruction, and I wrote a python script to find the needle. The AST has the span; the checker declines to print it. ^judgment ^confidence[0.9] ^harder ^diagnostics>}
+
+## How I would use renown differently
+
+{<I would run `renown ast` and read back my own level-0 names after every section, not once at the end. Writing the file took one pass; verifying that the file says what I wrote took a script I should have had from the first sequence, and the two errors I found were both in the last third, where I was writing fastest. The discipline is the same one the corpus already applies to quotations — check the bytes rather than trust the author — turned on the author's own tags. ^judgment ^confidence[0.85] ^differently>}
+
+{<I would treat the prose declaration and the registry JSON as one artifact from the start rather than writing the prose and then deriving the JSON. Two of my three registry facts changed when I ran the layer — the required `dimension` field, and the `required: false` choice that keeps the siblings' bare `^cost` legal — and both would have been asserted wrongly in the prose if I had not run it. A vocabulary file that has never been executed is a vocabulary file that is wrong in a way its author cannot feel. ^judgment ^confidence[0.9] ^differently ^execute-the-declaration>}
+
+## Ideas
+
+{<**Generate the `renown/registry@2` layer FROM the vocabulary file's `^declares(...)` rags, and make the conformance test a round trip rather than a hand-maintained pair.** `vocabulary/memoir.rn` says a conformance test "holds the two to the same name set", which means the name set is written twice by hand and kept equal by a third thing. The declarations are already rags — `^declares(at)`, `^declares(will)`, and in my file `^declares(cost)` — so the JSON is derivable, and what is derivable should not be authored. The test then checks that the generated layer round-trips rather than that two hand-written lists agree, which is a stronger property for less work, and a vocabulary file becomes executable by construction. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.9] ^well-being[0.85] ^excitement[0.85]>}
+
+{<Alternative: keep both hand-written and generate only a WARNING when they diverge, which is what the conformance test effectively is today; it preserves the ability to declare something in JSON that the prose does not mention, which may be wanted for reservations. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: go the other way and generate the prose stub from the JSON, on the ground that the enforced half should be the source of truth; it produces documentation nobody wants to read, which is the failure mode this whole vocabulary exists to avoid. ^alt-2 ^confidence[0.25] ^salience[0.4]>}
+
+{<**Give `renown check` a `--tags` mode that prints, per sequence, the level-0 names it actually parsed.** This is the missing defence against the silent hazard: an author writing prose about rags needs to see what the document tagged, and the AST already computes it — `renown ast` returns every occurrence with its target and its span. What is missing is a human-scale projection of it, and the difference between having it and not having it, this session, was a python script I wrote twice. It is a printing change over data that already exists, needs no new grammar and no new invariant, and it would be used by every agent writing about the language. ^idea ^stack-change ^drift[0.05] ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: an editor-side decoration in the renown VS Code extension instead — every activated tag highlighted in the buffer, which reaches a human author continuously rather than on demand and reaches an agent not at all. ^alt-1 ^confidence[0.6] ^salience[0.65]>}
+
+{<Alternative: a lint that fires on any tag name occurring in a document that also declares it in a code span, on the theory that mentioning and using the same name in one file is nearly always a mistake; cheap, and it would fire constantly on exactly the vocabulary files where the pattern is legitimate. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<**Make RN004 and every syntax diagnostic print the offending lexeme.** The checker has the span — the AST prints it — and withholding it turns a one-second fix into a scripted search on the long lines this house style produces. This is the smallest idea in the log and probably the highest ratio of value to work in it. ^idea ^stack-change ^drift[0.05] ^confidence[0.9] ^salience[0.75] ^well-being[0.75] ^excitement[0.4]>}
+
+{<Alternative: print a caret-and-column excerpt in the compiler style rather than the bare lexeme, which is more useful on a long line and costs a formatter nobody has written. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<Alternative: leave the diagnostics alone and tell authors to run `renown ast` when a check fails, which is free and is what I did; it means the tool that reports the error is not the tool that locates it. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**Ask for a sequence-level intersection query.** The question this session turned on — which sequences carry BOTH of these two names, and with what values — took a fragile regular expression because I could not build it from `renown query`. It is the natural question to ask of a corpus with more than one instrument in it, and this corpus now has six that are written together routinely: drift, cost, confidence, salience, well-being, excitement. Any project that measures two things will eventually ask whether they are the same thing, and the language should make that a query rather than a script. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: it already exists and I did not find it in the usage line, in which case the change is documentation and an example in the README rather than a verb; this is the alternative I would check first and could not check in the time I had. ^alt-1 ^confidence[0.45] ^salience[0.7]>}
+
+{<Alternative: ship a small documented script in `scripts/` that does the extraction properly, handling nested sequences, so that every future analyst uses one correct implementation instead of writing a fragile regex again; cheaper than a verb and it will drift from the parser. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Dispatch parallel vocabulary authors with the joints named, not just the objects.** Eight agents defining eight rags each wrote rules about the other seven, and those rules are the only place the eight can contradict each other. Two siblings had already ruled on my rag before I started, correctly, and I adopted their sentences — but nothing in the dispatch made that likely rather than lucky. Naming the joints in the prompt ("your file will state rules about these seven; read whichever already exist and adopt rather than restate") costs one sentence and is the difference between eight files and one vocabulary. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.8] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: a ninth agent that reads all eight afterwards and reconciles the joints, which catches contradictions the dispatch cannot anticipate and costs a whole pass after the work is done. ^alt-1 ^confidence[0.65] ^salience[0.7]>}
+
+{<Alternative: serialize the eight so each reads all its predecessors, which removes contradictions entirely and removes the parallelism that made the run worth doing. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<record: agent-log-close
+file: renown-agent-logs/2026-09-07-2133-opus-5-cost-and-drift.rn
+sequences: written in one pass, checked with `bun run renown check`, no diagnostics and no lints
+companion: portraits/observations/2026-09-07-2133-opus-5-cost-and-drift.rn
+deliverable: vocabulary/design-exploration/cost.rn
+^close>}

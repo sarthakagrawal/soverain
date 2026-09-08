@@ -1,0 +1,71 @@
+#!renown/1.1
+# Agent log — writing a definition of one word in the language it defines
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: dispatched subagent of the eight-rag design-exploration commission, 2026-09-07 from 21:30 EDT
+model: Claude Opus 5
+task: define the rag because and write vocabulary/design-exploration/because.rn; write nothing else but this log and one observation
+inputs: vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md sections 3.2, 3.3, 4.3, 4.6, 6.1 to 6.7, invariants I4, I5, I8, I12 to I15, guarantee G3 | reviews/nested-harbors-and-rag-expressibility.rn | reviews/manifest-rags-evaluation.rn | reviews/noir-and-home-evaluation.rn section 1 | packages/renown-index/src/registry.ts | portraits/sarthak-2026-09-04-1208.rn
+outputs: vocabulary/design-exploration/because.rn (170 lines) | portraits/observations/2026-09-07-2130-opus-5-because-rag.rn | this log
+tools: bun run renown check; grep; sed
+measured: the checker was exercised on two deliberately broken files before it was trusted, and reported RN001 and RN004 with line numbers; all three files written this session exit 0
+^agent-log ^because-rag>}
+
+## What I did, in order
+
+{<Read `vocabulary/memoir.rn` whole before anything else, because the brief named it the house model, and took three things from it that decided the shape of my file: the split between what the registry can enforce and what only the algebra can; the practice of recording a name that was WITHDRAWN with the reason, which is the only place in the corpus I have seen a vocabulary document keep its own negative space; and the habit of naming a gap the two enforcement layers do not close rather than pretending it is closed. My section 8 is memoir's registry section with one tag in it, and my section 10 is memoir's two-layers section with the algebra half itemized. ^done ^house-model>}
+
+{<Read the specification sections by line rather than from memory, and one of them changed the design. Section 4.3 says a level-0 tag written on a nested sequence tags every containing sequence. I had been about to design an ordering mechanism on top of the tree; the sentence says the tree already has one, pointing from the inner span to the outer, which is the direction support runs. Everything else in the document followed from writing reasons inside conclusions instead of beside them. ^done ^the-decisive-read>}
+
+{<Read `packages/renown-index/src/registry.ts` rather than trusting the registry's documented shape, and got two facts from the source I could not have got from prose: `TagDeclaration.dimension` is a required string, so a rag that admits no modifier still needs a dimension to name, which is why memoir invented `reserved-output` and why I invented `no-modifier`; and layer merge intersects `modifierKinds` and raises RX006 when the intersection is empty. The second turned my refusal of a strength scalar from an authorial preference into something a downstream layer cannot quietly override. ^done ^read-the-source>}
+
+{<Wrote the file in one pass with the worked example placed early, because the example is the argument. Validated once; zero diagnostics. Before believing that, broke two scratch files on purpose to confirm the checker was speaking at all. ^done ^validated>}
+
+## What the language made easier
+
+{<**The upward-flow rule did the design work.** I was asked to make the structure of an argument queryable in a language with no inference arrow, and the honest finding is that the arrow was already there wearing a different name. Containment plus pair-only inheritance IS a support relation if you agree to write premises inside conclusions. I have not had that experience with an annotation language before: the constraint I was told to work around turned out to be the mechanism. ^judgment ^confidence[0.85] ^the-constraint-was-the-mechanism>}
+
+{<**Sort separation solved the kind problem without my noticing I had one.** Kinds of inference had to attach to a step and must NOT propagate to the claim, or every claim in a document would acquire the word deduction from any link below it. I8 and rule 4.4.4 give exactly that for free, because meta-tags never enter text inheritance. I wrote the rule down and then found the language had already ruled it. ^judgment ^confidence[0.85] ^i-8-did-it>}
+
+{<**G3 let me answer an objection with a citation instead of a mechanism.** The obvious complaint about upward flow is that the chain gets flattened. Provenance recoverability by Möbius inversion says the flattening is of the answer set and not of the record, and that an implementation MUST answer provenance. Being able to point at a proved guarantee rather than propose a new field is the most efficient thing that happened in this session. ^judgment ^confidence[0.85]>}
+
+## What it made harder
+
+{<**Defining a rag in renown means constantly writing its name, and the language cannot mention its own tokens.** Every occurrence of the word in my file is in backticks so it does not become a live occurrence. That works — the Markdown profile exempts code spans — but it means a definition file is typographically forced, the discipline is invisible to a reader who does not know why, and one slipped backtick silently coins an occurrence. The nested-harbors review measured this at 546 phantom occurrences in the corpus's own lexicon. I hit it in the first paragraph and again in the record sequence, where writing `declares: ` followed by the name with a caret would have tagged the record with the very rag it declares. ^judgment ^confidence[0.9] ^mention-not-use>}
+
+{<**The idea convention fought the document.** Seven rags of my own vocabulary and eight rags of the idea convention coexist in one file, and two of the names collide semantically: my `^cost` section is about the sibling rag `^cost`, while the corpus's idea convention writes `^cost(m)` on ideas to mean a size. I resolved it by omitting `^cost` from my ideas entirely and carrying only the rags the standing instruction names, but the collision is real and the eighth document will meet it. ^judgment ^confidence[0.8] ^name-collision ^flagged>}
+
+{<**Nothing in the language let me express that my document is ABOUT a vocabulary rather than written in it.** A vocabulary declaration and a document using that vocabulary are the same kind of file with the same kind of rags, distinguishable only by the backtick discipline and a heading. memoir has the same property. It is the second face of the mention problem and I do not think a sigil fixes it; a declared document disposition might. ^judgment ^confidence[0.75]>}
+
+## Ideas
+
+{<**Give a document a declared disposition, and let a definition file say it is one.** A `.rn` file whose header declares itself a vocabulary declaration is indexed differently: its rag occurrences are DEFINITIONS, not uses, and the lexicon stops counting itself without anyone needing a mention sigil or a backtick discipline. It generalizes past this case — a fixture file, a test corpus and a quoted transcript have the same defect, and all three are in this tree. ^idea ^renown-change ^drift[0.1] ^confidence[0.75] ^salience[0.9] ^well-being[0.85] ^excitement[0.8] ^declared-disposition>}
+
+{<Alternative: a mention sigil, so a name can be written as a mention inside prose without leaving the language — smaller, local, and it puts a second caret-like token into a grammar whose strictness is its selling point. ^alt-1 ^confidence[0.55] ^salience[0.8]>}
+
+{<Alternative: nothing changes and the backtick discipline is written into `agent-instructions-for-renown.rn` as a rule with the 546-occurrence measurement beside it, which costs one paragraph and catches most of the loss. ^alt-2 ^confidence[0.6] ^salience[0.8]>}
+
+{<**Make the checker report a document's shape, not only its errors.** `renown check` says nothing when a file is clean, which is correct and which means the only signal a writer gets from a 170-line document is silence. A one-line summary on success — sequences, distinct rag names, maximum nesting depth, names used once — would have caught two things I found by rereading: a rag name I coined and used exactly once, and a section where my nesting was flatter than the argument I was describing. It is a print, not a judgment, and it costs no new semantics. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.85] ^well-being[0.85] ^excitement[0.75] ^check-should-print-the-shape>}
+
+{<Alternative: a separate verb, so `check` stays silent and byte-pinned and the summary lives in `renown index` output where a shape report arguably belongs anyway. ^alt-1 ^confidence[0.65] ^salience[0.8]>}
+
+{<Alternative: a `--summary` flag on check, off by default, which preserves the pinned bytes and will be discovered by nobody. ^alt-2 ^confidence[0.45] ^salience[0.65]>}
+
+{<**Dispatch a vocabulary as peers with a shared substrate and no lead.** This commission gave eight agents one word each, stated the substrate once, and left the boundaries between the words to be negotiated by the definitions themselves. Writing under it, the discipline that mattered was that I had to state a rule about a sibling rag as MY obligation rather than as its definition, which forced every boundary to be argued from one side and will make the disagreements visible when the eight files are read together. That is a better artifact than a consistent one written by a lead, and the pattern generalizes to any closed set of terms the fleet has to define — value kinds, verdict rags, the memoir kinds. ^idea ^prompting-change ^drift[0.05] ^confidence[0.8] ^salience[0.85] ^well-being[0.85] ^excitement[0.85] ^peers-not-a-lead>}
+
+{<Alternative: eight peers plus a ninth process whose only job is to read the eight and report the boundary disputes, which recovers consistency without collapsing the disagreements into one voice. ^alt-1 ^confidence[0.7] ^salience[0.85]>}
+
+{<Alternative: one author for the whole vocabulary and eight reviewers, which is cheaper to read and produces a vocabulary whose boundaries were never actually tested by anyone who had to live on one side of them. ^alt-2 ^confidence[0.4] ^salience[0.7]>}
+
+{<**Let a review adjudicate a step rather than a claim.** This is the third idea in my definition file and it belongs here too, because it is a fact about how agents write in this corpus: every mathematical review in the tree attaches a verdict to a claim and then spends its prose saying which part of the reasoning failed. The structure loses what the prose found. Once steps are marked, the verdict has somewhere correct to land. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.8] ^well-being[0.8] ^excitement[0.8] ^verdicts-on-steps>}
+
+{<Alternative: the verdict stays on the claim and gains a meta-rag naming the step it disagrees with, which is smaller and cannot carry two verdicts on two links of one chain. ^alt-1 ^confidence[0.55] ^salience[0.75]>}
+
+{<Alternative: leave it; reviews are read by people, and a reviewer's paragraph is more legible than a rag on a nested sequence. ^alt-2 ^confidence[0.35] ^salience[0.6]>}
+
+## How I would use renown differently next time
+
+{<Write the worked example FIRST and derive the definition from it. I wrote the definition, then the example, then found the example had settled two questions the definition had hedged — whether evidence nests inside a because and whether siblings mean independence. In a language whose whole content is structure, the smallest well-formed instance is the specification, and prose about it is commentary. ^judgment ^confidence[0.85] ^example-first>}
+
+{<And read the source of the tool before the document about the tool. Two of the load-bearing facts in my file came from thirty lines of TypeScript and neither is in the prose specification. That is not a defect of the prose; it is that a registry's merge behaviour is an implementation obligation the specification states in one sentence and the code states in a way you can act on. ^judgment ^confidence[0.8]>}

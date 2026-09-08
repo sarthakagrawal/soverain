@@ -1,0 +1,275 @@
+#!renown/1.1
+# `^evidence` — the rag that makes a claim checkable by a stranger
+
+## Status
+
+{<One rag of an eight-rag design-exploration vocabulary — `^claim`, `^because`, `^origin`, `^evidence`, `^instead`, `^cost`, `^falsifier`, `^unresolved` — by which a proposal document is read at a chosen depth: the surface for the assertion, one layer down for the argument, another for the audit trail. This file defines the fourth and nothing else. Written 2026-09-07 by Claude Opus 5, a dispatched subagent, at commit `ce29921`. It follows the house model of `vocabulary/memoir.rn`: a readable declaration, a registry half that enforces what a per-name symbol table can enforce, a structural half that only a corpus pass can, and a name considered and withdrawn with its reason. No engine is declared here and none is shipped; the verb in section 10 is a proposal. ^status ^design-exploration ^one-of-eight>}
+
+{<This document's own claims are written under its own rule. Every number in it names the command that produced it and the tree state it was produced against, and two of them were produced by running the command this session rather than by copying it out of the document that first reported it — which is how the drift in section 7 was found. ^discipline ^self-applying>}
+
+## 1 — What an evidence sequence is
+
+{<An `^evidence` sequence asserts one thing: **this text is a pointer into the record, not an argument about it.** It names a retrieval — an act that returns bytes — and states what the bytes were. It contains no inference. The moment a sequence explains why the retrieved bytes support the claim, the explanation is `^because` and belongs in its own sequence; the pointer stays here. ^definition ^evidence-is-a-pointer>}
+
+{<The house discipline this formalises is already written, in `renown-agent-logs/README.rn`: "The numbers in a log are re-derivable: each says which command produced it." That sentence is a standing instruction to agents. This vocabulary turns it into the only shape the rag admits, so that an evidence sequence that fails it is a diagnosable defect rather than a disappointing document. ^origin-of-the-rule ^quote(house) ^verbatim ^source(agent-logs-readme)>}
+
+### 1.1 — The re-derivability rule, stated as a rule
+
+{<**An `^evidence` sequence is VALID only if a stranger holding this repository and nothing else — no author, no network, no session — can, from the sequence's own bytes: (a) name the exact retrieval act; (b) perform it without asking a question; and (c) compare what returns against a value the sequence itself states.** Three obligations, never fewer. A sequence that satisfies two of the three is not weak evidence. It is not evidence, and writing `^evidence` on it is an error of the same kind as writing a number nobody can reproduce. ^rule ^the-three-obligations ^load-bearing>}
+
+{<Each obligation excludes a real and common sentence. Obligation (a) excludes "measurements show", "the corpus confirms", "as we found earlier" — a retrieval with no act named. Obligation (b) excludes "run the usual script", "see the analysis" and every citation whose argument, working directory or corpus is implied — a retrieval a stranger cannot perform without the author in the room. Obligation (c) excludes the sequence that names an act and reports no expected result: it can be run but its output can never be *wrong*, and evidence that cannot come out wrong is decoration. ^rule ^what-each-obligation-excludes>}
+
+{<Obligation (c) is the one authors drop, and it is the one that carries the whole design. A stated expected result is what makes staleness detectable at all (section 7), what makes the checker in section 10 possible, and what makes an evidence sequence falsifiable in the ordinary sense — someone can run the act and find the author was wrong. Without it the sequence asserts nothing and refutes nothing. ^rule ^expect-is-the-hinge>}
+
+### 1.2 — The fields
+
+{<An evidence sequence carries four fields always, and a fifth when the act's output has structure. They are written as labelled lines in the sequence's prose, in this order, with every identifier in backticks (section 6 says why the backticks are not a style rule). ^rule ^fields>}
+
+| field | required | what it holds |
+|---|---|---|
+| `act:` | always | the retrieval, verbatim and runnable from the repository root |
+| `state:` | always | the tree the act was performed against: a commit, plus what was outside it |
+| `expect:` | always | the result, whole, as the act prints it |
+| `taken:` | always | the date and time the author actually performed the act |
+| `read:` | measurement, citation | where in the act's output the expected result appears |
+
+{<`taken:` and `state:` are not the same field and neither implies the other. `state:` says WHICH TREE and is what the checker compares against `HEAD`; `taken:` says WHEN THE AUTHOR LOOKED and is what a reader uses to judge whether a document has been maintained. An author can measure an old checkout today, and a document can carry a fresh commit and a two-month-old reading. Collapsing them loses one of those two facts and the corpus has already paid for a collapsed provenance stamp once: `design/recursive-types/PROPOSAL.rn` records the rule that "Real time never enters the digest", clock reading and content identity kept apart precisely so the object stays citable. ^rule ^two-fields-not-one ^cites(the-digest-boundary)>}
+
+## 2 — The taxonomy: five kinds, closed
+
+{<`^evidence` carries its kind as a meta-tag, `^evidence(<kind>)`, on the model of `^mem(<kind>)` in `vocabulary/memoir.rn`. The kind is one of exactly five meta-rag names. ^definition ^closed-set ^structural(evidence-kind)>}
+
+{<**`^evidence(measurement)`** — a number, a count or a table produced by running a named command. The strongest kind and the only one that may produce a number the corpus did not already contain. `act:` is the command; `read:` is which lines of its output carry the numbers; `expect:` is those numbers whole, never a selected one. ^kind ^measurement ^accepted>}
+
+{<**`^evidence(citation)`** — a path and a line range in this tree. `act:` is the read (`sed -n '205,240p' <path>`, `rg -n <pattern> <path>`), `expect:` is the bytes or the count of matches. A citation to a whole file with no line range is admitted but weak, because the expected result degrades to "the file exists" and obligation (c) barely bites. ^kind ^citation ^accepted>}
+
+{<**`^evidence(commit)`** — a change rather than a state: what a commit did, what a diff contained, when something landed. It is kept apart from `citation` because its `state:` field is self-anchoring — a commit object is immutable, so the sha in `act:` and the sha in `state:` are the same fact, and this is the one kind that can never drift. It can still dangle: a sha unreachable in the clone a stranger has (an unmerged branch, a rewritten history, a worktree) fails obligation (b) even though the object is immutable somewhere. ^kind ^commit ^accepted ^never-drifts-can-dangle>}
+
+{<**`^evidence(quotation)`** — a person's bytes, byte for byte. The corpus already fixes its shape: `^quote(<who>) ^verbatim ^source(<atom>)` with the path in prose, per `portraits/observations/README.rn`, and the standing preamble forbids paraphrase and generation outright. What this vocabulary adds is the retrieval: a quotation is evidence only if `act:` is a literal search against the capture in the tree, so that a stranger can confirm the bytes were not invented. A quotation with no in-tree capture to search is not a quotation under this rag; it is testimony, and section 5 names it. ^kind ^quotation ^accepted ^requires-a-capture>}
+
+{<**`^evidence(external)`** — a source outside the corpus: a paper, a standard, a page on the web. Admitted **only when mirrored.** `act:` must be a retrieval against a copy inside the tree and `state:` must carry the digest of what was fetched, because a URL is not re-derivable — it rots, it paywalls, it is edited under the same address, and the checker in section 10 deliberately has no network. An unmirrored external source is not evidence and is written under section 5's weaker name with the URL in prose. ^kind ^external ^accepted ^only-when-mirrored>}
+
+### 2.1 — Why the set is closed, and the honest caveat
+
+{<The set is closed because it partitions by **retrieval act**, not by subject matter, and there are exactly five acts a checker with a clone, no network and no human can perform: run a command, read a range of a file, read a git object, compare bytes against an in-tree capture, compare bytes against an in-tree mirror. A proposed sixth kind is therefore one of two things. Either its retrieval reduces to one of the five, in which case it is a sub-kind and the meta-tree can carry the distinction without widening the set; or its retrieval cannot be performed by that checker, in which case it is not evidence by section 1.1's obligation (b) and section 5 already has a name for it. The closure is an argument from the checker's capabilities, and it fails exactly when the checker gains a capability — which is the honest condition for reopening it. ^rule ^closure-argument ^reopens-when-the-checker-changes>}
+
+{<**The caveat, stated rather than hidden: `quotation` and `external` are both byte-comparisons against in-tree files, so both are special cases of `citation`.** They are kept as separate kinds because their FAILURE MODES are not comparable. A stale citation means a file moved and someone should fix a line number. A stale quotation means the bytes attributed to a person no longer match the capture, which is either a corrupted capture or a misattribution and is a governance incident in a repository whose standing instruction is "never invent a fact about him". A stale mirror means a claim about the outside world is resting on a copy nobody can vouch for. Three kinds, three responses; one kind would report all three as the same line in a table. ^judgment ^confidence[0.8] ^three-failure-modes>}
+
+## 3 — What evidence is NOT
+
+{<An evidence sequence contains no adjectives that a hostile reader could contest. "Substantial", "widespread", "most", "clearly" and "almost all" are readings of a retrieval and belong in `^because` or in an ordinary `^judgment` sequence beside it. The retrieval returns 560; whether 560 is a lot is not something a command can print. ^rule ^no-adjectives>}
+
+{<An evidence sequence never carries a confidence. Section 8 makes that unwritable rather than merely discouraged. ^rule ^no-confidence>}
+
+## 4 — What the specimens in this corpus already do, and what they miss
+
+{<`reviews/nested-harbors-and-rag-expressibility.rn` §2.1 is the corpus's best existing evidence paragraph and it satisfies two of the three obligations. It names the act — "script `scripts/caret-outside.ts`" — and states the result whole: 827 files, 53,210 carets inside sequences, 550 outside in 13 files, 4 of those illegal as names. It carries `^fact ^measured ^confidence[0.9]`. What it does not carry is `state:`: it says "Measured this session" and names no commit, so the number cannot be re-derived at the tree it was true of, only re-measured at a different one. Section 7 shows what that costs, using this exact paragraph. ^specimen ^what-it-has ^what-it-misses>}
+
+{<`reviews/manifest-rags-evaluation.rn` §5.1 is the stronger specimen and comes closer. It names `scripts/sigil-scan.ts`, says "rerunnable", describes the corpus in enough detail to reconstruct it — "947 Markdown and renown files, 15.0 MB of prose" here and "1,464 Markdown files, 6.2 MB" of `node_modules` documentation there — states the stripping rule, and prints the result as a table rather than as the one row that supported its argument. That last choice is what obligation (c) is asking for: the table can come out wrong. It still records no commit and no argument to the script, and the external corpus is `node_modules`, which is not in the tree and not pinned, so the second column cannot be reproduced by a stranger at all — it is section 5's category wearing a measurement's clothes. ^specimen ^closer ^the-second-column-is-not-reproducible>}
+
+{<Neither paragraph is careless; they are the work of sessions that took the discipline seriously and they are why this rag is worth defining. The defect in both is the same and it is structural rather than moral: **the field that would have made them re-derivable is the field no convention asked for.** ^judgment ^confidence[0.85] ^the-missing-field-was-never-asked-for>}
+
+## 5 — The kind that was considered and withdrawn: the thing seen once
+
+{<A sixth kind was drafted — `^evidence(observed)`, for what an agent saw in a session and cannot re-run: a transcript, a conversation, a screen, a tool result that no longer exists, a model's output at a temperature nobody recorded. **It is WITHDRAWN from `^evidence`,** on the plain ground that it fails obligation (b) with no repair available: there is no act a stranger can perform. Admitting it would make every guarantee in this file conditional on which kind a sequence happened to carry, and a reader would have to inspect the kind to know whether the word `^evidence` meant anything — which is precisely the quiet wrong answer the corpus forbids. ^withdrawn ^observed ^fails-obligation-b>}
+
+{<It is not written as `^judgment` either, and that is the second half of the decision. A judgment is a READING, and the writer owns it. A once-seen observation is a REPORT OF A FACT that nobody can check, and the writer does not own it — it happened, or the writer is wrong about what happened, and no amount of confidence on the judgment addresses that. Folding testimony into judgment loses the distinction between "I think this" and "I saw this and you must take my word", which is exactly the distinction a hostile reviewer needs. ^judgment ^confidence[0.85] ^testimony-is-not-judgment>}
+
+{<So this document declares one companion name. **`^attested` — a fact the author observed and no one can re-derive.** It carries `^witness(<who>)` naming the observer, a date, and the fullest description of the act that would have been needed to reproduce it had reproduction been possible. It is an addition beyond the eight-rag brief, on the same footing as `^handle` in `vocabulary/memoir.rn`: the minimum addition that keeps the main rag's guarantee true, flagged as an addition rather than smuggled in. ^declares(attested) ^addition ^flagged>}
+
+{<Two rules give `^attested` teeth. **First: an `^attested` sequence may never be the sole support of a `^claim`.** A claim resting only on testimony is admitted, but it is marked, and the corpus pass in section 10 reports it. **Second: an agent that can capture, must.** A transcript that could have been written to `prompts/`, a tool result that could have been saved to a file, a measurement that could have been re-run — each of those is an `^attested` that should have been an `^evidence`, and the capture is cheap enough that failing to make it is a choice. The category exists for what is genuinely unrepeatable, not as an escape hatch from doing the work. ^rule ^two-rules ^not-an-escape-hatch>}
+
+{<The ratio of `^attested` to `^evidence` in a document is therefore a number worth printing, and it is the honesty metric this vocabulary offers for free: a proposal whose audit trail is nine-tenths testimony is telling the reader something true about itself that no prose in it will say. ^judgment ^confidence[0.7] ^the-attestation-ratio>}
+
+## 6 — The identifier problem, confronted
+
+{<**A path, a commit and a command are all unrepresentable as rag names, and evidence is made almost entirely of those.** The grammar is not negotiable: `renown-spec-1.0.md` §3.2 gives `tag-name ::= letters name-part*` with `name-part ::= ("-"|"_") (letters|digits)`, so a name is lowercase letters and hyphen- or underscore-delimited segments, and admits no dot, no slash, no colon, no space and no leading digit. `scripts/caret-outside.ts` fails on the slash and the dot; `bun run scripts/caret-outside.ts .` fails on all three plus the spaces. This is the central design constraint of the rag and there is no version of `^evidence` that carries its operands in tag space. ^fact ^the-grammar-forbids-it>}
+
+### 6.1 — And a hash is worse than unrepresentable
+
+{<A commit sha is not merely illegal. **Half of them are illegal and the other half parse as something else, silently.** Measured this session at `ce29921` against the shipped parser: `^8ffb232` — a real commit in this repository's log — is rejected `RN003 malformed tag token`, because a name may not begin with a digit; `^ce29921` — this document's own commit — is ACCEPTED, `ok: true`, as the atom `ce` carrying the scalar modifier `29921`, because §3.2's maximal-lexing rule makes digits glued to a final letter run a bare modifier. A hex sha begins with a letter roughly seven times in sixteen, so a corpus that wrote shas as rags would fail loudly on most of them and quietly invent a numeric quality on the rest. That is the third outcome the stack's front page forbids, produced by the most ordinary identifier in version control. ^fact ^measured ^shas-lex-as-scalars ^third-outcome>}
+
+```text
+act:    printf '#!renown/1.1\n{<measured at ^ce29921>}\n' > /tmp/t2.rn
+        bun run renown ast /tmp/t2.rn
+        printf '#!renown/1.1\n{<measured at ^8ffb232>}\n' > /tmp/t.rn
+        bun run renown ast /tmp/t.rn
+state:  ce29921, working tree carrying 5 untracked entries (lexemes/, plans/*)
+expect: t2 -> ok:true, occurrence name "ce", modifier {kind:"scalar", value:"29921"}
+        t  -> ok:false, diagnostics[0].code "RN003", "malformed tag token"
+read:   the "occurrences" array of the first; "diagnostics" of the second
+taken:  2026-09-07 21:20 EDT
+```
+
+### 6.2 — Three carriers considered
+
+{<**Rejected — a meta-tree of hyphenated atoms**, `^evidence(measurement, script(caret-outside))`. It is lossy in a way that cannot be repaired: `caret-outside` does not determine `scripts/caret-outside.ts`, two files in different directories hyphenate to the same atom, and the atom cannot carry the argument, the flags or the working directory, all of which change the result. It also re-creates the mention-versus-use defect the corpus has already measured — `reviews/nested-harbors-and-rag-expressibility.rn` §2.1 counts 546 quiet phantom occurrences arising from documents that describe rags rather than use them — by putting file names into the index as concept atoms. ^instead ^rejected ^lossy>}
+
+{<**Rejected as the default — an indirection id**, `^evidence(measurement) ^handle(ev-1)` with the strings in a manifest file beside the document. It is exact and it is machine-friendly, and it moves the load-bearing bytes out of the document into a second artefact that a reader will not open and a consumer may not be told about. `design/recursive-types/census/derived-artifacts.rn` documents the resulting failure precisely: schema drift is not the hazard, a consumer that was never told about a new field is, and it fails silently. A vocabulary whose whole purpose is that a stranger can check a claim must not put the checkable part in a file the stranger has to be told exists. Kept as an option for corpora that need machine indexing, never as the carrier of record. ^instead ^rejected-as-default ^cites(accommodated-drift)>}
+
+{<**Adopted — fixed-field prose, every identifier in backticks.** The rag carries the kind and nothing else; the operands are labelled lines in the sequence's own text. This is the house style already: `vocabulary/memoir.rn` and both READMEs carry `record:`, `schema:` and `sources:` lines in exactly this shape, and the strings sit where the reader reads. ^instead ^adopted ^house-style>}
+
+{<**The backticks are not typography; they are the mechanism.** Inline code is an exempt region under the Markdown host profile (`renown-spec-1.0.md` §2.1, §2.3), so a caret inside backticks is inert and can never be committed as a token — which is why both measurement scripts in `scripts/` mask fenced and inline code before they count anything. Verified this session: with the two shas in backticks the parser reports one occurrence, `fact`, and neither `ce` nor a diagnostic. **The rule follows: every `act:`, `state:` and path in an evidence sequence is fenced or backticked, and an unfenced sha in an evidence sequence is a defect the checker must reject** — not because it looks untidy but because §6.1 shows it can parse as a quality nobody wrote. ^rule ^backticks-are-the-mechanism ^measured>}
+
+### 6.3 — The worked example
+
+{<The measurement `reviews/nested-harbors-and-rag-expressibility.rn` §2.1 reports, written as this vocabulary requires. A stranger can run the first block and compare four numbers. ^example>}
+
+```text
+{<The corpus's carets are overwhelmingly inside sequences; the ones outside are
+few, concentrated, and almost all legal as names.
+act:    bun run scripts/caret-outside.ts .
+state:  a clean checkout of the commit the review was written at — NOT RECORDED
+        by the review; see the note below
+expect: .rn files scanned: 827
+        word-initial carets INSIDE a sequence: 53210
+        word-initial carets OUTSIDE any sequence: 550   (in 13 files)
+          ...of those, NOT a legal rag name start: 4
+read:   the first four lines of stdout, in order
+taken:  the session that wrote reviews/nested-harbors-and-rag-expressibility.rn
+^evidence(measurement) ^handle(ev-caret-outside)>}
+```
+
+{<Read the `state:` line of that block, because it is the finding and not a formatting note. **The review recorded no commit, so its four numbers cannot be re-derived — only re-measured.** Everything else about the paragraph is exemplary and this one omission makes it uncheckable in the past tense forever. That is the cost of the missing field, in the corpus's own best specimen. ^judgment ^confidence[0.9] ^the-cost-of-the-missing-field>}
+
+## 7 — Staleness
+
+{<Evidence cites a corpus that changes, so every evidence sequence is a claim with an expiry nobody wrote down. This section decides what must be recorded so the expiry is DETECTABLE, what the system does on detection, and where the check may not live. ^definition ^staleness>}
+
+### 7.1 — It has already happened, in the specimen above
+
+{<The same command was run this session, at `ce29921`, and it does not return the review's numbers. ^fact ^measured>}
+
+```text
+act:    bun run scripts/caret-outside.ts .
+state:  ce29921, working tree carrying 5 untracked entries (lexemes/, plans/*),
+        which add 72 .rn files the checker sees and a clean checkout does not:
+        `git ls-files '*.rn' | wc -l` = 999, `find . -name '*.rn'` under the
+        script's own skip list = 1071
+expect: .rn files scanned: 1071
+        word-initial carets INSIDE a sequence: 83564
+        word-initial carets OUTSIDE any sequence: 560   (in 16 files)
+          ...of those, NOT a legal rag name start (would be a hard error): 4
+read:   the first four lines of stdout, in order
+taken:  2026-09-07 21:20 EDT
+^evidence(measurement) ^handle(ev-caret-outside-today)>}
+```
+
+{<827 to 1071, 53,210 to 83,564, 550 to 560 in 13 files to 16, and 4 unchanged. The review's argument survives — the shape it described is intact and the four illegal carets are still four — but **not one of its numbers is still true, and nothing in the corpus said so.** A reader quoting 550 today quotes a false number from a document that gives no sign of having aged. ^judgment ^confidence[0.9] ^the-drift-is-real>}
+
+{<And the difference between 999 and 1071 is the second finding: **a commit alone does not determine the corpus a script sees.** Seventy-two untracked `.rn` files were counted by the measurement above and would not be counted by a stranger checking out `ce29921` clean. A `state:` field that named only the sha would be precise and wrong. This is why `state:` carries the sha AND what was outside it, and why "clean" is a positive assertion rather than a default. ^judgment ^confidence[0.9] ^the-sha-is-not-the-corpus>}
+
+### 7.2 — Two stalenesses, two responses
+
+{<**DRIFT** — the act still runs and returns a different result. The claim may still hold; the number does not. Response: report, with the old and new values side by side, and require an author to re-state or withdraw. Drift is ordinary and expected; a corpus with no drift is a corpus nobody is working in. ^kind-of-staleness ^drift-detected>}
+
+{<**DANGLE** — the act cannot run at all: the path is gone, the script was renamed, the sha is unreachable, the mirror was deleted. Response: report as a defect, always. A dangling evidence sequence has stopped pointing at anything and no reading of it is recoverable. ^kind-of-staleness ^dangle>}
+
+{<The pair is the corpus's own, borrowed rather than invented: `design/recursive-types/LIFTS.rn` names two distinct stalenesses for a lift — a stale SOURCE whose digest no longer matches its ref, and a stale HOUSE whose revision is behind the broker's counter — on the ground that they "fail at different seams" and "deserve two diagnostics". Evidence fails at the same two seams under different names. ^rule ^borrowed ^cites(two-stalenesses)>}
+
+### 7.3 — Freshness is usually free
+
+{<A consequence of putting the sha in `state:` that is worth stating because it decides whether the check is affordable: **if `state:` names a commit that is an ancestor of `HEAD` and every path the sequence cites is unchanged between them, the evidence cannot have drifted and does not need re-running.** `git diff --name-only <state>..HEAD` decides it for a citation, a commit or a quotation in one call for the whole document. Only a measurement — whose act reads a corpus rather than a named path — needs the expensive re-run, and only when the tree has moved. The design's cost is therefore concentrated where the evidence is strongest, which is the right place for it. ^rule ^freshness-is-cheap ^judgment ^confidence[0.75]>}
+
+### 7.4 — Where the check may NOT live
+
+{<**`renown check` must never re-derive anything, and no evidence claim may ever be a compile diagnostic.** The trap is specific and the corpus already knows its shape: under a fail-loud compiler, making a document's validity depend on the current state of the tree means documents stop compiling because somebody else moved a file. `README.md:442` promises that renown "compiles faithfully or fails loudly with a location. There is no third outcome" — a promise about a document's own bytes, guaranteed by I1 through I3, which partition the source and commit every delimiter in it. Widening it to a property of the filesystem would make the promise's truth value depend on a `git pull`, and would hand every author a document that was valid when they wrote it and invalid on Monday through no act of theirs. ^rule ^the-trap ^the-check-is-not-the-compiler>}
+
+{<It would also break `I14 — cross-document isolation`, which says inheritance follows text containment within one document only and that a registry may span a corpus while semantic scope does not. An evidence sequence is a pointer OUT of the document by construction; that is exactly the relation the invariant keeps out of the semantics. It can live in a corpus pass. It cannot live in the parser. ^rule ^i-14>}
+
+{<So the check is a **separate pass with its own exit code and its own report**, and a stale evidence claim is a FINDING ABOUT THE CORPUS, never an error in a document. The stack's own precedent is exact and this design copies it rather than improving on it: `design/recursive-types/LIFTS.rn` records `lf-107`, "staleness is a denial, not a throw", noting that `DecisionReason` already includes `stale-revision` and that `staleDecision` "builds a denial rather than raising", under the comment that a denial is what you get for a manifest "out of date". Staleness returns a result; it does not raise. ^rule ^denial-not-throw ^cites(lf-107)>}
+
+### 7.5 — Three outcomes, and the one that is forbidden
+
+{<The pass returns `fresh`, `stale` (drift or dangle) or `uncheckable`, and `uncheckable` is loud. A sequence is uncheckable when a field is missing, when the kind is unknown, or when the act needs something the checker does not have — a network, a container, a credential, a paid endpoint. **Three outcomes do not violate the no-third-outcome law, because `uncheckable` IS the loud failure.** The forbidden outcome is the fourth one: an uncheckable sequence silently counted as fresh, which is how a green report comes to mean nothing. An uncheckable sequence is reported by name, every run, and never aggregates into the pass count. ^rule ^three-outcomes ^uncheckable-is-loud>}
+
+## 8 — Modifier semantics
+
+{<**`^evidence` takes NO modifier, in any form, and this is enforced by the registry.** A number on this rag would be a confidence, and **evidence with a confidence is a judgment.** The rag exists to mark text whose content is retrievable, and retrieval is not probabilistic: the act returns the bytes or it does not. Permitting `^evidence[0.7]` would make "I sort of measured this" writable, and that sentence is the exact thing this vocabulary is built to make unwritable. ^rule ^no-modifier ^decided>}
+
+{<The alternative was considered: let the modifier carry the measured quantity, `^evidence[560]`. Rejected on two grounds. §5.1 gives an occurrence one visible modifier on one declared dimension, and a measurement's result is generally a tuple — 1071, 83,564, 560 and 4 in the specimen above — that one modifier cannot hold; and promoting one of the four into the rag while the other three sit in `expect:` would split a single result across two grammars, so a query would return a number whose siblings it could not see. The result stays whole, in `expect:`, where obligation (c) can bite on all of it. The corpus already has `^count[n]` for the case where one number genuinely is the whole finding. ^instead ^rejected ^one-modifier-cannot-hold-a-tuple>}
+
+{<The declaration, in registry terms, exactly as `vocabulary/memoir.rn` declares `^at`. `^evidence` — dimension `evidence-nil`, scale `nominal-numeric`, integers only, `modifierKinds: []`, and **NOT** `required`. The empty `modifierKinds` is the operative clause: every modifier form fails the kind rule and raises RN006 at `renown index`. Omitting `required` is what leaves the bare rag legal, since `required` in this registry means "a modifier is mandatory" — it is what makes a bare `^at` a violation. The dimension is a schema formality and denotes nothing, because no value is ever admitted on it; it is declared for the same reason `reserved-output` is. ^declares(evidence) ^rag ^registry>}
+
+{<`^attested` is declared identically — `evidence-nil`, `modifierKinds: []`, not required — for the same reason and one more: a confidence on testimony would invite the reader to arithmetic on a number the witness cannot defend. `^witness(<who>)` is a meta-rag name, so the registry cannot close its set and section 10's corpus pass owns it. ^declares(attested) ^rag ^registry>}
+
+## 9 — Against the other seven
+
+{<**`^evidence` versus `^because` — grounding versus reasoning. The one-second test: could someone who disagrees with you produce the same bytes?** If a hostile reader running your act gets your result, it is evidence. If they would have to accept your reading first, it is `^because`. The mechanical form of the same test: **evidence has an exit code; reasoning has a reader.** The two are written as separate sequences even when they are one sentence in the author's head, because the checker in section 10 must be able to run one and not the other. ^rule ^evidence-vs-because ^the-one-second-test>}
+
+{<**`^evidence` versus `^origin` — a pointer into the record versus a claim about it. The one-second test: can you ask "how do you know?" of the sentence?** If yes, it is `^origin` and it needs evidence of its own. If the question is empty because the sentence IS the retrieval, it is `^evidence`. Put as a rule: **`^origin` is evidenced; `^evidence` is not.** "This idea is Sarthak's, from the prompt of 12:08" is an origin claim; the `act:` that finds those bytes in `prompts/2026-09-04-1208-recursive-types-and-visa-like-grounded-types.md` is its evidence. An evidence sequence that needs supporting evidence has failed obligation (c) and is a claim in the wrong clothes. ^rule ^evidence-vs-origin ^origin-is-evidenced>}
+
+{<**`^claim`.** The coupling rule, and the reason the vocabulary is more than eight labels: **every `^claim` that asserts a number, a count, a date, a quotation, or the content of a file carries at least one `^evidence` in the same block, or is marked as judgment.** Nothing else in the vocabulary makes a claim answerable, and this is the rule the corpus pass exists to enforce. ^rule ^claim-coupling>}
+
+{<**`^instead`.** An alternative not taken usually has no evidence and should not pretend to: nobody ran the other design. What an `^instead` can carry is evidence for the FACT that made it unattractive — the measurement, the invariant, the line in a frozen contract — never for the counterfactual. An `^instead` whose rejection rests on nothing but taste is legitimate and should say so; an `^instead` that dresses taste as measurement is the failure this vocabulary is for. ^rule ^instead>}
+
+{<**`^cost`.** A cost is a FORECAST and forecasts are unevidencable by construction. A cost sequence may cite evidence for its INPUTS — the current number, the current count of affected files — and never for its projection. "This costs 560 rewrites" is evidenced in its 560 and unevidenced in its "costs". ^rule ^cost>}
+
+{<**`^falsifier`.** The exact dual, and the most useful relation in the set: a falsifier names an act NOT YET performed whose result would refute; an evidence names an act ALREADY performed whose result supports. Same act, same fields, opposite tense. **The recommendation, offered to that rag's author rather than decided here: give `^falsifier` this section's field set with `expect:` reading "if the act returns this, the claim is dead."** A falsifier written that way is mechanically executable by the same pass, which turns the most decorative rag in the vocabulary into the most valuable one. ^rule ^falsifier ^recommendation ^not-mine-to-decide>}
+
+{<**`^unresolved`.** An open question has no evidence by definition — evidence would close it. It may carry evidence for why it is open: the two documents that contradict each other, the invariant that forbids both branches. ^rule ^unresolved>}
+
+## 10 — Enforcement
+
+{<**What the registry can check, and it is one thing:** that no occurrence of `^evidence` or `^attested` carries a modifier, RN006 at `renown index`. `checkDeclarations` is a per-NAME symbol table — `vocabulary/memoir.rn` cites it as `packages/renown-index/src/registry.ts` and records that it can pin a name's domain, scale, integrality and admissible modifier kinds "and it can pin nothing else". Everything else in this document is outside it. ^enforcement ^registry ^one-thing>}
+
+{<**What the registry cannot check**, and the reason each time is the same one memoir records — an undeclared name never violates, and no per-name declaration closes a set of names: that `^evidence`'s kind is one of the five, because kinds are meta-rag names; that the four required fields are present and in order; that `read:` is present for a measurement or a citation; that identifiers are backticked; that `^attested` carries a `^witness`; that no `^claim` asserting a number stands with no evidence; that no `^attested` is the sole support of a `^claim`. Every one of those is a property of the sequence's SHAPE or of the document's GRAPH, and both belong to a corpus pass. ^enforcement ^structural ^registry-limit>}
+
+### 10.1 — The proposed verb
+
+{<**Proposed, not shipped, and it costs a contract change to ship as named.** `specs/contracts/r1-interfaces.rn` §2.1 freezes a seventeen-verb table described as "complete at birth", and pins that unknown verbs exit `2`. A `renown evidence` row is therefore an amendment to a frozen contract and needs an accepted ADR. The shippable form today is a script, on the model of the two this document has been citing all along — `scripts/evidence-recheck.ts`, which needs no contract change and can be written this week. The verb is what it becomes if it earns the row. ^proposal ^not-shipping ^the-table-is-frozen>}
+
+{<**Name.** `renown evidence` — proposed row, dispatching to a future `@soverain/renown-evidence`; `bun run scripts/evidence-recheck.ts` until then. ^proposal ^name>}
+
+{<**Inputs.** One or more paths, files or directories, defaulting to the repository. `--at <rev>` compares against a revision other than `HEAD`. `--json` emits the machine form. `--allow-uncheckable` lets a run go green with uncheckable sequences reported but not failing, for corpora that cite things a checker cannot reach. **`--run` actually executes `act:` strings, and it is OFF by default** — a checker that shells out whatever a document says is an execution-of-untrusted-input surface, and this stack's posture is fail-closed everywhere else. Without `--run` the pass does the cheap work of §7.3: fields present and ordered, kind known, identifiers backticked, `state:` reachable and an ancestor of the target, cited paths present at the cited lines, quotation bytes present in the named capture, mirror digest matching. That is most of the value at none of the risk. ^proposal ^inputs ^run-is-off-by-default>}
+
+{<**Output.** One line per evidence sequence — `FRESH | DRIFT | DANGLE | UNCHECKABLE`, then `<file>:<line>`, the handle, and a detail: for a drift, the expected and actual side by side; for a dangle, what could not be reached; for an uncheckable, which obligation failed. Then a summary counting each outcome, the `^attested` total, and the attestation ratio of section 5. ^proposal ^output>}
+
+{<**Exit codes**, matching what `renown`'s own router documents — `0` ok, `1` diagnostics or failed documents, `2` usage, environment or IO. So: `0` when every sequence is fresh, or fresh and uncheckable under `--allow-uncheckable`; `1` on any drift, dangle, uncheckable without that flag, or structural violation; `2` on a bad invocation or an unreadable path. Nothing partially succeeds. ^proposal ^exit-codes>}
+
+{<**Where it runs.** In CI over the whole corpus without `--run`, and on demand with `--run` when an author is refreshing a document. Not in `renown check`, not in a pre-commit hook that blocks unrelated work, and never as a parse diagnostic — section 7.4. ^proposal ^where-it-runs>}
+
+## 11 — Ideas
+
+{<**Give `^falsifier` this rag's field set with the tense flipped, so a falsifier is executable by the same pass that checks evidence.** A falsifier today is a sentence about an observation nobody will make; with `act:`, `expect:` and a "if this returns, the claim is dead" reading, it becomes a test the corpus can run against itself every time the tree moves — the cheapest possible approximation of a corpus that checks its own beliefs. The two rags are already the same shape in opposite tenses, so the marginal cost is a section in someone else's file. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.4] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Instead: leave `^falsifier` prose and let evidence alone be executable. Cheaper, and it keeps the two rags independent so neither author waits on the other; the cost is that the vocabulary's most epistemically ambitious rag stays decorative. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Instead: collapse the two into one rag with a tense meta-tag, `^evidence(measurement, past)` and `^evidence(measurement, future)`. Structurally elegant and probably wrong — it makes the surface reader unable to tell support from refutation at a glance, which is the one thing the layered vocabulary is for. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**Make `state:` do the whole of staleness, so freshness is free.** A commit that has not moved cannot have drifted, so a corpus pass that first asks `git diff --name-only <state>..HEAD` skips the expensive re-run for every citation, commit and quotation whose paths are untouched, and re-runs only measurements at moved trees. It turns a check that sounds like a nightly batch into one that fits in a pre-push hook, which is the difference between a discipline that holds and one that is admired. ^idea ^confidence[0.8] ^salience[0.55] ^well-being[0.5] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Instead: re-run everything every time and accept the cost, on the ground that a skipped check is a check nobody trusts. Honest, and it puts the pass out of a hook and into CI only. ^alt-1 ^confidence[0.45] ^salience[0.3]>}
+
+{<Instead: record a content digest per cited path instead of one commit for the document, which detects drift without git at all and works in a tarball. Stronger, and it costs a digest per citation in the prose where a reader has to look at it. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**Print the attestation ratio on every document, and let it be a number people compete on.** The count of `^attested` over the count of `^evidence` says, in one figure, how much of a proposal rests on what nobody can check — and unlike a confidence, no author can talk it down. It is the cheapest honesty metric the corpus can have, it needs no new language feature, and it would have made this session's two specimen reviews legible at a glance. ^idea ^confidence[0.7] ^salience[0.45] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Instead: report the raw counts and never the ratio, because a ratio invites optimising the denominator — an author can pad a document with trivial citations and look rigorous. ^alt-1 ^confidence[0.55] ^salience[0.35]>}
+
+{<Instead: no metric at all, just the per-sequence report, on the ground that a single number about a document is exactly the kind of unfalsifiable scalar three agents have already indicted in this corpus. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**Reject an unfenced sha, a path or a command inside an evidence sequence, as a hard structural violation rather than a style note.** Section 6.1 measured why: `^ce29921` parses, silently, as the atom `ce` carrying the scalar `29921`, so an unfenced identifier does not merely look bad — it manufactures a numeric quality nobody wrote, in the one kind of sequence whose entire value is that its content is what it says it is. The rule costs an author one pair of backticks and closes a third-outcome hole in the most identifier-dense sequences the corpus will contain. ^idea ^confidence[0.85] ^salience[0.5] ^well-being[0.5] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<Instead: fix it in the language — give renown a mention form so a rag name or a hash can be written without being used. The corpus has already named this as a need and called it "a precondition"; it is the better repair and it is a language change, which is a far larger bill than a lint. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<Instead: warn rather than reject, on the ground that a hard failure over punctuation will be routed around. Weaker, and it re-admits the quiet wrong answer for anyone who ignores warnings. ^alt-2 ^confidence[0.35] ^salience[0.25]>}
+
+## 12 — What this document does not decide
+
+{<Whether `^attested` survives review as a companion name, or whether the eight-rag brief should stay eight and testimony be marked some other way, is Sarthak's. This file takes the position that the honest category must have a name, and flags the addition rather than assuming it. ^question ^attested ^deferred>}
+
+{<Whether `renown evidence` earns a row in the frozen seventeen-verb table, or lives permanently as a script, is an ADR question and not this document's. ^question ^the-verb ^deferred>}
+
+{<Whether the corpus pass should MODIFY documents — rewriting a drifted `expect:` in place with the new numbers — or only report them. Automatic rewriting keeps a corpus true at no author cost and quietly erases the record of what changed, which is the thing an audit trail is for. Reporting only is the safe default and this document assumes it. ^question ^auto-repair ^deferred>}
+
+{<record: vocabulary
+schema: soverain/vocabulary@1
+subject: vocabulary/design-exploration/evidence.rn
+declares: `^evidence` (five kinds: measurement, citation, commit, quotation, external) and its companion `^attested`
+withdrawn: `^evidence(observed)`, redirected to `^attested`, section 5
+part-of: the eight-rag design-exploration vocabulary — claim, because, origin, evidence, instead, cost, falsifier, unresolved
+enforcement: registry — modifier ban, RN006; corpus pass — kind set, fields, backticking, claim coupling, re-derivation
+proposes: `renown evidence` / `scripts/evidence-recheck.ts`, section 10.1, not shipped
+authored: 2026-09-07, Claude Opus 5, dispatched subagent, at commit `ce29921`
+^vocabulary ^evidence ^design-exploration>}

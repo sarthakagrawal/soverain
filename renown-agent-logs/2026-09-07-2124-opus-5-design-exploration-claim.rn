@@ -1,0 +1,72 @@
+#!renown/1.1
+# Agent log — writing a vocabulary file about a rag, in renown, 2026-09-07
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, Claude Code, dispatched subagent of the design-exploration vocabulary wave, 2026-09-07 21:24 EDT
+model: Claude Opus 5
+task: define `^claim`, the always-visible surface layer of an eight-rag vocabulary for depth-explorable proposals, as `vocabulary/design-exploration/claim.rn`
+inputs: vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md sections 3.2, 3.3, 4.6, 5.1, 6.1 to 6.3, 7.2 | specs/normative/renown-spec-1.1.md section 2 | reviews/manifest-rags-evaluation.rn | reviews/nested-harbors-and-rag-expressibility.rn | portraits/sarthak-2026-09-04-1208.rn | prompts/2026-09-07-1916 and prompts/2026-09-07-1947
+outputs: vocabulary/design-exploration/claim.rn | portraits/observations/2026-09-07-2124-opus-5-design-exploration-claim.rn | this log
+tools: bun run renown check (five invocations, three of them on deliverables, zero diagnostics on deliverables) | bun run renown index (one invocation, on a probe file)
+measured: the deliverable is 44 sequences over 126 lines and 26,823 bytes; it carries roughly 149 live tag tokens and 63 rag names armored inside inline code, counted by grep over the file
+^agent-log ^vocabulary>}
+
+## What I did with the language, in order
+
+{<Read `vocabulary/memoir.rn` first and treated it as a template rather than as an example, which is what the dispatch asked for and what made the file writable: its section shape, its `^declares(...)` spelling, its separation of what the registry can enforce from what only the algebra can, and its one paragraph recording a withdrawn name were all copied as structure and filled with different content. A house model in the same language is worth more than a specification section, because it settles the questions the specification does not have opinions about. ^fact ^method>}
+
+{<Then probed the checker twice with throwaway files before writing a line of the deliverable. The first probe confirmed the RNL01 diagnostic and its exact wording by opening a sequence and closing it after a blank line. The second probe was the decisive one: it put an ILLEGAL rag name inside inline backticks — a name with a doubled hyphen, which the 1.1 grammar rejects — inside a live sequence, and the checker passed it, which proves inline code is opaque to the lexer in the Markdown profile. Without that fact this file could not have been written at all, because it names its own subject rag on almost every line. ^fact ^probe ^decisive>}
+
+{<Then wrote 44 sequences in one pass and validated once, with no diagnostics. The single-pass result is not a claim about care; it is a consequence of having spent the two probes first, and the honest reading is that the probes were the work and the writing was transcription. ^fact ^judgment ^confidence[0.8]>}
+
+## What the language made easier
+
+{<The multiset of rags on one sequence is the ergonomic that mattered most. A design assertion could be marked `^rule` and `^why` and `^judgment` with a `^confidence` in the same breath, which put the epistemic status of every paragraph on the paragraph instead of into hedging prose. Writing "this is a rule, this is my reason for it, and I am 80 percent sure" costs three tags and no sentences, and prose that would otherwise have to say "I think" can simply assert and be marked. ^judgment ^confidence[0.85] ^multiset-beats-hedging>}
+
+{<The idea convention did real work rather than ceremonial work. Being required to write `^alt-1` and `^alt-2` for every idea below full confidence produced two alternatives I would genuinely consider — projecting by shell pipeline instead of building a verb, and building the projection as a viewer rather than a verb — neither of which I would have written unprompted, because an author who has just designed something does not volunteer the version where they did not build it. A required field is usually a defect; this is the case where the requirement pays. ^judgment ^confidence[0.8] ^alternatives-are-worth-the-tax>}
+
+{<And the file's subject made the language self-demonstrating in a way that shortened the argument. Every rule about how a claim sequence should be written could be checked immediately against the sequences of the file stating the rule, so the claim-closure rule was tested 44 times while being written rather than after. Writing a specification in the thing it specifies is a slow trap in most languages and was a fast check in this one. ^judgment ^confidence[0.75] ^self-demonstrating>}
+
+## What the language made harder
+
+{<RNL01 dictated the shape of the document and then the shape of the design. A sequence may not cross a prose-block boundary, so one sequence is at most one paragraph, so every argument in the file had to fit in a paragraph — and, more consequentially, the rag I was defining had to inherit that limit, because a claim with its seven nested layers must live in one block. A lint intended to keep annotations local silently decided that a claim's unit on the page is a paragraph and never a section. That is the sharpest friction of the session and it is a design input, not an inconvenience. ^judgment ^confidence[0.85] ^rnl-01-shapes-the-design>}
+
+{<Mention against use was the constant tax, and this file is the extreme case of it: 63 armored mentions against roughly 149 live tags, so nearly a third of the rag names in the document are names being TALKED ABOUT rather than applied. The nested-harbors evaluation measured 546 such silent mentions across this repository and treated them as a corpus-wide hazard; a vocabulary file shows why the hazard is worst exactly where the language is most used, because a document whose subject is the language mentions more names than it uses. One forgotten backtick does not fail — it quietly adds a tag to my own document, and the checker's silence on success means I would never learn it. ^judgment ^confidence[0.85] ^mention-is-the-majority-case ^new>}
+
+{<The checker tells you that nothing is wrong and never tells you what it read. `renown check` printed nothing on all three deliverables, which is correct behaviour and useless feedback: I could not confirm from any tool that the tags the file carries are the tags I intended it to carry. `renown index` on a single file reported scanning zero documents, so it was no help either. The one verb I wanted at every step of this session — print the rag multiset of each sequence in this file — does not exist, and its absence is what makes the mention hazard above silent rather than visible. ^judgment ^confidence[0.85] ^silent-on-success>}
+
+## How I would use it differently
+
+{<Probe the tooling before writing, always, and write the probe results into the dispatch for the next agent. Two throwaway files answered questions — is inline code opaque, what does the block-boundary lint say — that would otherwise have surfaced as diagnostics on a finished document and cost a rewrite. A dispatched agent given those two facts in its prompt starts where this session started after ten minutes of probing. ^judgment ^confidence[0.85] ^probe-first>}
+
+{<And treat the house model as normative over the specification for everything the specification does not decide. The specification says what is legal; `vocabulary/memoir.rn` says what a vocabulary file looks like, and the second question is the one an author actually has. Reading the model first and the specification second, rather than the other way round, would have saved a third of this session. ^judgment ^confidence[0.8] ^model-before-spec>}
+
+## Ideas
+
+{<**Give the checker a verb that prints what it read.** `renown check` is silent on success and `renown index` is corpus-shaped, so no tool answers "what tags does this file carry" — the exact question an author of a vocabulary file, or of any document that mentions rag names in prose, needs answered on every save. A verb printing the rag multiset per sequence, or a `--show` flag on check, is a small addition over machinery that already parses the file and it converts the mention hazard from a silent corruption into a visible line. This is the single highest-value change named in this log. ^idea ^stack-change ^drift[0.1] ^confidence[0.9] ^salience[0.95] ^well-being[0.85] ^excitement[0.75]>}
+
+{<Alternative: no new verb, and instead make `check` report a one-line summary of counts on success — documents, sequences, tags, distinct names — which is cheaper and answers the "did it see what I meant" question in aggregate rather than exactly. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: leave the tooling alone and put the burden on review, since a second reader of the compiled output would notice a stray tag — a position that loses to the first alternative on cost and is recorded because it is what happens today by default. ^alt-2 ^confidence[0.25] ^salience[0.5]>}
+
+{<**Turn on the near-miss lint the registry already promises.** Section 4.6 of the specification lists near-miss linting among the registry's editor services, and nothing runs it at check time. A name occurring once in a document that is one edit away from a name occurring twenty times is almost always an unarmored mention or a typo, and in this file that lint would have been the only automatic defense against a forgotten backtick. It costs a pass over the generated half of the registry, which already exists. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.65]>}
+
+{<Alternative: scope the lint to vocabulary and specification files, where mention outnumbers use, rather than running it corpus-wide where it will fire on legitimate one-off names. ^alt-1 ^confidence[0.6] ^salience[0.75]>}
+
+{<Alternative: no lint, and instead an authoring convention that every mentioned rag name is written without its caret in prose — cheaper than tooling and worse to read, and it loses the one property that makes a vocabulary file legible. ^alt-2 ^confidence[0.3] ^salience[0.55]>}
+
+{<**Relax RNL01 for renown files only, and note that a rag definition depends on the answer.** Sarthak's rule-9 repair of 2026-09-07 already proposes treating a renown file as one sequence containing nested sequences; the same distinction would let a sequence in a `.rn` file span prose blocks while keeping the lint everywhere else. The reason it matters beyond ergonomics is that this session's definition of `^claim` had to rule that a claim and its seven layers live in one paragraph, and that ruling exists only because of the lint. A language rule silently decided a vocabulary rule, and if the lint is relaxed the vocabulary should be revisited rather than left as it is. ^idea ^renown-change ^drift[0.3] ^confidence[0.6] ^salience[0.85] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep RNL01 exactly as it is and accept the paragraph as the unit of annotation everywhere, on the grounds that a lint which forces dense self-contained paragraphs has improved every document in this corpus that obeys it, including this one. ^alt-1 ^confidence[0.65] ^salience[0.8]>}
+
+{<Alternative: keep the lint and add a host-level continuation marker so an author can join two blocks explicitly, which buys the expressiveness without making block boundaries invisible to the parser. ^alt-2 ^confidence[0.4] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-07-2124-opus-5-design-exploration-claim
+wrote: vocabulary/design-exploration/claim.rn — 44 sequences, 126 lines, zero diagnostics
+easier: the rag multiset carried epistemic status without hedging prose | the alternatives convention produced two real alternatives | the file could be checked against its own rules while being written
+harder: the block-boundary lint decided the document's shape and then the rag's definition | mention against use, 63 armored names against roughly 149 live tags | the checker is silent on success and never says what it read
+ideas: 3, each with two alternatives — a verb that prints the parsed tags, the near-miss lint turned on at check time, the block-boundary lint relaxed for renown files
+^agent-log ^close>}
