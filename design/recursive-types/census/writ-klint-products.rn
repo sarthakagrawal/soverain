@@ -1,0 +1,664 @@
+#!renown/1.1
+# Census — writ, sprint, sqlite, and the products that consume them (C3)
+
+{<record: type-census
+schema: soverain/type-census@1
+id: writ-klint-products-census-2026-09-04
+area: packages/writ-core, packages/sprint-core, packages/soverain-sqlite, products/reckon, products/shore, products/darksight, products/renown-vscode, products/svrn-vscode, adr/0045
+authored: Claude Sonnet 5, census agent C3, session 9cc94305, worktree wt-types, 2026-09-04
+context: design/recursive-types/CONTEXT.rn
+handles: gr-301.. , iv-301..
+^census ^area-c3>}
+
+## 0 — Method
+
+{<Every file listed in the brief's directory set was read in full except: `products/reckon/src/repl.ts` and `products/reckon/src/compose.ts` (type declarations and header comments read in full, the keystroke-handling bodies skimmed — neither module declares a self-referential type); `products/renown-vscode/src/sugar.ts` and `src/rnd-provider.ts` (not opened — both are pure text-editing/VS Code FS-provider glue with no exported record type visible in the barrel or in cross-file imports elsewhere in the product; their absence from this census is a gap, not a null finding); `products/shore/src/hypothesis-judge.ts`, `src/legacy.ts`, `src/server.ts` (exported type declarations read in full, HTTP/CLI wiring skimmed). Every citation below was read at the cited line, not inferred. Where a type is out of this area but load-bearing for a type inside it — `@soverain/renown-core`'s `Sequence`, `@soverain/renown-identity`'s `DefinitionVersion` and `readCard`, `@soverain/renown-rnd`'s `RndSnapshot`/`PublishResult` family — it is named and cited from the *consuming* file, marked `^out-of-area`, and never audited on its own account. ^method ^fact ^scope>}
+
+{<The single largest finding this census turned up governs how every later section reads: **the shipped `packages/writ-core` is not ADR-0045's design.** ADR-0045 (`adr/0045-writ-micro-commits-over-git.rn`, Accepted 2026-08-29 after six independent Fable gate passes to F=0/U=0) specifies a git-native micro-commit engine — chains, anchor commits, checkpoints, `refs/writ/*`, a delta encoding closed under composition and inversion. None of it exists in `packages/writ-core/src/*.ts`. The nine source files there (`git.ts`, `desk.ts`, `history.ts`, `read.ts`, `track.ts`, `codegen.ts`, `cross-repo.ts`, `index.ts`, `cli.ts`) implement `specs/contracts/m4-interfaces.rn` instead — a plain `GitRunner` seam, a desk as a kernel `Book`, and history read by walking `git rev-list`/`git show`. `adr/0045-writ-micro-commits-over-git.rn:38-42` itself records that ADR-0045 supersedes ADR-0039 ("Version is writ's primitive"), and `adr/0039-version-is-writs-primitive.rn:5` records that ADR-0039 was "drafted as Accepted... and never committed." So there are three writ designs on record — the shipped m4 contract, the never-built ADR-0039 Version/Writing/Desk tuple, and the never-built ADR-0045 micro-commit engine — and only the first has code. Every answer below about "what a version is in writ" describes the shipped m4 contract unless stated otherwise. ^fact ^judgment ^confidence[0.95] ^the-central-finding>}
+
+## 1 — packages/writ-core
+
+### 1.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `git.ts:23` | `WrCode` | union of 8 string literals `"WR001"`..`"WR008"` | none |
+| `git.ts:25-29` | `WrIssue` | `{ code: WrCode, path: readonly (string\|number)[], message: string }` | none |
+| `git.ts:32-40` | `WritError` (class) | extends `Error`; `code: WrCode` | none |
+| `git.ts:49-52` | `GitInvocation` | `{ args: readonly string[], cwd: string }` | none |
+| `git.ts:54-58` | `GitResult` | `{ exitCode: number, stdout: string, stderr: string }` | none |
+| `git.ts:61-63` | `GitRunner` | `{ run(GitInvocation): GitResult }` | none |
+| `git.ts:135-138` | `Library` | `{ root: string, runner: GitRunner }` | none |
+| `git.ts:140-142` | `LibraryOutcome` | `{ok:true, library:Library} \| {ok:false, errors: readonly WrIssue[]}` | through-a-list (errors) |
+| `git.ts:181-186` | `LibraryState` | `{ head: string\|null, clean: boolean, trackedCount: number }` | none |
+| `track.ts:50-53` | `TrackRule` | `{ pattern: string, effect: "track"\|"ignore" }` | none |
+| `track.ts:55-57` | `TrackRulesOutcome` | ok/errors union over `readonly TrackRule[]` | through-a-list |
+| `track.ts:125-128` | `TrackPlan` | `{ toAdd: readonly string[], ignored: readonly string[] }` | through-a-list |
+| `track.ts:130-132` | `TrackPlanOutcome` | ok/errors union | through-a-list |
+| `track.ts:190-192` | `CommitOutcome` | `{ok:true, commitId:string} \| {ok:false, errors}` | none |
+| `track.ts:246-250` | `WritMessage` | `{ verb: "track"\|"desk-commit", subject: string, meta: Readonly<Record<string,string>> }` | none |
+| `desk.ts:40-43` | `DeskDefinition` | `{ name: string, book: Book }` — `Book` is `@soverain/soverain-kernel`, `^out-of-area` | none (in-area); `Book`'s own shape unaudited |
+| `desk.ts:45-50` | `DeskInput` | `{ name, pattern?, rule?, guidance }` | none |
+| `desk.ts:256-259` | `DeskMember` | `{ path: string, blobSha: string }` | none |
+| `desk.ts:261-268` | `DeskSnapshot` | `{ schemaVersion:"writ/snapshot@1", desk, definitionDigest, treeRef, members: readonly DeskMember[], digest }` | through-a-list (members); no self-reference — see gr-301 |
+| `desk.ts:270-272` | `SnapshotOutcome` | ok/errors union | none |
+| `codegen.ts:35-39` | `DeskStoreEntry` | `{ name, rule: Rule, guidance }` | none |
+| `codegen.ts:42-45` | `DeskStore` | `{ schemaVersion:"writ/desks@1", desks: readonly DeskStoreEntry[] }` | through-a-list |
+| `codegen.ts:47-49` | `DeskStoreOutcome` | ok/errors union | none |
+| `cross-repo.ts:60-62` | `RepoTarget` | `{ root: string }` | none |
+| `cross-repo.ts:65-68` | `PlannedRepo` | `{ root: string, baseline: DeskSnapshot }` | self-by-containment (contains a `DeskSnapshot`) |
+| `cross-repo.ts:70-76` | `CrossRepoPlan` | `{ writId, store: DeskStore, repos: readonly PlannedRepo[] }` | through-a-list of `PlannedRepo` (each containing a `DeskSnapshot`) |
+| `cross-repo.ts:78-80` | `PlanOutcome` | ok/errors union | none |
+| `cross-repo.ts:82-87` | `RepoResult` | `{ root, status: "committed"\|"skipped"\|"failed", commitId: string\|null, detail }` | none |
+| `cross-repo.ts:89-93` | `ApplyReport` | `{ writId, results: readonly RepoResult[], complete: boolean }` | through-a-list |
+| `cross-repo.ts:95-97` | `ApplyOutcome` | ok/errors-with-report union | through-a-list |
+| `read.ts:5-8` | `BlobTextOutcome` | ok/errors union | none |
+| `read.ts:9-12` | `StagedEntry` | `{ path: string, blobSha: string\|null }` | none |
+| `read.ts:14-16` | `StagedOutcome` | ok/errors union over `StagedEntry[]` | through-a-list |
+| `history.ts:10-15` | `DeskHistoryChange` | `{ path, beforeBlobSha: string\|null, afterBlobSha: string\|null, kind: "added"\|"modified"\|"removed" }` | none |
+| `history.ts:17-24` | `DeskHistoryEntry` | `{ commitId, parentId: string\|null, authoredAt, subject, snapshotDigest, changes: readonly DeskHistoryChange[] }` | **self-by-reference** (`parentId`, base case `null`) + through-a-list (`changes`) — see gr-302 |
+| `history.ts:26-28` | `DeskHistoryOutcome` | ok/errors union over `DeskHistoryEntry[]` | through-a-list |
+
+{<`index.ts:1-88` is the guarded flat barrel (`specs/contracts/m4-interfaces.rn §0`); every type above except the internal helpers is re-exported by name, and `cli.ts` is deliberately outside it (`index.ts:12-13`) — confirmed by grep: `cli.ts` contains zero `^export` lines. Nothing in this package is named `allows`, `ground`, `grant` or `permit` (`index.ts:15-17`); grep over `packages/writ-core/src/*.ts` for `push|fetch|clone` as git subcommands returns nothing — the library never leaves the local repository, which is the shape of the stack-wide "writ never pushes" law realized as an absence rather than a check. ^fact ^verified>}
+
+### 1.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-301, `DeskSnapshot` / `snapshotDesk` / `snapshotDeskAt`.** Computes from a world (a git tree at HEAD or an explicit treeish) a value that names what it read (`definitionDigest`, `treeRef`) and hashes itself (`digest`, `desk.ts:370` — sha256 of canonical JSON of `{schemaVersion, desk, definitionDigest, treeRef, members}`, explicitly "no commit sha, no clock, no platform", `desk.ts:368-370`). It does **not** reference any prior snapshot — there is no `DeskSnapshot.parent` field and no chain: a snapshot is a pure, memoryless function of `(library, definition, treeish)`. The "history" of a desk is entirely reconstructed by `deskHistory` walking git commits and calling `snapshotDeskAt` twice per commit (`history.ts:70,74`), never by a snapshot pointing backward. ^gr ^handle(gr-301) ^computes-from(writ-desk-tree) ^carries(definitionDigest,treeRef,digest) ^by-type ^recursion(none)>}
+
+{<**gr-302, `DeskHistoryEntry` / `deskHistory`.** Computes from a world (the desk's git log) a per-commit change record. `parentId: string \| null` (`history.ts:19`) is a direct reference to the PRIOR entry's `commitId` by git's own sha — the base case (`null`) is the commit with no parent, read straight from `git show --format=...%P...` (`history.ts:64,69`). This is the cleanest instance of H2 (reference, never containment) found anywhere in writ-core, and it is git's own mechanism, not a writ-minted one. One elision, by convention and not by type: `deskHistory` computes `changes` between consecutive snapshots and explicitly `continue`s past any commit whose `changes.length === 0` (`history.ts:79`) — an empty delta *is* representable as a value (`changesBetween` can return `[]`, `history.ts:34-49`) but is never represented as an entry in the returned history. ^gr ^handle(gr-302) ^computes-from(git-log,desk-snapshot-pair) ^carries(commitId,parentId,snapshotDigest) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-303, `CrossRepoPlan.writId` / `computeWritId`.** Computes, from N repositories' desk snapshots, a single self-digest: `sha256(canonicalJson({definitionDigest, baselines: baselines.map((s,i)=>({index:i, snapshotDigest:s.digest}))}))` (`cross-repo.ts:200-207`). The comment states the design intent directly: "the identity of a cross-repo commit is fixed by *what* is being landed and *what each repo looked like* — never by where those repos are checked out" (`cross-repo.ts:195-198`) — a textbook visa: a value computed from a world, carrying digests of every input, decidable independent of where the world instances physically sit. ^gr ^handle(gr-303) ^computes-from(n-desk-snapshots) ^carries(definitionDigest,per-repo-snapshotDigest) ^by-type ^recursion(none)>}
+
+{<**gr-304, `applyDeskCommit` / the TOCTOU fence.** Before writing, `applyToRepo` re-snapshots the repo and compares the fresh digest against the plan's baseline digest (`cross-repo.ts:351-363`); a mismatch is refused as `WR006` and the repo is left untouched. This is optimistic-concurrency-by-digest-comparison, done by hand; it recurs at least four more times in this census's area (gr-320's `materializePacket`, gr-315's `openRun` manifest-drift check, gr-350's `applyRuling` stale check, and renown-vscode's dirty-target checks in `definition-repair.ts:314-333` and `semantic-write.ts:396-399`) with no shared helper anywhere in the eight areas read. ^gr ^handle(gr-304) ^computes-from(re-read-desk-snapshot) ^carries(baseline-digest-comparison) ^by-convention ^recursion(none)>}
+
+### 1.3 — Invariants found in this package
+
+{<**iv-301, desks never grant.** `index.ts:15-21`: "No name below is `allows`, `ground`, `grant`, `permit` or scope-typed, and writ-core never imports `@soverain/harkness-*`." Enforced by convention (naming + import-absence), not by a type; verified by reading every export name in §1.1 above and by `grep -rn "harkness" packages/writ-core/src` returning nothing. ^iv ^handle(iv-301)>}
+
+{<**iv-302, nothing here is authority.** `git.ts:16-18`: "A library is a root and a runner... writ knows how to read and commit files, and says nothing about who may do what." No enforcement mechanism beyond the same naming discipline as iv-301 — this is a documentation-level law with no runtime check inside writ-core itself; the actual authority boundary is enforced upstream, in the callers (darksight's `path-policy.ts`, see iv-313). ^iv ^handle(iv-302) ^unverified-enforcement>}
+
+{<**iv-303, identity excludes commit metadata.** `desk.ts:368-370`'s `governed` object and its comment ("no commit sha, no clock, no platform (§3.3, the M4 acceptance criterion)") is the shipped code's own version of ADR-0039/0045's "no-metadata identity law" (`adr/0039-version-is-writs-primitive.rn:30-33`, `adr/0045-writ-micro-commits-over-git.rn:143-144`). It holds for `DeskSnapshot.digest`. It does **not** hold for `DeskHistoryEntry.commitId` (gr-302), which is an ordinary git commit sha and therefore, by git's own hashing, binds author, committer, timestamp and message. The shipped code already has the split the ADRs argue for — a metadata-free content digest, and a metadata-bearing pointer used only for ordering — it simply arrived at it without the ADR's checkpoint/message-writing machinery. ^iv ^handle(iv-303) ^fact ^judgment ^confidence[0.85]>}
+
+## 2 — packages/sprint-core
+
+### 2.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `types.ts:46-51` | `Spine` | `{ kind:"script", artifact, digest: Sha256Hex, args: readonly string[] }` | none |
+| `types.ts:53-58` | `SprintStep` | `{ noun, print: Print, spine: Spine, tissue: string }` | self-by-containment (embeds a `Spine`) |
+| `types.ts:60-64` | `SprintChain` | `{ schema:"sprint/definition@1", noun, steps: readonly SprintStep[] }` | **self-by-containment through a list** — see gr-305 |
+| `types.ts:66-72` | `SprintStepInput` | constructor input mirror of `SprintStep` | none |
+| `types.ts:74-86` | `SpCode` | union of 12 string literals | none |
+| `types.ts:88-92` | `SpIssue` | `{ code: SpCode, path, message }` | none |
+| `types.ts:94-102` | `SprintError` (class) | extends `Error`; `code: SpCode` | none |
+| `types.ts:104-106` | `Clock` | `{ now(): IsoUtcTimestamp }` | none |
+| `types.ts:108-110` | `SprintChainOutcome` | ok/errors union | none |
+| `manifest.ts:31-35` | `JudgeBinding` | `{ provider, promptVersion, promptDigest: Sha256Hex }` | none |
+| `manifest.ts:37-40` | `SpawnerBinding` | `{ kind, enforcement }` | none |
+| `manifest.ts:42-49` | `ManifestStep` | `{ ordinal, noun, spineArtifact, spineDigest, printDigest, tissueDigest }` — all three digests `Sha256Hex` | none |
+| `manifest.ts:51-60` | `RunManifestDraft` | `{ schema, chainNoun, chainDigest, steps: readonly ManifestStep[], workspace, inputDigest, judge, spawner }` | through-a-list |
+| `manifest.ts:62-66` | `RunManifest` | `RunManifestDraft & { digest, runId, frozenAt }` | self-by-containment (extends the draft) — see gr-306 |
+| `manifest.ts:68-73` | `CompileOptions` | `{ namespace, revision, provenance: Provenance (`@soverain/soverain-ir`, `^out-of-area`), compilerVersion }` | none (in-area) |
+| `manifest.ts:75-82` | `DraftOptions` | `{ workspace, judge, spawner, label?, params?, irOptions }` | none |
+| `manifest.ts:84-86` | `ManifestOutcome` | ok/errors union | none |
+| `run.ts:16-23` | `RunDeps` | `{ spawner, judge, clock, store: RunStore, readArtifact, timeoutMs? }` | none |
+| `run.ts:25-27` | `RunOptions` | `{ resume? }` | none |
+| `run.ts:29-39` | `StepOutcome` | `{ ordinal, noun, status, gate, evidence, ignoredEvidence, exitCode, judgment: Judgment\|null, reused }` | self-by-containment (embeds `Judgment`) |
+| `run.ts:41-49` | `RunReport` | `{ ok, schema:"sprint-run/1", runId, status, resumed, steps: readonly StepOutcome[], proposals: readonly string[] }` | through-a-list |
+| `store.ts:26-29` | `StoreOptions` | `{ db?, env }` | none |
+| `store.ts:31-32` | `RunStatus`, `StepStatus` | string-literal unions | none |
+| `store.ts:34-42` | `RunRecord` | `{ runId, chainNoun, chainDigest, manifest: string, status, startedAt, endedAt }` | none — `manifest` is the *canonicalized bytes* of a `RunManifest`, stored as an opaque string, not a typed reference |
+| `store.ts:44-63` | `StepRecord` | `{ runId, ordinal, noun, spineDigest, status, gate, exitCode, signal, timedOut, stdoutDigest, stderrDigest, evidence, ignoredEvidence, judgeVerdict, judgeReason, judgment: string\|null, startedAt, endedAt }` | none — `runId` is a foreign-key-style reference (a string equal to `RunManifest.runId`, itself `run:${digest}`) |
+| `store.ts:65-71` | `ProposalInput` | `{ runId, ordinal, currentSpineDigest, text, rationale }` | none |
+| `store.ts:73-78` | `ProposalRecord` | `ProposalInput & { proposalId, kind:"spine-improvement", status:"proposed", createdAt }` | self-by-containment (extends input) |
+| `store.ts:140` | `RunStore` (class) | SQLite-backed; see §2.2 | n/a |
+| `series.ts:87` | `SrCode` | union of 5 literals | none |
+| `series.ts:89-97` | `SeriesError` (class) | extends `Error` | none |
+| `series.ts:99-103` | `SrIssue` | `{ code: SrCode, path, message }` | none |
+| `series.ts:111` | `SeriesJoin` | `{kind:"all"} \| {kind:"any"} \| {kind:"quorum", n}` | none |
+| `series.ts:142-146` | `SeriesPass` | `{ noun, chains: readonly SprintChain[], join: SeriesJoin }` | through-a-list of `SprintChain` (each self-containing its steps) |
+| `series.ts:148-153` | `Series` | `{ schema:"sprint/series@1", noun, form: Rule, passes: readonly SeriesPass[] }` | through-a-list |
+| `series.ts:155-159` | `SeriesPassInput` | mirror of `SeriesPass` | none |
+| `series.ts:183-187` | `SeriesInput` | `{ noun, form?, passes: readonly SeriesPass[] }` | through-a-list |
+| `series.ts:211` | `SeriesOutcome` | ok/errors union | none |
+| `series.ts:303-305` | `SeriesDeps` | `RunDeps & { manifestFor: (chain) => RunManifest }` | self-by-containment |
+| `series.ts:307-308` | `SeriesStatus`, `SeriesPassStatus` | string-literal unions | none |
+| `series.ts:310-313` | `SeriesChainOutcome` | `{ noun, report: RunReport\|null }` | self-by-containment |
+| `series.ts:315-322` | `SeriesPassOutcome` | `{ ordinal, noun, join, status, spectacle, chains: readonly SeriesChainOutcome[] }` | through-a-list |
+| `series.ts:324-330` | `SeriesReport` | `{ ok, schema:"sprint-series-run/1", noun, status, passes: readonly SeriesPassOutcome[] }` | through-a-list — see gr-309 |
+| `series.ts:427-429` | `SeriesMemoirMeta` | `{ by: string }` | none |
+| `judge.ts:6` | `Verdict` | `"pass"\|"fail"\|"abstain"` | none |
+| `judge.ts:12-25` | `JudgeRequest` | flat record of the step's observable outcome + digests | none |
+| `judge.ts:27-34` | `JudgmentProvenance` | `{ adapter, modelId, promptDigest, promptVersion, temperature, at }` | none |
+| `judge.ts:36` | `JudgmentReason` | union of 4 literals | none |
+| `judge.ts:38-43` | `Judgment` | `{ verdict, rationale, reason, provenance: JudgmentProvenance }` | self-by-containment |
+| `judge.ts:45-48` | `Judge` | `{ id, judge(JudgeRequest): Judgment }` | none |
+| `judge.ts:50-54` | `RecordedJudgment` | `{ key: Sha256Hex, verdict, rationale }` | none |
+| `judge.ts:73-75` | `JudgmentOutcome` | ok/errors union | none |
+| `judge.ts:115-121` | `CommandJudgeOptions` | `{ env, spawner, clock, promptDigest, promptText }` | none |
+| `judge.ts:180-186` | `JudgeFromEnvOptions` | `{ fixtures, clock, promptDigest, promptText, spawner }` | none |
+| `spawner.ts:7-13` | `SpawnRequest` | `{ command, args, cwd, env, timeoutMs }` | none |
+| `spawner.ts:15-21` | `SpawnResult` | `{ exitCode, signal, stdout, stderr, timedOut }` | none |
+| `spawner.ts:23-26` | `Spawner` | `{ kind, spawn(SpawnRequest): SpawnResult }` | none |
+| `spawner.ts:59-62` | `RecordedSpawn` | `{ key: Sha256Hex, result: SpawnResult }` | self-by-containment |
+| `spawner.ts:101-104` | `EvidenceReport` | `{ tags: readonly string[], ignored: number }` | none |
+| `spawner.ts:122-129` | `StepAtomContext` | `{ runId, chainNoun, ordinal, step: SprintStep, result: SpawnResult, evidence }` | self-by-containment |
+| `spawner.ts:150-157` | `StepEnvContext` | flat env-shaping record | none |
+| `spawner.ts:177-184` | `SpineCommandContext` | flat optional-fields record | none |
+
+### 2.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-305, `SprintChain` / `chainDigest`.** `chainDigest` (`types.ts:298-300`) hashes the *entire* canonicalized chain — `noun`, `schema`, and every step's `noun`/`print`/`spine`/`tissue` (`canonicalChain`, `types.ts:285-296`) — in one pass. This is the one clear counter-instance to H2 found in this whole census: a `SprintChain` does not reference its steps by digest, it **contains** them by value, so a single-character edit to one step's `tissue` forces recomputing a digest over the whole chain, and there is no way to address "step 3 of chain X" except by re-walking the array. There is also a hard, runtime-enforced base case that the type itself does not express: `sprintChain()` throws `SP001` ("a sprint chain needs a valid noun and at least one step") if `steps.length === 0` (`types.ts:170-173`) — the TypeScript type `readonly SprintStep[]` permits the empty array; only the smart constructor refuses it. See iv-304. ^gr ^handle(gr-305) ^computes-from(step-list) ^carries(nothing-of-its-own-history) ^by-type ^recursion(self-by-containment)>}
+
+{<**gr-306, `RunManifest` / `freezeManifest`.** The clearest visa in this package. `draftManifest` (`manifest.ts:168-197`) grounds a `SprintChain` plus IR compile options plus a workspace into a draft carrying `chainDigest` (a reference, not the chain itself), one `ManifestStep` per step with its own `spineDigest`/`printDigest`/`tissueDigest`, and an `inputDigest` over the caller's label+params. `freezeManifest` (`manifest.ts:216-221`) then stamps it at a `Clock` instant and mints `digest = manifestDigest(draft)` and `runId = \`run:${digest}\``. `verifyManifest` (`manifest.ts:227-254`) is the decision procedure: it recomputes the digest from the frozen fields and checks it against the stored `digest` and `runId`. This is structurally identical to the "visa" CONTEXT.rn §2 describes — a SCOPE (the chain + compile options + workspace) is GROUNDED at an instant into a value that carries its inputs' digests and its own stamp, over which every later question (`verifyManifest`) is decidable and total. It is independent of, and structurally close to, shore's `Reading` (gr-322) and `CorpusGrant` (gr-320) — three unrelated packages each reinvented the same shape. ^gr ^handle(gr-306) ^computes-from(sprint-chain,ir-compile,workspace) ^carries(chainDigest,per-step-digests,inputDigest,digest,runId) ^by-type ^recursion(none)>}
+
+{<**gr-307, `RunStore.openRun` drift check.** `store.ts:152-170`: opening a run re-canonicalizes the caller's `RunManifest` and, if a row already exists for that `runId`, throws `SP009` ("stored manifest drift") unless the bytes match exactly. Because `runId` is itself `run:${digest}` of the manifest, two manifests can only collide on `runId` by colliding on `digest` — so this check is close to unreachable in practice, but its presence is a second, independent copy of the "verify before trusting a previously-computed grounding" pattern (gr-304, gr-320, gr-350). ^gr ^handle(gr-307) ^computes-from(stored-manifest-bytes) ^carries(exact-byte-equality-check) ^by-convention ^recursion(none)>}
+
+{<**gr-308, `RunStore.recordProposal`.** `proposalId = sha256(canonicalJson({ordinal, runId, text}))` (`store.ts:232-233`) — a content-addressed id minted purely from the proposal's own content plus its parent run's id (a reference, not containment). `INSERT OR IGNORE` (`store.ts:236`) makes re-recording the same proposal idempotent by construction, which is the same idempotence property ADR-0045 spends several rounds deriving carefully for micro-commits (§B.5, §B.10) — sprint-core gets it for free here because the id already is the content hash. ^gr ^handle(gr-308) ^computes-from(ordinal,runId,text) ^carries(nothing-beyond-its-own-hash) ^by-type ^recursion(none)>}
+
+{<**gr-309, `SeriesReport`.** Computed by `startSeries` (`series.ts:370-423`) by folding `startRun` over every chain in every pass. Unlike `RunManifest` and `Reading`, a `SeriesReport` carries **no digest of its own** and **no reference to the manifests it ran** — only `RunReport`s nested by value inside `SeriesChainOutcome`. A series run cannot be named or looked up later by a stable id the way a sprint run can; `compileSeriesMemoir` (`series.ts:446-491`) renders it to a renown document as the only durable trace, and that document's own identity is whatever git/writ version contains it — never inspected by sprint-core itself. This is a gap of the same shape as gr-329 (shore's `Calibration`): a value computed from a corpus of already-grounded objects, that does not itself become one. ^gr ^handle(gr-309) ^computes-from(n-run-reports) ^carries(nothing-of-its-own) ^by-convention ^recursion(through-a-list)>}
+
+{<**gr-310, `Judgment` / `JudgmentProvenance`.** Every judgment (recorded or command-backed) carries `promptDigest`, `modelId`, `temperature`, and `at` (`judge.ts:81-89`), and `canonicalRequestKey` (`judge.ts:77-79`) hashes the whole `JudgeRequest` (with evidence deduped and sorted) to a lookup key for the recorded-fixture path. This is provenance-carrying by convention rather than by a named "visa" type — there is no `JudgedRequest` record uniting the request digest with the judgment the way `RunManifest` unites a chain digest with its frozen fields. ^gr ^handle(gr-310) ^computes-from(judge-request) ^carries(promptDigest,modelId,at) ^by-convention ^recursion(none)>}
+
+### 2.3 — Invariants found in this package
+
+{<**iv-304, a chain needs at least one step.** `types.ts:170-173`, `SprintError("SP002", ...)` at `types.ts:173` also caps a chain at `MAX_CHAIN_LENGTH` (64, `types.ts:44`). Both are runtime checks in the smart constructor `sprintChain()`; the type itself (`readonly SprintStep[]`) enforces neither bound. ^iv ^handle(iv-304)>}
+
+{<**iv-305, a stored manifest may not drift under its own runId.** `store.ts:157-159`, `SprintError("SP009", ...)`. Runtime-checked, exact byte comparison against `canonicalManifest`. ^iv ^handle(iv-305)>}
+
+{<**iv-306, a terminal step is immutable.** `store.ts:189-194`: `recordStep` throws `SP101` if a row for `(runId, ordinal)` already exists with a status other than `"pending"`. `run.ts:224-227` independently re-checks the same thing at the call site ("resume would overwrite terminal step"), so the invariant is stated and enforced twice, in two files, with two different error paths for what is the same fact. ^iv ^handle(iv-306)>}
+
+## 3 — packages/soverain-sqlite
+
+### 3.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `db.ts:35` | `SqliteRuntime` | `"bun"\|"node"` | none |
+| `db.ts:36` | `SqliteValue` | `null\|number\|bigint\|string\|Uint8Array` | none |
+| `db.ts:37` | `SqliteRow` | `Readonly<Record<string,SqliteValue>>` | none |
+| `db.ts:39-42` | `SqliteRunResult` | `{ changes: number, lastInsertRowid: number\|bigint }` | none |
+| `db.ts:44-48` | `SqliteStatement` | `{ run, get, all }` (methods) | none |
+| `db.ts:50-58` | `SqliteDatabase` | `{ path, runtime, prepare, exec, transaction, userVersion, close }` | none |
+| `db.ts:60-63` | `OpenOptions` | `{ readonly?, create? }` | none |
+| `db.ts:65-68` | `Migration` | `{ version: number, statements: readonly string[] }` | none — **the only place in this whole area where "version" means a bare monotonic integer with no digest at all** |
+| `db.ts:70-73` | `MigrationReport` | `{ applied: readonly number[], userVersion: number }` | through-a-list |
+| `db.ts:76` | `SqCode` | union of 7 literals | none |
+| `db.ts:82-90` | `SqliteError` (class) | extends `Error`; `code: SqCode` | none |
+
+### 3.2 — Operations, gr candidates, and invariants
+
+{<**gr-311, `migrate`.** Applies `Migration[]` whose versions must be exactly `1..n` contiguous ascending (`db.ts:331-341`, checked *before* any statement runs — see iv-309), each in its own transaction stamping `PRAGMA user_version = <version>` as the transaction's last effect (`db.ts:368-373`). The "version" here identifies a *schema shape*, not a value or a corpus read; it has no relationship to the digest-chain versioning found everywhere else in this census, and is the one place a bare counter is the whole of identity. ^gr ^handle(gr-311) ^computes-from(current-user-version,migration-list) ^carries(applied,userVersion) ^by-type ^recursion(none)>}
+
+{<**iv-307, migrations are checked whole before any statement runs.** `db.ts:325-341` (`validateMigrations`, called first inside `migrate`, `db.ts:353-354`), so an invalid set is a "nothing was touched" failure — the file's own comment names this property explicitly. ^iv ^handle(iv-307)>}
+
+{<**iv-308, a database at a newer `user_version` than this build knows is refused, not read.** `db.ts:357-363`, `SqliteError("SQ004", ...)`. No down-migration exists in v1 (comment, `db.ts:349-352`). ^iv ^handle(iv-308)>}
+
+## 4 — products/reckon
+
+{<A reckon task is a strict consumer's record in the sense ADR-0046 states it: "a task is an ordinary renown document in `tasks/`, every mutation is a Writ version through `commitPaths`, and completion is a rag AND a version" (`adr/0046-reckon-is-a-strict-consumer-with-no-public-api.rn:18-21`). Verified directly: `products/reckon/src/writ.ts` is the *only* file in the product that names `@soverain/writ-core`, and it imports exactly six values (`commitPaths, desk, deskHistory, openLibrary, readBlobText, snapshotDeskAt, systemGitRunner`) plus three types, all from the package root — zero deep imports, confirmed by `writ.ts:23-38` being the entire file. `products/reckon/src/index.ts` does not exist (confirmed by the earlier file listing and by ADR-0046 itself), which is iv-301's twin at the product layer: reckon declares no public API at all (ADR-0046, Accepted). ^fact ^verified ^reckon-is-a-strict-consumer>}
+
+### 4.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `model.ts:32` | `TaskKind` | `"task"\|"decision"` | none |
+| `model.ts:39-47` | `Completion` | `{kind:"scalar",value} \| {kind:"interval",lower,upper,lowerClosed,upperClosed}` | none |
+| `model.ts:49-90` | `Task` | 20 fields: `id,title,kind,created,due,defer,after,completion,rungs,priority,tags,project,body,question,options,recommendation,defaultIfUnanswered,answer` | **`after: string\|null` is self-by-reference — see gr-313's neighbor, the chain** |
+| `model.ts:93` | `ReckonCode` | union of 5 literals | none |
+| `model.ts:95-102` | `ReckonError` (class) | extends `Error` | none |
+| `model.ts:202-205` | `Wait` | `{kind:"ready"} \| {kind:"deferred",until} \| {kind:"after",id,title}` | self-by-reference in the `"after"` arm (names another task's `id`) — see gr-319 |
+| `history.ts:43-51` | `CompletionPoint` | `{ version: string, recordedAt, subject, completion: Completion, value: number }` | none — `version` references a writ commit id |
+| `history.ts:53-57` | `HistoryOutcome` | `{ points: readonly CompletionPoint[], note: string\|null }` | through-a-list |
+| `history.ts:120-125` | `AsOfTask` | `{ id, title, completion: Completion, value: number }` | none |
+| `history.ts:127-130` | `AsOfOutcome` | `{ tasks: readonly AsOfTask[], note }` | through-a-list — see gr-314 |
+| `store.ts:24-29` | `Store` | `{ root: string, tasksDir: string }` | none |
+| `store.ts:61-67` | `BrokenRecord` | `{ id, path, why }` | none |
+| `store.ts:69-72` | `StoreRead` | `{ tasks: readonly Task[], broken: readonly BrokenRecord[] }` | through-a-list ×2 |
+| `store.ts:142-149` | `SaveOutcome` | `{ path, version: string\|null, committed, note }` | none — `version` references a writ commit id |
+| `assign.ts:49` | `Facet` | `"kind"\|"context"\|"project"` | none |
+| `assign.ts:53-69` | `Assignment` | `{ id, facet, runner, agents: readonly string[], created, brief, instructions: readonly string[] }` | through-a-list ×2 |
+| `assign.ts:344-350` | `Dispatch` | `{ runner, facet, id, taskId }` | none — see gr-316, the *scope* half of the visa split |
+| `note.ts:71-75` | `RagReading` | `{ used: readonly string[], novel: readonly string[] }` | through-a-list ×2 |
+| `note.ts:104-110` | `Filing` | `{ path, outcome: SaveOutcome\|null, quarantined: string\|null, rags: RagReading }` | self-by-containment |
+| `query.ts:13-31` | `Filter` | 9 optional narrowing fields | none |
+| `query.ts:90` | `Sort` | union of 3 literals | none |
+| `kinds.ts:37-44` | `KindMark` | `{ name, start: number, end: number }` | none |
+| `filters.ts:40-72` | `Facet` (interface, distinct from `assign.ts`'s type alias of the same name) | `{ group, cardinality, fallback, offer, narrow, counts, say, imprint }` — five function-valued fields | none (policy-as-data, not recursive) |
+| `filters.ts:75-78` | `Offer` | `{ key, label }` | none |
+| `filters.ts:272` | `Chosen` | `ReadonlyMap<string, readonly string[]>` | none |
+| `filters.ts:338-349` | `MenuItem` | `{kind:"group",label} \| {kind:"option",group,key,label,active,count}` | none |
+| `compose.ts:28-29` | `FieldKey` | union of 9 literals | none |
+| `compose.ts:31-37` | `RagField` | `{ key, label, hint }` | none |
+| `compose.ts:70-77` | `Composer` | `{ title, caret, focus, values }` | none |
+| `compose.ts:81-93` | `Key` | 11-arm discriminated union of keystroke shapes | none |
+| `compose.ts:443` | `Inline` | (declared; not read in full — `^unverified`) | `^unverified` |
+| `compose.ts:836-855` | `FieldView` | `{ key, label, hint, value, focused, filled, error, sigil }` | none |
+| `compose.ts:857-859+` | `ComposerView` | `{ title, titleFocused, ... }` (not read past line 859) | `^unverified` |
+| `runner.ts:40-44` | `Availability` | `{ ready: boolean, why: string\|null }` | none |
+| `runner.ts:62-79` | `Brief` | `{ assignment: Assignment, task: Task, vocabulary: string\|null, revision: string\|null, resolvedAt }` | **self-by-containment** (embeds a full `Assignment` and `Task`) — see gr-317, the *visa* half of the split |
+| `runner.ts:91-110` | `Note` | `{ runner, agent, taskId, stamp, body, revision: string\|null, exitCode }` | none — `revision` is a reference to a writ commit id, carried as provenance — see gr-318 |
+| `runner.ts:112-120` | `Runner` | `{ name, what, available, run }` | none |
+| `billing.ts:100-105` | `BillingRefusal` (class) | extends `Error` | none |
+| `queue.ts:31-39` | `RunOutcome` | `{ dispatch: Dispatch, filings: readonly {filing,note}[], failed, revision }` | self-by-containment + through-a-list |
+| `queue.ts:42-45` | `QueueEvents` | `{ onStart?, onDone? }` (callbacks) | none |
+| `queue.ts:58` | `RunQueue` (class) | one FIFO per runner name | none |
+| `repl.ts:145-163` | `ReplKey` | `Key \| {enter} \| {up} \| {down} \| {filter} \| {interrupt} \| {eof}` | self-by-containment (extends `compose.ts`'s `Key`) |
+| `repl.ts:224-232` | `ListRow` | `{ kind:"task", index, task: Task, wait?: Wait }` | self-by-containment ×2 |
+| `repl.ts:234-238` | `HeadingRow` | `{ kind:"heading", label }` | none |
+| `repl.ts:253` | `Row` | `ListRow \| HeadingRow` | none (the union itself is flat) |
+| `repl.ts:329` | `Mode` | `"compose"\|"list"\|"filter"\|"assign"` | none |
+| `repl.ts:340-346` | `AskView` | `{ kind, text, caret, left }` | none |
+| `repl.ts:350-355` | `MenuView` | `{ items: readonly MenuItem[], at, above, below }` | through-a-list |
+| `repl.ts:358-365+` | `Screen` | `{ rows: readonly Row[], composer: ComposerView, message, showDone, showIds, total, mode }` | through-a-list + self-by-containment |
+| `repl.ts:1214-1217` | `ReplOptions` | `{ root, colour }` | none |
+
+### 4.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-312, `Task.after` — the chain.** `model.ts:64-68`'s own comment: "The task this one waits behind. A chain is this link repeated — reckon keeps no separate list object, because a list of tasks that had its own identity would be a second thing to keep in step with the tasks." `design-waiting.rn:16-23` (the recorded design decision) states the rejected alternative explicitly and calls the chosen shape `^a-chain-is-links-not-a-list`. This is H2 stated in his own design prose, independent of anything in `adr/0045` or `CONTEXT.rn`, at the *product* layer. ^gr ^handle(gr-312) ^computes-from(nothing) ^carries(nothing) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-313, `CompletionPoint` / `completionHistory`.** Computes from a world (writ desk history plus each version's blob text, `history.ts:77-118`) a point on the completion line: `{version: entry.commitId, recordedAt, subject, completion, value}` (`history.ts:107-113`). It references the writ version by commit id, never by a content digest of its own — there is no `CompletionPoint.digest`. `design.rn:17-21` names this precisely: "the sequence of a task's versions is its history, with no separate event log to keep honest" — reckon deliberately declines to mint a second identity for what git/writ already identifies. ^gr ^handle(gr-313) ^computes-from(writ-desk-history,blob-text) ^carries(version-as-commit-id) ^by-convention ^recursion(none)>}
+
+{<**gr-314, `AsOfOutcome` / `completionAcross`.** `history.ts:137-163` snapshots the desk at a caller-supplied `treeish` and parses every member. The returned `AsOfOutcome` (`history.ts:127-130`) does **not** carry the `treeish` it was computed at anywhere in its own value — only `tasks` and `note`. A caller that passes an `AsOfOutcome` on to a third function without also passing the original `treeish` string has lost, irrecoverably, the one fact that makes the value meaningful. This is the census's clearest "should carry its inputs and doesn't" gap — see §9's design candidate. ^gr ^handle(gr-314) ^computes-from(desk-snapshot-at-treeish) ^carries(nothing-of-what-it-was-computed-at) ^by-convention ^recursion(none)>}
+
+{<**gr-315, `SaveOutcome` / `saveTask`, `deleteTask`, `commitFile`.** Every mutation reckon performs returns `{path, version: string\|null, committed, note}` (`store.ts:142-149`), where `version` is the git commit id `commitPaths` returned (`store.ts:239`), or `null` with a `note` explaining why the tree was not a Writ library. `deleteTask` (`store.ts:186-191`) takes a version of the file's *removal* through the identical routine — its own comment states the invariant directly (`^drop-is-a-version`, `store.ts:184`). ^gr ^handle(gr-315) ^computes-from(commitPaths-result) ^carries(version-as-commit-id) ^by-type ^recursion(none)>}
+
+{<**gr-316, `Dispatch` — the scope half.** `assign.ts:344-350`: four bare names (`runner, facet, id, taskId`), deliberately carrying no brief. Its own comment: "What a queued run holds: enough to RESOLVE a brief later, and never the brief itself... its poverty is the point" (`assign.ts:333-342`). This is CONTEXT.rn's SCOPE half of the visa distinction, independently arrived at: an intensional reference that decides nothing on its own and must be resolved against the live world at dispatch time. ^gr ^handle(gr-316) ^computes-from(nothing) ^carries(four-names) ^by-type ^recursion(none)>}
+
+{<**gr-317, `Brief` — the visa half.** `runner.ts:62-79`, minted only by `resolveBrief` (`assign.ts:356-373`), which reads the assignment, the task, and the shared vocabulary *from disk, at call time* and stamps `revision` (the corpus's writ HEAD at that instant, or `null`) and `resolvedAt`. Its own doc comment states it is "produced by `resolveBrief` and is not storable" (`runner.ts:53-61`). Unlike shore's `Reading` (gr-322) or sprint-core's `RunManifest` (gr-306), a `Brief` carries its inputs **by containment** (the whole `Assignment` and `Task` embedded), not by digest — and it mints no digest or seal of its own. It is provenance-carrying (via `revision`/`resolvedAt`) but not content-addressed; it is a visa that was never meant to be filed. ^gr ^handle(gr-317) ^computes-from(assignment,task,vocabulary,corpus-revision) ^carries(assignment,task,vocabulary,revision,resolvedAt) ^by-convention ^recursion(self-by-containment)>}
+
+{<**gr-318, `Note.revision`.** `runner.ts:91-110`'s own comment: "The corpus revision the brief was resolved against. A note records it so a later comparison can tell 'the model changed its mind' from 'the model was told more'." This is provenance carried for an explicitly named epistemic reason — the exact purpose CONTEXT.rn's generalization proposes grounding for — realized here with a bare git commit id, no digest, no type wrapping it. ^gr ^handle(gr-318) ^computes-from(brief-revision) ^carries(revision) ^by-convention ^recursion(none)>}
+
+{<**gr-319, `Wait` — the designed counterexample.** `model.ts:194-201`'s own comment: "Whether a task is ready is DERIVED on every read, never stored... The cost is one pass over the list per redraw, which is nothing next to a list that lies about what you can start." `design-waiting.rn:37-45` states the same ruling as a first-class design decision, `^readiness-is-derived`. `Wait` is computed from a world (`task.completion`, `today`, and the task named by `after`, `model.ts:215-222`) and is **never** cached, stored, or given a digest — the opposite of gr-301/gr-306/gr-320/gr-322's pattern. Recorded here because CONTEXT.rn's generalization (H6: "everywhere... the computed thing should be a type carrying its inputs and its stamp") is stated as a hypothesis to test, and `Wait` is the area's most deliberate, most clearly argued exception to it: a stored `Wait` would go stale the instant either input moved, and reckon's own design record treats that staleness as strictly worse than the O(n) recomputation cost. ^gr ^handle(gr-319) ^computes-from(task-completion,today,after-task-completion) ^carries(nothing) ^by-convention ^recursion(none)>}
+
+### 4.3 — Invariants found in this product
+
+{<**iv-309, reckon declares no public API.** `adr/0046-reckon-is-a-strict-consumer-with-no-public-api.rn:43-46` (Accepted); enforced by the absence of `products/reckon/src/index.ts` and by `subagent/hooks/commit-msg`'s ADR-guard over any `/src/index.ts` path (`adr/0046...:26-31`). ^iv ^handle(iv-309)>}
+
+{<**iv-310, readiness is derived, never stored.** `model.ts:194-201`, `design-waiting.rn:37-45`. Enforced by type: `Task` (`model.ts:49-90`) has no `blocked`/`ready` field at all; `Wait` only ever exists as a function return value (`waitingOn`, `waitStates`, `model.ts:215-231`). ^iv ^handle(iv-310)>}
+
+{<**iv-311, a chain is links, not a list.** `model.ts:64-68`, `design-waiting.rn:16-29`. Enforced by type: no `Chain`/`TaskList` type exists anywhere in `model.ts`; `after` is the whole mechanism. ^iv ^handle(iv-311)>}
+
+{<**iv-312, resolve a brief at dispatch, never at enqueue.** `assign.ts:337-342`, `queue.ts:12-17,96-106`, `design-assignment.rn:145-152`. Partially type-enforced (`Dispatch` has no `brief` field) and partially test-enforced — the design record states outright: "The test that says so edits the document between the enqueue and the dispatch and asserts the runner is handed the second brief" (`design-assignment.rn:150-152`). ^iv ^handle(iv-312)>}
+
+{<**iv-313, reckon spends a subscription, never API credit.** `billing.ts:14-25` (`BILLING: "subscription"` as a literal `const`, explicitly not an env var or config value so that changing it is "a decision a person makes in a diff that another person can read"), enforced at runtime by `assertSubscriptionOnly` (`billing.ts:118-132`) checking both the constant and the *outgoing* child-process environment for credential-shaped names (`billing.ts:71` `KEY_SHAPED` regex) immediately before every spawn, plus `assertNoCredentialFlags` (`billing.ts:142-152`) checking argv. Three independent checks (constant, env, argv) for one invariant. ^iv ^handle(iv-313)>}
+
+{<**iv-314, one bad record is not the store.** `store.ts:74-83`'s own comment records the regression this fixes: "a single uppercase rag killed the REPL at startup." `readStore` (`store.ts:84-96`) catches per-file parse failures into `broken: readonly BrokenRecord[]` rather than propagating. ^iv ^handle(iv-314)>}
+
+{<**iv-315, no ambiguous task references.** `store.ts:123-129,130-140` (`resolveId`): an id prefix matching more than one task is a thrown `ReckonError`, never a silent first-match pick. ^iv ^handle(iv-315)>}
+
+## 5 — products/shore
+
+{<Shore's persistence is a **hybrid**, confirmed by reading `store.ts` end to end: every structured record (`shore/corpus-grant@1`, `shore/evidence@1`, `shore/reading@1`, `shore/resolution@1`, `shore/review-pack@1`, `shore/calibration@1`, plus drafts and judge-outputs) is stored as **one canonical-JSON file per content-digest-derived filename** (`store.ts:100-101`, `recordPath`), immutable once written (`store.ts:109-114`: a second write to an existing path throws unless byte-identical), and every write additionally takes a Writ version through `commitPaths` (`store.ts:127`, `215`, `242`, `294`) — never git directly. The **one exception** is the proposition's own identity: `ensurePropositionCards` (`reading.ts:138-163`) writes an actual renown card at `renown/entities/<handle>.rn`, and `appendRenownVersion` (`resolution.ts:57-73`) mutates that card's `^def-vN(active)` marker in place by string replacement when a proposition is corrected. So shore's records are JSON-under-Writ-version-control by default, with one renown-native surface reserved for the one concept (a proposition's identity) that the rest of the stack also reads as renown. ^fact ^verified ^shore-is-hybrid-json-and-renown>}
+
+### 5.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `contracts.ts:28-38` | `CorpusGrant` (ArkType-inferred) | `{ schema, grantId, name, desks: DeskGrant[], enforcement, modelEgress, createdAt, revokedAt: string\|null }` | through-a-list (`desks`) — see gr-320 |
+| `contracts.ts:11-19` | `deskGrantSchema` (unexported, the `DeskGrant` shape) | `{ root, desk, definitionDigest, treeRef, snapshotDigest, members: number }` | none — a 1:1 lift of writ-core's `DeskSnapshot` fields |
+| `contracts.ts:52-63` | `Evidence` | `{ schema, evidenceId, grantId, source: SourceIdentity, sourceCategory, domain, relation, summary, createdAt }` | self-by-containment (`source`) + reference (`grantId`) — see gr-321 |
+| `contracts.ts:40-50` | `sourceIdentitySchema` (`SourceIdentity`) | `{ root, commit, blobSha, path, startByte, endByte, quoteDigest, eventDate }` | none |
+| `contracts.ts:65-74` | `coverageSchema` (`Coverage`) | `{ visibleDesks, visiblePeriods, visibleMedia, visibleDomains, absent, excluded: string[], band }` | through-a-list ×6 |
+| `contracts.ts:76-84` | `propositionSchema` (`PropositionVersion`) | `{ handle, version: number, text, digest, predecessorDigest: string\|null, editKind }` | **self-by-reference**, base case `null` — see gr-323 |
+| `contracts.ts:86-91` | `competingSchema` | `{ text, evidenceIds: string[], prediction }` | through-a-list |
+| `contracts.ts:93-105` | `statementSchema` (`ShoreStatement`) | `{ statementId, proposition: PropositionVersion, evidenceIds, supportStrength, bet, band, domain, rationale, anchor, competing: Competing\|null }` | self-by-containment (`proposition`) + through-a-list |
+| `contracts.ts:107-115` | `judgeManifestSchema` | `{ provider, model, promptVersion, promptDigest, outputDigest, decoding }` | none |
+| `contracts.ts:117-133` | `Reading` | `{ schema, readingId, subject, corpusGrantDigest, evidenceSnapshotDigest, scorerVersion, judge, coverage, statements: Statement[], presentationSeed, sprintManifestDigest, generatedAt, seal, lineage: {priorReadingSeal: string\|null} }` | **self-by-reference through `lineage.priorReadingSeal`**, base case `null` — see gr-322 |
+| `contracts.ts:135-139` | `correctionSchema` | `{ proposition: PropositionVersion, relation }` | self-by-containment |
+| `contracts.ts:141-145` | `evidenceChallengeSchema` | `{ evidenceId, reason }` | none |
+| `contracts.ts:147-160` | `Resolution` | `{ schema, resolutionId, readingSeal, statementDigest, resolverId, resolverRole, verdict, correction: Correction\|null, note, resolvedAt, evidenceChallenge: EvidenceChallenge\|null }` | pure reference (`readingSeal`, `statementDigest`), zero containment of the object it resolves — see gr-324 |
+| `contracts.ts:162-168` | `reviewStatementSchema` | `{ statementDigest, statementId, proposition: PropositionVersion, domain }` | self-by-containment |
+| `contracts.ts:170-179` | `ReviewPack` | `{ schema, readingSeal, subject, statements: ReviewStatement[], selectedEvidence, createdAt, digest }` | through-a-list ×2 + reference (`readingSeal`) — see gr-325 |
+| `contracts.ts:181-189` | `calibrationBinSchema` | `{ lo, hi, samples, meanBet, observedAgreement, suppressed }` | none |
+| `contracts.ts:191-206` | `Calibration` | `{ schema, generatedAt, minimumBinSamples, segments: Segment[] }` where `Segment = {scorerVersion,domain,coverageBand,resolverRole,samples,brier,bins: CalibrationBin[]}` | through-a-list ×2 — see gr-329 (carries no input digest) |
+| `contracts.ts:227-232` | `ShoreValidationError` (class) | extends `Error` | none |
+| `corpus.ts:18-21` | `GrantDeskInput` | `{ root, desk }` | none |
+| `corpus.ts:23-29` | `CreateGrantInput` | `{ name, desks: GrantDeskInput[], enforcement?, modelEgress?, now }` | through-a-list |
+| `corpus.ts:31-38` | `PacketDocument` | `{ root, desk, commit, path, blobSha, text }` | none |
+| `corpus.ts:40-45` | `ModelPacket` | `{ schema, grantId, documents: PacketDocument[], digest }` | through-a-list + reference (`grantId`) — see gr-327 |
+| `corpus.ts:47-52` | `MaterializedPacket` | `{ packet: ModelPacket, directory, path, dispose() }` | self-by-containment |
+| `evidence.ts:10-15` | `ExtractionOptions` | `{ domain?, relation?, minimumCharacters?, now }` | none |
+| `evidence.ts:132-139` | `EvidenceSearchHit` | `{ evidenceId, domain, relation, sourceCategory, eventDate, excerpt }` | none |
+| `resolution.ts:12-24` | `ResolveInput` | `{ reading: Reading, statementId, resolverId, resolverRole, verdict, correctedText?, editKind?, relation?, note?, resolvedAt, evidenceChallenge? }` | self-by-containment (`reading`) |
+| `resolution.ts:160-165` | `ReviewPackOptions` | `{ reading: Reading, evidence: Evidence[], selectedEvidenceIds?, now }` | self-by-containment ×2 |
+| `resolution.ts:204-210` | `ReviewResponse` | `{ statementDigest, verdict, correctedText?, note, resolvedAt }` | none |
+| `resolution.ts:212-221` | `ResolutionBundle` | `{ schema, packDigest, readingSeal, resolverId, resolverRole:"trusted-reader", responses: ReviewResponse[], createdAt, digest }` | through-a-list + reference ×2 — see gr-326 |
+| `hypothesis-judge.ts:15-32` | `HypothesisRequest` | `{ schema, grantId, subject, provider, model, promptVersion, prompt, decoding, packet: ModelPacket, evidence: [...], digest }` | self-by-containment (`packet`) — see gr-328 |
+| `hypothesis-judge.ts:36-40` | `HypothesisPreview` | `{ request: HypothesisRequest, dispose(), materialized: MaterializedPacket }` | self-by-containment ×2 |
+| `hypothesis-judge.ts:42-49` | `RunHypothesisOptions` | `{ grant: CorpusGrant, evidence: Evidence[], subject, approvedRequestDigest, env?, spawner? }` | self-by-containment |
+| `hypothesis-judge.ts:51-55` | `HypothesisResult` | `{ requestDigest, candidates: CandidateHypothesis[], judge }` | through-a-list |
+| `reading.ts:33-40` | `CandidateHypothesis` | `{ text, evidenceIds, domain, rationale, handle?, competing? }` | through-a-list |
+| `reading.ts:42-50` | `ReadingJudgeManifest` | `{ provider?, model?, promptVersion?, promptDigest?, outputDigest?, temperature?, seed? }` | none |
+| `reading.ts:52-63` | `CompileReadingInput` | `{ subject, grant: CorpusGrant, evidence: Evidence[], candidates, coverage, now, store, judge?, priorReadingSeal?, presentationSeed? }` | self-by-containment ×2 |
+| `legacy.ts:120-124` | `LegacyImportResult` | `{ grant: CorpusGrant, evidence: Evidence[], reading: Reading }` | self-by-containment ×3 — see gr-331 |
+| `server.ts:31-36` | `ShoreServerOptions` | `{ host?, port?, dataRoot?, hypothesisSpawner?, env? }` | none |
+| `store.ts:29-32` | `StoredRecord` | `{ path, value: Record<string,unknown> }` | none |
+| `store.ts:34-46` | `ShoreDraft` | `{ schema, draftId, readingSeal, statementId, resolverId, resolverRole, correctedText, note, editKind, updatedAt, digest }` | reference (`readingSeal`, `statementId`) |
+| `store.ts:48-58` | `ShoreJudgeOutput` | `{ schema, outputId, requestDigest, grantId, subject, candidates, judge, createdAt, digest }` | through-a-list + reference |
+| `store.ts:60-65` | `ShoreStoreError` (class) | extends `Error` | none |
+| `store.ts:81` | `ShoreStore` (class) | append-only JSON-under-Writ store; see §5.1's opening note | n/a |
+| `calibration.ts:95-109` | `ReviewQueueItem` | `{ readingSeal, statementId, statementDigest, handle, text, reasons: (6-literal union)[] }` | through-a-list — see gr-330 |
+
+### 5.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-320, `CorpusGrant` / `createCorpusGrant`.** The single clearest visa found in this entire census. `corpus.ts:58-100`: for each named `(root, desk)`, opens the writ library, requires it clean (`corpus.ts:68`), reads the desk store, snapshots the desk **at the current HEAD** (`corpus.ts:76`), and lifts writ-core's own `DeskSnapshot` fields verbatim into a `DeskGrant` — `definitionDigest`, `treeRef: current` (the HEAD commit), `snapshotDigest: snapshot.snapshot.digest` (`corpus.ts:78-85`). The grant's own id is then a content digest of the whole thing: `grantId = \`grant:${digestRecord({name, desks: grants, enforcement, modelEgress})}\`` (`corpus.ts:89-93`). This is CONTEXT.rn's visa construction (§2) realized field-for-field: a SCOPE (the named desks) is GROUNDED against a world (the writ libraries) at an instant, into a value that carries digests of what it read and stamps its own identity from them. It is also explicitly re-verified before use: `materializePacket` (`corpus.ts:102-143`) re-snapshots each granted desk and throws if `snapshot.snapshot.digest !== selected.snapshotDigest` (`corpus.ts:115-117`) — the grant decides nothing once the world has moved past it. `enforcement:"native"` is refused outright as unimplemented (`corpus.ts:60-62`), so today every grant is `"advisory"` — an important scoping fact for anyone reading `enforcement` as an active control. ^gr ^handle(gr-320) ^computes-from(n-writ-desk-snapshots-at-head) ^carries(definitionDigest,treeRef,snapshotDigest,grantId) ^by-type ^recursion(none)>}
+
+{<**gr-321, `Evidence` / `SourceIdentity` / `extractEvidence`.** `evidence.ts:68-92`: for every sentence-shaped span in a `ModelPacket` document, mints an `Evidence` record whose `source` names the exact `(root, commit, blobSha, path, startByte, endByte)` plus a `quoteDigest = sha256(bytes[start:end])` (`evidence.ts:55-66`). `evidenceId = \`evidence:${digestRecord({grantId, source, relation, domain})}\`` (`evidence.ts:76-79`). `resolveEvidenceExcerpt` (`evidence.ts:121-130`) is the decision procedure: it re-reads the blob by sha, re-slices the byte range, and throws if the re-hashed excerpt no longer matches `quoteDigest` — "evidence... no longer joins to its source span." A second, independent copy of gr-304/gr-320's re-verify-before-trust pattern, at byte granularity. ^gr ^handle(gr-321) ^computes-from(model-packet-document-bytes) ^carries(root,commit,blobSha,startByte,endByte,quoteDigest) ^by-type ^recursion(none)>}
+
+{<**gr-322, `Reading` / `compileReading`.** `reading.ts:244-330`: grounds a `CorpusGrant`, a set of `Evidence`, and a set of judged `CandidateHypothesis` into a sealed record. Three digest references carried, none by containment: `corpusGrantDigest = sha256(canonicalJson(input.grant))` (`reading.ts:316`, note — the *whole grant's* digest, not `grant.grantId`, so a grant whose `revokedAt` flips still changes this digest even though `grantId` would not), `evidenceSnapshotDigest` (`evidenceSnapshotDigest`, `evidence.ts:164-166`, hashing `{evidenceId, source, relation}` per record), and `sprintManifestDigest` (the digest of a `RunManifest`, gr-306, built fresh for this exact reading, `reading.ts:178-209,302,323`). The record's own identity is `seal = sha256(canonicalJson(body))` (`reading.ts:327`), and `verifyReading` (`reading.ts:332-335`) is the total decision procedure. `lineage.priorReadingSeal: input.priorReadingSeal ?? null` (`reading.ts:325`) is a genuine hash-linked chain — a `Reading` references the PRIOR reading by that reading's own `seal`, base case `null` — matching CONTEXT.rn's H1 (sealed schema) and H3 (the stamp is the well-foundedness witness) almost exactly, independently of ADR-0045. Uniquely among every grounded value in this census, a `Reading`'s seal is not just asserted but **run through an actual Sprint chain** (`verifyWithSprint`, `reading.ts:211-242`) that recomputes the canonical bytes and checks a recorded judge's verdict before `compileReading` returns — H5 (one catamorphism, many algebras) made literal: sealing a reading is executing a one-step Sprint over the reading's own JSON. ^gr ^handle(gr-322) ^computes-from(corpus-grant,evidence-set,candidate-hypotheses) ^carries(corpusGrantDigest,evidenceSnapshotDigest,sprintManifestDigest,seal,priorReadingSeal) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-323, `PropositionVersion`.** `contracts.ts:76-84`; minted by `propositionVersion` (`reading.ts:73-76`, base case: `version:1, predecessorDigest:null`) and advanced by `successor` (`resolution.ts:30-39`, `version: original.version+1, predecessorDigest: original.digest`). This is a hash-linked chain **and** a redundant monotonic integer counter carried side by side — belt-and-suspenders identity, unlike `Reading`'s lineage (digest only) or writ's `DeskHistoryEntry` (git-sha reference only). `propositionForCandidate` (`reading.ts:78-96`) resolves "does this proposition already exist" by **scanning every stored reading and resolution** for a matching `handle`/`text` (`reading.ts:79-91`) — an O(corpus) lookup with no index, the same shape as reckon's `completionAcross` (gr-314) and darksight's registry scan. ^gr ^handle(gr-323) ^computes-from(candidate-text,corpus-scan-for-existing-handle) ^carries(digest,predecessorDigest,version) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-324, `Resolution`.** `contracts.ts:147-160`; `readingSeal` and `statementDigest` (`resolution.ts:82`, `statementDigest = sha256(canonicalJson(statement))`) are the *only* connection to what is being resolved — no containment of the `Reading` or the `ShoreStatement` at all. `createResolution` (`resolution.ts:75-139`) is idempotent-by-replay: an `exactReplay` check (`resolution.ts:88-100`) returns the prior resolution unchanged if every field matches, so re-submitting the same resolution mints nothing new. This is the cleanest pure-reference (no containment, digest not id) instance in the whole census. ^gr ^handle(gr-324) ^computes-from(reading,statementId,verdict) ^carries(readingSeal,statementDigest) ^by-type ^recursion(none)>}
+
+{<**gr-325, `ReviewPack` / `createReviewPack`.** `resolution.ts:167-197`: a **redaction projection** of a sealed `Reading` — it carries `readingSeal` (a reference) and, per statement, only `{statementDigest, statementId, proposition, domain}` (`resolution.ts:187-192`), explicitly never the evidence unless the caller names it in `selectedEvidenceIds` (checked against `eligible`, `resolution.ts:169-176`, refusing anything not cited by the sealed reading). `verifyReviewPack` (`resolution.ts:199-202`) is the decision procedure. This is the visa pattern's privacy-partition cousin: a value computed from a fully-grounded object that deliberately carries **less** than the whole, with the omission enforced by construction rather than by policy. It closely parallels the "rags visible, sequence private" partition from the mesh proposal (`portraits/sarthak-2026-09-03-0423.rn`, E30) — a precedent that already ships. ^gr ^handle(gr-325) ^computes-from(sealed-reading,selected-evidence-ids) ^carries(readingSeal,per-statement-digest,digest) ^by-type ^recursion(through-a-list)>}
+
+{<**gr-326, `ResolutionBundle` / `sealResolutionBundle` / `verifyResolutionBundle`.** `resolution.ts:212-246`: an offline reviewer's answers, digest-referencing the `ReviewPack` (`packDigest`) and the `Reading` (`readingSeal`) it was issued against, with its own `digest` over the whole bundle. `verifyResolutionBundle` (`resolution.ts:228-246`) checks the pack's own digest, the bundle's digest, and that every response's `statementDigest` was actually offered by the pack — three independent digest checks chained. `renderReviewPackHtml` (`resolution.ts:289-299`) embeds the bundle-construction logic **twice**: once here in TypeScript, once as inline browser JavaScript inside the rendered HTML string (`resolution.ts:298`, the `canonical`/`hex` functions), so the canonical-JSON-plus-sha256 recipe for a `ResolutionBundle` digest is implemented independently in two languages in one file. ^gr ^handle(gr-326) ^computes-from(review-pack,offline-responses) ^carries(packDigest,readingSeal,digest) ^by-type ^recursion(none)>}
+
+{<**gr-327, `ModelPacket` / `materializePacket`.** `corpus.ts:102-143`: re-verifies and then materializes a `CorpusGrant`'s desks into actual document bytes, self-digested (`digest: digestRecord(body)`, `corpus.ts:133`) and written to a temp file the caller must `dispose()` (`corpus.ts:134-142`) — an explicit, bounded-lifetime grounded artifact rather than a durable record. `verifyPacket` (`corpus.ts:145-150`) re-derives the digest from the file on disk. ^gr ^handle(gr-327) ^computes-from(corpus-grant,desk-members) ^carries(grantId,digest) ^by-type ^recursion(through-a-list)>}
+
+{<**gr-328, `HypothesisRequest` / `previewHypothesisRequest`.** (`hypothesis-judge.ts:15-32`, function not fully read — `^unverified` on the builder body, but the type and its use in `RunHypothesisOptions.approvedRequestDigest` (`hypothesis-judge.ts:42-49`) are confirmed.) The request is itself digested (`digest`, line 31) and a caller must supply that exact `approvedRequestDigest` back before `runHypothesisJudge` will spend a spawn on it — a review-then-approve gate keyed by content digest, structurally the same shape as gr-304/gr-320/gr-321's re-verify pattern but applied to an outbound LLM call rather than an inbound read. ^gr ^handle(gr-328) ^computes-from(model-packet,evidence-summaries,prompt) ^carries(digest) ^by-type ^recursion(self-by-containment) ^unverified-partial>}
+
+{<**gr-329, `Calibration` / `calibrate` — the gap, twice confirmed.** `calibration.ts:27-89` computes bins and Brier scores from the **entire** corpus of `readings` and `resolutions` passed in. Its schema (`contracts.ts:191-206`) has **no field naming which readings or resolutions were aggregated** — no digest, no seal list, no `asOf` revision. `calibrationDigest` (`calibration.ts:152-154`) hashes only the **output**, never the inputs. This is the sharpest contrast in the whole census with `Reading` (gr-322), which carries `corpusGrantDigest` and `evidenceSnapshotDigest` precisely so a later reader can tell what world produced it — `Calibration`, computed the same way from a corpus, cannot answer "as of which readings was this true" without external bookkeeping. See §9's design candidate. ^gr ^handle(gr-329) ^computes-from(all-readings,all-resolutions) ^carries(nothing-of-its-inputs) ^by-convention ^recursion(through-a-list)>}
+
+{<**gr-330, `ReviewQueueItem` / `reviewQueue`.** `calibration.ts:111-150`: diffs the latest `Reading` against the reading before it and against `self`-role resolutions, producing a reasoned worklist (`reasons`, a 6-literal union, `calibration.ts:101-108`). It calls `calibrate` internally (`calibration.ts:123`) purely to read back one segment's Brier score — so this operation inherits gr-329's provenance gap one level up. ^gr ^handle(gr-330) ^computes-from(ordered-readings,resolutions,evidence) ^carries(readingSeal,statementDigest) ^by-convention ^recursion(none)>}
+
+{<**gr-331, `LegacyImportResult` / `importLegacyHtml`.** `legacy.ts:124-151`: on cache hit, recovers the `CorpusGrant` for an already-imported legacy reading by **scanning every stored grant** for one whose `sha256(canonicalJson(candidate)) === existing.corpusGrantDigest` (`legacy.ts:128`) — a third instance (after gr-323's proposition scan and reckon's gr-314-adjacent `completionAcross`) of "no index over history, resolved by O(n) reverse lookup instead." ^gr ^handle(gr-331) ^computes-from(stored-grants,target-digest) ^carries(nothing-new) ^by-convention ^recursion(none)>}
+
+### 5.3 — Invariants found in this product
+
+{<**iv-316, every shore schema is closed.** Every ArkType object in `contracts.ts` opens with `"+": "reject"` (verified at lines 12, 21, 28, 40, 52, 65, 76, 86, 93, 107, 117, 132(`lineage`), 135, 141, 147, 162, 170, 176, 181, 191, 196 — 21 occurrences). No shore record may carry an undeclared field; this is enforced by type (ArkType validation) at every `validateRecord` call site, not by convention. ^iv ^handle(iv-316)>}
+
+{<**iv-317, a stored record's content-addressed path is immutable.** `store.ts:109-114` (`append`), `store.ts:143-144,148` (`appendMany`'s per-record dedupe): any write to an existing digest-derived path whose bytes differ from what is already there throws `ShoreStoreError("... is immutable")`. Runtime-checked, not type-checked. ^iv ^handle(iv-317)>}
+
+{<**iv-318, evidence must belong to the grant it is read under.** `reading.ts:246-249`: `compileReading` throws if any `Evidence.grantId !== input.grant.grantId`. Runtime-checked. ^iv ^handle(iv-318)>}
+
+{<**iv-319, a claim needs supporting evidence in its own declared domain.** `reading.ts:257-260`. Runtime-checked, refuses to compile a reading otherwise. ^iv ^handle(iv-319)>}
+
+{<**iv-320, a correction may not be encoded as `initial`, and `split`/`merge` are refused as one-successor corrections.** `resolution.ts:102-114`. Runtime-checked. ^iv ^handle(iv-320)>}
+
+## 6 — products/darksight
+
+### 6.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `catalog.ts:4-6` | `DarksightCapabilityKind`, `DarksightBackend`, `DarksightAdapter` | string-literal unions | none |
+| `catalog.ts:8-16` | `DarksightCapability` | flat 7-field record | none |
+| `catalog.ts:18-27` | `DarksightCatalog` | `{ schemaVersion:1, baseline: {...}, capabilities: readonly DarksightCapability[] }` | through-a-list |
+| `host/workspace-policy.ts:1-4` | `WorkspaceHostContext` | `{ trusted, workspaceRoots: readonly string[] }` | none |
+| `host/workspace-policy.ts:6-10` | `WorkspaceOpenParams` | `{ path, trusted, allowedRoots?: readonly string[] }` | none |
+| `oversight/lint.ts:21-24` | `Exemption` | `{ id, reason }` | none |
+| `oversight/lint.ts:26-30` | `Violation` | `{ at, rule, message }` | none |
+| `oversight/fold.ts:4-8` | `Descent` | `{ to: string, label, preview }` | **self-by-reference, but only by string convention** — see gr-333 |
+| `oversight/fold.ts:10-16` | `Segment` | `{ key, label, count, rank }` | none |
+| `oversight/fold.ts:18-31` | `Fold` | `{ id, level, group?, title, sentence, items: readonly Record_[], segments: readonly Segment[], changed, call, descents: readonly Descent[], leaf, record? }` | through-a-list ×3; the tree is a flat list of these, linked only through `Descent.to` — see gr-333 |
+| `oversight/declaration.ts:9-12` | `OversightAxisState` | `{ key, label }` | none |
+| `oversight/declaration.ts:14-24` | `OversightAxis` | `{ id, label, field, labelField?, states?: readonly OversightAxisState[], order? }` | through-a-list |
+| `oversight/declaration.ts:26-35` | `OversightMetric` | `{ id, label, field?, equals?, unmeasured?: {reason} }` | none |
+| `oversight/declaration.ts:43-49` | `DerivedField` | `{ field, from, prefix: {[k]:string}, fallback? }` | none |
+| `oversight/declaration.ts:51-65` | `OversightDeclaration` | `{ schema, project, title, source, identity, axes: readonly OversightAxis[], spine, state, metrics: readonly OversightMetric[], derived?: readonly DerivedField[], note? }` | through-a-list ×3 |
+| `oversight/declaration.ts:67` | `Record_` | `{ readonly [key: string]: unknown }` | none (an open dictionary, deliberately untyped payload) |
+| `oversight/declaration.ts:69-72` | `DeclarationProblem` | `{ code, message }` | none |
+| `oversight/declaration.ts:167-174` | `MetricValue` | `{ id, label, measured: boolean, value: number\|null, total, reason? }` | none — see gr-334 |
+| `service/path-policy.ts:7-11` | `OpenCorpusOptions` | `{ homeDirectory?, allowedRoots?: readonly string[] }` | none |
+| `service/settings.ts:16` | `DarksightSettingKey` | `keyof typeof DARKSIGHT_SETTING_DEFAULTS` | none |
+| `service/settings.ts:17-23` | `DarksightSettings` | 5 flat settings fields | none |
+| `service/settings.ts:69` | `DarksightSettingsStore` (class) | file-backed, one JSON file | none |
+| `service/protocol.ts:1-6` | `JsonRpcRequest` | `{ jsonrpc:"2.0", id, method, params? }` | none |
+| `service/protocol.ts:8-12` | `JsonRpcSuccess` | `{ jsonrpc, id, result }` | none |
+| `service/protocol.ts:14-22` | `JsonRpcFailure` | `{ jsonrpc, id, error: {code,message,data?} }` | self-by-containment |
+| `service/protocol.ts:24` | `JsonRpcResponse` | `JsonRpcSuccess \| JsonRpcFailure` | none |
+| `service/protocol.ts:26-35` | `DarksightRequestError` (class) | extends `Error`; `code`, `data?` | none |
+| `service/corpus.ts:11-12` | `CorpusDocumentKind`, `CorpusDocumentRole` | string-literal unions | none |
+| `service/corpus.ts:14-20` | `CorpusDocument` | `{ path, kind, role, title, writable }` | none |
+| `service/corpus.ts:22-27` | `CorpusIssue` | `{ code, severity, message, path? }` | none |
+| `service/corpus.ts:29-36` | `RegistrySummary` | `{ status, digest: string\|null, entities, propositions, tags, dimensions }` | none — carries a digest of the renown registry only |
+| `service/corpus.ts:38-42` | `CorpusEntryPoint` | `{ path, label, kind }` | none |
+| `service/corpus.ts:44-61` | `CorpusSnapshot` | `{ corpusRoot, documents: readonly CorpusDocument[], registry: RegistrySummary, counts: {...}, entryPoints: readonly CorpusEntryPoint[], issues: readonly CorpusIssue[], authoring: {...} }` | through-a-list ×3 + self-by-containment — see gr-332 |
+| `service/runtime.ts:226` | `DarksightRuntime` (class) | no exported instance-shape interface | n/a |
+
+### 6.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-332, `CorpusSnapshot` / `inventoryCorpus`.** `service/corpus.ts:171-231`: walks the corpus filesystem, loads the renown registry environment, and returns a full inventory. `registry.digest` (`RegistrySummary.digest`, line 32) is the renown registry's own digest — but `CorpusSnapshot` carries **no reference to any writ/git version of the corpus root at all**. Contrast directly with shore's `CorpusGrant` (gr-320), which pins `treeRef` (a commit) for exactly this reason. Two products in this census read the same kind of thing — a directory of `.rn`/`.md` files under version control — and only one of them ties the read to a version. `@soverain/writ-core` is never imported by `service/corpus.ts`. ^gr ^handle(gr-332) ^computes-from(corpus-filesystem-walk,renown-registry) ^carries(registry-digest-only) ^by-convention ^recursion(none)>}
+
+{<**gr-333, `Fold` / `Descent` / `buildFolds` — a real tree, an untyped edge.** `oversight/fold.ts:1` states the shape in its own header comment: "The fold tree. Root -> one fold per value of the spine axis -> one leaf per record." `buildFolds` (`oversight/fold.ts:92-177`) returns a **flat `Fold[]`**; the tree structure exists only through `Descent.to: string` values (`"spine-${k}"`, `"leaf-${id}"`, `oversight/fold.ts:116,136`) that are supposed to match some other `Fold.id` in the same array. Nothing enforces this at the type level — `Descent.to` is a bare `string`, not a branded `FoldId`, and nothing computes the array before checking that every `descents[].to` resolves. Confirmed by reading `oversight/lint.ts` end to end (`lintFolds`, lines 34-61): it checks sentence length, bar-sum-equals-item-count, presence of `changed`/`call`, descent count and per-descent preview presence — but never that a `descents[].to` names a real `Fold.id`. A dangling descent link would pass every check `lint()` runs. See §9's design candidate. ^gr ^handle(gr-333) ^computes-from(oversight-declaration,records) ^carries(id,level) ^by-convention ^recursion(through-a-list)>}
+
+{<**gr-334, `MetricValue` / `computeMetrics` — a positive counterexample.** `oversight/declaration.ts:176-190`, gated by `validateDeclaration` (lines 80-137). Unlike gr-329/gr-332's gaps, this one is enforced: a metric MUST name a `field` that exists on the records, or declare `unmeasured: {reason}` with a non-empty reason — "no third option" is the file's own phrase (`declaration.ts:117-118`), and `metric-unbacked`/`metric-both`/`metric-no-reason`/`metric-field-missing` are all checked (`declaration.ts:120-134`) before any number is ever shown. Recorded here as the clearest instance in this whole census of CONTEXT.rn's "make checkable" verb actually landing: an honest-zero is a type-adjacent guarantee (checked at declaration-validation time, wired into `lint()` as a merge-gate-shaped function, `oversight/lint.ts:64-74`), not a documentation promise. ^gr ^handle(gr-334) ^computes-from(oversight-declaration,records) ^carries(measured,reason) ^by-type ^recursion(none)>}
+
+### 6.3 — Invariants found in this product
+
+{<**iv-321, a metric names a field or declares itself unmeasured with a reason — no third option.** `oversight/declaration.ts:117-134` (the rule, stated in the file's own comment at lines 5-7 and 117-118); enforced by `validateDeclaration`, wired into the standing lint gate at `oversight/lint.ts:64-74`. ^iv ^handle(iv-321)>}
+
+{<**iv-322, a checkout/read path never escapes its declared root.** `service/path-policy.ts` in full: `contained` (13-16), `rejectSymbolicComponents` (122-138, walking every path component and refusing a symlink), `enforceAllowedRoots` (112-120), `openCorpusRoot` (168-173). This is darksight's concrete, in-area enforcement of the stack-wide law CONTEXT.rn cites from `README.md:178-232` ("a grounded scope decides nothing beyond its workspace") — runtime-checked at every corpus-open and every path-resolution call, never by type. ^iv ^handle(iv-322)>}
+
+{<**iv-323, a Darksight capability id is unique across the whole catalog.** `catalog.ts:49-53`, checked at load time (`loadDarksightCatalog`), throws on the first duplicate. ^iv ^handle(iv-323)>}
+
+## 7 — products/renown-vscode
+
+{<This is the product where the census turned up its largest concrete "reinvention" finding. Grep confirms it precisely: `grep -rl "@soverain/writ-core" products/renown-vscode/src` returns **nothing** — no file in this product imports writ-core at all, even though three of its files (`semantic-write.ts`, `save-commits.ts`, `pin-migration.ts`) do exactly the kind of work writ-core exists to do: atomic multi-path git commits with an identity, over a corpus under version control. All three instead call `spawnSync("git", ...)` directly. ^fact ^verified ^grep-confirmed>}
+
+### 7.1 — Every exported type (selected — see §0's method note for the two unread files)
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `version-lens.ts:32-42` | `OccurrenceLens` | `{ handle, startByte, endByte, writeTimeVersion: number\|null, pinSource: "explicit"\|"receipt"\|"history"\|"none", currentVersion: number\|null, versions: readonly DefinitionVersion[] (`^out-of-area`, from `renown-identity`) }` | through-a-list (out-of-area element type) — see gr-335 |
+| `version-lens.ts:44-48` | `VersionChoice` | `{as-written} \| {current} \| {version,n} \| {custom,versions: Record<string,number>}` | none |
+| `version-lens.ts:50-54` | `LensFailure` | `{ ok:false, reason, message }` | none |
+| `version-lens.ts:56-59` | `LensResult` | `{ ok:true, occurrences: readonly OccurrenceLens[] }` | through-a-list |
+| `ancestry.ts:20-29` | `AncestorStack` | `{ sequenceText, enclosing: readonly string[], document, directoryPath: readonly string[] }` | through-a-list ×2 — built by walking a genuinely recursive out-of-area structure, `RenownGraph.sequences`'s parent chain — see gr-336 |
+| `registry-write.ts:32-40` | `WriteFailureReason` | 9-literal union | none |
+| `registry-write.ts:42-47` | `WriteFailure` | `{ ok:false, reason, message }` | none |
+| `registry-write.ts:49-56` | `CoinResult` | `{ ok:true, handle, cardPath, cardRelPath }` | none |
+| `registry-write.ts:58` | `CoinOutcome` | `CoinResult \| WriteFailure` | none |
+| `registry-write.ts:60-70` | `VersionMintResult` | `{ ok:true, handle, version: number, cardPath, supersededVersion: number\|null, commit: string }` | **self-by-reference** (`supersededVersion`, base case `null`) + reference (`commit`, a git id) — see gr-337 |
+| `registry-write.ts:72` | `VersionMintOutcome` | `VersionMintResult \| WriteFailure` | none |
+| `registry-write.ts:74-79` | `DefinitionDriftJudgment` | `{ kind, likelihood, judge, basis? }` | none |
+| `semantic-write.ts:34-38` | `SemanticFileWrite` | `{ path, contents, role: "registry"\|"card"\|"lock"\|"migration" }` | none |
+| `semantic-write.ts:40-45` | `SemanticWriteRequest` | `{ subject, writes: readonly SemanticFileWrite[], operation, metadata? }` | through-a-list |
+| `semantic-write.ts:47-57` | `SemanticWriteFailureReason` | 10-literal union | none |
+| `semantic-write.ts:59-61` | `SemanticWriteOutcome` | `{ok:true,commit,paths,registryDigest} \| {ok:false,reason,message}` | through-a-list |
+| `semantic-write.ts:63-68` (internal) | `OriginalFile` | `{ path, existed, bytesBase64, sha256: string\|null }` | none |
+| `semantic-write.ts:70-77` (internal) | `SemanticJournal` | `{ schema:"renown-semantic-journal/1", corpusRoot, baselineHead, originals: readonly OriginalFile[], paths, nextSha256: Record<string,string> }` | through-a-list — see gr-338, a hand-rolled checkpoint/WAL |
+| `definition-repair.ts:17` | `CanonicalCardPath` | `= string` (alias) | none |
+| `definition-repair.ts:19-24` | `RootOccurrenceIdentity` | `{ documentId, occurrenceId, startByte, endByte }` | none |
+| `definition-repair.ts:26` | `DefinitionStateKind` | `"missing-card"\|"undefined"\|"defined"\|"blocked"` | none |
+| `definition-repair.ts:28-35` | `DefinitionState` | `{ kind, cardPath, activeVersion: number\|null, definition, frozen, reason }` | none |
+| `definition-repair.ts:37-41` | `DefinitionObligation` | `{ handle, roots: readonly RootOccurrenceIdentity[], state: DefinitionState }` | through-a-list + self-by-containment |
+| `definition-repair.ts:43-46` | `CanonicalDefinitionRequest` | `{ handle, kind? }` | none |
+| `definition-repair.ts:48-51` | `DefinitionCardCreation` | `{ handle, cardPath }` | none |
+| `definition-repair.ts:53` | `BatchDefinitionRepairFailureReason` | union incl. `SemanticWriteFailureReason` | self-by-containment (union extends another union) |
+| `definition-repair.ts:55-62` | `BatchDefinitionRepairSuccess` | `{ ok:true, changed, created: readonly DefinitionCardCreation[], existing, commit, paths }` | through-a-list |
+| `definition-repair.ts:64-69` | `BatchDefinitionRepairFailure` | `{ ok:false, reason, handles: readonly string[], message }` | through-a-list |
+| `definition-repair.ts:71` | `BatchDefinitionRepairOutcome` | union of the two above | none |
+| `definition-repair.ts:90-97` | `PreparedDefinitionWrites` | success-with-`beforeSha256`-per-write, or `BatchDefinitionRepairFailure` | through-a-list |
+| `definition-repair.ts:100-111` | `EnsureCanonicalDefinitionOptions` | `{ operation?, subject?, metadata?, additionalWrites?, initialDefinitions? }` | through-a-list |
+| `save-commits.ts:33-38` | `SaveCommitSettings` | `{ enabled, includeAutoSaves, metadata, validators }` | none |
+| `save-commits.ts:40-45` | `SaveBatchRecord` | `{ repositoryBaseline, path, beforeSha256, savedSha256 }` | none |
+| `save-commits.ts:47-70` | `SaveQueueItem` | `{ schema, corpusRoot, repositoryRoot, repositoryBaseline, path, beforeSha256, savedSha256, snapshotBase64, attachments?, batchId, batchIndex, batchSize, saveReason, registryDigest, metadata, validators, queuedAt }` | through-a-list (`attachments`, `validators`) — see gr-339 |
+| `save-commits.ts:72-74` | `SaveCommitResult` | `{ok:true,commit,item} \| {ok:false,message,item}` | self-by-containment ×2 |
+| `save-commits.ts:76-92` (internal) | `PendingSave` | mirror of `SaveQueueItem` with in-memory `Buffer` snapshots | through-a-list |
+| `workbench-document.ts:28-32` | `WorkbenchDocumentSaveSettings` | `{ saveCommits, metadata, validators }` | none |
+| `workbench-document.ts:34-45` | `WorkbenchDocumentSaveRequest` | `{ corpusRoot, path, text, versionToken, settings, definitionRevision?, env? }` | self-by-containment |
+| `workbench-document.ts:47-57` | `WorkbenchDocumentSaveFailureReason` | 9-literal union | none |
+| `workbench-document.ts:59-66` | `WorkbenchDocumentSaveFailure` | `{ ok:false, reason, message, path, currentVersionToken?, handle? }` | none — `currentVersionToken` is the optimistic-concurrency witness, see gr-340 |
+| `workbench-document.ts:68-77` | `WorkbenchDocumentSaveSuccess` | `{ ok:true, path, text, versionToken, definitionCommit, commit, saveCommit, warnings }` | through-a-list |
+| `workbench-document.ts:79` | `WorkbenchDocumentSaveOutcome` | union of the two above | none |
+| `workbench-document.ts:134-137` (internal) | `RegisteredCard` | `{ handle, relativePath }` | none |
+| `workbench-document.ts:160-162` | `DefinitionCardEditAnalysis` | `{ok:true,handle,relativePath,before,after} \| {ok:false,message}` | none |
+| `authoring.ts` (re-export) | `DefinitionObligation`, `DefinitionStateKind`, `RootOccurrenceIdentity` | (from `definition-repair.ts`) | see above |
+| `authoring.ts` | `AuthoringOccurrence` | `{ id, handle, startByte, endByte, startLine, endLine, pin: number\|null, activeVersion: number\|null, declared, frozen, parentOccurrenceId: string\|null, rootOccurrenceId: string, definitionState, cardPath, failure }` | **self-by-reference** (`parentOccurrenceId`, base case `null`, PLUS a direct `rootOccurrenceId` shortcut) — see gr-341 |
+| `authoring.ts` | `AuthoringAnalysis` | `{ok:true,occurrences: readonly AuthoringOccurrence[],obligations: readonly DefinitionObligation[],undeclared} \| {ok:false,message}` | through-a-list ×2 |
+| `authoring.ts` | `PinEdit` | `{ offset, text, handle, version }` | none |
+| `authoring.ts` | `CompletedChange` | `{ startOffset, insertedText, startLine }` | none |
+| `authoring.ts` | `AuthoringHostOptions` | `{ corpusForDocument, enabled, corpusChanged }` (callbacks) | none |
+| `corpus-context.ts:56` | `CorpusContextResolver` (class) | LRU-style path->corpus-root cache | n/a |
+| `git-gate.ts:28-31` | `GitGateResult` | `{ insideRepo, message: string\|null }` | none |
+| `git-gate.ts:55` | `InitOutcome` | `{ok:true} \| {ok:false,message}` | none |
+| `action-rags-model.ts:1-2` | `ActionRagDiagnostic`, `ActionRagRange` | flat records | none |
+| `action-rags.ts:7` | `ActionRagHighlight` | `{ refresh(), dispose() }` | none |
+| `inline-diagnostics.ts:4-7` | `InlineDiagnosticSettings` | `{ enabled, maxLength }` | none |
+| `inline-diagnostics-model.ts:1-9` | `InlineDiagnosticLike`, `InlineDiagnosticLine` | flat records | none |
+| `multimodal-archive.ts:30` | `CapturedEventKind` | 9-literal union | none |
+| `multimodal-archive.ts:32-42` | `RecordingSession` | `{ schemaVersion:1, sessionId, startedAt, stoppedAt?, targetUri, archiveDirectory, logicalContinuousRecording: true }` | none |
+| `multimodal-archive.ts:62-70` | `ArchiveEvent` | `{ schemaVersion:1, eventId, sessionId, kind, occurredAt, [key:string]:unknown }` | none — see gr-345 |
+| `multimodal-archive.ts:71-75` | `EncryptedMedia` | `{ relativePath, sha256 }` | none |
+| `multimodal-archive.ts:98` | `MultimodalArchive` (class) | AES-256-GCM-encrypted, append-only NDJSON event log | n/a |
+| `multimodal-model.ts:13` | `LabelProvenance` | 5-literal union | none |
+| `multimodal-model.ts:15-22` | `RankedRagCandidate` | `{ rag, confidence, similarity }` | none |
+| `multimodal-model.ts:23-37` | `ModelManifest` | `{ schemaVersion:1, modelId, provider, baseCommit, checkpointSha256, installedAt, license, privateNonCommercial, trainingSnapshot?, metrics?, priorModelId? }` | **self-by-reference** (`priorModelId?`) — see gr-343 |
+| `multimodal-model.ts:44-51` | `RagPrototype` | `{ rag, embeddings, acceptedTakes, verificationPasses, alwaysConfirm }` | none |
+| `multimodal-model.ts:52-59` | `SignModelResult` | `{ modelId, embedding, candidates: readonly RankedRagCandidate[], quality, requiresConfirmation }` | through-a-list |
+| `personal-training.ts` | `PersonalHead` | `{ schemaVersion:1, modelId, baseModelId, datasetSnapshot, createdAt, weights, confidenceThreshold?, marginThreshold? }` | reference (`baseModelId`, `datasetSnapshot`) — see gr-344 |
+| `resolution-panel.ts:14-22` | `PanelRow` | `{ handle, status, currentDefinition, currentVersion: number\|null, cardRelPath, occurrenceStartByte, occurrenceEndByte }` | none |
+| `resolution-panel.ts:71` | `SaveOutcome` | `{ok:true,version:number} \| {ok:false,message}` | none |
+| `definition-viewer.ts:25-46` | `DefinitionViewerRow` | 18 fields incl. `depth: number` (flat-list tree encoding, cf. darksight's `Fold.level`) | none |
+| `definition-viewer.ts:48-63` | `DocumentOutlineSequence`, `DocumentOutline` | `{sequenceId,excerpt,sourcePath,pinnedBlob,updateState}`; `{title,path,status,readonly,sequences: readonly DocumentOutlineSequence[]}` | self-by-containment (Outline contains Sequences) |
+| `pin-migration.ts:11-17` | `PinMigrationFile` | `{ path, source, migrated, edits, skipped }` | none — see gr-342 |
+
+### 7.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-335, `OccurrenceLens` / `buildVersionLens`.** `version-lens.ts:109-181`: for every rag occurrence in a document, resolves which definition version it was written against, from three sources in priority order — an explicit `^def-v(N)` meta-tag (`explicit`), a write-time receipt in `.renown/receipts/{lsp,mcp}.jsonl` (`receipt`), or nothing (`none`, per-line `history` is named as a `pinSource` value but this module's own header states plainly it is never produced here: "No git-history reconstruction is attempted here," `version-lens.ts:18-21`; `pin-migration.ts`'s `gitHistoryVersion`, gr-342, is where that fourth source actually lives, in a different file). `pinSource` (`OccurrenceLens.pinSource`, line 38) is itself a **typed statement of the value's own grounding quality** — the file names, as data, whether a version pin is `explicit`, `receipt`-derived, or absent, which is unusually close to CONTEXT.rn's ask that a type "make understandable" what a reader needs to trust. ^gr ^handle(gr-335) ^computes-from(receipts,cards,registry) ^carries(pinSource,writeTimeVersion,currentVersion) ^by-type ^recursion(none)>}
+
+{<**gr-336, `AncestorStack` / `buildAncestorStack`.** `ancestry.ts:52-81`: walks `graph.sequences`' parent chain (`while (parentId !== null) { ...; parentId = parentRecord.sequence[0]; }`, lines 67-73) — a genuinely recursive out-of-area structure (`@soverain/renown-core`'s `Sequence` tuple, cited by reckon's `model.ts:411-414` as `[parent, value, rags]`, itself self-by-reference with base case `null`) — and slices the **original source bytes** at each ancestor's span rather than re-serializing (comment, `ancestry.ts:11-15`: "no re-derivation, no risk of getting the grammar wrong a second time"). The result, `AncestorStack`, is flat (no recursion of its own) precisely because the recursive walk has already been flattened into `enclosing: readonly string[]` before it is returned. ^gr ^handle(gr-336) ^computes-from(renown-graph-parent-chain,source-bytes) ^carries(sequenceText,enclosing,directoryPath) ^by-convention ^recursion(none)>}
+
+{<**gr-337, `VersionMintResult` / `mintDefinitionVersion` — one of two independent writers of the same convention.** `registry-write.ts:166-238`: `buildMintedCardSource` (lines 166-193) reads a card's raw text, finds the currently-`active` `^def-vN(active)` marker by regex (`ACTIVE_ATOM`, line 130), rewrites it in place to `superseded_by(def-v{N+1})` (with an optional `edit(kind)` and `drift(...)` meta-tree, lines 180-185), and appends the new active definition — maintaining formal `"Current definition:"`/`"History:"` sections (`splitCardSections`, lines 143-156). `shore/src/resolution.ts`'s `appendRenownVersion` (gr-323's neighbor, `resolution.ts:57-73`) performs the **identical logical operation** — supersede the active `^def-vN(active)` marker, mint N+1 — against the same card convention, but writes a flat `"Revised definition:"` block with no formal History section. Neither file imports the other or a shared writer; the only shared code is the **reader**, `readCard` (`@soverain/renown-identity`, `^out-of-area`), used by both `definition-repair.ts:175` and (per its own import) shore's `resolution.ts`. Two independent write-paths, one shared read-path, over one file format. See §9. ^gr ^handle(gr-337) ^computes-from(card-text,active-marker-regex-match) ^carries(supersededVersion,commit) ^by-convention ^recursion(self-by-reference)>}
+
+{<**gr-338, `SemanticJournal` / `runSemanticWrite` — a hand-rolled checkpoint engine, outside writ-core.** `semantic-write.ts:377-458`: preflights identity and dirty-target state, writes a `SemanticJournal` (`baselineHead`, per-file `OriginalFile` snapshots with base64 bytes and sha256, and the `nextSha256` each write is targeting) **before** touching any target file (`writeAtomic(paths.journal, ...)`, line 411), then writes every file atomically (temp-file-plus-rename, `writeAtomic`, lines 136-148), commits through a **temporary git index** so the user's real staged work is never touched (`commitWithTemporaryIndex`, lines 340-370, using `GIT_INDEX_FILE`), and only then deletes the journal. `recoverSemanticTransaction` (lines 242-262) is a from-scratch crash-recovery routine: on restart, if HEAD already matches every target's `nextSha256` the transaction is deemed finished; if HEAD still matches every `original.sha256` the transaction is rolled back by restoring originals; anything else is `"blocked"`, refusing further semantic writes until a human clears it. This is, in miniature, exactly the crash-safety machinery ADR-0045 §B.9-§B.10 spend many amendment rounds deriving for writ's own internals — built independently, on raw `spawnSync("git", ...)`, with no import of `@soverain/writ-core` anywhere in the file (confirmed by reading every import at lines 1-28). ^gr ^handle(gr-338) ^computes-from(git-head,target-file-bytes) ^carries(baselineHead,originals,nextSha256) ^by-type ^recursion(through-a-list) ^major-reinvention>}
+
+{<**gr-339, `SaveQueueItem` / `computeSaveBatchId` — a second, independent checkpoint engine in the same product.** `save-commits.ts:1-120` (and beyond, not fully read): a **separate** journaled-save mechanism for ordinary document saves (as opposed to `semantic-write.ts`'s canonical-definition writes), with its own batch identity: `computeSaveBatchId` (lines 102-105) sorts `SaveBatchRecord`s by `(repositoryBaseline, path)` and hashes their canonical JSON. `SaveQueueItem` (lines 47-70) carries `beforeSha256`/`savedSha256` per file (and per `attachments[]` entry) plus `registryDigest` — a second, structurally similar but code-independent content-addressed batching scheme from `SemanticJournal` (gr-338), inside the same product, also bypassing `@soverain/writ-core`. ^gr ^handle(gr-339) ^computes-from(document-save-event) ^carries(beforeSha256,savedSha256,batchId,registryDigest) ^by-type ^recursion(through-a-list) ^major-reinvention>}
+
+{<**gr-340, `WorkbenchDocumentSaveRequest.versionToken` — optimistic concurrency, again.** `workbench-document.ts:34-45,59-66`: a save request carries the `versionToken` the editor believed was current; a conflict returns `WorkbenchDocumentSaveFailure` naming `currentVersionToken` so the caller can rebase. A fourth independent hand-written instance of "verify the world hasn't moved before writing" (after gr-304, gr-320/gr-321, gr-307), this one keyed by an opaque token rather than a content digest — `^unverified` on exactly how `versionToken` is minted, since the constructing call site was not read. ^gr ^handle(gr-340) ^computes-from(prior-read-versionToken) ^carries(currentVersionToken-on-conflict) ^by-convention ^recursion(none) ^unverified-partial>}
+
+{<**gr-341, `AuthoringOccurrence` — parent AND root, both by reference.** `authoring.ts` (full interface at the top of §7.1): `parentOccurrenceId: string\|null` (base case `null`, the immediate ancestor) alongside a **direct** `rootOccurrenceId: string` — a deliberate optimization over `AncestorStack`'s (gr-336) full walk: rather than requiring every reader to climb the chain to find the top, the root is cached as a second, redundant reference computed once. This is the single cleanest example in the whole census of H1/H2 combined with a practical shortcut: reference, not containment, plus a memoized transitive closure kept beside the direct edge. ^gr ^handle(gr-341) ^computes-from(occurrence-parse-tree) ^carries(parentOccurrenceId,rootOccurrenceId) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-342, `PinMigrationFile` / `gitHistoryVersion`.** `pin-migration.ts:19-37`: when no write-time receipt exists for an occurrence, reconstructs its historical `def-vN` by running `git blame` on the occurrence's line to find the commit, then `git show <commit>:<cardPath>` and regex-matching `^def-v(\d+)\(active\)` in that historical text (line 35) — raw git plumbing, not `deskHistory`/`snapshotDeskAt`. A third file in this product (after `semantic-write.ts`, `save-commits.ts`) that reaches for `spawnSync("git", ...)` directly rather than through writ-core. ^gr ^handle(gr-342) ^computes-from(git-blame,git-show) ^carries(reconstructed-version-number) ^by-convention ^recursion(none) ^major-reinvention>}
+
+{<**gr-343, `ModelManifest` — an ML-checkpoint lineage.** `multimodal-model.ts:23-37`: `baseCommit` + `checkpointSha256` ground the manifest against the code and weights it was built from; `priorModelId?` is an OPTIONAL self-reference to the model this one supersedes — a sixth independent instance of "reference the predecessor, base case is its absence" (after writ's `parentId`, sprint-core's implicit chain-through-manifest-digest, shore's `predecessorDigest` and `priorReadingSeal`, renown-vscode's `supersededVersion`/`parentOccurrenceId`). Distinct in kind from all of them: this is the only lineage in the census over trained artifacts rather than documents or runs. ^gr ^handle(gr-343) ^computes-from(base-commit,training-run) ^carries(checkpointSha256,priorModelId) ^by-type ^recursion(self-by-reference)>}
+
+{<**gr-344, `PersonalHead` — grounds a trained artifact against its dataset.** `personal-training.ts`: `datasetSnapshot` and `baseModelId` name what the head was trained from; `schemaVersion: 1` is a bare literal with no evolution path visible in this file. A close cousin of `ModelManifest` (gr-343) built independently in a sibling file of the same product. ^gr ^handle(gr-344) ^computes-from(training-split,base-model) ^carries(baseModelId,datasetSnapshot) ^by-type ^recursion(none) ^unverified-partial (file not opened in full; type declaration read from grep only)>}
+
+{<**gr-345, `ArchiveEvent` / `MultimodalArchive` — a fourth persistence paradigm, unchained.** `multimodal-archive.ts:194-201,208-454`: an append-only NDJSON log (`events.ndjson`, `durableAppend`), AES-256-GCM-encrypted at rest, with `schemaVersion: 1` per event and an open index signature (`[key: string]: unknown`, line 200) rather than a closed schema. Unlike every version-chain type found elsewhere in this census, **no event carries a hash of the previous event** — there is no `predecessorDigest`/`priorSeal` analogue here at all, only `sessionId`/`eventId` references. Alongside writ's git-commit log (the intended primitive), shore's one-JSON-file-per-digest-under-Writ store, and sprint-core's SQLite rows, this is a fourth, structurally unrelated append-only substrate in the same eight-area census, and the one with the weakest integrity guarantee (an NDJSON tail can be silently truncated with no way to detect it beyond `exportDecryptedDataset`'s own try/catch-and-skip on a malformed final line, `multimodal-archive.ts:400-407,439-442`, which the code's own comments call out as intentional: "Ignore a damaged final append while preserving earlier evidence"). ^gr ^handle(gr-345) ^computes-from(recording-session-events) ^carries(sessionId,eventId) ^by-convention ^recursion(none)>}
+
+{<**gr-346, the `renown-rnd` manifest family — named but not audited.** `rnd-package.ts:9-44` re-exports, verbatim, `RndManifestV2`, `RndSnapshot`, `RndMemberSnapshot`, `SequenceUpdate`, `PublishPlan`, `PublishResult`, `Projection`, `IdentityResolution`, `LegacyRndSnapshot`, `OpenRndSnapshot`, `MigrationPreview`, `ReconcileRequired` from `@soverain/renown-rnd` (`^out-of-area` — not one of the eight directories this census covers). Names alone (`Manifest`, `Snapshot`, `PublishPlan`/`PublishResult`, `SequenceUpdate`) strongly suggest a **seventh** independent "grounded artifact with a publish/reconcile step" implementation, structurally adjacent to `RunManifest` (gr-306) and `CorpusGrant` (gr-320), but this census has not read a single line of `packages/renown-rnd/src/*` and makes no claim about its actual shape. Flagged for the design agents as the single highest-value adjacent area this census could not reach. ^gr ^handle(gr-346) ^unverified ^out-of-area>}
+
+### 7.3 — Invariants found in this product
+
+{<**iv-324, no writ-core import anywhere in this product.** Verified by `grep -rl "@soverain/writ-core" products/renown-vscode/src` returning no files, cross-checked against `semantic-write.ts`, `save-commits.ts`, `pin-migration.ts` each independently calling `spawnSync("git", ...)`. Not a stated rule anywhere in the product's own comments — a structural fact this census surfaces rather than a law the product declares about itself. ^iv ^handle(iv-324) ^fact ^judgment ^confidence[0.95]>}
+
+{<**iv-325, no existing version atom is ever mutated — only the active-to-superseded transition happens, exactly once.** `registry-write.ts:12-21`'s own header comment states this as the module's contract; enforced by `buildMintedCardSource`'s regex-scoped replace (`registry-write.ts:184`, operating on exactly the `ACTIVE_ATOM` match and nothing else in the file) rather than by any type. ^iv ^handle(iv-325)>}
+
+{<**iv-326, a semantic write acquires an exclusive lock and journals before touching any target.** `semantic-write.ts:177-208` (`acquire`), `377-411` (`runSemanticWrite`'s ordering: identity check, `validateAndAddLock`, journal write, *then* file writes). Runtime-enforced; the file's own `acquire` detects and clears a lock whose owning pid is no longer alive (`processAlive`, lines 168-175). ^iv ^handle(iv-326)>}
+
+## 8 — products/svrn-vscode
+
+### 8.1 — Every exported type
+
+| file:line | type | shape | recursion |
+|---|---|---|---|
+| `core/config.ts:5-13` | `DiagnosticClass` | 29-literal union | none |
+| `core/config.ts:15-21` | `Diagnostic` | `{ class, message, path?, startByte?, endByte? }` | none |
+| `core/config.ts:23-25` | `TargetKind`, `TargetForm`, `SettledWhen` | string-literal unions | none |
+| `core/config.ts:27-32` | `PropagationTarget` | `{ id, kind, form, path }` | none |
+| `core/config.ts:34-38` | `PropagationRule` | `{ id, when: readonly string[], to: readonly string[] }` | through-a-list ×2 |
+| `core/config.ts:40-52` | `SvrnConfig` | 10-field nested config record incl. `targets: readonly PropagationTarget[]`, `rules: readonly PropagationRule[]` | through-a-list ×2 |
+| `core/config.ts:54-63` | `FsPort` | method-shaped filesystem seam | none |
+| `core/records.ts:4-5` | `DecisionKind`, `DecisionStatus` | string-literal unions | none |
+| `core/records.ts:7-22` | `DecisionRecord` | `{ id, kind, status, title, recommendation, options, path, source, startByte, endByte, startLine, fields, sourceKind?, projection? }` | self-by-containment (`projection`) — see gr-349 |
+| `core/sources.ts:7-17` | `SourceSequence` | `{ documentPath, sourceKind, documentText, sequenceId, bytes, startByte, endByte, written: readonly {name,modifier,meta: readonly string[]}[], projection? }` | through-a-list; `meta` built by recursing over an out-of-area `metaTree` |
+| `core/sources.ts:19-23` | `SourceScan` | `{ sources: readonly SourceSequence[], diagnostics, files }` | through-a-list |
+| `core/classify.ts:5-9` | `Classification` | `{ kind:"settled"\|"debatable", ratings, diagnostics }` | none |
+| `core/select.ts:4-7` | `SelectedItem` | `SourceSequence & { targetId, subAddress? }` | self-by-containment (extends) |
+| `core/compile.ts:6-9` | `ClassifiedItem` | `{ item: SelectedItem, classification: Classification }` | self-by-containment ×2 |
+| `core/compile.ts:11-25` | `CompiledTarget` | `{ targetId, region, brief, settled, debatable, refused, diagnostics, inboxItem? }` | none |
+| `core/ruling.ts:4-14` | `RulingRequest` | `{ text, record: DecisionRecord, verdict, words?, decider, date, format?, trusted?, expectedSource? }` | self-by-containment (`record`) — see gr-350 |
+| `core/ruling.ts:16` | `RulingResult` | `{ok:true,text} \| {ok:false,diagnostic}` | none |
+| `core/region.ts:6` | `RegionResult` | `{ok:true,text,changed} \| {ok:false,diagnostic}` | none |
+| `core/registry-upgrade.ts:4-10` | `CorpusModifier` | `{ name, value, path, startByte, endByte }` | none |
+| `core/registry-upgrade.ts:12-16` | `RegistryUpgrade` | `{ text, changed, diagnostics }` | none |
+| `core/propagate.ts:12-15` | `PropagationPlan` | `{ targets: readonly TargetPlan[], diagnostics }` | through-a-list |
+| `core/propagate.ts:17-19` | `PropagationReceipt` | `PropagationPlan & { written: readonly string[] }` | **self-by-containment via `extends`** — see gr-347 |
+| `core/targets.ts:8-20` | `TargetPlan` | `{ id, kind, path, action, reason?, text?, brief?: {path,action,text?}, ledger?: {path,action,text?}, settled, debatable, refused }` | self-by-containment ×2 (structurally repeated `{path,action,text?}` shape, not shared as a named type) — see gr-348 |
+| `decisions-view.ts:3-9` | `DecisionNode` | `{ label, contextValue, collapsibleState?, children?: readonly DecisionNode[], command? }` | **self-by-containment through a list** (`children`) — the one true recursive tree type in this product |
+| `propagation-view.ts:3` | `PropagationNode` | `{ label, description?, command? }` | none — no `children` field, unlike its sibling `DecisionNode` above |
+| `host.ts:1-3` | `DisposableLike`, `TreeChangeEmitterLike`, `StatusBarItemLike` | thin VS Code capability wrappers | `TreeChangeEmitterLike`/`StatusBarItemLike` extend `DisposableLike` |
+| `host.ts:4-20` | `HostApi` | 14-method host-injection seam | none |
+| `extension.ts:14-18` | `SvrnExtension` | `{ queue(), propagate(dryRun), config() }` | none |
+| `core/scan.ts:8-12` | `DecisionScan` | `{ records: readonly DecisionRecord[], diagnostics, files }` | through-a-list |
+| `core/effects.ts` | (no exported type — `effectsFromText` only) | — | — |
+
+### 8.2 — Operations that compute from a world, and their gr candidates
+
+{<**gr-347, `PropagationReceipt` / `applyPlan`.** `core/propagate.ts:72-76`: `applyPlan` writes every target the plan named and returns `{...plan, written}` — a receipt that IS the plan (by `extends`, i.e. containment: every field of `PropagationPlan` is inlined into `PropagationReceipt`) plus a witness (`written: readonly string[]`) of what actually happened. Plan-then-receipt-that-contains-the-plan-plus-evidence is a small, clean instance of grounding: `PropagationPlan` is the intent computed from a world (`planPropagation`, `core/propagate.ts:21-70`, itself reading a config file, scanning sources, and classifying every candidate), and `PropagationReceipt` is what actually happened when that intent was executed. ^gr ^handle(gr-347) ^computes-from(propagation-plan,filesystem-writes) ^carries(the-whole-plan-by-containment,written) ^by-type ^recursion(self-by-containment)>}
+
+{<**gr-348, `TargetPlan` — three copies of one shape, none shared.** `core/targets.ts:8-20`: the top-level plan and its optional `brief`/`ledger` sub-plans each independently repeat `{path, action, text?}` (with `brief`/`ledger` using a narrower `action` union than the top level). `planTarget` (`core/targets.ts:22-69`) computes all three by comparing freshly-read file bytes against what would be written (`region.changed`, `current === next`, lines 55, 63-66) — three inline instances of "did the world already match what I'm about to write" rather than one shared diff-and-decide helper. ^gr ^handle(gr-348) ^computes-from(current-file-bytes,compiled-target) ^carries(action,text) ^by-convention ^recursion(none)>}
+
+{<**gr-349, `DecisionRecord` — a second reader of "design question."** `core/records.ts:24-79` (`recordsFromText`) parses `record: design-question` sequences directly out of `.rn`/`.rnd` files (including, per `core/scan.ts:50-58`, files specifically under a `design-questions/` directory of each configured project) into a `DecisionRecord`. Reckon's `model.ts:11-14` states, in its own header comment, that a reckon decision task "mirrors `design-questions/FORMAT.rn`'s `soverain/design-question@1`, so a decision task and a design question are the same sequence read two ways." This census did not read `design-questions/FORMAT.rn` (out of area), but it did read both consumers in full: `DecisionRecord` (`core/records.ts:7-22`, fields `id,kind,status,title,recommendation,options,...`) and reckon's `Task` (`model.ts:49-90`, fields `id,title,kind,...,question,options,recommendation,defaultIfUnanswered,answer`) are two independently-declared, independently-parsed, independently-serialized record shapes for what both files' own comments describe as one underlying concept, stored in two different places (`tasks/*.rn` under a `^reckon` rag for reckon; wherever a project keeps `record: design-question` sequences, read live and never persisted back by svrn-vscode, for this product's own `applyRuling`, `core/ruling.ts:18-33`, which rewrites `status:`/`answer:` lines by regex in place). ^gr ^handle(gr-349) ^computes-from(corpus-scan-for-design-question-records) ^carries(id,kind,status) ^by-convention ^recursion(none) ^cross-product-reinvention>}
+
+{<**gr-350, `RulingRequest` / `applyRuling` — the fifth independent stale-check.** `core/ruling.ts:18-33`: before mutating a decision's `status:`/`answer:` lines, `applyRuling` re-slices `_request.text` at the record's own `startByte:endByte` and compares it byte-for-byte against `_request.record.source` (line 24-25), refusing with `"stale"` if they differ — and separately, an optional `expectedSource` check for the *whole document* (line 23). Two independent optimistic-concurrency checks in one function, over one edit. ^gr ^handle(gr-350) ^computes-from(re-sliced-current-bytes,record-source) ^carries(nothing) ^by-convention ^recursion(none)>}
+
+### 8.3 — Invariants found in this product
+
+{<**iv-327, a rule may only fire an undeclared action rag as a diagnostic, never silently.** `core/config.ts:206`: `parseConfig` pushes `rule-rag-not-action` for any `when` clause naming a rag not present in the config's own `effects` set. Runtime-checked at config-parse time. ^iv ^handle(iv-327)>}
+
+{<**iv-328, a propagation target write refuses to escape its declared roots, and refuses through a dangling or escaping symlink.** `core/targets.ts:95-111` (`pathSafety`), walking every path component exactly as darksight's `path-policy.ts` does (iv-322) — a second, independently-written instance of the same containment law, in a different product, over a different kind of workspace (an svrn config's `home`+`projects` roots rather than a corpus root). ^iv ^handle(iv-328)>}
+
+{<**iv-329, a decision may only be ruled while `status: open`, and an `alternative`/`answer` verdict requires non-empty words.** `core/ruling.ts:20-22`. Runtime-checked. ^iv ^handle(iv-329)>}
+
+## 9 — The version chain, as built (synthesis)
+
+{<**There is no single "version" in this area's shipped code — at least five structurally distinct shapes coexist, and none is derived from a shared primitive.** ^judgment ^confidence[0.9] ^synthesis>}
+
+{<**(a) A git commit itself, referenced by its own sha.** writ-core's `DeskHistoryEntry.parentId` (gr-302), reckon's `SaveOutcome.version`/`CompletionPoint.version` (gr-313, gr-315). Identity is git's own commit hash, which by git's own construction binds author, committer, timestamp and message — the exact metadata ADR-0039 (`adr/0039...:30-33`) and ADR-0045 (`adr/0045...:143-144`) declare a version's identity must exclude. This is the sharpest, most concrete disagreement between the ADRs' stated law and the shipped code found anywhere in this census: the law is written for a design that was never built, and the design that *was* built uses exactly the identity the law forbids, for the one purpose (ordering, "what came before what") that a metadata-free digest cannot serve on its own. ^fact ^judgment ^confidence[0.85]>}
+
+{<**(b) A content-only digest with no chain reference at all.** writ-core's `DeskSnapshot.digest` (gr-301), sprint-core's `ManifestStep`'s three per-step digests (`manifest.ts:46-48`). A pure function of content; recomputed on demand, never stored beside a "previous" pointer, because nothing in the type needs one — the "chain" for these lives entirely in the git log that produced the inputs, one layer up. ^fact>}
+
+{<**(c) A hash-linked chain with an explicit predecessor field and a `null` base case.** shore's `PropositionVersion.predecessorDigest` (gr-323) and `Reading.lineage.priorReadingSeal` (gr-322), renown-vscode's `ModelManifest.priorModelId?` (gr-343) and `VersionMintResult.supersededVersion`/`AuthoringOccurrence.parentOccurrenceId` (gr-337, gr-341). This is the shape closest to CONTEXT.rn's H1-H4 (sealed schema, reference not containment, stamp as well-foundedness witness, one base case) — and every single instance of it in this census was **independently invented**, in a different file, by a different author, with a different field name (`predecessorDigest`, `priorReadingSeal`, `priorModelId`, `supersededVersion`, `parentOccurrenceId`). No shared `Sealed<T>` or `Versioned<T>` type exists anywhere this census read. ^fact ^judgment ^confidence[0.9]>}
+
+{<**(d) A text-embedded marker inside a renown card, read by one shared function and written by two unrelated ones.** The `^def-vN(active)` / `^def-vN(superseded_by(def-v{N+1}))` convention (gr-337): read everywhere through `@soverain/renown-identity`'s `readCard` (confirmed used identically by `definition-repair.ts:175` and imported by `resolution.ts`, `^out-of-area` for its internals but its call sites are in-area), but **written** by shore's `resolution.ts:57-73` and renown-vscode's `registry-write.ts:166-193` independently, producing textually different card layouts (flat "Revised definition:" append versus formal "Current definition:"/"History:" sections) for the identical logical operation. ^fact ^judgment ^confidence[0.85]>}
+
+{<**(e) A bare monotonic integer with no digest at all.** soverain-sqlite's `Migration.version`/`MigrationReport.userVersion` (gr-311) — a schema-shape version, unrelated in kind to every other "version" in this census, included here only because it is the one place the word means neither a digest nor a commit. ^fact>}
+
+{<**Is the empty delta representable?** ADR-0045's own answer (Part B.1, "the removed-equals-inserted rule... subsumes the both-empty case," and decision 3's "identity delta: the empty hunk list") does not apply to any shipped code — no shipped type has a `Delta` at all. Within the shapes that DO exist: writ-core's `changesBetween` (gr-302) can compute an empty change-set and `deskHistory` explicitly elides it from the returned history (representable as a value, invisible in the projection, by convention). sprint-core's `SprintChain` (gr-305) has no delta concept whatsoever — every version of a chain is its whole step list, so there is no "empty edit" to represent, only "the same digest as before." Neither shape has a typed, canonical, invertible empty delta the way ADR-0045 designs one. ^judgment ^confidence[0.85]>}
+
+{<**Does a version reference its parent by id, by digest, or by containment?** Overwhelmingly by reference (id or digest) — confirming H2 as the dominant pattern in every area read. The one clear counter-instance is sprint-core's `SprintChain` (gr-305), whose steps are embedded by value; because of this, a chain's identity (`chainDigest`) is O(chain length) to compute and must be recomputed whole on any single-step edit, and there is no way to address "the third step of chain X" independent of the array holding it. ^judgment ^confidence[0.9]>}
+
+## 10 — The consumers' records (synthesis)
+
+{<**reckon** defines its records as ordinary renown documents (`tasks/*.rn`, `assignments/**/*.rn`, `notes/**/*.rn`) — never JSON — identified by a filename-derived id (`store.ts:38`, `taskPath`) and versioned exclusively through `commitPaths` (gr-315); it invented no storage primitive of its own. Reckon's one reinvention-adjacent finding is not a primitive but a **concept**: its `Task{kind:"decision"}` and svrn-vscode's `DecisionRecord` (gr-349) both model "a design question," independently, over different files. ^fact ^verified>}
+
+{<**shore** is the hybrid described at the top of §5: canonical-JSON-per-content-digest under Writ version control for every structured record, plus one genuinely renown-native surface (`renown/entities/<handle>.rn`) for a proposition's identity. It is the only one of the three named consumers that both (a) strictly uses writ-core for every commit (confirmed: `store.ts` imports only `commitPaths, desk, deskHistory, initLibrary, libraryState, systemGitRunner` from `@soverain/writ-core`, no deep imports, no raw git) and (b) invented the richest, most self-consistent grounding vocabulary in this whole census — grants, evidence, readings, resolutions, review packs, all digest-referencing rather than containing one another. Its one reinvention: `resolution.ts`'s `appendRenownVersion` duplicates, in different bytes, the same `^def-vN` supersession logic renown-vscode's `registry-write.ts` also writes (gr-337). ^fact ^verified>}
+
+{<**darksight** defines no persistent record type of its own in the area this census read — `CorpusSnapshot` (gr-332), `Fold` (gr-333), and `MetricValue` (gr-334) are all computed fresh on every read, never written back to disk or committed anywhere. It is the one consumer in this census that reads a corpus without ever calling `@soverain/writ-core` (confirmed: `grep -rl "@soverain/writ-core" products/darksight/src` returns nothing) — its `CorpusSnapshot` therefore cannot answer "as of which commit," which is exactly the property shore's `CorpusGrant` was built to guarantee for what is, at the filesystem level, the same kind of read. ^fact ^verified>}
+
+{<**renown-vscode**, by contrast, reinvented the most: two independent hand-rolled git-transaction-with-crash-recovery engines (`semantic-write.ts`, gr-338; `save-commits.ts`, gr-339) plus a third file reaching for raw git plumbing (`pin-migration.ts`, gr-342) — none of the three importing `@soverain/writ-core` at all (iv-324) — and one of the two independent `^def-vN` writers (gr-337). It is also the product with the richest, most careful *typed self-description of grounding quality* found anywhere in this census — `OccurrenceLens.pinSource` (gr-335) names, as data, whether a version pin is trustworthy, and `AuthoringOccurrence` carries both a parent reference and a memoized root reference (gr-341) rather than requiring every reader to re-walk the chain. The reinvention and the sophistication are the same finding seen from two sides: this product needed exactly the crash-safe, identity-aware machinery writ-core is *for*, could not or did not reach for it, and built something comparable from raw git — twice. ^fact ^judgment ^confidence[0.85]>}
+
+{<**svrn-vscode** persists nothing of its own either (like darksight, every `Plan`/`Receipt`/`Scan`/`Record` is computed fresh); its one durable side effect is `applyTarget`'s file writes (via a bare temp-file-plus-rename `atomic()`, `core/targets.ts:124-129` — a fourth, tiny, independent copy of the same atomic-write idiom `semantic-write.ts` and `save-commits.ts` each also hand-roll) and its ledger file for the proposal-inbox target (`core/targets.ts:52-56`, a bare JSON map with no digest, no version, no writ commit at all — the least-grounded persistent artifact found in this whole census). ^fact ^verified>}
+
+## 11 — What is not a type but should be
+
+{<**A generic `Versioned<T>` / `Sealed<T>` shape.** Six independent, structurally near-identical implementations of "payload plus content digest plus an optional reference to the predecessor's digest, base case null" were found across three of the eight areas — writ (`DeskHistoryEntry`, gr-302, via git rather than a digest, but the same shape), shore (`PropositionVersion`, `Reading.lineage`, gr-322/gr-323), and renown-vscode (`ModelManifest.priorModelId`, `VersionMintResult.supersededVersion`, `AuthoringOccurrence.parentOccurrenceId`, gr-337/gr-341/gr-343). None shares code or a type with any other. A stack-level `Sealed<T> = { payload: T, digest: Sha256Hex, predecessorDigest: Sha256Hex | null }` (or the git-native equivalent CONTEXT.rn's H1 already proposes) would let every one of these six sites drop its own hand-written mint/verify pair. ^candidate ^confidence[0.85] ^stack-change>}
+
+{<**One writer for the `^def-vN(active)`/`superseded_by` convention.** `resolution.ts:57-73` (shore) and `registry-write.ts:166-193` (renown-vscode) independently write the same marker with different surrounding card layouts. Because both already share the *reader* (`renown-identity`'s `readCard`), the natural fix is a shared *writer* beside it — `mintDefinitionVersion(source, text, editKind, drift) -> {source, version, supersededVersion}` already exists, complete, in `registry-write.ts:166-193`; shore's `appendRenownVersion` could call it instead of re-deriving the splice. ^candidate ^confidence[0.8] ^stack-change>}
+
+{<**A shared optimistic-concurrency primitive.** At least seven independent hand-written "has the world moved since I read it" checks were found: writ-core's cross-repo TOCTOU fence (gr-304), shore's grant re-verification (gr-320) and evidence re-verification (gr-321), sprint-core's manifest-drift check (gr-307), renown-vscode's `WorkbenchDocumentSaveRequest.versionToken` (gr-340) and its dirty-target checks (`semantic-write.ts:332-338`, `definition-repair.ts:314-333`), and svrn-vscode's `applyRuling` stale-check (gr-350). Every one compares a freshly-read digest or byte-slice against a previously-captured one and refuses on mismatch; none shares a type or a helper function with any other. A single `Grounded<T> = { value: T, digest: Sha256Hex }` with a `.verify(current: T): boolean` would name the pattern once. ^candidate ^confidence[0.8] ^stack-change>}
+
+{<**`AsOfOutcome` (reckon) should carry the treeish it was computed at.** `history.ts:127-130`. Today `completionAcross(store, treeish)` returns a value that forgets `treeish` the instant it is returned; any caller passing the outcome onward has lost its own provenance. Trivial fix: add `readonly treeish: string` beside `tasks`/`note`. ^candidate ^confidence[0.9] ^prompting-change>}
+
+{<**`Calibration` (shore) should carry a digest of the readings and resolutions it aggregated.** `contracts.ts:191-206`, `calibration.ts:27-89`. `Reading` already demonstrates the pattern (`corpusGrantDigest`, `evidenceSnapshotDigest`) one type over; `Calibration`, computed the same way from a corpus, has no equivalent, and `calibrationDigest` (`calibration.ts:152-154`) hashes only the output. A `sourceDigest: sha256(canonicalJson({readingSeals: readings.map(r=>r.seal).sort(), resolutionIds: resolutions.map(r=>r.resolutionId).sort()}))` field would close it. ^candidate ^confidence[0.85] ^stack-change>}
+
+{<**`CorpusSnapshot` (darksight) should carry a Writ/git version of the corpus root, not only the renown registry's own digest.** `service/corpus.ts:44-61`. Shore's `CorpusGrant` (gr-320) shows the exact shape needed — `treeRef` — for what is otherwise the same underlying read. ^candidate ^confidence[0.75] ^stack-change>}
+
+{<**`Descent.to` (darksight) should be a checked reference, not a bare string.** `oversight/fold.ts:4-8,18-31`; `lint.ts:34-61` should (and currently does not) assert that every `descents[].to` in a `Fold[]` resolves to another `Fold.id` in the same array. A branded `FoldId` plus a "every descent resolves" check in `lintFolds` would make the intended tree structure a checkable property rather than an assumed one. ^candidate ^confidence[0.85] ^renown-change>}
+
+{<**A shared record type for "a design question," so reckon and svrn-vscode stop reading two shapes for one concept.** gr-349. Neither this census nor `design-questions/FORMAT.rn` (out of area) was positioned to say which shape should win; the finding is only that two exist. ^candidate ^confidence[0.6] ^unverified ^stack-change>}
+
+{<record: type-census-close
+schema: soverain/type-census@1
+id: writ-klint-products-census-2026-09-04
+counts: 8 areas; roughly 175 exported types tabled in full; 50 gr-NNN candidates (gr-301..gr-350, contiguous); 29 iv-NNN invariants (iv-301..iv-329, contiguous)
+settled: no single "version" primitive exists in the shipped code of this area — five coexisting shapes, none derived from a shared type; reference (not containment) is the dominant recursion pattern, with SprintChain as the one clear counterexample; the most consequential single fact is that ADR-0045's git-native design was never built and the m4 contract still ships
+next: the fold reconciles this against the other census areas and the design agents' ty-NNN/lw-NNN proposals
+^census ^close>}

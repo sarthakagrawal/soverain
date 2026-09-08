@@ -1,0 +1,45 @@
+#!renown/1.1
+# The visa was built twice, and the better one is not in the authorization core
+
+{<record: architecture-note
+schema: soverain/architecture-note@1
+id: visa-built-twice-2026-09-04
+subject: packages/harkness-core/src/ground.ts and packages/sprint-core/src/manifest.ts — two independent implementations of the same construction, one incomplete and one complete, with no shared type between them
+author: Claude Opus 5, orchestrator, session 9cc94305, 2026-09-04, from a lead by the Opus 5 search-design agent and verified at the source
+status: the most actionable finding of the commission; the repair is a field list and a shared type, not a redesign
+^architecture-note ^visa ^built-twice ^actionable>}
+
+## 1 — What sprint-core built
+
+{<`RunManifestDraft` (packages/sprint-core/src/manifest.ts:51-60) carries a schema literal, the chain's noun, `chainDigest` — the digest of the template it ran — an array of steps each carrying a spine digest, a print digest and a tissue digest, the workspace, `inputDigest` — the digest of what it was run OVER — and two bindings, `judge` and `spawner`, naming who evaluated and who spawned. `RunManifest` (manifest.ts:62-66) extends the draft with three fields and only three: its own `digest`, a `runId`, and `frozenAt`. ^fact ^the-draft-and-the-manifest>}
+
+{<The construction is exact and every part of it matters. `draftProjection` (manifest.ts:199-210) copies precisely the timeless fields; `manifestDigest` (manifest.ts:212-214) is the sha256 of the canonical JSON of that projection, so the digest is over the content and never over the stamp; `freezeManifest` (manifest.ts:216-221) reads the clock, validates the timestamp, computes the digest, and deep-freezes the result with `runId` set to the string "run:" followed by the digest — the identity IS the content address; and the verifier (manifest.ts:237-252) recomputes the digest from the frozen fields and returns diagnostic SP004, "run manifest digest does not match its frozen fields", when it disagrees. ^fact ^self-verifying ^content-addressed>}
+
+{<Against the search design's six conditions for a visa, `RunManifest` passes all six: an intensional template it was computed from, an input outside that template, digests of BOTH carried as inspectable fields of itself, an instant of evaluation, decidable questions with failures as values rather than throws, and inertness by deep freeze. It is the complete construction, and it is in the sprint package. ^judgment ^confidence[0.9] ^passes-six>}
+
+## 2 — What harkness-core did not
+
+{<`ProtectedManifest` (packages/harkness-core/src/types.ts:137-147) carries `policyDigest` — the digest of its template, computed locally and round-trip verified — and then, where `RunManifest` carries the digest of its input, carries nothing. The resource universe enters grounding on `BrokerGrant` (ground.ts:95-100), is used to compute the plan, and is not carried out; it is never digested anywhere in the tree. `planDigest` is read off the broker's plan object and falls back to the empty string when it is not a string (ground.ts:485-496). The manifest has no digest of itself, no content-addressed identity, and no verifier that recomputes anything. ^fact ^what-is-missing>}
+
+{<So the two packages implement one construction at two grades. Same shape, same purpose, same era; one is content-addressed, self-verifying and complete in its parameters, and the other — in the package the stack calls its authorization core, and the one his proposal correctly identified as its best idea — is none of those three. Neither imports the other and no type is shared. The stack discovered the visa twice and wrote it down once. ^finding ^judgment ^confidence[0.9] ^discovered-twice-written-once>}
+
+## 3 — The law sprint-core states that nothing else does
+
+{<`harkness-core` pins its provenance timestamp to a literal, `PROVENANCE_CREATED_AT = "2026-07-27T00:00:00Z"`, under a comment that gives the reason exactly: "Every value below is part of `policyDigest`. Real time never enters the digest: `createdAt` is the contract's constant, not the clock's reading." (ground.ts:158-168). `sprint-core` reaches the same law by construction rather than by constant, digesting the timeless projection and hanging the clock's reading outside it. ^fact ^quote(harkness) ^verbatim ^time-outside-the-digest>}
+
+{<Stated generally, and it is the correction the search agent's counterexample forced on the orchestrator's own thesis: A DIGEST MUST BE OVER WHAT DOES NOT CHANGE, AND THE STAMP MUST HANG OUTSIDE IT. A stamp inside the digested content makes the digest irreproducible and the object uncitable, which is why an expression must have no stamp at all and a sealed object must have exactly one, on the wrapper. The two recursions of this project therefore split cleanly at the digest boundary: containment recursion lives inside the digested content, reference recursion lives in the wrapper beside the stamp. ^judgment ^confidence[0.85] ^the-digest-boundary ^corrects(h-1)>}
+
+## 4 — The repair, which is a field list
+
+{<Give `ProtectedManifest` the four fields `RunManifest` has and it does not: a `universeDigest` over the canonically encoded resource universe, computed at grounding rather than accepted from the broker; a `planDigest` computed locally instead of read with an empty-string fallback; its own `digest` over the timeless projection of those fields; and an identity that is that digest. Then add the verifier — recompute from the frozen fields, and a diagnostic when it disagrees, which is SP004's exact shape in the HK code family. The whole change is one projection function, one digest call, one verifier and four fields, and it is modelled line for line on code that already ships in this repository. ^repair ^judgment ^confidence[0.85] ^four-fields>}
+
+{<What it buys, stated as the error it turns into a diagnostic: today a manifest cannot be re-verified, because the second argument of the function that produced it was never recorded — so a grounded scope that was correct against one filesystem and is now being reasoned over against another cannot be told from one that is still sound. With the universe digest it can, by recomputation, in the same way a run manifest can. That is the parameter lemma paying for itself on the stack's own best type. ^judgment ^confidence[0.85] ^what-it-buys>}
+
+{<And it is the shared type, not the field list, that is the real deliverable: two packages holding one construction at two grades is exactly the "explicit revision-bound adapter" case the frozen contract's prohibition three requires and `@soverain/soverain-lifts` was named to hold. The refactor has four known call sites and a working reference implementation, which is the cheapest possible shape for a change of this depth. ^judgment ^confidence[0.8] ^the-shared-type>}
+
+{<record: architecture-note-close
+schema: soverain/architecture-note@1
+id: visa-built-twice-2026-09-04
+verified: manifest.ts lines 42-66, 199-221 and 237-252 read directly; ground.ts lines 95-100, 158-168 and 485-496 read directly; harkness-core/src/types.ts lines 137-174 read directly
+lead-from: the Opus 5 search-design agent, which found RunManifest while enumerating digest-carrying fields
+^architecture-note ^close>}

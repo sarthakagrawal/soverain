@@ -1,0 +1,63 @@
+#!renown/1.1
+# The orchestrator's architecture note — what soverain-kernel and soverain-ir already are, read from the code
+
+{<record: architecture-note
+schema: soverain/architecture-note@1
+id: kernel-and-ir-2026-09-04
+subject: packages/soverain-kernel/src/types.ts and packages/soverain-ir/src/types.ts, read in full by the orchestrator before the design wave, because the mathematical analysis of his proposal never opened either file
+author: Claude Opus 5, orchestrator, session 9cc94305, 2026-09-04, doing architecture design under his model policy
+status: findings from the code, cited by path and line; the design wave builds on these and is free to refute them
+^architecture-note ^kernel ^ir ^read-the-code>}
+
+## 0 — The finding that reorders the project
+
+{<The svrn3 mathematical analysis triaged 126 items across 29 areas and folded 418 verdicts, and its evaluation concluded that his four primitives are "a presentation of the stack that a checker can audit". Thirty-four analysts and one reviewer reached that conclusion by reading his document, the README's prose, and `packages/harkness-core`. None of them opened `packages/soverain-kernel` or `packages/soverain-ir`. Those two packages contain, in shipped and frozen TypeScript, a name grammar, a decidable rule algebra, a composition algebra, five brands over one carrier with an isomorphism proof asserted in a comment, a seven-sort definition record, a revision-bound digest-carrying reference type, a provenance record and a byte-span reference into a renown document. The proposal he dictated at four in the morning re-derives a large part of this record in prose. The analysis could not say so because it never looked. ^finding ^judgment ^confidence[0.9] ^the-blind-spot>}
+
+## 1 — The kernel is an inductive language with base cases, and it is inhabited
+
+{<`Rule` (packages/soverain-kernel/src/types.ts:79-89) is a closed, total, decidable algebra: seven non-recursive constructors — `always`, `never`, `eq`, `in`, `has`, `glob`, `prefix` — and three recursive ones — `all`, `any`, `not` — where recursion is by CONTAINMENT of a list of rules. `always` and `never` ship as frozen constants (rule.ts:53 and :55). This is a free algebra with an inhabited initial model, and it is the exact structural opposite of the sort his rag sentence produced, which five areas proved empty for want of a non-recursive summand. The stack's own rule language is the worked counterexample to the defect in his proposal, and it was written before the proposal. ^fact ^rule-algebra ^base-cases ^inhabited>}
+
+{<`FormExpr` (types.ts:118-122) is the same shape one level up: base case `atom` carrying a `FormAtom`, recursive `all`, `any`, `not` by containment. Two levels, one pattern, each guarded by a constructor that terminates. The comment on the composition tree states the discipline that makes it a language rather than a string: "The structured composition tree; prompts are never concatenated." ^fact ^form-algebra ^quote(kernel) ^verbatim>}
+
+{<`FormAtom` (types.ts:111-115) is `noun`, `rule`, `guidance`, and it is his rag with the missing field supplied. His proposal defines a rag as a pair — an identifier and a definition string. The kernel's atom is a triple: a name, a RULE that gives the name a deterministic extension, and GUIDANCE that explains the intended intension to a human or an agent. The comment carries the law that makes the triple a dyad: guidance "can never add a member to the extension". His fact-and-judgment dyad — the one the portraits call the base case of his recursion — is already a field pair in the kernel, with the fact executable and the judgment inert. What his pair is missing is not rigour, it is the rule; and the rule is exactly what makes a rag checkable. ^finding ^judgment ^confidence[0.85] ^the-missing-field ^his-dyad-shipped>}
+
+{<`CompoundNoun` and `compoundNounPattern` (types.ts:96 and :104) are the name grammar as a branded string and a regular expression: lowercase-letter segments joined by hyphen or underscore, every segment after the first either all letters or all digits, anchored. The comment says it is "identical to renown-core's `ragNamePattern`". This is the production that makes `svrn3` illegal as an atom and makes a digit run glue to a name as a scalar — the hazard three agents of this session have now walked into, the orchestrator twice. The grammar is not a lexer accident; it is a declared kernel type with a brand. ^fact ^name-grammar ^the-glued-digit>}
+
+## 2 — The five brands are one carrier, and the kernel says they are isomorphic
+
+{<`KernelBrand` is `paper`, `book`, `rag`, `note`, `print` and `Form(B)` is `FormExpr` with a phantom brand (types.ts:128, :135 and :138-146). Paper is the necessary core of Scope, Book of Desk, Rag of a Renown rag, Note of Spectacle, Print of Sprint. The five constructors call one function, `atomNode`, and the comment states the consequence outright: the brands "are TS-nominal only and erase in IR" and exist "so that a Book and a Note cannot be silently interchanged even though the kernel proves them isomorphic". Five primitives of the stack are one algebra distinguished by a type-level fiction, and the fiction is load-bearing precisely because the mathematics underneath it is not. ^fact ^five-brands ^isomorphic ^quote(kernel) ^verbatim>}
+
+{<What this decides for the design wave, stated as a claim to be tested rather than assumed: Auteur, Writ, Renown and Klint have kernel brands and Hue and Arc do not. Either the kernel is incomplete in two places, or Hue and Arc are not forms at all but FOLDS over forms — a projection to a rendering and a valuation to a number. The second reading makes the six primitives four carriers and two catamorphisms, which is a sharper statement of "composition by intersection, no adapters" than the README makes, and it is checkable: if Hue or Arc needs a constructor the form algebra cannot express, the reading fails. ^hypothesis ^judgment ^confidence[0.7] ^four-forms-two-folds>}
+
+## 3 — The IR is the sealed schema, already shipped
+
+{<`DefinitionRef` (packages/soverain-ir/src/types.ts:82-86) is `id`, `revision`, `digest` — a revision-bound, digest-carrying reference to another definition. This is the reference type the whole recursive-type proposal needs, and it exists. `Provenance` (types.ts:94-99) is `author`, `tool`, `source`, `createdAt`. `RenownSourceRef` (types.ts:88-92) is a document id and a byte range. `RevisionId` is documented as monotone per definition id; `Sha256Hex` and `IsoUtcTimestamp` are branded with their exact patterns, and the record admits no JSON numbers anywhere — every integer is a branded string. ^fact ^definition-ref ^provenance ^the-reference-exists>}
+
+{<`DefinitionKind` (types.ts:17-25) is seven sorts: desk, scope, rag-declaration, spectacle, sprint, process, setup. `ClosedExpr` is a rule, a form, or a process, and admissibility is validated at decode with a diagnostic. `ProcessBody` (types.ts:102-108) is five fields — goal, substrate, criteria, method, scope — each a `DefinitionRef`, described as "the five canonical p-* fields, as revision-bound refs". A process is therefore five references and no containment: the recursion between definitions is already by reference, already revision-bound, and already digest-checked. ^fact ^seven-sorts ^process-is-five-refs>}
+
+{<`EffectTag` (types.ts:63-70) is a closed set of six effects — fs-read, fs-write, spawn, net, clock, env — and `harkness-core` maps each known operation to one (ground.ts:203). The stack has an effect system. Nothing in the svrn3 analysis mentioned effects, and no area was assigned to them. ^fact ^effects-exist ^missed-by-the-analysis>}
+
+{<So the sealed schema this project set out to propose — a payload, a stamp, an author, and a finite list of digests of earlier objects — is `Definition`: a kind, a closed expression, guidance clauses, provenance with a timestamp and an author, an id with a monotone revision, and references that carry the digest of what they point at. Hypothesis H1 is not a proposal. It is a description of a record that shipped, and the design wave's real question is not whether to build it but why four fifths of the stack's own corpus lives outside it. ^finding ^judgment ^confidence[0.85] ^h-1-is-description>}
+
+## 4 — Grounding, read from the code, and the one correction to the thesis
+
+{<`ProtectedManifest` (packages/harkness-core/src/types.ts:137-147) is `policyDigest`, `workspace`, `groundingRevision`, `plan`, `principal`, `enforcement`, `groundedAt`, deep-frozen at grounding and never mutated. Read as the sealed schema: the references are the policy digest and the workspace identity, the payload is the plan (which carries its own `planDigest`, a sha256 over canonical plan JSON), the author is the principal, and there are TWO stamps — `groundedAt`, an ISO second, and `groundingRevision`, a canonical integer string documented as monotone per broker and workspace. ^fact ^the-visa-in-code>}
+
+{<The correction to hypothesis H3, and it comes from the code rather than from the mathematics: the well-foundedness witness is not the wall clock. It is the pair of a workspace identity and a monotone revision. Wall clocks do not agree across houses — the evaluation's B4 already required a vintage to carry its stamping house — and `groundingRevision` is exactly a per-house logical counter. So the order that well-founds the recursion is local and total per house, and global only up to the references that cross houses. Any proposed law of the form "the referent's stamp is earlier" must be written against the revision, with the timestamp as decoration a human reads. ^finding ^judgment ^confidence[0.85] ^revises(h-3) ^logical-not-wall>}
+
+{<`compileTemplate` (ground.ts:329-388) encodes a template canonically, digests it, decodes it, digests the decoded definition, and fails if the two digests differ. That is a ROUND-TRIP LAW implemented and enforced — encode then decode is the identity on digests — and the layer-3 review found that exact law owed at reification and stated by nothing on main. It is stated by this. The design wave should generalize from it rather than invent it. ^finding ^judgment ^confidence[0.85] ^round-trip-exists>}
+
+{<`ScopeDecision` (harkness-core/src/types.ts:160-174) carries `policyDigest`, `workspaceId` and `groundingRevision` — it references the manifest that decided it by composite key rather than by the manifest's own digest. A decision therefore cannot be verified against a manifest by digest comparison alone; the key identifies it, but nothing binds the decision to the bytes of the plan. That is the smallest concrete gap the type language can close, and it is one field. ^finding ^judgment ^confidence[0.8] ^gap ^one-field>}
+
+{<The purity seam, stated in the module headers of both `types.ts` files and `ground.ts`: "Pure module: no IO of any kind" and "Time enters through the injected `Clock`; this file declares the seam and never reads a real one." The phase distinction his visa makes into a value is already the stack's rule at the MODULE level. A visa is what happens when that architectural discipline is reified as data — which is why it was the proposal's best idea, and why the generalization is available: every module in the stack that declares a seam is a candidate for a type at that seam. ^finding ^judgment ^confidence[0.8] ^purity-seam ^quote(harkness) ^verbatim>}
+
+## 5 — What the design wave should therefore ask
+
+{<Not "what types should soverain have" but "why does the stack's own corpus live outside the record it built". Seven sorts are typed; a portrait, an observation, an analysis, a review, a design question, a plan, a memoir, a tide print, a lens, a receipt and an attestation are not. Every one of them opens with a header sequence naming a schema that no code defines, and cites its sources in a prose line no machine resolves. The gap between `soverain-ir` and `portraits/` is the whole project. ^judgment ^confidence[0.85] ^the-real-question>}
+
+{<record: architecture-note-close
+schema: soverain/architecture-note@1
+id: kernel-and-ir-2026-09-04
+read: packages/soverain-kernel/src/types.ts in full; packages/soverain-ir/src/types.ts lines 1-120; packages/harkness-core/src/types.ts in full; packages/harkness-core/src/ground.ts by grep over its digest, freeze, revision and round-trip paths
+next: the design wave tests four-forms-two-folds, the H3 correction, and the corpus gap
+^architecture-note ^close>}

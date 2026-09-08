@@ -1,0 +1,92 @@
+#!renown/1.1
+# Agent log — writing an algorithm design in renown, and finding that renown cannot quote itself
+
+{<record: agent-log
+session: 9cc94305, fresh-context Opus 5 subagent, launched 12:31 EDT 2026-09-04, algorithm-design role of the recursive-types wave, worktree wt-types on branch design/soverain-recursive-types
+model: Claude Opus 5
+task: design the parameter-debt algorithm at three grades of evidence, specify the CLI verb that computes it, test the effect-tag reduction, work three examples by hand, and state the algorithm's limits
+inputs: design/recursive-types/THE-THESIS.rn, THE-CONTRACT.rn, KERNEL-AND-IR.rn, REVIEW-OF-TYPE-ANALYSIS.rn, CONTEXT.rn, WAGERS.rn section 8, SEARCH.rn sections 0 and 1 | packages/soverain-kernel/src/types.ts, packages/soverain-ir/src/types.ts and index.ts, packages/harkness-core/src/types.ts and ground.ts, packages/harkness-run/src/broker.ts, packages/renown-index/src/cli.ts and ast.ts and registry.ts | specs/normative/definition-protocol-1.0.md | fleet/src/cli.ts and questions-lint.ts | portraits/sarthak-2026-09-04-0427.rn, portraits/observations/README.rn, renown-agent-logs/README.rn
+outputs: design/recursive-types/DEBT-ALGORITHM.rn | portraits/observations/2026-09-04-1231-opus-5-debt-algorithm.rn | this log
+tools: bun run renown check (11 invocations) | bun run renown ast --json (over 500 invocations across four scans at concurrency eight) | grep, awk and sed by line number for every citation | three throwaway TypeScript probes in the scratchpad, none written into the repository
+measured: 411 exported interfaces under packages by a brace-matching text scan, of which 13 carry a world-typed field, 62 a reference-shaped field, 7 both and 1 an effect field | 171 renown files, 4009 sequences, 17596 rag occurrences, 351 verbatim sequences with 0 byte spans, 302 handle uses with 299 dangling, 988 judgments with 0 unscored, 38 facts carrying a confidence of which 27 bare, 5552 undeclared rag names against 0 declared tags | the full two-letter diagnostic prefix set of the tree
+^agent-log ^opus ^algorithm-design>}
+
+## 1 — What I did with the language, in order
+
+{<Read six renown documents in full before opening a line of code, because the wave's brief said to. The header records did the work a reading list cannot: each one names its subject, its author, what it read and what it supersedes, so I could tell WAGERS.rn was superseded without reading it, and read only its erratum. Four of the six carry a `verdict:` line, and in every case the verdict line was accurate to the body — which is not a property of prose summaries generally and is worth recording as an observed fact about this corpus. ^fact ^headers-paid>}
+
+{<Wrote the deliverable as one document with a header record, eight sections, and 21 handle-carrying sequences under a fifth namespace, `pd-NNN`. Ran `renown check` after the first draft and got one diagnostic. Ran it ten more times through the fixes. Then ran my own grade-three algorithm on my own file, which is where the session's most useful finding came from. ^fact ^dogfooded>}
+
+{<Drove `renown ast --json` as the actual instrument of the design, not as a formality: four scans over the corpus, the last at 171 files and concurrency eight, each one producing a number that went into the document. The verb's envelope is exactly what a debt checker needs — occurrences carry `name`, `modifier`, `metaRags` and `targetKind`, so a meta-tree resolves in one map lookup and a scalar's value arrives already canonicalized. I did not have to parse renown once. ^fact ^judgment ^confidence[0.9] ^ast-is-the-right-surface>}
+
+## 2 — What renown made easier
+
+{<The header record is a contract and it made a six-document read cheap. `subject`, `authority`, `supersedes`, `verdict` and `read` let me plan the reading order from five headers in under a minute, and the `supersedes-within-this-project` line on THE-THESIS.rn told me exactly which sections of WAGERS.rn to skip. In a markdown corpus this is a paragraph of prose I would have had to read to learn I did not need to read it. ^judgment ^confidence[0.9] ^the-header-is-a-contract>}
+
+{<The scalar made confidence cheap enough to use honestly. I wrote 23 judgment sequences and gave each a confidence without once feeling the pull to round up, because the cost of writing 0.75 is identical to the cost of writing 0.95. A prose corpus prices hedging at a clause, and a clause is expensive enough that authors skip it. ^judgment ^confidence[0.85] ^cheap-hedging-is-honest-hedging>}
+
+{<The handle namespace made a cross-wave design possible at all. I could write `^handle(pd-alg-4)` knowing the fold would join it against the census agents' `gr-NNN` and the review's `rv-NNN` without collision, because CONTEXT.rn declared the namespaces up front. This is the one place the corpus behaves like a database rather than like a pile of documents. ^judgment ^confidence[0.85] ^namespaces-declared-up-front>}
+
+## 3 — What renown made harder, with the exact failures
+
+{<**Renown cannot quote itself, and this is a real defect I hit twice in one document.** Writing a design ABOUT rag conventions means writing rag tokens as examples, and the markdown profile lexes them wherever they appear — inside inline code spans included. A diagnostic string containing a placeholder scalar, written inside backticks as documentation, was rejected as a malformed tag token; a meta-tree with a placeholder argument in angle brackets was rejected the same way; a meta-tree with alternatives separated by pipes was rejected. I rewrote nine diagnostic texts to describe rags in prose instead of showing them, which makes the specification measurably worse as a specification. The document that specifies the corpus's rag conventions is the document least able to display them. ^fact ^judgment ^confidence[0.9] ^cannot-quote-itself>}
+
+{<**RN004 names a line and neither a column nor the offending token.** My first check run said `DEBT-ALGORITHM.rn:123: error RN004: malformed tag token` on a line of 1200 characters carrying nine rag tokens. I found the culprit by writing a six-line script that ran the compound-noun pattern over every caret token in the file; the answer was `not-a-duplicate-of-rn006`, where the final segment mixes letters and digits and the v0.9 grammar forbids it. The information the checker needed to print was in its hand at the moment it failed. ^fact ^judgment ^confidence[0.9] ^the-diagnostic-withheld-what-it-knew>}
+
+{<**The glued-digit rule is correct and it is a trap for exactly the documents that talk about diagnostics.** CONFLICTS row 1 makes a trailing digit run a modifier, deliberately and load-bearingly, so a rag named after a diagnostic code is illegal by construction. A design proposing the codes `PD001` through `PD901` is a document full of names that cannot be rags. I worked around it with hyphens — `pd-001` — and the workaround is fine; what is not fine is that I had to discover the rule from a failure rather than from the diagnostic. ^fact ^judgment ^confidence[0.85] ^third-agent-to-trip-here>}
+
+{<**Nothing in a renown document is resolvable, and I proved it on my own file.** My header declares 22 paths and my body carries zero source rags. Three of my citations are file-and-line spans written in prose, exactly like the ones in THE-THESIS.rn, and while verifying one of them I found the thesis cites `planOf` at ground.ts:484-495 where it is at 485-496. The claim is right and the span is off by one, and no check in the stack can see either. ^fact ^judgment ^confidence[0.9] ^my-own-file-fails-my-own-check>}
+
+## 4 — Ideas
+
+{<**A `binds:` line in the record header, binding each source token to a path.** One line, `binds: prompt-1208 = prompts/2026-09-04-1208-recursive-types-and-visa-like-grounded-types.md`, repeated per token, turns the corpus's single most common citation form from unresolvable into resolvable, and turns my grade-three check PD201 from a substring heuristic into an exact lookup. It costs an author one line per source and it pays 99 unbound tokens across 171 files. It changes no grammar: the header is already a sequence of key-value lines and this is one more key. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.7] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<`^alt-1`: make it a rag instead of a header key — a `binds` meta-tree on the header sequence naming the token, with the path in the sequence prose. Keeps every binding in the rag graph where a query can reach it, at the cost of putting a path in prose again, which is where the problem started. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<`^alt-2`: bind nothing and instead require that a source token BE a legal reference to a declared entity in the registry, so that the registry holds the token-to-path map for the whole corpus rather than each document holding its own. Stronger and more centralised; blocked today because the corpus has 5552 undeclared rag names and no declaration environment at all. ^alt-2 ^confidence[0.45] ^salience[0.6]>}
+
+{<**A span form on a verbatim sequence, so that a quotation is checkable.** The stack already has the type: `RenownSourceRef` is documentId, startByte, endByte and ships in soverain-ir, unused by every document in the corpus. Give a verbatim sequence a way to carry one and 351 unattestable quotations become 351 byte comparisons. This is the single highest-value change I met all session, because the fleet's entire practice rests on never paraphrasing him and nothing whatever checks it. ^idea ^confidence[0.8] ^salience[0.95] ^well-being[0.8] ^excitement[0.85] ^renown-change ^drift[0.2]>}
+
+{<`^alt-1`: no span, but a digest — a verbatim sequence carries the sha256 of its own quoted bytes plus the digest of the source file, so a later reader learns the source CHANGED without learning where the quote was. Weaker, and much cheaper for an author who is quoting from a document it did not byte-index. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<`^alt-2`: a tool rather than a form — `renown attest <file>`, which searches each verbatim sequence's prose in its bound source and WRITES the span back into the document. Puts the cost on a program instead of an author, which matches how the corpus is actually produced, and fails silently on any quotation the tool cannot locate. ^alt-2 ^confidence[0.65] ^salience[0.8]>}
+
+{<**Exempt inline code spans from rag lexing in the markdown profile, or give the language an escape.** A document cannot currently show a scalar with a placeholder modifier, a meta-tree with a placeholder argument, or a rag name in a diagnostic string, and every renown specification and every agent instruction file in this tree has to route around it. I rewrote nine diagnostic texts today for no reason other than this. The narrow form is enough: inside a backtick span, a caret is text. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.7] ^renown-change ^drift[0.3]>}
+
+{<`^alt-1`: a backslash escape for the caret rather than a span rule, which is smaller and does not change how any existing document parses, at the cost of an author remembering it at every occurrence. ^alt-1 ^confidence[0.6] ^salience[0.6]>}
+
+{<`^alt-2`: leave the grammar alone and accept that renown documentation is written in prose about rags rather than in rags — which is the status quo, and which is why the observations README explains its own conventions in sentences. Cheapest, and it means the language's own specification is the one document that cannot use it. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+{<**Make RN004 print the offending token and its byte offset.** The checker knows both at the moment it rejects. Printing them turns a six-line diagnostic script into a glance, and it is the repair the layer-3 reviewer already proposed for the glued-digit surprise — the third agent of this session to trip on the grammar was me, and a better message is the whole fix. ^idea ^confidence[0.9] ^salience[0.7] ^well-being[0.85] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<`^alt-1`: keep the message and add a `--explain RN004` mode that prints the compound-noun grammar with the CONFLICTS row 1 example, which teaches the rule once instead of pointing at the instance. ^alt-1 ^confidence[0.55] ^salience[0.4]>}
+
+{<`^alt-2`: make the checker suggest the legal repair — offer `not-a-duplicate-of-rn-006` when given `not-a-duplicate-of-rn006` — since the fix is mechanical in every case I have seen. ^alt-2 ^confidence[0.5] ^salience[0.45]>}
+
+{<**Run every proposed check against the document that proposes it, before the document ships.** This is a prompting change and it cost me nothing today: I ran my own grade-three algorithm on DEBT-ALGORITHM.rn, found my file was the largest single violator of my own PD205 at nine of thirty-eight occurrences, and the rule gained the evidence exemption it needed. A design that proposes a rule and has not been measured against the rule is a wager with no stake. I would put this sentence in the design-agent contract of CONTEXT.rn section 6. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.9] ^excitement[0.8] ^prompting-change ^drift[0]>}
+
+{<`^alt-1`: make it the gate's job rather than the author's — the merge gate runs each proposal's own proposed checks over the proposal. Catches the case where the author will not, at the cost of finding it a wave later. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<`^alt-2`: require only that the design STATE its own expected finding count on its own bytes, without running anything, so a reviewer can check the prediction. Cheaper, weaker, and it would not have found my nine. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**Give `Definition` a field that can hold a world digest.** The record has twelve fields and none can carry a snapshot; `importGraph` holds definition references and a snapshot is not a definition. So the debt every form-intension definition owes is unpayable by any author, which makes my own PD001 a check that always fires. This is a change to a frozen normative record and it is the largest-drift idea in this log, and I am recording it as an idea rather than a recommendation because the ruling is his and the alternatives are real. ^idea ^confidence[0.65] ^salience[0.85] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.5]>}
+
+{<`^alt-1`: make a snapshot a definition — an eighth sort whose extension is its enumerated entries — after which `importGraph` carries it with no change to the record at all. Elegant, and it means every grounding writes a definition the size of the filesystem it read. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<`^alt-2`: leave the record alone and put the world digest on the GROUNDED object rather than the definition — one field on `ProtectedManifest`, which is not frozen and is where the review said the defect bites. Smallest possible change, fixes the visa, leaves every other form-intension definition owing. ^alt-2 ^confidence[0.7] ^salience[0.8]>}
+
+## 5 — How I would use renown differently next time
+
+{<Write the deliverable's rag vocabulary FIRST, as a list, and check every name against the compound-noun pattern before writing a sentence. Two of my three check failures were names, and both were foreseeable in ten seconds. ^judgment ^confidence[0.9] ^names-first>}
+
+{<Put every measurement into the header's `measured:` line as it is taken, not at the end. Three of my numbers moved between the first scan and the last because sibling agents were writing into the directory I was scanning, and I nearly shipped a document whose section 4 and whose closing record disagreed. The corpus moves while you measure it, and only a per-run record catches that. ^judgment ^confidence[0.85] ^the-corpus-moves>}
+
+{<Stop writing file-and-line citations in prose. I did it eleven times today because there is no alternative, and one of the citations I was verifying — in the wave's own governing document — turned out to be off by one. Until a span form exists, the honest discipline is to re-open every line cited and say so in the header, which is what the `read:` line is for and what I did. ^judgment ^confidence[0.85] ^reopen-every-line>}
+
+{<record: agent-log-close
+session: 9cc94305, algorithm-design agent, 2026-09-04
+ideas: 6 kept, all at salience 0.7 or above; 1 prompting-change, 2 renown-change, 3 stack-change; drift from 0 to 0.5
+failures: 3 check failures, all grammar, all names or tokens; 0 semantic
+what-the-language-cost-me: nine diagnostic texts rewritten because a rag cannot be shown inside a code span
+what-the-language-gave-me: a machine-readable corpus I could scan four times in an hour, which is where every finding in the deliverable came from
+^agent-log ^close>}
