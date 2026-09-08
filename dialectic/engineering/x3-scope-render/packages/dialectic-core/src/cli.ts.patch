@@ -1,0 +1,45 @@
+--- packages/dialectic-core/src/cli.ts
++++ packages/dialectic-core/src/cli.ts
+@@ -23,0 +24 @@
++import { ScopeRenderError, runScopeRender } from "./scope-render.js";
+@@ -32,0 +34 @@
++  dialectic scope render <role> <run> --workspace <path> [--principal <id>] [--json]
+@@ -234,0 +237,35 @@
++function scopeVerb(argv: string[]): number {
++  const subverb = argv.shift();
++  if (subverb !== "render") fail(`scope ${subverb ?? "(missing subverb)"} is not supported`);
++  const role = argv.shift() ?? fail("scope render needs a <role>");
++  const run = argv.shift() ?? fail("scope render needs a <run>");
++  const workspace = flag(argv, "--workspace") ?? fail("scope render needs --workspace <path>");
++  const principal = flag(argv, "--principal");
++  const json = has(argv, "--json");
++  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
++  const options: { role: string; run: string; workspace: string; principal?: string } = { role, run, workspace };
++  if (principal !== undefined) options.principal = principal;
++  let result: ReturnType<typeof runScopeRender>;
++  try {
++    result = runScopeRender(options);
++  } catch (error) {
++    if (error instanceof ScopeRenderError) return fail(error.message);
++    return fail(error instanceof Error ? error.message : String(error));
++  }
++  if (json) {
++    process.stdout.write(`${JSON.stringify({
++      ok: result.ok,
++      exitCode: result.exitCode,
++      modulePath: result.modulePath,
++      moduleRelativePath: result.moduleRelativePath,
++      writeSubtree: result.writeSubtree,
++      grounding: result.grounding,
++      record: result.record,
++      command: result.command,
++    })}\n`);
++  } else {
++    process.stdout.write(`${result.record}\n`);
++  }
++  return result.exitCode;
++}
++
+@@ -249,0 +287,2 @@
++  case "scope":
++    process.exit(scopeVerb(argv));
