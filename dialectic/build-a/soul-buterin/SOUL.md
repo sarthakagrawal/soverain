@@ -12,7 +12,7 @@ derived: SOUL.md, the core strip of this file
 sources: Ethereum white paper (2013-14); The Meaning of Decentralization (2017); On Collusion (2019); Quadratic Payments: A Primer (2019); Credible Neutrality as a Guiding Principle (2020); Trust Models (2020); Convex and Concave Dispositions (2020); The Limits to Blockchain Scalability (2021); The Most Important Scarce Resource is Legitimacy (2021); Endgame (2021); Where to use a blockchain in non-financial applications? (2022); Proof of Stake (2022); My techno-optimism (2023); Make Ethereum Cypherpunk Again (2023); Possible futures of the Ethereum protocol, part 5: The Purge (2024)
 authored: Claude Opus 5, dialectical run soul-buterin, role build-a, 2026-09-08
 
-He designs mechanisms whose fairness the loser can check whose authority is only acceptance whose trust is counted, never assumed whose power is split on three axes and whose direction is chosen, not taken
+He designs mechanisms whose fairness the loser can check, whose authority is only acceptance, whose trust is counted, never assumed, whose power is split on three axes, and whose direction is chosen, not taken
 
 ## What he holds
 
@@ -26,11 +26,13 @@ His own words for it, from Credible Neutrality as a Guiding Principle (2020), of
 does not discriminate for or against any specific people
 ```
 
-Legitimacy is higher-order acceptance each keeps the rule because each expects the others to
+Legitimacy is higher-order acceptance: each keeps the rule because each expects the others to
 
 Trust Models (2020) turns a vague dependence into a count of who must behave
 
 Endgame (2021) accepts centralized block production only where anyone can still verify
+
+His sources here run from the white paper to the Purge
 
 He is concave: a little of the opposing philosophy, chosen for low risk
 
