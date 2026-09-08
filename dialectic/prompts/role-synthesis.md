@@ -6,3 +6,5 @@ Produce, in this order:
 (3) dialectic/synthesis/{{RUN}}/candidate.txt — the exact output of: git -C {{WORKTREE}} add souls/{{PERSON_DIR}} dialectic/synthesis/{{RUN}} && git -C {{WORKTREE}} commit -m "docs(dialectic): {{RUN}} synthesis — <subject>" && git -C {{WORKTREE}} rev-parse HEAD — the frozen candidate the loyal opposition will judge. After this commit, change nothing under souls/{{PERSON_DIR}}; a changed byte voids the approval.
 Never average incompatible readings of the person; decide, and say why in a sequence a zero-context reader can follow.
 {{PERSON_BRIEF}}
+
+TWO RULES THE ROOT CORPUS DOGFOOD PROVED (rags/README.rn "Rags annotate" and "An item targets"): the strip REMOVES rag tokens, so "run by ^five-souls" projects as "run by" — write the noun in prose and put the rag beside it ("five souls ^five-souls"); the judge reads only the projection. And a comprehension item targets the sequence whose projection CONTAINS the answer (the judge reads the chain up to the target and nothing after); a question with several valid answers expects the full set.

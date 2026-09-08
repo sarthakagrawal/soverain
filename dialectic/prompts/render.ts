@@ -54,6 +54,7 @@ const TARGETS: Record<string, { run: string; homePaths: string; homeDir: string;
   "hegelian-dialectic": { run: "rag-hegelian-dialectic", homePaths: "rags/hegelian-dialectic.rn and every sibling rag file your corpus coined under rags/", homeDir: "rags", homeRoot: "hegelian-dialectic" },
   "loyal-opposition": { run: "rag-loyal-opposition", homePaths: "rags/loyal-opposition.rn, its sibling rag files under rags/, and lexemes/loyal-opposition.rn", homeDir: "rags", homeRoot: "loyal-opposition" },
   "dialectical-development": { run: "rag-dialectical-development", homePaths: "rags/dialectical-development.rn and its sibling rag files under rags/", homeDir: "rags", homeRoot: "prompt-2026-09-08-1532-dialectical-development" },
+  experiments: { run: "experiments", homePaths: "dialectic/experiments/, dialectic/receipts/, dialectic/engineering/, dialectic/review/", homeDir: "rags", homeRoot: "prompt-2026-09-08-1532-dialectical-development" },
   system: { run: "system-dialectic-core", homePaths: "packages/dialectic-core/src/*.ts, packages/dialectic-core/test/*.ts, and any changed scopes/dialectic/*.ts", homeDir: "rags", homeRoot: "prompt-2026-09-08-1532-dialectical-development" },
 };
 

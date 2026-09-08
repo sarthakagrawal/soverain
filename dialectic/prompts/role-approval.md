@@ -18,3 +18,5 @@ findings: <count by severity: blocking | amend | note>
 ^approval ^loyal-opposition>}
 then one sequence per finding (fifteen-unit law) with ^blocking, ^amend or ^note and the exact file:line, and one closing sequence stating the verdict in your own words. `return` only on a blocking finding (a false claim about the person, a law violation the spines report, a decision the soul would get wrong, a missing preface or H1). Commit: git -C {{WORKTREE}} add dialectic/approval/{{RUN}} && git -C {{WORKTREE}} commit -m "docs(dialectic): {{RUN}} approval — <verdict>".
 {{PERSON_BRIEF}}
+
+TWO RULES THE ROOT CORPUS DOGFOOD PROVED (rags/README.rn "Rags annotate" and "An item targets"): the strip REMOVES rag tokens, so "run by ^five-souls" projects as "run by" — write the noun in prose and put the rag beside it ("five souls ^five-souls"); the judge reads only the projection. And a comprehension item targets the sequence whose projection CONTAINS the answer (the judge reads the chain up to the target and nothing after); a question with several valid answers expects the full set.
