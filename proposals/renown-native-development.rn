@@ -1,0 +1,467 @@
+#!renown/1.1
+# Renown-native development — provenance as an invariant, the interface as the product
+
+## Status
+
+{<DRAFT — a proposal, not ratified, no ADR, no work scheduled. Written 2026-09-07
+from Sarthak's prompt of 20:30 EDT, which asked for "a proposal based on the best
+version of what we have discussed" annotated so that "someone can explore the
+design document itself at whatever level of depth they want". It synthesises four
+prompts of 2026-09-04 and 2026-09-07 and the three evaluations they produced.
+^status ^draft ^user-directive>}
+
+{<**How to read this document at depth.** Every substantive sequence carries one
+of eight rags, and each rag is declared in its own file under
+`vocabulary/design-exploration/`, authored by a separate Opus 5 subagent
+dispatched for that purpose. Read only `^claim` and you have the proposal in one
+page. Add `^because` and you have the argument. Add `^evidence` and you can
+check it. Add `^origin` and you know whose idea each part is. Add `^instead`,
+`^cost`, `^falsifier` and `^unresolved` and you have everything the author knows,
+including what would prove them wrong. The projection is a query, not a
+rewrite. ^status ^how-to-read>}
+
+{<**Naming, and a collision this document cannot fix alone.** The `^claim(<id>)`
+convention is not new here: `proposals/svrn3-trust-harbor-2026-09-04.rn` already
+uses `^claim(p-001)`, `^review(r-077,settled(qualified))` and `^lode-bearing[x]`
+across 106 claim occurrences, three days before this file. This document extends
+that convention and prefixes its identifiers `rnd-` to avoid colliding with that
+document's `p-` series — which is a workaround, not a scheme, and section 8
+records it as unresolved. ^status ^origin ^prior-art>}
+
+---
+
+## 0 — The proposal, in one page
+
+{<**Renown becomes the surface Sarthak and his agents work in, and everything
+else in the stack becomes a consumer of it.** Not a format the tools emit — the
+place the work happens: where he reads what agents wrote, annotates it, decides,
+and dispatches. ^claim(rnd-001) ^central>}
+
+{<**Provenance stops being a discipline and becomes an invariant**, enforced at
+four scopes — agent, manager, operator, network — because in an economy that
+distributes by Will, a false attribution is not a citation error, it is theft.
+^claim(rnd-002) ^central>}
+
+{<**The language gains four things and loses none**: a rag that renders, an
+anchor rule that turns it into hypertext, an address kind that keeps addresses
+out of the vocabulary namespace, and a mention form so a document can name a rag
+without using it. ^claim(rnd-003)>}
+
+{<**Privacy nests by composition, not by policy** — a harbor sees what its
+sub-harbors declare public, and every withheld answer is reported as withheld,
+because a query that silently under-reports is the third outcome the language
+forbids. ^claim(rnd-004)>}
+
+{<**Will is visible from every reader's own lens, and the operator's cut applies
+to commerce rather than to participation** — which is a materially better
+position than the one this session criticised three hours ago, and it creates
+one new tension worth naming. ^claim(rnd-005)>}
+
+{<**The first consumer is the interface between him and the agents working for
+him, and Darksight is two thirds of it already.** Wholenest and Nested are the
+second consumer, not the first. ^claim(rnd-006) ^central>}
+
+---
+
+## 1 — Provenance as an invariant
+
+{<He wrote: "provenance of ideas is of the UTMOST importance, so you absolutely must solve that. and find systems and techniques that can make that a technical invariant of this system so that provenance is always tracked —— both for an individual agent, for a manager, for the user-operator, and across the Trust network, provenance of ideas across users" ^quote(sarthak) ^verbatim ^source(prompt-2030) ^origin(sarthak)>}
+
+{<**The requirement arrived as an instance of itself.** Three hours before he
+wrote that sentence, an agent working for him recorded that he had adopted the
+word "harbor" from his own fleet. He had not. `git log --reverse -S harbor`
+returns commit 3b7b7fc of 2026-07-22, "First draft of rough harbors spec which
+uses the proposed soverain stack", and `/Users/atlantic-01/dev/rough_harbors`
+carries "Initialize Rough Harbors" the same day — six weeks before the agent
+sequence that was credited with coining it. ^evidence ^the-fixture>}
+
+{<**The failure was structural, not careless.** The search was run correctly and
+counted correctly. It searched `prompts/` — forty-eight files, opened
+2026-08-28 — and reported a first occurrence within that corpus accurately. The
+false step was the unstated one: concluding origin from a corpus whose coverage
+was never declared. No amount of diligence prevents that class of error, because
+the error is invisible from inside the method. Only an invariant prevents it.
+^because ^confidence[0.9]>}
+
+{<**The coverage rule.** An origin claim is well-formed only if it declares the
+corpus it searched. A claim that declares no coverage is not a weaker claim; it
+is a different and lesser speech act, and should render as one — "first seen in
+prompts/" rather than "originated by". This is the whole of the fix at the level
+of an individual agent, and it is one required companion to a rag. ^claim(rnd-007)
+^because>}
+
+{<**Why an invariant and not a lint, stated economically, because this is the
+argument that makes it worth building.** In Arc, will is conferred recursively by
+those downstream of an origin, so the origin edge is the edge value flows along.
+A misattribution therefore is not a documentation defect — it is a
+misdirection of the ledger, and at network scale it is indistinguishable from
+fraud. **Provenance in an Arc economy is not metadata about the work; it is the
+work's title deed.** That reframing supplies the enforcement incentive that
+citation discipline has never had in any other system, and it is the reason this
+proposal ranks provenance first. ^because ^central ^confidence[0.8]>}
+
+{<Alternative: provenance stays a convention enforced by review, on the argument
+that an invariant which can be satisfied by a false coverage declaration buys
+ceremony rather than truth. ^instead(weaker-version) ^confidence[0.35]
+^salience[0.7]>}
+
+{<Alternative: provenance is enforced only where will actually flows — a claim
+in a private document needs none, a claim published to the network needs
+attestation — which localises the cost to where the stake is. ^instead(cheaper)
+^confidence[0.6] ^salience[0.85]>}
+
+### The four scopes
+
+{<**Agent.** Every `^origin` carries a declared coverage; a verb re-derives every
+origin claim in a corpus against git and reports the ones that no longer hold.
+This is checkable today with tools that exist. ^claim(rnd-008) ^cost(s)>}
+
+{<**Manager.** An orchestrator folding many agents' work cites each contribution
+by path and never copies it — the discipline `portraits/observations/README.rn`
+already states for portrait folds, generalised. The fold's own origin is the
+fold, not the contributors' ideas. ^claim(rnd-009) ^origin(portraits-readme)
+^cost(s)>}
+
+{<**Operator.** His corpus is not one repository. Rough Harbors, wholenest,
+t0f, and soverain2 are separate trees, and tonight's error happened because a
+search covered one. The operator-scope invariant is that a coverage declaration
+names *trees*, and a verb that cannot reach a named tree fails loudly rather than
+reporting a smaller answer. ^claim(rnd-010) ^because ^cost(m)>}
+
+{<**Network.** An origin claim by a stranger is unverifiable by construction —
+you cannot check a corpus you cannot read. So across the trust network an origin
+is either attested (signed by a party whose ledger records it) or explicitly
+marked as asserted and unverified, and the two must never render alike. A network
+that displays unverified attributions as facts will be gamed within a week of
+being worth gaming. ^claim(rnd-011) ^because ^cost(l)
+^falsifier(first-adversarial-claim)>}
+
+{<Alternative to attestation: a witness model — an origin is credible in
+proportion to how many independent harbors recorded it before it was worth
+claiming, which is cheaper than signatures and degrades gracefully.
+^instead(rival) ^confidence[0.45] ^salience[0.8]>}
+
+{<Alternative: no network-scope provenance in v1; the claim is local and the
+network carries only what a harbor is willing to attest about its own members.
+^instead(weaker-version) ^confidence[0.55] ^salience[0.8]>}
+
+---
+
+## 2 — The language changes
+
+{<**A manifest rag renders its own lexeme; a latent rag does not.** His proposal
+of 19:16, and the correct shape of the fix for a language that cannot express a
+link. It changes one clause of rule 7 and requires no change to the type: nothing
+in `[parent, value, rags]` says a rag's value is invisible. ^claim(rnd-012)
+^origin(sarthak) ^because>}
+
+{<**The anchor rule turns it into hypertext**: an address rag anchors its target
+span; if the span has no prose of its own, the address renders as its own anchor.
+One sentence covers both the bare-address case he described and the anchor-text
+case he did not, and its empty-span half is also the point primitive that
+embedding needs. ^claim(rnd-013) ^because ^cost(m)>}
+
+{<**Addresses live in their own namespace, not the vocabulary's.** A rag name is
+a member of a small curated set that the registry lints and declarations gate; an
+address is a member of an unbounded space. One namespace makes the registry stop
+being a vocabulary. ^claim(rnd-014) ^because>}
+
+{<**Rule 9 survives, measured rather than argued.** The caret-caret digraph
+occurs zero times in 2,411 documents and 21.1 MB of prose across this repository
+and an external corpus of ordinary package documentation, so a distinct sigil
+delivers his bare-sentence ergonomic without repealing the rule the
+typed-superset guarantee rests on. `bun run scripts/sigil-scan.ts ./node_modules`
+reproduces it. ^claim(rnd-015) ^evidence(sigil-scan)>}
+
+{<**His file-as-a-sequence repair works only if the root activates without
+inheriting.** Invariant I13 already posits a virtual document root and says it
+never receives inherited tags and never appears as query answers; making it real
+would make it the maximal matching ancestor for every rag, and every scope query
+over every rag would return the whole file. Split the two jobs — real for token
+activation, virtual for semantics — and his repair ships in two lines.
+^claim(rnd-016) ^origin(sarthak) ^because ^evidence(invariant-i-13)>}
+
+{<**The mention form is now blocking, not a nicety.** 550 word-initial carets in
+this corpus sit outside any sequence; 4 are illegal and would fail loudly, and
+546 are in the repository's own rag lexicon, where each name sits in a table cell
+as data. Under the file-root repair the lexicon would begin counting itself:
+546 phantom occurrences, nothing failing, the index quietly wrong. `bun run
+scripts/caret-outside.ts .` reproduces it. ^claim(rnd-017) ^evidence(caret-outside)
+^falsifier(rerun-after-mention-form)>}
+
+{<Alternative to a new sigil: require the sequence and let the editor insert the
+delimiters on paste, recovering the ergonomic in tooling rather than grammar —
+which is strictly better if the editor is being built anyway, and section 5 says
+it is. ^instead(cheaper) ^confidence[0.55] ^salience[0.85]>}
+
+{<Alternative: no manifest rags at all; the indirection record of
+`renown-replaces-html-proposal.rn` §4 carries every link, and the language keeps
+one kind of rag. ^instead(rival) ^confidence[0.3] ^salience[0.75]>}
+
+---
+
+## 3 — Nested harbors
+
+{<**Privacy composes rather than being configured**: a sequence declares its
+visibility, a sub-harbor narrows what it propagates upward, and narrowing is the
+same monotone move the stack already uses for scopes and declarations. This makes
+the rag/sequence partition declarative rather than syntactic, which is what
+manifest rags require. ^claim(rnd-018) ^origin(sarthak) ^because>}
+
+{<**Answering queries is disclosure, not a boundary.** A party that answers
+enough aggregate questions about a private set reveals the set; this is the
+reconstruction result that the whole differential-privacy literature exists to
+address. A sub-harbor that declines to propagate but answers freely has chosen a
+slower leak. The design needs a query budget, and without one the privacy claim
+is unkeepable. ^claim(rnd-019) ^because ^cost(m) ^confidence[0.85]>}
+
+{<**Every withheld answer is reported as withheld.** If a parent's query returns
+less because a child declined, the parent must be able to tell "nothing matched"
+from "you may not see it". Silent incompleteness is the forbidden third outcome
+promoted to the network layer — and the invariant is also the most attractive
+sentence in the product, because no search engine tells you what it did not show
+you. ^claim(rnd-020) ^because ^cost(s) ^central>}
+
+{<Alternative: the withheld count itself leaks the existence of data, so a harbor
+returns an attested complete-or-incomplete bit and nothing finer.
+^instead(weaker-version) ^confidence[0.5] ^salience[0.8]>}
+
+{<Alternative: no federated answering in v1 — propagate or do not — keeping the
+boundary crisp while the trust model is young. ^instead(cheaper)
+^confidence[0.45] ^salience[0.75]>}
+
+{<Two costs not yet counted: a sub-harbor that answers can lie, and nothing
+attests its answers; and every sub-harbor becomes a server with an uptime
+obligation, which is the cost that has killed every federated system that tried
+this. ^cost(l) ^unresolved(rnd-q-attestation)>}
+
+---
+
+## 4 — Will, visibility, and the commercial cut
+
+{<He wrote: "we actually want, ideologically, for things to be distributed based on will. we want users to be able to see, whether browsing, messaging, emailing, etc. across the "trust" network how much will someone has that they are seeing from their own lens. But if users choose to engage in for-profit commerce, regardless of organization structure (for-profit, non-profit, etc.), we take a 15% cut." ^quote(sarthak) ^verbatim ^source(prompt-2030) ^origin(sarthak)>}
+
+{<**This is a materially different and better claim than the one criticised three
+hours earlier, and the earlier objection does not apply to it.** That objection
+was to a percentage of a company's annual profits charged for using an open
+protocol — a rent on infrastructure, denominated in currency, inside an economy
+whose thesis is that such rents are what Will replaces. What he has now described
+is a cut of *commerce conducted over the network*: a transaction fee on the
+exchanges the network carries, which is what a payment rail or a marketplace
+charges and is a coherent thing for an operator to charge for. ^claim(rnd-021)
+^because ^correction>}
+
+{<**Will as an ambient, per-lens display is the stronger half of the idea and it
+is the product.** Seeing, while reading anything, how much will its author has
+*from your own lens* — computed through your own interactions, not a global
+score — is the one thing no existing network can offer, because every existing
+reputation number is global and therefore gameable and therefore distrusted. A
+per-viewer valuation is not a feature of a social network; it is a different
+object. ^claim(rnd-022) ^because ^central ^confidence[0.8]>}
+
+{<**And it creates one tension nobody has named: taxing commerce requires
+observing commerce.** The harbor design says the operator sees rags and not
+content, and nests that privacy downward. A 15% cut requires knowing that a
+transaction happened, between whom, and for how much — which is either content
+the operator was not supposed to see, or a separate declared channel that
+participants can simply not use. **The fee and the privacy model are in direct
+tension and one of them has to give.** ^claim(rnd-023) ^because ^central
+^falsifier(a-settlement-design-that-does-both) ^confidence[0.8]>}
+
+{<The resolution most consistent with the rest of the stack: commerce is an
+explicit, declared act — a record type — and the network taxes what is declared
+while making declaration the only way to get the network's guarantees
+(settlement, dispute, reputation). You do not surveil commerce; you make declared
+commerce worth more than undeclared commerce. That is how every functioning
+market clearing house has ever solved this. ^instead(rival) ^confidence[0.7]
+^salience[0.9]>}
+
+{<Alternative: the cut applies only to commerce the operator's own harbor
+settles, and undeclared trade between members is simply outside the service —
+smaller revenue, no surveillance, no enforcement problem. ^instead(cheaper)
+^confidence[0.6] ^salience[0.85]>}
+
+{<Fifteen per cent is app-store territory, and app stores are under sustained
+regulatory attack at exactly that number in exactly the framing he uses —
+mandatory rate on all commerce conducted through a platform. Worth knowing before
+it is published rather than after. ^cost(m) ^unresolved(rnd-q-rate)>}
+
+---
+
+## 5 — The interface, which is the first consumer
+
+{<He wrote: "I want an interface like a local website run that contains things I need to look at you by you written in renown, I want to be able to annotate and have that captured in renown and used as feedback (direct changes and lessons learned about how I want to work) to further improve the UI. And I want to write my prompts into that interface, where I can write renown as a first class citizen, not have to deal with the curly brace syntax, dictate, type, make ASL signs or other signs of my invention, etc. Darksight in the soverain2 repo was actually supposed to meet this goal" ^quote(sarthak) ^verbatim ^source(prompt-2030) ^origin(sarthak)>}
+
+{<**Darksight exists and is roughly two thirds of this.** It is a Tauri desktop
+shell over a local JSON-RPC service with a monochrome corpus-first web
+frontend: 22 commands, 10 settings, 6 language features, an `.rn` and `.rnd`
+workspace, diagnostics, completion, hover, definition navigation, inlay hints,
+revision preview and compare, and both themes. `products/darksight/README.md`
+and `fleet/nativeization/characterizations/darksight.rn` are the inventory.
+^claim(rnd-024) ^evidence(darksight-readme)>}
+
+{<**What it is missing is not features but a genre.** Darksight is an *editor for
+a corpus*. What he described is a *conversation surface*: the place where an
+agent's output arrives for him to read, where his annotation on that output is
+itself the reply, and where the reply dispatches the next unit of work. Those
+share every primitive and almost no screen. **The gap is one product decision,
+not a rewrite.** ^claim(rnd-025) ^because ^central ^confidence[0.8]>}
+
+{<**And one hard blocker that is already known**: `.rn` documents open read-only
+in real hosts until `@soverain/renown-workbench` is ratified as the shared
+semantic owner, because a native-looking editor is not permission to fork renown
+semantics. An annotation surface is a *writing* surface. The workbench
+ratification is therefore on the critical path of the thing he most wants, and
+its demand is already filed at `fleet/nativeization/demands/darksight-renown-workbench.rn`.
+^claim(rnd-026) ^evidence(darksight-demand) ^cost(m) ^central>}
+
+{<**"Not have to deal with the curly brace syntax" is the sharpest requirement in
+the prompt and it names a structural editor.** If he never types a delimiter,
+the surface emits them: he selects a span and applies a rag, and the file on disk
+is ordinary renown that any other tool reads. This is the same relationship
+WYSIWYG has to HTML, and it is the answer to the objection that renown is hostile
+to people who do not write markup — the objection was always about the
+*authoring surface*, never about the format. ^claim(rnd-027) ^because
+^origin(sarthak)>}
+
+{<**"Dictate, type, make ASL signs or other signs of my invention" is a demand for
+an INPUT LENS, and the stack has never built one.** Hue is defined as input and
+output style — "a particular kind of input/output style for user interaction" —
+and every lens in the corpus is an output projection: `lenses/example.rn`,
+the persona lenses, the operator's view. Nothing in the tree projects *into* the
+corpus. His sentence is the first demand for the missing half of his own
+primitive, and "signs of my invention" makes it explicit that the input
+vocabulary must be extensible by the user rather than shipped by the vendor.
+^claim(rnd-028) ^because ^central ^confidence[0.8] ^origin(sarthak)>}
+
+{<**Annotation as feedback is the loop that makes the whole thing worth
+building.** He annotates what an agent wrote; the annotation is renown; the
+annotations are a corpus; that corpus is the standing instruction for how he
+wants to work. It is `memore` exactly — the mem is what the agent produced, the
+moir is his judgment on it — and it is the portrait's biography loop with the
+subject in the seat instead of an observer. **Nothing new needs inventing; three
+existing primitives need pointing at one screen.** ^claim(rnd-029) ^because
+^cost(m) ^central>}
+
+{<Alternative: build the conversation surface as a new small product and leave
+Darksight as the corpus editor, on the grounds that one screen serving both
+genres serves neither. ^instead(rival) ^confidence[0.45] ^salience[0.85]>}
+
+{<Alternative: no new surface — the loop runs on files and git, with the
+annotation being a commit, which works today and is what this session has been
+doing all evening. ^instead(cheaper) ^confidence[0.5] ^salience[0.8]>}
+
+{<The falsifier for this whole section, and it is cheap: he uses the surface for
+one week and the annotation corpus it produces is smaller than the prompt corpus
+`prompts/` accumulated in the same period. If annotating is more work than
+typing, the loop does not close. ^falsifier(one-week-annotation-volume)
+^cost(s)>}
+
+---
+
+## 6 — Wholenest as the second consumer
+
+{<He wrote: "ignore A2 for now, wholenest's best possible use case is a consumer to this, so we solve this first." ^quote(sarthak) ^verbatim ^source(prompt-2030) ^origin(sarthak)>}
+
+{<**Accepted, and it resolves the ordering question this session raised three
+hours ago.** The Nested browser, the worldview vault and the reader-side lens
+story are all consumers of a renown corpus with addresses, provenance and
+visibility. Build the corpus properties first and the browser inherits them;
+build the browser first and it has nothing to render. ^claim(rnd-030) ^because>}
+
+{<**A2 is deferred, not answered, and deferral has a cost that should be visible
+rather than silent**: a Firefox downstream exists in `dev/wholenest` and was
+built past a recommendation that said to defer owning a browser shell, while the
+two questions gating that recommendation sit `Unanswered` since 2026-08-19. That
+is not an argument for answering it tonight. It is an argument for the aging
+report in section 8. ^claim(rnd-031) ^evidence(wholenest-questions)
+^unresolved(rnd-q-a-two)>}
+
+---
+
+## 7 — The vocabulary this document is written in
+
+{<**Eight rags, eight files, eight authors.** `^claim`, `^because`, `^origin`,
+`^evidence`, `^instead`, `^cost`, `^falsifier`, `^unresolved`, each declared in
+`vocabulary/design-exploration/` by a separate dispatched Opus 5 subagent, on his
+instruction that "each rag so created should be created by an opus 5 subagent you
+dispatch". ^claim(rnd-032) ^origin(sarthak) ^evidence(vocabulary-directory)>}
+
+{<**The vocabulary is the deliverable as much as the proposal is.** A design
+document that can be read at four depths is a different artifact from a document
+with an executive summary, because the summary is a *projection* rather than a
+second text that can drift from the first. There is exactly one document here and
+four ways to read it. ^claim(rnd-033) ^because ^central>}
+
+{<**And the honest limit: none of this is enforced yet.** The eight files declare
+what the registry could check and what would need an algebra-level check, and
+ship neither. A vocabulary that is only a convention is exactly what tonight's
+provenance failure was made of. ^claim(rnd-034) ^cost(m)
+^falsifier(a-second-misattribution-after-adoption)>}
+
+---
+
+## 8 — Unresolved
+
+{<Identifier collision across documents: this file prefixes `rnd-` and the
+trust-harbor proposal uses `p-`, by hand, with nothing preventing a third
+document from choosing either. A scheme is needed before a fourth.
+^unresolved(rnd-q-ids) ^origin(this-document)>}
+
+{<Whether the operator can tax commerce he has agreed not to observe. Section 4.
+The proposed resolution — declared commerce, made worth declaring — is a design,
+not a decision. ^unresolved(rnd-q-settlement) ^his-call>}
+
+{<The rate. Fifteen per cent is the number under active regulatory attack in the
+one industry that charges it in this framing. ^unresolved(rnd-q-rate) ^his-call>}
+
+{<Attestation across the trust network: signatures, witnesses, or explicit
+unverified marking. Section 1. ^unresolved(rnd-q-attestation)>}
+
+{<Whether the conversation surface is Darksight or a sibling. Section 5.
+^unresolved(rnd-q-surface) ^his-call>}
+
+{<A2, deferred by his instruction, with a Gecko downstream already built past it.
+^unresolved(rnd-q-a-two) ^his-call>}
+
+{<**The aging report, proposed here because three of the six questions above will
+otherwise repeat tonight's failure**: a verb that lists every unresolved question
+in a corpus with its age, its owner, and what has been built on top of it since
+it was raised. It is the mechanical form of the judgment that his backlog is
+adjudication rather than work. ^claim(rnd-035) ^cost(s) ^central>}
+
+---
+
+## 9 — The process this document was made by
+
+{<Dispatched: eight Opus 5 subagents, one per rag, each with the standing
+preamble, each writing exactly one vocabulary file plus its own observation and
+renown log. Then a critic under an advisory scope that sees the design document
+and the vocabulary files but not the reasoning that produced them. Then a Fable
+5.1 review of the analysis, the process, the corrections, and the goal — with a
+mandate to improve this proposal by an order of magnitude and produce a one-shot
+implementation plan. ^claim(rnd-036) ^origin(sarthak) ^process>}
+
+{<One instruction in his prompt is ambiguous and is being interpreted rather than
+guessed at silently: "at the same time, a Distinct open slide separation should
+be the process, and not the actual work." It is read here as **the separation
+applies to the process and not to the work product** — the critic sees the
+artifacts in full and is blind only to how they were made, so that the critique
+lands on what exists rather than on the story of its making. If that reading is
+wrong, the critic's scope is the thing to change and nothing else in this
+document depends on it. ^unresolved(rnd-q-separation) ^his-call ^interpretation>}
+
+---
+
+{<record: proposal
+schema: soverain/proposal@1
+id: renown-native-development
+status: DRAFT — not ratified, no ADR, no work scheduled
+authority: prompts/2026-09-07-2030-provenance-invariant-will-cut-and-the-renown-interface.md
+authored: Claude Opus 5 (Claude Code, desktop app), 2026-09-07
+synthesises: renown-replaces-html-proposal.rn | reviews/manifest-rags-evaluation.rn | reviews/nested-harbors-and-rag-expressibility.rn | portraits/observations/2026-09-07-2114-opus-5-harbor-provenance-correction.rn
+vocabulary: vocabulary/design-exploration/ — eight files, eight dispatched Opus 5 subagents
+extends: proposals/svrn3-trust-harbor-2026-09-04.rn — the claim-id and review-settled conventions are that document's, not this one's
+first-consumer: the interface between Sarthak and the agents working for him; Darksight is its two-thirds-built predecessor
+second-consumer: wholenest and Nested, by his instruction of 2026-09-07
+^proposal ^close>}

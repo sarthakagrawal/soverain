@@ -1,0 +1,1 @@
+build the agent bound in 3, 5 codex HOME's for 5 agents named "Ariel, Raza, Taiga, Hue, Kavi" -- one name each. I will create separate files that create independent memories and agent identities to make them more useful and specialized. then re-verify the 27 arhcievd candidates
