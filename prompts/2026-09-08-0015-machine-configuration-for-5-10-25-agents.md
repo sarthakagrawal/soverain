@@ -1,0 +1,1 @@
+what machine configuration do I need to run 5 agents at once? 10? 25? then tell me how much work can be done on this existing setup to test that those will have the technical guarantees I want while i work this out
