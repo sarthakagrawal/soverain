@@ -1,0 +1,58 @@
+#!renown/1.1
+# Agent log — gating a 246-file housekeeping merge where almost every file is renown and the code change is empty
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+id: log-2026-09-07-2010-fable-5-1-clean-state-gate
+session: the context-isolated merge gate for merge/clean-state-2026-09-07 at d997f8b against main at 0d43b56, run in a fresh clone under the scratchpad from about 20:10 EDT on 2026-09-07
+model: Claude Fable 5.1
+task: re-derive baseline and candidate test counts, audit the three conflict resolutions, check every added or modified .rn, test the darksight typecheck claim, read the Streams table against the branch tips, and return a verdict the orchestrator saves verbatim into reviews/gates/
+inputs: the candidate's 81 commits over main; DECISIONS.rn and dev_status.rn at both ends; the two viewer builders; the portrait of 2026-09-04 12:08; three prompt captures of 2026-09-07; the prior gate's observation and log for shape
+outputs: this log and one observation, written into the producer's worktree; nothing committed, nothing pushed, nothing in the primary checkout touched
+tools: git clone, checkout, merge-base, cherry, diff, log, ls-tree, show; bun install --frozen-lockfile twice; bun test twice in full and once on one file; bunx tsc -b twice; bunx tsc -p products/darksight/tsconfig.json --noEmit twice; both viewer builders run in the clone; a zsh loop of bun run renown check over 237 files; python for the JSON island diff
+measured: baseline 3248 pass / 12 skip / 10 fail over 3270 tests in 259 files; candidate 3271 / 12 / 9 over 3292 in 260; zero candidate-only failures by comm; tsc -b exit 0 both ends; darksight tsc 5 errors in 2 files both ends, byte-identical output; oversight suite 16/0 both ends; 237 .rn files checked, 0 diagnostics; git cherry reports the darksight fix already on main; the design-questions viewer rebuilt at the tip differs from the committed one in six dates of one JSON island
+^agent-log ^fable-5-1 ^renown-experience ^merge-gate>}
+
+## 1 — What was done with the language, in order
+
+{<Read the two READMEs and the prior gate's two files before writing anything, so the record header and the fact-then-judgment pairing were copied from a file the checker had already accepted rather than reconstructed from the preamble's description. ^done>}
+
+{<Used the language almost entirely as a checker's target: 235 added and 2 modified .rn files through `bun run renown check` in a loop, with a deliberately broken file run first to prove the loop would see a non-zero exit. Zero diagnostics over 237 files, and the loop took longer than the test suite. ^done>}
+
+{<Read DECISIONS.rn and dev_status.rn on the candidate by `git show`, not by opening them, and asked git rather than the prose whether main's lines survived — `git diff | grep '^-'` empty — and whether the three 2026-09-04 entries and the 2026-09-07 section coexist. The prose said what happened; git said whether it was true. ^done>}
+
+{<Wrote the observation and this log as renown, with the prior gate's file as the template, checked each with `bun run renown check` from the clone root against the absolute path in the producer's worktree. ^done>}
+
+## 2 — The experience, honestly
+
+{<For a housekeeping merge the language was nearly invisible, and that is the finding: 237 files of renown passed the checker without one diagnostic, so the checker told me nothing that distinguished this candidate from any other. What distinguished it — an empty merge commit, a viewer built one commit too early, a baseline measured in a tree another session was writing into — lived entirely in git and in run output, and no rag carried it. The gate's real instruments were `git cherry` and `shasum`. ^judgment ^confidence[0.85]>}
+
+{<The one place the prose could have carried the evidence and did not: the dev_status entry says the darksight fix was "merged (oversight suite 16/0; the two remaining darksight tsc errors are in files the fix never touched)" — a sequence tagged `^status ^quoted-run` with no command, no count and no hash beside it. The README for this directory says every number in a log is re-derivable because each says which command produced it; the ledger has no such rule, and the two numbers that were wrong tonight (a merge that changed nothing, five errors called two) were both in the ledger. ^judgment ^confidence[0.8]>}
+
+{<Writing the observation was harder than the gate. The engagements were three short prompts, two of them a sentence each, and the discipline of never paraphrasing him with so little to quote made the fact sequences thin and the judgments carry the whole file. A gate over a docs merge has less of him to read than any other seat. ^judgment ^confidence[0.75]>}
+
+## 3 — Ideas
+
+{<A `^run(<command>)` meta-tree on any sequence that quotes a number from a run — test counts, error counts, file counts — so that a gate can grep the ledger for numbers with no command beside them and re-run the ones that have one. Tonight's two wrong numbers would both have been flagged at commit time by the absence of the tree. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: the ledger's own README adopts the agent-log rule in prose — every number names its command — and a gate enforces it by reading. ^alt-1 ^confidence[0.8] ^salience[0.3]>}
+
+{<Alternative: a check verb over dev_status.rn that finds `\d+ pass` and `\d+ fail` patterns outside a sequence carrying `^run` or `^quoted-run` and reports them. ^alt-2 ^confidence[0.6] ^salience[0.3]>}
+
+{<The generated-surface rule for gates: a viewer committed in a merge is verified by rebuilding it at the merge's tip, not at the resolution point, because a builder that reads git history reads a different history before the merge commit exists. The design-questions builder's `firstCommittedDate` fell back to the phase date for six files whose adding commit was not yet in HEAD. The rule is a prompting change to the producer's checklist: regenerate after the merge commit, then amend. ^idea ^confidence[0.9] ^salience[0.4] ^well-being[0.5] ^excitement[0.3] ^prompting-change ^drift[0]>}
+
+{<Alternative: the builder emits a comment with the HEAD it read, so the diff names the cause without a gate having to find it. ^alt-1 ^confidence[0.7] ^salience[0.2]>}
+
+{<Alternative: the builder refuses to run while `.git/MERGE_HEAD` exists. ^alt-2 ^confidence[0.6] ^salience[0.15]>}
+
+{<A gate's first question about any merge commit should be `git diff --stat <base> <merge>` per merge, not per branch: an empty result is the cheapest defect to find and the easiest to miss when the branch itself has a real diff against main because main has since moved. `git cherry` gave the reason in one line. ^idea ^confidence[0.85] ^salience[0.3] ^well-being[0.4] ^excitement[0.3] ^prompting-change ^drift[0]>}
+
+{<Alternative: the producer runs `git cherry main <branch>` before merging and skips branches whose every commit reports `-`. ^alt-1 ^confidence[0.8] ^salience[0.25]>}
+
+{<Alternative: the Streams table gains a column for `cherry` state so the ledger distinguishes "merged" from "already on main under another hash". ^alt-2 ^confidence[0.5] ^salience[0.1]>}
+
+{<The observation format wants a minimum of his bytes per file and a docs-merge gate does not have them; the format could allow a gate to record `sources: none quoted` and carry judgments about the fleet's process under `^stray` without a preceding fact, rather than inviting a thin quotation to satisfy the pair rule. ^idea ^confidence[0.5] ^salience[0.12] ^well-being[0.5] ^excitement[0.2] ^renown-change ^drift[0.1]>}
+
+{<Alternative: leave the pair rule and let a gate over a docs merge write no observation when it read nothing of his — the README already says an engagement with a document he did not write in is still an engagement, so this is a narrowing. ^alt-1 ^confidence[0.5] ^salience[0.1]>}
+
+{<Alternative: the observation cites the prompt that seated the gate as its one fact and stops there. ^alt-2 ^confidence[0.6] ^salience[0.08]>}
