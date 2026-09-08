@@ -48,15 +48,15 @@ SystemCallArchitectures=native
 RemoveIPC=yes
 # Agent resource bound (measured 2026-09-08 across 26 historical runs): a writing
 # agent peaks at 224-446 MB (median 285 MB) and 3-7% of one core. One agent that
-# ran builds inline instead of writing peaked at 7.2 GB and 112% of a core --
-# 25x the median -- and that single behaviour is the difference between 10 GB and
-# 180 GB at N=25. These caps leave ~4x headroom over legitimate authoring work and
-# kill the inline-build pathology locally instead of taking the host down.
+# ran builds inline instead of writing peaked at 7.2 GB and 112% of a core -- 25x
+# the median -- and that single behaviour is the difference between 10 GB and
+# 180 GB at N=25. MemoryMax here is a BACKSTOP that kills that pathology locally
+# while leaving legitimate authoring ~3x headroom; no soft throttle is set,
+# because soft throttling stalls real work (see the verifier unit's note).
 # NOTE: cgroup limits are enforced even where ExecStart=+ bypasses the namespace
 # sandbox (verified on this host 2026-09-08).
 MemoryAccounting=yes
-MemoryHigh=1600M
-MemoryMax=2G
+MemoryMax=3G
 MemorySwapMax=0
 CPUAccounting=yes
 CPUQuota=100%
