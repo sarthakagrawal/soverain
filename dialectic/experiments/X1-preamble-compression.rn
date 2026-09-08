@@ -1,0 +1,25 @@
+#!renown/1.1
+# X1 — does compressing the standing preamble change compliance?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X1-preamble-compression
+registered: 2026-09-08 15:55 EDT, before any agent of this program was dispatched
+inefficiency: the standing preamble is 47 percent of every dispatched prompt's bytes (research/process-integrity/meta/fan-out-evaluation.rn); a compressed block carrying the same four obligations would halve prompt overhead for every agent in the fleet
+null-hypothesis: compliance with the two standing obligations (an observation file and a renown log that both exist and pass renown check) is independent of whether the agent received the full block or the compressed block
+alternative: compliance differs between arms (two-sided)
+test: Fisher exact test on the 2x2 table arm x complied, exact p as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+arms: A = agent-instructions-standing-preamble.rn's fenced block verbatim | B = dialectic/prompts/preamble-compressed.txt
+assignment: deterministic draw from sha256("X1" + agent-id), even byte to A, odd byte to B; recorded per agent in dialectic/experiments/X1-assignments.rn before dispatch
+unit: one dispatched agent of this program (souls, builders, synthesizers, approvers, orchestrators)
+outcome-measurement: bun run packages/dialectic-core/src/cli.ts experiment X1 — reads the assignment file, checks both files exist for each agent id and pass renown check, fills the table, computes p
+if-falsified: preamble length matters; keep the full block and build a PreToolUse injector so no caller can shorten it by hand (route four of agent-instructions-standing-preamble.rn), engineered by gpt-5.6-luna at max and reviewed by gpt-5.6-sol at max
+if-not-falsified: propose the compressed block as challenger variant pc-1 on a new slot preamble-length in research/process-integrity/registry/active-processes.rn (drift 0, prompting-change)
+min-n: 8 per arm before the test is read
+^experiment ^x1 ^pre-registered>}
+
+{<Why this is an experiment and not a decision: the fleet has argued both sides in prose — the preamble file itself says the block is inserted byte for byte, the fan-out evaluation says the bytes are the cost — and prose has settled nothing. The two arms are cheap, the outcome is a file that exists or does not, and the sample is the fleet this program dispatches anyway. ^rationale ^judgment ^confidence[0.8]>}
+
+{<What the compressed block keeps and what it drops. It keeps all four obligations, both schemas, both directory shapes, the verbatim-quotes rule, the renown-check command, the meta-tree-child rule, and the propagation clause. It drops the framing sentences and the rationale. If compliance drops, the rationale was doing work; if it does not, the rationale was ballast. Either answer is worth the bytes. ^rationale ^judgment ^confidence[0.75]>}

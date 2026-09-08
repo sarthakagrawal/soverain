@@ -1,0 +1,22 @@
+#!renown/1.1
+# X2 — does an author who knows the fifteen-unit law obey it without the checker?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X2-law-without-checker
+registered: 2026-09-08 16:20 EDT, before any builder was dispatched
+inefficiency: `renown check` validates syntax only; the fifteen-unit law had to be built as a new spine (packages/dialectic-core units.ts) because nothing in the stack counts what a reader must hold
+null-hypothesis: an author told the law in prose produces first drafts whose prose sequences violate it at a rate no higher than 5 percent
+alternative: the violation rate exceeds 5 percent (one-sided)
+test: exact binomial, k violating prose sequences of N in the author's FIRST committed draft (before any `dialectic units` run is recorded in the build record), p = P(X >= k | N, 0.05)
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one prose sequence in a builder's first committed draft; drafts from build-b agents only, since build-a agents are told to run the checker before writing
+outcome-measurement: bun run packages/dialectic-core/src/cli.ts units on each build-b first commit (`git log --diff-filter=A --format=%H -- dialectic/build-b/<run>` oldest), pooled across runs; the build record's `checks-run` line says whether the checker ran before the commit
+if-falsified: the checker is necessary and stays a spine; propose `renown check --law dialectic` (a lint hook the pre-commit already has a slot for) and build it as a staged change under dialectic/engineering/ by gpt-5.6-luna at max, reviewed by gpt-5.6-sol at max
+if-not-falsified: the prose rule suffices for first drafts; the checker stays as a gate but is not proposed into renown
+min-n: 40 prose sequences
+pilot-datum: the author of the law (Claude Fable 5.1, this session) wrote seven rag files by hand with the law open beside it and violated it in 16 of 22 prose sequences on the first draft (dialectic units, 2026-09-08 16:10 EDT); the pilot is reported and is NOT counted in the test
+^experiment ^x2 ^pre-registered>}
+
+{<Why one-sided at 5 percent rather than zero: a rate of zero cannot be tested against; 5 percent is the rate at which a checker would be a convenience rather than a necessity — one slip in twenty sequences is what a reviewer catches by eye. ^rationale ^judgment ^confidence[0.7]>}

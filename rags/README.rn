@@ -1,0 +1,58 @@
+#!renown/1.1
+# rags/ — one rag, one file, fifteen units, and a reader who has read only the way in
+
+{<record: format
+schema: soverain/format@1
+subject: rags/
+defines: soverain/rag-file@1 — a renown file that IS a rag: its title is the rag's name, its first prose sequence is the rag's definition
+authority: Sarthak, prompt of 2026-09-08 15:32 EDT, prompts/2026-09-08-1532-dialectical-development-loyal-opposition-five-souls.md, quoted below; ADR-0050 §3
+checker: bun run packages/dialectic-core/src/cli.ts units <file> | chain <dir> | comprehend <dir>
+authored: Claude Fable 5.1 (Claude Code), 2026-09-08 from 15:50 EDT
+^format ^rag-file ^fifteen-unit-law>}
+
+## His words
+
+{<"create renown rags for "dialectical-development" where the defining renown file contains a rag that is named after the rag that describes this prompt (since every renown file can be seen as a rag where the title of the file is the rag name) and contains rags that contain hegel's philosophy of the dialectic and dialectical synthesis -- those hegelian ideas must be represented as a set of nesting sequences and rags where every sequence may have no more than 15 units where every base word (rag or not) and every proper non-empty non-identity subsequence is considered a unit. this is recursive., this means that hegel's philosophy must itself be described in a 15 unit sequence, and so on recursively." ^quote(sarthak) ^verbatim ^source(prompt-1532) ^fact>}
+
+{<"each sequence must be understandable as rendered (e.g. if projected into a vanilla markdown with no rag data contained and all subsequences contained within in as standard markdown) by an identical scope with 0 context that has read everything that leads to that sequence -- so a sequence that is the definiton of a rag nested 5 levels deep must make immediate sense through a reading comprehension test if someone had actually read the base document to the point of the parent sequenco f the sequence being carried, recursively." ^quote(sarthak) ^verbatim ^source(prompt-1532) ^fact>}
+
+## The law, stated once
+
+{<**A rag file.** The file `rags/<name>.rn` defines the rag `<name>`. Its first line is `#!renown/1.1`; its H1 is exactly `# <name>`, a legal renown 1.1 rag name; its first prose sequence — the first sequence whose text does not begin with `record:` — is the rag's DEFINITION. Everything after the definition is elaboration and obeys the same law. ^rule ^rag-file ^title-is-the-name>}
+
+{<**Units.** For a text sequence S, the units of S are: every whitespace-delimited token of S's OWN prose that contains a letter or a digit (a token that is only punctuation is not a word); every level-0 rag written directly on S (a meta-tree is part of its occurrence and adds nothing); and every nested subsequence whose parent is S, counted as one unit regardless of its contents. Words inside a nested subsequence belong to that subsequence, not to S. Every prose sequence in a rag file has at most fifteen units. ^rule ^units ^fifteen ^load-bearing>}
+
+{<**Exemption.** A record sequence — one whose text begins with `record:` — is data for the index, not prose for a reader, and is exempt from the count. Nothing else is exempt: a definition sequence spends a unit on `^definition` if it carries it, which is why carrying it is optional and position is what identifies the definition. ^rule ^exemption ^record-is-data>}
+
+{<**Resolution.** Every level-0 rag written in a rag file, other than the closed meta vocabulary below, must resolve to a sibling file `rags/<rag>.rn`. An unresolved rag is a defect (DD002), not a new coinage: coining is free elsewhere in the repository, but a rag inside a definition is a promise that the reader can open it. The graph of files is acyclic on definition edges; a cycle is a defect (DD003). ^rule ^resolution ^one-rag-one-file>}
+
+{<**The closed meta vocabulary** — rags that describe a sequence's standing rather than its meaning, and so need no file: `^definition`, `^fact`, `^judgment`, `^confidence`, `^salience`, `^well-being`, `^excitement`, `^drift`, `^verbatim`, `^recorded`, `^quote`, `^source`, `^cites`, `^example`, `^elaboration`, `^history`, `^sense`, `^period`, `^origin`, `^counter`, `^objection`, `^reply`, `^falsifier`, `^confirms`, `^revises`, `^new`. They still count as units. ^rule ^meta-vocabulary ^closed>}
+
+{<**The chain.** The chain of a sequence S in file F is: the definition of the root rag the reader entered by, then each sequence along the path that carried the rag whose file was opened next, down to S's own file's definition and S's ancestors within F, in document order. A rag reachable from several parents has several chains, and the law holds for each. ^rule ^chain>}
+
+{<**The reading-comprehension test.** Every sequence is projected by renown's core strip (`renown strip`) — delimiters and rags removed, subsequences left in place as plain prose. A judge with zero context is given the projected chain and the projected sequence and nothing else, and answers the file's pre-registered comprehension items. An item is a `record: comprehension-item` naming the target sequence by its opening words, a question, and a short expected answer. An item is admitted only if a blind judge, given the question with no passage, does not answer it — the proctor pretest athena uses, kept here as a rule. A rag file with a definition and no comprehension item is untested, and untested is a defect (DD005). ^rule ^comprehension ^blind-pretest ^athena>}
+
+## Why fifteen, in his terms
+
+{<Fifteen is a floor on attention and a ceiling on evasion. A sequence that cannot be said in fifteen units is two sequences, and the nesting that results is not a stylistic choice but the structure of the idea made visible — which is what the stack means when it says the sequence is the only prose construct. The comprehension test is what stops nesting from becoming hiding: a subsequence saves units in its parent only if a reader who has the parent can still understand the child. ^judgment ^confidence[0.85] ^why-fifteen>}
+
+## Codes
+
+{<DD001 over-fifteen — a prose sequence has more than fifteen units; the diagnostic names the count and the breakdown (words, rags, subsequences). DD002 unresolved-rag — a level-0 rag outside the meta vocabulary has no sibling file. DD003 definition-cycle — following definitions from a rag returns to it. DD004 title-mismatch — the H1 is not the file's basename or is not a legal rag name. DD005 untested — the file has no admitted comprehension item. DD006 no-definition — the file has no prose sequence. ^rule ^codes>}
+
+## Record shapes
+
+```
+{<record: comprehension-item
+schema: soverain/comprehension-item@1
+target: <the opening words of the sequence, enough to be unique in the file>
+question: <one question a reader of the chain and the sequence can answer>
+answer: <a short expected answer; matching is case-insensitive on normalized words>
+^comprehension-item>}
+```
+
+{<record: format-close
+schema: soverain/format@1
+subject: rags/
+first-applied: rags/prompt-2026-09-08-1532-dialectical-development.rn, the root of this program's inspection tree, and the three governing rags built under ADR-0050
+^format ^close>}
