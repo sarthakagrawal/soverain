@@ -17,12 +17,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
+import { readX1, readX2 } from "./readings.js";
+import { renderReceipt, separationReceipt } from "./separation.js";
 
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
   dialectic chain <dir> [--root <rag>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--timeout-ms <n>] [--out <file>] [--json]
-  dialectic check <dir> [--root <rag>] [--json]`;
+  dialectic check <dir> [--root <rag>] [--json]
+  dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
+  dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
+  dialectic separation --run <run> --base <sha> --a <branch> --b <branch> --worktree-a <path> --worktree-b <path> [--repo <path>] [--out <file.rn>] [--json]`;
 
 function fail(message: string, code = 2): never {
   process.stderr.write(`dialectic: ${message}\n${USAGE}\n`);
@@ -143,6 +148,63 @@ function comprehendVerb(argv: string[]): number {
   return failed.length === 0 ? 0 : 1;
 }
 
+function experimentVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const alpha = flag(argv, "--alpha") ?? "0.15";
+  const id = argv.shift();
+  if (id === "X1") {
+    const root = flag(argv, "--root") ?? process.cwd();
+    const waves = flag(argv, "--waves");
+    const reading = readX1(root, alpha, 8, waves === undefined ? undefined : new Set(waves.split(",")));
+    if (json) process.stdout.write(`${JSON.stringify({ ...reading, p: reading.pDecimal }, null, 0)}\n`);
+    else {
+      process.stdout.write(`X1 preamble compression — arm x complied: A ${reading.table[0]}/${reading.table[0] + reading.table[1]}, B ${reading.table[2]}/${reading.table[2] + reading.table[3]}; Fisher two-sided p = ${reading.pDecimal} (${reading.p.num}/${reading.p.den}); alpha ${alpha}; ${reading.decision}\n`);
+      for (const row of reading.rows) process.stdout.write(`  ${row.complied ? "ok  " : "MISS"} ${row.arm} ${row.agent}  obs=${row.observationValid ? "valid" : row.observation === null ? "absent" : "invalid"} log=${row.logValid ? "valid" : row.log === null ? "absent" : "invalid"}\n`);
+    }
+    return 0;
+  }
+  if (id === "X2") {
+    const p0 = flag(argv, "--p0") ?? "0.05";
+    if (argv.length === 0) fail("X2 needs first-draft files");
+    const reading = readX2(argv, alpha, p0);
+    if (json) process.stdout.write(`${JSON.stringify({ ...reading, p: reading.pDecimal }, null, 0)}\n`);
+    else {
+      process.stdout.write(`X2 law without checker — ${reading.k} violating of ${reading.n} prose sequences; binomial P(X>=k | n, ${p0}) = ${reading.pDecimal}; alpha ${alpha}; ${reading.decision}\n`);
+      for (const f of reading.files) process.stdout.write(`  ${f.violating}/${f.prose}  ${f.path}\n`);
+    }
+    return 0;
+  }
+  fail(`unknown experiment ${id ?? "(none)"}`);
+}
+
+function separationVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const run = flag(argv, "--run") ?? fail("separation needs --run");
+  const base = flag(argv, "--base") ?? fail("separation needs --base");
+  const branchA = flag(argv, "--a") ?? fail("separation needs --a");
+  const branchB = flag(argv, "--b") ?? fail("separation needs --b");
+  const worktreeA = flag(argv, "--worktree-a") ?? fail("separation needs --worktree-a");
+  const worktreeB = flag(argv, "--worktree-b") ?? fail("separation needs --worktree-b");
+  const repo = flag(argv, "--repo") ?? process.cwd();
+  const out = flag(argv, "--out");
+  const roleOf = (branch: string) => (branch.endsWith("build-a") ? "build-a" : "build-b");
+  const receipt = separationReceipt({
+    repo,
+    run,
+    base,
+    branchA,
+    branchB,
+    worktreeA,
+    worktreeB,
+    recordA: `${worktreeA}/dialectic/${roleOf(branchA)}/${run}/build-record.rn`,
+    recordB: `${worktreeB}/dialectic/${roleOf(branchB)}/${run}/build-record.rn`,
+  });
+  const rendered = renderReceipt(receipt);
+  if (out !== undefined) writeFileSync(out, rendered, "utf8");
+  process.stdout.write(json ? `${JSON.stringify(receipt)}\n` : rendered);
+  return receipt.ok ? 0 : 1;
+}
+
 const argv = process.argv.slice(2);
 const verb = argv.shift();
 switch (verb) {
@@ -154,6 +216,10 @@ switch (verb) {
     process.exit(chainVerb(argv, true));
   case "comprehend":
     process.exit(comprehendVerb(argv));
+  case "experiment":
+    process.exit(experimentVerb(argv));
+  case "separation":
+    process.exit(separationVerb(argv));
   default:
     fail(verb === undefined ? "missing verb" : `unknown verb '${verb}'`);
 }

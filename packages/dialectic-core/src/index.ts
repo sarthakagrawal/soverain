@@ -23,3 +23,21 @@ export {
   comprehendCorpus,
 } from "./comprehend.js";
 export type { ComprehendOptions, ItemResult, JudgeCommand } from "./comprehend.js";
+export {
+  rational,
+  add,
+  mul,
+  less,
+  lessOrEqual,
+  parseRational,
+  toDecimal,
+  choose,
+  fisherExact,
+  binomialUpperTail,
+  decide,
+} from "./experiment.js";
+export type { Rational, FisherResult, BinomialResult, Decision } from "./experiment.js";
+export { parseAssignments, readX1, readX2 } from "./readings.js";
+export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js";
+export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
+export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
