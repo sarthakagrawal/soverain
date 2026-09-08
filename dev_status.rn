@@ -1,21 +1,47 @@
 # dev_status
 
-**As of:** 2026-08-20 · **Program:** **PLAN v2 (consumer inversion) RATIFIED
+**As of:** 2026-09-07 (Streams table below is the live surface) · **Program:** **PLAN v2 (consumer inversion) RATIFIED
 [ADR-0023]** — `plans/PLAN_consumer-inversion_20260819.rn` supersedes the
 M5–M17 graph · **Dogfood level:** D1 (D2–D5 anchors displaced, re-anchor at
 O6/O7)
 
-> **2026-09-07 — the ledger is four days behind the tree; PLAN_clean-working-state_20260907.rn says how to close it.**
-> Inventory on main @ 95916c5: 13 ahead of origin (unpushed since 09-02 night), 0 behind;
-> 22 branches fully merged and undeleted; one clean fix to merge (fix/darksight-oversight-tsc);
-> five branches held for a ruling (svrn3-math → recursive-types, writ/native-oneshot at 9/13
-> modules with two defects and no session on it, merge/writ-all, wall/r1-ceremony-candidate);
-> five composite-review input branches with no fold on main; eight prunable worktrees; two
-> live sessions writing in the SAME primary checkout. {<Streams since 09-03 with no line
-> here until now — LANDED: mesh proposal + m1–m5 (95916c5); ON A BRANCH: svrn3-math
-> (12bbce9), recursive-types (e4d9dcd), composite-review inputs ×5; IN FLIGHT: manifest-rags
-> evaluation and the hetzner review (an Opus 5 session, 09-07), writ-native (no owner).
-> The plan's C6 replaces this paragraph with a Streams table. ^status ^ledger-stale ^third-outcome>}
+## Streams — every unmerged branch and live session, one row each (2026-09-07 evening)
+
+{<This table is the surface that answers "what is in progress". A row is a branch that exists or a session that is running; `git branch --no-merged main` and this table must agree, and a session that opens a branch adds its row in the same commit. ^rule ^streams ^one-surface>}
+
+| stream | tip | owner / session | state | next act | touched |
+|---|---|---|---|---|---|
+| main | ff from `merge/clean-state-2026-09-07` after its gate | — | 13+ ahead of origin | **his: `git push origin main`** | 09-07 |
+| `merge/clean-state-2026-09-07` | 2167948+ | this session (Fable 5.1) | gated before ff: darksight fix, five composite-review inputs, recursive-types (contains svrn3-math) | isolated Fable gate → ff main | 09-07 |
+| Opus 5 session in the primary checkout | — | manifest-rags → hetzner audit (0d43b56) → nested-harbors | IN FLIGHT, its files untracked in the primary | it commits its own files; move to a worktree (C0) | 09-07 |
+| `writ/native-oneshot` | a276a6d | none | IN PROGRESS — 9/13 native modules, `invariant` 7/1, `bench` 2.02x vs 1.5x, `merge.ts`/`attr-index.ts` unwritten; tag snapshot/2026-09-07/writ-native-oneshot | assign a build session; `merge/writ-all` (07d43ab, same tree + a merge commit) is delete-only | 08-29 |
+| `build/svrn3-rust` | 47c3ea3 | none (snapshot) | ON A BRANCH — ADR-0049 draft, rust crates, parity test, progress evidence; untested by any gate | his ruling: build stream or archive | 09-07 |
+| `feat/reckon-recursive-agent-loop` | 9795daf | none (snapshot) | ON A BRANCH — sixteen modules, seventeen suites toward ADR-0046, `packages/private-store` new; ungated | his ruling | 09-07 |
+| `sol/credential-anchor` | 6eff26a | none (snapshot) | ON A BRANCH — three launcher edits (`launch.rs`, its test, search-debt note) | his ruling; belongs with the R1 ceremony | 09-07 |
+| `wall/r1-ceremony-candidate` | bcc2585 | his | HELD — the R1 harkness-wall proposal awaiting the exact-byte ceremony | his ceremony | 09-03 |
+| `wip/codex-2026-09-02` | 16f3402 | Codex session of 09-02 | TRACKED, NOT LANDED — state-to-target plan, plans viewer + builder + test, seven lexemes (the primary's untracked copies are byte-identical) | his ruling: `chore(plans)` to main, or leave | 09-07 |
+| composite review of 2026-09-02 | on main after the gate | — | five inputs landed; **the fold is OWED** | fold agents 1–5 into the next portrait sitting | 09-07 |
+| delete-only (all tagged or on origin) | — | — | `reckon` (snapshot/2026-09-02/reckon), `merge/writ-all`, `experiment/two-arm-decision-memos`, `memos/arm-a-unprimed`, `memos/arm-b-grounded`, `wip/writ-redesign-2026-08-21`, `codex/narrowing-delegation`, `d2f/launch-list`, `merge/d2f-launch-list`, seven `stash/2026-09-02-*` | **his, one command** (the permission layer denies `-D` to agents): `git branch -D reckon merge/writ-all experiment/two-arm-decision-memos memos/arm-a-unprimed memos/arm-b-grounded wip/writ-redesign-2026-08-21 codex/narrowing-delegation d2f/launch-list merge/d2f-launch-list $(git branch --list 'stash/*' \| tr -d ' ')` then `git worktree remove .worktrees/reckon` | 09-07 |
+
+> **2026-09-07 — PLAN_clean-working-state_20260907.rn EXECUTED as far as an agent can; the rest is one push, one delete command, and five rulings.**
+> Done tonight: 17 fully-merged branches deleted with `branch -d`, two clean worktrees removed,
+> eight stale scratchpad worktrees pruned; three worktrees that still held uncommitted work
+> (svrn3-rust: 46 files incl. an ADR-0049 draft and 13,343 Rust build artifacts now ignored;
+> reckon-agent: 55 files; sol-anchor: 3) snapshotted onto their own branches under
+> `snapshot/2026-09-07/*` tags; every branch slated for deletion tagged; the five Codex paths
+> of 09-02 tracked on `wip/codex-2026-09-02`; and on `merge/clean-state-2026-09-07`, built in
+> its own worktree under the C0 rule: `fix/darksight-oversight-tsc` merged (oversight suite
+> 16/0; the two remaining darksight tsc errors are in files the fix never touched), the five
+> composite-review inputs merged as docs, and `design/soverain-recursive-types` merged with
+> its three conflicts resolved (DECISIONS.rn both sides in date order; both viewers
+> regenerated by their builders: 49 records, 7 portraits). {<Baseline on main before any of
+> it: **3259 pass / 14 skip / 14 fail** across 3287 tests / 260 files — six more reds than the
+> 09-02 night's 3240/12/8, all pre-existing on main; the merged tree's own count and the
+> isolated gate's verdict are recorded in DECISIONS when they land. ^status ^quoted-run>}
+> {<Not done, and why: `git branch -D`, `git worktree remove` of a dirty tree, and the push are
+> denied to agents by the permission layer — his three commands are in the Streams table and
+> C7; AGENTS.md is his to edit (the C0 line waits on the desk); the Opus session's files stay
+> untracked until it commits them (C1). ^status ^his-act ^third-outcome>}
 
 > **NIGHT 2026-09-02 — Phase B T2.2 LANDED (b27f04e, pushed): the fused evaluator.**
 > Third submission approved by an isolated Fable gate in a fresh clone — 3240/12/8 vs
