@@ -1,0 +1,30 @@
+#!renown/1.1
+# X4 — does an agent's first grounding grant it its own output directory?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X4-empty-subtree-grant
+registered: 2026-09-08, by the soul-lincoln synthesizer, before any X4 datum was read
+inefficiency: planFromUniverse (packages/harkness-run/src/landlock-subset.ts) skips any directory with no files under it — `if (under.length === 0) continue;` — so a subtree an agent has been told to write, and has just created, is absent from the plan; both soul-lincoln builders recorded the defect and recorded the wrong remedy for it
+pilot-datum: this synthesizer ran the builders' remedy and it failed. After `mkdir -p dialectic/synthesis/soul-lincoln souls/lincoln` the grounding at planDigest a05c8a274e1b3a9184a341ae40b630d8eec076951188a3b57493087e8813c309 listed neither directory; after fifteen files were written into souls/lincoln the grounding at planDigest 643588cf184d21c6b12e6e166a39e0ca3aa4d39aaf85e1c3f1d0bbfcbacf9631 listed souls/lincoln and still not dialectic/synthesis, which has existed since before the base commit and holds no files. Creating the directory does not buy the grant; writing a file into it does, and creating that file is what the grant was for. The pilot is reported and is NOT counted in the test.
+null-hypothesis: an agent's FIRST recorded grounding grants a write subtree covering that agent's own mandated output directory, at a rate of at least 0.9
+alternative: the rate is below 0.9 (one-sided)
+test: exact binomial, k grants of N agent records, p = P(X <= k | N, 0.9), as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one dispatched agent's build, synthesis, approval or orchestration record carrying a `grounding` JSON and a declared output directory
+outcome-measurement: bun run packages/dialectic-core/src/cli.ts experiment X4 — reads every record under dialectic/, parses the first grounding's writeSubtrees, and tests whether any ancestor of the declared output directory is in that set
+if-falsified: make the write plan glob-based rather than directory-enumerated — planFromUniverse emits a write subtree for every prefix the form admits, whether or not files exist under it, and the empty-directory skip is deleted; engineered by gpt-5.6-luna at max, reviewed by gpt-5.6-sol at max
+if-not-falsified: the enumerated planner stands and the create-the-directory-first instruction stays in every role prompt
+min-n: 8
+^experiment ^x4 ^pre-registered>}
+
+{<Why this matters more under native enforcement than here ^judgment ^confidence[0.9]>}
+
+{<Advisory grounding records a plan; native Landlock obeys it ^fact>}
+
+{<Creation is admitted only under an ancestor in the write plan ^fact>}
+
+{<So on the box the first write of a new subtree is denied ^judgment ^confidence[0.85]>}
+
+{<The agent cannot seed the directory the grant was issued for ^judgment ^confidence[0.85]>}
