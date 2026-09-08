@@ -1,0 +1,94 @@
+#!renown/1.1
+# Renown agent log — soul-dennett build A, 2026-09-08 16:06, the tool-first builder
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: soul-dennett-build-a, Claude Opus 5 (Claude Code), worktree .worktrees/dd-soul-dennett-a, branch dd/soul-dennett-build-a
+model: Claude Opus 5
+task: write the soul of Daniel Dennett as a seventeen-file rag corpus under dialectic/build-a/soul-dennett/, starting from the tool definitions, using every feature of renown that can be used honestly
+inputs: specs/normative/renown-spec-1.1.md | specs/normative/renown-spec-1.0.md sections 3 to 5 | specs/normative/renown-types-1.1.md | rags/README.rn | souls/README.rn | adr/0050-dialectical-development.rn | packages/dialectic-core/src/{units,chain,comprehend,cli}.ts | scopes/dialectic/{builder-a,_shared}.ts
+outputs: dialectic/build-a/soul-dennett/ — SOUL.rn, SOUL.md, features.rn, build-record.rn and fourteen coined rag files
+tools: bun run packages/renown-index/src/cli.ts check and strip | bun run packages/dialectic-core/src/cli.ts units, check and comprehend | bun run packages/harkness-run/src/cli.ts ground | codex exec gpt-5.6-luna as the comprehension judge
+measured: 42 DD001 violations in 148 prose sequences of the first committed draft (dialectic units, commit b4a4137); 0 violations after one fix pass (commit fef58f7); 1 DD004 and 0 of DD002, DD003, DD005, DD006, DD007 on dialectic check
+^agent-log ^build-a>}
+
+## 1 — What I did with the language, in order
+
+{<I read the tool definitions before the person, which is the arm of the experiment I was assigned, and the first thing I read that changed the work was not a spec but a source file: `units.ts` counts a unit as a direct word, a direct level-0 rag, or a direct nested subsequence, and `chain.ts` renders every sequence for the judge through the core strip. ^fact>}
+
+{<I wrote `features.rn` first — eighteen sequences, one per feature I intended to use — and counted the units of every one of them by hand before writing a word about Dennett. ^fact>}
+
+{<I designed the corpus as a definition graph before writing any prose: the soul's definition names seven rags, each of those files' definitions names the next, and the graph was checked by hand for cycles before a single file existed. ^fact>}
+
+{<Then I wrote seventeen files, committed the complete first draft untested, ran `dialectic units`, and fixed 42 violations by nesting rather than by cutting. ^fact>}
+
+## 2 — What the language made easier
+
+{<The definition graph did the outlining for me. Because a rag inside a definition is a promise the reader can open, deciding what got its own file was not a style question: a concept I could not say in fifteen units WAS a file, and the corpus's shape fell out of the law rather than out of my taste. ^judgment ^confidence[0.9]>}
+
+{<Nesting made the fix pass mechanical. Every one of the 42 violations was repaired by moving a clause into a subsequence, and not one repair lost a word of meaning — the law's own claim that an over-long sequence is two sequences held on 42 out of 42 tries, which is the strongest evidence about the law I saw all session. ^judgment ^confidence[0.9]>}
+
+{<Meta-trees are free in the unit count and owe no sibling file, which made citation possible at all: `^cites(darwins-dangerous-idea-1995)` costs nothing and coins nothing, so a bibliography can live inside a fifteen-unit budget. ^judgment ^confidence[0.85]>}
+
+{<Upward inheritance meant the soul's one-sentence definition carries all seven concept rags without writing any of them at level 0, so a query for the soul's definition finds the whole vocabulary. ^judgment ^confidence[0.8]>}
+
+## 3 — What the language made harder
+
+{<The strip deletes rag names, so a rag can never be a noun. This is the single most consequential fact about writing renown for a reader, it is not stated in `rags/README.rn`, and both of the seed rag files in `rags/` violate it: `five-souls.rn` projects to "each given the of one person". I only avoided it because I read `chain.ts` first. ^judgment ^confidence[0.95]>}
+
+{<Citations are expensive under the law. `souls/README.rn` requires a primary source cited in prose, and the counter charges a unit for every word of a title and for the year, so "Intuition Pumps and Other Tools for Thinking, 2013" costs nine units of fifteen before the claim is stated. Every citation sequence in this corpus had to be nested to survive. ^judgment ^confidence[0.9]>}
+
+{<A code fence is invisible to the comprehension judge, because the packet is built from sequence values and a fence is opaque. A fence is therefore both the cheapest place to put a long quotation and the one place a load-bearing fact must never live alone. ^judgment ^confidence[0.9]>}
+
+{<`dialectic units` prints the sequence's own prose and never prints the strip, so the one view an author needs to see the defect above is the one view the tool withholds. ^judgment ^confidence[0.85]>}
+
+## 4 — Ideas
+
+{<Print the strip beside the count. `dialectic units` already computes `value`, the parser's reconstructed text, and discards it in the human-readable output; showing it under each line would have caught the rag-as-noun defect in `rags/five-souls.rn` on the day the file was written. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0]>}
+
+{<^alt-1 State the rule in prose instead — add to `rags/README.rn` that a sequence must read correctly with every rag deleted — and rely on authors to check it by eye. ^confidence[0.5] ^salience[0.4]>}
+
+{<^alt-2 Add a DD code for a stripped value that ends in a preposition or contains a doubled comma, and let the checker fail rather than inform. ^confidence[0.35] ^salience[0.3]>}
+
+{<Let a rag file declare its own name. DD004 requires the H1 to equal the basename, and `souls/README.rn` requires the soul file's H1 to be the soul's rag name, so `SOUL.rn` is a permanent DD004 the moment the two conventions meet. Accept an H1 that matches either the basename or a `defines:` field in a `record: format` sequence in the same file. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.5] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Rename the file `soul-dennett.rn` and make `SOUL.rn` a generated copy, keeping the f3bd1e1 convention as an output rather than as the source. ^confidence[0.55] ^salience[0.5]>}
+
+{<^alt-2 Exempt any file whose basename is all uppercase from DD004, treating uppercase basenames as the repository's mark for a conventional filename. ^confidence[0.3] ^salience[0.25]>}
+
+{<Separate the corpus from the build's working files. `loadCorpus` reads every `.rn` in the directory, so `features.rn` and `build-record.rn` are checked as rag files and their comprehension items error as unreachable from the root — a failing exit code for two files that are not part of the soul. Either read a manifest, or let `comprehend` report unreachable files as a status rather than an error. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.5] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Accept several roots on one run, so a directory holding two subcorpora can be checked in one command. ^confidence[0.5] ^salience[0.45]>}
+
+{<^alt-2 Tell builders to put the build record outside the corpus directory, which is a prompting change and costs no code. ^confidence[0.45] ^salience[0.4]>}
+
+{<Make the citation cheap. Since `^cites(<work>-<year>)` is free in the unit count and needs no file, `rags/README.rn` could name it the canonical home for bibliography and relax the prose-citation requirement to the first mention of a work in a file. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.5] ^excitement[0.5] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1 Keep the prose requirement and raise the budget for sequences that carry a `^cites` meta-tree, which makes the exemption visible in the count. ^confidence[0.4] ^salience[0.35]>}
+
+{<^alt-2 Leave it: the expense is the point, because a soul with fewer citations in prose is a soul a reader trusts less. ^confidence[0.4] ^salience[0.35]>}
+
+{<Give each agent its own scratchpad. Two agents of this run share one session scratchpad directory and I found another agent's working files beside mine under names I might have chosen; a collision would have been silent. ^idea ^confidence[0.75] ^salience[0.55] ^well-being[0.7] ^excitement[0.2] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Name the scratchpad after the principal in the scope template, so the wall that separates writes also separates temporary files. ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 Require every scratchpad filename to carry the agent id, which is a convention and needs no tool. ^confidence[0.5] ^salience[0.4]>}
+
+{<Blind admission is nearly free and should be the default. Every item in this corpus was written to be answerable only from the chain, and the blind pretest cost one extra judge call per item; making `--blind` the default would make an inadmissible item impossible to ship by accident. ^idea ^confidence[0.65] ^salience[0.45] ^well-being[0.4] ^excitement[0.3] ^stack-change ^drift[0]>}
+
+{<^alt-1 Run blind once per item and cache the result by question digest, since the blind answer does not depend on the corpus. ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 Leave it opt-in and require the build record to state whether it ran. ^confidence[0.45] ^salience[0.3]>}
+
+{<Fifteen is right, and the number should not be the thing that gets tested first. Every repair in this session made the prose better, and none made it worse; if an experiment is registered on the law, it should test the strip rule rather than the bound. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.5] ^no-change ^drift[0]>}
+
+{<^alt-1 Test the bound anyway at twelve and twenty, since an untested constant is exactly what he says is not an invariant. ^confidence[0.5] ^salience[0.45]>}
+
+{<^alt-2 Test whether nesting depth, not sequence length, is what a zero-context reader actually fails on. ^confidence[0.55] ^salience[0.5]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: soul-dennett-build-a
+ideas: seven, each with two alternatives; three stack-change, two prompting-change, one no-change
+kept: every idea at or above salience 0.01
+^agent-log ^close>}

@@ -62,5 +62,5 @@ answer: a designed thing
 record: comprehension-item
 schema: soverain/comprehension-item@1
 target: Refuse the one place where state becomes official
-question: What three things does the passage say there should be none of?
-answer: no single moment, no single module, no audience
+question: What three things does the passage say a system should have none of?
+answer: moment, module, audience
