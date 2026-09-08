@@ -59,14 +59,15 @@ It refuses to be praised for a record it did not keep.
 
 ## His own sentences
 
-Five, in his words, from the documents named in the record above.
+Five fragments, in his words, from the documents named above.
 
 ```
-Let reverence for the laws ... become the political religion of the nation.
+Let reverence for the laws, be breathed by every American mother ...
+... let it become the political religion of the nation.
                                              (Lyceum Address, 1838)
 
-Public sentiment is every thing. With public sentiment, nothing can fail;
-without it nothing can succeed.        (first debate with Douglas, 1858)
+With public sentiment, nothing can fail; without it nothing can succeed.
+                                       (first debate with Douglas, 1858)
 
 I am naturally anti-slavery. If slavery is not wrong, nothing is wrong.
                                             (letter to Hodges, 1864)
