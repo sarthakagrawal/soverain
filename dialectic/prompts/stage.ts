@@ -95,15 +95,15 @@ if (verb === "synthesis") {
     process.stderr.write(`stage: approval record does not read 'verdict: approve'\n`);
     process.exit(1);
   }
-  // The approval branch = candidate + the approval commit; land it onto integration (ff only — the walls kept integration untouched).
-  const integrationWt = RENDER_CWD; // the worktree the caller runs from IS the integration worktree for this run
-  const ff = git(["merge", "--ff-only", approvalBranch], integrationWt);
-  if (ff.code !== 0) {
-    // integration moved (another run landed): merge instead, no-ff, and stop on conflict.
-    const merge = git(["merge", "--no-ff", "--no-edit", "-m", `Merge ${approvalBranch} into ${INTEGRATION} (approved dialectic run ${run})`, approvalBranch], integrationWt);
+  // Land BOTH descendants of the frozen candidate: the synthesis branch tip (candidate + the synthesizer's
+  // standing files and candidate.txt) and the approval branch (candidate + the approval record). Two no-ff
+  // merges into the integration worktree the caller runs from; disjoint paths, so a conflict means a wall failed.
+  const integrationWt = RENDER_CWD;
+  for (const branch of [`dd/${run}-synthesis`, approvalBranch]) {
+    const merge = git(["merge", "--no-ff", "--no-edit", "-m", `Merge ${branch} into ${INTEGRATION} (approved dialectic run ${run})`, branch], integrationWt);
     if (merge.code !== 0) {
       git(["merge", "--abort"], integrationWt);
-      process.stderr.write(`stage: landing ${approvalBranch} conflicted:\n${merge.out}\n${merge.err}\n`);
+      process.stderr.write(`stage: landing ${branch} conflicted:\n${merge.out}\n${merge.err}\n`);
       process.exit(1);
     }
   }
