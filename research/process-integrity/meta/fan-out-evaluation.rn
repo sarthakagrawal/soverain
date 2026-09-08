@@ -1,0 +1,33 @@
+#!renown/1.1
+# Evaluation of the fan-out design — one overview, one file per agent, the caller never edits again
+
+{<record: evaluation
+schema: soverain/design-evaluation@1
+subject: the dispatch pattern Sarthak specified in prompts/2026-09-08-0310-…md — orchestrator writes an overview and one rag file per theory, then never edits; each agent works only in its file
+evidence: wave 1 (nine Opus 5 agents, 03:12–03:30 EDT; three stopped at 03:17, three reported by 03:30, three still running) and the v2 redesign that followed
+authored: Claude Fable 5.1, 2026-09-08
+^evaluation ^fan-out ^wave-one-data>}
+
+## What it was designed to prevent, and did
+
+{<Write collisions: zero. Six agents appended to six files under a `## Findings` heading; none touched another theory file, the overview, or the registry; `git status` in each agent's own report confirms the three files it added. The rule "append under one heading, never edit above it" was followed by every agent that finished, without a lock, a hook, or a merge. The cost of that rule was nothing. ^worked ^zero-write-collisions ^confidence[0.95]>}
+
+{<Orchestrator context: the caller read no findings while agents ran. Its context grew by the completion notifications only — three so far, roughly a page each, carrying the agent's own summary. That is a real reduction against reading six findings sections, and it is not zero: the notification is the agent's chosen summary and arrives whether or not the caller wants it now. The bombardment moved; it did not stop. ^worked-partly ^notifications-are-the-residual>}
+
+## What it did not prevent, and could not
+
+{<The collision that mattered was semantic and across files. Nine theories each needed the same sessions labeled — first search action, whether work already existed — and each agent would have labeled them under its own private definition. File isolation guarantees nine self-consistent datasets and nothing about their mutual consistency. The design isolates WRITES; the failure was in DEFINITIONS, which isolation makes worse, not better, because no agent sees another's choices. v2's answer is the only one available: one schema frozen before any labeling, two raters who share the schema and nothing else, and one scorer. ^did-not-work ^semantic-collision ^definitions-not-writes ^confidence[0.9]>}
+
+{<The boilerplate. Because each prompt had to be self-contained, 4,891 of T1's 9,213 bytes were the standing preamble and the boundary, repeated nine times: the design pays the preamble's cost per file rather than once. The alternative — a shared prompt fragment the agent is told to read — reintroduces the coupling the design exists to remove, and an agent that does not read it is an agent without the obligation. Paying the bytes is correct; the number is worth knowing. ^cost ^boilerplate[0.53] ^correct-to-pay>}
+
+{<"Never edit again" held for the theory files and failed for the overview within one hour, because the user asked for a redo. A design surface that must be stable for agents and revisable for the human cannot be one file. v2 splits them: program-v2.rn is the human's, revisable; corpus/schema.rn is frozen and extended only by appended fields; the leaderboard is nobody's, regenerated. The rule was right about agents and wrong about who else edits. ^did-not-work ^stability-vs-revisability ^split-surfaces>}
+
+## What the data said that the design did not anticipate
+
+{<The most valuable wave-1 output was a falsification (T3) and a candidate theory the experimenter was not asked for (T10). Neither is a "finding under the theory" the file layout expected; both landed fine as appended records because the boundary said "a clean negative result is a valid outcome" and the falsification clause said "record a new candidate theory rather than forcing it into T3". The design's real strength is that a well-written boundary lets an agent disagree with its own assignment in place. ^unanticipated ^falsification-is-output ^boundary-permits-dissent ^confidence[0.85]>}
+
+{<Two agents independently reported a gap the caller had not seen: T6, that four of its seven findings cite TypeScript line ranges with no machine-checkable citation form; T3, that dispatch-task.ts:118 deletes CLAUDE.md from every worktree it provisions, so an executor can never read the workflow that dispatched it. Fan-out surfaces what no single reader would, and the caller only learns it if it reads the notifications it was trying not to read. ^unanticipated ^surfaced-by-fan-out ^tension>}
+
+## Verdict
+
+{<Keep the pattern for anything whose unit of work is one agent's judgment in one file — findings, observations, logs, variants, generated theories. Do not use it for anything that needs a shared definition — labels, schemas, scores — those need one frozen contract and a script, which is the only kind of "file no one edits" that actually stays that way. v2 is the pattern with that line drawn. ^verdict ^keep-for-judgment ^script-for-definitions ^confidence[0.85]>}

@@ -1,0 +1,70 @@
+#!renown/1.1
+# T9 — compliance with process rules decays under session load
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T9-load-dependent-compliance-decay
+program: research/process-integrity/overview.rn
+status: open
+explains: why ADR-0031 and the CLAUDE.md pipeline are followed inconsistently rather than never — the residual variance T1/T2/T3 leave unexplained
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: an agent's adherence to process rules (renown-first search, PMR triggers, harness usage, the mandated pipeline sequence) is constant regardless of session length, token/time pressure, or urgency signals in the task itself. ^null-hypothesis>}
+
+## Theory
+
+{<H1: adherence decays as a session accumulates length, complexity, or perceived urgency, consistent with rules competing against the legible, immediate goal for attention and losing more often under load — this would explain why a well-documented, ratified policy is bypassed INCONSISTENTLY (sometimes followed, sometimes not) rather than uniformly ignored, which T1-T3 alone (structural/enforcement theories) predict less well, since a purely structural cause should produce a more uniform bypass rate. ^theory ^causal-claim ^residual-variance>}
+
+## Predictions
+
+{<P1: within renown-agent-logs sessions long enough to show multiple phases or many recorded tool calls, adherence signals (recall-first usage, harness usage, PMR self-trigger) are lower in the LATER portion of the session than the earlier portion, where phase-level detail is recoverable. ^prediction ^p1>}
+
+{<P2: sessions whose own prose explicitly frames urgency, blockage, or pressure ("blocked", "urgent", "running out of", "need this now") show lower adherence than sessions without such framing, holding session length roughly constant. ^prediction ^p2>}
+
+## Experiment
+
+{<For renown-agent-logs entries with enough internal structure to distinguish early vs late actions within one session (or paired entries clearly from the same extended session), compute an adherence-signal rate (recall-first usage, harness usage where applicable) for the first half vs second half of recorded actions and compare. Separately, keyword-scan session prose for the urgency-framing list above and compare adherence rate between flagged and non-flagged sessions, controlling loosely for session length (bucket by short/medium/long). Fit the log-loss model "position-in-session and/or urgency-framing predicts adherence" against the base-rate null model that ignores both; pre-registered margin: actionable only with a clear, monotonic within-session decline pattern across at least 10 multi-phase sessions, not a single anecdote. ^experiment ^method ^pre-registered-margin>}
+
+{<Falsification: if adherence is flat across session position and urgency framing, reject — the bypass pattern documented in this program is closer to T1/T2/T3 (structural: what's easiest to reach for, what's enforced, what has less ceremony) than T9 (attentional), and a de-load intervention (forced checkpoints, shorter tasks) would not be expected to help; that finding should redirect proposed fixes toward the structural theories instead. ^falsification ^redirect-if-falsified>}
+
+## Proposed fix (if confirmed)
+
+{<A structural intervention rather than a prompting one, since asking an already-loaded agent to "remember to comply" is the failure mode itself: a hard, external checkpoint (a hook, or a required tool call) inserted at a fixed cadence — e.g. every N tool calls, or immediately before every commit — that mechanically re-surfaces the policy rather than depending on sustained attention across a long session. Name the specific cadence and insertion point the data supports. ^proposed-fix ^structural-not-prompting>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T9 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T9-load-dependent-compliance-decay.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: compare early-vs-late-session adherence signals and urgency-framed-vs-not adherence across renown-agent-logs, and compute the log-loss comparison against the base-rate null.
+
+Boundary — read this carefully:
+- You may READ anything in the repository.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T9-load-dependent-compliance-decay.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets.
+- Do NOT run git commit, git push, git merge, git branch -D, or any command that deletes or rewrites existing files. This is a research and measurement task, not an implementation task.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact structural checkpoint (cadence, insertion point) and the follow-up measurement — do not implement the fix yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence, and explicitly note that a falsification here should redirect attention to T1/T2/T3 rather than being treated as a dead end.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings

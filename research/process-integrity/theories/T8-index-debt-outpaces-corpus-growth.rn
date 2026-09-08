@@ -1,0 +1,123 @@
+#!renown/1.1
+# T8 — the recall index is losing a race against corpus growth
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T8-index-debt-outpaces-corpus-growth
+program: research/process-integrity/overview.rn
+status: open
+explains: search-debt records across research/insight-atlas/*.rn and writ-redesign-search-debt.rn even when recall is reached for first; distinguishes infrastructure debt from behavior (T1) and policy (T2)
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: `renown recall`/`renown query` already answers a representative sample of real historical questions at a stable or improving rate — ADR-0031's recall-sprint ratchet, if actually run, would show the "fraction answered by structure alone" is flat or rising, not falling. ^null-hypothesis>}
+
+## Theory
+
+{<H1: the corpus (renown-agent-logs/ alone: 118 files and growing, plus proposals/, reviews/, adr/) is growing faster than rag/index coverage is added to it, so even an agent that correctly reaches for `renown recall` FIRST gets a worse hit rate over time. This is an infrastructure-maintenance theory distinct from T1 (behavior: does the agent try recall first) and T2 (enforcement: is trying it mandated) — fixing behavior and policy does not fix this if it is true, because the index itself is falling behind. ^theory ^causal-claim ^distinct-from(T1,T2)>}
+
+## Predictions
+
+{<P1: ADR-0031's mandated recall-sprint cadence (§3, "gap records accumulate into recall sprints... that re-run a fixed query set on a cadence") has not actually executed on a schedule since ratification (2026-08-20) — no commits, files, or log entries show a sprint run. ^prediction ^p1>}
+
+{<P2: running a fixed query set (reusing queries already recorded as fallback incidents in research/insight-atlas/*search-debt*.rn) against the CURRENT corpus shows a resolution-by-structure-alone fraction that is flat or lower than what those incident records imply for their own time, despite the corpus having grown since — a one-shot run cannot establish a trend by itself; say so and treat this as the FIRST data point for a second wave. ^prediction ^p2 ^single-point-caveat>}
+
+## Experiment
+
+{<Search `git log --all --grep` for any invocation of the recall-sprint mechanism or `specs/contracts/recall-interfaces.rn` since 2026-08-20; report whether it has run at all — this alone is strong evidence independent of any live query test, since ADR-0031 makes "the ratchet ran" a directly checkable fact, not an inference. Separately, if `renown recall`/`renown query` is runnable (`bun run renown recall "<query>"` or the CLI's documented invocation — check package.json and packages/renown-index/src/cli.ts for the exact command first), run it against 5-8 queries drawn from the fallback incidents already recorded in research/insight-atlas/isolation-search-debt-20260908.rn, renown-types-search-debt.rn, and search-debt-memory-economics.rn, and record today's resolution outcome for each (resolved-by-structure vs required-fallback). Frame this explicitly as a baseline measurement for the log-loss trend check described in overview.rn, not a completed test — a trend needs a second wave after N more sessions have accumulated, which this dispatch prompt is designed to be re-run for. ^experiment ^method ^baseline-not-trend>}
+
+{<Falsification: if the recall-sprint has in fact been running on cadence and its own reports show a flat-or-rising resolution fraction, reject T8 for the current period — the ratchet exists and works, the observed search-debt incidents are the expected residual it is designed to shrink, not evidence of losing ground. ^falsification>}
+
+## Proposed fix (if confirmed)
+
+{<This is close to a no-design-needed fix: ADR-0031 §3 already specifies the recall-sprint mechanism completely — the fix is EXECUTING it on the cadence the ADR already names, not inventing a new one. Name the exact command to run (from specs/contracts/recall-interfaces.rn) and propose it be run now as the first execution, with its resulting number reported as the standing input the ADR's own consequences section already calls for. ^proposed-fix ^execute-not-design ^high-confidence>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T8 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T8-index-debt-outpaces-corpus-growth.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: check whether ADR-0031's recall-sprint has ever executed, and if `renown recall`/`renown query` is runnable, establish a baseline resolution rate against the fallback-incident queries already recorded in research/insight-atlas/.
+
+Boundary — read this carefully:
+- You may READ anything in the repository, and you may RUN read-only `renown recall`/`renown query` invocations (never a write/mutate command from that CLI).
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T8-index-debt-outpaces-corpus-growth.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets — including any file under research/insight-atlas/, which belongs to a different, unrelated task.
+- Do NOT run git commit, git push, git merge, git branch -D, or any command that deletes or rewrites existing files.
+- If the recall-sprint has never run, say so as the primary finding — this is itself close to a high-confidence, no-design-needed fix (see the theory file's "Proposed fix" section); append a `record: process-fix-proposal` sequence naming the exact command to run and the number it would produce as the follow-up measurement.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings
+
+### Wave 1 — 2026-09-08, Opus 5
+
+{<record: theory-result
+schema: soverain/research-theory@1
+id: T8-index-debt-outpaces-corpus-growth
+wave: 1
+agent: Claude Opus 5 (Claude Code), 2026-09-08 from 03:21 EDT, dispatched on the prompt in this file's "Dispatch prompt" section
+verdict: P1 CONFIRMED IN SUBSTANCE and FALSIFIED IN ITS LITERAL WORDING; P2 measured as a baseline only, 0.125 over eight held-out queries; T8 as a TREND claim is UNDERPOWERED in this wave and is neither confirmed nor rejected
+method: git history over the sprint runner and its history file, a read of the runner's entry point, and eight read-only `bun run recall recall` invocations against corpus-local databases outside the repository; no mutating CLI command and no sprint run
+^result ^wave-1 ^underpowered-for-trend>}
+
+{<P1, checked as a fact rather than inferred, and it needs correcting in both directions. The recall sprint HAS executed: `fleet/reports/dogfood/rags-history.jsonl` carries exactly two entries, generated 2026-08-28T06:05:37Z and 2026-08-28T06:18:27Z, thirteen minutes apart, both on the day the runner itself was built and committed as 87e7743. So the prediction's literal wording — "no commits, files, or log entries show a sprint run" — is false, and a theory-writer who had opened that file would not have written it. What the prediction meant is nonetheless true and is the stronger finding: the two runs are build verification of the runner, not executions on a cadence, and in the eleven days since, the ratchet has run zero times. Only one commit in the entire history has ever touched the history file, 6cbd39e, from the same dogfooding-closure landing. ^finding ^p1 ^confirmed-in-substance ^falsified-in-wording>}
+
+{<Nothing in the repository schedules it, which is why zero is the expected number rather than an oversight. `sprint:recall` appears in exactly one executable place, `package.json:17`, and otherwise only in the two plan documents that commissioned it. There is no `.github/workflows` directory, no `.claude/hooks` directory, and no cron entry, timer, or session hook that names the script. ADR-0031 §3 and `specs/contracts/recall-interfaces.rn` §6 both say the sprint runs "on a cadence" and neither names an interval, so the cadence was never a schedule anyone or anything could miss — it was a word. This is T2's mechanism (policy written in prose has no enforcement) showing up inside T8's infrastructure, and the two theories are not independent here. ^finding ^p1 ^no-scheduler ^overlaps(T2)>}
+
+{<The ratchet's own criterion is currently unmet on its own data. ADR-0031 §3, as corrected in the runner's header comment, says the policy is met when the structure-alone fraction is RISING. Both recorded runs report `structureAloneFraction` 0.182 over the same eleven queries with identical per-query verdicts. Two equal points is a flat series: the ratchet has never ratcheted, not because it fell, but because it was measured twice in thirteen minutes and never again. ^finding ^ratchet-flat ^judgment ^confidence[0.95]>}
+
+{<The corpus growth the theory names as its driver is real and large. Tracked renown documents went from 341 at 87e7743 (2026-08-28 02:17:50 EDT, the sprint runner's own commit) to 1062 at HEAD (2026-09-08 02:18:22 EDT): a factor of 3.11, plus 721 documents, in eleven days, over which the ratchet number was measured zero times. An index built today scans 1262 files, parses 1257, and fails 5 — and the fallback-incident records written earlier the same day in research/insight-atlas report 1218 documents and 5 failures, so the five parse failures have persisted across a day of indexing and neither the envelope nor the index report names which files they are. That growth is the PRECONDITION T8 asserts, measured; it is not by itself the EFFECT T8 asserts, which is a falling hit rate, and this wave cannot measure the effect. ^finding ^corpus-growth ^precondition-not-effect>}
+
+{<P2, the baseline. Eight queries were drawn from the fallback incidents recorded on 2026-09-08 in research/insight-atlas — six from the isolation record, one from the memory-economics record, one from the renown-types record — with each query's expected spans adjudicated from that record's own candidate-spans field, and judged by the sprint's own criterion: at least one expected span among recall's returned hit paths. One of eight resolved by structure alone. Structure-alone fraction 0.125. All eight expected-span sets exist on disk, so all eight are judgeable and none is `expected-spans-absent` — a cleaner measurement than the pinned set, three of whose eleven queries name spans that are not in this checkout. ^finding ^p2 ^baseline ^fraction[0.125]>}
+
+{<The eight, in order, with today's outcome. `ia1`, the whole repository asked for operating-system enforcement and launcher venues for source-blind delegated subagents: structure-alone, six of ten terms resolved, and the one covered span, `fleet/reports/dogfood/wall-box-receipt.rn`, came back at rank seven of 3377 hits — usable, and the debt record still preferred the fallback because three of its four candidate spans, all of them executable code, were absent from the ranking entirely. `ia2`, packages/harkness-core asked for scope grounding delegation attenuation capability visa: zero hits over ZERO documents, all six terms unresolved. `ia3`, specs asked for visa delegation attenuation authority: zero hits over 31 documents, all four terms unresolved. `ia4`, design/recursive-types asked for visa sealed provenance delegation: four hits over 19 documents, neither adjudicated span among them. `ia6`, the old claims catalogue asked for harkness visa isolation delegation: zero hits over four documents. `ia7`, lexemes asked for credit will decay economies and five economists by name: zero hits over seven documents, all ten terms unresolved. `ia8`, the whole repository asked for memore memory memoir and will accounting economics: 188 hits, ten of eleven terms resolved, and not one of the three live implementation files in packages/renown-algebra/src/fold among them. `ia9`, the whole repository asked for numeric denotation and the adapter boundary: 60 hits, none of the four candidate spans. ^finding ^p2 ^per-query>}
+
+{<The code-only zero-index defect reproduces exactly, which is worth separating from the fraction because it is a different failure. A ninth query run as a smoke test — packages/renown-core asked to "parse renown document", the fifth incident in the isolation record — returned zero hits over ZERO documents with all three terms unresolved, byte-identical in shape to what that record reported hours earlier. Two of the eight scored queries fail the same way. A corpus of TypeScript sources indexes as zero documents, so recall over a code-only package is not returning bad answers, it is not running: the failure is coverage, not ranking, and no amount of rag authorship in prose files repairs it. Both the isolation record and the renown-types record independently name the same remedy, a code-profile route. ^finding ^zero-document-corpora ^coverage-not-ranking ^judgment ^confidence[0.9]>}
+
+{<A friction datum recorded because it cost this session a run and cost the isolation researcher the same. The documented invocation in the contract is `renown recall --corpus ...`, but the standalone entry hands `process.argv.slice(2)` to a router seam that discards the first token as the verb, so `bun run recall --corpus . <question>` fails with "--corpus is required" and the working command is `bun run recall recall --corpus . <question>` with the verb typed twice. The isolation record documents the same workaround in its own method sequence. The published interface and the runnable interface differ by one word, and every agent that reaches for recall first pays for it. ^finding ^invocation-friction ^judgment ^confidence[0.9]>}
+
+{<Why the flip gate is not reached, stated plainly against the overview's scoring convention. A log-loss comparison against a base-rate null needs the theory to assign per-item probabilities that differ from the base rate, and T8's mechanism — index coverage falling behind corpus growth — makes a claim about a TIME SERIES of one aggregate number, not about which individual query resolves. With one measurement of the pinned set frozen at 0.182 on a corpus of 341 documents, and one measurement of a DIFFERENT, held-out set at 0.125 on a corpus of 1062, the two numbers are not comparable as a trend: they differ in query set as well as in date, and 0.125 versus 0.182 is a difference of half a query. The honest report is that T8 is underpowered, exactly as its own P2 warned in advance, and that this wave establishes two series rather than testing one. ^finding ^scoring ^underpowered ^no-flip ^honest-negative>}
+
+{<What a second wave needs, so the re-run is not another single point. Run the pinned eleven-query sprint now to get its third point on the CURRENT corpus, which makes the pinned series comparable to itself across a 3.11-fold growth in documents — that comparison, and only that one, is a real test of T8. Then re-run these eight held-out queries after N further sessions for the second point of the new series. The theory predicts the pinned fraction comes back at or below 0.182 despite the corpus having tripled; a pinned fraction that comes back materially ABOVE 0.182 on the grown corpus falsifies T8 for this period, since the index would then be gaining on growth rather than losing to it. That prediction is registered here before the run, which is the only way it counts. ^finding ^second-wave ^pre-registered ^falsifier>}
+
+{<record: process-fix-proposal
+schema: soverain/research-theory@1
+id: T8-fix-execute-the-ratchet
+theory: T8-index-debt-outpaces-corpus-growth
+confidence: high for the execution, none needed for design — ADR-0031 §3 and specs/contracts/recall-interfaces.rn §6 already specify the mechanism completely and the runner is built, tested and wired
+status: PROPOSED, not applied — the dispatched agent's boundary forbids running it, because the runner writes fleet/reports/dogfood/rags.json, appends to fleet/reports/dogfood/rags-history.jsonl, and writes the increment-2 ledger, all of which are mutations
+gate: merge-gate-reviewer, per overview.rn's no-silent-flip rule
+^proposal ^execute-not-design>}
+
+{<The command, exactly, from the repository root: `bun run sprint:recall`. It takes no arguments; the entry point at packages/renown-recall/src/sprint.ts pins the query set at packages/renown-recall/sprint/queries.json, the report at fleet/reports/dogfood/rags.json and the history at fleet/reports/dogfood/rags-history.jsonl. The number it would produce is the third `structureAloneFraction` in that history, over the same eleven pinned queries, on a corpus that has grown from 341 to 1062 tracked renown documents since the second — and with it, for the first time, a `trend` computed over three points rather than two, which is the one number ADR-0031 §3 actually asks for. That number is the follow-up measurement this proposal is to be judged by. ^proposal ^the-command ^follow-up-measurement>}
+
+{<Two components follow the first and are design changes rather than executions, so they are named separately and not bundled into the one-line fix. First, a cadence: ADR-0031 §3 says "on a cadence" and names no interval, and this session found no scheduler of any kind in the repository, so an interval and a place to run it are genuinely owed — the smallest honest version is a named interval in the ADR plus one line in whatever check the fleet already runs, and it is an ADR amendment, which this corpus records as historically contentious under the governance hook. Second, coverage: two of eight held-out queries and two of the isolation record's six incidents fail on code-only corpora that index as zero documents, which no cadence repairs; the code-profile route both insight-atlas records independently name is the design work, and it belongs to whoever owns packages/renown-index, not to this experiment. ^proposal ^owed ^cadence ^code-profile ^not-bundled>}
+
+{<record: theory-result-close
+schema: soverain/research-theory@1
+id: T8-index-debt-outpaces-corpus-growth
+wave: 1
+measured: two historical sprint runs, both 2026-08-28, both 0.182 over eleven queries; zero runs since; 341 to 1062 tracked renown documents in eleven days; eight held-out queries today at 0.125 with all eight judgeable; five parse failures persisting at repository scope
+wrote: this section only, plus portraits/observations/2026-09-08-0321-opus-5-t8-recall-index-debt.rn and renown-agent-logs/2026-09-08-0321-opus-5-t8-recall-index-debt.rn
+next: run `bun run sprint:recall` under the gate for the third pinned point; re-run this dispatch prompt after N sessions for the second held-out point
+^result ^close>}

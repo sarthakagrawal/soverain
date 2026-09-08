@@ -1,0 +1,171 @@
+#!renown/1.1
+# T3 — the mandated harness loses to the lower-friction default path
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T3-harness-bypass-path-of-least-resistance
+program: research/process-integrity/overview.rn
+status: open
+explains: dispatch-task.ts/orchestrate.ts near-absence in git history, subagent_tasks.sqlite stale 18 days while TASK_STATUS.md reports it current
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: the harness (subagent/orchestrator-commands/dispatch-task.ts, orchestrate.ts) is used at the same rate relative to ad hoc Agent-tool calls regardless of the relative ceremony each requires — i.e. low usage reflects something other than friction (e.g. the harness was deliberately deprecated, or is simply unknown to most sessions). ^null-hypothesis>}
+
+## Theory
+
+{<H1: the harness requires strictly more setup than the SDK-native Agent tool — constructing a TaskRequest/OrchestrateRequest JSON with a mandatory test_content field, piping it through `echo | bun subagent/orchestrator-commands/...` — and under time or token pressure agents default to whichever path is available with less setup, so real usage of the mandated path has declined or never taken hold despite being written into CLAUDE.md as step 4 of the mandatory workflow. ^theory ^causal-claim>}
+
+## Predictions
+
+{<P1: `git log --all --grep` for the harness's command names (dispatch-task.ts, orchestrate.ts, TaskRequest, OrchestrateRequest) returns commits that mostly built or modified the harness itself, not day-to-day feature commits that used it. ^prediction ^p1>}
+
+{<P2: if any usage trend is visible over time (bucketed by week since the harness was built), it is flat-low or declining, not rising — a rising-then-plateaued trend would instead suggest simple lack of awareness (a different, non-friction cause) rather than active avoidance. ^prediction ^p2>}
+
+{<P3: reading dispatch-task.ts/orchestrate.ts shows the required TaskRequest shape (mandatory test_content = actual test source code, per CLAUDE.md) has a materially higher token/authoring cost than a typical direct Agent-tool prompt for a comparable task. ^prediction ^p3>}
+
+## Experiment
+
+{<Run `git log --all --oneline --grep='dispatch-task\|orchestrate\.ts\|TaskRequest\|OrchestrateRequest'` and separately count total commits per week over the same window, to get a normalized usage rate over time, not just a raw count. Read subagent/orchestrator-commands/dispatch-task.ts and orchestrate.ts to characterize required fields and their authoring cost (line count of a minimal valid TaskRequest with real test_content vs a typical Agent-tool prompt). Cross-check subagent_tasks.sqlite (`sqlite3 subagent_tasks.sqlite ".tables"` then inspect the tasks table) against TASK_STATUS.md's claims of currency — a real mismatch corroborates disuse independent of the git-log signal. ^experiment ^method>}
+
+{<Falsification: if harness usage is flat or rising in normalized terms, or the TaskRequest authoring cost is comparable to a typical direct prompt, reject T3 — investigate instead whether the harness was formally deprecated (search DECISIONS.rn) or whether awareness, not friction, is the gap (a different theory this program does not currently open — record it as a new candidate theory in Findings if so, rather than forcing it into T3). ^falsification>}
+
+## Proposed fix (if confirmed)
+
+{<Either (a) a thin generator that takes a one-line task description and a target file and emits a minimal valid TaskRequest JSON including a stub test_content, cutting authoring cost toward parity with a direct Agent-tool call, or (b) if the data instead shows the harness duplicates functionality the SDK-native Agent/Workflow tools now provide, propose retiring it via an ADR rather than continuing to mandate a path nobody takes — state which the evidence supports; do not default to "add more tooling" if the honest finding is "this mechanism is obsolete." ^proposed-fix ^either-repair-or-retire>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T3 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T3-harness-bypass-path-of-least-resistance.rn in full for the theory, predictions, and experiment design you are about to run).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: measure normalized harness-usage rate over time via git log, characterize the harness's authoring cost by reading its source, and cross-check subagent_tasks.sqlite against TASK_STATUS.md.
+
+Boundary — read this carefully:
+- You may READ anything in the repository.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T3-harness-bypass-path-of-least-resistance.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, or any file outside your two write targets.
+- Do NOT run git commit, git push, git merge, git branch -D, or any command that deletes or rewrites existing files. Read-only reconnaissance of subagent_tasks.sqlite (SELECT queries) is fine; do not write to it.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact proposed change (repair or retirement, per the theory file's proposed-fix note) and the follow-up measurement that would confirm it — do not implement the fix yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings
+
+{<record: theory-result
+schema: soverain/theory-result@1
+theory: T3-harness-bypass-path-of-least-resistance
+program: research/process-integrity/overview.rn
+wave: one
+run: Claude Opus 5, Claude Code, 2026-09-08, read-only over the tree
+verdict: H1 NOT SUPPORTED — one prediction of three confirmed, two falsified, and the theory cannot beat the base-rate null by construction
+scorecard: P1 falsified | P2 falsified | P3 confirmed
+methods: git log over all refs | sqlite3 SELECT over subagent_tasks.sqlite | byte and line measurement of the 24 committed request JSONs | source reading of schema.ts, dispatch-task.ts, worktree.ts
+^theory-result ^falsified ^wave-one>}
+
+### 1 — What the corpus actually shows
+
+{<The experiment's own instrument is the wrong one, and finding that is the first result. `git log --all --oneline --grep='dispatch-task\|orchestrate\.ts\|TaskRequest\|OrchestrateRequest'` returns exactly EIGHT commits out of 1411 on all refs. Seven of the eight are `chore(program): commit the … TaskRequest before dispatch`, dated 2026-08-19 and 2026-08-20, each adding one file under `specs/requests/plan-v2/`; the eighth is the R4 red-suite commit 6b1d303 of 2026-08-14, which carries three request JSONs alongside three test suites. NONE of the eight modifies the harness. The message grep sees only the standing practice adopted at DECISIONS.rn 2026-08-14 — commit the request before dispatching it — and is blind to dispatch itself. ^fact ^instrument ^eight-commits>}
+
+{<The harness's real footprint in git is the merge commit it writes itself. `subagent/worktree.ts:81` names every task branch `task/<taskId>`, and `worktree.ts:143` merges it with the message `Merge task/<branch> into <target>`. `git log --all --grep='^Merge task/'` returns NINETY-FOUR commits — the ground truth the experiment design missed by an order of magnitude. Their ISO-week distribution is 2026-W31: 35, 2026-W33: 53, 2026-W34: 6, and zero in every other week on record. The last one is 97442dd, 2026-08-20. ^fact ^ground-truth ^ninety-four-merges>}
+
+Normalized usage, harness merges per 100 commits on all refs, by ISO week (2026-W32 is excluded: zero commits on any ref, the repository was dormant):
+
+| week | commits | `Merge task/*` | per 100 | commits touching `*.test.ts` |
+|---|---|---|---|---|
+| W29 | 20 | 0 | 0.0 | 0 |
+| W30 | 42 | 0 | 0.0 | 0 |
+| W31 | 160 | 35 | 21.9 | 10 |
+| W33 | 232 | 53 | 22.8 | 33 |
+| W34 | 420 | 6 | 1.4 | 57 |
+| W35 | 201 | 0 | 0.0 | 49 |
+| W36 | 240 | 0 | 0.0 | 35 |
+| W37 | 96 | 0 | 0.0 | 28 |
+
+{<The shape is not the one T3 predicts. Usage is zero for two weeks, rises to a plateau of about 22 per 100 commits across two more, collapses by a factor of sixteen inside W34, and is exactly zero for the eighteen days since. That is a step function with a discrete break, not the flat-low or declining curve P2 names, and not the rising-then-plateaued curve P2 offers as its awareness-gap alternative either. ^fact ^step-function ^p2>}
+
+{<The database agrees with git to the hour and adds the exhaustion date. `subagent_tasks.sqlite` holds 139 tasks, 208 subtasks, 173 attempts and 138 task reports; `MIN(created_at)` is 2026-07-27T10:39:01.871Z and `MAX(created_at)` = `MAX(updated_at)` = 2026-08-21T02:44:48.590Z. The latest attempt row is dated 2026-08-21. Status counts are 98 completed, 2 failed, 39 in_progress — and those 39 have been in progress for between 18 and 43 days. ^fact ^sqlite ^exhausted>}
+
+{<The TASK_STATUS.md mismatch named in the theory header is CONFIRMED exactly as stated, and its mechanism is worse than staleness. The file's own header reads `> Generated: 2026-09-08T06:18:23.288Z` — today — over a database whose newest row is eighteen days old, and its Summary table reports `In Progress | 39` and `Pending | 0` with nothing marking those rows abandoned. The freshness of the generation timestamp is real and the currency it implies is false, because `writeDevelopmentPlan` re-renders the whole file from the DB on any invocation and stamps the render time, never the data time. Both artifacts are invisible to review: `.gitignore:27` ignores TASK_STATUS.md and `.gitignore:11` ignores subagent_tasks.sqlite, so neither the stale state nor the misleading timestamp can ever appear in a diff. ^fact ^mismatch ^corroborated ^gitignored>}
+
+### 2 — The prediction scorecard
+
+{<P1 FALSIFIED. It predicts the grep returns commits that "mostly built or modified the harness itself". Zero of the eight do. All eight are day-to-day programme commits that USED the harness — the pre-dispatch request commits of the renown completion run. P1 is wrong in its direction, and it is also the wrong measurement: the instrument it names undercounts real usage by 94 to 8. ^judgment ^confidence[1] ^p1-falsified>}
+
+{<P2 FALSIFIED. It predicts a trend that is "flat-low or declining, not rising". The normalized rate rises from 0.0 to 21.9 to 22.8, then steps to 1.4 and to zero. P2's own escape clause does not save it either: a rising-then-plateaued curve is offered as evidence for an awareness gap, and what the corpus holds is rise, plateau, and then a CLIFF — a shape whose natural cause is a discrete event, which is neither of the two mechanisms P2 contemplates. ^judgment ^confidence[1] ^p2-falsified>}
+
+{<P3 CONFIRMED, and confirmed strongly. The 24 request JSONs committed under `specs/requests/` run from 8,853 to 207,115 bytes with a median of 21,213; `test_content` accounts for 74 to 84 percent of every one of them (r4/task-1: 91,904 of 108,955 bytes; r3/epoch: 154,067 of 207,115 across 10 subtasks in 7 tasks; plan-v2/task-authorship-loop: 45,549 of 54,401). The fairest available comparator for a direct Agent-tool prompt is this programme's own nine dispatch prompts, written for tasks of comparable scope: 4,226 to 4,635 bytes, mean 4,366. The median TaskRequest is 4.9 times a typical Agent prompt and the largest is 47 times. The authoring cost is materially higher, exactly as P3 says. ^judgment ^confidence[0.95] ^p3-confirmed>}
+
+### 3 — The scoring gate, applied honestly
+
+{<T3 was never eligible for the flip gate, because its Experiment section names no margin in advance and the overview's scoring convention requires one ("beats a null model's log loss by a margin the experiment names in advance"). Recorded as a design defect in the theory, not as a result. ^judgment ^confidence[1] ^no-preregistered-margin>}
+
+{<Scored anyway, on the only labelling the corpus supports: one unit per active week, y = 1 if any `Merge task/*` landed that week, giving y = 0,0,1,1,1,0,0,0 over N = 8. The base rate is 0.375 and the null log loss is L0 = 0.6616 nats. T3's causal feature is authoring cost, and authoring cost is TIME-INVARIANT across the whole window: `subagent/schema.ts` was written at the 2026-07-27 scaffold and touched twice since, once to add recursive delegation (4b709ea, 2026-08-19) and once for a conformance pin (98ac30b, 2026-08-20), neither changing the required TaskRequest shape. A time-invariant feature yields a constant predictor, the best constant predictor is the base rate, so L_T3 = L0 = 0.6616 and the margin is exactly 0.000. T3 cannot beat the null on a time-structured outcome, by construction rather than by bad luck. ^judgment ^confidence[0.9] ^log-loss ^zero-margin>}
+
+{<For contrast and NOT as a test — it is fitted in sample on the same eight points — a predictor keyed to the discrete break (p = 0.9 during the renown completion programme, W31 through W34; p = 0.05 otherwise) scores L = 0.0716. The gap between 0.6616 and 0.0716 is the size of the time structure that T3's mechanism has no way to express. N = 8 admits no held-out split, so no theory in this shape can clear a real bar on this corpus; the honest report is UNDERPOWERED for the log-loss protocol and FALSIFIED on its own predictions. ^judgment ^confidence[0.85] ^underpowered ^in-sample-only>}
+
+### 4 — Why the friction account fails, in the corpus's own words
+
+{<The single bypass episode for which the actor's contemporaneous reasoning survives explicitly EXCLUDES authoring cost. DECISIONS.rn 2026-08-29 records: the plan named `dispatch-task.ts --auto-merge` as the implementation route, the harness "was usable in principle — `claude` resolves at `/Users/atlantic-01/.local/bin/claude` and the TaskRequest schema was read and understood — and it was NOT used", because the harness provisions worktrees and branches inside the authority checkout, which another session had taken. The orchestrator then re-imposed the harness's two load-bearing disciplines by hand. That is a session which had already paid T3's alleged cost — it read and understood the schema — and bypassed for a reason T3 does not contain. ^fact ^decision-record ^against-h1>}
+
+{<The theory's fallback explanation for the harness's disuse is refuted: it was not deprecated. DECISIONS.rn 2026-08-19 adopts model policy §8 with an explicit interim ruling that repo-side implementation "continues on the recorded local harness policy — Sonnet-5 executors via `dispatch-task.ts`/`orchestrate.ts`", ending automatically only when Phase 0 and ratification item R4 land. dev_status.rn:464 records R4 as "ratified in principle; ceremony OWED". The retirement condition has not fired. The harness is, on the record, still the mandated route, and has been used zero times in eighteen days. ^fact ^not-deprecated ^h0-branch-refuted>}
+
+{<The "no work of the right shape remained" defence is refuted by the control column. Commits touching `*.test.ts` were 10, 33 and 57 in the three harness-active weeks and 49, 35 and 28 in the three silent ones; as a share of all commits, test-bearing work ROSE from 6.3 percent in W31 to 24.4 percent in W35 and 29.2 percent in W37. TDD-shaped implementation work did not stop when the harness did — it grew, and none of it went through the harness. ^fact ^control ^work-mix>}
+
+{<The awareness branch of H0 is partially supported and is the one branch this experiment can corroborate. AGENTS.md — the file the repository's own instructions name as required reading before any agent acts — contains no occurrence of "harness", "subagent", "dispatch" or "orchestrat". The mandate exists only in the machine-global `/Users/atlantic-01/.claude/CLAUDE.md`, which is outside the repository and absent from any clone; and `dispatch-task.ts:118` runs `rm -f <worktree>/CLAUDE.md` on every provisioned worktree, so an executor is structurally guaranteed never to read the workflow that dispatched it. Across the 119 files in renown-agent-logs/ (2026-09-02 to 2026-09-08, one per agent session), the strings dispatch-task, orchestrate.ts and TaskRequest appear ZERO times. ^fact ^awareness ^absent-from-agents-md>}
+
+### 5 — What the break actually was
+
+{<A discrete, dated, recorded event sits at the cliff. DECISIONS.rn 2026-08-20 records that at 21:23 a dispatched executor set `core.bare = true` on the SHARED git config — worktrees share `.git/config` with the parent — producing a commit with an EMPTY TREE and breaking every work-tree operation in the main checkout until the flag was reset. The last `Merge task/*` in git is dated that same day; the last row written to subagent_tasks.sqlite is 2026-08-21T02:44:48Z, hours later; there is nothing after it. The harness went silent within hours of the one incident in which it damaged the checkout its user was standing in. ^fact ^core-bare ^the-break>}
+
+{<The guard was queued and never built, which is why the silence held. The decision record queues "a worktree provisioning guard that pins `core.bare=false` (or forbids executor writes to shared config) before spawn, and a post-commit assertion that a commit's tree is non-empty". A grep of the whole `subagent/` tree for `core.bare` returns nothing. Eighteen days later the hazard is exactly as it was, and so is the disuse. ^fact ^guard-never-built ^confirms(the-repair-follows-the-defect-unlinked)>}
+
+{<The surrounding practice then moved somewhere the harness cannot follow. `git worktree list` shows 25 live worktrees and `git for-each-ref refs/heads` 25 branches — 10 of them `build/*`, and ZERO named `task/*`. The repository's working style is now many concurrent hand-cut worktrees under a one-checkout-per-session rule (DECISIONS.rn 2026-09-07; plans/PLAN_clean-working-state_20260907.rn), while the harness provisions its worktrees and merges its branches inside the authority checkout against a shared `.git/config`. Those two models are incompatible, and the 2026-08-29 deviation is the record of a session discovering that at run time. ^judgment ^confidence[0.85] ^structural-incompatibility>}
+
+{<record: candidate-theory
+schema: soverain/research-theory@1
+id: T10-shared-substrate-abandoned-after-first-trust-incident
+program: research/process-integrity/overview.rn
+status: proposed, not opened by this agent
+raised-by: T3 wave one, as the falsification clause of T3 directs
+H1: a tool that mutates state SHARED with the operator's own checkout is abandoned outright at its first damaging incident rather than repaired, because the cost of the incident is paid by the operator and the cost of the repair is paid by whoever would use the tool next; and once abandoned it cannot be re-adopted, because the surrounding practice adapts to its absence in a direction the tool's own design forbids
+predicts: usage of such a tool is a step function with a break at a dated incident, never a decay | the queued guard for that incident is never built | the practice that replaces it acquires a structural property the tool cannot satisfy
+would-falsify: a harness incident of comparable severity followed by repair and resumed usage | a decay rather than a step at some other tool's abandonment | the 25-worktree practice predating rather than following 2026-08-20
+distinguishes-from: T3 by time structure — T3's cause is constant and cannot produce a step; this one predicts the step and dates it
+^candidate-theory ^not-opened ^for-the-user>}
+
+{<record: incidental-finding
+schema: soverain/incidental-finding@1
+subject: the mandatory test_content clause contradicts the ADR that governs it
+found-by: T3 wave one, while measuring P3
+not-a-fix-proposal: deliberately — T3 is falsified, and a repair justified by a falsified theory is exactly the move this programme exists to catch; this is recorded for the user and for T2, which is the theory that owns prose policy without mechanism
+^incidental-finding ^routed-to-t2>}
+
+{<The contradiction, stated exactly. `/Users/atlantic-01/.claude/CLAUDE.md:14` reads "Note: Every TaskRequest subtask MUST include `test_content` (the actual test source code)." `adr/0002-test-content-in-subtask.rn` was AMENDED on 2026-07-05 to the opposite: commit 18aa1c6 made the field optional (`"test_content?": "string"`, DB column `TEXT NOT NULL DEFAULT ''`), "so test files can instead be pre-committed to the repo before dispatch", with the TDD intent preserved by `check-test-integrity.ts` rather than by the field. The code matches the ADR, not the mandate: `dispatch-task.ts:126-144` writes `test_content` to disk only when the file is absent, and when the file EXISTS and `test_content` is empty it backfills the DB from disk. DEVELOPMENT_PLAN.rn:279 states the gap in one line of its own — "**Every subtask has real `test_content`** (process rule; schema does not enforce it)". So the 74-to-84 percent of every request payload that P3 measures is imposed by a prose sentence that its own ADR retired five weeks before the corpus window opened, and the cheap path it forbids has been sitting in the dispatcher the whole time. It also generated its own failure class: DECISIONS.rn 2026-08-14 records that a stale mirrored `test_content` would have blocked every executor commit, and adopts a further standing practice — re-mirror the bytes before every dispatch — to keep a copy the harness never needed. ^fact ^judgment ^confidence[0.9] ^prose-over-adr ^revises(capitals-are-enforcement)>}
+
+{<record: theory-result-close
+schema: soverain/theory-result@1
+theory: T3-harness-bypass-path-of-least-resistance
+disposition: T3 stays open in the file and is NOT recommended for a fix; wave one returns a clean negative
+carried-forward: P3's cost measurement is sound and reusable by any successor theory | the T10 candidate above is the shape the data wants | the incidental finding belongs to T2
+re-run: this prompt is re-runnable; the measurement that would change the verdict is a single `Merge task/*` commit dated after 2026-08-20, or a recorded bypass whose stated reason IS authoring cost
+^theory-result ^closed ^negative-result>}

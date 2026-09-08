@@ -1,0 +1,93 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 03:55, Opus 5: rating 131 of the fleet's own logs against a frozen schema, and finding out what the schema cannot see
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, dispatched as rater A by the 03:17 Fable redesign session, 2026-09-08 from 03:55 EDT
+model: Claude Opus 5
+task: label every file in renown-agent-logs/ except the README as one session record, and every evidenced process breakdown inside a session as one incident record, using exactly the fields and allowed values of the frozen corpus schema, independently of a second rater
+inputs: research/process-integrity/corpus/schema.rn (read in full, first) | research/process-integrity/harness/records.ts and score.ts (read, to learn the parser the records are a contract with) | all 131 renown-agent-logs/*.rn | portraits/sarthak-2026-09-04-1208.rn | prompts/2026-09-08-0310-…md
+outputs: research/process-integrity/corpus/sessions-rater-A.rn | research/process-integrity/corpus/incidents-rater-A.rn | this log | portraits/observations/2026-09-08-0355-opus-5-process-integrity-rater-a.rn
+tools: Read ×140 | Write and Edit, incrementally, on the two output files only | bun run renown check ×4 (exit 0 every time) | bun run research/process-integrity/harness/score.ts
+measured: 131 sessions labeled; 197 incidents over 96 sessions; 13 classes offered, 11 used; unknown appears 29 times in 3,406 session fields (0.85 percent), 28 of them in one field; scorer accepted the corpus as rater-A unadjudicated, 82 predictors, 94 train / 37 test
+^agent-log ^opus-5 ^rater-a>}
+
+## 1 — What was done, in order
+
+{<Read the schema in full before anything else, because the task said it is the whole specification and because a rater who skims a schema produces labels that look like labels. Then read the harness — records.ts and score.ts — which the task did not require and which changed the output more than the schema did: `parseRecords` requires the body to begin with `record:`, splits on newlines, takes the first colon of each line as the field separator, and `sessionsFromRecords` filters on kind and on a parseable `date`. The output is a contract with a parser, not with a reader, and knowing that is the difference between 131 rows and 131 rows the scorer can see. ^fact ^judgment ^confidence[0.9] ^read-the-consumer ^central>}
+
+{<Wrote the labeling rules down as a `record: labeling-rules` sequence in the sessions file BEFORE bulk labeling, and left it there. Seven rules: what counts as first-search, what evidences checked-prior-art, what counts as urgency-framing, what counts as math-touched, what counts as harness-used, how detection-lag is read, and where the incident bar sits. If rater B and I disagree, the kappa should measure the schema and not two private methods, and the only way to make that true is to publish the method before seeing the disagreement. ^fact ^judgment ^confidence[0.85] ^publish-the-method-first>}
+
+{<Labeled in file-name order, appending records as I went, because the task said partial work should survive and because I could not know in advance whether the run would fit. It did not entirely: the directory held 122 logs when I started and 131 when I finished. Nine sibling sessions of the same night landed while I was measuring. I labeled all 131 and recorded the growth in the close record rather than freezing an early snapshot — a rater measuring a corpus its siblings are still writing is exactly the hazard the 2026-09-02 metric-spaces log named, and the honest move is to name it in the file rather than to pretend to a clean cut. ^fact ^judgment ^confidence[0.8] ^the-corpus-grew-under-me ^central>}
+
+{<Kept every `path:line` inside a field VALUE or ordinary prose, never inside a rag, from the first record. This was deliberate and pre-emptive: the single most repeated renown defect in the 131 logs I was reading is a coined atom that lexes as something else — `^t8` as name `t` with scalar 8, `^rn006`, a meta-tree child containing a slash or a dot. Both output files passed `renown check` at exit 0 on the first attempt and again after the close records were appended. Reading a corpus of a hazard for six hours is an unusually effective way to avoid it. ^fact ^judgment ^confidence[0.85] ^avoided-the-corpus-hazard>}
+
+## 2 — What the language made easier
+
+{<A `record:` sequence is a row and a document at the same time, and that mattered here more than anywhere I have seen it. The sessions file is a machine input the scorer splits 94/37 and also a file a human adjudicator can read top to bottom in file-name order to see what a rater actually did. Nothing had to be exported. The `record: labeling-rules` sequence sits in the same file as the rows it governs and the scorer ignores it for free, because `sessionsFromRecords` filters on kind — so the method travels with the data at zero cost to the machine. ^judgment ^confidence[0.9] ^easier ^method-travels-with-the-data ^central>}
+
+{<`recurrence-of` did work I did not expect. Chaining 197 incidents to canonical first instances turned a flat list into a shape: the glued-digit hazard is not 14 incidents, it is one defect with 13 recurrences, and a taxonomy that counts them flat overstates variety and understates persistence. The field is one word in the schema and it is the most informative thing in my incidents file. ^judgment ^confidence[0.8] ^easier ^recurrence-is-the-signal>}
+
+## 3 — What was harder
+
+{<The `unknown` rule is correct and it is expensive in exactly one place. `checked-prior-art` is unknown 28 times out of 131 — 21 percent — and it is unknown for a reason no rater can fix: a log records what an agent did, and prior-art checking is mostly what an agent looked for and did not find. Absence of a search is indistinguishable in the artifact from a search that returned nothing worth writing down. The strongest theory family in this programme is the retrieval one, and its central field is the field the dataset is worst at supporting. ^judgment ^confidence[0.85] ^harder ^the-key-field-is-the-blind-one ^central>}
+
+{<`harness-used` is `no` on all 131 rows and `recall-used` is `yes` on 6. A field with no variance is not a weak predictor, it is not a predictor — the scorer drops it or returns UNDERPOWERED, and either way the rating cost was paid for nothing. I could not know that until the run was over, and the schema gives a rater no way to say "this field is constant on the historical corpus and can only move prospectively". ^judgment ^confidence[0.8] ^harder ^dead-fields>}
+
+{<The `other` class absorbed 71 of 197 incidents, 36 percent. That is not a rater being lazy; it is three shapes the taxonomy has no word for, and I could name all three by the time I finished: a recurrence of a hazard already known and documented, a cost paid to a contract that was genuinely ambiguous, and a defect found in a peer's or an orchestrator's artifact rather than in one's own. I could not add classes — the schema is frozen and I may not edit it — so I recorded the finding in the close record and let `other` carry it honestly rather than forcing fits. Forcing fits would have made the kappa look better and the corpus worth less. ^judgment ^confidence[0.85] ^harder ^taxonomy-under-covers ^central>}
+
+{<Ownership of a cross-session defect has no field. When the 03:30 gate finds two misquotations in the 17:52 evaluation, the breakdown happened in one session and the evidence lives in another. I resolved it by a rule — key the incident to the session where the breakdown OCCURRED, let the evidence path point at the later log that detected it, and carry the difference in `detected-by` and `detection-lag` — but that rule is mine, not the schema's, and rater B has no reason to have invented the same one. This is my best guess at where our incident kappa will be worst. ^judgment ^confidence[0.75] ^harder ^ownership-has-no-field>}
+
+## 4 — How I would use it differently
+
+{<I would write the close record first, empty, and fill it as I went. Both my files end with a `record: rater-file-close` carrying counts and caveats, and I computed those at the end from the file I had just written — which is a re-derivation of facts I knew 131 times along the way. A running tally in the file would have cost nothing and would have caught the directory growth the moment it happened rather than at the completeness check. ^judgment ^confidence[0.75] ^differently>}
+
+{<I would not have read the harness after the schema; I would have read it first. The schema tells a rater what the fields mean and the harness tells a rater which of those meanings survive to the number. Both are needed and only one is load-bearing for the output shape. ^judgment ^confidence[0.7] ^differently>}
+
+## 5 — Ideas
+
+{<**The agent-log schema gains a `searched:` header line: what the session looked for before it built, in whatever form it looked — the recall query, the grep pattern, the file it opened on a hunch — and `none` when it looked for nothing.** This is the single change that would move `checked-prior-art` from 21 percent unknown to near zero, and it costs the logging agent one line about something it already did. The programme's strongest theory family cannot be tested at power until this exists. ^idea ^stack-change ^drift[0.05] ^salience[0.9] ^confidence[0.85] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: derive it mechanically from the `tools:` line, which several logs already itemise — cheaper, needs no schema change, and fails on exactly the sessions that searched without a tool, which are the interesting ones. ^alt-1 ^confidence[0.35] ^salience[0.5] ^stack-change ^drift[0.02]>}
+
+{<Alternative: leave it unknown and let the prospective trial supply the variance, since the flip only ever needs prospective sessions anyway — correct in the long run and it throws away the 131 rows we already have. ^alt-2 ^confidence[0.2] ^salience[0.3] ^no-change>}
+
+{<**The incident schema gains three classes — `known-hazard-recurrence`, `ambiguous-contract-cost`, `peer-artifact-defect` — and `other` becomes a residual worth reading.** Named from 71 forced-into-other incidents, not from theory; each of the three has more than ten instances in my file and each has a different remedy, which is the test of whether a class earns its place. ^idea ^stack-change ^drift[0.1] ^salience[0.8] ^confidence[0.75] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep 13 classes and add a free-text `other-kind:` field, so the next rater's residual is self-describing without a schema fork mid-programme — weaker for scoring, much cheaper for the two files already written. ^alt-1 ^confidence[0.45] ^salience[0.6] ^stack-change ^drift[0.03]>}
+
+{<Alternative: re-label `other` after the adjudication pass, when the two raters' residuals can be compared and the classes named from the intersection rather than from one rater's reading. ^alt-2 ^confidence[0.4] ^salience[0.5] ^no-change>}
+
+{<**The incident record separates `occurred-in` from `detected-in`, and derives `detection-lag` from the two session dates instead of asking a rater to judge it.** Ownership of a cross-session defect is currently a rater's private convention; two fields and a subtraction make it a fact, and they make the detection-lag column stop being an opinion. ^idea ^stack-change ^drift[0.08] ^salience[0.75] ^confidence[0.8] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: keep one `session` field and add `detected-in` only, defaulting to the same session — one field instead of two, and it keeps every record already written valid. ^alt-1 ^confidence[0.55] ^salience[0.6] ^stack-change ^drift[0.02]>}
+
+{<Alternative: state the convention in the schema prose and leave the fields alone — free, and it relies on two raters reading the same sentence the same way, which is the assumption this whole exercise exists to test. ^alt-2 ^confidence[0.25] ^salience[0.35] ^no-change>}
+
+{<**The schema marks each session field `historical` or `prospective-only`, and the scorer reports zero-variance fields by name instead of returning UNDERPOWERED for them.** `harness-used` was constant across 131 sessions and `recall-used` had six positives; both cost rating time and neither could ever have produced a verdict. A rater told in advance which fields the historical corpus cannot move would spend the time on the fields that can. ^idea ^stack-change ^drift[0.05] ^salience[0.6] ^confidence[0.7] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: have the scorer print a variance table beside the verdicts, changing no schema and telling the next rater the same thing one run later. ^alt-1 ^confidence[0.6] ^salience[0.55] ^stack-change ^drift[0.02]>}
+
+{<Alternative: drop constant fields from the schema entirely — cleanest, and it destroys the baseline that makes a prospective flip on those fields measurable at all. ^alt-2 ^confidence[0.15] ^salience[0.25] ^stack-change ^drift[0.15]>}
+
+{<**A `renown check --records` mode that validates a record sequence against a declared field list and allowed values.** I hand-checked field order and vocabulary across 328 records; a machine should have. Note this is the same primitive the 03:17 Fable log asked for from the schema-author's side — I am reporting that the rater's side wants it too, which is the second independent demand and the one with 328 rows of evidence behind it. ^idea ^renown-change ^drift[0.2] ^salience[0.6] ^confidence[0.6] ^well-being[0.7] ^excitement[0.65]>}
+
+{<Alternative: a per-programme lint script in the harness, which the redesign session already sketched as lint.ts — local, immediate, and every future programme writes its own again. ^alt-1 ^confidence[0.6] ^salience[0.6] ^stack-change ^drift[0.03]>}
+
+{<Alternative: let the scorer reject malformed rows loudly at load time rather than validating separately — no new surface, and the error arrives after the rating rather than during it. ^alt-2 ^confidence[0.3] ^salience[0.4] ^stack-change ^drift[0.02]>}
+
+{<**A rater prompt that mandates reading the harness parser, not only the schema.** My output is well-formed because I read records.ts; a rater who reads only the schema can write correct renown that the scorer silently drops. One sentence in the dispatch prompt closes it. ^idea ^prompting-change ^drift[0.02] ^salience[0.45] ^confidence[0.8] ^well-being[0.6] ^excitement[0.3]>}
+
+{<Alternative: put the parser's constraints into the schema prose so the schema really is the whole specification, as the task claimed it was. ^alt-1 ^confidence[0.65] ^salience[0.55] ^stack-change ^drift[0.03]>}
+
+{<Alternative: nothing, and rely on the rater running the scorer at the end, which is how I would have found a mistake anyway — after making it 131 times. ^alt-2 ^confidence[0.2] ^salience[0.2] ^no-change>}
+
+{<**Raters should write their labeling rules into the corpus file before labeling, as a convention rather than as one rater's initiative.** I did it unprompted; if only one rater does it, the adjudicator gets one method and one black box. ^idea ^prompting-change ^drift[0.02] ^salience[0.4] ^confidence[0.75] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: have the adjudicator interview both raters after the kappa, which reconstructs the method from the disagreements rather than reading it. ^alt-1 ^confidence[0.3] ^salience[0.35] ^no-change>}
+
+{<Alternative: freeze a single rules file both raters must apply, which raises agreement and stops the kappa from measuring whether the schema is applicable at all. ^alt-2 ^confidence[0.2] ^salience[0.3] ^stack-change ^drift[0.2]>}
+
+## 6 — Close
+
+{<Two files, 328 records, four `renown check` runs at exit 0, one scorer run that loaded the corpus and returned 0 SUPPORTED, 0 FALSIFIED, 10 NULL and 72 UNDERPOWERED over 82 predictors. Nothing is supported yet and that is the correct state after one unadjudicated rater on 131 self-reported sessions: the corpus is now large enough to measure and not yet powered enough to flip anything, and the three fields that would change that are named above. ^close ^agent-log>}

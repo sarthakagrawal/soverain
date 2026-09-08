@@ -1,0 +1,169 @@
+#!renown/1.1
+# T7 — load-bearing invariants are tacit, not machine-checked
+
+{<record: research-theory
+schema: soverain/research-theory@1
+id: T7-tacit-invariants-not-machine-checked
+program: research/process-integrity/overview.rn
+status: open
+explains: the six-week, two-refutation history of words-are-vector-spaces.rn and other mathematical/design claims repeatedly misapplied by agents
+^theory ^open>}
+
+## Null hypothesis
+
+{<H0: the rate at which agents misapply the repository's mathematical or design invariants (the vector-space construction, scale types) is unrelated to whether a machine-checkable rule exists for that invariant — errors are as likely on machine-checked ground as on prose-only ground, so the fix is not "add a checker" but something about the difficulty of the ideas themselves or the agents reasoning about them. ^null-hypothesis>}
+
+## Theory
+
+{<H1: invariants stated only in prose (a paragraph in a README, an ADR, or a proposal) get violated repeatedly across sessions until a human corrects them by hand, because nothing short of full human review catches the violation — while invariants with an actual checker (a `renown check` rule, a type-system constraint, a lint) are violated rarely because the agent gets immediate, mechanical, pre-human feedback. The vector-space history is the sharpest instance: the "frame declaration," "four-of-seven verdict," and "transcendence gap" were each withdrawn only after specs/normative §8.1-8.4's actual construction (the free vector space on rag paths) was read carefully by a human-guided pass, not caught automatically at any point in between. ^theory ^causal-claim>}
+
+## Predictions
+
+{<P1: cataloging every "supersession"/"withdrawn"/"refuted" marker across proposals/*.rn and reviews/*.rn shows these cluster on claims about mathematical/design structure that had no corresponding test, lint, or type check at the time, and rarely on claims a build/lint/test step would have caught immediately. ^prediction ^p1>}
+
+{<P2: for the words-are-vector-spaces history specifically, each wrong turn (the frame declaration, the four-of-seven verdict) was internally consistent with the prose spec as written at the time — i.e. a careful mechanical reader following only the stated rules could not have derived the error; only a fuller model (the human's) caught it — meaning a naive lint would not have sufficed and the checker has to encode the actual §8.1-8.4 construction, not just internal consistency. ^prediction ^p2>}
+
+## Experiment
+
+{<Catalog every supersession/withdrawal/refutation marker in proposals/*.rn and reviews/*.rn with an approximate date and topic (grep for "supersede", "withdrawn", "refuted", "errata"). For each, classify whether a machine check (test, lint, type rule, `renown check` rule) existed for that claim class at the time of the error, by searching for corresponding coverage in the same area of the codebase. Compute the correction rate (corrections per unit time, or per proposal count) for the checked vs unchecked claim classes and frame it in the log-loss convention from overview.rn: model "has-a-checker predicts no-correction-needed" against the null model using the overall correction base rate; pre-registered margin: actionable only if unchecked classes show materially more corrections (at least 2x) with at least 5 examples per class. Read specs/normative/definition-protocol-1.0.md and the relevant §8.1-8.4 material referenced by words-are-vector-spaces.rn to understand what a checker would actually need to encode. ^experiment ^method ^pre-registered-margin>}
+
+{<Falsification: if checked and unchecked claim classes show comparable correction rates, or there are too few checked-claim examples to compare (report underpowered), reject — the math-error pattern is about problem difficulty or agent reasoning depth, not enforcement, and a checker would not obviously help. ^falsification ^underpowered-clause>}
+
+## Proposed fix (if confirmed)
+
+{<Prototype ONE deterministic checker for the specific error class in the vector-space history — e.g. a rule (in `renown check` or a standalone lint) that flags a scale-type claim not expressed in terms of the free-vector-space-on-rag-paths construction from specs/normative §8.1-8.4 — and test it by hand against the historical corpus of wrong turns (the frame declaration, four-of-seven verdict, transcendence gap) to report how many it would have caught before a human needed to intervene. Do not build a general "math checker"; scope to the one demonstrated failure class and report the hit rate honestly, including false positives/negatives. ^proposed-fix ^scoped-prototype>}
+
+## Dispatch prompt
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are running experiment T7 of the process-integrity research program (read research/process-integrity/overview.rn first for the scoring convention and gate rule; read research/process-integrity/theories/T7-tacit-invariants-not-machine-checked.rn in full for the theory, predictions, and experiment design you are about to run — you must also read specs/normative/definition-protocol-1.0.md and the words-are-vector-spaces.rn history it references before scoring the corpus, since this theory's central case depends on understanding the actual construction).
+
+Run the experiment exactly as designed in the "## Experiment" section of that file: catalog corrections in proposals/*.rn and reviews/*.rn, classify by checker presence, compute the correction-rate comparison in the log-loss framing.
+
+Boundary — read this carefully:
+- You may READ anything in the repository.
+- You may WRITE only: (a) new sequences appended under the "## Findings" heading of research/process-integrity/theories/T7-tacit-invariants-not-machine-checked.rn — create that heading at the end of the file if not already there, never edit any sequence that precedes it; (b) your own portraits/observations/ and renown-agent-logs/ files as required by the standing preamble above. If you prototype a checker as the proposed fix, write it as a NEW standalone file (name it in your Findings entry) — never touch the existing math/spec files themselves.
+- Do NOT edit research/process-integrity/overview.rn, any other theories/*.rn file, specs/normative/*, proposals/words-are-vector-spaces.rn, or any file outside your write targets.
+- Do NOT run git commit, git push, git merge, git branch -D, or any command that deletes or rewrites existing files.
+- If you conclude the theory is supported, append a `record: process-fix-proposal` sequence (schema soverain/process-fix-proposal@1) under Findings naming the exact scoped-prototype checker and its measured hit rate against the historical corpus — do not merge or wire it into the real check pipeline yourself.
+- If underpowered or falsified, say so plainly in a `record: theory-result` sequence; a clean negative result is a valid, useful outcome of this program.
+
+Report the file paths of everything you wrote when you finish.
+```
+
+## Findings
+
+### Wave 1 — 2026-09-08, Claude Opus 5
+
+{<record: theory-result
+schema: soverain/theory-result@1
+theory: T7-tacit-invariants-not-machine-checked
+program: research/process-integrity/overview.rn
+wave: one
+agent: Claude Opus 5 (Claude Code), 2026-09-08, read-only over the tree; wrote only this section, one prototype file, one observation and one agent log
+corpus: proposals/*.rn and reviews/*.rn on main at 3ce6c3c (45 files, all of them read or grepped), plus proposals/words-are-vector-spaces.rn and reviews/words-are-vector-spaces-math-check.rn on branch docs/words-are-vector-spaces at 004e852 (worktree .worktrees/vector-space-repair), plus specs/normative/renown-spec-1.0.md §5.2 and §8.1-8.5, specs/normative/renown-spec-1.1.md §8-§9, specs/normative/definition-protocol-1.0.md
+verdict: UNDERPOWERED on the theory's own pre-registered margin, and therefore NOT actionable under the program's flip gate — but underpowered for a structural reason the theory did not anticipate and that is itself the wave's most useful result, and with predictions P1 and P2 separately dispositioned below
+correction-events-catalogued: 73
+checked-arm-correction-events: 0
+checked-arm-adjudicated-claims: 0
+log-loss-margin: 0.0000 — the feature the theory scores on has zero variance over every unit the corpus labels
+prototype: research/process-integrity/prototypes/check-vector-space-claims.ts — built, run, measured; NOT proposed for the check pipeline under this result
+^theory-result ^underpowered ^wave-one>}
+
+### What was catalogued, and how
+
+{<The unit is a CORRECTION EVENT: one identifiable claim asserted in a repository document that a later document in `proposals/` or `reviews/` marks withdrawn, superseded, refuted, re-scoped, corrected or amended-as-wrong. Seventy-three were catalogued from seven sources, each of which itemises its own findings, so the count is the corpus's adjudication and not this agent's reading: the seventeen-row disposition table of `proposals/words-are-vector-spaces.rn` §4 (ten rows carry a correction, seven say "kept" or "stands"); the fifteen checks of `reviews/words-are-vector-spaces-math-check.rn` (nine REFUTED, two UNSUPPORTED, four CONFIRMED); the nine numbered DEFECTs and nine smaller verified defects of `reviews/design-exploration-critique.rn`; the six passes of the ADR-0045 design gate, whose F and U cells across T1-T22 are twenty-one events over one hundred and thirty-two adjudications (pass 1 F=2 U=3, pass 2 F=1 U=5, pass 3 F=2 U=3, pass 4 F=0 U=3, pass 5 F=0 U=2, pass 6 F=0 U=0, each pass's vector quoted in the next pass's own header); the six findings of `reviews/noir-math-gate-verdict.rn`; the two self-referential count corrections of `reviews/noir-and-home-evaluation-errata.rn`; the three blockers of `reviews/readme-v2-review.rn`; and the two major findings of `reviews/portrait-one-shot-gate-verdict.rn`. The two quotation defects of `reviews/noir-and-home-evaluation-errata-2.rn` are the same two events as the noir gate's finding g-001 and are counted once. ^method ^catalog ^fact ^confidence[0.9]>}
+
+{<Each event was classified by CHECKER DISPOSITION at the time the wrong claim was written, in three levels rather than the two the experiment names, because the corpus forced the third open. {<**A — a checker was in force**: a deterministic check ran on the artifact as a matter of course. In this tree that is `bun run renown check` (RN001-RN008: sequence closure, tag-token well-formedness, modifier grammar, laminarity, unique targets, graph validity), which the standing preamble requires of every `.rn` an agent writes, plus the re-derivation commands a merge gate runs on a branch. ^definition>} {<**B — a checker exists but the artifact was never submitted to it**: the code that would have caught the claim is in this repository and was not pointed at the document. ^definition>} {<**C — no checker exists** for the claim class at all. ^definition>} ^method ^three-levels ^confidence[0.9]>}
+
+| Level | Correction events | What the class contains |
+|---|---|---|
+| A — checker in force | **0** | syntax, graph validity, modifier grammar, host partition, digest and byte-identity of protected text, sequence counts across commits, suite pass-to-baseline |
+| B — checker exists, artifact not submitted | **7** | `renown index` RX008 and RX006 on the eight design-exploration rag declarations (critique defects 4, 5 and 6); `fleet attest` on quotations whose sequences carry no `^verbatim` (noir gate g-001, two events); `fleet attest` on an agent-authored door and a carried source document (portrait one-shot gate, two events) |
+| C — no checker exists | **66** | mathematical structure, design invariants, vocabulary-declared shape rules, self-referential counts, citation targets, cross-file consistency |
+
+{<Level A was measured, not assumed: `bun run renown check` was run on all forty-five files of `proposals/` and `reviews/` in this session and returned PASS=45, FAIL=0. No correction event anywhere in the catalogue corrects a claim in level A's classes. The gates say the same in their own voice — the noir merge gate reports "the document parses clean at exactly 244 top-level sequences at every commit; every added file checks silent", and the vector-space math check reproduced the extraction sketch's output "identical ... byte for byte" under `diff`, the registry pool probe's line verbatim, and five of Sarthak's quotations byte-exact. Where a machine ran, it found nothing to correct. ^fact ^measured ^level-a-is-empty ^confidence[0.95]>}
+
+### The log-loss framing is not computable here, and that is the finding
+
+{<The experiment asks for the model "has-a-checker predicts no-correction-needed" scored against a null model predicting the base rate. It cannot be scored, and the reason is structural rather than a shortage of data. Every unit the corpus actually LABELS — every adjudicated claim in every itemised gate — sits in level C. The ADR-0045 gate's one hundred and thirty-two adjudications are twenty-two design invariants read six times by a human-directed reviewer; the math check's fifteen are mathematical propositions read by a human-directed reviewer. Not one of the one hundred and forty-seven has a checker. The feature the theory scores on is CONSTANT across the entire labelled set, so the theory's model is numerically identical to the null model and the margin is exactly zero. ^finding ^non-identifiability ^headline ^confidence[0.9] ^lode-bearing[0.9]>}
+
+| Sub-corpus | N | y=1 | base rate | L(null) | L(theory) | margin |
+|---|---|---|---|---|---|---|
+| ADR-0045 design gate, T1-T22 × 6 passes | 132 | 21 | 0.1591 | 0.4382 | 0.4382 | 0.0000 |
+| words-are-vector-spaces math check, 15 checks | 15 | 11 | 0.7333 | 0.5799 | 0.5799 | 0.0000 |
+| pooled | 147 | 32 | 0.2177 | 0.5240 | 0.5240 | 0.0000 |
+
+{<The reason the checked arm is empty is not that checked claims are correct more often in some way the corpus could measure. It is that a claim with a checker never reaches a gate as an adjudicated item: it is resolved at authoring time, before the document is written, and leaves no record. The corpus of corrections is, by construction, a corpus of things no machine looked at. A design that samples corrections and then asks which had checkers is sampling on the dependent variable, and this wave discovered that by running it. Any second wave has to sample CLAIMS, not corrections — which means enumerating a document's assertions before knowing which ones went wrong, and that enumeration does not exist for any document in this tree. ^judgment ^sampling-on-the-dependent-variable ^confidence[0.85] ^what-a-second-wave-needs>}
+
+{<The pre-registered margin is therefore not met, and the theory's own falsification clause applies as written: "if ... there are too few checked-claim examples to compare (report underpowered), reject". Reported: underpowered, with zero checked-claim examples. T7 does not clear the flip gate in wave one and no `record: process-fix-proposal` is filed. ^verdict ^pre-registered ^no-flip ^confidence[0.95]>}
+
+### The one within-class comparison the corpus admits, and why it is also underpowered
+
+{<One class in this tree does vary in checker coverage while holding difficulty, authors and week fixed, which is the only place the confound between "has a checker" and "is easy to mechanise" comes apart. The class is quotation fidelity to Sarthak. `fleet/src/attest.ts` — 595 lines, `fleet attest <file.rn>` — finds every sequence carrying `^quote(<subject>)` and checks its quoted span against a source corpus by exact byte substring search, and it fires only on sequences that carry the tag. In `reviews/noir-and-home-evaluation.rn`: 103 double-quoted spans of twenty-five characters or more, of which 20 sequences carry `^quote(sarthak) ^verbatim`. Two fabricated quotations were found and corrected, and BOTH sat in untagged sequences. The corpus states the mechanism in its own words: "Neither sequence carries `^verbatim`, so `fleet attest` never checked them; the quotation marks made the claim the rag did not." ^fact ^within-class ^measured ^confidence[0.9] ^source(errata-two)>}
+
+{<Zero corrections in twenty checker-eligible spans against two corrections in eighty-three ineligible ones is in the theory's predicted direction and is not statistically distinguishable from chance at these counts; two events cannot carry a two-fold margin. Reported as directional evidence, not as a result. ^judgment ^underpowered ^confidence[0.85]>}
+
+{<A second measurement in the same class, run this session and worth recording because it cuts against the checker rather than for it: `bun run fleet attest reviews/noir-and-home-evaluation.rn --json` returns `{"attested":0,"RNQ01":20}` today. The twenty tagged sequences are unattested not because the quotations are wrong but because they carry `^source(workflow-tool-proposal)` and attest's source set is `prompts/`, git log and a portrait's `sources:` header — it does not resolve a `^source(...)` meta-rag. The one semantic checker this tree has is silent on the spans it is pointed at and blind to the spans it is not. That is a coverage defect in the level-B mechanism, found by running it, and it is the strongest single argument that "add a checker" is not a cheap intervention. ^fact ^measured ^judgment ^confidence[0.85] ^the-checker-that-checks-nothing>}
+
+### P1 — confirmed descriptively, and vacuously
+
+{<P1 predicted that corrections cluster on claims with no test, lint or type check and rarely on claims a build step would have caught. Confirmed at the extreme: 66 of 73 events in level C, 7 in level B, 0 in level A. But the confirmation carries no information about enforcement, because the base rate of level-A claims reaching a review at all is zero — a prediction that a class with no members will contribute no events is true by arithmetic. What P1 does establish, and this is worth keeping, is the BOUNDARY: `renown check` has complete coverage of this corpus (45/45) and complete silence in it, so the forty-five documents are exactly as correct as syntax can make them and exactly as wrong as prose permits. ^prediction ^p1 ^confirmed-vacuously ^confidence[0.9]>}
+
+### P2 — confirmed, sharply, and it is the wave's real result
+
+{<P2 predicted that each wrong turn was internally consistent with the prose spec as written, so a naive consistency lint would not have sufficed and a checker would have to encode the actual §8.1-8.4 construction. Confirmed, and by a harder case than the prediction imagined. `proposals/scale-meta-rags-and-vector-frames.rn` CITES §8.1, §8.2, §8.3 and §8.4, correctly, and its own §8 structure catalogue names both halves of the construction in adjacent rows — row 12, "free commutative monoid on names ... already normative — G16, §8.1 of the spec"; row 13, "free tree algebra `T ≅ A × (1+Mod) × List(T)` ... spec §8.4". It then wrote, at §5: "Anyone asking for 'the vector space of renown' has already been given one; what they are actually asking for is a vector space over the numbers, which is §6" — and invented the frame. The two pieces of the answer are in its own table, one row apart, and it did not compose them. No citation lint, no internal-consistency lint, and no coverage lint would have fired: every citation resolves, every quotation is accurate, and nothing in the document contradicts anything in the spec. ^prediction ^p2 ^confirmed ^measured ^confidence[0.9] ^lode-bearing[0.9]>}
+
+{<The mechanism this exposes is not about enforcement and is not about the difficulty of the ideas. It is that the spec states the construction in THREE PIECES ACROSS THREE SUBSECTIONS and never writes the sentence that assembles them. §8.1 gives the free space on names and the origin; §8.3 gives the weighted vector and hands the weight to the caller; §8.4 gives the tree fold under which a rag on a rag adds a dimension. The composition — the free real vector space on rag PATHS, with the stored decimal as the coordinate — appears nowhere in the normative text. Four independent derivations of it exist in this tree and none cites another. A checker for this class is therefore not a lint over a stated rule; it has to carry a rule the spec does not state. That is a much larger claim than "add a checker", and it is what T7's proposed fix actually costs. ^judgment ^the-composition-is-unwritten ^confidence[0.85] ^new>}
+
+### A discriminating result: the two central cases have different causes
+
+{<T7 treats the vector-space history as one failure. It is two, and they separate cleanly under the citation measurement. `proposals/measurement-theory-already-exists.rn` cites §5.2 eight times and §5.3 five times and cites §8 NEVER — measured by `grep -oE "§ ?[0-9]+(\.[0-9]+)*"` over the file. It answered a question about the space from the section about scale types, and it never opened the interpretation layer. That is a retrieval failure and belongs to T1, not to T7; no checker was needed, a read was. `proposals/scale-meta-rags-and-vector-frames.rn` opened §8, cited all four subsections, and failed anyway. That one is T7's, and it is the only clean instance of T7 in the corpus. One clean instance is not a theory; it is a case. ^finding ^discriminating ^t1-versus-t7 ^confidence[0.85] ^new>}
+
+### The scoped prototype: built, measured, and not proposed
+
+{<`research/process-integrity/prototypes/check-vector-space-claims.ts` was written as the theory's "## Proposed fix" specifies — one deterministic lint for one demonstrated failure class, standalone, wired to nothing. It encodes the §8.1+§8.3+§8.4 composition as six rules over spans, where a span is a markdown table row or a maximal run of non-blank lines: {<V1, a vector-space verdict predicated of a SCALE TYPE with no path or free-construction anchor in the span. ^rule>} {<V2, a commensurable frame offered as what MAKES a vector space. ^rule>} {<V3, §8.2's embedding applied to modifier values rather than to names. ^rule>} {<V4, a scale type proposed with a vector-space domain. ^rule>} {<V5, document-level: two or more vector-space predicates with no citation of §8.1, §8.3 or §8.4. ^rule>} {<V6, the space presented as reachable only through a chart on stored values — the transcendence-gap form. ^rule>} A mention filter, on by default, suppresses a span that is disposing of a claim rather than making one, the use-versus-mention discipline the corpus already keeps by hand. ^prototype ^fact ^six-rules>}
+
+{<Measured against the historical corpus, this session, every number re-derivable by running the file. **Recall: 9 of the 11 named wrong turns, 0.82.** Caught: the category-error reason (frames §5, V1 at lines 391, 393, 399); the I10 misreading (V1 at 393); the frame declaration (frames §6, V1 and V2 at 431); the four-of-seven verdict (frames §7.1, V1 at 481 and 486); the transcendence gap (frames §7.4, V6 at 543 and 545); "refuted by his own spec's own table" (measurement §0 and §3, V1 at 1, 6, 36, 141, 158, 185); the eighth scale `vector` on ℝⁿ (measurement §6, V4 at 343 and at the close, 444); "his transposed is the log-odds transform, already built" (measurement §0, V1 at 48); and the document-level failure to open §8 (V5 on measurement, fifteen predicates, no §8 citation). ^measured ^recall ^confidence[0.95]>}
+
+{<**The two misses, named, because both matter.** {<`scale-meta-rags-and-vector-frames.rn`:407 — "renown already has a vector space, normatively ... it is over *names*, not over modifier values ... what they are actually asking for is a vector space over the numbers, which is §6" — is NOT caught, and it is the single most consequential sentence in the whole history. It escapes V1 because it names the free commutative monoid (a path anchor) and escapes V3 because it says "names". The span cites §8.1 correctly and concludes wrongly, which is P2 in one sentence and is precisely the case a lexical rule cannot reach. ^miss ^the-worst-miss>} {<`measurement-theory-already-exists.rn`:349 — "no total order exists on ℝⁿ for n>1 either, by the same argument generalized" — is not caught, because it is a false claim about the order structure of ℝⁿ and not a vector-space predication. Different class; correctly out of scope. ^miss>} ^measured ^confidence[0.9]>}
+
+{<**Precision, and it is the honest weakness.** On the two documents that contain the wrong turns: twenty findings, fifteen true, five false — 0.75. The five: two on frames spans the disposition table records as KEPT (§7.3's torsor, recommendation 6's first clause) and three on measurement spans that quote Sarthak's own ask or state a catalogue that stands. On the CORRECTED document, `words-are-vector-spaces.rn`, six findings, all false — the status header, his quoted words, the old §7 restated, the recommendation, his three modelling commitments. On the math check, zero. On both normative specs, zero. On forty-one off-topic files of `proposals/` and `reviews/`, **zero findings** — specificity outside the scope is complete. The false positives are entirely concentrated in the five documents that discuss the vector-space question, and the rule cannot tell a document that commits the error from a document that is correcting it beyond what the mention filter catches. ^measured ^precision ^false-positives ^confidence[0.9]>}
+
+{<One finding that is neither recall nor precision and is the most interesting output of the prototype: V5 fires on `reviews/vector-foundations-model-comparison.rn`, a 2026-09-08 document that makes seventeen vector-space claims and cites no §8 at all, and whose §"Choose a concept c and a finite set of named scalar attributes D_c. Define V_c = ℝ^{D_c}" is a fourth independent re-derivation of the same construction — correct, arrived at from first principles, and unaware that the normative spec contains it. The checker found the re-derivation pattern the whole research program exists to explain, in a document written the same day, by pure absence-of-citation. If any part of this prototype is worth keeping, it is V5, which is the cheapest rule and the only one that generalises beyond the vector-space question: a document making N claims about an object the normative spec defines, and citing the section that defines it zero times. ^finding ^v5-generalises ^judgment ^confidence[0.8] ^salience[0.8] ^new>}
+
+{<The prototype is NOT proposed for the check pipeline. It is not filed as a `record: process-fix-proposal`, because the theory did not clear its own bar and because the measurement above says plainly what it would cost: 0.75 precision inside its scope, six false positives on the document that is RIGHT, and a blind spot on the one sentence that mattered most. Wiring it into `renown check` would fire on the repair every time the repair is edited. It is recorded here so a second wave can re-run it, and so that whoever decides is deciding against numbers. ^judgment ^no-flip ^confidence[0.9]>}
+
+### What a second wave would have to do differently
+
+{<Three changes, in order of how much they would buy. {<Sample claims, not corrections. The catalogue above is a sample on the dependent variable and no amount of care in classifying it repairs that. A denominator requires enumerating the assertions in a document before knowing which failed — the ADR-0045 gate's T1-T22 is the only structure in this tree that does it, and it is the only sub-corpus here with a real base rate. ^next ^biggest>} {<Find or build variation in checker coverage WITHIN one claim class. Only quotation fidelity varies today, at n=20 against n=83 with two events. A second wave could manufacture the variation: point `fleet attest` at the untagged spans it currently skips and count what it finds, which is a measurement, not an intervention. ^next>} {<Test the composition hypothesis directly, since it is what P2 actually surfaced and it is falsifiable: if the spec gained one sentence in §8.4 naming the composition — the free real vector space on rag paths, the stored decimal as coordinate, the unqualified term at the origin — do later documents stop re-deriving it? That is an edit to a normative file, which this seat may not make and did not make, and it is a cheaper hypothesis than a checker. ^next ^cheaper-than-a-checker>} ^next-wave ^confidence[0.85]>}
+
+{<record: theory-result-close
+schema: soverain/theory-result@1
+theory: T7-tacit-invariants-not-machine-checked
+wave: one
+verdict: UNDERPOWERED — no flip, no process-fix-proposal
+p1: confirmed descriptively (66 / 7 / 0 across levels C, B, A) and vacuously — the checked class has no members in a corpus of corrections
+p2: CONFIRMED, sharply — the frames document cited §8.1, §8.2, §8.3 and §8.4 correctly and failed anyway; no consistency, citation or coverage lint would have fired
+new: the two central cases have different causes — measurement-theory-already-exists.rn is T1 (never opened §8, measured by citation count), scale-meta-rags-and-vector-frames.rn is T7 (opened it and did not compose it); and the composition itself is written nowhere in the normative spec, which is a cheaper hypothesis than a checker
+measured: renown check PASS=45 FAIL=0 over proposals/ and reviews/; prototype recall 9/11 = 0.82, precision 15/20 = 0.75 in scope, 0 findings on 41 off-topic files, 0 on both normative specs, 6 false positives on the corrected document; fleet attest on the noir evaluation returns attested=0 RNQ01=20 today
+prototype: research/process-integrity/prototypes/check-vector-space-claims.ts (new file, wired to nothing)
+wrote: this section; the prototype; portraits/observations/2026-09-08-0612-opus-5-t7-tacit-invariants.rn; renown-agent-logs/2026-09-08-0612-opus-5-t7-tacit-invariants.rn
+touched-nothing-else: no edit to overview.rn, to any other theory file, to specs/normative/*, to proposals/*, to reviews/*, or to any sequence preceding this heading; no git commit, push, merge or branch deletion
+^theory-result ^close ^wave-one>}

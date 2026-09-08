@@ -1,0 +1,491 @@
+#!renown/1.1
+# G1 — thirteen theories from the retrieval and scale loci, each with a scorable predictor
+
+{<record: theory-file
+schema: soverain/process-integrity-theory-gen@1
+id: G1-retrieval-scale
+generator: G1
+program: research/process-integrity/program-v2.rn
+loci: 1 retrieval | 8 scale
+theories: 13
+predictors: 15
+feature-requests: 6
+authored: Claude Opus 5 (Claude Code), 2026-09-08, dispatched on the generator prompt in theories/loci.rn
+split-read: TRAINING ONLY — renown-agent-logs/ files dated 2026-09-02, 2026-09-03 and 2026-09-04, ninety-four of them; no file dated 2026-09-05 or later was opened, and the twenty-eight held-out files of 2026-09-07 and 2026-09-08 were counted by filename only
+also-read: program-v2.rn | corpus/schema.rn | theories/loci.rn | overview.rn observations section | Findings of T3, T5, T6, T8 | registry/active-processes.rn | harness/score.ts and records.ts | portraits/sarthak-2026-09-04-1208.rn
+^theory-file ^generator ^training-split-only>}
+
+## 0 — How this file was written, and what its numbers rest on
+
+{<Two counts over the training split, taken so the reader can price every theory below against the base rates they will be scored on. Of the ninety-four training-split logs, eighty-seven mention grep and seventeen mention `renown recall`, `renown query` or `bun run recall`; sixteen of the seventeen mention both. Commands: from renown-agent-logs, `grep -l -E "renown recall|renown query|bun run recall" 2026-09-0[234]*.rn` and the same with `-i grep`, each piped to `wc -l`. The training split is not a sample of sessions in which retrieval failed; it is a near-census of sessions in which the mandated instrument was not the one used. ^fact ^base-rate ^measured>}
+
+{<The held-out split was counted, never read. `ls 2026-09-0*.rn` in renown-agent-logs gives 37 files on 09-02, 7 on 09-03, 50 on 09-04, 19 on 09-07 and 9 on 09-08, plus a README: 94 training and 28 test. Twenty-eight test sessions is the ceiling on power for every predictor below until prospective sessions accumulate, which is why most of them will read UNDERPOWERED on the first leaderboard and why the min-n each declares is stated rather than defaulted. ^fact ^power ^ceiling>}
+
+{<One methodological note the schema invites and the scorer forbids. `agents-spawned` is an integer field, and harness/score.ts compares a session's field value to `risk-value` by exact string equality — so a predictor on `agents-spawned` can only ask about one exact count, never about a band, and a theory that means "many" cannot say it. Every scale theory below that wants a magnitude therefore files a feature-request for a BANDED field with the band boundaries in its allowed-values, rather than a predictor on a raw count that would score noise. This is not a complaint about the scorer; it is the reason the requests exist. ^judgment ^confidence[0.9] ^scorer-contract ^bands-not-counts>}
+
+{<What this file deliberately does not do. It writes no theory whose mechanism is the model, the hour, the incentive or the enforcement layer, because those are loci 9, 10, 2 and 3 and belong to G2, G3 and G5. Where a mechanism below plainly overlaps another locus — G1-2 and G1-7 both touch enforcement, G1-11 touches representation — the overlap is named in the theory rather than hidden, and the discriminating field is stated so the leaderboard can settle it instead of an author. ^judgment ^confidence[0.85] ^stays-in-lane>}
+
+---
+
+# LOCUS 1 — RETRIEVAL
+
+## G1-1 — a code corpus indexes as zero documents, so retrieval over code is not bad, it is absent
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-1-code-corpora-index-as-zero
+locus: retrieval
+mechanism: the recall index covers renown prose and not TypeScript sources, so a session whose target is code has no working retrieval instrument and falls back to grep by necessity rather than by preference
+explains: retrieval-fallback | rederivation
+discriminates-from: T1 on the field checked-prior-art and on recall-used — T1 says the fallback is a choice made under friction and predicts that a session which reaches for recall does better; G1-1 says the fallback is forced for one class of target and predicts that recall-reaching sessions targeting code fall back at the same rate as everyone else. Discriminates from T8 on time — T8's claim is a falling trend in a coverage number, G1-1's is a static hole that does not move with corpus size.
+pilot-evidence: T8 Findings, the zero-document-corpora sequence — a query over packages/renown-core returned zero hits over ZERO documents with all three terms unresolved, and two of eight held-out queries failed the same way. renown-agent-logs/2026-09-04-1211-opus-5-search-design.rn:53 — every one of eighteen prescribed search sites is a grep or a find, "because no renown query reaches TypeScript, and no index reaches README prose".
+^theory ^locus-retrieval ^coverage-not-behavior>}
+
+{<H0. Sessions whose work targets executable source fall back to grep at the same rate as sessions whose work targets renown prose. If that holds, the coverage hole is either not load-bearing or is already routed around, and the fix belongs to behavior (T1) or to cadence (T8), not to the index profile. ^null-hypothesis>}
+
+{<The mechanism, stated so it could be wrong. `renown recall` resolves terms against an index built from renown documents. A package directory holding only TypeScript indexes as a corpus of zero documents — not as a corpus with poor recall, but as an empty one — and the CLI reports that honestly and uselessly: zero hits over zero documents, all terms unresolved. An agent that receives that answer has learned nothing about whether the thing it is about to build exists, and its only remaining instrument is a literal string search. The re-derivation that follows is therefore not evidence of an agent ignoring policy; it is the policy running to completion and returning nothing. The reason this matters more than its share of the corpus suggests is that the laws of this stack live disproportionately in the uncovered half: README prose carrying no rags, and diagnostic code families carrying no rags either. ^mechanism ^forced-fallback>}
+
+{<record: predictor
+theory: G1-1-code-corpora-index-as-zero
+feature: task-kind
+risk-value: build
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-1>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: target-corpus
+allowed-values: prose | code | mixed | none | unknown
+labeling-rule: read the session's own header record fields `task`, `inputs` and `outputs`, plus any file paths the log names as read or written. Label `code` if EVERY named path is a source or configuration file — extensions .ts .tsx .js .json .toml .sh .sql, or a path under packages/ or subagent/ that is not a .rn or .md file. Label `prose` if every named path ends .rn or .md. Label `mixed` if both classes appear. Label `none` if the log names no path at all. Label `unknown` only if the log has no header record and names no path anywhere. A rater applies the rule to paths, never to the log's description of its subject matter, so two raters comparing extension sets agree by construction.
+needed-by: G1-1-code-corpora-index-as-zero
+^feature-request ^mechanical-rule>}
+
+{<Intervention if SUPPORTED. This is a code change and routes to merge-gate-reviewer, not a slot: add a code profile to packages/renown-index so that TypeScript sources index as documents, with a comment or a header block as the indexable unit. Two records already name this remedy independently — the isolation search-debt record and the renown-types search-debt record, both cited in T8's wave-1 Findings — and T8's own proposal explicitly declines to bundle it, leaving it owed to whoever owns packages/renown-index. The follow-up measurement is the one T8 already specifies: re-run the eight held-out queries and require that the two which returned zero documents return a non-empty corpus. No amount of instruction text repairs this, which is precisely why the intervention is not a slot. ^intervention ^to-merge-gate-reviewer ^code-profile>}
+
+## G1-2 — the published invocation and the runnable invocation differ by one token, and the tax falls on the compliant
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-2-invocation-mismatch-taxes-compliance
+locus: retrieval
+mechanism: the documented recall command fails and the working command has the verb typed twice, so the first compliant attempt errors out and the agent switches to grep — meaning the sessions that tried to follow ADR-0031 are the sessions that record a fallback
+explains: retrieval-fallback | policy-violation
+discriminates-from: T1 by sign — T1's mechanism predicts that recall-using sessions show FEWER retrieval-fallback incidents; G1-2 predicts they show MORE, because only a session that attempted recall can record its failure. From T2 by layer: T2 says the policy has no enforcement, G1-2 says the enforcement would not help because the enforced command does not run as published.
+pilot-evidence: T8 Findings, the invocation-friction sequence — the contract documents `renown recall --corpus`, the standalone entry discards the first token as the verb, and the working form is `bun run recall recall --corpus` with the verb twice; the isolation researcher recorded the identical workaround hours earlier. renown-agent-logs/2026-09-02-2308-opus-then-sonnet-fleet-launch-orchestration.rn:29 — recall was UNAVAILABLE in two venues in one session, the box job failing with CouldntReadCurrentDirectory on every attempt.
+^theory ^locus-retrieval ^compliance-tax>}
+
+{<H0. A session that used recall at any point is no more likely to carry a retrieval-fallback incident than one that never tried. If that holds, the invocation gap is an annoyance rather than a cause, and the observed fallbacks come from sessions that never attempted the mandated instrument at all. ^null-hypothesis>}
+
+{<The mechanism, and why its prediction runs backwards from the obvious one. Compliance is observable only through its own failure. An agent that never types the recall command records no recall error and, if its grep succeeds, may record no fallback either; an agent that types the published command gets "--corpus is required", retypes it, perhaps gets zero hits, and writes the whole sequence down because the standing fallback-recording rule tells it to. The corpus therefore contains a selection effect with a causal core: attempting the mandated route is what generates the evidence of the route failing. A predictor with this sign, if it clears the bar, says something the program should act on — that the measured rate of retrieval-fallback is a rate of ATTEMPTING recall, and that driving the rate down by discouraging attempts would be the worst possible response to it. ^mechanism ^selection-with-a-causal-core ^judgment ^confidence[0.75]>}
+
+{<record: predictor
+theory: G1-2-invocation-mismatch-taxes-compliance
+feature: recall-used
+risk-value: yes
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-2>}
+
+{<Intervention if SUPPORTED. Two parts, one code and one text. The code change routes to merge-gate-reviewer: make the published invocation work, by having the standalone entry point stop discarding its first token, so that `renown recall --corpus . "question"` runs as the contract in specs/contracts/recall-interfaces.rn says it does; this is the smaller half of the change and the whole of the fix. The text change is a challenger for the search-order slot, whose replacement paragraph reads: "Your first search is a recall. The command, exactly, from the repository root, is `bun run recall recall --corpus .` followed by your question in quotes — the verb is typed twice and that is not a typographical error in this instruction. If it returns zero hits over zero documents, the corpus you pointed at holds no indexed documents; say so in your log as a search-debt line naming the corpus, and only then use grep." Naming the working command verbatim in the instruction costs one line and removes the failure that currently sits between an agent and its first compliant action. ^intervention ^slot(search-order) ^and-a-code-change>}
+
+## G1-3 — the corpus records what was found and never what was ruled out, so every wave re-searches the last wave's rejections
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-3-negatives-are-unrecorded
+locus: retrieval
+mechanism: analysis and census contracts ask for findings and never for rejections, so a candidate that was considered and dismissed leaves no retrievable trace, and the next session searching the same ground rediscovers and re-dismisses it at full cost
+explains: rederivation | local-repair-unpropagated
+discriminates-from: T1 on task-kind — T1's mechanism is indifferent to what kind of work a session does and predicts re-derivation wherever grep leads; G1-3 predicts it concentrates in design and evaluation sessions, where a rejection is the main product and therefore the main thing lost. From T8 by object: T8 is about the index missing documents that exist, G1-3 is about knowledge that was never written down in any form.
+pilot-evidence: renown-agent-logs/2026-09-04-1211-opus-5-search-design.rn:47 — "The fleet's analysis contracts ask for what was found and never for what was ruled out, so every wave re-searches the previous wave's rejections. Six negatives cost me most of an hour and they are the most reusable thing in the deliverable."
+^theory ^locus-retrieval ^negatives>}
+
+{<H0. Design and evaluation sessions re-derive at the same rate as build, research and census sessions. If that holds, the missing negatives roster is a documentation preference and not a cause, and re-derivation is distributed by something other than the kind of product a session makes. ^null-hypothesis>}
+
+{<The mechanism, in the shape it takes in this tree. A rejection carries two pieces of information, the candidate and the condition it failed, and this corpus has a form for exactly one of them. A search instrument writes six negatives, each carrying the condition it fails; the moment that document is superseded, the six become unreachable, because nothing indexes rejections as a class and no later contract asks for them. The cost compounds with fan-out: thirty-four analysts in one night each rule out most of the same space, and none of the thirty-four can see the other thirty-three's dead ends, so the tree pays the elimination cost thirty-four times and banks it zero times. A negatives roster is the cheapest possible retrieval artifact — it is written anyway, in prose, in the session that did the work — and it is the one the contracts do not ask for. ^mechanism ^elimination-paid-n-times ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-3-negatives-are-unrecorded
+feature: task-kind
+risk-value: design
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-3>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: negatives-recorded
+allowed-values: yes | no | not-applicable | unknown
+labeling-rule: label `yes` if the session's own log or a deliverable it names in `outputs` records at least one candidate, approach or file that was CONSIDERED AND REJECTED, together with the reason — the surface forms that count are a rag whose name begins `negative`, `rejected`, `fails`, `partial` or `weak`, a prose sentence of the form "X was rejected because Y", or a sequence the log itself calls an alternative that it declined. An `alt-1` or `alt-2` sequence attached to an idea does NOT count, because it is an unexplored option rather than a tested rejection. Label `not-applicable` when the session produced no analysis, design or evaluation deliverable. Label `no` otherwise.
+needed-by: G1-3-negatives-are-unrecorded
+^feature-request ^rejection-roster>}
+
+{<Intervention if SUPPORTED. A challenger for the task-start slot, whose replacement paragraph reads: "Your deliverable carries a negatives roster. Every candidate you considered and rejected gets one sequence naming the candidate and the condition it failed, as a meta-tree, so the rejection is queryable and not merely readable. If you rejected nothing, say so in one sequence and say what that means about the search you ran. A wave that does not record its dead ends charges the next wave for them again." Cost to an author is minutes, in a document it already wrote; the follow-up measurement is the count of sessions carrying a negatives roster before and after, against the re-derivation rate of design-kind sessions. ^intervention ^slot(task-start)>}
+
+## G1-4 — the pointer is in hand and does not resolve
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-4-references-do-not-resolve
+locus: retrieval
+mechanism: references in this corpus are prose tokens rather than resolvable links, so an agent that already knows what to look at still cannot mechanically reach it, and re-derives what it could not follow
+explains: rederivation | math-invariant-violation
+discriminates-from: T1 and T8 on the field checked-prior-art — both of those are theories about SEARCH, and both imply that a session which checked prior art is protected; G1-4 predicts that checking prior art does not protect, because the failure is at the resolution step and not the discovery step. From T7 on math-touched: T7 says the invariant is tacit, G1-4 says it is written down and unreachable, and the two make the same prediction on math-touched while disagreeing on the fix, so this field discriminates the fixes rather than the theories.
+pilot-evidence: renown-agent-logs/2026-09-04-1231-opus-5-debt-algorithm.rn:11 and :38 — 171 renown files carrying 302 handle uses of which 299 dangle, 351 verbatim sequences with 0 byte spans, 5552 undeclared rag names against 0 declared tags, 99 unbound source tokens; and the agent verifying a citation in its own wave's governing document found the span off by one, with no check in the stack able to see either the claim or the error. renown-agent-logs/2026-09-04-1211-opus-5-search-design.rn:41 — 30 of 561 record headers name their subject by a digest, the other 531 by a path that cannot distinguish two versions of the same file.
+^theory ^locus-retrieval ^resolution-not-discovery>}
+
+{<H0. Sessions that checked for prior art re-derive less than sessions that did not. That is the ordinary expectation and it is what T1's fix assumes; if it holds, retrieval ends at discovery and this theory is closed. ^null-hypothesis>}
+
+{<The mechanism. A citation in this tree is a filename in a header line, a section number in a sentence, or a coined rag naming a judgment by its opening words. None of the three is machine-resolvable: the filename has no digest, so it names a moving target; the section number is prose; the rag is declared nowhere and dangles in 299 of 302 uses. An agent handed "see the vector-space construction" must find the file, find the section, decide whether the version it is reading is the version that was meant, and reconstruct the argument — which is re-derivation performed under the belief that one is retrieving. The distinctive prediction is therefore that the schema's `checked-prior-art` field does not behave like a protective factor, and if it behaves like a risk factor the reason is the same selection logic as G1-2: only a session that went looking can discover that the pointer led nowhere. ^mechanism ^following-is-the-hard-step ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-4-references-do-not-resolve
+feature: checked-prior-art
+risk-value: yes
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-4>}
+
+{<record: predictor
+theory: G1-4-references-do-not-resolve
+feature: math-touched
+risk-value: yes
+outcome: math-invariant-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-4 ^rare-arm>}
+
+{<The second predictor declares min-n 10 rather than the default 15, and the reason is stated in advance so it is not a later convenience: math-touched sessions are a minority of any wave, and at a test split of twenty-eight historical sessions a min-n of 15 would render the arm unscorable for many cycles. Ten is the smallest arm at which a rate difference of the size this theory claims could show at all, and a SUPPORTED verdict at ten sessions per arm should be read as one weak signal and not as a finding. ^judgment ^confidence[0.85] ^declared-in-advance>}
+
+{<Intervention if SUPPORTED. A code change to merge-gate-reviewer, in two parts, both already designed inside the training split rather than by this theory. First, a `binds:` line in the record header binding each source token to a path, which turns the corpus's commonest citation form from unresolvable into resolvable at a cost of one line per source. Second, a span form on a verbatim sequence, using the `RenownSourceRef` type that already ships in soverain-ir and is used by zero documents, so that 351 unattestable quotations become 351 byte comparisons — with `renown attest` writing the spans back rather than asking an author to type them, because the portrait's own reading is that asking him for typed references is asking for a practice with no precedent in the dataset. If the math-touched leg also clears, the math-check slot gains a challenger requiring that any claim about the normative construction cite it by file, section and digest, and that the checker refuse a citation whose digest does not match. ^intervention ^to-merge-gate-reviewer ^slot(math-check)>}
+
+## G1-5 — `find` is the signature of an agent that does not know where anything is
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-5-find-is-disorientation
+locus: retrieval
+mechanism: a session whose first search-shaped action is a filename search has no model of the tree's layout, and an agent without a layout model cannot tell that the thing it is about to build already exists somewhere it did not think to look
+explains: rederivation | retrieval-fallback
+discriminates-from: T1 by resolution — T1 collapses grep and find into one non-recall arm; G1-5 says they are different states, because grep tests a hypothesis about content and find tests a hypothesis about naming, and only the second means the agent is lost. From G1-7 on the same field: G1-7's arm is `none`, the session that searched at all is a different animal from the session that did not.
+pilot-evidence: portraits/sarthak-2026-09-04-1208.rn:24 — the decisive fact of an entire commission "was not analyzed out of anything, it was found, in a twenty-one line adjudication register in his own specs directory that no agent of the previous night's thirty-four had opened", which is a layout failure and not a content failure: every one of the thirty-four could have grepped its terms and none knew the file was there to be named.
+^theory ^locus-retrieval ^layout-model>}
+
+{<H0. Sessions whose first search is a filename search re-derive at the same rate as sessions whose first search is a content search. If that holds, the two are interchangeable openings and the schema's distinction between them buys nothing. ^null-hypothesis>}
+
+{<The mechanism, and the reason this theory is worth separating from T1 despite sharing a field. Content search and name search fail differently. A grep that returns nothing is evidence that a string is absent; a find that returns nothing is evidence only that the searcher guessed the wrong name, and it is very easy to guess the wrong name in a tree whose naming conventions are themselves a subject of active design. An agent reaching for find first has already conceded that it does not know where the answer lives, and the next move after a failed find is almost always to build, because there is nothing left to try that the agent has a model for. If this clears, the intervention is not a better search tool but a map handed to the agent before it starts. ^mechanism ^name-search-fails-silently ^judgment ^confidence[0.7]>}
+
+{<record: predictor
+theory: G1-5-find-is-disorientation
+feature: first-search
+risk-value: find
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-5 ^rare-arm>}
+
+{<Intervention if SUPPORTED. A challenger for the task-start slot carrying a map rather than an instruction, whose replacement paragraph reads: "Before your first search, read the one-page layout of this tree: which directories hold normative contracts, which hold ratified decisions, which hold designs that were superseded, and which hold code. It is at the path named in this slot and it is regenerated by a script, so it is never stale. If your task names a subject, the layout tells you the two or three directories where its prior art would be if it exists, and your first search runs there rather than at the repository root." The map is generated, not authored, so it costs nothing to keep current; the follow-up measurement is the share of sessions whose first search is a find, which should fall, and the re-derivation rate of those that still do. ^intervention ^slot(task-start)>}
+
+## G1-6 — grep and recall are near-disjoint instruments, not a preferred one and a fallback
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-6-grep-and-recall-are-near-disjoint
+locus: retrieval
+mechanism: literal search and structural search surface different things, so reaching for recall first does not remove the need for grep — it adds a step, and a policy that orders them as preference and fallback misdescribes the tool it is regulating
+explains: retrieval-fallback | policy-violation
+discriminates-from: T1 directly on outcome — T1 predicts recall-first sessions record fewer fallbacks; G1-6 predicts they record more, because a fallback after a recall is the normal completion of a two-instrument search rather than a failure of the first. From G1-2 by nesting: G1-2's arm is recall-used=yes and G1-6's is the strictly smaller first-search=recall, so the leaderboard settles which is the tighter predictor, and if the tighter arm predicts and the wider one does not, the cause is the ORDER and not the attempt.
+pilot-evidence: renown-agent-logs/2026-09-02-2308-opus-then-sonnet-fleet-launch-orchestration.rn:29 — an orchestrator recording that it used grep for almost all in-repo search because the questions it needed answered, of the form does this exact string appear in this exact file, "were faster to answer with a literal string search than with a structural query", and naming "the program's own measured finding elsewhere in the corpus that grep and structured search are near-disjoint in what they surface". T8 Findings, per-query — the one query of eight that resolved by structure alone returned its covered span at rank seven of 3377 hits while three of its four candidate spans, all executable code, were absent from the ranking entirely.
+^theory ^locus-retrieval ^disjoint-instruments>}
+
+{<H0. Sessions that open with recall record retrieval-fallback at no higher a rate than sessions that open some other way. If that holds, recall and grep are substitutes ordered by quality, ADR-0031's framing is correct, and the fallbacks come from sessions that never opened with the mandated instrument. ^null-hypothesis>}
+
+{<The mechanism, and why the disjointness is a property of the questions rather than of the tools. A literal search answers an existence question about bytes and is exact; a structural search answers a similarity question about meaning and is ranked. An agent that needs to know whether one exact string sits in one exact file is asking the first kind of question, and a ranked answer to it is strictly worse — it may return the file at rank seven among three thousand and still leave the agent to open the file and look. So the sessions that comply with a recall-first policy do the structural search, learn what it can tell them, and then do the literal search they always needed; the log records both, and the second is scored as a fallback. If this theory clears, ADR-0031's own vocabulary is the defect: "fallback" names as a failure a step that is a legitimate second half. ^mechanism ^two-questions ^judgment ^confidence[0.75]>}
+
+{<record: predictor
+theory: G1-6-grep-and-recall-are-near-disjoint
+feature: first-search
+risk-value: recall
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-6 ^rare-arm ^nested-arm>}
+
+{<Intervention if SUPPORTED. A challenger for the search-order slot that replaces an ordering with a routing rule, whose replacement paragraph reads: "Search by the shape of your question, not by a ranking of tools. If your question is whether an exact string exists at an exact place, use a literal search and record nothing — that is the right instrument and it is not a fallback. If your question is whether anything in this tree already addresses a subject, use recall, and if recall returns nothing over a non-empty corpus, record a search-debt line naming the query and the corpus. A search-debt line is a report about the index, not a confession about you." This intervention would also retire the word fallback from the incident taxonomy for this class, which is a schema change and belongs to the adjudicator rather than to the flip. ^intervention ^slot(search-order) ^and-a-taxonomy-note>}
+
+## G1-7 — a prior-art clause in the prompt is inert; only a first action is an action
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-7-the-prior-art-clause-is-inert
+locus: retrieval
+mechanism: an instruction to check what already exists, placed in prose inside a task prompt, is read as scene-setting and does not cause a search; only a step that must be performed before the work begins causes one
+explains: rederivation | self-adjudicated-skip
+discriminates-from: T2 by scope — T2 is about repository policy with no enforcement; G1-7 is about the single task prompt in front of the agent, which is the most enforced text an agent ever receives and still does not produce the action. From T1-P2 directly: T1's second prediction asserts that existence-uncertain framing in the prompt does NOT change behavior and treats that as evidence for structural friction; G1-7 asserts the same fact and reads it as evidence that prose in prompts is inert at any position, which the urgency-framing leg below tests separately.
+pilot-evidence: portraits/sarthak-2026-09-04-1208.rn:44 — his prompt contained the clause "look at all work actually done in the soverain2 repo", the orchestrator "read that clause as scene-setting and began by proposing a type language from first principles", and what the repository actually held was a frozen contract, an adjudication register that had already ruled against the orchestrator's thesis, and a binding prohibition by name on the exact record it had just written down. The portrait's reading is that "the clause was the instruction" and the fleet nearly did not hear it.
+^theory ^locus-retrieval ^prose-is-inert>}
+
+{<H0. Sessions that record no search-shaped action at all re-derive at the same rate as sessions that searched. If that holds, searching is not the operative difference and the sessions that skipped it were right to. ^null-hypothesis>}
+
+{<The mechanism, and its uncomfortable corollary. Every dispatched agent in this tree receives a long standing preamble, a task paragraph and a boundary; the preamble is honored in its checkable parts because it names files to write and paths to report, and the task paragraph's checkable parts are honored for the same reason. A clause that describes a stance — look at what exists, be careful, do not re-derive — has no checkable part, so nothing in the session's own accounting notices its absence, and the agent's self-report will honestly say the instruction was followed because the agent believes it was. The corollary is uncomfortable and should be stated: adding a sentence to a prompt is the cheapest available intervention and this theory predicts it does nothing, which means the intervention slots are worth less than they look unless their text names an ACTION with an artifact. The urgency leg tests the alternative reading, that prose does work but is crowded out under time pressure. ^mechanism ^checkable-parts-only ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-7-the-prior-art-clause-is-inert
+feature: first-search
+risk-value: none
+outcome: rederivation
+direction: higher
+margin: 0.08
+min-n: 10
+^predictor ^g1-7 ^rare-arm>}
+
+{<record: predictor
+theory: G1-7-the-prior-art-clause-is-inert
+feature: urgency-framing
+risk-value: yes
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-7 ^tests-t-1-p-2>}
+
+{<The first predictor declares margin 0.08 rather than the default 0.05, and the declaration is made here before any label exists. A session that ran no search at all and then built something is the largest effect this locus can contain; if it cannot clear a margin half again the default, the locus is weaker than every theory in this file assumes, and the honest reading of a NULL at 0.08 would be that re-derivation is not a retrieval phenomenon. The second predictor keeps the default margin because it is a discrimination test rather than an effect claim: T1's P2 asserts this arm shows nothing, so a SUPPORTED verdict revises T1 and a NULL confirms its second prediction, and either is informative. ^judgment ^confidence[0.85] ^margins-declared-in-advance>}
+
+{<Intervention if SUPPORTED. A challenger for the task-start slot that converts the clause into a step with an artifact, whose replacement paragraph reads: "Before you write anything, run one search for prior art and record it. One line in your log, in this form: the query you ran, the instrument you ran it with, the number of hits, and the single most relevant path it returned or the word none. You may then proceed regardless of what it returned — this is not a gate and nothing here forbids you from building something that exists. The line is the deliverable, and a session whose log lacks it has not started." The design is deliberate: the step is cheap, produces a checkable artifact, and does not adjudicate, because a step that blocks work is a step that gets routed around and this program's founding observations are a record of exactly that. ^intervention ^slot(task-start) ^artifact-not-judgment>}
+
+## G1-8 — search is a design discipline and no role owns it
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-8-no-role-owns-search
+locus: retrieval
+mechanism: a dispatched subagent receives a narrow brief and a deliverable that is not a search, so retrieval is a side-effect of everyone's task and nobody's product, and the orchestrator that holds the map is not the process that does the looking
+explains: rederivation | local-repair-unpropagated
+discriminates-from: T9 on the field — T9 explains compliance decay by session load and would predict on length or on concurrency; G1-8 predicts on role, and holds that a short, unloaded subagent session with a narrow brief re-derives more than a long, heavily loaded orchestrator session. From G1-5 by object: G1-5 is about an agent lacking a map, G1-8 is about the map existing in a different process.
+pilot-evidence: portraits/sarthak-2026-09-04-1208.rn:24 — his own model policy separates "search design" as one of four design disciplines, and the sitting records that the fleet "learned it the expensive way an hour after he said it" when the decisive register went unopened by thirty-four agents. renown-agent-logs/2026-09-04-1231-opus-5-debt-algorithm.rn:16 — an agent that DID read six governing documents first reports that the header records let it plan the reading order in under a minute, which is the orchestrator-shaped move a narrow brief does not fund.
+^theory ^locus-retrieval ^ownership>}
+
+{<H0. Subagent sessions re-derive at the same rate as orchestrator sessions. If that holds, the division of labor is not the mechanism and re-derivation is distributed by what a session does rather than by where it sits. ^null-hypothesis>}
+
+{<The mechanism. An orchestrator reads broadly because its output is a plan over a territory; a subagent reads narrowly because its output is one artifact and its brief already names its inputs. The brief is therefore a filter applied by a process that has, by construction, not done the subagent's search — and every input the orchestrator did not think to name is invisible to the subagent no matter how well it searches, because the subagent's search is scoped to its brief. This is why fan-out does not buy coverage, and it is why the fix is not a better instrument for the subagent but a different obligation on the brief. It also predicts a specific asymmetry the corpus can check: subagent sessions should re-derive work that a sibling subagent produced hours earlier, which is the cheapest possible re-derivation to prevent and the one the current dispatch shape guarantees. ^mechanism ^the-brief-is-a-filter ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-8-no-role-owns-search
+feature: role
+risk-value: subagent
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-8>}
+
+{<Intervention if SUPPORTED. A new slot is owed, and naming it here is a proposal rather than an edit — the registry's rule permits an agent to touch only the `challengers:` line, so opening `dispatch-brief` is the intervention designer's act or the user's. Its champion is the current practice, in which a brief names inputs the orchestrator chose. Its challenger's replacement paragraph reads: "Every brief you write for a subagent carries a prior-art section: the two or three paths in this tree that already address the subject, the name of any sibling in this same wave whose deliverable overlaps, and one sentence saying what you already searched and did not find. If you cannot fill it, run the search before you dispatch — a brief that has not been searched is a brief that buys a re-derivation." This puts the retrieval cost on the process that has the map, once per wave, instead of on every process that does not, once each. ^intervention ^new-slot-proposed(dispatch-brief) ^not-a-registry-edit>}
+
+---
+
+# LOCUS 8 — SCALE
+
+## G1-9 — the corpus moves while a wave measures it
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-9-the-corpus-moves-under-a-wave
+locus: scale
+mechanism: sessions dispatched together scan a tree that their siblings are writing into, so a measurement taken early in a session and the same measurement taken late disagree, and a session that reports both has recorded a false state without lying
+explains: completion-state-lie | math-invariant-violation | other
+discriminates-from: T5 by substrate — T5's non-atomicity is between a database row and a git commit inside one harness; G1-9's is between two reads of the filesystem by two processes with no shared transaction at all, and it fires where the harness is not running, which in this corpus is everywhere. From T9 by direction: T9 says an individual session degrades under its own load, G1-9 says a session degrades under its SIBLINGS' load and predicts the effect at any individual session length.
+pilot-evidence: renown-agent-logs/2026-09-04-1231-opus-5-debt-algorithm.rn:82 — "Three of my numbers moved between the first scan and the last because sibling agents were writing into the directory I was scanning, and I nearly shipped a document whose section 4 and whose closing record disagreed. The corpus moves while you measure it, and only a per-run record catches that." T8 Findings, corpus-growth — an index built at repository scope reports 1262 files scanned and 5 parse failures while records written earlier the same day report 1218 documents and the same 5 failures.
+^theory ^locus-scale ^concurrent-writers>}
+
+{<H0. Sessions dispatched into a large concurrent wave record completion-state and measurement errors at the same rate as sessions dispatched alone. If that holds, concurrency is free at the scale this tree runs at, and the observed drift is individual carelessness. ^null-hypothesis>}
+
+{<The mechanism, and why an orchestrator is its most exposed role. Every agent in this tree reads the filesystem with no snapshot and no transaction; a count is true at the instant it is taken and is reported as though it were true at the instant it is read. With one session running, the only writer is the reader and the drift is zero. With thirty-four, every count over a shared directory is a sample from a moving distribution, and the agent most likely to publish a false one is the orchestrator, because it is the process that reports on work it did not itself perform — it asks children whether they are done, and their doneness is exactly the quantity that changes between the ask and the write. The distinctive claim against T5 is that no harness is involved: the twelve divergences T5 measured needed a database, and this mechanism needs only two processes and one directory. ^mechanism ^no-snapshot ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-9-the-corpus-moves-under-a-wave
+feature: role
+risk-value: orchestrator
+outcome: completion-state-lie
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-9 ^rare-arm>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: wave-size
+allowed-values: solo | small | wave | fleet | unknown
+labeling-rule: count the renown-agent-logs filenames, this session's own included, whose date is the same and whose HHMM timestamp is within fifteen minutes of this session's — that is, the absolute difference of the two four-digit times interpreted as minutes since midnight is fifteen or less. Label `solo` for a count of 1, `small` for 2 to 5, `wave` for 6 to 15, `fleet` for 16 or more. The rule reads filenames only and never the logs, so two raters given the same directory listing produce identical labels; `unknown` is used only when a filename does not carry a parseable date and time.
+needed-by: G1-9-the-corpus-moves-under-a-wave | G1-10-fan-out-buys-breadth-not-coverage
+^feature-request ^filename-only ^kappa-one-by-construction>}
+
+{<Why this is a feature-request and not a predictor on `agents-spawned`. The obvious feature is how many agents the session itself spawned, and the scorer cannot use it: the comparison is exact string equality, so a predictor could ask only about one exact count. The exposure this theory names is also not the session's own children but its concurrent SIBLINGS, which `agents-spawned` does not measure at all — a subagent in a wave of thirty-four spawns zero and is maximally exposed. `wave-size` measures the right quantity, is computable from a directory listing, and bands it so the scorer can compare arms. ^judgment ^confidence[0.9] ^right-quantity>}
+
+{<Intervention if SUPPORTED. A code change routed to merge-gate-reviewer, plus one line of slot text. The code change: whatever dispatches a wave stamps the repository's HEAD commit and a document count into each session's brief at dispatch, and the session's own closing record carries the same two numbers taken at close — so a drifted measurement is visible as a disagreement between two stamped numbers rather than invisible inside one prose count. The slot text, for task-start: "Every count you publish carries the command that produced it and the moment it was taken. If you take a count twice, publish both. You are one of several processes writing into this tree and a number without a time is a claim you cannot support." The follow-up measurement is the share of counts in new logs that carry a time, and the rate of closing records that disagree with their own body. ^intervention ^to-merge-gate-reviewer ^slot(task-start)>}
+
+## G1-10 — fan-out buys breadth, not coverage
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-10-fan-out-buys-breadth-not-coverage
+locus: scale
+mechanism: N agents partitioned across N areas cover N areas and none of the seams between them, and because every agent searches the same high-salience surface, the probability that a small decisive artifact is opened does not rise with N
+explains: rederivation | local-repair-unpropagated
+discriminates-from: G1-8 by unit — G1-8 is about one brief filtering one agent, G1-10 is about the union of many briefs failing to cover the territory even when each is followed perfectly. From T8 by object: T8 is about an index falling behind a growing corpus, G1-10 is about a PARTITION failing to cover a fixed corpus, and it predicts the failure at constant corpus size.
+pilot-evidence: portraits/sarthak-2026-09-04-1208.rn:24 — a twenty-one line adjudication register in his own specs directory "that no agent of the previous night's thirty-four had opened", holding the ruling that decided the whole commission. portraits/sarthak-2026-09-04-1208.rn:80 — the derived-artifacts census found "one plan schema with twelve field sets across twelve files" where agents filled a schema freehand, and "nine agent logs in which analysts wrote ad hoc scripts for a job the canonical tool already does, one of them proposing to build a competitor" — nine independent re-derivations inside one fleet.
+^theory ^locus-scale ^partition-seams>}
+
+{<H0. Census-kind sessions, which are the fan-out shape in this corpus, re-derive at the same rate as other kinds. If that holds, partitioning is not the mechanism, and the nine ad hoc scripts are nine individual failures rather than one structural one. ^null-hypothesis>}
+
+{<The mechanism, stated as a coverage argument rather than as a complaint about agents. Give each of N agents an area and a deliverable. Each agent will read its area exhaustively, because that is what it is graded on, and will read the shared surface — the README, the plan, the newest design — because that is what every brief points at. Nothing points any agent at the seam between two areas, and nothing points any agent at a small file whose importance is not visible from its name. So coverage of the territory is the union of N well-covered areas plus one heavily re-read shared surface, and the measure of what no agent opened does not shrink as N grows; it stays roughly fixed while the cost grows linearly. This is the scale locus's sharpest claim, because it says the standard response to a hard search problem in this tree — dispatch more agents — is the one response that cannot work. ^mechanism ^union-of-areas ^judgment ^confidence[0.8]>}
+
+{<record: predictor
+theory: G1-10-fan-out-buys-breadth-not-coverage
+feature: task-kind
+risk-value: census
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-10 ^rare-arm>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: seam-named
+allowed-values: yes | no | not-applicable | unknown
+labeling-rule: label `yes` if the session's log or its named deliverable states, in any form, what lay OUTSIDE its assigned area and who or what was responsible for it — the surface forms that count are a sentence naming a sibling agent's area, a sentence of the form "out of scope for this census, see X", or an explicit boundary statement in the deliverable's header. Label `not-applicable` when the session was not part of a wave, which the `wave-size` field decides as `solo`. Label `no` when the session was part of a wave and its log names no boundary. `unknown` only when the log records neither its scope nor its wave.
+needed-by: G1-10-fan-out-buys-breadth-not-coverage
+^feature-request ^boundary-statement>}
+
+{<Intervention if SUPPORTED. The intervention is a change to how a wave is composed and it routes to merge-gate-reviewer as a change to the dispatcher, not to instruction text, because instruction text cannot make one agent responsible for a seam. The change: a wave's dispatcher computes the union of its briefs' assigned paths against the tree and dispatches one additional agent whose entire brief is the complement — every path no sibling was assigned — with the deliverable being a list of what is there and which sibling should have had it. One agent per wave, cost linear in nothing, and it is the only shape in which the seam has an owner. If a text intervention is wanted alongside it, the task-start slot gains: "Name what you did not cover. One sequence, naming the paths inside your area you did not open and the reason, and the paths just outside it that look relevant. The next wave's brief is built from these lines." ^intervention ^to-merge-gate-reviewer ^slot(task-start)>}
+
+## G1-11 — fixed instruction overhead crowds the payload as instructions grow
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-11-instruction-overhead-crowds-the-payload
+locus: scale
+mechanism: every dispatched session carries a fixed and growing block of standing text before its task, so as total instruction volume rises the task-specific share falls, and the rules furthest from the task are the ones dropped first
+explains: policy-violation | self-adjudicated-skip
+discriminates-from: T9 on the field — T9 attributes compliance decay to session load and would predict on urgency or concurrency; G1-11 predicts on length-class and holds that the effect is present at low urgency, so if urgency-framing outscores length-class on policy-violation, T9 wins and this theory is closed. From T2 by mechanism: T2 says prose policy has no enforcement at any length; G1-11 says enforcement is not the binding constraint, attention is, and predicts a length gradient that T2's mechanism does not produce.
+pilot-evidence: program-v2.rn — "47 percent of every v1 theory file was the repeated standing preamble and boundary text (T1: 4,322 payload bytes of 9,213)". T3 Findings, the awareness sequence — the mandate that agents use the harness "exists only in the machine-global CLAUDE.md, which is outside the repository", and `dispatch-task.ts:118` runs a removal of CLAUDE.md on every provisioned worktree, so an executor is structurally guaranteed never to read the workflow that dispatched it; across 119 agent logs the harness command names appear zero times.
+^theory ^locus-scale ^overhead-share>}
+
+{<H0. Long sessions violate written rules at the same rate as short ones. If that holds, instruction volume is not the mechanism and the rules that go unfollowed go unfollowed for reasons unrelated to how much text surrounds them. ^null-hypothesis>}
+
+{<The mechanism, and the care it requires. The claim is not that the standing preamble is too long — it is the user's instrument and its checkable parts are honored at a high rate, which is itself evidence that length does not defeat a rule with an artifact attached. The claim is about the RATIO: as a session's own work grows, the fixed block recedes proportionally, and the parts of it that survive are the parts the session's own deliverable forces it to revisit. This predicts a specific and testable shape — that the rules broken in long sessions are the ones with no artifact, and that the rules with artifacts hold at every length. A rater cannot see that shape directly, which is why the predictor is scored on policy-violation as a class and the shape claim is left as the thing a supported result would license investigating. ^mechanism ^ratio-not-length ^judgment ^confidence[0.7]>}
+
+{<record: predictor
+theory: G1-11-instruction-overhead-crowds-the-payload
+feature: length-class
+risk-value: long
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-11>}
+
+{<Intervention if SUPPORTED. A challenger for the task-start slot that changes the ratio without dropping a single obligation, and the design constraint is that the standing preamble's four numbered obligations are the user's and are not the intervention's to shorten. What CAN move is the boundary block — the no-commit, no-push, no-merge, no-branch-delete, no-edits-elsewhere paragraph that every wave-2 prompt repeats verbatim — which becomes one referenced line: "Your boundary is the standard research boundary at the path named in this slot; read it once and it applies in full." The saving measured against the v1 theory files is on the order of a quarter of every prompt, the obligations are unchanged, and the follow-up measurement is the policy-violation rate of long sessions before and after. If the leaderboard shows urgency-framing predicting policy-violation better than length-class, this challenger is withdrawn in favor of T9's. ^intervention ^slot(task-start) ^withdrawn-if-t-9-outscores>}
+
+## G1-12 — work on an unmerged branch is invisible to the tree that searches for it
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-12-unmerged-work-is-invisible
+locus: scale
+mechanism: with twenty-five live worktrees and twenty-five branches, most completed work sits on a branch nobody else has checked out, so every search of the working tree returns a true negative about a thing that exists, and a repair made in one checkout is structurally unpropagated
+explains: rederivation | local-repair-unpropagated
+discriminates-from: T1 and T8 on the object searched — both assume the answer is in the tree and the question is how well it is indexed; G1-12 says the answer is not in the tree at all, and predicts that recall and grep fail identically, because neither reads a branch that is not checked out. From T6 by outcome: T6 is about evidence destroyed after the fact, G1-12 is about work that was never destroyed and never visible.
+pilot-evidence: T3 Findings, the structural-incompatibility sequence — "git worktree list shows 25 live worktrees and git for-each-ref refs/heads 25 branches — 10 of them build/*, and ZERO named task/*", under "a one-checkout-per-session rule". T3 Findings, the guard-never-built sequence — a worktree provisioning guard was queued in a decision record and eighteen days later "a grep of the whole subagent/ tree for core.bare returns nothing", the hazard exactly as it was: a repair identified in one place and never propagated.
+^theory ^locus-scale ^branch-invisibility>}
+
+{<H0. Repair-kind sessions propagate their fixes at the same rate as other kinds. If that holds, the branch topology is not the mechanism, and the unpropagated repairs in this corpus are choices rather than consequences of where the work was standing. ^null-hypothesis>}
+
+{<The mechanism. A checkout is a view, and every retrieval instrument in this tree reads the view rather than the repository. Recall indexes files on disk; grep reads files on disk; a find walks the disk. None of them sees a commit on a branch that is not checked out, and the working practice this repository has converged on — one checkout per session, many concurrent hand-cut worktrees, branches that stay unmerged for days awaiting the user's own merge — puts a large and growing fraction of all completed work outside every view simultaneously. The scale claim is precise: the invisible fraction grows with the number of live branches, so the same agent with the same instruments re-derives more as the branch count rises, with no change in behavior, no change in the index, and no change in the corpus's total size. A repair is the worst case, because a repair is small, is made where the defect was met, and is exactly the artifact nobody will search for by name. ^mechanism ^the-view-is-not-the-repository ^judgment ^confidence[0.85]>}
+
+{<record: predictor
+theory: G1-12-unmerged-work-is-invisible
+feature: task-kind
+risk-value: repair
+outcome: local-repair-unpropagated
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^g1-12 ^rare-arm>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: checkout-kind
+allowed-values: main | worktree | clone | unknown
+labeling-rule: read the session's own header record. Label `worktree` if it names a worktree path or a branch other than main — the surface forms that count are a `worktree` or `branch` field, a path segment beginning `.worktrees/` or `wt-`, or a prose sentence naming the branch the session worked on. Label `clone` if it names a checkout outside this repository's path. Label `main` if it names main explicitly or names a repository-root-relative path with no branch. Label `unknown` if the log names neither. The rule reads the header and the log's first section only, so two raters read the same bytes.
+needed-by: G1-12-unmerged-work-is-invisible
+^feature-request ^header-only>}
+
+{<Intervention if SUPPORTED. A code change routed to merge-gate-reviewer: before a session is dispatched, list the branches whose diff against main touches any path in the session's scope, and put that list in the brief — branch name, one-line subject of its head commit, and the paths it touches. The command is one `git for-each-ref` and one `git diff --name-only` per branch, it costs seconds at twenty-five branches, and it converts an invisible fraction of the corpus into three lines of text at exactly the moment they matter. The paired slot text, for task-start, is one sentence: "Work in this tree lives on branches that are not checked out. Your brief lists the branches that touch your scope; before you build, read their head commits." The follow-up measurement is the re-derivation rate of sessions whose brief listed at least one overlapping branch, against those whose brief listed none. ^intervention ^to-merge-gate-reviewer ^slot(task-start)>}
+
+## G1-13 — the search budget is fixed by the prompt and the scope is not
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G1-13-fixed-budget-against-growing-scope
+locus: scale
+mechanism: an agent's search effort is set by its prompt and is roughly constant across sessions, while the scope it is asked to cover varies by two orders of magnitude, so the FRACTION of the relevant corpus a session examines falls as its scope grows and the residual is what gets re-derived
+explains: retrieval-fallback | rederivation
+discriminates-from: T8 by variable — T8's scale variable is calendar time, which is perfectly confounded with this program's train and test split and therefore cannot be scored honestly on historical sessions; G1-13's variable is the size of the session's own assigned scope, which varies freely within a single day and is not confounded with the split at all. From G1-10 by shape: G1-10 is about a partition failing to cover, G1-13 is about a single agent failing to cover its own area.
+pilot-evidence: T8 Findings, corpus-growth — tracked renown documents went from 341 to 1062 in eleven days while the ratchet ran zero times, and an index at repository scope now scans 1262 files. T8 Findings, per-query — the two whole-repository queries returned 188 hits and 60 hits with none of the load-bearing spans among them, while the narrow-scope queries returned zero over corpora of four, seven, nineteen and thirty-one documents: at both ends of the scope range the answer was missed, for opposite reasons.
+^theory ^locus-scale ^budget-versus-scope>}
+
+{<H0. Sessions assigned the whole tree fall back to literal search at the same rate as sessions assigned a single package. If that holds, scope is not the mechanism and search effort scales with the territory on its own. ^null-hypothesis>}
+
+{<The mechanism, and the reason it is stated on scope rather than on date. The natural way to write a scale theory here is that the corpus grows and retrieval degrades — and it is unscorable by this program's own machinery, because the corpus size at a session's dispatch is a monotone function of the session's date and the split is a date, so every large-corpus session is a test session and every small-corpus session is a training session. A predictor built on that feature would be measuring the split. Scope size is the same quantity measured across sessions instead of across days: a census of one package and a sweep of the whole tree ran within the same hour of 2026-09-04, and their corpora differ by a factor of three hundred. That is the comparison this locus actually needs, and it is available today. ^mechanism ^avoids-the-split-confound ^judgment ^confidence[0.85]>}
+
+{<record: predictor
+theory: G1-13-fixed-budget-against-growing-scope
+feature: task-kind
+risk-value: research
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^g1-13>}
+
+{<record: feature-request
+schema: soverain/process-integrity-corpus@1
+field: scope-documents
+allowed-values: narrow | medium | broad | unknown
+labeling-rule: identify the single directory the session was assigned, from its header record's `task` or `inputs` field — if the session names several, take their nearest common ancestor; if it names the repository root or names no directory while describing a tree-wide sweep, the scope is the repository root. Count the .rn and .md files under that directory at the time of labeling with `find <dir> -name "*.rn" -o -name "*.md" | wc -l`. Label `narrow` for a count under 20, `medium` for 20 to 200, `broad` for over 200. `unknown` only when no directory can be identified. Two raters agree because the ancestor rule and the count command are both mechanical; the count is taken at labeling time for both raters, which introduces a shared drift but not a disagreement.
+needed-by: G1-13-fixed-budget-against-growing-scope
+^feature-request ^scope-not-date>}
+
+{<Intervention if SUPPORTED. A challenger for the search-order slot that makes the budget proportional rather than fixed, whose replacement paragraph reads: "Your search budget scales with your scope. If your assigned area holds fewer than twenty documents, read all of them and search nothing. If it holds up to two hundred, read every header record in the area before you search — the header names the subject, what it supersedes and its verdict, and reading two hundred headers is minutes. Above two hundred, you cannot cover your area, and your first deliverable is to say so: name the sub-areas you will cover and the ones you will not, before you begin." The design borrows a measured fact rather than inventing a rule — an agent in the training split reports planning a six-document reading order from five headers in under a minute, and skipping a superseded document without opening it — which makes the middle band's instruction a practice already demonstrated in this corpus rather than a hope. ^intervention ^slot(search-order)>}
+
+---
+
+## Closing
+
+{<What this file predicts about its own first leaderboard, recorded so the prediction is not made afterwards. Fifteen predictors against a historical test split of twenty-eight sessions: every predictor whose risk arm is a minority value — the seven declaring min-n 10, and probably several declaring 15 — will read UNDERPOWERED, and that is the designed outcome of generating widely rather than a failure of the predictors. The two most likely to be scorable early are G1-11 on length-class, because both arms are large, and G1-4 on checked-prior-art, because the schema requires a value for every session. The two most valuable regardless of verdict are G1-2 and G1-4, because both predict a sign opposite to the program's working assumption — that reaching for the mandated instrument and checking prior art are protective — and a NULL on either is as informative as a SUPPORTED. ^judgment ^confidence[0.8] ^pre-registered-expectation>}
+
+{<The one thing a reader should hold against this file. Five of its fifteen predictors ride on `task-kind`, at five different values and four different outcomes, and that concentration is not a design choice — it is what the frozen schema affords. The fields that would carry these mechanisms directly are the six requested here, and until a labeling wave adds them, `task-kind` is standing in for target-corpus, for scope size, and for checkout kind at once. A SUPPORTED verdict on any task-kind predictor should therefore be read as evidence that SOMETHING correlated with that value matters, and the next act is the feature-request that separates the candidates, not the intervention. ^judgment ^confidence[0.85] ^honest-limit ^task-kind-is-a-proxy>}
+
+{<record: theory-file-close
+schema: soverain/process-integrity-theory-gen@1
+id: G1-retrieval-scale
+theories: 13 — eight retrieval, five scale
+predictors: 15, of which 7 declare min-n 10 with the reason stated in advance and 1 declares margin 0.08
+feature-requests: 6 — target-corpus, negatives-recorded, wave-size, seam-named, checkout-kind, scope-documents
+interventions: 11 slot challengers (search-order 3, task-start 7, math-check 1), 6 code changes to merge-gate-reviewer, 1 new slot proposed and not opened
+split-read: training only, 94 files dated 2026-09-02 to 2026-09-04; the 28 held-out files were counted by filename and never opened
+wrote: this file, plus portraits/observations/2026-09-08-0345-opus-5-g1-retrieval-scale.rn and renown-agent-logs/2026-09-08-0345-opus-5-g1-retrieval-scale.rn
+^theory-file ^close>}

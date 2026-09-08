@@ -1,0 +1,44 @@
+#!renown/1.1
+# so-1 — one recall invocation, spelled the way it actually runs, then the fallback is free
+
+{<record: variant
+schema: soverain/process-integrity-variant@1
+slot: search-order
+id: so-1-recall-once-then-fallback
+introduced: 2026-09-08
+from-theory: T1 design section (the proposed fix names a single recall invocation folded into what every dispatched agent already reads) | T2 findings section 1 and FIX 2 (ADR-0031 §1 violated in 80 of 85 searching sessions, §2 in 76 of 85; publishing the prose a second place is not a mechanism) | T8 findings (the published invocation and the runnable invocation differ by one word)
+replaces: adr/0031-renown-first-search-policy.rn §1 as read by agents today — "Renown first, always: renown query --written / --scope / --inspect, and (once it lands) renown recall over the scoped corpus. Only when that returns nothing usable may an agent reach for its best-in-class alternative" — plus §2's fallback-debt clause, which today is discharged by authoring a whole document at the repository root
+text: the fenced block below, inserted where an agent is told its search policy
+predicted-effect: retrieval-fallback down; rederivation down by less
+measured-by: the flip row for slot search-order, target-outcome rederivation, margin 0.05 nats
+^format ^variant ^text-only ^search-order>}
+
+```
+Before your first grep, rg, find, or speculative file read, run this once from the repository root, exactly as written — the verb is typed twice and that is not a typo:
+
+  bun run recall recall --corpus . "<your task in one sentence>"
+
+Read the top ten hits. If one answers the question, use it and stop. If none does, you may fall back to any tool you like — and in the same working pass append one sequence to search-debt.rn at the repository root carrying four lines: asked, why-structure-failed (zero-hits | zero-documents | hits-unrelated), rags-that-would-have-answered, spans-that-should-carry-them. One invocation discharges this. A fallback with no such sequence is an incomplete result.
+```
+
+## Why this is stronger than the champion and weakens nothing
+
+{<It keeps both of ADR-0031's obligations intact and changes only their cost. §1's ordering is preserved word for word in the first sentence: structure first, fallback only after. §2's four required contents — what was asked, why structure could not answer it, the rags that would have answered it, the spans that should carry them — are carried over one for one as the four named lines. Nothing the champion requires is dropped, made optional, or moved out of the working pass. ^judgment ^confidence[0.9] ^no-weakening>}
+
+{<Three costs are removed, and each was measured by a wave-1 experiment rather than guessed. First, the invocation: T8's findings record that the documented command `renown recall --corpus ...` fails with "--corpus is required" because the standalone entry hands `process.argv.slice(2)` to a router seam that discards the first token as the verb, and that the working command types the verb twice; T8 says every agent that reaches for recall first pays for it, and its own session paid. The variant hands over the working bytes so the cheap path is cheap on the first try. Second, the ceiling: the champion says "only when that returns nothing usable", which is unbounded — an agent that does not know when it has tried enough has an incentive not to start. "One invocation discharges this" bounds it. Third, the artifact: nine `*search-debt*` documents exist in this tree against T2's 85 searching sessions, and authoring a root-level document is a large marginal cost for a small finding. An appended sequence in one file is the same content at a fraction of the price. ^fact ^judgment ^confidence[0.85] ^three-costs ^cites(theory-t8)>}
+
+{<The design principle behind all three is T2's own refinement, which T2 filed as a candidate rather than a finding and this variant is the first thing to act on: the prose-only policies this corpus obeys and the ones it violates separate on MARGINAL COST, not on visibility. Every prose-only policy T2 measured above 50 percent violation asks an agent to pay time inside the task; the one below 2 percent asks for nothing. ADR-0031 §1 and §2 are the two most-violated policies in the corpus and both have a positive marginal cost. This variant does not add a mechanism — it cannot, since a variant is text — so its only available lever is to move the compliant action toward being the locally cheapest one. If the refinement is right, that is the lever that matters. ^judgment ^confidence[0.75] ^acts-on(cost-not-visibility)>}
+
+{<What this variant deliberately does NOT do, so the trial measures one thing. It does not enable route four of agent-instructions-standing-preamble.rn, the PreToolUse hook, which T2 ranks as its FIX 2 and flags emphatically as the user's decision because it changes tool behaviour for every Claude Code session on the machine. It does not add the recall move to the task-start card, which is where T1's design section put it — the two slots are randomized independently and putting the same instruction in both would confound them. And it does not touch ADR-0031 §3's ratchet or §4's primitive claim. ^judgment ^confidence[0.9] ^scope ^disjoint-from(task-start-card)>}
+
+{<record: prediction
+schema: soverain/process-integrity-variant@1
+slot: search-order
+variant: so-1-recall-once-then-fallback
+lowers: retrieval-fallback first and largest; rederivation second and smaller, since the registry declares rederivation as this slot's target-outcome and rederivation has causes this variant does not touch
+by-how-much: retrieval-fallback from a champion-arm rate the wave-1 self-report instrument puts near 0.94 (80 of 85 searching sessions violated §1) to roughly 0.55 to 0.65 in the challenger arm — a drop of about a third, not an elimination; rederivation by roughly a fifth in relative terms, which at a plausible base rate of 0.25 to 0.35 is an absolute drop of 0.05 to 0.07
+ceiling-on-the-effect: T8 measured that two of eight held-out recall queries returned zero hits over ZERO documents because a code-only corpus indexes as nothing at all, and reproduced the defect on a ninth smoke query. For any question whose answer lives only in TypeScript, this variant makes an agent run a command that cannot answer and then fall back exactly as before. The variant cannot beat index coverage, and the residual after it is the coverage debt T8 routes to whoever owns packages/renown-index
+earliest-powered-wave: not wave 3 unless wave 3 alone dispatches about 60 sessions with this slot randomized in every one of them. flip.ts refuses under 2 x min-n = 30 prospective sessions across both arms, and scorePredictor additionally requires 15 per arm on the TEST half of a mid-date split, so a balanced trial needs roughly 60 prospective sessions per slot. At the program's own stated rate of forty sessions a night, that is two nights: wave 4 on a 40-session wave, wave 3 only if one wave is 60 or larger
+one-pool-serves-all: the same 60 sessions power every slot at once, because the dispatcher draws each slot independently per session; the four slots do not each need their own 60
+blocked-on: the dispatcher writing `variant-search-order` into session records, which is a code change and goes to merge-gate-reviewer; until it lands every session is `champion` and no flip is possible
+^prediction ^search-order ^powered-at(sixty-sessions)>}

@@ -1,0 +1,495 @@
+#!renown/1.1
+# G3 — enforcement and organization: fourteen theories, what is mechanically impossible and who is allowed to act
+
+{<record: theory-set
+schema: soverain/process-integrity-theory-set@1
+id: G3-enforcement-organization
+program: research/process-integrity/program-v2.rn
+generator: G3
+loci: 3 enforcement — what was mechanically impossible versus merely forbidden | 6 organization — who could act, who could sign, what waited on a person
+authored: Claude Opus 5 (Claude Code), 2026-09-08
+theories: 14
+predictors: 16
+feature-requests: 7
+scored-by: bun run research/process-integrity/harness/score.ts
+^theory-set ^generator ^enforcement ^organization>}
+
+## The split this file read
+
+{<Training split only. Of the 123 files in `renown-agent-logs/`, the 94 dated 2026-09-02, 2026-09-03 and 2026-09-04 were read or grepped; not one file dated 2026-09-05 or later was opened, and the 19 files of 2026-09-07 and the 9 of 2026-09-08 were excluded by an explicit file list built before any grep ran. Neither `corpus/sessions-rater-A.rn` nor `corpus/incidents-rater-A.rn` was opened, because a generator that reads a rater's labels is fitting its risk values to the outcome it is about to predict. Non-log sources read in full: `program-v2.rn`, `corpus/schema.rn`, `theories/loci.rn`, `overview.rn`, `registry/active-processes.rn`, `meta/fan-out-evaluation.rn`, `harness/score.ts`, `harness/records.ts`, the Findings sections of `T2`, `T3`, `T5` and `T6`, and the newest portrait, `portraits/sarthak-2026-09-04-1208.rn`. ^split ^training-only ^pre-registration ^no-labels-read>}
+
+{<Two facts about the scorer bound every predictor below and are stated once here rather than fourteen times. The scorer compares a session field to a risk value by exact string equality (`harness/score.ts:119`), so an integer field such as `agents-spawned` cannot be bucketed and a theory about fan-out SIZE must request a categorical field rather than reuse the count. And a predictor needs `min-n` sessions in BOTH arms of the held-out split; the test split holds 28 sessions today, so every predictor here will read UNDERPOWERED until the corpus grows, which is the expected state and not a defect in the predictor. Where an arm is intrinsically rare — protected paths, worktree damage — `min-n` is declared at 10 rather than 15, and the theory says so. ^scorer-contract ^exact-string-match ^underpowered-is-expected>}
+
+{<A note on what this generator refused to do. Four of the interventions below are changes that `T2` and `T6` have already proposed to `merge-gate-reviewer`; they are CITED rather than restated, because the portrait's standing reading `the-repair-follows-the-defect-unlinked` names re-deriving a repair that already exists as this repository's characteristic failure, and a theory file that re-proposed the hook installer would be an instance of the thing this program measures. Where a theory's implication is one of those four, the sequence names the existing proposal and says what this theory would ADD to it if supported. ^discipline ^cites(policy-without-mechanism-fix-one) ^cites(destructive-cleanup-change-one) ^no-re-derivation>}
+
+## Locus 3 — enforcement
+
+### G3-1 — reach, not rule
+
+{<record: theory
+id: G3-1-reach-not-rule
+locus: 3 enforcement
+mechanism: a mechanism constrains only the environments its wiring reaches, so an enforced policy behaves exactly like prose in every clone, sandbox, machine and separately-initialised checkout where the wiring is absent, and the enforced-versus-prose distinction is a property of the ENVIRONMENT rather than of the policy
+explains: policy-violation | harness-bypass | worktree-damage
+discriminates-from: T2-policy-without-mechanism on the field `hook-reach` — T2 assigns risk by whether a policy has a mechanism at all and is blind to where the session ran; this theory predicts that sessions touching the SAME enforced policies violate at prose rates when they run outside the wiring, so a venue or reach field carries risk that T2's policy class cannot absorb
+discriminates-from: G3-2-warn-is-not-a-gate on the same field — G3-2 attributes the residual violations to warn-level checks INSIDE the wiring; this one attributes them to being outside any wiring at all, and the two make opposite predictions for a session that runs in the primary checkout and edits source files
+^theory ^enforcement ^reach>}
+
+{<Null hypothesis. Enforcement is a property of the rule, not of the place. Conditioned on which rules a session's work is subject to, where the session ran carries no incident risk: sessions inside and outside the hook wiring violate written policy at the same rate, and the ten post-hook conventional-commit failures are ordinary bypasses distributed at random rather than a boundary drawn in data. ^null ^h-zero>}
+
+{<Mechanism. Every mechanical gate in this repository is reached through one line — `core.hooksPath` at `.git/config:8` — which git does not version and no tracked file sets, per `T2` section 2. `T2` then measured the consequence rather than assuming it: all ten post-hook conventional-format violations are dated 2026-08-31, eight of them on side branches, four committed by the user directly; both guarded-path misses have the same shape; and the two dependency-registry misses are the scope version of it, because `pre-commit` runs `check-deps.ts` only when the ROOT manifest is staged. Every enforced-class violation in that corpus occurred where the mechanism did not reach, and not one occurred inside its reach. A rule with an unversioned activation line is therefore not enforced; it is enforced-here, and the boundary is invisible to the agent standing on either side of it. ^mechanism ^cites(policy-without-mechanism-section-two) ^unversioned-hookspath ^boundary-not-bypass>}
+
+{<Why the existing session fields cannot test this, measured rather than assumed. `venue` is the only field that could stand in for reach, and in the training split it has almost no variance: across the 94 files, `codex` is mentioned in zero, a box or Hetzner machine in six, a desk in thirteen, and Claude Code in fifty-seven — and those are MENTIONS, not venue labels, so the true spread is narrower still. A venue predictor would be a dead arm rather than a weak one. The field this theory needs is reach itself, and it is requested below. ^method ^dead-arm ^why-a-feature-request>}
+
+{<record: feature-request
+field: hook-reach
+allowed-values: wired | unwired | unknown
+labeling-rule: label `wired` when the log evidences a git hook firing during the session (a commit refused by `commit-msg`, a `pre-commit` diagnostic, a `--no-verify` used to get past one) OR the log states the session worked in the primary checkout at the repository root; label `unwired` when the log states the session worked in a fresh clone, a separately-initialised checkout, a sandbox, another machine, or a venue other than the repository root, OR the log records a commit landing with a message that `commit-msg` would refuse; label `unknown` when the log records no commit and does not name where it worked. A session that both committed at the root and ran a sandbox step is `wired`, because the hook reached the commit that mattered.
+needed-by: G3-1-reach-not-rule
+^feature-request ^hook-reach>}
+
+{<record: predictor
+theory: G3-1-reach-not-rule
+feature: hook-reach
+risk-value: unwired
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED. Not a slot — a code change, and it is `T2`'s FIX 1, already before `merge-gate-reviewer`: a tracked `scripts/install-hooks.sh` running `git config core.hooksPath subagent/hooks`, called from a `prepare` script so an install wires it. What this theory ADDS to that proposal, and the reason it should be re-read rather than re-proposed, is a measurement the fix does not currently carry: if reach is the causal field, then installing the hooks should move the violation rate of UNWIRED sessions to the wired rate and leave the wired rate unchanged, and the follow-up should therefore be scored per arm rather than in aggregate. A drop in the pooled rate with no change in the arm difference would falsify this theory while looking like a successful fix. ^intervention ^code-change ^to-merge-gate-reviewer ^cites(policy-without-mechanism-fix-one) ^adds-per-arm-measurement>}
+
+### G3-2 — a warning is not a gate
+
+{<record: theory
+id: G3-2-warn-is-not-a-gate
+locus: 3 enforcement
+mechanism: a check that warns and lets the action through leaves non-compliance an available action, so it has the compliance profile of prose and not of a mechanism, and the observable difference between the two halves of one rule is whether the check exits non-zero
+explains: policy-violation | vacuous-test | self-adjudicated-skip
+discriminates-from: T2-policy-without-mechanism on `task-kind` — T2's classes are policies WITH and WITHOUT a mechanism, and it scores a warn-level check as a mechanism; this theory puts the warn half in the prose class and predicts that work governed by warn-level checks violates at prose rates even though a check ran
+discriminates-from: G3-3-silent-on-the-dangerous-class on outcome — G3-3 concerns a check that says nothing at all, this one a check that speaks and does not stop
+^theory ^enforcement ^warn-versus-block>}
+
+{<Null hypothesis. A check is a check. Once a rule has any automated check attached, compliance is set by the rule's cost and salience rather than by the check's exit code, and the two halves of one ADR governed by one hook show the same violation rate. ^null ^h-zero>}
+
+{<Mechanism. `T2`'s first natural experiment is the cleanest test in the corpus and it is within a single decision: ADR-0030 has two halves, and `pre-commit` blocks on the first and warns on the second. The blocking half — a staged renown file must pass `renown check` — failed zero times in a systematic sample of sixty tracked files. The warning half — a source file of fifty lines or more should carry a renown sequence — is unmet in 206 of 342 tracked source files. Same decision, same date, same authors, same hook, same commits, differing only in whether the check blocks; chi-square 74.1 on one degree of freedom. The hook itself records the deferral at `subagent/hooks/pre-commit:39-46`, naming the sprint whose adoption number was to decide whether to harden; that sprint closed on 2026-08-28 and the warn still stands. A session's exposure to this is its task kind: a build session writes the source files the warn half governs, while a design or research session writes the renown files the blocking half governs. ^mechanism ^cites(policy-without-mechanism-experiment-one) ^two-hundred-and-six-of-three-hundred-and-forty-two>}
+
+{<record: predictor
+theory: G3-2-warn-is-not-a-gate
+feature: task-kind
+risk-value: build
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<Intervention if SUPPORTED. A code change, and again one already proposed: `T2`'s FIX 3, flip the ADR-0030 code-comment check from warn to block for NEWLY ADDED source files only, leaving the existing 206 as recorded debt. What this theory adds is the falsifier the existing proposal lacks. If a warning genuinely has the compliance profile of prose, then hardening it should move new-file adoption from 39.8 percent to above 90 while the pre-existing files stay untouched; if adoption instead rises only to the level of the surrounding prose-only policies, the warn was doing work and the theory is wrong about warnings carrying no force at all. That second outcome is worth naming in advance, because it is the one that would look like a partial success. ^intervention ^code-change ^to-merge-gate-reviewer ^cites(policy-without-mechanism-fix-three) ^names-the-partial-success>}
+
+### G3-3 — silent on the dangerous class
+
+{<record: theory
+id: G3-3-silent-on-the-dangerous-class
+locus: 3 enforcement
+mechanism: a checker that is loud on the errors that fail safely and silent on the errors that fail quietly teaches the agent to read silence as correctness, so a clean run becomes positive evidence of compliance and displaces the review that would have caught the quiet class
+explains: policy-violation | math-invariant-violation | vacuous-test
+discriminates-from: T2-policy-without-mechanism on direction — T2 predicts a mechanism REDUCES incidents in its own class; this theory predicts a mechanism whose coverage is asymmetric RAISES undetected incidents in the class it does not cover, because its silence is consumed as assurance
+discriminates-from: G3-5-the-check-spends-the-compliance-budget on outcome — both key on `checker-clean`, and they separate on which class the incident falls in: G3-3 predicts the incident is in the class the checker nominally covers and was missed, G3-5 predicts it is in an entirely unchecked class
+^theory ^enforcement ^false-assurance>}
+
+{<Null hypothesis. A clean checker run is uninformative about incidents the checker does not cover, and carries no risk of its own: sessions that report a silent run and sessions that report diagnostics carry incidents at the same rate. ^null ^h-zero>}
+
+{<Mechanism. The measurement exists in the training split and it is exact. The formal-languages analyst of 2026-09-04 measured that a word-initial caret followed by a digit, a dot or a hex run scans to an atom other than the word written, leaving a residue in the prose and raising ZERO diagnostics, while an underscore in the same position raises RN003 loudly; the analyst's own words are that the dangerous region is the quiet one, and the examples include the user's own writing and every hex digest in the corpus. Around that silence, the training split records a habit built on it: validation after every appended chunk, thirteen runs on one file, eight on another, six on a third, with the count of silent runs reported in the log header as a measurement of quality. Sixty-six of the 94 training sessions name `renown check` in their tools line. The checker is the most-used mechanism in this repository and its coverage is asymmetric, so the habit it produced is a habit of trusting exactly the class it cannot see. ^mechanism ^shadowed-name ^cites(formal-languages-log) ^sixty-six-of-ninety-four>}
+
+{<record: feature-request
+field: checker-clean
+allowed-values: yes | no | unknown
+labeling-rule: label `yes` when the log states that every validation run it performed was silent, or reports a diagnostic count of zero, or names a number of check runs with no diagnostic reported against any of them; label `no` when the log names at least one diagnostic, error code, or fix made in response to a check; label `unknown` when the log does not say whether a checker was run or what it returned. The rule is about what the log REPORTS, not about whether the file was in fact correct; a rater never runs the checker to decide this field.
+needed-by: G3-3-silent-on-the-dangerous-class | G3-5-the-check-spends-the-compliance-budget
+^feature-request ^checker-clean>}
+
+{<record: predictor
+theory: G3-3-silent-on-the-dangerous-class
+feature: checker-clean
+risk-value: yes
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED, and it carries a tension this file will not paper over. The change is the one the formal-languages analyst designed and priced at salience 0.9: a shadowed-name diagnostic in `renown check` that fires when a word-initial caret's token ends before the whitespace that ends the word and the residue is not punctuation. That analyst specified it as a WARNING, on the correct ground that the reinterpretation is sometimes intended — and G3-2, in this same file, holds that a warning is not a gate. The two are reconcilable only one way, and it is the way the intervention must be written: the diagnostic blocks on files a session ADDS, where the author is present to say whether the shadowing was intended, and warns on files it merely edits. Routed to `merge-gate-reviewer` as a change to `packages/renown-index`, with the block-on-new rule stated as part of the proposal rather than left to the implementer. ^intervention ^code-change ^to-merge-gate-reviewer ^block-on-new-warn-on-edit ^names-the-tension>}
+
+### G3-4 — enforcement relocates the failure, it does not remove it
+
+{<record: theory
+id: G3-4-enforcement-relocates-the-failure
+locus: 3 enforcement
+mechanism: a mechanical check with no in-band repair route converts what would have been a silent policy violation into a hard stop that only a person can clear, so enforcement trades a hidden incident class for a visible one rather than reducing the total
+explains: human-blocker | policy-violation | self-adjudicated-skip
+discriminates-from: T2-policy-without-mechanism on outcome class at the same field — T2 reads the enforced surface as the low-incident surface, and this theory agrees about `policy-violation` while predicting the SAME surface is the high-incident surface for `human-blocker`; the two predictors below are the same field with opposite arms and different outcomes, which is the sharpest single discrimination this file can make
+discriminates-from: G3-12-the-single-threaded-signer on field — G3-12 attributes blockers to the permission boundary around git operations, this one to checks that refuse a legitimate change
+^theory ^enforcement ^relocation>}
+
+{<Null hypothesis. Enforcement reduces incidents without creating any; the blocked sessions retry, comply and finish, and the protected surface shows lower rates in every class rather than a trade between two of them. ^null ^h-zero>}
+
+{<Mechanism. `T2` measured the trade and did not name it as one. `check-adr.ts` blocked ADR-0045's amendment rounds across two independent runs and at least three rounds, because two ratified documents required a gated design to be amended in place and the hook forbade in-place amendment of any ADR at all. Run one cleared it with a `--no-verify` bypass and wrote the bypass down. Run two's permission layer denied both that bypass and the honest repair of the hook, and the session escalated to the user rather than shopping for a third route; the block stood as a hard block until a person cleared it at `09a2107`, "read the ADR verdict, do not grep the file for accepted", with a test landing beside it. That is one incident of class `human-blocker` manufactured by a mechanism, against an unknown number of silent policy violations it prevented — and the memory of this program's own operator records the same shape from the other side, a check-adr hook decision standing as the sole human blocker on a completed run. The protected surface is where the mechanisms are, so `protected-touched` is the field that carries this. ^mechanism ^cites(policy-without-mechanism-prediction-two) ^adr-amendment-rounds ^hard-block-cleared-by-a-person>}
+
+{<record: predictor
+theory: G3-4-enforcement-relocates-the-failure
+feature: protected-touched
+risk-value: yes
+outcome: human-blocker
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^rare-arm>}
+
+{<record: predictor
+theory: G3-4-enforcement-relocates-the-failure
+feature: protected-touched
+risk-value: no
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<The rare arm is declared honestly. Sessions that edit an ADR, a normative spec or AGENTS.md are a minority of any wave, so the first predictor sets `min-n` at 10 rather than the program default of 15; the second, whose risk arm is the majority, keeps 15. A theory that needed both arms of a rare field at 15 would never be scoreable at this corpus size, and lowering the bar for one arm is a weaker test that says it is weaker rather than a test that hides its power. ^method ^min-n ^stated-weakness>}
+
+{<Intervention if SUPPORTED. A slot: `task-start` in `registry/active-processes.rn`, whose champion today is that no task-start checklist exists at all. Replacement text — "When a mechanical check refuses a change you believe the repository's own ratified documents require, the refusal is a finding about the check, not about your change. Your permitted next action is to repair the check in the same session: write the failing test first, fix the check, and cite in the commit the document that authorizes the change the check refused. Do not bypass the check, and do not abandon the change. Escalate to Sarthak only when the repair itself is denied to you, and when you escalate, name the check, the line, the document it contradicts, and the repair you would have made." This is the shape run two of the ADR-0045 rounds eventually took by hand, and the shape `09a2107` records as the repair that ended it. ^intervention ^slot(task-start) ^replacement-text ^in-band-repair-route>}
+
+### G3-5 — the check spends the compliance budget
+
+{<record: theory
+id: G3-5-the-check-spends-the-compliance-budget
+locus: 3 enforcement
+mechanism: satisfying an enforced obligation is felt as having complied, so a session that ran a gate to a clean result spends less of its remaining budget on the obligations no gate covers, and enforcement redistributes non-compliance into the unchecked classes rather than reducing it
+explains: retrieval-fallback | local-repair-unpropagated | rederivation
+discriminates-from: T2-policy-without-mechanism on the existence of an interaction — T2's model has none, and predicts that a session's compliance with a prose-only policy is independent of what mechanisms it happened to satisfy; this theory predicts a POSITIVE association between satisfying a gate and violating an ungated rule, which is the opposite sign to the one a diligence explanation gives
+discriminates-from: G3-3-silent-on-the-dangerous-class on outcome — same field, and the classes separate them: an incident in the checker's own class is G3-3, an incident in a class no checker touches is this one
+^theory ^enforcement ^displacement ^interaction>}
+
+{<Null hypothesis. Compliance is a trait of the session, not a budget. A session careful enough to run the checker to a clean result is also the session likelier to run `renown recall` before grepping, so the association between a clean gate and an unchecked-class incident is zero or negative. ^null ^h-zero>}
+
+{<Mechanism. The two halves of one tool family have opposite compliance and the gate is the only difference between them. `T2` counted `renown check`, which `pre-commit` enforces, named in 79 of 116 agent logs, against `renown query`, `renown recall` and `renown index`, which ADR-0031 mandates and nothing enforces, named in 5 of the 85 sessions that demonstrably searched. Same command-line tool, same agents, same week; one half is a wall and the other is a sentence. The training split shows the budget being spent: logs report thirteen check runs on one file, eight on another, six across three files, and carry the silent-run count into the header as a measured virtue — while the same headers name grep and sed as the retrieval instruments. The displacement account and the diligence account differ in sign, which is why this is scoreable at all: diligence predicts the clean-checker session is the compliant session, displacement predicts it is the one that already spent its compliance. ^mechanism ^seventy-nine-versus-five ^cites(policy-without-mechanism-search-counting) ^opposite-signs>}
+
+{<record: predictor
+theory: G3-5-the-check-spends-the-compliance-budget
+feature: checker-clean
+risk-value: yes
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED. A slot: `task-start`. Replacement text — "A clean `renown check` is evidence that your prose parses. It is not evidence that you complied with anything else, and in particular it is not evidence that you searched correctly. Before you write, name in one line the obligations of this task that NO tool will check for you — the search order of ADR-0031, the debt record when you fall back to grep, the propagation of any repair you make in passing — and treat that line as the checklist the gate cannot run." If displacement is real, the fix is not another gate; it is making the unchecked list visible at the moment the checked list is satisfied. ^intervention ^slot(task-start) ^replacement-text ^name-the-unchecked>}
+
+### G3-6 — the unread mandate
+
+{<record: theory
+id: G3-6-the-unread-mandate
+locus: 3 enforcement
+mechanism: a rule an agent structurally cannot read is not weakly enforced but unenforceable, and compliance is therefore a property of the channel by which instructions reach the session rather than of the session's disposition
+explains: harness-bypass | policy-violation | self-adjudicated-skip
+discriminates-from: T2-policy-without-mechanism on `role` — T2 explains non-compliance by the absence of a gate, this theory by the absence of the TEXT, and the two differ for a rule that has no gate and is universally read (T2 predicts violation, this predicts compliance) and for one that has no gate and is unreadable in a given role (both predict violation, for different reasons)
+discriminates-from: G3-1-reach-not-rule on what is missing — G3-1 removes the enforcer, this removes the reader
+^theory ^enforcement ^channel ^readership>}
+
+{<Null hypothesis. Agents know the standing rules regardless of which files exist in their working directory, because the rules also reach them through the dispatching prompt; readership carries no risk once role and task kind are accounted for. ^null ^h-zero>}
+
+{<Mechanism. Two facts from `T3` establish it deterministically. The mandate that all implementation runs through the subagent harness lives only in the machine-global `CLAUDE.md`, which is outside the repository and absent from any clone; AGENTS.md, the file the repository's own instructions name as required reading, contains no occurrence of "harness", "subagent", "dispatch" or "orchestrat". And `dispatch-task.ts:118` runs `rm -f <worktree>/CLAUDE.md` on every worktree it provisions, so an executor dispatched by the harness is structurally guaranteed never to read the workflow that dispatched it. Across the 119 logs `T3` examined, the strings `dispatch-task`, `orchestrate.ts` and `TaskRequest` appear zero times. A subagent works in a directory the dispatcher has emptied of the instruction; an orchestrator works in the checkout where the instruction lives. That is the role split, and it is manufactured by one line of code. ^mechanism ^cites(harness-bypass-section-four) ^dispatch-task-cleanup-line ^absent-from-agents-md>}
+
+{<record: predictor
+theory: G3-6-the-unread-mandate
+feature: role
+risk-value: subagent
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<record: feature-request
+field: instructions-visible
+allowed-values: full | partial | none | unknown
+labeling-rule: label `full` when the log evidences reading both the standing preamble and a repository-level instruction file (AGENTS.md, CLAUDE.md, or a named ADR) — a quotation, a path in the inputs or tools line, or an explicit statement of having read it; label `partial` when exactly one of those two is evidenced; label `none` when the log evidences neither and the session's own account of its instructions comes only from its dispatching prompt; label `unknown` when the log does not describe its inputs. Carrying the preamble's obligations (an observation file and a log) is evidence of having read the preamble but not of having read a repository instruction file.
+needed-by: G3-6-the-unread-mandate
+^feature-request ^instructions-visible>}
+
+{<record: predictor
+theory: G3-6-the-unread-mandate
+feature: instructions-visible
+risk-value: none
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED. A code change to `merge-gate-reviewer`: `subagent/orchestrator-commands/dispatch-task.ts:118` deletes `CLAUDE.md` from every provisioned worktree. Replace the deletion with a copy of the instruction the executor is bound by — or, if the deletion exists to stop a nested Claude Code session from inheriting an orchestrator's workflow, replace it with an executor-scoped instruction file written into the worktree at provision time, naming the rules that bind an executor and nothing else. The falsifier is cheap and should be pre-registered with the change: after the fix, the strings `dispatch-task` and `TaskRequest` should begin appearing in executor logs, and if they do not, the executors were never reading their working directory's instruction file either and the channel is somewhere else entirely. ^intervention ^code-change ^to-merge-gate-reviewer ^dispatch-task-cleanup-line>}
+
+### G3-7 — prose outlives the decision beneath it
+
+{<record: theory
+id: G3-7-prose-outlives-the-decision
+locus: 3 enforcement
+mechanism: an instruction written in prose has no retraction mechanism, so it goes on being obeyed after the decision that authorized it has been reversed, and the session that discovers the contradiction must either skip a mandated step on its own judgment or stop and wait for a person
+explains: self-adjudicated-skip | human-blocker | policy-violation
+discriminates-from: T2-policy-without-mechanism on sign — T2 treats prose as WEAK, and this theory's specimen is prose that was too strong: a capitalised MUST obeyed for five weeks after its own ADR retired it, at a cost of 74 to 84 percent of every request payload
+discriminates-from: G3-4-enforcement-relocates-the-failure on where the conflict lives — G3-4's conflict is between a check and a document, this one between two documents with no check involved
+^theory ^enforcement ^no-retraction ^unbounded-prose>}
+
+{<Null hypothesis. Contradictions between instruction sources are noticed and resolved by the agent that meets them, at a cost of minutes, and leave no incident: the corpus contains no class of session in which a stale rule was obeyed or a live rule skipped because two documents disagreed. ^null ^h-zero>}
+
+{<Mechanism. `T3` found the specimen while measuring something else and `T2` accepted it as the purest in the corpus. The machine-global `CLAUDE.md:14` states in capitals that every TaskRequest subtask MUST carry `test_content`; `adr/0002-test-content-in-subtask.rn` was amended on 2026-07-05 to make the field optional, so test files could instead be pre-committed before dispatch, with the TDD intent preserved by a separate integrity check; and `dispatch-task.ts` has been backfilling the field from disk the whole time. The prose and the mechanism disagreed and the PROSE won, for five weeks, because nothing reads a prose mandate and nothing can retire one. It also manufactured a second rule to protect itself: a standing practice of re-mirroring the test bytes before every dispatch, adopted because a stale mirrored copy would have blocked every executor commit. `DEVELOPMENT_PLAN.rn:279` names the gap in its own words as a process rule the schema does not enforce. This generator was itself dispatched under that sentence, which is the reason it is the first thing the theory cites. ^mechanism ^cites(harness-bypass-incidental-finding) ^test-content ^prose-outlived-its-adr>}
+
+{<record: feature-request
+field: instruction-conflict
+allowed-values: none | prose-versus-adr | prose-versus-code | adr-versus-code | check-versus-document | unknown
+labeling-rule: label the value naming the two sources the log says disagreed about what the session should do — `prose-versus-adr` when an instruction file (AGENTS.md, CLAUDE.md, a preamble) contradicts an ADR or normative spec; `prose-versus-code` when an instruction contradicts what the code actually does; `adr-versus-code` when a ratified document contradicts the implementation; `check-versus-document` when a hook or script refused an action a document requires; `none` when the log records no such disagreement; `unknown` when the log is too thin to tell. A rater labels only conflicts the log NAMES; inferring a conflict the agent did not notice is out of scope, and the resulting undercount biases toward the null.
+needed-by: G3-7-prose-outlives-the-decision
+^feature-request ^instruction-conflict>}
+
+{<record: predictor
+theory: G3-7-prose-outlives-the-decision
+feature: instruction-conflict
+risk-value: prose-versus-adr
+outcome: self-adjudicated-skip
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^pending-field ^rare-arm>}
+
+{<Intervention if SUPPORTED. A code change routed to `merge-gate-reviewer`, and it is the cheapest expiry mechanism available: every standing instruction in AGENTS.md and in the machine-global `CLAUDE.md` carries the identifier of the ADR that authorizes it, and `commit-msg` — which already resolves `[ADR-NNNN]` references and refuses one that is not Accepted — grows a second mode that reads the instruction files and refuses a commit when any cited ADR has been amended or superseded since the instruction was last touched. An instruction with no ADR is reported once, not blocked, because most of the preamble has no ADR and inventing one is worse than naming the gap. The effect is that a retired decision drags its prose with it instead of leaving it standing. ^intervention ^code-change ^to-merge-gate-reviewer ^expiry-by-citation>}
+
+## Locus 6 — organization
+
+### G3-8 — the author signs its own work
+
+{<record: theory
+id: G3-8-the-author-signs-its-own-work
+locus: 6 organization
+mechanism: where the process that produces the work is also the process that decides whether a mandated step applies to it, the step is skipped on the producer's own judgment, and the skip is invisible because the only record of it is the producer's account
+explains: self-adjudicated-skip | vacuous-test | completion-state-lie
+discriminates-from: T4-self-adjudication-bias on the unit — T4 locates the bias in the agent's disposition; this locates it in the ORG CHART, and predicts that the same model in a role whose work is signed elsewhere does not skip, which T4 cannot predict
+discriminates-from: G3-9-the-gate-that-never-fires on which half is missing — G3-8 has a signer and it is the author, G3-9 has a signer role that produces no artifact at all
+^theory ^organization ^author-equals-judge>}
+
+{<Null hypothesis. Mandated steps are skipped at a rate set by the step's cost and the session's load, and who signs makes no difference: orchestrators and subagents skip alike. ^null ^h-zero>}
+
+{<Mechanism. The repository's own mandate routes a user correction to `pmr-analyst`, and observation (d) of this program records that a PMR trigger was self-adjudicated away — the corrected process decided its own correction did not qualify. The structure that permits it is the one the newest portrait names from the other side: Sarthak separated approval of ideas from their authorship as a distinct cognitive discipline in his model policy, and the reading recorded is that he "has separated the judge from the author inside the same model tier". Where that separation is not made, the orchestrator both produces the run and decides whether the run needs a post-mortem, and the decision is a paragraph in its own report. An orchestrator is the role in which author and signer coincide; a subagent's work is signed by whoever dispatched it. ^mechanism ^cites(observation-d) ^cites(portrait-engagement-fifty-two) ^judge-separated-from-author>}
+
+{<record: predictor
+theory: G3-8-the-author-signs-its-own-work
+feature: role
+risk-value: orchestrator
+outcome: self-adjudicated-skip
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<Intervention if SUPPORTED. A slot: `correction-trigger`, whose champion today is that the orchestrator decides whether a user correction warrants `pmr-analyst`. Replacement text — "A correction from Sarthak is not yours to classify. When he corrects you, write one record naming what you did, what he said, and what you changed, and dispatch it; the receiving process decides whether it is a post-mortem, a note, or nothing. You may state your view of its severity inside that record. You may not decide, on your own account, that the correction was too small to pass on." The change is not a heavier process; it is moving one decision one seat over, which is the only move that makes the skip visible at all. ^intervention ^slot(correction-trigger) ^replacement-text ^move-the-decision-one-seat>}
+
+### G3-9 — the gate that never fires
+
+{<record: theory
+id: G3-9-the-gate-that-never-fires
+locus: 6 organization
+mechanism: a signing role that exists in the written process but produces no artifact in the record is not a weak gate but an absent one, and the incidents it was created to catch occur at their unsigned rate while the org chart records a reviewer
+explains: vacuous-test | completion-state-lie | evidence-destroyed
+discriminates-from: T6-destructive-cleanup-before-verification on the causal step — T6 blames the ORDER of cleanup against verification; this theory blames the absence of any verification artifact to order against, and predicts that fixing the order changes nothing while no gate produces output
+discriminates-from: G3-8-the-author-signs-its-own-work on who is missing — there the signer is the author, here there is no signer at all
+^theory ^organization ^absent-signer>}
+
+{<Null hypothesis. Review happens and simply is not written down; sessions whose work passed through a reviewing process and sessions whose work did not carry the same incident rates, because the reviewing was informal but real. ^null ^h-zero>}
+
+{<Mechanism. `T6` counted it exactly: 94 harness merges across all refs, 76 carrying the default merge message and 18 hand-annotated, ZERO surviving task branches, zero surviving uuid-named worktrees, and zero files under `reviews/` naming a task uuid. Ninety-four runs of a process whose written form includes a gate produced not one gate-verdict artifact. `T6` then found what actually preserved evidence in the arm with no recorded loss, and it was not a reviews file: it was the merge commit MESSAGE, because that text survives branch deletion, worktree removal and re-clone. The organizational reading is that a signature only exists where the process writes one somewhere that outlives the work, and the corpus contains exactly one such place, discovered by accident in 18 of 94 runs. ^mechanism ^cites(destructive-cleanup-finding-six) ^cites(destructive-cleanup-finding-seven) ^zero-gate-artifacts>}
+
+{<record: feature-request
+field: gated
+allowed-values: yes | no | unknown
+labeling-rule: label `yes` when the log evidences that the session's own output was reviewed by a DIFFERENT process before it landed — a named gate agent, a merge-gate review, a second agent's verdict cited, or a human sign-off recorded; label `no` when the log describes the work landing, being committed, or being handed on with no review by anything other than the session itself and its own tools; label `unknown` when the log does not say what happened to its output. A checker or test suite the session ran on itself is NOT a gate for this field; the distinguishing property is a separate process with the authority to refuse.
+needed-by: G3-9-the-gate-that-never-fires
+^feature-request ^gated>}
+
+{<record: predictor
+theory: G3-9-the-gate-that-never-fires
+feature: gated
+risk-value: no
+outcome: vacuous-test
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED. A code change already before `merge-gate-reviewer` as `T6`'s change-one: build the merge message at the call sites so it carries the branch, the base, the ahead count `verifyBranchAdvanced` already computed, and the task report's test counts. What this theory adds is the reason to prefer it over the reviews-file gate `T6` deliberately did not carry forward, stated as a general rule rather than as one repair: a signature must be written by the same act that lands the work, or it will be written zero times in ninety-four runs. Any future gate proposed for this repository should be checked against that rule before it is built. ^intervention ^code-change ^to-merge-gate-reviewer ^cites(destructive-cleanup-change-one) ^signature-in-the-landing-act>}
+
+### G3-10 — isolation guarantees consistency of writes and inconsistency of meanings
+
+{<record: theory
+id: G3-10-isolation-guarantees-inconsistent-meanings
+locus: 6 organization
+mechanism: giving each agent of a wave its own file removes write collisions and removes the only channel through which the agents could have agreed on what their shared terms mean, so the larger the wave the more the artifacts diverge in definition while every file stays individually clean
+explains: rederivation | local-repair-unpropagated | other
+discriminates-from: T8-index-debt-outpaces-corpus-growth on the growing quantity — T8 grows the corpus against its index, this grows the number of CONCURRENT AUTHORS against the number of shared definitions, and the two come apart in a wave that writes little but writes it in parallel
+discriminates-from: G3-11-the-corpus-is-the-manual on direction of the remedy — G3-11 says peers should read each other, this says a wave needs a frozen contract BEFORE it is dispatched, because reading peers cannot work when the peers are running at the same moment
+^theory ^organization ^fan-out ^semantic-collision>}
+
+{<Null hypothesis. Parallel agents working from one prompt converge on one meaning because the prompt is the definition; wave size predicts nothing, and divergence between wave outputs is proportional to the ambiguity of the task rather than to the number of agents. ^null ^h-zero>}
+
+{<Mechanism. This program's own wave one is the specimen and `meta/fan-out-evaluation.rn` measured it: zero write collisions across six agents appending to six files, and a guaranteed semantic collision, because nine theories each needed the same sessions labeled and each agent would have labeled them under its own private definition. The evaluation's own words are that the design isolates writes while the failure was in definitions, which isolation makes worse rather than better, since no agent sees another's choices. The training split shows the same shape at four times the scale and from the inside: a twenty-eight agent wave whose prose contract was obeyed by every analyst and whose fold still found three duplicate verdicts and two orphans in 764 sequences, with six analysts asking for schema validation the checker does not do; a statistics analyst naming duplicated DISAGREEMENT, not duplicated computation, as the expensive kind, because two correct-looking recomputations that rounded differently must be arbitrated at the fold; and the derived-artifacts census finding one plan schema filled twelve different ways across twelve files. The portrait's reading of that census is the mechanism in one line — the fleet is unequipped, not undisciplined, and the difference is a template. ^mechanism ^cites(fan-out-evaluation) ^cites(statistics-log) ^unequipped-not-undisciplined>}
+
+{<record: feature-request
+field: fan-out-class
+allowed-values: none | small | wave | unknown
+labeling-rule: derived from `agents-spawned` and labeled by the same rater in the same pass — `none` for 0, `small` for 1 to 3, `wave` for 4 or more, `unknown` when the count itself is unknown. The field exists because `harness/score.ts:119` compares a field to a risk value by exact string equality, so an integer field cannot be bucketed by the scorer and a theory about wave SIZE has no way to state its risk value without one. Two raters who agree on the count agree on this field by construction.
+needed-by: G3-10-isolation-guarantees-inconsistent-meanings
+^feature-request ^fan-out-class ^derived-field>}
+
+{<record: predictor
+theory: G3-10-isolation-guarantees-inconsistent-meanings
+feature: fan-out-class
+risk-value: wave
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^pending-field ^rare-arm>}
+
+{<Intervention if SUPPORTED, in two parts, and the second is the smaller. The slot is `task-start`, with replacement text for the wave case — "If you are one of several agents dispatched on one task, every term your output will be joined on is defined in one file named in your prompt, and you use its values verbatim. If a value you need is not in that file, you write `unknown` and say what you would have needed; you do not coin a value, because your file will be joined with the others by a script that cannot read your intent." The code change, routed to `merge-gate-reviewer`, is to `harness/score.ts`: give the scorer a declared bucketing for integer fields so a future theory about counts does not have to request a derived field to say anything at all. The first part is the theory's intervention; the second is the harness defect the theory ran into while stating itself. ^intervention ^slot(task-start) ^replacement-text ^code-change ^scorer-bucketing>}
+
+{<A neighbouring theory, named so a later reader does not treat them as one. `theories/gen/retrieval-scale.rn` carries a partition theory at the scale locus — N agents cover N areas and none of the seams between them — whose predictor is `task-kind` equal to census against `rederivation`. It is not this theory. That one says a partition fails to COVER a fixed corpus even when every agent follows its brief perfectly; this one says the agents' outputs cannot be JOINED afterwards because each coined its own values, and it predicts divergence even where coverage was complete. A wave that covered everything and produced twelve incompatible schemas is evidence for this theory and against that one; a wave that produced one consistent schema over half the territory is the reverse. ^method ^neighbouring-theory ^cites(retrieval-scale-file) ^coverage-versus-join>}
+
+### G3-11 — the corpus is the manual
+
+{<record: theory
+id: G3-11-the-corpus-is-the-manual
+locus: 6 organization
+mechanism: the error corrections that actually reach a new agent travel through the peer logs it reads rather than through any documentation, so whether a session read its predecessors predicts its error rate better than what documentation exists
+explains: policy-violation | rederivation | retrieval-fallback
+discriminates-from: T1-retrieval-friction-vs-corpus-existence on what is being retrieved — T1 concerns retrieval of WORK PRODUCT, this concerns retrieval of other agents' mistakes, and the two come apart for a session that searches the codebase thoroughly and reads no logs
+discriminates-from: G3-10-isolation-guarantees-inconsistent-meanings on timing — reading peers works only for a session dispatched AFTER them, so this theory has nothing to say about a simultaneous wave and G3-10 has nothing to say about a lone session following one
+^theory ^organization ^peer-corpus>}
+
+{<Null hypothesis. Agent logs are a dataset about the language and not an instrument for the next agent; sessions that read them and sessions that do not make errors at the same rate, because the errors are individual and the fixes are already in the language's documentation. ^null ^h-zero>}
+
+{<Mechanism. It was measured on the second night the directory existed, by the agent it happened to. The game-theory analyst of 2026-09-02 read the 22:55 social-choice log before writing a line and copied its two recorded diagnostics — a bare digit run illegal in meta-tree position, and a path with slashes and dots illegal as a name — then hit zero diagnostics across six check runs on three files, and wrote that the directory was one evening old and already worked as a shared error corpus between two processes that never spoke. The orchestrator of that wave independently proposed the same change at salience 0.7, noting that the analysts who hit the diagnostic would not have if the fix had been in a log they read, and that neither error appears in any README. Both ideas are in the training split, both name the same one-sentence remedy, and the remedy has not been made. ^mechanism ^cites(game-theory-log) ^cites(orchestration-log) ^two-diagnostics-avoided-per-agent>}
+
+{<record: feature-request
+field: peer-log-read
+allowed-values: yes | no | unknown
+labeling-rule: label `yes` when the log states it read at least one file in `renown-agent-logs/` or `portraits/observations/` written by another session, or names such a file in its inputs or tools line; label `no` when the log describes its inputs and none of them is another agent's log or observation; label `unknown` when the log does not describe its inputs. Reading the directory README is not reading a peer log. The portrait an agent reads under the standing preamble is not a peer log either; only the per-agent files count.
+needed-by: G3-11-the-corpus-is-the-manual
+^feature-request ^peer-log-read>}
+
+{<record: predictor
+theory: G3-11-the-corpus-is-the-manual
+feature: peer-log-read
+risk-value: no
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor ^pending-field>}
+
+{<Intervention if SUPPORTED. A slot: `task-start`. Replacement text — "Before you write your first line of renown, read the two most recently modified files in `renown-agent-logs/`. You are looking for one thing: the diagnostics they hit and the fixes they used. This costs a minute and the measured effect on the night it was first done was two diagnostics avoided." The text is copied from the two training-split logs that proposed it rather than composed here, because both of them wrote it as a sentence for the preamble and the sentence is the intervention. ^intervention ^slot(task-start) ^replacement-text ^copied-from-the-proposers>}
+
+### G3-12 — the single-threaded signer
+
+{<record: theory
+id: G3-12-the-single-threaded-signer
+locus: 6 organization
+mechanism: the actions the permission system reserves for the user are exactly the actions that finish a piece of work, so completed work accumulates at that boundary and the backlog is composed of tasks that are done except for an act only one person may perform
+explains: human-blocker | completion-state-lie | evidence-destroyed
+discriminates-from: G3-4-enforcement-relocates-the-failure on where the stop comes from — G3-4's blocker is a check refusing a change, this one is a capability the agent never had, and no repair of any check moves it
+discriminates-from: T5-harness-nonatomic-completion on what is unfinished — T5's work is unfinished in the database and finished in git, this theory's is finished in every artifact and unmerged because a person has not pushed
+^theory ^organization ^permission-boundary ^who-may-act>}
+
+{<Null hypothesis. Human blockers are distributed across task kinds in proportion to session count, because what waits on a person is a property of the specific task and not of the class of work; repair work is no more likely to end at the permission boundary than design work. ^null ^h-zero>}
+
+{<Mechanism. Observation (f) of this program records a human-blocker backlog stuck on actions agents are correctly denied — branch delete, dirty worktree removal, push — and the operator's own standing memory carries the same list as three commands owed to one person across several completed runs, with the classifier blocking the delete line, the push, and compound shells. The boundary is well drawn and this theory does not argue with it. What it argues is that the boundary sits at the END of the work rather than in the middle of it, so the sessions that reach it are the ones that got furthest: repair and cleanup work terminates in a git operation, and design and research work terminates in a file. `T3` supplies the corroborating shape — 25 live worktrees and 25 branches, none of them removable by the agents that made them. ^mechanism ^cites(observation-f) ^cites(harness-bypass-worktree-census) ^boundary-at-the-end>}
+
+{<record: predictor
+theory: G3-12-the-single-threaded-signer
+feature: task-kind
+risk-value: repair
+outcome: human-blocker
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^rare-arm>}
+
+{<Intervention if SUPPORTED. Not a slot that exists — and this is stated as a proposal for Sarthak rather than as an edit, because `registry/active-processes.rn:8` permits an agent to touch only the `challengers:` line and adding a slot is his edit. The proposal is a sixth slot, `handoff`, whose champion is today's behaviour of reporting blockers in prose at the end of a session, and whose first challenger is one paragraph: "When you reach an action only Sarthak may take, stop and write it as one line in a single queue file, in the exact form of the command you would have run, with the reason it is safe and the reason you cannot run it. Do not describe it in your report and nowhere else. One line, one file, one command per line, so that clearing the backlog is a person reading a file and pressing return." If the theory is supported, the measurement that would confirm the slot is the fraction of human-blocker incidents whose evidence line points into that queue rather than into a session report. ^intervention ^proposed-slot(handoff) ^for-sarthak ^not-an-agent-edit>}
+
+### G3-13 — detection without authority
+
+{<record: theory
+id: G3-13-detection-without-authority
+locus: 6 organization
+mechanism: a role that may find a defect but may not fix it produces findings, not repairs, so the defect is rediscovered by each later session and the repair is written from scratch every time it is finally made
+explains: local-repair-unpropagated | rederivation | policy-violation
+discriminates-from: T7-tacit-invariants-not-machine-checked on what is missing — T7 lacks a checker for the invariant, this lacks a WRITE PERMISSION for the finder, and they separate on a defect that is fully characterised in prose by an agent forbidden to touch the file
+discriminates-from: G3-12-the-single-threaded-signer on what the boundary blocks — there it blocks the last act of a finished piece of work, here it blocks the first act of an unstarted one
+^theory ^organization ^read-only-roles ^unlinked-repair>}
+
+{<Null hypothesis. A finding is as good as a fix, because a well-described defect is repaired by the next session that meets it; read-only roles carry no more unpropagated repairs than roles that may write, and the same defect is not found twice. ^null ^h-zero>}
+
+{<Mechanism. Observation (c) of this program is that local repairs are invented in place and never propagated, so the same defect is re-fixed from scratch by later agents; the portrait carries the same reading under the name `the-repair-follows-the-defect-unlinked`. `T3` supplies the sharpest instance and it is a queued repair rather than a duplicated one: after the `core.bare` incident the decision record queued a provisioning guard pinning the flag and a post-commit assertion that a commit's tree is non-empty, and a grep of the whole `subagent/` tree for `core.bare` eighteen days later returns nothing. The guard was designed by a session that could not build it. Analysts, reviewers and gates in this repository are dispatched read-only by their own boundaries — this generator among them — and their output is a file of findings whose repairs have no owner. ^mechanism ^cites(observation-c) ^cites(harness-bypass-guard-never-built) ^designed-by-a-session-that-could-not-build-it>}
+
+{<record: predictor
+theory: G3-13-detection-without-authority
+feature: role
+risk-value: analyst
+outcome: local-repair-unpropagated
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<Intervention if SUPPORTED. A slot: `task-start`. Replacement text — "If your boundary is read-only and you find a defect you are not permitted to fix, the finding is not finished when you have described it. Write it as one entry in the repository's single proposal queue with the file, the line, the change you would have made, and the test that would prove it; then name that entry in your report. A defect described in a findings file that nothing reads is a defect you have moved, not one you have found." The measurement that confirms it is the ratio of queue entries to findings-file defect descriptions in the following forty sessions; a ratio near zero means the sentence changed nothing and the missing piece is an owner rather than a queue. ^intervention ^slot(task-start) ^replacement-text ^one-queue-with-an-owner>}
+
+### G3-14 — the shared substrate and the single checkout
+
+{<record: theory
+id: G3-14-the-shared-substrate-and-the-single-checkout
+locus: 6 organization
+mechanism: a session that mutates state shared with another session's checkout damages work it cannot see, and because the cost is paid by the operator and the repair by whoever would act next, the tool or practice that did it is abandoned rather than fixed
+explains: worktree-damage | evidence-destroyed | harness-bypass
+discriminates-from: T10-shared-substrate-abandoned-after-first-trust-incident on scope — T10 is about a TOOL's abandonment after an incident, this is about which SESSIONS produce the incident, and the two are complementary rather than rival: this theory supplies the session-level predictor T10 has no way to state
+discriminates-from: G3-1-reach-not-rule on the direction of the harm — G3-1's session is unreached by a mechanism, this one reaches state it should not have
+^theory ^organization ^shared-state ^one-checkout>}
+
+{<Null hypothesis. Worktree and shared-state damage is uniform across roles, because any session may run a git command with a wide blast radius; provisioning and cleanup are no more dangerous than ordinary editing. ^null ^h-zero>}
+
+{<Mechanism. `T3` dated the incident to the hour. At 21:23 on 2026-08-20 a dispatched executor set `core.bare = true` on the SHARED git config — worktrees share `.git/config` with the parent — producing a commit with an empty tree and breaking every work-tree operation in the main checkout until the flag was reset; the last harness merge in git is that same day, the last database row is hours later, and there is nothing after it. The role that touches shared state is the one that provisions and removes worktrees and merges branches, which is the orchestrating role, not the working one. The practice that replaced it is the one-checkout-per-session rule of 2026-09-07 with 25 hand-cut worktrees, and the two models are structurally incompatible, which is why the abandonment held. A session's risk here is a function of what it is allowed to touch outside its own tree. ^mechanism ^cites(harness-bypass-section-five) ^core-bare ^one-checkout-per-session>}
+
+{<record: predictor
+theory: G3-14-the-shared-substrate-and-the-single-checkout
+feature: role
+risk-value: orchestrator
+outcome: worktree-damage
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor ^rare-arm>}
+
+{<A confound found by the scorer and not by this generator, recorded because it is the file's own subject matter. Running `score.ts` after writing this file showed that `theories/gen/measurement-model.rn`, written by generator G5 in the same hour and never read by this one, declares a predictor with the identical triple — `role` equal to orchestrator, outcome `worktree-damage` — for an entirely different reason: that per-session rates mix erring with being in a position to err, and the destructive classes are concentrated on one role by EXPOSURE. The row cannot discriminate the two theories, and pretending otherwise would be the whole defect this program exists to measure. What would discriminate them: within orchestrator sessions only, this theory predicts the damage concentrates on those that wrote shared git configuration or touched a checkout other than their own, while the exposure account predicts the effect disappears once opportunity is conditioned on and no such concentration exists. That test needs a denominator the corpus does not yet carry, and G5's file requests it. Two isolated generators producing one identical predictor, discovered by the one script they share, is an instance of G3-10 in this file, not an argument against it. ^method ^confound ^collides-with-a-sibling-file ^cites(measurement-model-file) ^instance-of-its-own-theory>}
+
+{<Intervention if SUPPORTED. A slot: `cleanup`, whose champion today is `cleanupWorktree` as it stands on main — force-remove the worktree, delete the branch, no durable capture. Replacement text for the instruction half of that slot — "You act inside your own checkout. Any command that names a path outside it, writes to the repository's shared git configuration, or removes a worktree or branch you did not create, stops and is reported instead of run; that includes a configuration write you believe is local, because a worktree shares its configuration with the checkout that made it. If your task cannot be completed without such a command, that is a handoff, not a judgment call." The code half of this slot is `T6`'s change-two and change-three, already before `merge-gate-reviewer`, and this theory does not restate them. ^intervention ^slot(cleanup) ^replacement-text ^cites(destructive-cleanup-change-two)>}
+
+## Close
+
+{<record: theory-set-close
+schema: soverain/process-integrity-theory-set@1
+id: G3-enforcement-organization
+theories: 14 — seven at locus 3 enforcement, seven at locus 6 organization
+predictors: 16, of which 8 are pre-registered on fields this file requests and will read UNDERPOWERED with an empty training arm until the next labeling wave adds them; the other 8 use existing fields (task-kind x2, role x4, protected-touched x2)
+feature-requests: 7 — hook-reach, checker-clean, instructions-visible, instruction-conflict, gated, fan-out-class, peer-log-read
+interventions: 7 slot variants (task-start x5, correction-trigger, cleanup), 7 code changes to merge-gate-reviewer of which 4 cite an existing proposal rather than restating it, and 1 new slot proposed to Sarthak because an agent may not add one
+strongest-single-test: G3-4's two predictors — the same field, opposite arms, different outcome classes — because no other theory in this file can be confirmed by the same data that confirms T2
+weakest: G3-5, whose sign is the whole claim and whose feature does not yet exist
+^theory-set ^close>}

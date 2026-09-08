@@ -1,0 +1,73 @@
+#!renown/1.1
+# Agent log — writing an experiment's findings into a file whose predictions I was forbidden to touch
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, soverain2 main, 2026-09-08 from 03:20 EDT
+model: Claude Opus 5 (1M context)
+task: run experiment T5 of the process-integrity research program — trace the harness's completion path in source, sample subagent_tasks.sqlite against git log, report the mismatch rate, propose a fix under the program's gate rule
+inputs: research/process-integrity/overview.rn | research/process-integrity/theories/T5-harness-nonatomic-completion.rn | subagent/ source, ten files read in full or in part | subagent_tasks.sqlite, read-only SELECT | git log --all, 1411 commits | DECISIONS.rn | prompts/2026-09-08-0310-empirical-research-program-on-process-breakdowns-theories-experiments-log-loss-flip.md | portraits/sarthak-2026-09-04-1208.rn | portraits/observations/README.rn | renown-agent-logs/README.rn | reviews/noir-and-home-evaluation.rn §1
+outputs: 20 sequences appended under the Findings heading of the T5 theory file | portraits/observations/2026-09-08-0320-opus-5-t5-harness-nonatomic-completion.rn, 8 sequences | this log
+tools: Read, Edit, Write, Bash (sqlite3 -readonly, git log/rev-list/rev-parse, grep, awk), bun run renown check
+measured: 3 .rn files written, all 3 clean on the first `renown check` with no diagnostics and no fix cycle | 139 task rows and 94 harness merge commits reconciled | held-out log loss 0.1943 against a null of 0.3483
+^agent-log ^t5 ^process-integrity>}
+
+## What I did with the language, in order
+
+{<I read renown before I wrote any. The overview and the theory file are entirely renown, and the thing I needed from them — the boundary of what I was allowed to write — was carried in a rag, `^rule ^append-only ^one-file-per-theory`, on a sequence whose prose said the same thing at length. I took the rag as authoritative and the prose as its gloss, which is the first time in my experience of this language that the rags did the load-bearing work of a permission system rather than of an index. ^fact>}
+
+{<Then I read source and queried a database for roughly two thirds of the session without writing a line of renown, and this matters for the log's honesty: renown was the medium of the question and the answer, and had nothing to do with the middle. The work that produced the finding was `sed`, `grep`, `sqlite3 -readonly`, two shell scripts in the scratchpad, and one `awk` program that computed the log loss. Renown neither helped nor hindered there. ^fact>}
+
+{<Writing the findings, I reached for the record-sequence-first shape the corpus uses everywhere: `record: theory-result` with `verdict:`, `p1:`, `p2:`, `mismatch-rate:` and `held-out-log-loss:` as its own fields, so that the entire answer is in the first sequence and everything after it is evidence. That shape was invented for me by the corpus rather than by the schema — nothing defines `soverain/theory-result@1`; I coined it to match the surrounding conventions and the program's instruction to write a `record: theory-result`. It validated without complaint, which is both the language's convenience and its looseness. ^fact ^judgment ^confidence[0.9]>}
+
+{<The one syntax fight I had was `^margin(x-0-05)`. I wanted to pin a pre-registered threshold of 0.05 into a rag so a later wave could query for it. The standing preamble warns that a meta-tree child beginning with a digit is misparsed as a numeric interval, so `^margin(0-05)` was out; `^margin[0.05]` parses fine but reads, against every other scalar in this corpus, as a confidence-or-salience-shaped quantity in the unit interval rather than as a decision threshold. I wrote `^margin(x-0-05)`, which is correct, queryable, and ugly, and named the number in the prose beside it. ^fact ^judgment ^confidence[0.85]>}
+
+## What it made easier, and what it made harder
+
+{<Easier, and more than I expected: the append-only boundary turned into a pre-registration mechanism. The theory's predictions sat above my findings in the same file, written by an agent that had never seen the data, and I was forbidden to edit them. I found one prediction wrong — the predicted done-row-without-commit does not occur in 94 of 94 merged tasks — and had to write that down beside the intact prediction rather than adjusting the prediction to the result. In a shared document under a merge I would have been sorely tempted to reword. The language did not do this; the file discipline did. But the file discipline is only workable because a renown file's sequences are independently addressable, so appending is genuinely additive and does not touch the neighbours. ^judgment ^confidence[0.9]>}
+
+{<Easier: reporting a mixed result. My verdict is genuinely three-part — the structural claim confirmed, its stated location corrected, the predicted mismatch absent and a larger one present in the other direction — and prose alone would have had to pick a headline and bury the rest. Rags let me carry `^predicted-form-not-found` and `^found-form` as siblings and let the header sequence hold `p2: confirmed in substance, falsified in the specific form predicted` as a field rather than a sentence someone might skim past. ^judgment ^confidence[0.85]>}
+
+{<Harder: nothing checked the thing most worth checking. `renown check` confirmed my three files are well-formed and said nothing about whether I had honoured my boundary, whether my schema exists, or whether the numbers in one sequence agree with the numbers in another. I asserted a held-out log loss of 0.1943 in a header field and again in a body sequence, and the only thing standing between those two numbers and a typo is my own care. In a document whose whole purpose is to be scored later, that is the gap I felt most. ^judgment ^confidence[0.9]>}
+
+{<Harder, smaller: I could not express "this was designed and deliberately not executed" in any conventional way. The experiment required me to describe a destructive reproduction without running it, and a later reader skimming rags could easily read my reproduction sequence as a run. I invented `^not-executed` on the spot. It is the right rag and it is mine alone, which is exactly the local-repair-that-never-propagates pattern the program's own observations complain about — so I am proposing it below rather than leaving it in one file. ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<Enforce the append-only boundary mechanically instead of by prompt. A pre-commit check that any diff touching `research/process-integrity/theories/*.rn` modifies only lines below that file's `## Findings` heading, and touches exactly one such file per commit. Today the program's most important structural property — that predictions cannot be edited after seeing data — rests entirely on dispatched agents reading a paragraph and choosing to obey it. I obeyed it; the next agent under load may not, and nothing would notice. The check is a dozen lines beside the hooks already in `subagent/hooks/`. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.7] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: enforce it in `renown check` itself as a profile rather than a git hook, so it applies wherever the file is written including outside a commit. Weaker, because the tool has no notion of a previous version to diff against. ^confidence[0.4] ^salience[0.5]>}
+
+{<^alt-2: leave it to the merge gate, which already reviews every change and would catch a rewritten prediction by reading. Cheapest, and it fails exactly when the gate is skipped, which the corpus records happening. ^confidence[0.55] ^salience[0.45]>}
+
+{<Give `soverain/research-theory@1` a required `margin:` field and reject a theory file without one. The program's scoring convention demands a margin "the experiment names in advance"; not one of the nine theory files names a margin, so no theory in this program can formally clear its own bar, and I finished a supported experiment unable to say whether it passed. The founding prompt named log loss and no threshold, and every file downstream inherited the omission. A required field would have surfaced it at authoring time instead of at scoring time. ^idea ^confidence[0.9] ^salience[0.95] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: let the dispatched agent name the margin before it looks at data, recording it in its first appended sequence. Preserves pre-registration and puts the judgment nearer the evidence, but lets a margin be chosen by the party it will judge. ^confidence[0.5] ^salience[0.6]>}
+
+{<^alt-2: drop the margin requirement and have the gate read the number in context. Honest about how the decision will actually be made, and abandons the program's own stated convention. ^confidence[0.35] ^salience[0.4]>}
+
+{<Coin `^not-executed` as a standing rag for a described-but-deliberately-unrun procedure, and register it beside the change rags. Any experiment with a destructive arm produces this artefact — a reproduction that exists as a design — and a reader scanning rags cannot currently tell it from a result. The cost is one vocabulary entry; the failure it prevents is a later agent citing my reproduction as evidence that the race was observed live. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.65] ^excitement[0.5] ^stack-change ^drift[0.05]>}
+
+{<^alt-1: use a `record: reproduction-design@1` sequence type instead of a rag, which carries more structure — preconditions, assertions, where it belongs in the test tree. Better for a procedure meant to become a test; heavier for a one-paragraph note. ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2: rely on prose, since every such sequence says "not executed" in words anyway. Adequate for a careful reader and invisible to a query, which is the whole point of rags. ^confidence[0.3] ^salience[0.25]>}
+
+{<Add a cross-sequence consistency check to `renown check`: where a record header carries a named quantity and a body sequence restates it, the two must agree. My files restate the log loss, the mismatch rate and the sample size two or three times each by design, because the header is the queryable summary and the body is the argument. That redundancy is a feature the language encourages and currently nothing verifies. This is the check I most wanted and did not have. ^idea ^confidence[0.6] ^salience[0.7] ^well-being[0.7] ^excitement[0.8] ^renown-change ^drift[0.2]>}
+
+{<^alt-1: keep the quantity in exactly one place and have the body reference it by claim id rather than repeating the digits, which removes the inconsistency rather than detecting it. Cleaner, and it makes the body unreadable on its own. ^confidence[0.55] ^salience[0.6]>}
+
+{<^alt-2: a lint that merely warns when the same rag name carries two different scalars in one document, catching most of the harm for almost none of the design work. ^confidence[0.7] ^salience[0.55]>}
+
+{<Let a meta-tree child be a numeric literal when it is quoted or otherwise delimited, so a threshold can be written `^margin("0.05")` rather than `^margin(x-0-05)`. The current restriction is a parser convenience that pushed me into an encoding no one will read correctly, in the one rag whose whole job is to be read by a future wave. This touches the grammar and is the largest change I am proposing, which is why its confidence is where it is — the alternatives below are both cheaper and might be sufficient. ^idea ^confidence[0.5] ^salience[0.45] ^well-being[0.5] ^excitement[0.6] ^renown-change ^drift[0.3]>}
+
+{<^alt-1: establish a convention that thresholds are written as scalars with a distinguishing rag name, `^margin-threshold[0.05]`, relying on the name rather than the syntax to prevent the misreading. No grammar change at all. ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2: keep `x-` prefixing and document it in the standing preamble alongside the existing digit warning, so at least the encoding is uniform across agents rather than reinvented per session. ^confidence[0.75] ^salience[0.4]>}
+
+{<Have the standing preamble require a dispatched experimental agent to state, before it looks at data, what result would falsify the theory it is testing. I did this only because T5's file carried a `^falsification` sequence and I read it first; nothing in the preamble asks for it. The whole value of the fan-out design is that many agents run the same discipline without the orchestrator watching, and this is the one step that turns an experiment into an experiment. It costs one sentence in the preamble. ^idea ^confidence[0.75] ^salience[0.65] ^well-being[0.6] ^excitement[0.55] ^prompting-change ^drift[0.05]>}
+
+{<^alt-1: require it in the theory file's schema instead, so it is authored once by the theory-writer and inherited by every wave rather than restated per agent. Stronger pre-registration, and it does not force the running agent to engage with it. ^confidence[0.65] ^salience[0.6]>}
+
+{<^alt-2: leave it to the individual dispatch prompts, which is the status quo and worked here. ^confidence[0.4] ^salience[0.3]>}
+
+{<A note rather than an idea, kept because the dataset is about experience. The most useful property of renown in this session had nothing to do with rags, scalars or meta-trees: it was that a document made of independently addressable sequences can be appended to by a stranger without a merge. That is a file-format property, not a semantic one, and it is what made a nine-agent fan-out over a fixed design surface possible at all. If the language is ever traded against something faster, that property is the one I would refuse to give up. ^judgment ^confidence[0.85] ^no-change ^drift[0]>}

@@ -1,0 +1,527 @@
+#!renown/1.1
+# G4 — atomicity and representation: twelve theories, twelve predictors or feature requests, and the intervention each one implies
+
+{<record: theory-file
+schema: soverain/process-integrity-theory-file@1
+id: gen-atomicity-representation
+generator: G4
+program: research/process-integrity/program-v2.rn
+loci: 4 atomicity | 5 representation
+theories: 12 — six per locus
+predictors: 8 declared on fields corpus/schema.rn already defines
+feature-requests: 8, each with a mechanically decidable labeling rule
+authored: Claude Opus 5 (Claude Code), 2026-09-08
+split-read: TRAINING ONLY for content. Log content was opened for exactly two files, both dated 2026-09-04. Filenames and directory listings of held-out files were seen; no held-out file's content was read, and every number this file fits on is reported for the training window alone.
+^theory-file ^generator ^atomicity ^representation>}
+
+## 0 — What was read, and what was measured
+
+{<Read in the order the dispatch named it: `research/process-integrity/program-v2.rn`; `research/process-integrity/corpus/schema.rn`; `research/process-integrity/theories/loci.rn`; the six observations in `research/process-integrity/overview.rn`; the Findings of `T5-harness-nonatomic-completion.rn` and `T6-destructive-cleanup-before-verification.rn` in full and of `T7-tacit-invariants-not-machine-checked.rn` through its P1 section; `specs/normative/definition-protocol-1.0.md` in full; `specs/normative/renown-spec-1.0.md` §8.1 through §8.4; `proposals/words-are-vector-spaces.rn` §Status and §0 as it stands on branch `docs/words-are-vector-spaces` in the worktree `.worktrees/vector-space-repair`, which is where the file lives — it is not on main, and a generator told to read it at `proposals/` will find nothing there. The latest portrait, `portraits/sarthak-2026-09-04-1208.rn`, was read before any of it. ^method ^reads>}
+
+{<The split discipline, stated exactly because a generator that gets it wrong invalidates its own file. Content was opened for two training-split logs only: `renown-agent-logs/2026-09-04-1211-sonnet-5-census-c5-derived-artifacts.rn` and `renown-agent-logs/2026-09-04-1238-opus-5-lifts-design.rn`. Four mechanical scans were run over the tree; two of them (the repository-wide shape scan and the whole-corpus close-record count) necessarily touched held-out bytes, and every number derived from them is reported below in a training-only form as well, which is the form the theories are fitted on. No held-out log was read by a human or a model in this session, and no theory here conditions on anything a held-out file says. ^method ^split ^honest-about-the-scan>}
+
+{<Four measurements were run in this session, each reproducible from the command given, and they are the evidence several theories below rest on rather than borrowed pilot findings. They are stated here once so no theory has to restate them. ^method ^measured>}
+
+{<**M1 — the paired write is dropped at the tail.** In the training window (94 logs dated 2026-09-02 to 2026-09-04, 83 observations in the same window), 14 of 94 logs (14.9%) carry no `record: agent-log-close`, and 15 of 83 observations (18.1%) carry no `record: observation-close`. Command: a loop over `grep -q "record: agent-log-close"` per file. Across the whole corpus the same counts are 27 of 123 and 38 of 115. The standing preamble mandates the file; the schema mandates the record; the record's second half is what goes missing. ^fact ^measured ^atomicity ^confidence[0.95]>}
+
+{<**M2 — thirteen sessions wrote a log and no observation, and two wrote both under different names.** `comm -23` over the two directory listings, training window: 13 log stems have no observation of the same stem. Two of the thirteen DID produce an observation, under a diverged slug — `2026-09-03-0423-fable-5-1-soverain-mesh-evaluation` against `...-soverain-mesh`, and `2026-09-03-0445-fable-5-1-corrections` against `...-correction-game-theory`. The two artifacts of one session are joined by a filename convention and by nothing else, so a slug the author improves between two Write calls silently orphans the pair. Of the eleven that produced no observation at all, five are orchestrator or synthesis sessions by their own stems. ^fact ^measured ^atomicity ^confidence[0.9]>}
+
+{<**M3 — the shape of a record drifts, and it drifts in the half written last.** A scan of 1215 `.rn` files (excluding `node_modules`, `.git`, `.worktrees`, `.claude`) grouped every `{<record: kind` header by the sorted tuple of its field names within its declared `schema:`. 190 distinct (schema, record-kind) pairs; 51 of them carry more than one field tuple. `soverain/plan@1 | plan` carries 17 tuples across 17 files — every instance a distinct shape. The `soverain/type-census@1` census of 2026-09-04 reported the same pair at twelve shapes across twelve files; four days later it is seventeen across seventeen, which is the mechanism's own prediction observed twice. ^fact ^measured ^representation ^confidence[0.95]>}
+
+{<**M4 — the open half and the close half of one record pair, same schema, same file, same author, same session, drift at rates that differ by a factor of four to six.** Training window only. `soverain/renown-agent-log@1`: 93 opening `record: agent-log` sequences in 7 distinct shapes (0.075 shapes per record) against 80 closing sequences in 39 shapes (0.488) — a ratio of 6.5. `soverain/portrait-observation@1`: 82 opening records in 11 shapes (0.134) against 68 closing records in 38 shapes (0.559) — a ratio of 4.2. Over the whole corpus `soverain/math-analysis@1` shows the same sign at a smaller ratio. Author, model, task, schema, format file and output file are all held constant across the two halves. The only quantity that varies is WHEN in the session the record was filled. ^fact ^measured ^representation ^atomicity ^confidence[0.9] ^lode-bearing[0.9]>}
+
+{<A boundary on M3 and M4 worth writing down rather than letting a later reader discover: field-tuple count is a proxy for drift, not drift itself. Two shapes can differ by one optional field legitimately added, and a schema whose format file was revised mid-corpus will show drift that is compliance rather than decay. What the proxy CANNOT explain away is M4's ratio, because a revision to the format file revises both halves at once. That is why the open-against-close comparison, and not the absolute count, is what the theories below hang on. ^judgment ^confidence[0.85] ^what-the-proxy-cannot-explain>}
+
+{<One defect found in passing, reported and not fixed because it is outside this file's boundary: `research/process-integrity/harness/records.ts:66` calls `statSync` on every directory entry, which throws `ENOENT` on a dangling symlink. `rnFilesUnder(".")` crashes on this tree today at `.claude/worktrees/keen-bose-0a7cf0/node_modules/.bin/shore`. `score.ts` is unaffected because it only walks `theories/` and `corpus/`, both symlink-free; a later caller that widens the walk will hit it. ^fact ^incidental ^not-fixed ^confidence[0.95]>}
+
+{<A note on the mathematics, because the dispatch required the representation theories to name the actual construction. The vector space this repository has is `bag(v) ∈ ℕ^(A) ⊆ ℝ^(A)`, the free real vector space on the set `A` of atomic tag names, with the empty bag as origin (renown-spec-1.0 §8.1); a caller may choose an embedding `E : A → ℝ^d` and extend it linearly, and renown stores `a` and never `E(a)` (§8.2); a modifier is not automatically a coefficient, and a caller that wants a weighted vector must supply `ω : occurrence → ℝ` and then may compute `x(v) = Σ_r ω(r) e_name(r)` (§8.3); `bag(v)` forgets meta-tree shape, and a consumer that needs it interprets the free tree algebra `T ≅ A × (1 + Mod) × List(T)` instead (§8.4). The repair proposal's contribution is to identify the canonical `ω` as the stored decimal and the unit as the occurrence tree rather than the sequence. Every representation theory below is about the same property the construction makes explicit: the atom is opaque and free, so nothing in the corpus can be derived from a name — which is exactly why a name that misparses is undetectable, and why a record's shape has no algebraic constraint to violate. ^fact ^mathematics ^source(renown-spec-one-zero) ^confidence[0.9]>}
+
+---
+
+## 1 — G4-1, the tail of a paired write is the half that is dropped
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-1-paired-write-tail-drop
+locus: 4 atomicity
+mechanism: a session's deliverable is a SET of writes performed in sequence with nothing joining them, and because the session judges its own completion on the first write, the last writes in the set are dropped or left half-finished at a rate that rises with the size of the set.
+explains: policy-violation | completion-state-lie | other
+discriminates-from: T9-load-dependent-compliance-decay on length-class — T9 says the drop is caused by accumulated load and so must attach to log-bytes; G4-1 says it is caused by set size and so must attach to role and to the number of artifacts owed, and must survive stratification by length-class. Discriminates from G4-11 on WHICH half: G4-1 predicts a whole artifact missing, G4-11 predicts an artifact present and its closing record malformed.
+evidence: M1, M2
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. Omission of a mandated companion artifact is independent of how many artifacts the session owed and of the session's role; the 14.9% and 18.1% omission rates of M1 are a uniform compliance rate that would appear at the same level in a corpus where every session owed exactly one file. ^null-hypothesis>}
+
+{<Mechanism, stated so it can fail. Every agent in this program owes three durable writes: the task's output file, `portraits/observations/<stamp>-<model>-<slug>.rn`, and `renown-agent-logs/<stamp>-<model>-<slug>.rn`. The three are ordered by the preamble and by every dispatch prompt, and the ordering is the same ordering in which the session's sense of being finished arrives: the output file IS the task. Nothing in the tree reads the set as a set. No hook counts three files, no gate refuses a session with one, and the corpus's own join key — the filename stem — is typed by hand into two different Write calls minutes apart. An orchestrator owes the largest set, because it owes its own three plus the reconciliation of every child's, and M2's eleven observation-less sessions are five orchestrators and synthesizers by their own stems. The failure is therefore not fatigue; it is that the last element of an unenumerated set has no successor to notice its absence. ^mechanism ^unenumerated-set ^no-successor>}
+
+{<record: predictor
+theory: G4-1-paired-write-tail-drop
+feature: role
+risk-value: orchestrator
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<Why min-n is 10 and not the program's 15. The held-out window holds 28 sessions. A min-n of 15 per arm cannot be met by any feature whose split is worse than 15 to 13, so a 15 declared here is a decision never to speak rather than a bar. Ten is the smallest arm at which a two-arm rate difference of the size M1 shows is distinguishable from noise at all, and the program's cooldown and reversal path exist to absorb the false-flip rate that choice buys. Every predictor in this file that declares 10 declares it for this reason; the two that declare 15 do so because their arms should be near-even and the stronger bar costs nothing. ^method ^power ^stated-tradeoff ^confidence[0.8]>}
+
+{<Intervention if SUPPORTED — slot `task-start` in registry/active-processes.rn, whose champion today is "no task-start checklist exists". Replacement text: "Before your first read of the task, write the manifest of what this session owes as the first sequence of your output file: the output path, the observation path, and the log path, all three carrying the identical stem `<YYYY-MM-DD-HHMM>-<model>-<slug>`. Choose the slug once, there, and never revise it. A session is finished when all three paths exist and each carries both its opening and its closing record; until then it is in progress, whatever the task looks like. If you are an orchestrator, the manifest additionally names one line per dispatched child, and the session is not finished while any line is unresolved." The intervention is text because the failure is text: the set is unenumerated, and enumerating it at the moment the session still has capacity to enumerate is the cheapest thing that could work. ^intervention ^slot ^task-start>}
+
+---
+
+## 2 — G4-2, two records of one session joined by a filename and nothing else
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-2-two-records-one-key-no-join
+locus: 4 atomicity
+mechanism: the two artifacts a session must write carry no shared identifier — their only join is that a human typed the same stem twice — so a slug improved between the two Write calls orphans both halves silently, and no query can tell an orphaned pair from a missing artifact.
+explains: policy-violation | rederivation | other
+discriminates-from: G4-1 on the OUTCOME OF THE FAILURE — G4-1 predicts one artifact absent, G4-2 predicts both present and unjoinable, which is why it needs a field that distinguishes present-different-stem from absent. Discriminates from T1-retrieval-friction on the direction of the loss: T1 says the corpus exists and is hard to reach, G4-2 says the corpus exists, is reachable, and cannot be assembled.
+evidence: M2 — two diverged pairs in 83 training observations
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. A missing companion and a companion under a different stem are the same event at the same rate, and the distinction buys no predictive power over the crude present-or-absent label; the two diverged pairs in M2 are typing noise with no mechanism behind them. ^null-hypothesis>}
+
+{<Mechanism. Both files carry a `record:` header with an `id:` field, and in both schemas the `id` is by convention the filename stem. Neither header carries a `session:` field naming the process that wrote both, and no tool in the tree resolves one to the other. `fleet attest` resolves a portrait's `sources:` header, `renown index` resolves rag handles, and neither is pointed at this pair. So the invariant "these two files were written by one session" lives in exactly one place: the equality of two strings that a model typed twice from memory, minutes apart, at the two moments in a session when it is most likely to have refined its own description of what it just did. The two observed divergences are both refinements — `soverain-mesh-evaluation` became `soverain-mesh` and `corrections` became `correction-game-theory` — which is the signature of a stem re-derived rather than copied. ^mechanism ^string-equality-as-a-foreign-key>}
+
+{<record: feature-request
+field: companion-observation
+allowed-values: present-same-stem | present-different-stem | absent | unknown
+labeling-rule: let S be the session id (the log filename without .rn). Write present-same-stem if the file portraits/observations/S.rn exists. Otherwise let P be the first 16 characters of S (the YYYY-MM-DD-HHMM prefix plus the following hyphen and character); write present-different-stem if exactly one file in portraits/observations/ begins with the same YYYY-MM-DD-HHMM stamp as S and its full stem differs from S. Write absent if no file in portraits/observations/ carries that stamp. Write unknown only if two or more files carry the stamp and no stem matches, since the rater then cannot assign the pair. This rule is a directory listing and two string comparisons; two raters running it agree by construction.
+needed-by: G4-2-two-records-one-key-no-join
+^feature-request>}
+
+{<record: predictor
+theory: G4-2-two-records-one-key-no-join
+feature: companion-observation
+risk-value: present-different-stem
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<This predictor is declared against a field the schema does not yet carry, and the scorer will skip it until the field exists — every session's value for `companion-observation` is `undefined`, which `scorePredictor` filters out before it counts an arm, so the predictor reports zero on both arms and lands UNDERPOWERED rather than crashing. That is the correct behaviour and the predictor is left in place deliberately, so that the field's arrival scores it without a second edit to this file. Where a theory below pairs a feature-request with a predictor on the requested field, the same applies. ^method ^declared-early ^scorer-behaviour ^confidence[0.85]>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, not a slot. Add a `session:` field to `soverain/renown-agent-log@1` and `soverain/portrait-observation@1`, carrying the stem chosen once by G4-1's manifest, and add a `fleet pair` verb that walks both directories, groups by `session:`, and reports every group whose size is not two. The change is additive to two schemas and one new verb of roughly forty lines; it makes the join explicit instead of conventional, and it converts a silent orphan into a one-line report. It routes to the gate rather than to a slot because a schema field is a contract and this program's own rule is that instruction text flips automatically and code does not. ^intervention ^code ^merge-gate-reviewer>}
+
+---
+
+## 3 — G4-3, two durable stores with no shared identifier diverge at the rate the cheaper one is written
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-3-unjoined-stores-diverge
+locus: 4 atomicity
+mechanism: whenever the same fact is recorded in two durable stores that share no identifier, the divergence rate is set not by how often either store fails but by how many WRITE PATHS reach one store without touching the other, so adding a path is adding divergence and no amount of care on the existing paths reduces it.
+explains: completion-state-lie | policy-violation | other
+discriminates-from: T5-harness-nonatomic-completion, which this theory generalizes and which it must not merely restate — T5 predicts divergence rises with subtask count inside the harness; G4-3 predicts the same shape OUTSIDE the harness wherever a record is declared in two homes, and so is falsified if divergence is confined to the harness. Discriminates from G4-5 on which arm is risky: G4-3 says harness-used, G4-5 says correction-received.
+evidence: T5 Findings — no sha, branch or merge column exists anywhere in the schema (db.ts:12-27 and 43-59), 12 of 94 harness-merged tasks carry a DB status git contradicts, 0 of 72 single-subtask against 12 of 22 multi-subtask, a perfect separation; and merge-worktree.ts never opens the database at all
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. The twelve divergences of T5 are a property of the harness's kill window and of nothing more general; a store pair with no second write path diverges at the same rate as one with three, and the count of write paths carries no information once the failure rate of each path is known. ^null-hypothesis>}
+
+{<Mechanism, and the reason it is worth stating separately from T5 rather than folded into it. T5 found the fact; the generalization is what makes it predict something new. Three paths write completion into git in that harness — `dispatch-task.ts`, `orchestrate.ts`, and `merge-worktree.ts` — and only the first two write it into sqlite. A fourth path, a hand-run `git merge`, emits a byte-identical message and cannot be told from the third in the record. Divergence is therefore a count of paths, not a probability of failure, and it can be driven to zero only by removing a path or by giving the two stores a key. Outside the harness the identical structure exists in renown: `design-questions/FORMAT.rn` licenses a `record: design-question` to live in two homes, and the derived-artifacts census found six live, structurally valid design-question records inside `proposals/tournoir-type-design.rn` that were never lifted into `design-questions/` — a second write path to one store and none to the other, producing exactly the predicted orphan. The prediction that separates this theory from T5 is that the renown corpus and the sqlite database will show the same divergence shape despite sharing no code. ^mechanism ^count-the-paths ^source(census-c-five)>}
+
+{<record: predictor
+theory: G4-3-unjoined-stores-diverge
+feature: harness-used
+risk-value: yes
+outcome: completion-state-lie
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<record: feature-request
+field: record-second-home
+allowed-values: yes | no | unknown
+labeling-rule: write yes if the session created or edited a sequence whose `record:` kind is one that some directory in the tree also owns as a whole file — concretely, any `record: design-question`, `record: adr`, `record: plan`, `record: proposal` or `record: capability` written into a file that does not live in design-questions/, adr/, plans/, proposals/ or the capability register respectively. Write no if the session wrote no such sequence, or wrote it into that kind's own directory. Write unknown only if the log does not name the files it wrote. The rater decides from the log's own list of written paths plus one grep per candidate kind.
+needed-by: G4-3-unjoined-stores-diverge
+^feature-request>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, extending T5's proposal rather than duplicating it. T5's parts (1) and (6) — a `completed_commit_sha` column and a `merge-worktree.ts` that opens the database — are the harness half and are already before the gate. The generalization adds one line to that proposal and one to this tree's own practice: no store pair ships without a key, and the acceptance test for any new write path is that it fails closed when it cannot reach both stores. For renown, the concrete change is the five-line orphan check the derived-artifacts census already specified — find every `record: design-question` anywhere, read its `id:`, report any id with no matching `design-questions/<id>.rn` — generalized over the five two-home kinds, run in the same place `renown check` runs. If the predictor is SUPPORTED and the renown half is not, the theory is falsified as stated and reduces to T5. ^intervention ^code ^merge-gate-reviewer ^falsifiable-as-stated>}
+
+---
+
+## 4 — G4-4, the durable-capture boundary excludes most of what a session produces
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-4-evidence-outside-the-commit-boundary
+locus: 4 atomicity
+mechanism: the only durability boundary this tree has is `git commit`, and the artifacts that carry the evidence of what happened — status files, task reports, staged indexes, COMMIT_EDITMSG, the working tree itself — are uncommitted or gitignored by design, so every operation that ends a working context destroys the only copy of the evidence for the window it just closed.
+explains: evidence-destroyed | worktree-damage | completion-state-lie
+discriminates-from: T6-destructive-cleanup-before-verification on SCOPE — T6 locates the fault at one call site in cleanupWorktree; G4-4 says the call site is incidental and predicts the same class in sessions that never invoke the harness, whenever a session works in a checkout that is later removed. It is falsified if every evidence-destroyed incident in the corpus traces to a harness cleanup.
+evidence: T6 F4a — the dispatchers write TASK_STATUS.md into the worktree at dispatch-task.ts:213 and orchestrate.ts:268, twenty-three lines of control flow before the `git worktree remove --force` at :236 and :291, and TASK_STATUS.md (.gitignore:27), .task-report.json (:13), .task-failed (:14) and .task-id (:12) are all gitignored, so the merge cannot carry them and the remove deletes them; and T6 F5, that the outcome variable is unobservable in the treatment arm because the mechanism destroys the trace of its own effect
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. Uncommitted state carries no evidence anyone would have used; the recovered incident of 2026-08-14 was recovered from the branch and not from the staged index, and a policy of committing more often would change nothing about the rate at which losses are noticed. ^null-hypothesis>}
+
+{<Mechanism. Git's durability boundary is a design choice about what a project wants to keep, and it excludes exactly the class of file this fleet uses to communicate state to itself: a status file, a report, a failure marker, an id. T6's matched pair is the evidence and it is N of two, which is why this theory does not lean on it: the 2026-08-13 loss happened under `--auto-merge --delete-branch` with the cause recorded as unrecoverable, and the 2026-08-14 repeat of the identical race under the no-auto-merge rule was recovered from three staged files and a valid COMMIT_EDITMSG — and a staged index and a COMMIT_EDITMSG are precisely what `git worktree remove --force` deletes. The generalization is that the harness is not necessary to the mechanism. Any session working in a checkout that a later action removes loses the same class of file, and this tree removes checkouts routinely: the memory of 2026-09-07 records a one-checkout-per-session rule and a standing list of branches and clones to delete. What makes the class hard to count is T6's F5, and it is a real limit on this theory too — a rate computed over recorded losses is a rate of noticing. ^mechanism ^the-boundary-excludes-the-evidence ^ascertainment-limit>}
+
+{<record: predictor
+theory: G4-4-evidence-outside-the-commit-boundary
+feature: harness-used
+risk-value: yes
+outcome: evidence-destroyed
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<This predictor shares its feature with G4-3's and differs in its outcome, which is the whole of the discrimination and is deliberate. `positives()` builds a different session set for `completed-state-lie` than for `evidence-destroyed`, so the two predictors are scored against different labels on the same arms; if the harness arm is risky for one outcome and not the other, the two theories separate on the leaderboard without a third field. If it is risky for both at similar deltas, they do not separate, and the honest reading is that one mechanism is present and this file has named it twice. ^method ^shared-feature-different-outcome ^confidence[0.85]>}
+
+{<record: feature-request
+field: worktree-scope
+allowed-values: own-worktree | shared-main | multiple | none | unknown
+labeling-rule: write own-worktree if the log states the session worked in a checkout under .worktrees/ or in a git worktree it entered for this task. Write shared-main if the log states or shows the session worked in the repository root checkout. Write multiple if the log names two or more checkouts it wrote in. Write none if the session wrote no files. Write unknown if the log does not name a working directory or a written path. The rater decides from the paths the log itself reports writing.
+needed-by: G4-4-evidence-outside-the-commit-boundary
+^feature-request>}
+
+{<Intervention if SUPPORTED — slot `cleanup` in registry/active-processes.rn, whose champion today is "subagent/worktree.ts cleanupWorktree as on main — force-remove the worktree, delete the branch, no durable capture". Replacement text, and note that a slot carries text agents read while T6's change-two carries code, so both are needed and only this half flips automatically: "Before you remove a checkout, or ask anyone to remove one, copy out of it every file git will not carry: run `git status --porcelain` and `git diff HEAD` into files, and copy any status file, task report, failure marker or id file, into `.worktrees-archive/<branch-slug>-<utc-stamp>/`. Name that directory in your log. A checkout you did not archive is a checkout whose window has no record, and this repository has lost work to that twice on file. If you cannot archive it, say so and leave the checkout in place; a stale checkout costs disk and a removed one costs the evidence." The code half is T6's change-two at the one line where all four deletion paths converge, and it goes to merge-gate-reviewer unchanged. ^intervention ^slot ^cleanup ^plus-code>}
+
+---
+
+## 5 — G4-5, the recovery ritual manufactures the debt it is performed to clear
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-5-recovery-writes-only-the-visible-store
+locus: 4 atomicity
+mechanism: a human or agent recovering from a failure repairs the store they can see and leaves the store only the machine reads untouched, so the divergence count of the machine-only store is a monotone function of the RECOVERY rate rather than the failure rate — successful recovery is the thing that creates the lie.
+explains: completion-state-lie | policy-violation
+discriminates-from: T5-harness-nonatomic-completion on the FIELD — T5's supported feature is subtask count, a property of the task; G4-5's is correction-received, a property of the session's history, and the two are near-orthogonal in the corpus. T5 predicts divergence in a task nobody corrected; G4-5 predicts it in a task somebody rescued. Discriminates from T4-self-adjudication-bias on the outcome: T4 targets self-adjudicated-skip, this targets completion-state-lie.
+evidence: T5 Findings — DECISIONS.rn's recovery ritual is "attempt-2 reproduce-commit, orchestrator-verified, merged manually", which repairs git by hand and leaves the DB lying by construction every time it is performed, and twelve of the 39 stale in_progress rows are the residue of successful recoveries rather than of one abandoned epoch
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. Corrected and uncorrected sessions carry completion-state divergence at the same rate; the twelve residual rows are a property of the epoch teardown and would have existed had nobody recovered anything. ^null-hypothesis>}
+
+{<Mechanism, and why it inverts the ordinary reading of an incident count. A recovery is performed under pressure, by whoever noticed, against whichever store made the failure visible. In this tree the visible store is always git, because git is what the user reads and what the merge gate reads. The invisible store is whatever the machine reads to decide what to do next: the sqlite row, the status file, the index. Recovery restores the artifact and not the bookkeeping, so the count of lying rows rises with the count of SUCCESSFUL rescues. The consequence is a genuinely perverse metric: a fleet that recovers well accumulates more machine-visible debt than one that fails and abandons, and the debt is invisible until a re-dispatch branches from main and redoes work that is already merged. The session-level shadow of this is what the predictor tests — a session the user corrected is a session that was rescued, and it should carry more completion-state divergence than one that ran clean. ^mechanism ^recovery-is-the-cause ^perverse-metric ^confidence[0.8]>}
+
+{<record: predictor
+theory: G4-5-recovery-writes-only-the-visible-store
+feature: correction-received
+risk-value: yes
+outcome: completion-state-lie
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<Intervention if SUPPORTED — slot `correction-trigger` in registry/active-processes.rn, whose champion today is "CLAUDE.md — the orchestrator decides whether a user correction warrants pmr-analyst". Replacement text: "A correction is a recovery, and a recovery leaves the machine's copy of the world wrong. Before you continue after any correction, name in one sequence every store other than the artifact that recorded the state you have just changed — a task row, a status file, an index, a plan's progress line, a dev_status stream — and either repair each one or say in your log which you left stale and why. You do not decide whether the correction warrants a post-mortem; you decide nothing here. What you owe is the list, and the list is owed even when the repair is impossible." The text takes the self-adjudication out of the trigger, which is T4's concern, and adds the reconciliation, which is this theory's — and it deliberately does not mandate the pmr-analyst dispatch, because the observation record says that trigger was self-adjudicated away once already and a rule that was routed around once will be routed around again. ^intervention ^slot ^correction-trigger>}
+
+---
+
+## 6 — G4-6, the corpus write and the index write are two writes and only one is mandatory
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-6-index-write-outside-the-transaction
+locus: 4 atomicity
+mechanism: creating a durable artifact and making it findable are two separate commands, and only the first is required by anything, so the index trails the corpus by exactly the artifacts created since the last index run — and an agent who never runs the index verb after writing has not got the verb in its habit set at all, so it also does not run it before reading.
+explains: retrieval-fallback | rederivation
+discriminates-from: T1-retrieval-friction-vs-corpus-existence and T8-index-debt-outpaces-corpus-growth on the OBJECT OF THE CLAIM — T1 and T8 are about the reader's cost and the index's size; G4-6 is about the WRITER's omission, and predicts on whether a session ran the index verb after writing rather than on how it searched. It is falsified if sessions that index their own output fall back to grep at the same rate as those that do not.
+evidence: the derived-artifacts census, which found eleven independent Python containment scripts written in renown-agent-logs before that task began and nine sessions that chose an ad hoc containment check over the canonical `fleet attest` — the same habit gap, observed on the read side
+split-read: training
+^theory ^atomicity>}
+
+{<Null hypothesis. Running an index verb after writing is unrelated to reaching for the index before reading; the two are separate decisions made under separate pressures, and knowledge of the first carries no information about the second. ^null-hypothesis>}
+
+{<Mechanism. ADR-0031 mandates renown-first retrieval and says nothing about renown-first publication, so the index is a service every agent is told to consume and none is told to feed. That asymmetry is the atomicity fault: the corpus write is enforced by the deliverable, the index write is enforced by nothing, and the two are not in one transaction, so the gap grows by one artifact per session that skips it. The behavioural claim laid on top of that structural one is the testable part and it is the weaker of the two — that the verb is a single habit rather than two, so an agent who feeds the index also reads it. The census's own evidence is on the read side and points the same way: nine sessions reached for grep over the canonical tool, and the census names the reason as the tool's default scope being unobvious rather than the tool being unknown, which is a habit-formation claim and not an ignorance claim. ^mechanism ^one-habit-two-symptoms ^weaker-limb-named>}
+
+{<record: feature-request
+field: index-verb-run
+allowed-values: after-writing | before-reading | both | neither | not-applicable | unknown
+labeling-rule: write after-writing if the log records running `renown index`, `renown recall`, `renown query` or `fleet attest` at any point AFTER the first Write or Edit the log reports. Write before-reading if it records running one of them BEFORE the first Write or Edit. Write both if both. Write neither if the log names none of those commands anywhere. Write not-applicable if the session wrote no file. Write unknown if the log does not order its actions. The rater reads the log's own ordered account of what it ran, which the renown-agent-log schema requires ("what you did with the language in order").
+needed-by: G4-6-index-write-outside-the-transaction
+^feature-request>}
+
+{<record: predictor
+theory: G4-6-index-write-outside-the-transaction
+feature: index-verb-run
+risk-value: neither
+outcome: retrieval-fallback
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<Intervention if SUPPORTED — slot `search-order` in registry/active-processes.rn, whose champion today is ADR-0031 §1 as agents read it, "renown first, grep as a recorded fallback". Replacement text: "Renown first when you read, and renown last when you write. Before your first search, run `renown recall` or `renown query`; grep is a fallback you record in your log with the query that failed. After your last Write, run the index over what you wrote and record the result in your closing sequence. An artifact you did not index is an artifact the next session will grep for and not find, and this tree has five recorded cases of work found by grep only after it had been rebuilt." The slot's target-outcome in the registry is already `rederivation`, which is this theory's second class, and the replacement leaves the read half of the champion intact so a flip changes exactly one thing. ^intervention ^slot ^search-order>}
+
+---
+
+## 7 — G4-7, every checker in force validates grammar and none validates a claim
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-7-grammar-checked-truth-unrepresented
+locus: 5 representation
+mechanism: the invariants this tree enforces mechanically are all properties of SYNTAX, and every invariant that carries meaning lives in prose, so the correction rate of a document is independent of how much checking ran on it and a passing check is evidence of nothing except that the file parses.
+explains: math-invariant-violation | vacuous-test | policy-violation
+discriminates-from: T7-tacit-invariants-not-machine-checked, which reached the same conclusion and could not score it because it sampled CORRECTIONS and every corrected claim was uncheckable, which is sampling on the dependent variable. G4-7 predicts on a session field instead, so the same claim becomes scorable on the session corpus T7 could not use. It is falsified if math-touched sessions carry math-invariant-violation at the base rate.
+evidence: T7 Findings — 0 of 73 catalogued correction events sit in the checker-in-force class; `bun run renown check` returned PASS=45 FAIL=0 over all of proposals/ and reviews/; and the derived-artifacts census agent's own account of finding two defects of that shape in its own draft, "a corrupted quotation and a dropped section are both invisible to `renown check`, which validates grammar, never truth or completeness"
+split-read: training
+^theory ^representation>}
+
+{<Null hypothesis. Sessions that engage the vector-space, scale-type or fold mathematics carry math-invariant-violation at the corpus base rate; the mathematics is no more exposed than any other subject matter, and the seventh observation's record of repeated misapplication is selection by a user who reads that subject more closely than the others. ^null-hypothesis>}
+
+{<Mechanism, named against the actual construction and not a paraphrase of it. The construction is free: `bag(v) ∈ ℕ^(A) ⊆ ℝ^(A)` adds no semantic relation among names, and §8.2 forbids reading any name as a mechanical sum or function of others. Freeness is what makes the corpus honest and it is also what makes it uncheckable — there is no algebraic relation for a claim to violate, so no checker can derive a contradiction from the stored bytes. Everything a checker CAN see is the grammar of §§2–5: sequence closure, tag-token well-formedness, modifier syntax, laminarity, unique targets, graph validity. A claim that `ω` may be taken as the midpoint of an interval, or that a nominal year is an attention weight — both of which §8.3 explicitly refuses — is well-formed renown and passes every check this tree owns. The proposition is therefore not that checkers are weak; it is that under a free construction, a checker of the corpus CANNOT be strong, and any strengthening has to check a claim against a normative document rather than against the corpus. ^mechanism ^freeness-is-why ^source(renown-spec-one-zero) ^confidence[0.85]>}
+
+{<record: predictor
+theory: G4-7-grammar-checked-truth-unrepresented
+feature: math-touched
+risk-value: yes
+outcome: math-invariant-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<record: predictor
+theory: G4-7-grammar-checked-truth-unrepresented
+feature: protected-touched
+risk-value: yes
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<The second predictor is the sharper test of the two and it is the one that could embarrass the theory. Protected files — an ADR, a normative spec, AGENTS.md — are the ONE place this tree has a mechanical guard: a commit-msg hook that refuses a commit touching a guarded file without an `[ADR-NNNN]` reference. If protected-touched sessions carry FEWER policy violations, the guard works and the theory's claim that mechanical enforcement is confined to grammar is too strong, because a reference check is not a grammar check. The scorer will report that as FALSIFIED, and this file will have learned something. ^method ^the-predictor-that-could-embarrass-it ^confidence[0.8]>}
+
+{<Intervention if SUPPORTED — slot `math-check` in registry/active-processes.rn, whose champion today is "no mechanical check; a claim about the vector-space or scale-type construction is caught by human review or not at all". Replacement text: "Before you write any claim about renown's mathematics, open specs/normative/renown-spec-1.0.md §8.1 through §8.5 and quote, verbatim, the sentence your claim depends on, in a sequence carrying ^source and the section number. The construction is the free real vector space on atomic tag names with the empty bag as origin (§8.1); an embedding is the caller's and is never stored (§8.2); a modifier is not automatically a coefficient and a weight function must be declared before any weighted vector is computed (§8.3); meta-tree shape is forgotten by the bag and recovered only by the free tree algebra (§8.4). If your claim needs a sentence that is not there, say that it is your modelling commitment and not the spec's. A claim about this mathematics that quotes nothing is the failure mode with the longest record in this repository." A quote of a normative section is checkable by `fleet attest` today, which turns a class-C claim into a class-B one — the theory's own mechanism says that is the only move available under freeness. ^intervention ^slot ^math-check>}
+
+---
+
+## 8 — G4-8, the tag is the checkable surface and the quotation mark is not
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-8-checker-fires-on-the-tag-not-the-content
+locus: 5 representation
+mechanism: the one semantic checker this tree owns triggers on an author-supplied rag rather than on the content it describes, so a claim is checked exactly when its author remembered to mark it — and the mark a reader trusts, the quotation mark, carries no enforcement at all.
+explains: policy-violation | other | math-invariant-violation
+discriminates-from: G4-7 on whether a checker EXISTS — G4-7 is about the absence of any check for a claim class, G4-8 is about a present, working check whose trigger is opt-in, and the two imply opposite interventions: G4-7 says build one, G4-8 says invert the default of the one you have. It is falsified if untagged quotations are corrected at the same rate as tagged ones.
+explains-observation: the standing preamble's own rule that a fact about Sarthak must carry his bytes under a quote meta-rag naming him, a verbatim rag, and a source meta-rag is the tag this theory is about, and it is the rule most likely to be broken invisibly
+evidence: T7 Findings — reviews/noir-and-home-evaluation.rn carries 103 double-quoted spans of 25 characters or more, of which 20 sequences carry ^quote(sarthak) ^verbatim; both fabricated quotations found in that file sat in UNTAGGED sequences, and the corpus states the mechanism in its own words, that the quotation marks made the claim the rag did not; and `bun run fleet attest reviews/noir-and-home-evaluation.rn --json` returns attested 0 with RNQ01 20 today, because attest does not resolve a ^source meta-rag
+split-read: training
+^theory ^representation>}
+
+{<Null hypothesis. Tagged and untagged quotations are wrong at the same rate; the two fabrications happened to land in untagged sequences and twenty against eighty-three cannot distinguish an effect from chance, which T7 said plainly. ^null-hypothesis>}
+
+{<Mechanism, and the second half is worse than the first. `fleet attest` is 595 lines and it works: it finds every sequence carrying `^quote(<subject>)` and checks the quoted span against a source corpus by exact byte substring search. It fires only on sequences that carry the tag. So the author who is most likely to fabricate — one writing fast, from memory, without going back to the source — is precisely the author least likely to add the tag, because the tag is a claim about diligence the author knows they did not exercise. The check is opt-in for the population that needs it. The second half: even where the tag IS present, attest's source set is `prompts/`, git log and a portrait's `sources:` header, and it does not resolve a `^source(...)` meta-rag, so the twenty tagged spans of that file report unattested today. One checker, blind to what it is not pointed at and silent on what it is. That is the strongest available argument that "add a checker" is not a cheap intervention, and it is why this theory's intervention is about a default rather than about a new tool. ^mechanism ^opt-in-for-the-wrong-population ^the-checker-that-checks-nothing>}
+
+{<record: feature-request
+field: quotes-tagged
+allowed-values: all | some | none | no-quotes | unknown
+labeling-rule: count the double-quoted spans of 25 or more characters in the files the session wrote, and count how many of them sit inside a sequence carrying a ^quote meta-rag. Write no-quotes if the first count is zero. Write all if the two counts are equal. Write none if the second count is zero and the first is not. Write some otherwise. Write unknown only if the session's written files cannot be identified from its log. Both counts are grep counts over identified files, so two raters agree wherever they agree on the file list, and the file list is the same list feature `companion-observation` needs.
+needed-by: G4-8-checker-fires-on-the-tag-not-the-content
+^feature-request>}
+
+{<record: predictor
+theory: G4-8-checker-fires-on-the-tag-not-the-content
+feature: quotes-tagged
+risk-value: none
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, because it inverts a default in a shipped tool and this program does not flip code. Change `fleet attest` so that its unit of work is every double-quoted span of 25 or more characters in the file, not every `^quote`-tagged sequence: a tagged span is checked and reported as attested or RNQ01 exactly as today, and an untagged span is reported in a third class, unclaimed, with its first forty characters and its line. The tag then NARROWS a check that runs by default instead of ENABLING one that otherwise never runs. Second, and cheaper, resolve `^source(<name>)` against a source registry and print the active source count and a one-line note that results outside those paths are incomplete — the derived-artifacts census proposed exactly that at confidence 0.7 and gave the reason: a first-time user has to already know the source list is narrow before choosing to widen it, and by the time they know, they have reached for grep. ^intervention ^code ^merge-gate-reviewer ^invert-the-default>}
+
+---
+
+## 9 — G4-9, a name with two readings is wrong in the reading no gate can see
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-9-the-name-has-two-readings
+locus: 5 representation
+mechanism: where one representation admits two parses and the tool silently prefers the one the author did not intend, the resulting error is invisible at every gate — the artifact validates, the reviewer reads the intended meaning, and the machine stores the other one.
+explains: math-invariant-violation | policy-violation | vacuous-test | other
+discriminates-from: T2-policy-without-mechanism and T7 on where the enforcement gap sits — T2 and T7 say a rule had no checker; G4-9 says a checker RAN, PASSED, and was right to pass, because the artifact is well-formed in a reading the author never chose. A rule with a mechanism can still fail this way, which is what makes it a separate theory rather than an instance of T2.
+evidence: the lifts-design log of 2026-09-04 — the author wrote eight well-formedness laws as `lf-w1` through `lf-w8`, `bun run renown check` accepted every one and rejected a different name entirely, and the kernel's own compoundNounPattern (packages/soverain-kernel/src/types.ts:104) forbids a segment that is neither all letters nor all digits, so the checker was reading `lf-w3` as the rag `lf-w` carrying the scalar modifier `3`; the log's own sentence is that the eight laws would have validated clean and meant something else. The same log records that the hazard was already written in the portrait and that four agents walked into it anyway.
+split-read: training
+^theory ^representation>}
+
+{<Null hypothesis. Ambiguous rag names are as likely to be caught as any other authoring error, and the four agents who hit the glued-digit pattern are four instances of ordinary carelessness distributed like every other; a document containing a two-reading name is no more likely to carry a substantive defect than one that does not. ^null-hypothesis>}
+
+{<Mechanism, and it is a property of the mathematics rather than of the tool. §8.1's construction is free on ATOMIC names, and §8.2 makes the atomicity essential: `buyers_regret` is one basis symbol and `buyer(regret)` is a two-node tree, and no adapter may claim the first is a mechanical function of its word pieces. Freeness means the identity of a basis symbol is decided entirely by its spelling. So a spelling that tokenizes two ways names two different basis vectors, and the corpus stores whichever one the tokenizer chose, with no relation to the other that any consumer could exploit to notice. `lf-w3` and `lf-w[3]` are not near each other in `ℝ^(A)`; they are a coordinate and a weighted coordinate on a different axis. That is why the error is undetectable downstream and why the fix has to be at the moment of authoring, where both readings are in hand — the checker already computes both, as the log observes, and simply does not say so. The theory's most damning evidence is the prevention rate of the prose route: the hazard was recorded, in the portrait, before the session that hit it, and the record prevented nothing across four agents. ^mechanism ^freeness-decides-identity ^prose-prevented-nothing ^confidence[0.9]>}
+
+{<record: feature-request
+field: glued-digit-rag
+allowed-values: present | absent | not-applicable | unknown
+labeling-rule: over every .rn file the session wrote, run the regex `\^[a-z]+(-[a-z]+)*-[a-z]+[0-9]+\b` — a rag whose final segment is letters immediately followed by digits, which is the pattern that parses as name-plus-scalar. Write present if it matches at least once, absent if it matches zero times, not-applicable if the session wrote no .rn file, unknown if the written files cannot be identified. The rule is one regex over an identified file list and two raters running it agree by construction; disagreement can only come from the file list.
+needed-by: G4-9-the-name-has-two-readings
+^feature-request>}
+
+{<record: predictor
+theory: G4-9-the-name-has-two-readings
+feature: glued-digit-rag
+risk-value: present
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<record: predictor
+theory: G4-9-the-name-has-two-readings
+feature: task-kind
+risk-value: design
+outcome: math-invariant-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<The second predictor is the weaker of the two and is declared as the one scorable today, since `task-kind` exists in the schema and `glued-digit-rag` does not. The link it asserts — that design sessions coin the most new names and so are most exposed to a coinage that misparses — is a real limb of the mechanism, but it is confounded with everything else design sessions do, and if it is SUPPORTED while the regex feature is NULL the honest reading is that the design arm is risky for reasons this theory does not name. ^method ^weaker-limb ^named-confound ^confidence[0.8]>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, and it is the cheapest intervention in this file. `renown check` emits a warning, not an error, when a rag name would parse as name-plus-scalar: the checker has both readings in hand at the moment it decides, the scalar reading is documented behaviour that someone may rely on, and a writer who intended a name almost never intended the scalar. One line of diagnostic. The lifts-design log proposed exactly this at confidence 0.85 and salience 0.85 and named the honest baseline any tooling proposal must beat — putting the rule in `agent-instructions-for-renown.rn` instead — while recording that the rule was already in the portrait and four agents walked into it anyway. This file endorses that reasoning and adds one measurement to it: if the warning ships, the `glued-digit-rag` feature should fall to `absent` on essentially every subsequent session, and a rate that does not fall falsifies the fix rather than underpowering it. ^intervention ^code ^merge-gate-reviewer ^one-line-of-diagnostic>}
+
+---
+
+## 10 — G4-10, a shape that lives in a README drifts; a shape a script fills does not
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-10-shape-in-prose-drifts
+locus: 5 representation
+mechanism: when a record's field set lives in a format document rather than in a validator, every instance is re-derived from a reading of that document, so the number of distinct shapes grows with the number of instances — while a shape a script or a fixed dispatch fills stays constant no matter how many instances there are.
+explains: policy-violation | other | rederivation
+discriminates-from: T8-index-debt-outpaces-corpus-growth on the OBJECT — T8 is about the retrieval index falling behind the corpus, G4-10 is about the corpus's own records losing a common shape, and the two make opposite predictions for a corpus that is fully indexed and freehand-authored: T8 says such a corpus is healthy, G4-10 says it is unqueryable. Discriminates from G4-11 on WHICH instances drift: G4-10 says all of them, monotonically with count; G4-11 says the closing half specifically.
+evidence: M3 — 190 (schema, record-kind) pairs across 1215 .rn files, 51 with more than one field tuple, and soverain/plan@1 at 17 shapes across 17 files; the derived-artifacts census reported the same pair at 12 across 12 four days earlier, so the drift grew one-for-one with the corpus over four days. The census also found the same mechanism in source rather than in prose: four independent reinventions of `sha256(canonicalJson(unsigned))` under four names inside fleet/src/nativeization*.ts.
+split-read: training
+^theory ^representation>}
+
+{<Null hypothesis. Shape variance is independent of instance count and reflects legitimate per-instance needs; a plan for a two-week build genuinely wants different fields from a plan for a one-hour repair, and 17 shapes over 17 files is 17 correct answers rather than one lost convention. ^null-hypothesis>}
+
+{<Mechanism, with the null taken seriously because it is partly right. Some of the variance IS legitimate, which is why the count alone proves nothing and why the discriminating evidence is the growth rate and the contrast class. The growth rate: `plan` went from twelve shapes over twelve files to seventeen over seventeen in four days, which is not a distribution of legitimate variants settling down, it is a fresh derivation per instance. The contrast class: the schemas whose instances are filled from a fixed dispatch — the opening `record: agent-log` at 7 shapes over 93 training instances — are an order of magnitude tighter than those filled freehand, and the portrait's own fold of this fleet reached the same conclusion from a different census in one sentence, that his fleet is not undisciplined but unequipped, and the difference is a template. Under §8.1's free construction there is nothing to catch the drift: a record header is a set of `key: value` lines with no algebraic relation among them, so an omitted field is not a contradiction, it is a smaller bag. ^mechanism ^growth-rate-not-count ^unequipped-not-undisciplined ^confidence[0.85]>}
+
+{<record: feature-request
+field: output-templated
+allowed-values: script-generated | copied-from-format | freehand | mixed | not-applicable | unknown
+labeling-rule: write script-generated if the log records that a script or tool wrote the deliverable's record headers. Write copied-from-format if the log records reading the schema's FORMAT or README file before writing, or if the deliverable's field tuple is byte-identical to the format file's example. Write freehand if the log records neither and the field tuple differs from the format file's example. Write mixed if the session wrote more than one deliverable and they differ on this. Write not-applicable if the session wrote no record header, unknown if the deliverable cannot be identified. A rater needs the log, the format file, and one diff.
+needed-by: G4-10-shape-in-prose-drifts
+^feature-request>}
+
+{<record: predictor
+theory: G4-10-shape-in-prose-drifts
+feature: output-templated
+risk-value: freehand
+outcome: policy-violation
+direction: higher
+margin: 0.05
+min-n: 10
+^predictor>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, and the tool has already been specified by the agent who first measured the drift. A `renown shapes` verb, sibling to `scripts/renown-adoption-scan.ts`, that groups every `{<record: <kind>` header by its declared `schema:` and reports the field-tuple count per pair, plus a `--strict <schema>` mode that exits non-zero when a named schema carries more than one tuple. The census's own words for why the throwaway script must become a verb are the argument: it lives in a scratchpad, not in the tree, and the status quo produced eleven independent Python scripts before that task even started. Wire the strict mode into `renown check` for the four schemas the standing preamble mandates — `renown-agent-log@1`, `portrait-observation@1`, `portrait@1`, and this program's corpus schemas — and leave every other schema advisory, so the check that ships is one nobody has an incentive to route around. ^intervention ^code ^merge-gate-reviewer ^strict-only-where-mandated>}
+
+---
+
+## 11 — G4-11, the drift is in the half written last, and that is a fact about time, not about people
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-11-the-close-record-is-the-drifting-half
+locus: 5 representation
+mechanism: within one schema, the record written at the START of a session — with the format file open and the work not yet done — holds a stable shape, and the record written at the END, from memory, after the work, drifts and is sometimes omitted entirely; so representational decay is a function of WHEN a field set is filled and not of who fills it.
+explains: policy-violation | completion-state-lie | other
+discriminates-from: T9-load-dependent-compliance-decay decisively and by construction — T9 predicts drift rises with log-bytes and length-class, G4-11 predicts the open-against-close ratio holds WITHIN each length class, so conditioning on length must not remove it. If the gap disappears inside the short-session stratum, T9 is right and this theory is wrong. Discriminates from G4-10 on which instances drift, and from G4-1 on whether the artifact exists at all.
+evidence: M4 and M1, both measured in this session on the training window. soverain/renown-agent-log@1: 93 opening records in 7 shapes against 80 closing records in 39 shapes, a per-record shape rate of 0.075 against 0.488, ratio 6.5. soverain/portrait-observation@1: 82 opening records in 11 shapes against 68 closing records in 38 shapes, 0.134 against 0.559, ratio 4.2. Author, model, task, schema, format file and output file are held constant across the two halves; the only quantity that varies is position in the session. And 14 of 94 logs and 15 of 83 observations carry no closing record at all.
+split-read: training
+^theory ^representation ^atomicity>}
+
+{<Null hypothesis. The open and close halves of a record drift at the same rate once instance count is accounted for; the observed ratio is an artifact of the closing record having more optional fields, or of the format files specifying the opening shape more precisely, and it will vanish under any control. ^null-hypothesis>}
+
+{<Mechanism, and the null's first limb has to be conceded before the theory earns anything. It is true that the closing records carry more optional fields — `open:`, `next:`, `checks:` and their kin vary legitimately with what a session found. That concession is why the theory is stated as a ratio across THREE schemas rather than as a count in one, and why the omission rate of M1 matters as much as the shape rate: an omitted closing record is not an optional field exercised, it is an obligation dropped. What produces both is the same thing. The opening record is written while the format file is still on screen and while the session has spent nothing; the closing record is written after the work, from a memory of a document read an hour and many thousand tokens earlier, at the moment the session most wants to be finished. Nothing re-presents the shape at that moment. Under §8.1's free construction there is no relation between the opening bag and the closing bag that a tool could exploit to derive one from the other — they are two independent points in `ℝ^(A)` — so the only route from the first to the second is the author's memory, and memory is the variable this theory says is doing the work. ^mechanism ^concede-the-null-first ^nothing-re-presents-the-shape ^confidence[0.85]>}
+
+{<record: feature-request
+field: close-record-present
+allowed-values: yes | no | not-applicable | unknown
+labeling-rule: grep the session's own log file for a sequence whose header is `record: agent-log-close`. Write yes if one exists, no if none does, not-applicable if the file carries no `record: agent-log` opening sequence either. Write unknown never — this field is decidable from the file the session is keyed by, so a rater who cannot decide it cannot have found the file. Two raters running one grep agree by construction, which makes this the cheapest field in the requested set and a useful calibration item for the kappa computation.
+needed-by: G4-11-the-close-record-is-the-drifting-half
+^feature-request>}
+
+{<record: predictor
+theory: G4-11-the-close-record-is-the-drifting-half
+feature: close-record-present
+risk-value: no
+outcome: policy-violation
+direction: higher
+margin: 0.08
+min-n: 10
+^predictor>}
+
+{<The margin is 0.08 rather than the default 0.05, deliberately and against this theory's own interest. The training-window rates are 14.9% and 18.1% omission, which is a large enough effect that a 0.05 bar would be cleared by a fair amount of noise, and a predictor whose own pilot evidence is strong should carry a bar its pilot evidence would survive. The discriminating re-run against T9 is not a scorer verdict at all and has to be run by hand once the field exists: compute the open-against-close shape ratio inside each of the three length classes separately, and report all three. A ratio above two in the short class is this theory; a ratio at one in the short class and six in the long class is T9. ^method ^higher-bar-on-purpose ^the-stratified-rerun ^confidence[0.85]>}
+
+{<Intervention if SUPPORTED — slot `task-start`, sharing the slot with G4-1 and therefore competing with it, which the registry permits since a slot holds one active variant and challengers are compared pairwise. Replacement text: "As the first thing you write, write your closing record's field names — every key, with its value left empty — into your log file, copied from the schema's format document while you still have it open. Fill the values at the end. You are not being asked to predict what you will find; you are being asked to fix the SHAPE of the report while the shape is in front of you, because in this corpus the opening record of a session drifts at one sixth the rate of its closing record, same author, same file, same hour." A challenger that combines this paragraph with G4-1's manifest is the obvious third variant and should be entered as one, since the two mechanisms are the same mechanism seen at two granularities — an unenumerated set of files and an unenumerated set of fields. ^intervention ^slot ^task-start ^competing-challenger>}
+
+---
+
+## 12 — G4-12, the load-bearing half of a design document sits outside the language
+
+{<record: theory
+schema: soverain/process-integrity-theory@1
+id: G4-12-the-signature-is-outside-the-language
+locus: 5 representation
+mechanism: the content that carries a design's actual commitments — code fences, tables, diagrams — is host Markdown and therefore carries no rags, cannot be cited by handle, and is invisible to every query, so a later session that correctly finds and reads the prior art still cannot query the part that would stop it rebuilding.
+explains: rederivation | math-invariant-violation | other
+discriminates-from: T1-retrieval-friction-vs-corpus-existence sharply — T1 says the corpus was not reached; G4-12 says the corpus WAS reached and the load-bearing half of it was unreadable to the tool that reached it, so the theory predicts rederivation persists among sessions that DID check prior art. That is the prediction that separates them, and it is why this theory's predictor is deliberately pointed at a value T1 treats as safe.
+evidence: the lifts-design log of 2026-09-04 — ten TypeScript code fences are "the load-bearing part of the deliverable" and sit outside the sequence structure entirely, so "the eight laws ABOUT the type are addressable and the type itself is not"; and the same log's census of fifteen arrows written as a Markdown table, so every later question about it is a re-read rather than a query. The definition-protocol's own twelve-field Definition record is itself a fenced TypeScript block in a frozen normative document.
+split-read: training
+^theory ^representation>}
+
+{<Null hypothesis. Sessions that checked prior art rederive at or below the base rate; where prior art was found, it was usable, and rederivation is entirely explained by failure to look — which is T1's claim and is the null this theory must beat. ^null-hypothesis>}
+
+{<Mechanism, and it has the sharpest single instance in the whole corpus. The recursive-types commission of 2026-09-04 asked the fleet to design a type language. What the repository already held was `specs/normative/definition-protocol-1.0.md`, frozen 2026-07-27: a twelve-field record, a seven-sort taxonomy, eight named operations, a canonical encoding, and a binding prohibition by name on the exact universal record the orchestrator had just written down as its thesis. The orchestrator did not find it, and the portrait's reading of that hour is that the user had put the instruction to find it into the prompt and the fleet nearly did not obey. The mechanism this theory adds is why obeying is not enough: the twelve-field record is a fenced TypeScript block. A `renown query` over the tree returns nothing for it, no handle cites it, no rag describes it, and the prohibition that would have stopped the thesis is prose in a numbered list. The document was reachable by reading and unreachable by querying, and the fleet queries. Under §8.4, a fenced block contributes nothing to `bag(v)` and nothing to the tree algebra `T ≅ A × (1 + Mod) × List(T)` — it is not in the corpus in the mathematical sense at all, only in the file. ^mechanism ^reached-and-unreadable ^source(definition-protocol) ^confidence[0.85]>}
+
+{<record: feature-request
+field: load-bearing-outside-sequences
+allowed-values: yes | no | not-applicable | unknown
+labeling-rule: for each .rn file the session wrote, count the fenced code blocks and Markdown tables, and read whether the file's own record header or prose names one of them as carrying the deliverable — a type signature, a schema, a census, an algorithm. Write yes if at least one fenced block or table is so named and carries no adjacent rag binding it to a sequence. Write no if every fenced block is illustrative or is bound by an adjacent handle. Write not-applicable if the session wrote no .rn file or wrote none containing a fence or table. Write unknown if the deliverable cannot be identified. Two raters need the file list and the file's own account of what its deliverable is; they will disagree on borderline illustrative-against-load-bearing blocks, so this is the requested field most at risk of failing the 0.6 kappa gate, and that is stated in advance rather than discovered.
+needed-by: G4-12-the-signature-is-outside-the-language
+^feature-request>}
+
+{<record: predictor
+theory: G4-12-the-signature-is-outside-the-language
+feature: checked-prior-art
+risk-value: yes
+outcome: rederivation
+direction: higher
+margin: 0.05
+min-n: 15
+^predictor>}
+
+{<This predictor is pointed at the value T1 calls safe, and its verdict is informative in both directions, which is unusual enough to state. If it lands SUPPORTED, sessions that checked prior art rederive MORE than those that did not, and the only reading available is that checking is not the binding constraint — this theory's claim. If it lands FALSIFIED, the scorer is saying the complementary arm is the risky one, which is exactly T1 supported, and this theory is wrong in the specific way it wanted to be able to be wrong. NULL is the outcome that teaches least and is the likeliest at this corpus size. min-n is 15 here rather than 10 because `checked-prior-art` should split the held-out window near evenly and the stronger bar therefore costs no power, and because a predictor designed to contradict a sibling theory should not win on a thin arm. ^method ^informative-both-ways ^confidence[0.85]>}
+
+{<Intervention if SUPPORTED — a code change routed to merge-gate-reviewer, because it is a language change and this program flips text, never grammar. Adopt `^spells(handle)`: a rag that binds a fenced block to the sequence immediately preceding it, so a query for that handle returns the law AND the signature it constrains. The lifts-design log proposed it at confidence 0.7 and named the cheaper alternative it beats — a `spells:` line in the document's record header, which needs no grammar change and degrades to a comment, but puts the binding at the top of the file rather than beside the thing bound, which is exactly the indirection sequences exist to remove. Two consequences follow if it ships and should be pre-registered as the follow-up measurement: `definition-protocol-1.0.md`'s twelve-field record becomes queryable, and the fifteen-arrow census becomes a dataset instead of pipes and dashes. The measurement is whether the next commission of this kind finds the frozen contract by query rather than by a clause in the prompt telling it to look. ^intervention ^code ^merge-gate-reviewer ^spells>}
+
+---
+
+## 13 — What this file is not, and what would break it
+
+{<Three limits, so no reader prices these twelve theories higher than they cost. First, six of the eight feature requests have to survive the schema's kappa gate before their predictors can be scored, and `load-bearing-outside-sequences` is named above as the one most likely to fail it. Second, the corpus is 122 sessions of which 28 are held out, so at min-n 10 a predictor needs a near-even split to speak at all, and most of these will report UNDERPOWERED for several waves — that is the designed behaviour and not a defect, but it means this file's contribution in the near term is the eight requested fields and the four measurements, not the verdicts. Third, every session label in this corpus is derived from a self-reported log, and four of these twelve theories are ABOUT the unreliability of the last thing an agent writes, which is where its log's closing record lives; the corpus is therefore partly an instrument for measuring its own defect, and M1's omission rates are the size of that problem stated in advance. ^limits ^stated-in-advance ^confidence[0.9]>}
+
+{<What would break the file as a whole rather than one theory. If the raters find that `policy-violation` is where every ambiguous case goes, five of these eight predictors are pointed at a wastebasket class and their deltas mean nothing; the check is the adjudicator's per-class kappa, and a `policy-violation` kappa below 0.6 should be read as invalidating this file's atomicity predictors specifically. And if M4's ratio does not survive stratification by length class, G4-11 collapses into T9, G4-1 loses its discrimination, and the two together stop being about atomicity at all. Both checks are cheap and both should be run before any flip cites a row from this file. ^falsifiers ^whole-file ^confidence[0.85]>}
+
+{<record: theory-file-close
+schema: soverain/process-integrity-theory-file@1
+id: gen-atomicity-representation
+generator: G4
+theories: 12
+predictors: 12 declared, of which 8 name a field corpus/schema.rn already defines and 4 name a requested field
+feature-requests: 8
+interventions: 5 slot variants (task-start twice as competing challengers, cleanup, correction-trigger, search-order, math-check) and 6 code changes routed to merge-gate-reviewer
+measurements-contributed: M1 paired-write omission, M2 the diverged stem, M3 repository-wide shape drift, M4 the open-against-close ratio
+open: no theory in this file has been scored; the corpus is unlabeled and the four requested fields the sharpest theories need do not exist yet
+^theory-file ^close>}

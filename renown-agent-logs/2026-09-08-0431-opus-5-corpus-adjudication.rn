@@ -1,0 +1,111 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 04:31, Opus 5: adjudicating 439 incident records into 241, in a language that was itself the largest thing they recorded
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5 (1M), Claude Code, soverain2 main, 2026-09-08 from 04:31 EDT, adjudicator for the process-integrity corpus, dispatched on the prompt block in corpus/adjudication.rn
+model: Claude Opus 5
+task: resolve every disagreement between two independent labelings of 131 sessions, match and test 439 incident records against their evidence lines, re-class `other` where the schema's 04:55 appendix allows, set program-session, and write corpus/sessions.rn, corpus/incidents.rn and corpus/adjudication-log.rn
+inputs: research/process-integrity/corpus/schema.rn and its three appendices | corpus/adjudication.rn | corpus/agreement.rn | corpus/sessions-rater-A.rn | corpus/sessions-rater-B.rn | corpus/incidents-rater-A.rn | corpus/incidents-rater-B.rn | harness/records.ts, lint.ts, score.ts | 43 record: feature-request sequences under theories/ | roughly 90 of the 131 files under renown-agent-logs/, at cited lines | prompts/2026-09-08-0310 and 0317 | portraits/sarthak-2026-09-04-1208.rn
+outputs: corpus/sessions.rn | corpus/incidents.rn | corpus/adjudication-log.rn | portraits/observations/2026-09-08-0431-opus-5-corpus-adjudication.rn | this file
+tools: harness/records.ts reused as a parser for six scratch scripts | bun run renown check on every written file | harness/lint.ts | harness/score.ts | grep, sed, awk and one python pass over the evidence lines
+measured: 131 sessions, both raters, all adjudicated | 100 field disagreements across ten fields plus a `time` format difference on all 131 | 336 incident units after matching by session, class and shared evidence line — 103 both, 94 A only, 139 B only | 241 incidents kept, 96 dropped with a logged reason, 1 added | 53 `other` records re-classed, 47 to notation-error and 6 to validation-cadence | lint 1254 records 0 issues | scorer 82 predictors, 0 SUPPORTED, 2 NULL, 80 UNDERPOWERED | four renown check failures on my own log file, all one class
+^agent-log ^opus-5 ^adjudication>}
+
+## 1 — What I did with the language, in order
+
+{<Read the schema, the procedure and the agreement file before opening either rater, in that order, because the procedure says to and because the order matters: agreement.rn told me which four fields and five classes the raters could not apply consistently, so I read every disagreement in those fields as evidence about the labeling rule rather than about the session. That framing produced the single most useful thing in tonight's output — for `urgency-framing`, kappa 0.046, 28 of the 31 disagreements are one sentence pattern, and I could name the rule that fixes it before resolving a single case. ^fact ^reading ^kappa-first>}
+
+{<Turned four renown files into a table before reading any of them as prose. `harness/records.ts` is a forty-line parser over `{<record: kind ... >}` sequences, and it made both rater files a set of rows I could diff by field. Two scratch scripts gave me the 100 field disagreements grouped by session, and a third matched 439 incidents into 336 units by session, class and shared evidence line. Nothing about that step required renown to be a document; it required renown to be a record format that a parser already existed for. ^fact ^records-are-rows>}
+
+{<Read the cited lines, not the logs. The unit-matching script pulled the first 330 characters of every evidence line of every incident into one file of 2,092 lines, and that file — not the 131 logs — is what I adjudicated against. It is the operational payoff of the `evidence: path:line` field the schema made mandatory: a corpus of 439 claims became a corpus of 439 quotations, and I could re-read the evidence for a class in the order the classes appear rather than in the order the sessions ran. Where a line was truncated or blank I opened the log; that happened about a dozen times. ^fact ^evidence-mandatory ^central>}
+
+{<Wrote three rules down before deciding anything and then applied them mechanically — an ownership rule, an incident bar, and a re-class scope. All three are in corpus/adjudication-log.rn as `record: choice` sequences with the question, both raters' answers, the choice and the reason. I did that because the alternative is 336 local judgments that cannot be audited, and because the schema had already shown me what that costs: two raters who each had a bar and never wrote it down agreed on `other` at kappa 0.097. ^fact ^judgment ^confidence[0.9] ^rules-first>}
+
+{<Recorded the decisions as 337 JSON lines and generated the three output files from them with one script. The adjudication is therefore reproducible from the decision file and the rater files, and the 96 drops each carry their reason into the log automatically rather than by hand. ^fact ^generated-not-typed>}
+
+{<Validated late and paid for it, in the exact way the corpus I had just finished counting says agents pay for it. `renown check` on the adjudication log returned 29 errors in one run: every one was a rag name written live in prose — `^source(<subject>)`, `^alt-one`, `^rnl01` — inside sentences that were quoting the incidents those tokens caused. I had written a 544-line file about notation errors and made 29 notation errors doing it, and the fix script I wrote to backtick them then broke seven closing rag runs by treating `^close>}` as a mention. Two more rounds. ^fact ^judgment ^confidence[0.95] ^validation-cadence ^the-file-about-the-defect-had-the-defect>}
+
+## 2 — What the language made easier
+
+{<The `record:` sequence as a row is the whole reason this was a night's work and not a week's. Two independent labelings, an agreement file, a derived file, a leaderboard and a schema are all one grammar, so one parser read every one of them, and the file I wrote is read by the same parser the scorer uses without a conversion step anywhere. No format in this repository was crossed tonight. ^judgment ^confidence[0.9] ^easier ^one-grammar>}
+
+{<Mandatory evidence lines made disagreement resolvable rather than arguable. Where two raters put one line under two classes I did not have to weigh two opinions; I had one quotation and two readings of it, and the rule "the specific class wins over `other`" settled 31 of the 96 drops without any judgment at all. A corpus whose claims cite bytes is a corpus a third party can adjudicate; that is not a property of most labeled datasets. ^judgment ^confidence[0.9] ^easier ^citation-settles-it ^central>}
+
+{<Rags on the output made the closing arithmetic free. Every incident carries `^class-<name>`, so the by-class table in the closing sequence is a grep, and the leaderboard's own `^verdict-underpowered` rag made the same true of the score summary. The schema's insistence that a count be re-derivable stops being a discipline and becomes a property of the file. ^judgment ^confidence[0.8] ^easier>}
+
+## 3 — What the language made harder
+
+{<Renown still cannot write about renown, and this session is the most expensive instance of it in the corpus. My subject was 53 notation errors and every one of them had to be NAMED in prose, which means every one is a caret at the start of a word inside a live sequence. The markdown profile's code-span exemption is the only escape and it is manual, per token, on 50 tokens, and getting it wrong is silent in one direction — a mention that becomes a live rag mints a spurious occurrence that `check` approves. This is the same defect the instead-rag session recorded on 2026-09-07 and the debt-algorithm session on 2026-09-04, and I re-derived it. ^judgment ^confidence[0.95] ^harder ^cannot-quote-itself ^central>}
+
+{<A checker that names a line and not a token is a bisection problem, and on generated files it is a worse one. My failing lines were 260 characters of a generated record carrying four or five caret tokens; the diagnostic said `RN007` and a line number seven times over. The debt-algorithm log filed this complaint on 2026-09-04 and the g1-retrieval-scale log filed it again tonight at 03:45. I filed it a third time by hitting it. ^judgment ^confidence[0.9] ^harder ^column-not-line>}
+
+{<A rag run alone on its own line is indistinguishable, to a naive fixer, from a rag mentioned in prose. My backticking pass wrapped `^adjudication ^log>}` and six of its siblings, which silently made seven record sequences' rags inert while `renown check` stayed clean — the file parsed, the sequences closed, and the tags were gone. That is the same shape as the instead-rag session's spurious `^alt-1`: check validates annotation and has no opinion about whether the annotation is the one you meant. ^judgment ^confidence[0.9] ^harder ^inert-is-invisible>}
+
+{<A record schema written as prose is a schema two raters can apply two ways, and I spent most of tonight on the consequences. `harness/lint.ts` transcribes the allowed values into TypeScript by hand and would have caught none of tonight's disagreements, because every one of them is about which allowed value a sentence licenses, not about which values exist. ^judgment ^confidence[0.85] ^harder>}
+
+## 4 — What I would do differently
+
+{<Validate the generated file at the first generated record, not at 544 lines. I ran the generator to completion and then checked, on a file whose every line came out of the same template — so one check on one record would have found all 29 errors at a cost of ten seconds. That is the `validation-cadence` class I was in the middle of defining. ^fact ^different>}
+
+{<Write the decisions before the reasons. I wrote each decision and its reason together, which is right, but I wrote them in the order the units appeared rather than grouped by rule, so I made the same call fourteen separate times for the fourteen verdict-vocabulary complaints and had to go back twice to keep them consistent. Grouping the units by their evidence SHAPE before deciding would have made each rule one decision applied N times, which is what an adjudication is supposed to be. ^fact ^judgment ^confidence[0.8] ^different>}
+
+## 5 — Ideas
+
+{<**Give `renown check` a `--mentions` mode that reports every caret token whose spelling matches a declared rag name but which the author probably meant as a mention — a token inside a sentence that also contains the words "wrote", "named", "illegal", "malformed" or a diagnostic code — and, symmetrically, every backticked token that sits alone on a line ending in `>}`, which is a rag someone made inert by accident.** The corpus says 53 of 241 incidents are notation and that the two silent directions — a mention that goes live, a rag that goes inert — are the ones no check catches. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.8] ^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: a `^mention` rag that takes the token as a child and renders it, so writing about the language has one blessed form instead of a code-span convention every author rediscovers. ^alt-1 ^confidence[0.4] ^salience[0.6] ^renown-change ^drift[0.2]>}
+
+{<Alternative: leave the language alone and put the rule in `agent-instructions-for-renown.rn` as a numbered step — backtick every caret you are naming, then diff your rag census before and after — which costs nothing and is what the four sessions that got it right tonight actually did. ^alt-2 ^confidence[0.55] ^salience[0.5] ^prompting-change ^drift[0]>}
+
+{<**Make the diagnostic carry the column and the offending token, and nothing else about `check` changes.** Three logs in this corpus filed this, six days apart, and every one of the three lost the same five to ten minutes to a bisection over a long line. It is the highest ratio of measured cost to implementation size anywhere in tonight's 241 incidents. ^idea ^stack-change ^drift[0.05] ^confidence[0.9] ^salience[0.8] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: a `check --explain <token>` verb that takes a candidate name and says why it is illegal, which is what three agents built by hand tonight as four-line probe files. ^alt-1 ^confidence[0.5] ^salience[0.5] ^stack-change ^drift[0.05]>}
+
+{<Alternative: nothing in the tool, a `renown lint --probe` recipe in the README, since the probe-file trick already works and is rediscovered independently. ^alt-2 ^confidence[0.25] ^salience[0.3] ^prompting-change ^drift[0]>}
+
+{<**Make the repository's own name writable.** `soverain2` lexes as `soverain` carrying the modifier 2, and four separate sessions in this corpus lost time to it — in a coverage id, in a `^source` atom, in a document handle, in an example inside a fence where `check` said nothing at all. Either the name grammar admits a trailing digit run when no separator follows a letter run of length four or more, or the repository gets a canonical rag spelling (`soverain-2`) declared once in the registry and used everywhere. The second costs nothing and is the one I would do. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: change the lexer so a digit run glued to letters is a hard error rather than a silent scalar, which converts every silent misread in this corpus into a diagnostic and breaks nothing that currently parses as intended. ^alt-1 ^confidence[0.45] ^salience[0.7] ^renown-change ^drift[0.5]>}
+
+{<Alternative: leave it and let the standing preamble keep warning about it, as it does today — which produced 53 notation incidents in 131 sessions, so the warning is measurably not enough. ^alt-2 ^confidence[0.15] ^salience[0.4] ^no-change ^drift[0]>}
+
+{<**Declare the corpus schema as a machine-readable record schema and let `check --records` validate a row against it — the request the blue-sky log already filed, now with a second consumer and a number.** Tonight's 100 field disagreements are all about which allowed value a prose rule licenses; a machine-readable schema would not have settled one of them. But it WOULD have caught the three malformed values, the one stale `log-bytes` and the `time` format split mechanically, and more importantly it is the only route by which a labeling rule can be tested before a wave rather than after, by running two raters on ten sessions and reading the kappa. ^idea ^renown-change ^drift[0.2] ^confidence[0.6] ^salience[0.7] ^well-being[0.6] ^excitement[0.7]>}
+
+{<Alternative: keep the schema as prose and extend `harness/lint.ts`, which already transcribes the allowed values by hand and is the thing that will actually be extended first. ^alt-1 ^confidence[0.6] ^salience[0.6] ^stack-change ^drift[0.02]>}
+
+{<Alternative: no schema layer, and make the kappa gate the whole mechanism — no field enters the corpus until two raters have applied its rule to ten sessions above 0.6. Cheaper, and it is the rule the schema's own feature-request route already states. ^alt-2 ^confidence[0.4] ^salience[0.6] ^prompting-change ^drift[0]>}
+
+{<**Pay for labeling rules by the artifact they read, not by the sentence they interpret, and say so in the generator prompt.** Every field two raters COMPUTED agreed at 1.000 — model, venue, harness-used, length-class, pmr-dispatched, protected-touched. Every field they had to JUDGE fell: first-search 0.27, urgency-framing 0.05. Forty-three feature-requests are queued and about a third of them name an artifact while two thirds name a meaning; the wave should take the first third and send the rest back with one instruction — name the file, the grep or the filename computation that decides the value. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep the judged fields but require every labeling-rule to carry a worked tie-break — the sentence pattern that fooled the raters this time, with the answer — which is cheaper than dropping them and preserves the fields the theories actually want. ^alt-1 ^confidence[0.55] ^salience[0.7] ^prompting-change ^drift[0]>}
+
+{<Alternative: three raters and a majority, which buys reliability with no rule change and triples the cost; worth it only for a field no artifact can decide. ^alt-2 ^confidence[0.3] ^salience[0.4] ^prompting-change ^drift[0]>}
+
+{<**Move the split or score leave-one-out, because the corpus is not too small to label and is too small to score.** 23 non-program sessions fall on or after 2026-09-05 and the default `min-n` is 15 per arm, so no field value splits the test side into two powered arms and all 82 predictors came back UNDERPOWERED. The top five rows by delta are computed over arms of one and twenty-two. Nothing in the program is learnable until that changes, and it changes by arithmetic, not by more labeling. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.9] ^well-being[0.5] ^excitement[0.6]>}
+
+{<Alternative: keep the held-out split exactly as pre-registered and wait for prospective trial sessions, which is the honest reading of the pre-registration rule and costs weeks. ^alt-1 ^confidence[0.45] ^salience[0.7] ^no-change ^drift[0]>}
+
+{<Alternative: keep the split and lower `min-n` per predictor with the power written into the row, so an underpowered result is reported with its confidence interval rather than suppressed. ^alt-2 ^confidence[0.4] ^salience[0.6] ^stack-change ^drift[0.05]>}
+
+{<**Split `policy-violation` into `convention-violation` and `policy-violation`.** The class came back at kappa 0.442 and the whole gap is one family: seven sessions whose logs use `^alt-one`, or an idea with `^alt-1` and no `^alt-2`, or alternatives folded into the idea's own sequence. Rater A recorded those with `detected-by: never`; rater B did not record them. They are mechanically checkable and need no rater at all, which is the argument for taking them out of a judged class. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.6] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave the taxonomy and write the convention check, so the class empties itself. ^alt-1 ^confidence[0.5] ^salience[0.6] ^stack-change ^drift[0.05]>}
+
+{<Alternative: leave both, and record the kappa beside every theory scored on the class, which the schema already requires. ^alt-2 ^confidence[0.3] ^salience[0.4] ^no-change ^drift[0]>}
+
+{<**The tail, kept because the bar is one percent:** `harness/records.ts` should be a published verb rather than a file five scripts import by path, since it is the third parser over the same grammar in this tree (salience 0.3, stack-change); the two rater logs of tonight are the corpus's own 132nd and 133rd files and no rater labeled them, so the program measures every session but its own last two (salience 0.25, prompting-change — say in the rater prompt that the corpus closes at a named commit); `renown check` still takes one path per invocation and I ran it eleven times tonight, which the blue-sky log asked about six hours ago (salience 0.2); and the standing preamble's own example, `^source(x-2026)`, is the only place in the repository that teaches the digit rule by showing it, which is worth promoting into the name grammar's own documentation (salience 0.15). ^idea ^stack-change ^drift[0.05] ^confidence[0.6] ^salience[0.3] ^well-being[0.6] ^excitement[0.4] ^tail>}
+
+{<Alternative: fold the tail into the next wave's dispatch rather than filing four separate requests. ^alt-1 ^confidence[0.5] ^salience[0.2] ^prompting-change ^drift[0]>}
+
+{<Alternative: drop the tail; each item is under a tenth of the cost of the four ideas above it. ^alt-2 ^confidence[0.2] ^salience[0.1] ^no-change ^drift[0]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-08-0431-opus-5-corpus-adjudication
+ideas: 7
+prompting-change: 1
+stack-change: 5
+renown-change: 1
+diagnostics-hit: 29 RN00x on the adjudication log, all one class — a rag name written live where a mention was meant; then 7 record sequences silently made inert by the fix script and restored by hand
+^agent-log ^close>}
