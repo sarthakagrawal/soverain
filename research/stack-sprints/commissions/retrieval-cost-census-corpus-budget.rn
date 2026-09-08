@@ -1,0 +1,103 @@
+#!renown/1.1
+# Commission — retrieval-cost: price the corpus budget line before anyone writes one
+
+{<record: commission
+id: retrieval-cost-census-corpus-budget
+sprint: retrieval-cost
+finding: 0b20e4eb
+hypothesis: Thirty-one machine-generated atlas documents — 2.4 percent of the corpus's files — carry 69.1 percent of its sequence mass, so excluding them from the indexed corpus removes most of the miss path's per-document scan without touching the missing document-path index that another session owns.
+change: Index the same corpus root twice into two FRESH index databases under a scratch directory: a control with no resolver, and a treatment whose §3.4 DocumentParserResolver declines every path beginning `research/insight-atlas/`. Run the unmodified retrieval-cost spine against each with an explicit --corpus-root and --no-ledger, and report the pair.
+predicted-delta: miss-path-ms falls 60 to 75 percent from control to treatment (on the live reading's scale, 15739 ms to roughly 4000-6300 ms; still above the 2000 ms bar, and the miss-path bucket may or may not cross the five-second edge). Two further fields this spine already reports move with it: top-3-share falls about 0.516, from 0.581 to 0.065, retiring the `sequence-mass-concentrated` tag; effective-documents rises about 228, from 8 to 236. The before number is the CONTROL run's own value, never the live ledger's.
+executor: sonnet-5
+touches-code: no
+^commission ^retrieval-cost ^census-corpus-budget>}
+
+## Why this experiment and not the other two the tissue names
+
+{<The tissue offers three experiments on a fail, and the index — the largest of them — is not available: another session owns that change today, and this sprint's job is to be the instrument that shows it landed. Of the two that remain, only one moves a number this spine reports. ^why ^boundary>}
+
+{<The corpus budget line is visible on three fields the spine already prints. It moves the metric itself, because the miss path's cost is a per-document scan of the corpus's whole sequence partition and this change removes 69.1 percent of that partition; and it moves top-3-share and effective-documents directly, which is how the tissue itself proposed to measure it. Nothing in the experiment is a product change: `indexCorpus` already takes a resolver, and the whole experiment happens in two fresh database files under a scratch directory. ^why-this-one ^smallest-experiment ^three-fields>}
+
+{<The dualsearch stopwatch change is real and this spine cannot see it. Folding the index refresh inside the timer means editing `packages/renown-recall/src/dualsearch.ts` — product code, a merge gate, a widened `RetrievalEvent` — and the retrieval-cost spine never calls `dualSearch`. It times `recall()` against an already-open handle by its own latency-honesty contract, so no field it reports would move by a millisecond. That experiment's evidence lives in `fleet/.local/retrieval-telemetry.jsonl`, which is the instrument-health sprint's surface, not this one's. It should be commissioned; it should be commissioned there. ^why-not-dualsearch ^wrong-instrument>}
+
+{<The deliberate miss in the pinned query set is the same shape of mismatch. `packages/renown-recall/sprint/queries.json` feeds the recall sprint's ratchet, not this spine; this spine samples the miss path on every single run, which is precisely why the tax is visible at all. Seeding a failing query there would fix a blind spot in a different instrument and produce no reading here. ^why-not-pinned-miss ^different-ratchet>}
+
+## What the numbers behind the hypothesis are, and where they came from
+
+{<Every figure below was read from a COPY of the live index database, taken with `cp` into a scratch directory and queried with sqlite3; the live database was never opened for writing and `indexCorpus` was never run against it. The corpus is corpus 1, root `/Users/atlantic-01/dev/soverain2`, 1,286 documents and 79,056 sequences, the same corpus the reading names. ^method ^copy-not-live ^fact>}
+
+{<`research/insight-atlas/` is 31 documents carrying 54,590 of 79,056 sequences — 69.1 percent of the sequence mass on 2.4 percent of the files. Seven of the eight heaviest documents in the whole corpus are inside it. Removing it leaves 24,466 sequences over 1,250 documents; top-3-share falls from 0.581 to 0.0649 and effective-documents rises from 8.22 to 236.08, computed with the spine's own Herfindahl formula over the remaining counts. ^fact ^concentration>}
+
+{<The mass is machine-written and partly double-counted. `research/insight-atlas/inventory.ts` writes `source-census.rn` and `type-census.rn`; `research/insight-atlas/compose.ts` writes `insights.rn` and pushes `type-census.rn` into it, so 11,727 sequences are indexed twice under two paths. The directory is untracked in the primary checkout. ^fact ^generated ^double-counted>}
+
+{<Why the metric should move and not only the concentration fields. `gapSpans` in `packages/renown-recall/src/recall.ts` loops over every ok document, and inside that loop selects from `sequences` filtered on `document_path` — a column no index names — so each iteration scans the corpus's whole sequence partition: 1,281 x 79,056 = 101,270,736 row visits per failed query. After the exclusion that product is 1,250 x 24,466 = 30,582,500, a 69.8 percent fall, and the same loop stops reading 2.39 MB of atlas bytes from disk and stops decoding 54,590 sequence slices for the word regex. ^fact ^mechanism ^row-visits>}
+
+## What this experiment cannot settle
+
+{<It does not remove the tax. Even at the optimistic end of the prediction the miss path stays two to three times the registry's 2,000 ms bar, because the quadratic shape is the missing index and the budget line only shrinks one of its two factors. A result that lands under 2,000 ms would be a surprise worth reporting loudly and would revise this brief's own reasoning. ^limits ^not-a-fix ^confidence[0.85]>}
+
+{<It does not decide whether the atlas belongs in the corpus. That is a judgment about what a query should be able to reach, and this experiment only prices one side of it: what the concentration costs every other query. A budget line that hides a document a reader wanted is a worse defect than a slow miss, and nothing measured here would catch that. ^limits ^judgment ^confidence[0.9]>}
+
+{<It does not itself write a budget line. There is no exclusion facility to write one into: the indexer's walk skips only dot-segments, `node_modules`, `dist` and symlinks, and the CLI reaches the resolver seam only behind `--profiles code` bound to one module. If the number is as large as predicted, the follow-on — an ignore mechanism in the walk, or a corpus manifest — is product code and belongs to a merge gate. ^limits ^no-mechanism-exists ^follow-on>}
+
+## The prompt — dispatch as-is
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are the EXECUTOR of commission retrieval-cost-census-corpus-budget, from the stack-sprints research program. Work only in the worktree /Users/atlantic-01/dev/soverain2/.worktrees/stack-sprints (branch research/stack-sprints); run every command from its root.
+
+The question. The retrieval-cost sprint measured a failed structured query costing 15,738 ms against a 2,000 ms bar. Two causes are in play: a missing index on sequences(document_path), which ANOTHER SESSION OWNS and which you must not touch; and a corpus in which 31 machine-generated documents under research/insight-atlas/ carry 69.1 percent of all 79,056 sequences. Your job is to price the second cause alone, so the program knows how much of the tax is corpus hygiene and how much is the missing index.
+
+Read first: research/stack-sprints/commissions/retrieval-cost-census-corpus-budget.rn (this brief, including the numbers above the fenced block), research/stack-sprints/spines/retrieval-cost.ts (the spine you will run and must not edit), research/stack-sprints/readings/retrieval-cost.rn (the live reading), and packages/renown-index/src/indexer.ts §2.3 indexCorpus and its IndexCorpusOptions resolver seam.
+
+THE ABSOLUTE RULE: the live index database at ~/.renown/index.db is shared with another live session. Never write to it, never run indexCorpus against it, never pass it as --db. Everything you build goes in a scratch directory of your own outside the repository.
+
+The experiment, control and treatment.
+
+1. Make a scratch directory outside the repository. Write one small TypeScript script there (not in the repository) that imports indexCorpus and openIndex from packages/renown-index/src and does exactly this:
+   - opens a FRESH empty database at <scratch>/control.db via openIndex({ env: process.env, db: "<scratch>/control.db" }), calls indexCorpus(handle, "/Users/atlantic-01/dev/soverain2", process.env) with NO options argument, and closes it;
+   - opens a FRESH empty database at <scratch>/treatment.db the same way and calls indexCorpus(handle, "/Users/atlantic-01/dev/soverain2", process.env, { resolver }) where resolver is a DocumentParserResolver that returns null for every relative path starting with "research/insight-atlas/" and otherwise returns exactly what the default dispatch would return — build the default from profileForPath plus parseDocument, mirroring nativeDocumentParser in indexer.ts, so the only difference between the two databases is the declined directory.
+   - Report the two IndexReport document counts. Expect roughly 1,286 and 1,255.
+   If a full cold index of either database exceeds twenty minutes, abandon this route and use the fallback below; say in the result which route you used.
+
+   FALLBACK ROUTE, if indexing is too slow: cp ~/.renown/index.db to <scratch>/control.db and to <scratch>/treatment.db (a read of the live file, which is allowed; copy the -wal file beside it), then on treatment.db ONLY run, with sqlite3: DELETE FROM sequences WHERE corpus_id=1 AND document_path LIKE 'research/insight-atlas/%'; DELETE FROM occurrences WHERE corpus_id=1 AND document_path LIKE 'research/insight-atlas/%'; DELETE FROM documents WHERE corpus_id=1 AND path LIKE 'research/insight-atlas/%'; DELETE FROM modifier_intervals WHERE corpus_id=1 AND rag_id NOT IN (SELECT rag_id FROM occurrences WHERE corpus_id=1); DELETE FROM modifier_set_values WHERE corpus_id=1 AND rag_id NOT IN (SELECT rag_id FROM occurrences WHERE corpus_id=1); then VACUUM both databases so their physical layouts are comparable.
+
+2. Run the SAME spine against each database, unmodified, three times each in alternating order (control, treatment, control, treatment, control, treatment) so that page-cache warmth does not favour one arm:
+
+   bun run research/stack-sprints/spines/retrieval-cost.ts --root . --no-ledger --db <scratch>/control.db --corpus-root /Users/atlantic-01/dev/soverain2
+   bun run research/stack-sprints/spines/retrieval-cost.ts --root . --no-ledger --db <scratch>/treatment.db --corpus-root /Users/atlantic-01/dev/soverain2
+
+   --no-ledger is mandatory: an experiment never appends to the sprint's ledger. Record every run's full stdout. Use the MEDIAN of the three miss-path-ms values per arm as that arm's number, and say so.
+
+3. Append a `record: result` to research/stack-sprints/results/retrieval-cost-census-corpus-budget.rn in the exact shape research/stack-sprints/schema.rn specifies for a result: commission, sprint, before, after, delta, executor, lives-at. `before` is the CONTROL arm's median miss-path-ms — never the 15,738.529 in the live ledger, because a fresh or vacuumed database has a different physical layout and the two are not comparable. `after` is the treatment arm's median. `delta` is after minus before. `executor` is sonnet-5. `lives-at` is `unchanged` — this experiment changes no tracked file — unless you commit the measurement script, in which case name where. Beside the record, in ordinary renown, report for both arms: documents, sequences, top-3-share, effective-documents, the three heaviest paths, hit-ms, miss-ms and the evidence tag set, plus every raw run so a reader can see the spread. Say plainly whether `sequence-mass-concentrated` stopped firing and whether the miss-path bucket crossed the five-second edge.
+
+4. State whether the hypothesis survived. The prediction is a 60 to 75 percent fall in miss-path-ms, top-3-share to about 0.065, effective-documents to about 236. A refutation is a valid and valuable outcome and must be reported as plainly as a confirmation; the schema's own note says so. If the fall is much smaller than predicted, that is evidence the missing index dominates the corpus shape, which is worth more to the program than a confirmation.
+
+BOUNDARY. You may write: research/stack-sprints/results/retrieval-cost-census-corpus-budget.rn, your own portraits/observations/ file, your own renown-agent-logs/ file, and anything inside your scratch directory. You may NOT edit the spine, the tissue, the registry, the ledger, any request or judgment or commission file, anything under packages/, anything under research/process-integrity/, or /Users/atlantic-01/dev/soverain2 itself, where another session is live. No git add, commit, push, branch, stash, worktree or reset. Do not run cycle.ts or chains.ts. Do not create the document-path index and do not modify packages/renown-index/src/schema.ts — that change belongs to another session.
+
+Renown hazards for your own prose: a meta-tree child must start with a letter; the repository's own name cannot be a rag atom (write `the-corpus`); evidence tags you quote go in backticks without a caret; validate every .rn you write with `bun run renown check <file>` from the worktree root and fix what it reports.
+
+Your final message: the two medians and the delta, whether the hypothesis survived, the result path, and the paths of your observation and log.
+```
+
+{<record: commission-close
+id: retrieval-cost-census-corpus-budget
+sprint: retrieval-cost
+authored: Claude Opus 5, judge of request 0b20e4eb, 2026-09-08 14:38 EDT, in .worktrees/stack-sprints
+next: dispatch to a Sonnet 5 executor; the result records the first falsifiable delta this sprint has
+^commission ^open>}

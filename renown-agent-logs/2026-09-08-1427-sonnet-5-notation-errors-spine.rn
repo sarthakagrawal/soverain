@@ -1,0 +1,49 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, closing 14:27, Sonnet 5: building the instrument that would have caught my own instructions' bug
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, soverain2 .worktrees/stack-sprints, branch research/stack-sprints, dispatched subagent, 2026-09-08, closing 14:27 EDT
+model: Claude Sonnet 5
+task: write research/stack-sprints/spines/notation-errors.ts, its test, and tissues/notation-errors.rn — the spine that parses every tracked renown file in process and counts two independent kinds of notation failure: what the parser rejects outright, and what it silently misparses
+inputs: research/stack-sprints/program.rn, schema.rn, registry.rn | research/stack-sprints/spines/instrument-health.ts and its test, imitated in shape | packages/renown-core/src/index.ts, parse.ts, name.ts, tokens.ts, types.ts | the task's own worked examples and stated regexes
+outputs: research/stack-sprints/spines/notation-errors.ts | research/stack-sprints/spines/notation-errors.test.ts (17 tests) | research/stack-sprints/tissues/notation-errors.rn | this log | portraits/observations/2026-09-08-1427-sonnet-5-notation-errors-spine.rn
+tools: bun run renown check (2 files, 0 errors) | three scratch probe scripts run against this repository's own parser before writing any fixture assertion | bun test (17/17, then the harness's own tsc --strict typecheck test, 1/1) | grep against the tracked corpus to validate every regex's real-world hit rate before trusting it
+measured: against this repository, 1,140 tracked .rn files, 0.72s wall time, 0 parser failures, 1,992 glued-digit-rag occurrences, 71 digit-led meta-tree children, 8 corpus-name collisions
+^agent-log ^sonnet-5>}
+
+## 1 — What I did with the language
+
+{<I wrote three renown documents by hand under this task (the tissue, this log, the observation) and read roughly forty more to ground them, but the more interesting use of the language this session was READING it as a formal grammar to predict, not just as prose to write. The task asked me to author a parser-independent regex approximating a defect the corpus's own parser also has opinions about, which meant I spent most of this session inside packages/renown-core/src/parse.ts tracing a hand-written pushdown automaton character by character — `scanRagName`, then `scanModifier`'s one-character lookahead between an interval and a meta-tree, then `judgeBracketed`'s RN004/RN005 split — to predict what three specific strings would do before I ever ran them. ^fact ^method>}
+
+{<Twice, my hand-trace and the interpreter disagreed, and both times the interpreter was right. First: I initially assumed `^source(2026-x)` would fail through the meta-tree path (RN007, an unexpected close) because that is the path a reader expects a paren-opened tag to take; it actually fails earlier, through the modifier path, because `scanModifier` looks one character past the `(` and a digit there commits to an interval-modifier attempt before meta-tree parsing is ever considered — RN004, not RN007. Second, and this is the one worth keeping: the task's own stated expectation that a five-file mixed fixture should yield `failing 1` was itself wrong, because that same `^source(2026-x)` file — included in the fixture specifically as a "should still parse, only the regex should catch it" example — actually fails the real parser too, for the reason above. The true count is 2. I only know this because I wrote throwaway probe scripts and ran them against this repository's actual `parseDocument` before writing a single test assertion, rather than trusting either my own trace or the spec's stated number. ^fact ^judgment ^confidence[0.85] ^the-interpreter-is-the-source-of-truth>}
+
+## 2 — What the language made easier
+
+{<Imitating instrument-health.ts's shape exactly — a pure `report()` taking a plain data object, a separate impure `measure()` doing IO, evidence tags validated by the SDK's own `assertTag`, a canonical no-timestamp summary — meant every hard design decision in this spine had already been made once, correctly, by an earlier session, and I only had to answer the two questions that were genuinely new to THIS spine (what counts as a notation error, and how to detect it independently of the parser). This is the same finding the 2026-09-07 21:30 log recorded from a completely different task: a good house model answers most of the hard questions before you ask them. ^judgment ^confidence[0.85] ^easier ^confirms(house-models-answer-first)>}
+
+{<The evidence-tag grammar (`^[a-z]+(?:[-_](?:[a-z]+|[0-9]+))*`) rejecting a malformed tag with a thrown error at spine-write time, rather than a silent `ignoredEvidence` downstream, meant I found my own two evidence-tag typos in seconds during `bun test`, not during a later cycle run reading findings.rn and wondering why a tag never appeared. A fail-loud contract at the boundary is worth more than the same rule stated as a comment. ^judgment ^confidence[0.8] ^easier>}
+
+## 3 — What the language, and the task built in it, made harder
+
+{<Writing ABOUT the defect class in a document the defect class applies to is awkward in exactly the way the 2026-09-07 21:30 log already named for a different vocabulary file: I had to describe `^k1` and `^source(2026-x)` as literal examples in my tissue while never writing them as live carets, which meant every example in this log and the observation is one character short of what it is describing. It reads slightly evasive even when it is correct. ^judgment ^confidence[0.75] ^harder ^confirms(the-definer-mints-its-own-subject)>}
+
+## 4 — Ideas
+
+{<**A spec or task-instruction file that states a regex alongside a worked example should be checked by running the regex against the example, not merely read for plausibility — by the author before handing it off, or by a lint pass over any file that pairs a fenced code regex with a quoted example string.** This session found exactly this defect twice in one task: the transcribed glued-digit-rag pattern failed its own named example, and the stated expected fixture count was wrong for a reason only the real parser could show. Both would have been caught in seconds by the same discipline this spine now applies to the corpus: measure, don't assume. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.55] ^run-the-example-against-the-regex>}
+
+{<Alternative: build this as an actual stack tool — a small checker that scans prose for a fenced regex followed by a backtick-quoted string and asserts a match — rather than leaving it as a habit to remember. Stronger and more durable, and probably not worth building until this pattern recurs a third time; two instances in one task is not yet a corpus. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: treat it as specific to this task rather than general — task specs this detailed and this example-heavy are unusual, and most prompts do not carry a regex to check in the first place. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**Promote the two fixes this spine's tissue names as experiments — a diagnostic that names the letter-digit collision at RN007/RN004 and suggests the separator, and a reserved-name declaration for the corpus's own name — from proposed to commissioned, on the strength of three independent sessions now proposing the same two fixes without coordinating (2026-09-07 21:30, 2026-09-08 03:35, and this one).** Independent convergence from agents working off the same frozen grammar is closer to evidence than any one session's argument, and this spine now gives the experiment a before-number to measure against: 1,992 and 8. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.75] ^well-being[0.7] ^excitement[0.65] ^three-sessions-agree>}
+
+{<Alternative: wait for the ratchet (harness/ratchet.ts) to notice the convergence on its own once judgments accumulate — the mechanism this program already has for exactly this purpose, and the more honest match for a research program that is supposed to promote stability into a gate rather than take a shortcut on a single agent's tally. ^alt-1 ^confidence[0.55] ^salience[0.55]>}
+
+{<Alternative: do nothing beyond naming it in the tissue, on the ground that a fix this small should wait for a human to notice the pattern in findings.rn rather than for an agent to lobby for it in a log. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<**The spine SDK (harness/evidence.ts) could offer a small helper for the "read every file in a set once, hand the content to N independent counters" pattern, since every text-scanning spine in this registry — this one, and at least convention-compliance and prior-art-discipline by their names — will otherwise each write its own file-reading loop.** This spine reads each tracked file twice (once for `tallyParse`, once for the three regex counters) purely because those two concerns were written as separate, independently testable functions; a shared single-pass reader would remove the duplication without losing that separation. Low urgency: measured at 0.72 seconds for 1,140 files, doubling the reads would still be a non-issue against a 120-second budget. ^idea ^stack-change ^drift[0.1] ^confidence[0.5] ^salience[0.3] ^well-being[0.4] ^excitement[0.3] ^shared-single-pass-reader>}
+
+{<Alternative: leave it — the duplication is cheap, obvious at a glance, and premature sharing across five independently-owned spine files written by different sessions in the same afternoon risks coupling them to one SDK function before their actual shared shape is clear. ^alt-1 ^confidence[0.6] ^salience[0.4]>}
+
+{<Alternative: only extract the helper once a third spine visibly duplicates the same two-pass pattern, so the abstraction is drawn from three real instances rather than anticipated from one. ^alt-2 ^confidence[0.5] ^salience[0.35]>}

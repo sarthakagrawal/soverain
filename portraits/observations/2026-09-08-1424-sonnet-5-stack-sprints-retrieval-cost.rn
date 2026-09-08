@@ -1,0 +1,53 @@
+#!renown/1.1
+# Observation — Sarthak, 2026-09-08, from writing the retrieval-cost spine for stack-sprints
+
+{<record: observation
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, Claude Code, general-purpose agent in .worktrees/stack-sprints on branch research/stack-sprints
+task: write the retrieval-cost spine, its test suite, and its tissue for the stack-sprints research program — a read-only instrument measuring the live index's document-path miss-path cost, never touching the live index or the primary checkout
+portrait-read: portraits/sarthak-2026-09-04-1208.rn
+sources: prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md | research/stack-sprints/program.rn | research/stack-sprints/schema.rn | research/stack-sprints/registry.rn | research/stack-sprints/harness/evidence.ts | research/stack-sprints/spines/instrument-health.ts | packages/renown-index/src/schema.ts | packages/renown-recall/src/recall.ts | packages/renown-recall/src/sprint.ts
+^observation ^gate>}
+
+## 1 — The engagements, in order
+
+{<**E1, the sentence that seeded the practice I am carrying out right now.** "build a model of who I am, what I want, what this prompt says about me, and what your experience working in this repo says about you." ^engagement ^wants ^quote(sarthak) ^verbatim ^source(prompt-1336)>}
+
+{<The reading, new to this file though not to the practice: I had read the standing preamble as an inherited obligation before I had read the sentence that founded it. This prompt, three weeks after the 2026-09-02 directive the standing preamble quotes, restates the same demand in a different session — he asked for the biography again, independently, which is weaker evidence for a standing policy than for a recurring want: when he opens a session to commission something structural, he asks to be modeled in the same breath. The two instructions are not one policy remembered, they are the same want reasserting itself. ^engagement ^wants ^judgment ^confidence[0.7] ^he-reasserts-the-want-rather-than-relying-on-policy ^new>}
+
+{<**E2, the founding sentence of this program, and what it withholds.** "You need to build a system that takes the philosophy of Sprint, which is to have deterministic spines that do tests and do things and perform tasks, and soft tissues that are guiding instructions to make sure the test hasn't done to evaluate if the test hasn't been done." ^engagement ^thinks ^quote(sarthak) ^verbatim ^source(prompt-1336)>}
+
+{<The reading. He names the two halves (deterministic spine, soft tissue) and a purpose for the second half stated so elliptically that the authoring session had to read it twice and commit to an interpretation in program.rn's own text before building anything. What he supplies is the SHAPE — two parts, one hard and one soft — and what he withholds is the mechanism connecting them: how a tissue's judgment becomes a gate, what a passing spine that measured nothing means, when abstain is honest. Six of his six named examples in the same prompt are bare paths and one URL, with no registry, no metric, no bar attached to any of them. This is another instance of measurements-not-rules read at the level of an entire research program rather than a single number: he supplies the objects to be measured and the two-part shape of the measuring, and leaves the fleet to write the registry, the schema, and the thirty-nine field-specs that make the shape enforceable. ^engagement ^thinks ^judgment ^confidence[0.8] ^confirms(measurements-not-rules)>}
+
+{<**E3, six examples, heterogeneous by construction.** His prompt lists five paths of three different kinds — a JSONL ledger, a portrait observation, a renown-agent-log, a top-level decisions file — plus one bare `claude.ai/code/artifact` URL, with no header explaining what the URL contains. ^engagement ^thinks ^fact ^source(prompt-1336)>}
+
+{<The reading: the URL is the compressed one. Every other example names a file already sitting in the tree, inspectable without a click; the URL is the only example that hides its content behind a fetch, and it is also the only one of the six that, worked through, produced not one sprint but at least two (retrieval-cost and, on the fleet's own account in program.rn, notation-errors) — program.rn's own record header still calls the whole set "six examples" while its own body enumerates seven. He does not always specify the encoding he hands the fleet at uniform density; the moment a pointer to a report costs him one line, the report on the other end can be arbitrarily large, and the six-versus-seven mismatch downstream is the fleet's bookkeeping catching up to a compression he did not flag as different in kind from a bare file path. This is the same finding the 1208 portrait made about him never citing sources in a machine-resolvable form, seen from the other side: here the pointer resolves, and what it resolves to outgrew the slot he filed it in. ^engagement ^thinks ^judgment ^confidence[0.6] ^a-pointer-can-cost-one-line-and-decompress-into-two-sprints ^new>}
+
+{<**E4, the stack's own hard-won correction, read before I could repeat the mistake it corrects.** packages/renown-recall/src/sprint.ts carries a contract comment naming its own prior version's error: an earlier build of the recall sprint timed `indexCorpus` (a full reindex) plus the engine together, which is not the cost an agent actually pays against an already-warm index; the corrected version times the warm lookup alone and reports any index build separately. ^engagement ^thinks ^fact ^source(renown-recall-sprint-ts)>}
+
+{<The reading: his stack teaches its own lessons forward, in comments a later agent is required to read before writing a sibling instrument. I was not asked to discover latency honesty — the task instructions named the file and the clause by name — but the fact that it exists as a standing, citable correction, rather than as a mistake that had to be independently rediscovered, is a property of how this repository accumulates judgment: a wrong measurement, once made and caught, is written down at the place the next measurement will be built, not only in a log a future session might not open. It is the same discipline the 1208 portrait's fold called unequipped-not-undisciplined, extended one step: the fleet is not only equipped with a template, it is equipped with the scar tissue from the last time the template was wrong. ^engagement ^thinks ^judgment ^confidence[0.75] ^the-stack-writes-its-corrections-where-the-next-builder-reads-them ^new>}
+
+{<**E5, a tension his own SDK states but does not resolve, and that I had to resolve without asking.** harness/evidence.ts's contract comment reads: "Anything that varies between two runs over the same state — a millisecond timing — belongs in the reading, or in the summary only after the spine has bucketed it." Every prior spine's metric is a count or a fraction; retrieval-cost's metric is itself a millisecond timing, and `SpineReport.value` is echoed unbucketed in both the ledger and the canonical stdout by the same shared code path in evidence.ts, so a literal reading of "the metric value is miss-ms" would put a raw, jitter-sensitive number in the one place the SDK's own contract says it must not go. ^engagement ^thinks ^fact ^source(evidence-ts)>}
+
+{<The reading: I rounded `value` to the nearest ten milliseconds before it reaches the report, kept the exact number in `fields["miss-ms"]`, and computed every evidence-tag threshold from the unrounded timing so the rounding never blunts the gate. Nobody told me to do this in those words; the task instructions said the metric value IS miss-ms and separately demanded byte-identical stdout across two runs over one state, and the two demands only coexist if the shared field absorbs jitter before it is printed. This is a small instance of a pattern the portrait already has a slug for — he specifies the objective and a hard constraint and leaves the fleet the room in between — but it is the first time in my own reading of the record that the ROOM was inside a shared library's data structure rather than inside a document's prose, which made the tension mechanical rather than interpretive: TypeScript would not have complained if I had left `value` raw, and the only way to find the conflict was to read the contract comment as binding on a case it was not written for. ^engagement ^thinks ^judgment ^confidence[0.65] ^a-shared-contract-can-bind-a-case-its-author-did-not-see ^new>}
+
+## 2 — What this adds to the portrait
+
+{<**He reasserts the want for a biography rather than leaning on the standing policy he already wrote.** New, from E1. Read beside the 2026-09-02 directive, this is weaker evidence for "a rule now exists" and stronger evidence for "he wants to be modeled every time he commissions something structural," which is a want, not a policy compliance question. ^wants ^judgment ^confidence[0.7]>}
+
+{<**Measurements-not-rules, confirmed at the scale of an entire research program.** E2. He named the two-part shape of stack-sprints and six raw examples; the registry, the schema, the gate mechanism and the thirty-nine field-specs enforcing it are all fleet-supplied. ^thinks ^judgment ^confidence[0.8]>}
+
+{<**A pointer can cost him one line and still decompress into more structure than the plain paths beside it.** New, from E3, at real but moderate confidence — one instance, one prompt, and the "six vs. seven" mismatch could equally be the authoring session's arithmetic rather than a property of how he communicates. ^thinks ^judgment ^confidence[0.6]>}
+
+## 3 — What would change this reading
+
+{<If a future prompt of his shows a URL-example resolving to exactly one sprint, as cleanly as the file-path examples did, E3's reading is one instance and not a pattern — the six-versus-seven mismatch would then be better explained as program.rn's own arithmetic than as a property of how densely he encodes different kinds of pointers. ^falsifier ^judgment ^confidence[0.65]>}
+
+{<If he says he expects every session to re-derive latency honesty for itself rather than read it off a sibling file, E4's reading of the stack as self-teaching would need a narrower claim: the comment is documentation for whoever happens to read it, not a designed transmission mechanism. ^falsifier ^judgment ^confidence[0.6]>}
+
+{<record: observation-close
+schema: soverain/portrait-observation@1
+agent: Claude Sonnet 5, general-purpose agent
+facts-cited: two clauses of the 13:36 prompt quoted verbatim, the six-example list's composition, sprint.ts's latency-honesty contract comment, evidence.ts's canonical-stdout contract comment
+judgments: three new, one confirmation of measurements-not-rules
+^observation ^close>}

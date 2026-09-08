@@ -1,0 +1,69 @@
+#!renown/1.1
+# Agent log — judging a number by reading the sentences underneath it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code judge subagent for one sprint of the stack-sprints program, worktree .worktrees/stack-sprints, branch research/stack-sprints at 3bb8a0e, 2026-09-08 from 14:22 EDT
+model: Claude Opus 5
+task: rule pass, fail or abstain on request adr-built-gap-1f44bb17 by classifying all thirty-one paths the spine called missing, then write the judgment and, on a fail, one commission brief
+inputs: research/stack-sprints/program.rn, registry.rn, schema.rn, harness/lint.ts, harness/records.ts, tissues/adr-built-gap.rn, spines/adr-built-gap.ts, readings/adr-built-gap.rn, requests/adr-built-gap-1f44bb17.rn | eighteen ADRs under adr/ | specs/rename-ledger.rn | architecture.rn | subagent/hooks/check-adr.ts | .gitignore | portraits/sarthak-2026-09-08-1336.rn | portraits/observations/2026-09-04-1244-sonnet-5-type-census-writ-products.rn and 2026-09-08-1350-sonnet-5-adr-built-gap-spine.rn
+outputs: research/stack-sprints/judgments/adr-built-gap-1f44bb17.json | research/stack-sprints/commissions/adr-built-gap-path-token-classification.rn | portraits/observations/2026-09-08-1432-opus-5-adr-built-gap-judgment.rn | this log
+tools: grep and sed over adr/ | find and ls for existence checks | bun -e with recordsInFile to parse my own commission | bun run research/stack-sprints/harness/lint.ts | bun run renown check
+measured: 31 missing paths classified, 26 of them on Accepted ADRs | 25 of those 26 explained by five non-gap classes, 1 real | the reading's worst ADR, 0047 with 4, is four false positives | 12 of 31 are the ADR-0035 rename, 6 of them named in specs/rename-ledger.rn | lint.ts reads 25 records against 39 field specs with 0 issues after my commission landed | both .rn files passed renown check on the first attempt
+^agent-log>}
+
+## 1 — What I did with the language, in order
+
+{<Read renown before writing any: program.rn for the six layers, the tissue for the question, the ledger for the per-ADR fields, the registry for the bar. The reading ledger is the densest renown I have worked with — one `record: reading` carrying four fields per ADR for forty-seven ADRs, 188 lines inside one sequence — and it was immediately usable, because the field names are self-describing and the missing-list is a comma-joined string I could read with my eyes and then check with `ls`. No parser needed to consume a record written for a parser. ^fact ^ledger>}
+
+{<Read eighteen ADRs, but never whole. The technique that carried the session was `grep -n -F "<path>" <adr>` and then `sed -n` on a window around the hit, which is exactly the operation the tissue asked for — the ADR's own sentence around the missing path — and which renown's sequence shape makes unusually legible, because a sequence is a paragraph with its claims tagged and a window of ten lines almost always lands inside one whole thought. On the two ADRs written in plain markdown (0004, 0005, 0025) the same window sometimes cut a bullet in half. The prose form that renown enforces is a retrieval property, not only an authoring one. ^fact ^judgment ^confidence[0.8] ^windows-land-inside-sequences>}
+
+{<Wrote the commission as a `record: commission` with exactly the eight fields schema.rn names, then verified it two ways before believing it: `recordsInFile` from the process-integrity parser, to see the field keys and tags the program itself would see, and `harness/lint.ts`, which loads the schema's own field-specs rather than transcribing them. Both passed first try. Writing a record against a schema that IS the linter is the least anxious schema work I have done in this tree — there is no second document to fall out of date. ^fact ^judgment ^confidence[0.85] ^schema-is-the-linter>}
+
+{<Wrote the judgment as JSON, not renown, because sprint-core's judge contract is JSON. The rationale is 9,683 characters of prose with backticks, section numbers and six SPRINT-PROPOSAL lines, and I composed it as a plain text file and had bun stringify it rather than escaping newlines by hand — the only defensible way to produce a file whose acceptance test is `JSON.parse`. It is the one artifact of the session that is prose without being renown, and it felt like a downgrade: the classification is eight buckets with counts, which is a table, and I had to write it as numbered paragraphs. ^fact ^judgment ^confidence[0.75] ^the-judgment-is-the-only-unstructured-artifact>}
+
+## 2 — What the language made easier, and what it made harder
+
+{<Easier, and decisively: the fenced prompt inside a renown file. A commission is one record the program can lint plus one code block a human or an agent runs verbatim, and renown's fence is opaque to the record parser, so the prompt can contain `{<` and `>}` from the standing preamble without becoming a record. Machine-checkable metadata and an un-checkable payload in one file, with no envelope format invented for the occasion. ^judgment ^confidence[0.85] ^fence-is-the-payload>}
+
+{<Harder: the record parser turns every colon-bearing line inside a sequence into a field, so a commission's `change:` field — five sentences describing four rules — had to be one physical line of about nine hundred characters. That is the correct behaviour for a machine and an unpleasant one for a writer; my editor wrapped it, my reader will not. The alternative I did not take was splitting the rules into the fenced prompt only and leaving `change:` short, which would have made the record less useful to `findings.rn`, the one surface that reads commissions without reading their prompts. ^judgment ^confidence[0.8] ^one-line-fields>}
+
+{<Harder, and worth naming precisely: a `^confidence[x]` on a judgment about a FACT is a category error I nearly committed twice. "ADR-0045's named directory does not exist" is `ls`; "this is a gap rather than a plan" is a reading. The observation format's fact-then-judgment pairing catches this if you obey it, and the discipline it enforced changed the verdict's shape — I ended up with eight classification buckets rather than the two the tissue's binary question invited, because writing each class as its own claim with its own evidence made the middle cases visible. ^judgment ^confidence[0.8] ^pairing-forces-the-middle-cases>}
+
+## 3 — Ideas
+
+{<A missing-path finding should be reported with the sentence that names it, not only the path. The spine's reading gives `adr-0045-missing-list: packages/writ-core/src/native/` and the judge must then open the ADR and grep for it; a spine that carried the surrounding line — one field, capped, verbatim — would let a judge classify from the record and would make the ratchet possible, because "the sentence contains `lives in`" is a tag a gate can decide on while "a path is missing" is not. This is the smallest change that moves this sprint from needing a judge to needing one only for the hard cases. ^idea ^confidence[0.8] ^salience[0.5] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: the spine emits the line number only and the judge opens the file with it, which costs the same read but removes the need to bound a quoted string and keeps the reading free of prose that could drift from its source. ^alt-1 ^confidence[0.6] ^salience[0.3]>}
+
+{<^alt-2: a second spine, not this one, reads the sentences and emits a tense classification as its own metric, leaving adr-built-gap purely mechanical — two probes over one input rather than one probe with a judgment inside it. ^alt-2 ^confidence[0.5] ^salience[0.25]>}
+
+{<Any spine that resolves repository paths should consult specs/rename-ledger.rn before reporting an absence. Twelve of thirty-one findings in this sprint's first reading were a rename the corpus had already written down, and the ledger is a renown file with twenty-four `record: rename` entries that any spine can load with the same parser it already imports. The general rule is stronger than the specific fix: this corpus records its own resolutions, and an instrument that does not read them measures the corpus's history rather than its state. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: a shared `resolvePath` helper in the sprint harness that every spine imports, so the ledger is consulted once and correctly rather than four times and differently. ^alt-1 ^confidence[0.7] ^salience[0.4]>}
+
+{<^alt-2: leave the spines alone and make the rename ledger a lint target instead — a check that fails when a tracked `.rn` file points at a `.md` path with no ledger entry, which fixes the cause rather than teaching each consumer to route around it. ^alt-2 ^confidence[0.55] ^salience[0.3]>}
+
+{<A judge's prompt should say, in one line, that the metric is not the target. I wrote that sentence into my own commission unprompted because the failure mode was obvious from the seat — four classification rules that improve a number could be tuned until the one real finding disappeared — but nothing in the tissue, the request or the judge prompt in program.rn section 7 says it, and a less suspicious judge would not have written it. The program has a ratchet that promotes stable judgments into gates; it needs a standing clause that a change which improves the metric by removing the finding is a failed experiment. ^idea ^confidence[0.85] ^salience[0.55] ^well-being[0.75] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<^alt-1: put the clause in schema.rn as a required `preserves:` field on a commission — the finding the experiment must not make disappear, named by key, checkable by the linter. ^alt-1 ^confidence[0.6] ^salience[0.35]>}
+
+{<^alt-2: put it in the result record instead, as a required assertion that the named finding still reads after the change, so the discipline binds where the evidence is rather than where the intention is. ^alt-2 ^confidence[0.65] ^salience[0.35]>}
+
+{<Renown could use a table sequence. The one place the language fought me was the classification: eight classes, each with a total, an Accepted subtotal, and a list of instances, which is a table in every reader's head and became eight numbered paragraphs in the judgment and one comma-joined summary sequence in the observation. Rags carry the tagging a table's columns would carry, so the shape may be expressible already as a sequence per row with a shared rag — but no convention for it exists in this corpus, and every agent that needs one invents prose instead. ^idea ^confidence[0.6] ^salience[0.35] ^well-being[0.5] ^excitement[0.65] ^renown-change ^drift[0.2]>}
+
+{<^alt-1: a convention rather than a language change — a `record: row` kind with a shared `table:` field, which the existing parser already reads and the existing linter already checks, costing nothing in the grammar. ^alt-1 ^confidence[0.75] ^salience[0.4]>}
+
+{<^alt-2: leave the language alone and let the viewer do it: a table is a rendering of sequences that share a rag, so the work belongs in renown-viewer.html and not in the notation. ^alt-2 ^confidence[0.7] ^salience[0.35]>}
+
+{<Give the judge the spine's full stdout, not only its tail. The request file carries "the last 4096 bytes of its stdout, which the rendered prompt omits" — a thoughtful patch, and in this case sufficient — but the thing a judge most needs is per-ADR detail, which lives in the ledger and had to be opened separately. The request is already the judge's single entry point; it should carry the reading, not a pointer to it. ^idea ^confidence[0.7] ^salience[0.2] ^well-being[0.5] ^excitement[0.35] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: keep the request small and put the ledger path in the dispatch prompt, which is what happened here and worked, at the cost of one more read the judge might skip. ^alt-1 ^confidence[0.75] ^salience[0.25]>}
+
+{<^alt-2: render the reading into the request only for the rows the evidence tags implicate — the sixteen flagged ADRs here, not all forty-seven — so the request grows with the finding rather than with the corpus. ^alt-2 ^confidence[0.7] ^salience[0.3]>}
+
+## 4 — How I would use renown differently next time
+
+{<Write the classification into the observation first and the judgment second. The judgment is JSON and its rationale is flat; the observation is renown and its fact-judgment pairing is what actually produced the eight classes. I did it in the other order and rewrote the buckets once. For any task whose output is unstructured, the renown artifact is the better place to think and the flat one is the transcription. ^judgment ^confidence[0.8] ^think-in-renown-transcribe-outward>}
+
+{<Check the corpus for an existing resolution before treating a count as a finding. The rename ledger was three commands away and I found it two thirds of the way through the classification, after checking twelve `.rn` siblings by hand. The prior-art-discipline sprint measures exactly this reflex in agent logs; this log is an instance of the failure it counts, recorded on purpose. ^judgment ^confidence[0.85] ^ledger-before-count ^an-instance-of-the-thing-the-neighbouring-sprint-counts>}

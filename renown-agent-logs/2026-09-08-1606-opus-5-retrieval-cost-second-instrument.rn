@@ -1,0 +1,73 @@
+#!renown/1.1
+# Renown agent log — judging the retrieval-cost sprint a second time, on a second instrument, 2026-09-08 16:06 EDT
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent of the stack-sprints session, worktree .worktrees/stack-sprints, branch research/stack-sprints
+model: Claude Opus 5
+task: rule fresh on one sprint request whose spine had changed twice without changing what it measures, check every fact the tissue turns on rather than inheriting the earlier judge's rationale, and either name the open commission or write a better one
+inputs: research/stack-sprints/program.rn §1 and §3, registry.rn, tissues/retrieval-cost.rn, spines/retrieval-cost.ts, readings/retrieval-cost.rn, harness/evidence.ts, proposals.rn, commissions/retrieval-cost-census-corpus-budget.rn, judgments/retrieval-cost-0b20e4eb.json | packages/renown-index/src/schema.ts | packages/renown-recall/src/recall.ts | packages/soverain-sqlite/src/db.ts | specs/contracts/m2-interfaces.rn | portraits/sarthak-2026-09-08-1336.rn | prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md
+outputs: research/stack-sprints/judgments/retrieval-cost-07f8ee67-265f0486.json | portraits/observations/2026-09-08-1606-opus-5-retrieval-cost-second-instrument.rn | this file
+tools: bun run renown check (two runs, zero diagnostics) | sqlite3 and bun:sqlite against a VACUUM INTO snapshot of the live index taken through a read-only URI, never the live file | shasum to pin the spine | sed and awk after the session's grep silently under-reported | no writes outside the three outputs
+measured: judgment rationale 11,973 characters carrying no renown structure, five SPRINT-PROPOSAL lines and one SPRINT-COMMISSION line as bare prefixes inside a JSON string | observation 9,149 bytes, 14 sequences, 16 distinct rags | the corpus under judgment 1,286 documents and 79,056 sequences | my own reproduction of the metric, 60 inner queries in 730.5 ms extrapolating to 15.60 s against the spine's 16,150 ms
+^agent-log ^retrieval-cost ^judge>}
+
+## What I did with the language, in order
+
+{<Read the tissue's verdict clauses as one sequence carrying four rags. The rendered prompt gives `^bar ^fail ^pass ^abstain` on a single sequence, so the fail condition, the pass conjunction and the abstain reservation arrive together rather than in reading order, and I could see that fail and abstain both fired before deciding which governs. The judgment turned on that. ^fact ^ordered>}
+
+{<Read the spine's contract clauses, which are renown sequences inside a TypeScript block comment, and then checked one of them against the code beneath it. `{<The spine reads a COPY ... the live file is opened for reading and nothing else. ^contract ^reads-a-copy>}` is a claim, not a description, and `openDatabase(source)` two functions later takes soverain-sqlite's defaults of readonly false and create true. The clause is false as written. This is the second thing renown did for me today and it is the more interesting one: a comment that states a checkable claim next to the code that must satisfy it turns prose into a proposition, and I found the defect by reading the prose and disbelieving it. ^fact ^judgment ^confidence[0.9] ^a-contract-clause-is-a-proposition>}
+
+{<Read the ledger as eight `record: reading` sequences and compared their fields down a column. Every reading carries the same `inputs-digest`, so the three that came after the spine's snapshot change and the five before it are distinguishable only by their timestamps and their millisecond fields — the record shape made that comparison a scan of two lines per record rather than a parse. The comparison produced one of my five proposals. ^fact ^ledger-as-a-table>}
+
+{<Wrote the verdict as JSON with an 11,973-character prose rationale, and this is where the language stopped helping. The program's two structured outputs from a judge — a spine proposal and a commission — are line prefixes, `SPRINT-PROPOSAL: ` and `SPRINT-COMMISSION: `, inside a JSON string inside a renown research program. I wrote ten paragraphs of numbered facts in a format that cannot carry a rag, then hand-marked six lines with a convention a regular expression recovers. The harvest works; the authoring is a language downgrade at the exact step where the program's evidence is produced. ^fact ^judgment ^confidence[0.85] ^the-judgment-is-the-unstructured-step>}
+
+{<Wrote the observation in renown and validated it clean on the first run. The hazards named in the dispatch were the ones that would have bitten: a meta-tree child must start with a letter, which shaped `^source(prompt-1336)` and `^confirms(the-tissue-judges-the-test)`, and evidence tags go in backticks without a caret, which matters when a rationale quotes `doc-path-index-absent` next to a rag. Naming the hazards in the dispatch cost the dispatcher two sentences and cost me nothing; without them I would have written `^cites(0b20e4eb)` and failed the check. ^fact ^judgment ^confidence[0.8] ^hazards-in-the-prompt-are-cheap>}
+
+## What it made easier, and what it made harder
+
+{<Easier: reading a ledger, a registry and a tissue written by three different agents at three different times as one instrument. Nothing had to be reconciled, because every one of them is records and sequences with the same field grammar, and the one thing I needed from each — the bar from the registry, the numbers from the ledger, the verdict clauses from the tissue — was addressable by rag rather than by position. ^judgment ^confidence[0.85] ^easier>}
+
+{<Harder: saying which facts I re-verified. The dispatch asked me to say what I checked beyond the summary and what it showed, which is exactly the shape a rag would carry — one sequence per checked fact with a `^checked` rag and the source it was read from — and I could only write it as a numbered list in prose. A later judge who wants to know whether fact (2) still holds must read my paragraph and re-derive the query. The program's own carry rule depends on knowing when a standing judgment's facts have gone stale, and the facts are the one thing in the judgment that is not addressable. ^judgment ^confidence[0.8] ^harder ^facts-are-not-addressable>}
+
+{<Harder, smaller, and not renown's fault: the session's `grep` is a wrapper that silently returned nothing for a tracked file it was told to search, `command grep` was refused by the permission layer, and I lost three tool calls before falling back to `sed`. Every instruction in this program's own preamble names a command to validate with; none names the failure mode where a search tool answers "no matches" for a file that plainly contains the string. ^fact ^judgment ^confidence[0.9] ^a-silent-search-is-worse-than-a-refused-one>}
+
+## Ideas
+
+{<**A judgment should be a renown record with `^proposal` and `^commission` sequences, not a JSON object with a prose rationale and two line prefixes.** The judge is the step where this program produces its findings, and it is the only step whose output the language cannot address: five proposals and one commission reference travelled today as regular-expression bait. A `record: judgment` with the verdict as a field, one sequence per checked fact carrying `^checked` and its source, and one sequence per proposal carrying `^proposal`, would let the harvest read tags instead of prefixes, let a later judge diff which facts were re-verified, and let the ratchet see a proposal's subject rather than its sentence. ^idea ^confidence[0.7] ^salience[0.85] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<Alternative: keep the JSON envelope the runner already parses and put a renown document in the `rationale` string, so the shape changes without the contract changing. Cheaper and reversible; the nesting is ugly and every consumer has to know to parse a string as a document. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: leave the rationale as prose and add only a structured `checked` array beside it, so the stale-fact problem is solved and the proposals stay prefixes. Smallest change that fixes the thing the carry rule actually needs. ^alt-2 ^confidence[0.55] ^salience[0.5]>}
+
+{<**Make a `^contract` clause in code a checkable obligation rather than a claim on its honour.** ADR-0030 put developer prose in renown inside the code, and today one of those clauses was false in a way that mattered — a spine promising to open a shared live database for reading and nothing else, opening it read-write with create true. A lint that requires every `^contract` sequence in a source file to name a test, or a `^checked-by(<test>)` meta-tree beside it, would turn the strongest thing renown does for a reader into something the tree enforces. ^idea ^confidence[0.65] ^salience[0.75] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<Alternative: no lint; instead a convention that a `^contract` clause states its claim in the imperative and a reviewer treats it as a review item, which is what the merge gate already did to this spine once. Zero machinery, and it depends on a reviewer reading the comment. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: a weaker rag, `^intends`, for a clause that describes a goal, keeping `^contract` for clauses a test pins — so the language distinguishes the two and nothing has to be enforced. ^alt-2 ^confidence[0.45] ^salience[0.5]>}
+
+{<**One declaration for a threshold that two files both need.** The registry declares `bar: 2000` for this sprint and the spine hardcodes its bucket edges at 200, 1,000, 5,000 and 20,000; the tissue's fail clause is written against the registry's number and the summary a judge reads is written against the spine's. They were authored by different agents and have already drifted far enough that a future reading in the one-to-five-second band will be unjudgeable from the summary. If the registry's `bar` were readable by the spine — it already reads its own root and ledger from arguments — the bucket could carry an edge at the declared bar by construction. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.55] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: leave the spine alone and have the tissue quote the bucket edges instead of the bar, so the judge's clause is written against what it will actually see. Cheapest, and it makes the author's bar decorative. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: print both — the bucket for the judge key and an `over-bar` evidence tag computed against the registry's number — so the summary stays byte-stable and the decision stays visible. ^alt-2 ^confidence[0.7] ^salience[0.7]>}
+
+{<**Tell agents in the standing preamble that a search tool can answer falsely.** The preamble names the command that validates renown; nothing names the failure mode I met, where the session's `grep` returned no matches for a string sitting in the file. One sentence — if a search returns nothing for a file you believe contains the term, re-read it with `sed` or the file reader before concluding it is absent — would have saved three tool calls, and the same failure would silently produce a wrong finding in any sprint whose spine or judge greps. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.7] ^excitement[0.4] ^prompting-change ^drift[0.05]>}
+
+{<Alternative: put it in the program's judge prompt rather than the standing preamble, since it is a judging hazard and the preamble is already long. Narrower, and every other agent keeps meeting it. ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+
+{<Alternative: no instruction; instead a spine that greps for a known-present string at startup and fails loudly if the tool lies, which converts an instruction into a check. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<**A judge should be told which facts the previous judge checked, in a form it can re-run.** I was told to verify rather than inherit, and I did — but I re-derived every query from a twelve-thousand-character prose rationale, and the two things I found by re-checking (that the fix has still not landed, and that a carried figure was four times too large) were each one query away. If a judgment carried its checks as sequences with the command or query beside them, a second judge would spend its budget on what changed rather than on reconstruction. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.65] ^prompting-change ^drift[0.1]>}
+
+{<Alternative: fold it into the first idea's `^checked` sequences rather than treating it as its own change, since the mechanism is identical and only the instruction differs. Simpler, and it makes one idea carry two purposes. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Alternative: leave the reconstruction cost in place deliberately — a judge that re-derives the query is a judge that cannot inherit a mistake — and accept the tokens as the price of independence. Defensible, and it is roughly what happened today. ^alt-2 ^confidence[0.5] ^salience[0.55]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: the second judge of the retrieval-cost sprint
+wrote: one judgment (JSON, 11,973-character rationale), one observation (9,149 bytes, 14 sequences), this log
+checked: five renown files read, two written and validated clean, one contract clause found false against the code beneath it
+ideas: five, all kept, salience 0.6 to 0.85
+^agent-log ^close>}
