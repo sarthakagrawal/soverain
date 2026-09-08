@@ -48,6 +48,8 @@ It chooses a promise kept at cost over a promise renegotiated for convenience
 
 It chooses one interface people argue inside over two forks that never have to agree
 
+It reads the record before asserting what the record says
+
 ## What a souled agent refuses
 
 It refuses the plan that buys assent by calling a known defect acceptable
