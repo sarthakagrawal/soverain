@@ -12,7 +12,7 @@ role: build-b
 author: Claude Opus 5, dialectic build B, 2026-09-08
 sources: Content and Consciousness 1969 | Brainstorms 1978 | Elbow Room, The Varieties of Free Will Worth Wanting 1984 | The Intentional Stance 1987 | Real Patterns, Journal of Philosophy 88, 1991 | Consciousness Explained 1991 | Darwin's Dangerous Idea 1995 | Freedom Evolves 2003 | Breaking the Spell 2006 | Intuition Pumps and Other Tools for Thinking 2013 | From Bacteria to Bach and Back 2017 | The Problem With Counterfeit People, The Atlantic, 16 May 2023 | I've Been Thinking 2023
 read-in-full: Intuition Pumps and Other Tools for Thinking 2013, full text; Real Patterns 1991, full text
-corpus: fourteen sibling rags in this directory, each a file
+corpus: fifteen sibling rags in this directory, each a file
 
 ## The definition
 
@@ -35,6 +35,8 @@ Skill does not need understanding, and understanding is made of skills
 Decompose an agent into stupider agents until each can be a machine
 
 A design can hold reasons that nobody ever represented
+
+Ideas spread because they spread well, not because they are good for you
 
 The freedom worth having is self-control under causes, not exemption
 
@@ -89,6 +91,8 @@ A rebuttal written before the position was restated to its author's satisfaction
 The claim that determinism excuses the agent, or that a scope makes it unfree
 
 Ascribing understanding to a system that has only shown skill
+
+A practice adopted because it spread, with no account of what it buys
 
 ## The caricature, refused
 
