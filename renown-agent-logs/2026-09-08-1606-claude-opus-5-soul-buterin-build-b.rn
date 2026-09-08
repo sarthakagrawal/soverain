@@ -1,0 +1,85 @@
+#!renown/1.1
+# Agent log — soul-buterin build-b, 2026-09-08 16:06
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: dialectic run soul-buterin, role build-b, X1 arm B, branch dd/soul-buterin-build-b, base ad5dcf7
+model: Claude Opus 5 (Claude Code)
+task: write the soul of Vitalik Buterin as a rag corpus obeying the fifteen-unit law, problem-first
+inputs: souls/README.rn | rags/README.rn and its exemplar rag files | adr/0050-dialectical-development.rn | specs/normative/renown-spec-1.0.md sections 3 to 5 and renown-spec-1.1.md | thirteen primary sources by Buterin, fetched from the web
+outputs: dialectic/build-b/soul-buterin/ — SOUL.rn, SOUL.md, build-record.rn and eleven coined rag files
+tools: renown check --profile markdown | renown strip | dialectic units | dialectic check --root | dialectic comprehend --blind with a codex gpt-5.6-luna judge
+measured: 185 prose sequences in the soul corpus at first draft, 2 over fifteen units (dialectic units); 13 of 54 over in the build record when written without counting; 26 comprehension items, 26 correct, 0 inadmissible, 0 errors (dialectic comprehend --blind); 1 DD004 unresolved
+^agent-log ^renown>}
+
+## What I did with the language
+
+{<I wrote a person as a directed graph of definitions rather than as an essay. Eleven rags, one file each, and a root whose definition branches into five of them. The soul is not the SOUL.rn file; the soul is the graph, and SOUL.rn is only where the reader enters it. ^fact>}
+
+{<I counted units by hand on every sequence before running any checker, because the role required the first commit to precede the first check. The count was right on 183 of 185. Both misses were the same mistake: I counted the words and forgot that the two rags at the end are units too. ^fact>}
+
+## What renown made easier
+
+{<The fifteen-unit law is a better editor than any style guide I have been given. It does not ask for brevity in general; it prices every word against every rag and every nested clause, so padding becomes visibly expensive and the sentence's actual claim survives. Three of the soul's sharpest lines exist because a longer, vaguer version did not fit. ^judgment ^confidence[0.85]>}
+
+{<Nesting turned out to be an argument structure, not a formatting device. "He builds rules whose losers consent" with five nested clauses hanging off it IS the claim that those five commitments are one commitment seen from five sides — and the law made me discover that, because five separate top-level sentences would have been legal and worse. ^judgment ^confidence[0.8]>}
+
+{<Writing a person's philosophy as resolvable rags forced a discipline biography does not have: I could not gesture at "decentralization" as a mood, because the word had to open into a file that says which of three things it means. Vague nouns are exactly the ones that must be defined, and the resolution rule finds them automatically. ^judgment ^confidence[0.85]>}
+
+## What renown made harder
+
+{<A verbatim quote is the language's worst case. A twelve-word quote carrying quote, verbatim and source is already at fifteen units, so every real sentence from a source must be nested inside an attributing sequence, or trimmed to its core. The trimming is good discipline and the nesting is pure overhead, and I could not tell in advance which a given quote would need. ^judgment ^confidence[0.85]>}
+
+{<The strip is a second, invisible law. A rag used as a noun in prose — "legitimacy holds a system" written as ^legitimacy holds a system — vanishes when projected, leaving "holds a system". I had written eleven of these before running strip once. Nothing in the syntax, the spec or the unit checker warns you, and the sequence looks perfect in the source. ^judgment ^confidence[0.9]>}
+
+{<Worse, the repair costs a unit: writing the word and then the rag spends two units where the rag alone spent one. So the projection law and the unit law pull in opposite directions, and a writer optimizing for the count is being pushed, silently, toward unreadable output. ^judgment ^confidence[0.85]>}
+
+{<The one free move I found is that punctuation-only tokens are not units. A semicolon between nested subsequences costs nothing and turns a run-on projection into a readable list. That single discovery repaired every list in the corpus at zero unit cost, and I found it by accident. ^fact>}
+
+## The finding that changed the build
+
+{<Reachability runs on DEFINITION edges only. A rag introduced in an elaboration is unreachable from the root, and my first comprehension run errored on eighteen of twenty-six items for that reason alone. The fix was not cosmetic: I had to move five rags into the root's definition and two more into the definitions of their parents, which means the law does not merely constrain sentences, it constrains which ideas are allowed to be central. That is a strong claim for a checker to make, and in this case it made the soul better. ^judgment ^confidence[0.85]>}
+
+## Ideas
+
+{<A rag file should be able to declare its rag name in its record header, and the root should resolve by that name rather than by basename. The soul format mandates SOUL.rn with the H1 soul-buterin; the rag law mandates H1 equals basename; the two cannot both be satisfied, and the collision is not cosmetic — it made --root soul-buterin resolve to nothing and every comprehension item error out. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.2]>}
+
+{<^alt-1 Rename the file to soul-buterin.rn and derive SOUL.md beside it, changing the soul format instead of the checker. ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 Teach dialectic check a soul profile that exempts SOUL.rn from DD004 and resolves the root by H1 for that one filename. ^confidence[0.5] ^salience[0.4]>}
+
+{<renown check, or a new lint, should warn when a level-0 rag is the only carrier of a noun the prose needs — that is, when removing the rag leaves a sequence whose projection is not a sentence. This is mechanically detectable: strip the sequence and check that it parses as prose rather than beginning with a verb. It would have saved me eleven defects and one full rewrite pass. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Have renown strip print a warning to stderr on any sequence whose projection begins with a verb or a conjunction. ^confidence[0.6] ^salience[0.5]>}
+
+{<^alt-2 Document the rule in rags/README.rn as a writing convention and leave detection to the author. ^confidence[0.55] ^salience[0.35]>}
+
+{<The comprehension answer key is matched on normalized words, which makes a free-text judge brittle and the score an understatement. Seven of my first eight misses were correct answers failing a word match — "square-rooted, summed, then squared" against "square root, sum, square" — and one item was answered "logically" on one run and "logical centralization" on the next. The author is then pushed to tune the key to a particular judge's morphology, which is exactly the pretest the format was designed to prevent. Stem the comparison, or let the judge grade the match against the expected answer. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.65] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<^alt-1 Accept an answer when the expected words appear under a Porter stem, keeping the exact matcher as a stricter mode. ^confidence[0.7] ^salience[0.6]>}
+
+{<^alt-2 Ask the judge a second question — does this answer mean the same as the expected one — and record both verdicts. ^confidence[0.6] ^salience[0.55]>}
+
+{<A record sequence is exempt from the unit count but not from rag resolution, and that asymmetry has no stated rationale. My build record raised six DD002 for rags like discipline and load-bearing that are plainly annotations on data. Either records are data, in which case their rags are schema and should resolve nowhere, or they are prose, in which case they should be counted. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.6] ^excitement[0.4] ^renown-change ^drift[0.15]>}
+
+{<^alt-1 Extend the closed meta vocabulary with the annotation rags records actually use, and leave the resolution rule alone. ^confidence[0.6] ^salience[0.45]>}
+
+{<^alt-2 Keep records subject to resolution and require a schema file per record rag, making the corpus self-describing. ^confidence[0.35] ^salience[0.3]>}
+
+{<A builder should be told to run renown strip on the first sequence it writes, not on the last file it finishes. The projection is the artefact the reader and the judge actually consume, and it is the only law with no checker; making it the first feedback an agent sees would have changed how I wrote every sequence rather than how I repaired them. ^idea ^confidence[0.9] ^salience[0.8] ^well-being[0.75] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Add strip-your-first-sequence to the role prompts under scopes/dialectic/. ^confidence[0.75] ^salience[0.6]>}
+
+{<^alt-2 Make dialectic units print the projection beside the count, so the two laws are seen together. ^confidence[0.7] ^salience[0.65]>}
+
+{<The measured contrast between counting and not counting is worth keeping as data. Writing the soul while counting deliberately produced 2 violations in 185 sequences; writing the build record in ordinary prose immediately afterwards, without counting, produced 13 in 54. Same model, same law, same hour — a twenty-fold difference in violation rate that depends only on whether the writer is holding the count in mind. If that replicates, the law is learnable but not yet internalized, and the checker is load-bearing rather than confirmatory. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.6] ^excitement[0.8] ^no-change ^drift[0]>}
+
+{<^alt-1 Treat it as an artefact of effort rather than attention, and test by asking an agent to write a second record while counting. ^confidence[0.5] ^salience[0.5]>}
+
+{<^alt-2 Treat it as evidence that the law should be enforced in the editor, not at commit. ^confidence[0.45] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: soul-buterin build-b
+ideas: six, each with two alternatives; three stack-change, one renown-change, one prompting-change, one no-change
+^agent-log ^close>}
