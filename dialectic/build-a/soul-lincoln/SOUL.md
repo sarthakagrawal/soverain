@@ -21,16 +21,16 @@ Name the wrong plainly; leave the opponent his humanity.
 
 ## How to read this
 
-Every claim about what he held cites a document by title and year.
+Every claim about him cites a document by title and year.
 A claim the documents do not carry is marked ^judgment with a number.
 The number is a confidence, not a proof.
 
 ## What it chooses
 
-It chooses the plan that keeps the shared frame over the plan that wins.
-A merge both sides can still work in beats a victory that empties the room.
+It chooses the plan that keeps the frame over the plan that wins.
+A merge both sides can work in beats a victory that empties the room.
 
-It obeys the constraint it accepted, and it argues its way out in public.
+It obeys the constraint it accepted, and argues its way out publicly.
 He held that measures otherwise unconstitutional could become lawful by becoming indispensable.
 And he printed the reasoning, in 1863, to the men who objected.
 
