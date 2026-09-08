@@ -25,7 +25,7 @@ import { renderReceipt, separationReceipt } from "./separation.js";
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
   dialectic chain <dir> [--root <rag>] [--json]
-  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--timeout-ms <n>] [--out <file>] [--json]
+  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
@@ -104,6 +104,7 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
       })
     : [];
   const rootName = root ?? [...corpus.files.keys()].sort()[0];
+  if (rootName !== undefined && !corpus.files.has(rootName)) fail(`root ${rootName} is not a rag in ${dir}; the rags are: ${[...corpus.files.keys()].sort().join(", ")}`);
   const chains = [];
   if (rootName !== undefined && corpus.files.has(rootName)) {
     for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -150,6 +151,7 @@ function projectVerb(argv: string[]): number {
 function comprehendVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const blind = has(argv, "--blind");
+  const explain = has(argv, "--explain");
   const root = flag(argv, "--root");
   const judge = flag(argv, "--judge");
   const out = flag(argv, "--out");
@@ -160,6 +162,7 @@ function comprehendVerb(argv: string[]): number {
   const corpus = loadCorpus(dir);
   const rootName = root ?? [...corpus.files.keys()].sort()[0];
   if (rootName === undefined) fail("empty corpus");
+  if (!corpus.files.has(rootName)) fail(`root ${rootName} is not a rag in ${dir}; the rags are: ${[...corpus.files.keys()].sort().join(", ")}`);
   const results = comprehendCorpus(corpus, { root: rootName, judge: { shell: judge, timeoutMs: timeout }, blind });
   const failed = results.filter((r) => !r.correct || r.admitted === false || r.error !== null);
   const summary = { root: rootName, judge, items: results.length, correct: results.filter((r) => r.correct).length, inadmissible: results.filter((r) => r.admitted === false).length, errors: results.filter((r) => r.error !== null).length, results };
@@ -170,6 +173,7 @@ function comprehendVerb(argv: string[]): number {
     for (const r of results) {
       const mark = r.error !== null ? "ERR " : !r.correct ? "MISS" : r.admitted === false ? "LEAK" : "ok  ";
       process.stdout.write(`  ${mark} ${r.file}:${r.line} [${r.hops} hops] ${r.question.slice(0, 70)}\n       expected: ${r.expected}\n       answer:   ${r.answer ?? r.error}${r.blindAnswer !== null ? `\n       blind:    ${r.blindAnswer}` : ""}\n`);
+      if (explain && r.packet !== null) process.stdout.write(`       packet:\n${r.packet.split("\n").map((l) => `         | ${l}`).join("\n")}\n`);
     }
   }
   return failed.length === 0 ? 0 : 1;

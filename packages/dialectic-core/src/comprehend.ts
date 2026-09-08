@@ -44,6 +44,8 @@ export interface ItemResult {
   readonly expected: string;
   readonly hops: number;
   readonly packetDigest: string;
+  /** The exact prose the judge read — the chain rendered — so a miss can be explained. */
+  readonly packet: string | null;
   readonly answer: string | null;
   readonly correct: boolean;
   readonly blindAnswer: string | null;
@@ -123,11 +125,11 @@ export function comprehendItem(corpus: Corpus, file: RagFile, item: Comprehensio
   const base = { file: item.file, line: item.line, target: item.target, question: item.question, expected: item.answer };
   const target = findTarget(file, item.target);
   if (target === undefined) {
-    return { ...base, hops: 0, packetDigest: "", answer: null, correct: false, blindAnswer: null, admitted: null, error: `no sequence in ${file.path} opens with ${JSON.stringify(item.target)}` };
+    return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `no sequence in ${file.path} opens with ${JSON.stringify(item.target)}` };
   }
   const hops: readonly ChainHop[] | null = chainFor(corpus, options.root, file, target);
   if (hops === null) {
-    return { ...base, hops: 0, packetDigest: "", answer: null, correct: false, blindAnswer: null, admitted: null, error: `${file.name} is not reachable from root ${options.root} by definition edges` };
+    return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `${file.name} is not reachable from root ${options.root} by definition edges` };
   }
   const packet = renderPacket(hops);
   const packetDigest = createHash("sha256").update(packet, "utf8").digest("hex");
@@ -140,7 +142,7 @@ export function comprehendItem(corpus: Corpus, file: RagFile, item: Comprehensio
     blindAnswer = blind.answer;
     admitted = blind.answer !== null ? !answerMatches(item.answer, blind.answer) : null;
   }
-  return { ...base, hops: hops.length, packetDigest, answer: judged.answer, correct, blindAnswer, admitted, error: judged.error };
+  return { ...base, hops: hops.length, packetDigest, packet, answer: judged.answer, correct, blindAnswer, admitted, error: judged.error };
 }
 
 export function comprehendCorpus(corpus: Corpus, options: ComprehendOptions): readonly ItemResult[] {
