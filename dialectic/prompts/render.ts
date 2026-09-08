@@ -137,6 +137,7 @@ const vars: Record<string, string> = {
   BASE: base,
   TEMPLATE: spec.template,
   WRITE_SET: spec.writeSet,
+  WRITE_SET_DIR: spec.writeSet.split(",")[0]!.split(" ")[0]!.replace(/\/$/u, ""),
   STAMP: stamp,
   RECORD_PATH: spec.record,
   PERSON_NAME: person.name,

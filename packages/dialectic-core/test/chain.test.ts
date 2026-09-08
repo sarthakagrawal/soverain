@@ -145,3 +145,21 @@ describe("the title is the name; reachability scopes the checks", () => {
     expect(text).not.toContain("^kept");
   });
 });
+
+describe("reference edges are the reader's path", () => {
+  test("a rag introduced only in an elaboration is reachable, and the reader is handed the file down to that elaboration", () => {
+    const dir = corpusDir({
+      root: `#!renown/1.1\n# root\n\n{<The root defines nothing else here>}\n\n{<A later thought mentions the ^leaf>}\n${item("The root", "q", "a")}\n`,
+      leaf: `#!renown/1.1\n# leaf\n\n{<A leaf is reached from an elaboration>}\n${item("A leaf", "q", "b")}\n`,
+    });
+    const corpus = loadCorpus(dir);
+    expect(checkCorpus(corpus, "root").filter((d) => d.code === "DD008")).toEqual([]);
+    expect(pathBetween(corpus, "root", "leaf")).toEqual(["root", "leaf"]);
+    const leaf = corpus.files.get("leaf")!;
+    const hops = chainFor(corpus, "root", leaf, leaf.definition!)!;
+    expect(hops.map((h) => h.kind)).toEqual(["definition", "carrier", "definition"]);
+    expect(hops[1]!.prose).toBe("A later thought mentions the");
+    expect(corpus.files.get("root")!.definitionEdges).toEqual([]);
+    expect(corpus.files.get("root")!.references).toEqual(["leaf"]);
+  });
+});

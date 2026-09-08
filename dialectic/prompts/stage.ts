@@ -61,6 +61,8 @@ if (verb === "synthesis") {
       process.exit(1);
     }
   }
+  // The synthesizer's write directories exist BEFORE it grounds (the grounding hazard the first builders found).
+  Bun.spawnSync(["mkdir", "-p", `${wt}/dialectic/synthesis/${run}`, `${wt}/souls`, `${wt}/rags`, `${wt}/dialectic/experiments`]);
   const tip = must(git(["rev-parse", "--short", "HEAD"], wt), "tip");
   process.stdout.write(`${wt}\t${branch}\t${tip}\n`);
   if (person !== undefined) render(`${run}-synthesis`, "synthesis", person, wt, branch, base);
@@ -72,6 +74,7 @@ if (verb === "synthesis") {
   const wt = `${REPO}/.worktrees/dd-${run}-approval`;
   const branch = `dd/${run}-approval`;
   if (!existsSync(wt)) must(git(["worktree", "add", "-q", wt, "-b", branch, candidate]), "worktree add");
+  Bun.spawnSync(["mkdir", "-p", `${wt}/dialectic/approval/${run}`]);
   const tip = must(git(["rev-parse", "--short", "HEAD"], wt), "tip");
   if (tip !== candidate.slice(0, tip.length) && !candidate.startsWith(tip)) {
     process.stderr.write(`stage: approval worktree is at ${tip}, not the frozen candidate ${candidate}\n`);

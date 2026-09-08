@@ -66,8 +66,10 @@ export interface RagFile {
   readonly definition: UnitCount | null;
   /** Rags used inside the definition (nested included), outside the meta vocabulary. */
   readonly definitionEdges: readonly string[];
-  /** Every non-meta level-0 rag anywhere in the file. */
+  /** Every non-meta level-0 rag anywhere in the file, in document order. */
   readonly references: readonly string[];
+  /** The same, with the sequence that carries each — the reader's path follows these. */
+  readonly referenceEdges: readonly { readonly rag: string; readonly carrier: UnitCount }[];
   readonly items: readonly ComprehensionItem[];
 }
 
@@ -150,7 +152,10 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
     .filter((edge): edge is { name: string; at: number } => edge.name !== undefined && !META_VOCABULARY.has(edge.name))
     .sort((a, b) => a.at - b.at)
     .map((edge) => edge.name);
-  const references = counts.filter((c) => !c.isRecord).flatMap((count) => count.ragNames).filter((rag) => !META_VOCABULARY.has(rag));
+  const referenceEdges = counts
+    .filter((c) => !c.isRecord)
+    .flatMap((count) => count.ragNames.filter((rag) => !META_VOCABULARY.has(rag)).map((rag) => ({ rag, carrier: count })));
+  const references = referenceEdges.map((edge) => edge.rag);
   const items: ComprehensionItem[] = counts
     .filter((count) => count.isRecord)
     .map((count) => ({ count, fields: recordFields(count.value) }))
@@ -173,6 +178,7 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
     definition,
     definitionEdges: [...new Set(definitionEdges)],
     references: [...new Set(references)],
+    referenceEdges,
     items,
   };
 }
@@ -200,7 +206,7 @@ export function reachableFrom(corpus: Corpus, root: string): ReadonlySet<string>
     const current = queue.shift()!;
     if (seen.has(current)) continue;
     seen.add(current);
-    for (const edge of corpus.files.get(current)?.definitionEdges ?? []) if (corpus.files.has(edge) && !seen.has(edge)) queue.push(edge);
+    for (const edge of corpus.files.get(current)?.references ?? []) if (corpus.files.has(edge) && !seen.has(edge)) queue.push(edge);
   }
   return seen;
 }
@@ -264,20 +270,30 @@ export function checkCorpus(corpus: Corpus, root?: string): readonly ChainDiagno
 export interface ChainHop {
   readonly file: string;
   readonly rag: string;
-  /** "definition" — the file's definition; "carrier" — the sequence that carried the next rag; "ancestor" — an enclosing sequence of the target; "target" — the sequence itself. */
-  readonly kind: "definition" | "carrier" | "ancestor" | "target";
+  /**
+   * "definition" — the file's first top-level prose sequence; "context" — a later top-level sequence
+   * the reader passed on the way to the carrier; "carrier" — the sequence carrying the rag the reader
+   * opens next (the top-level one, then the nested clause if the rag is nested); "target" — the
+   * sequence asked about (its top-level ancestor, then itself if nested).
+   */
+  readonly kind: "definition" | "context" | "carrier" | "target";
   readonly line: number;
   readonly prose: string;
 }
 
-/** Shortest path of definition edges from `root` to `target` (BFS), or null. */
+/**
+ * Shortest path of REFERENCE edges from `root` to `target` (BFS, document order), or null.
+ * Definition edges are the subset DD003 keeps acyclic; the reader's path may use any carrier,
+ * since his rule has the reader read "the base document to the point of the parent sequence of
+ * the sequence being carried" — wherever in the document that carrier sits.
+ */
 export function pathBetween(corpus: Corpus, root: string, target: string): readonly string[] | null {
   if (root === target) return [root];
   const previous = new Map<string, string>([[root, ""]]);
   const queue = [root];
   while (queue.length > 0) {
     const current = queue.shift()!;
-    for (const edge of corpus.files.get(current)?.definitionEdges ?? []) {
+    for (const edge of corpus.files.get(current)?.references ?? []) {
       if (previous.has(edge) || !corpus.files.has(edge)) continue;
       previous.set(edge, current);
       if (edge === target) {
@@ -303,33 +319,43 @@ export function chainFor(corpus: Corpus, root: string, file: RagFile, sequence: 
   const path = pathBetween(corpus, root, file.name);
   if (path === null) return null;
   const hops: ChainHop[] = [];
-  for (let index = 0; index < path.length; index += 1) {
+  const topLevelOf = (f: RagFile, count: UnitCount): UnitCount => {
+    let cursor: UnitCount = count;
+    for (;;) {
+      const parent = parentOf(f.graph, cursor.id);
+      if (parent === undefined || parent.virtualKind !== null) return cursor;
+      const up = f.counts.find((c) => c.id === parent.id);
+      if (up === undefined) return cursor;
+      cursor = up;
+    }
+  };
+  const topLevelProse = (f: RagFile): UnitCount[] => f.counts.filter((c) => !c.isRecord && c.depth === 0).sort((a, b) => a.startLine - b.startLine);
+  // Every file on the path but the last: the reader reads it from the top through the sequence that carries the next rag.
+  for (let index = 0; index < path.length - 1; index += 1) {
     const current = corpus.files.get(path[index]!)!;
-    if (current.definition !== null) {
-      hops.push({ file: current.path, rag: current.name, kind: "definition", line: current.definition.startLine, prose: current.definition.value });
+    const next = path[index + 1]!;
+    const edge = current.referenceEdges.find((e) => e.rag === next);
+    if (edge === undefined) continue;
+    const carrierTop = topLevelOf(current, edge.carrier);
+    for (const seq of topLevelProse(current)) {
+      const isDefinition = seq.id === current.definition?.id;
+      const kind: ChainHop["kind"] = isDefinition ? "definition" : seq.id === carrierTop.id ? "carrier" : "context";
+      hops.push({ file: current.path, rag: current.name, kind, line: seq.startLine, prose: seq.value });
+      if (seq.id === carrierTop.id) break;
     }
-    const next = path[index + 1];
-    if (next !== undefined) {
-      // The sequence in `current` that carries ^next — the smallest one, so the reader sees the carrying clause, not the whole paragraph twice.
-      const carriers = current.counts.filter((count) => count.ragNames.includes(next) && count.id !== current.definition?.id);
-      const carrier = carriers.sort((a, b) => b.depth - a.depth)[0];
-      if (carrier !== undefined) {
-        hops.push({ file: current.path, rag: next, kind: "carrier", line: carrier.startLine, prose: carrier.value });
-      }
+    if (edge.carrier.id !== carrierTop.id) {
+      hops.push({ file: current.path, rag: next, kind: "carrier", line: edge.carrier.startLine, prose: edge.carrier.value });
     }
   }
-  // Ancestors of the target inside its own file, outermost first, then the target.
-  const ancestors: UnitCount[] = [];
-  let cursor = parentOf(file.graph, sequence.id);
-  while (cursor !== undefined && cursor.virtualKind === null) {
-    const count = file.counts.find((c) => c.id === cursor!.id);
-    if (count !== undefined && count.id !== file.definition?.id) ancestors.unshift(count);
-    cursor = parentOf(file.graph, cursor.id);
+  // The target file: from the top through the target's top-level ancestor, then the nested target if any.
+  const targetTop = topLevelOf(file, sequence);
+  for (const seq of topLevelProse(file)) {
+    const isDefinition = seq.id === file.definition?.id;
+    const kind: ChainHop["kind"] = isDefinition ? "definition" : seq.id === targetTop.id ? "target" : "context";
+    hops.push({ file: file.path, rag: file.name, kind, line: seq.startLine, prose: seq.value });
+    if (seq.id === targetTop.id) break;
   }
-  for (const ancestor of ancestors) {
-    hops.push({ file: file.path, rag: file.name, kind: "ancestor", line: ancestor.startLine, prose: ancestor.value });
-  }
-  if (sequence.id !== file.definition?.id) {
+  if (sequence.id !== targetTop.id) {
     hops.push({ file: file.path, rag: file.name, kind: "target", line: sequence.startLine, prose: sequence.value });
   }
   return hops;
