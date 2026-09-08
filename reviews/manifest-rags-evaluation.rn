@@ -211,17 +211,43 @@ sequence like every other rag". The cost is that the ergonomic he actually wants
 forbids. Everything else in his idea survives; this one clause of it does not.
 ^cost-1 ^judgment ^confidence[0.85] ^the-repair-he-will-not-like>}
 
-{<The alternative repair, which is real and should be measured rather than
-argued: **give manifest rags a distinct sigil** that is rare in prose, so rule 9
-keeps protecting the bare caret while the new token works outside sequences. The
-measurement is cheap and nobody has run it: take a corpus of ordinary Markdown —
-this repository is nine hundred files and a fair sample — and count occurrences
-of each candidate sigil outside code. A sigil with zero occurrences in a real
-corpus is a sigil that preserves the guarantee empirically even if not
-formally. **This is the one experiment that decides the shape of the feature and
-it is an afternoon.** ^cost-1 ^idea ^stack-change ^drift[0.05] ^cost(s)
-^confidence[0.8] ^salience[0.85] ^well-being[0.8] ^excitement[0.75]
-^the-afternoon-experiment>}
+{<The better repair — **give manifest rags a distinct sigil**, so rule 9 keeps
+protecting the bare caret while the new token works in bare prose — was worth
+measuring rather than arguing, so this session measured it. Two corpora, code
+fences and inline code stripped: this repository (947 Markdown and renown files,
+15.0 MB of prose) and an external corpus of ordinary package documentation from
+`node_modules` (1,464 Markdown files, 6.2 MB of prose), which is real-world
+Markdown written by people who have never heard of renown. Script at
+`scripts/sigil-scan.ts`, rerunnable. ^cost-1 ^method ^fact ^measured>}
+
+| candidate | this repo | external corpus |
+|---|---|---|
+| `^` (bare caret, what rule 9 protects) | 53,872 in 674 files | **27 in 12 files** |
+| `^^` | 0 | **0** |
+| `^@`, `@^`, `~^`, `^~`, `^>`, `^:`, `@@` | 0 | **0** |
+| `~~` (strikethrough) | 17 | 78 |
+
+{<**The measurement settles the question.** `^^` occurs zero times in 2,411
+documents and 21 MB of prose across both corpora, so the ergonomic he actually
+wants — type an address in a bare sentence, no delimiters — is available at a
+distinct sigil without touching rule 9 and without touching the guarantee. Every
+other candidate digraph is equally free; `^^` is preferred only because it reads
+as an intensified caret and needs no new character. ^cost-1 ^judgment
+^confidence[0.9] ^caret-caret-is-free ^settles-q-6>}
+
+{<**And the 27 bare carets are more interesting than their count.** Read, they
+are three shapes and two of them matter: **semver ranges** in dependency prose
+(`^6.12.0`, `^2.4` — jsonwebtoken, form-data), and **GFM footnote references**
+(`[^1]` — braces). Both are digit-initial, and a renown name must begin with a
+letter, so under a repeal of rule 9 they would not be silently misread — they
+would be *malformed annotations* under strict commitment, which is a hard
+error. That is the correct reading of the risk and it is sharper than the one
+this document made two sections ago: repealing rule 9 does not corrupt these
+documents, it **stops them compiling**, and since the guarantee is precisely
+that every Markdown document compiles, failing loudly is the break rather than
+an escape from it. Semver ranges and footnotes are not exotic; they are in the
+first paragraph of a large fraction of the READMEs on npm. ^cost-1 ^fact
+^judgment ^confidence[0.85] ^semver-and-footnotes ^the-break-is-the-failure>}
 
 {<Alternative: no new sigil, sequences required, and the editor supplies the
 delimiters on paste so the author never types them — the ergonomic recovered in
@@ -473,9 +499,11 @@ exists today. ^alt-2 ^confidence[0.6] ^salience[0.85]>}
 ## 8 — Recommendation
 
 {<**Adopt the idea, refuse the framing, and build it in four steps in this
-order.** (1) Run the sigil experiment of section 5.1 — count candidate sigils
-across a real Markdown corpus — because it decides whether rule 9 survives, and
-it is an afternoon. (2) Specify the address kind: restricted character set,
+order.** (1) Take `^^` as the manifest sigil and keep rule 9 — measured in
+section 5.1, not argued: zero occurrences in 2,411 documents, against 27 bare
+carets that are mostly semver ranges and footnote references. This is the step
+that was going to cost a guarantee and now costs nothing. (2) Specify the
+address kind: restricted character set,
 percent-encoding for the four colliding characters, one-character lookahead for
 trailing punctuation, source-declared default scheme, and a written rule that
 reachability is never checked at compile. (3) Specify the anchor rule of section
@@ -503,9 +531,12 @@ has never been asked to give up. ^alt-2 ^confidence[0.3] ^salience[0.8]>}
 
 ## 9 — Open questions
 
-{<**Q6.** Which sigil, and does any candidate occur zero times in a real
-Markdown corpus outside code? The measurement decides whether the founding
-guarantee survives the feature. ^question ^cheap ^blocking(cost-1)>}
+{<**Q6 — ANSWERED in section 5.1, by measurement.** `^^`, and yes: zero
+occurrences in 2,411 documents and 21 MB of prose across this repository and an
+external corpus of ordinary package documentation. Rule 9 survives, the
+guarantee survives, and his bare-sentence ergonomic survives with it. The
+question that remains is only whether he prefers a different free digraph — six
+others measured equally free. ^question ^answered ^measured>}
 
 {<**Q7.** Manifest or latent — who decides, and does the mesh's operator see
 addresses? This is section 5.4 and it is a governance question wearing a syntax
@@ -537,6 +568,7 @@ authored: Claude Opus 5 (Claude Code, desktop app), 2026-09-07
 verdict: the idea is right, the framing is over-claimed, and the surviving design is narrower and better than either proposal it replaces
 repairs: hypertext for bare addresses, and — with the anchor rule — points and voids
 does-not-repair: block structure, interaction, live state, layout, error recovery, the installed base
-uncounted-costs: rule 9 and the typed-superset guarantee | registry-blind exact canonicalization | the rag/sequence partition the mesh uses as its privacy line
+uncounted-costs: rule 9 and the typed-superset guarantee (RETIRED by measurement — see section 5.1) | registry-blind exact canonicalization | the rag/sequence partition the mesh uses as its privacy line
+measured: 2 corpora, 2,411 documents, 21.1 MB of prose with code stripped; the caret-caret digraph occurs 0 times and six other candidate digraphs occur 0 times; the bare caret occurs 27 times in the external corpus, dominated by semver ranges and GFM footnote references; script scripts/sigil-scan.ts
 amends: renown-replaces-html-proposal.rn section 4 — the reference record survives beside the manifest rag rather than instead of it
 ^evaluation ^close>}
