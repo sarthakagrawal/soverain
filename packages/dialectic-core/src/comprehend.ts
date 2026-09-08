@@ -24,7 +24,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { chainFor, renderPacket, type ChainHop, type ComprehensionItem, type Corpus, type RagFile } from "./chain.js";
+import { chainFor, reachableFrom, renderPacket, type ChainHop, type ComprehensionItem, type Corpus, type RagFile } from "./chain.js";
 import type { UnitCount } from "./units.js";
 
 export const PROMPT_FILE_ENV = "DIALECTIC_PROMPT_FILE";
@@ -145,7 +145,9 @@ export function comprehendItem(corpus: Corpus, file: RagFile, item: Comprehensio
 
 export function comprehendCorpus(corpus: Corpus, options: ComprehendOptions): readonly ItemResult[] {
   const results: ItemResult[] = [];
+  const reachable = reachableFrom(corpus, options.root);
   for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!reachable.has(file.name)) continue; // a working file or an orphan: not in the reader's corpus (DD008)
     for (const item of file.items) results.push(comprehendItem(corpus, file, item, options));
   }
   return results;

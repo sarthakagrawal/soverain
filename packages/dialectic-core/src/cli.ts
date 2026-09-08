@@ -2,7 +2,7 @@
 /**
  * `dialectic` — the command line over @soverain/dialectic-core.
  *
- *   dialectic units <file.rn>... [--json]          the fifteen-unit count per sequence; exit 1 on DD001
+ *   dialectic units <file.rn>... [--json] [--projection]   (--projection shows what a reader sees, not the sequence's own prose)          the fifteen-unit count per sequence; exit 1 on DD001
  *   dialectic chain <dir> [--root <rag>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
  *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--blind] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
@@ -13,6 +13,8 @@
  * caller can pipe it into a receipt. ^contract ^exit-codes>}
  */
 import { readFileSync, writeFileSync } from "node:fs";
+
+import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
 import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
 import { comprehendCorpus } from "./comprehend.js";
@@ -25,6 +27,7 @@ const USAGE = `usage:
   dialectic chain <dir> [--root <rag>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--timeout-ms <n>] [--out <file>] [--json]
   dialectic check <dir> [--root <rag>] [--json]
+  dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
   dialectic separation --run <run> --base <sha> --a <branch> --b <branch> --worktree-a <path> --worktree-b <path> [--repo <path>] [--out <file.rn>] [--json]`;
@@ -52,6 +55,7 @@ function has(argv: string[], name: string): boolean {
 
 function unitsVerb(argv: string[]): number {
   const json = has(argv, "--json");
+  const projection = has(argv, "--projection");
   if (argv.length === 0) fail("units needs at least one file");
   let failed = false;
   const reports = [];
@@ -77,7 +81,7 @@ function unitsVerb(argv: string[]): number {
       process.stdout.write(`${path}: ${prose.length} prose sequences, max ${max} units, ${outcome.violations.length} over ${FIFTEEN}\n`);
       for (const count of outcome.counts) {
         const mark = count.isRecord ? "record " : count.total > FIFTEEN ? "OVER   " : "ok     ";
-        process.stdout.write(`  ${mark} L${String(count.startLine).padStart(4)} depth ${count.depth}  ${String(count.total).padStart(2)} = ${count.words}w + ${count.rags}r + ${count.subsequences}s  ${count.ownProse.slice(0, 60)}\n`);
+        process.stdout.write(`  ${mark} L${String(count.startLine).padStart(4)} depth ${count.depth}  ${String(count.total).padStart(2)} = ${count.words}w + ${count.rags}r + ${count.subsequences}s  ${(projection ? count.value : count.ownProse).replace(/\s+/gu, " ").slice(0, 72)}\n`);
       }
     }
   }
@@ -91,7 +95,8 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
   const dir = argv[0];
   if (dir === undefined) fail("chain needs a directory");
   const corpus = loadCorpus(dir);
-  const diagnostics = [...checkCorpus(corpus)];
+  const rootForCheck = root ?? [...corpus.files.keys()].sort()[0];
+  const diagnostics = [...checkCorpus(corpus, rootForCheck)];
   const unitViolations = alsoUnits
     ? [...corpus.files.values()].flatMap((file) => {
         const outcome = countUnits(file.source, file.path);
@@ -108,6 +113,7 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     }
   }
   const all = [...unitViolations, ...diagnostics];
+  const failing = all.filter((d) => d.code !== "DD008");
   if (json) {
     process.stdout.write(`${JSON.stringify({ root: rootName ?? null, files: corpus.files.size, diagnostics: all, chains })}\n`);
   } else {
@@ -117,7 +123,28 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
       process.stdout.write(`  chain ${rootName} -> ${chain.rag}: ${chain.reachable ? `${chain.hops} hops` : "UNREACHABLE"}\n`);
     }
   }
-  return all.length === 0 ? 0 : 1;
+  return failing.length === 0 ? 0 : 1;
+}
+
+function projectVerb(argv: string[]): number {
+  const path = argv[0];
+  if (path === undefined) fail("project needs a file");
+  let source: string;
+  try {
+    source = readFileSync(path, "utf8");
+  } catch (error) {
+    fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const outcome = stripDocument(source, { documentId: path as DocumentId, profile: markdownProfile });
+  if (!outcome.ok) {
+    for (const d of outcome.diagnostics) process.stderr.write(`${path}: ${d.code} ${d.message}\n`);
+    return 1;
+  }
+  // The prose projection: the strip with record sequences (data for the index) removed paragraph by paragraph.
+  const paragraphs = outcome.output.split(/\n{2,}/u);
+  const prose = paragraphs.filter((p) => !p.trimStart().startsWith("record:"));
+  process.stdout.write(`${prose.join("\n\n").replace(/\n{3,}/gu, "\n\n").trimEnd()}\n`);
+  return 0;
 }
 
 function comprehendVerb(argv: string[]): number {
@@ -216,6 +243,8 @@ switch (verb) {
     process.exit(chainVerb(argv, true));
   case "comprehend":
     process.exit(comprehendVerb(argv));
+  case "project":
+    process.exit(projectVerb(argv));
   case "experiment":
     process.exit(experimentVerb(argv));
   case "separation":

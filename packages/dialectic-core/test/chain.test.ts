@@ -97,3 +97,51 @@ describe("the comprehension spine", () => {
     expect(broken.error).toContain("exited 3");
   });
 });
+
+describe("the title is the name; reachability scopes the checks", () => {
+  test("a SOUL.rn whose H1 is soul-x is the rag soul-x, and its basename is only reported", () => {
+    const dir = corpusDir({
+      SOUL: `#!renown/1.1\nA preface paragraph before the title.\n\n# soul-x\n\n{<The soul rests on ^pillar>}\n${item("The soul rests", "What does the soul rest on?", "pillar")}\n`,
+      pillar: `#!renown/1.1\n# pillar\n\n{<A pillar holds the roof>}\n${item("A pillar holds", "What does a pillar hold?", "roof")}\n`,
+    });
+    const corpus = loadCorpus(dir);
+    expect([...corpus.files.keys()].sort()).toEqual(["pillar", "soul-x"]);
+    expect(corpus.files.get("soul-x")!.basename).toBe("SOUL");
+    expect(checkCorpus(corpus, "soul-x")).toEqual([]);
+  });
+
+  test("two files claiming one H1 is DD004 on the second", () => {
+    const dir = corpusDir({
+      a: `#!renown/1.1\n# same\n\n{<First claimant>}\n${item("First", "q", "a")}\n`,
+      b: `#!renown/1.1\n# same\n\n{<Second claimant>}\n${item("Second", "q", "b")}\n`,
+    });
+    const diagnostics = checkCorpus(loadCorpus(dir), "same");
+    expect(diagnostics.filter((d) => d.code === "DD004")).toHaveLength(1);
+    expect(diagnostics.find((d) => d.code === "DD004")!.file.endsWith("b.rn")).toBe(true);
+  });
+
+  test("a working file unreachable from the root is DD008 and not DD005/DD006; without a root every file is held", () => {
+    const dir = corpusDir({
+      root: `#!renown/1.1\n# root\n\n{<The root stands alone>}\n${item("The root", "q", "alone")}\n`,
+      "build-record": `#!renown/1.1\n# build-record\n\n{<record: build\nrun: x\n^build>}\n`,
+    });
+    const scoped = checkCorpus(loadCorpus(dir), "root");
+    expect(scoped.map((d) => d.code)).toEqual(["DD008"]);
+    const unscoped = checkCorpus(loadCorpus(dir));
+    expect(unscoped.map((d) => d.code).sort()).toEqual(["DD005", "DD006"]);
+  });
+
+  test("the prose projection drops record sequences and keeps the preface and headings", () => {
+    const dir = corpusDir({
+      SOUL: `#!renown/1.1\nPreface kept.\n\n# soul-y\n\n{<The definition ^kept>}\n\n${item("The definition", "q", "a")}\n`,
+    });
+    const out = Bun.spawnSync(["bun", "run", `${import.meta.dir}/../src/cli.ts`, "project", join(dir, "SOUL.rn")], { stdout: "pipe", stderr: "pipe" });
+    const text = new TextDecoder().decode(out.stdout);
+    expect(out.exitCode).toBe(0);
+    expect(text).toContain("Preface kept.");
+    expect(text).toContain("# soul-y");
+    expect(text).toContain("The definition");
+    expect(text).not.toContain("record:");
+    expect(text).not.toContain("^kept");
+  });
+});

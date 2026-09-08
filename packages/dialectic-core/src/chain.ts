@@ -36,7 +36,7 @@ export const META_VOCABULARY: ReadonlySet<string> = new Set([
   "period", "origin", "counter", "objection", "reply", "falsifier", "confirms", "revises", "new",
 ]);
 
-export type ChainCode = "DD002" | "DD003" | "DD004" | "DD005" | "DD006" | "DD007";
+export type ChainCode = "DD002" | "DD003" | "DD004" | "DD005" | "DD006" | "DD007" | "DD008";
 
 export interface ChainDiagnostic {
   readonly code: ChainCode;
@@ -58,6 +58,8 @@ export interface RagFile {
   readonly path: string;
   readonly source: string;
   readonly title: string | null;
+  /** The file's basename without .rn — a filing convention, reported beside the name. */
+  readonly basename: string;
   readonly graph: RenownGraph;
   readonly counts: readonly UnitCount[];
   /** The first top-level prose sequence, or null. */
@@ -73,6 +75,7 @@ export interface Corpus {
   readonly root: string;
   readonly files: ReadonlyMap<string, RagFile>;
   readonly unparsable: readonly { readonly path: string; readonly messages: readonly string[] }[];
+  readonly duplicates: readonly { readonly path: string; readonly messages: readonly string[] }[];
 }
 
 function firstH1(source: string): string | null {
@@ -121,7 +124,10 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
   const outcome = countUnits(source, path);
   if (!outcome.ok) return { error: outcome.diagnostics.map((d) => `${d.code}: ${d.message}`) };
   const { graph, counts } = outcome;
-  const name = basename(path).replace(/\.rn$/u, "");
+  // His rule: "every renown file can be seen as a rag where the title of the file is the rag name".
+  // The H1 is the name; the basename is a filing convention (rags/<name>.rn) and is only reported.
+  const title = firstH1(source);
+  const name = title !== null && isRagNameForVersion(title, "renown/1.1") ? title : basename(path).replace(/\.rn$/u, "");
   const topLevel = counts.filter((count) => {
     const parent = parentOf(graph, count.id);
     return parent !== undefined && parent.virtualKind === "document";
@@ -160,7 +166,8 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
     name,
     path,
     source,
-    title: firstH1(source),
+    title,
+    basename: basename(path).replace(/\.rn$/u, ""),
     graph,
     counts,
     definition,
@@ -173,27 +180,54 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
 export function loadCorpus(root: string): Corpus {
   const files = new Map<string, RagFile>();
   const unparsable: { path: string; messages: string[] }[] = [];
+  const duplicates: { path: string; messages: string[] }[] = [];
   for (const entry of readdirSync(root).sort()) {
     if (!entry.endsWith(".rn") || entry === "README.rn") continue;
     const path = join(root, entry);
     const read = readRagFile(path, readFileSync(path, "utf8"));
     if ("error" in read) unparsable.push({ path, messages: [...read.error] });
+    else if (files.has(read.name)) duplicates.push({ path, messages: [`H1 \`${read.name}\` is already claimed by ${files.get(read.name)!.path}`] });
     else files.set(read.name, read);
   }
-  return { root, files, unparsable };
+  return { root, files, unparsable, duplicates };
 }
 
-/** DD002 unresolved, DD003 cycle, DD004 title, DD005 untested, DD006 no definition, DD007 unparsable. */
-export function checkCorpus(corpus: Corpus): readonly ChainDiagnostic[] {
+/** Every rag name reachable from `root` by definition edges, root included. */
+export function reachableFrom(corpus: Corpus, root: string): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const queue = corpus.files.has(root) ? [root] : [];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const edge of corpus.files.get(current)?.definitionEdges ?? []) if (corpus.files.has(edge) && !seen.has(edge)) queue.push(edge);
+  }
+  return seen;
+}
+
+/**
+ * DD002 unresolved, DD003 cycle, DD004 title, DD005 untested, DD006 no definition,
+ * DD007 unparsable, DD008 unreachable (a note: a file in the directory no chain from the root reaches —
+ * a build's working files, for instance — which is therefore not held to DD005/DD006).
+ */
+export function checkCorpus(corpus: Corpus, root?: string): readonly ChainDiagnostic[] {
   const out: ChainDiagnostic[] = [];
+  const inCorpus = root === undefined ? null : reachableFrom(corpus, root);
   for (const bad of corpus.unparsable) {
     out.push({ code: "DD007", file: bad.path, line: null, message: bad.messages.join("; ") });
   }
+  for (const dup of corpus.duplicates) {
+    out.push({ code: "DD004", file: dup.path, line: 1, message: dup.messages.join("; ") });
+  }
   for (const file of corpus.files.values()) {
-    if (file.title !== file.name || !isRagNameForVersion(file.name, "renown/1.1")) {
-      out.push({ code: "DD004", file: file.path, line: 1, message: `H1 is ${JSON.stringify(file.title)}; the rag file's title must be exactly its basename ${JSON.stringify(file.name)} and a legal renown 1.1 rag name` });
+    if (file.title === null || !isRagNameForVersion(file.title, "renown/1.1")) {
+      out.push({ code: "DD004", file: file.path, line: 1, message: `H1 is ${JSON.stringify(file.title)}; a rag file's title IS its rag name and must be a legal renown 1.1 rag name` });
     }
-    if (file.definition === null) {
+    const reachable = inCorpus === null || inCorpus.has(file.name);
+    if (!reachable) {
+      out.push({ code: "DD008", file: file.path, line: null, message: `not reachable from root ${root}; not held to DD005/DD006 (a working file, or an orphan)` });
+    }
+    if (reachable && file.definition === null) {
       out.push({ code: "DD006", file: file.path, line: null, message: "no prose sequence — a rag file's first top-level non-record sequence is its definition" });
     }
     for (const rag of file.references) {
@@ -202,7 +236,7 @@ export function checkCorpus(corpus: Corpus): readonly ChainDiagnostic[] {
         out.push({ code: "DD002", file: file.path, line, message: `^${rag} has no sibling file ${rag}.rn and is not in the meta vocabulary` });
       }
     }
-    if (file.items.length === 0) {
+    if (reachable && file.items.length === 0) {
       out.push({ code: "DD005", file: file.path, line: null, message: "no comprehension-item record; an untested rag file is a defect" });
     }
   }
