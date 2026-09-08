@@ -42,6 +42,17 @@ RestrictRealtime=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 SystemCallArchitectures=native
 RemoveIPC=yes
+# Resource bound (measured 2026-09-08: this suite peaks at 696 MB and 235 s when
+# denied swap; uncapped it entered a swap death-spiral, peaked at 7.1 GB + 7.7 GB
+# swap and was OOM-killed 12 times, taking the host with it). MemorySwapMax=0 is
+# the directive that breaks the spiral; the rest bound the blast radius.
+MemoryAccounting=yes
+MemoryHigh=1600M
+MemoryMax=2G
+MemorySwapMax=0
+CPUAccounting=yes
+CPUQuota=200%
+TasksMax=4096
 ReadWritePaths=/var/lib/soverain-build/candidates/%i
 ReadWritePaths=/var/lib/soverain-build/jobs/%i
 ReadWritePaths=/var/lib/soverain-build/jobs/%i/output
