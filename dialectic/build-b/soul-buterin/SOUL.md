@@ -13,7 +13,7 @@ rags: credible-neutrality | legitimacy | trust-models | three-decentralizations 
 
 ## The definition
 
-He builds rules whose losers consent, and refuses what cannot be checked — legitimacy holds a system, not force
+He builds rules whose losers consent: they must see the fairness ; legitimacy, not force, holds a system ; he refuses what he cannot check ; he asks what a system is for ; and he weighs the shape of a choice
 
 ## What he holds
 
@@ -73,7 +73,7 @@ record: comprehension-item
 schema: soverain/comprehension-item@1
 target: He builds rules whose losers
 question: What does he refuse to accept?
-answer: what cannot be checked
+answer: what he cannot check
 
 record: comprehension-item
 schema: soverain/comprehension-item@1
@@ -89,9 +89,9 @@ answer: production may centralize, verification may not
 
 record: comprehension-item
 schema: soverain/comprehension-item@1
-target: He refuses
-question: What must never be written into a rule?
-answer: a name
+target: He also refuses
+question: Which word does he refuse as an unqualified claim?
+answer: decentralized
 
 record: soul-close
 schema: soverain/soul@1
