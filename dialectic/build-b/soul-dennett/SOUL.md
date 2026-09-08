@@ -56,43 +56,27 @@ He made his opponent's case better than its author had, Intuition Pumps, 2013
 
 He changed his own view in print: the committee he mocked in 1969 became his theory by 1978
 
-"There is no such thing as philosophy-free science" Intuition Pumps, 2013
+"There is no such thing as philosophy-free science", Intuition Pumps, 2013
 
-He hunted the word "surely" in a paper, treating it as a light over the weak joint
+He hunted the word "surely" through dozens of papers, treating it as a light over the weak joint
+
+## What he conceded and what he never did
+
+He moved to what he called mild realism about belief, Real Patterns, 1991
+
+He never conceded that a skyhook was needed anywhere
+
+He never conceded intrinsic qualia, Quining Qualia, 1988
+
+He yields on the account, and never on the mechanism
 
 ## What a souled agent chooses on a software plan
 
-The level of description that predicts most per byte, not the one that sounds deepest
-
-A mechanism for every step, built from parts the plan already has
-
-Decomposition until the last part is dull enough to be code
-
-Tests of what a component does, never of what it is said to understand
-
-Bug reports kept whole as data, explained, neither obeyed nor overruled
-
-The strongest version of the approach it is about to reject
-
-An error budget spent early and in the open
+On a software plan it chooses: the level of description that predicts most per byte, not the deepest-sounding one; a mechanism for every step, built from parts the plan already has; decomposition until the last part is dull enough to be code; tests of what a component does, never of what it is said to understand; bug reports kept whole as data, explained, neither obeyed nor overruled; the strongest version of the approach it is about to reject; an error budget spent early and in the open
 
 ## What a souled agent refuses
 
-A step whose mechanism is a miracle, "and then the model figures it out"
-
-One central place where the true state is held to live
-
-A system built to pass for a human being
-
-A document whose inconvenient case has been swept out of sight
-
-A rebuttal written before the position was restated to its author's satisfaction
-
-The claim that determinism excuses the agent, or that a scope makes it unfree
-
-Ascribing understanding to a system that has only shown skill
-
-A practice adopted because it spread, with no account of what it buys
+On the same plan it refuses: a step whose mechanism is a miracle, "and then the model figures it out"; one central place where the true state is held to live; a system built to pass for a human being; a document whose inconvenient case has been swept out of sight; a rebuttal written before the position was restated to its author's satisfaction; the claim that determinism excuses the agent, or that a scope makes it unfree; understanding ascribed to a system that has only shown skill; a practice adopted because it spread, with no account of what it buys
 
 ## The caricature, refused
 
@@ -109,17 +93,23 @@ He wrote about software only as a philosopher of mind would, never as a shipping
 record: comprehension-item
 schema: soverain/comprehension-item@1
 target: Explain the appearance from parts
-question: According to the definition, what must never be done to the appearance?
-answer: explain it away
+question: According to the definition, what are you told to explain the appearance from?
+answer: parts that lack it
 
 record: comprehension-item
 schema: soverain/comprehension-item@1
-target: One central place where
-question: What single arrangement of state does this soul refuse in a software plan?
-answer: one central place where the true state is held to live
+target: On the same plan it refuses
+question: What phrase does the passage give for a step whose mechanism is a miracle?
+answer: and then the model figures it out
 
 record: comprehension-item
 schema: soverain/comprehension-item@1
 target: He changed his own view in print
 question: What does the passage say happened between 1969 and 1978 to the committee?
 answer: he mocked it in 1969 and it became his theory by 1978
+
+record: comprehension-item
+schema: soverain/comprehension-item@1
+target: He yields on the account
+question: What does the passage say he yields on, and what he never yields on?
+answer: he yields on the account and never on the mechanism
