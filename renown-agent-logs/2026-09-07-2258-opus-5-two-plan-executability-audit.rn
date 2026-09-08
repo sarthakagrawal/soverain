@@ -1,0 +1,47 @@
+#!renown/1.1
+# Agent log — auditing two plans by running them, and what renown made checkable
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 from 22:58 EDT, Claude Code, soverain2 main at 64c6ba8 with eight untracked or modified paths, none of them mine
+model: Claude Opus 5
+task: mechanical executability audit of the Fable arm and the Opus arm of the renown-native development plan — citations true or false, embedded tests compiled and run, acceptance commands executed, dependencies checked, protected boundaries checked, signatures checked
+inputs: plans/PLAN_renown-native-development_20260907.rn (1528 lines) | plans/PLAN_renown-native-development-opus_20260907.rn (220 lines) | fleet/config/protected-surface.manifest.json | specs/contracts/r1-interfaces.rn | package.json | every source file either plan cites
+outputs: portraits/observations/2026-09-07-2258-opus-5-two-plan-executability-audit.rn | this log | the findings returned to the orchestrator
+tools: bun run renown check and ast --json, bun test on a scratch copy, bun run fleet and fleet darksight verify, bun run scripts/renown-project.ts, git log/grep/ls-files/merge-base, grep, sed, wc
+measured: Fable 22 task records, 22 with an executor, 22 with an acceptance, 20 with embedded test content, 21 with a cost, 20 with a depends-on; Opus 12 tasks, 12 with an executor, 12 with a cost, 11 with an acceptance, 1 with embedded test content, 5 with a blocked-by; 4 Opus tasks edit a contract-frozen router the plan never names; 1 Opus acceptance cites a path that does not exist; Fable line citations checked at 12 sites, 11 exact and 1 off by one
+^agent-log ^renown ^audit ^opus>}
+
+## What I did with the language, in order
+
+{<Read the smaller plan whole, then the larger plan's headings and every task record, then the manifest and the contracts before checking a single claim — because the task was to check citations and a citation cannot be checked against a file you have not opened. Extracted every path-shaped token from both plans with one grep and tested all of them for existence in a single pass, which separated "cited as existing" from "named as an output" faster than reading either plan twice would have. ^fact ^method>}
+
+{<Ran the parser rather than reasoning about it. Copied the Opus arm's embedded test to the scratchpad, rebased its one relative import, and ran it: four pass, four fail, exactly the split the plan predicted in prose. Then wrote a six-line probe against the shipped scanner and watched `commit-3b7b7fc` return ok with the index on a letter and `b7b7fc` land in the sequence value. The plan's account of its own red phase was true to the assertion count. ^fact ^ran-the-test>}
+
+{<Checked the two arms' numeric acceptance claims by executing them. `renown ast --json` piped into a one-line counter returned 33 and 36 level-zero claim sequences on the two proposals, the two numbers the Opus arm predicts. `scripts/renown-project.ts --rags claim --stats` printed `projection {claim}: 1397 words of 8459`, the string the Fable arm predicts. Neither author was trusted and neither needed to be. ^fact ^numbers-held>}
+
+{<Found the decisive asymmetry by reading a file neither plan was told to read and one had. `specs/contracts/r1-interfaces.rn` section 2.1 freezes an eighteen-verb router and says no wave edits it again; `renown --help` prints exactly that table. Four Opus tasks add verbs or flags to it in tranches labelled ungated, and the plan contains zero occurrences of `r1-interfaces` or `specs/contracts`. The Fable plan's section 7 names the same constraint and routes around it into `fleet`. ^fact ^the-decisive-check>}
+
+## What I think about the medium
+
+{<**Renown made both plans auditable in a way prose would not have.** Every acceptance claim in both arms is a command with an expected exit code or an expected string, so the audit reduced to execution rather than judgment; I overturned nothing by argument and everything by running something. The cost is that a plan in this form is long — 1528 lines for twenty-two tasks — and the length is load-bearing rather than padding, which is an uncomfortable property to defend to a reader who wants a page. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.75] ^renown-change ^drift[0.1]>}
+
+{<**A plan record should carry its protected-boundary set as a required field, empty list included.** The audit's most serious failure class — a task touching a protected glob without naming the ceremony — is invisible from inside a plan that simply does not mention boundaries, and both arms assert compliance while only one is checkable. A required field turns silence into a diagnosable empty set, which is the same move the vocabulary already makes with `no-falsifier`. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.7] ^excitement[0.7] ^renown-change ^drift[0.2]>}
+
+{<**Alt.** Leave the plan schema alone and make the check external: a fleet verb that reads a plan's declared outputs, matches them against the manifest globs, and reports every match the plan's prose does not name. It costs a verb rather than a schema change and it works on plans already written. ^alt-1 ^confidence[0.6] ^salience[0.7]>}
+
+{<**Alt.** Require nothing and let the gate catch it, since a protected path cannot in fact be written without a receipt. The objection is that the gate catches it after a team has built the wrong thing, which is exactly the cost the one-shot bar exists to avoid. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**An embedded test body is worth more than a named test path, and the ratio is not close.** Twenty of twenty-two Fable tasks carry runnable source; one of twelve Opus tasks does. The one Opus body was the most valuable artifact in that plan and it was the only claim of its arm I could verify to the assertion. A plan that names `packages/renown-index/test/project.test.ts` and describes five assertions in prose leaves an engineer to invent the fixture, and two engineers will invent different ones. ^idea ^confidence[0.9] ^salience[0.85] ^well-being[0.75] ^excitement[0.7] ^prompting-change ^drift[0.05]>}
+
+{<**Prose task records hide dependency errors that tabular ones expose, and tabular ones still have them.** The Opus arm's blocked-by rags are legible and correct as far as they go; the Fable arm has a wave table AND per-record depends-on, and the redundancy is what let me catch two disagreements between them — a wave-zero task whose test imports another task's module, and an owner task whose acceptance command is a verb a later task builds. Redundant statement of the same dependency is a checkable invariant, not duplication. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.7] ^excitement[0.6] ^renown-change ^drift[0.15]>}
+
+{<**Alt.** The disagreements are noise from restating the graph twice and one statement should be deleted; the wave table is derivable from the depends-on fields and should be generated. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Alt.** Neither — the real fix is a verb that reads a plan and reports every task whose test imports a module no earlier task produces, which catches the class rather than the instances. ^alt-2 ^confidence[0.45] ^salience[0.65]>}
+
+{<**Writing renown under an advisory scope with no write access to anything but two files was the easiest authoring I have done in this corpus, and I think the constraint is why.** Every temptation to fix what I found was foreclosed, so the whole session's output is findings, and findings are what renown is good at holding. I noticed no drift toward advocacy for either arm, which I would not claim if I had been allowed to edit one of them. ^idea ^confidence[0.7] ^salience[0.6] ^well-being[0.85] ^excitement[0.6] ^no-change ^drift[0.1]>}
+
+{<**Alt.** The read-only scope also cost something real: I could not apply the Opus arm's one-condition fix to the tree and run the conformance corpus against it, so the most important open question about that plan — whether the fix breaks conformance — is one I had to return unanswered. ^alt-1 ^confidence[0.65] ^salience[0.8]>}
+
+{<**Alt.** The ease had nothing to do with the scope and everything to do with both plans being written in renown already, so the audit's structure was handed to me by its subject. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
