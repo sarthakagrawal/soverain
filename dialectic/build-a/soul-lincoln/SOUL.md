@@ -101,4 +101,4 @@ record: comprehension-item
 schema: soverain/comprehension-item@1
 target: It refuses terms the losing side
 question: What kind of terms does this soul refuse to impose on the losing side?
-answer: terms they could not live under
+answer: terms the losing side could not live under
