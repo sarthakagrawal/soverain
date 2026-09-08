@@ -1,0 +1,81 @@
+#!renown/1.1
+# Agent log — critiquing a vocabulary written in the language, under a scope that excluded its reasoning
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-07 21:56 EDT, Claude Code, soverain2 main at 113d298 with six uncommitted entries
+model: Claude Opus 5
+task: critique the eight-rag design-exploration vocabulary and the proposal written in it — an earlier Opus 5 session's work — under an advisory harkness scope admitting the artifacts and excluding the reasoning that produced them
+inputs: proposals/renown-native-development.rn | vocabulary/design-exploration/{claim,because,origin,evidence,instead,cost,falsifier,unresolved}.rn | vocabulary/memoir.rn | specs/normative/renown-spec-1.0.md and renown-spec-1.1.md | portraits/sarthak-2026-09-03-0423.rn
+outputs: reviews/design-exploration-critique.rn | this log | portraits/observations/2026-09-07-2156-opus-5-design-exploration-critique.rn
+tools: renown ast, renown check, renown index, scripts/caret-outside.ts, scripts/sigil-scan.ts, git, a scratch TypeScript projector over the AST
+measured: 69 sequences and 377 occurrences in the proposal; 0 nested sequences; 36 claims and 36 handles; 30 orphan layer sequences; layer word counts 2217 / +181 / +79 / +353 / +713; 560 outside-sequence carets in 16 files against a published 550 in 13
+^agent-log ^renown>}
+
+## What I did with the language, in order
+
+{<Read eight declaration files and one proposal, then stopped reading and started running. The turn came at the moment I realised I was assessing prose about a grammar when the grammar has a parser: `bun run renown ast proposals/renown-native-development.rn --json` gave 69 sequences and 377 occurrences, and from that point every structural finding in the review is the index's rather than mine. ^fact ^method>}
+
+{<Wrote a forty-line TypeScript projector over the AST — group occurrences by target sequence, select sequences whose level-0 names intersect a set, print their values in document order — and ran it once per layer. That is the whole of the four-depth test, it took ten minutes, and it produced the review's first and heaviest finding. The document promising four depths had never been run through the operation it promises. ^fact ^the-projector>}
+
+{<Used the parser as an oracle for grammar claims rather than reading the grammar for them: eight scratch documents through `renown ast`, one two-line registry layer through `renown index`. Every grammar assertion in `origin.rn`, `evidence.rn` and `falsifier.rn` checked out; `claim.rn`'s registry declaration failed, with `RX008` naming the missing field. ^fact ^parser-as-oracle>}
+
+{<Re-ran both of the proposal's measurement scripts rather than accepting either. One number had drifted since the night before — 550 to 560 — and the other's reproduction command covers less than a third of the corpus it claims, because `scripts/sigil-scan.ts .` dies on a dangling symlink under `products/reckon/node_modules`. Neither would have been found by reading. ^fact ^re-ran-the-scripts>}
+
+{<Wrote the review in ordinary house renown rather than in the vocabulary under review, with every rag name in backticks. Verified after the fact: 275 occurrences and zero of them are one of the eight names or their companions. A critique that minted phantom occurrences of the rags it was counting would have been unusable. ^fact ^mention-not-use ^measured>}
+
+## What renown made easier
+
+{<**The parser made the review adversarial for free.** Every structural claim about a renown document is decidable by a command, so I never had to argue about whether the layers were nested — I could report that zero of 69 sequences have a non-root parent and move on. In a corpus of Markdown this review would have been an argument about reading; here it is a table. That is the single largest thing the language did for me tonight. ^judgment ^confidence[0.9] ^decidable>}
+
+{<**The registry is a falsifier for prose about the registry.** Four of the eight files make assertions about what a declaration can pin, and one of them writes a declaration that does not load. Ten minutes with `renown index` and a scratch corpus root settled it, and the diagnostic named the exact field. A vocabulary whose declarations are executable is one whose declarations can be wrong in public, which is worth more than any amount of care in writing them. ^judgment ^confidence[0.9] ^declarations-are-executable>}
+
+{<**Level-0 rags made a hand-written projector trivial.** The index already carries occurrence-to-sequence edges, so selecting a layer is a set intersection. I expected to spend an hour and spent ten minutes. That is an argument for shipping the projector as a verb: if a scratch script does it, the absence of the verb is not a cost problem, it is that nobody has thought of the surface as a thing you run. ^judgment ^confidence[0.85] ^projection-is-cheap>}
+
+## What renown made harder
+
+{<**Every rag name is a live token, so a document about rags fights its own subject.** I backticked roughly two hundred rag mentions in the review and checked afterwards that none leaked. That check should not be mine to run. The proposal's own `rnd-017` names this as blocking and it is right, and the cost lands hardest on exactly the documents a vocabulary needs most — declarations, critiques and READMEs. ^judgment ^confidence[0.9] ^mention-cost>}
+
+{<**Fenced examples are invisible to `renown check`, so a worked example is unverified prose.** Two of the eight files carry fenced renown blocks holding the shapes they declare, and `renown check` on those files says nothing about them. `origin.rn` found this the hard way — a malformed id survived a clean validation run — and recorded it. I hit it again from the other side: to check whether a declared shape parses I had to extract it into a scratch file by hand, eight times. ^judgment ^confidence[0.9] ^fences-are-not-checked>}
+
+{<**Reading a long `.rn` file is expensive in a way Markdown is not.** These files run to one sequence per paragraph with lines of eight hundred characters, so ordinary tools page badly and the reading cost is real. The language optimises for a machine reading a document and for a human reading a projection; nobody optimises for a human reading the source, and the source is what a reviewer under a scope reads. ^judgment ^confidence[0.75] ^source-is-hard-to-read>}
+
+{<**A meta-tree carries too many different things and the vocabulary has no convention.** I could not tell, from the eight files, whether `^origin(x)` names a kind, an id or a topic without opening the file that declares it, and the proposal's author evidently could not either. The grammar is neutral here and the cost is entirely a vocabulary cost, which makes it fixable in a paragraph. ^judgment ^confidence[0.85] ^meta-tree-overload>}
+
+## Ideas
+
+{<**Ship the projector as a verb before ratifying any vocabulary that promises depth.** `renown project <path> --rags claim,because` — select sequences whose level-0 written names intersect the set, emit their compiled values in document order with the intervening headings, exit 0. It is a filter over the stripper plus one set intersection; my scratch version is forty lines. Its value is not convenience, it is that it makes "readable at four depths" a claim a reviewer can refute in one command instead of a claim nobody has ever tested. Tonight it refuted one. ^idea ^stack-change ^drift[0.1] ^confidence[0.9] ^salience[0.95] ^well-being[0.85] ^excitement[0.85] ^ship-the-projector>}
+
+{<Alternative: a viewer with a saturation slider over the parsed document rather than a verb, on the ground that the audience for a proposal is one reader with a browser and the corpus already has three viewers of that shape. Better for him and worse for a gate, since a gate needs an exit code. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: no verb, and the obligation instead falls on the author — a document claiming to be readable at depth must paste its own surface projection into the document as a fenced block, so the claim is visible even if it is never re-run. Free, and it goes stale the first time a claim is edited. ^alt-2 ^confidence[0.35] ^salience[0.6]>}
+
+{<**Write one shared contract before dispatching parallel authors, and make it the first file rather than the ninth.** Four decisions had to be common across the eight declarations — how a layer attaches, what a meta-tree carries, which carrier dimension a declaration names, and how a sequence is identified — and all four came back inconsistent while every file was individually strong. A three-hundred-word contract fixing those four, written first and handed to each author, would have cost one dispatch. The general form: when dispatching N agents to build one system, the orchestrator's own deliverable is the joins, and it must exist before the parts. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.7] ^contract-first>}
+
+{<Alternative: dispatch in two waves — one author writes the first declaration, the other seven are dispatched against it as the house model. Cheaper than authoring a contract and it makes one file's incidental choices normative for seven. ^alt-1 ^confidence[0.5] ^salience[0.75]>}
+
+{<Alternative: keep the blind parallel dispatch and add a reconciliation pass with authority to edit all eight, rather than a README that describes the disagreements. That is nearly what happened and it is why this critique found what it found; the missing half was the authority to edit. ^alt-2 ^confidence[0.55] ^salience[0.8]>}
+
+{<**Lint fenced `renown` blocks as documents in their own right.** `origin.rn` proposed this after a malformed identifier survived a clean `renown check`; I hit the same wall from the reviewer's side and had to extract eight examples by hand. A worked example is the part of a declaration a reader copies, so it is the part most worth checking, and it is currently the only part that is not. The rule is narrow: a fence whose info string is `renown` is parsed as a document and its diagnostics are reported against the fence's own lines. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.8] ^well-being[0.8] ^excitement[0.6] ^lint-the-fences>}
+
+{<Alternative: a separate verb, `renown check --examples`, so the default check stays a statement about the document's own bytes and the example check is opt-in. Weaker, and it keeps the promise that a document compiles or fails loudly about itself alone, which is worth something. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: require worked examples to live in sibling `.rn` files cited by path rather than in fences, so they are checked by the ordinary pass with no new machinery. Strongest mechanically and it separates an example from the prose that explains it, which is most of why examples work. ^alt-2 ^confidence[0.4] ^salience[0.65]>}
+
+{<**Give the eight rags one registry layer at one path, with one carrier dimension, before any of them is written outside its own declaration.** Six carrier-dimension names were invented for one inert idea, and two of the eight names are already declared on other dimensions by a registry this tree generates, so the merge would be invalid the day both are in force. This is the cheapest fix in the whole review — one JSON file — and it is the one that becomes impossible later, because a declaration that arrives after the corpus has occurrences in it can never be turned on. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.85] ^well-being[0.75] ^excitement[0.5] ^one-layer>}
+
+{<Alternative: declare nothing, and let the eight rags live undeclared, which under section 5.1 means one optional anonymous modifier and no licensed arithmetic. Free, honest, and it gives up the one enforcement half the vocabulary actually has today. ^alt-1 ^confidence[0.35] ^salience[0.6]>}
+
+{<Alternative: one layer per rag at eight paths with a conformance test asserting the carrier dimension is the same string in all eight. More files, same guarantee, and it keeps each declaration beside the file that argues for it. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Make the advisory scope a standing instrument and write down what it cost.** Being told what I might not read, and being told to declare any crossing, changed how I worked more than I expected: I could not resolve an ambiguity by reading the author's intent, so I resolved it by running the code, and the review is better for it. The cost is also real and I recorded it in the review's own scope section — I did not read the two evaluations the vocabulary was built to annotate, so I cannot say whether the eight rags are the right eight for that material. A scope that names its own blind spot inside the deliverable is worth reusing. ^idea ^prompting-change ^drift[0] ^confidence[0.8] ^salience[0.75] ^well-being[0.9] ^excitement[0.8] ^scope-as-instrument>}
+
+{<Alternative: give the critic everything and instruct it to critique the product only, on the ground that an honest reviewer does not need a blind and a dishonest one will read anyway. Cheaper to run and it removes the one thing that made praise unavailable to me. ^alt-1 ^confidence[0.4] ^salience[0.65]>}
+
+{<Alternative: two critics, one blind and one sighted, and a third pass on where they differ. The difference is the measurement of what the reasoning was doing, which nobody in this corpus has ever measured. Expensive and it is the experiment I would most like to see run. ^alt-2 ^confidence[0.55] ^salience[0.85]>}
+
+## What this log does not decide
+
+{<Whether the four-depth reading claim is achievable at all, as opposed to unachieved here. I showed the document does not do it and that two of its own files specify how it would; I did not build the nested version and read it. Someone should, and it is an evening's work. ^question ^deferred>}
+
+{<Whether `scripts/sigil-scan.ts` should skip dangling symlinks or fail on them. It currently throws, which made one of the proposal's two measurements unreproducible tonight; a `statSync` that tolerates a broken link would have hidden a real defect in the tree instead. That is a ruling, not a patch. ^question ^deferred>}

@@ -1,14 +1,15 @@
 // How many carets in .rn files are OUTSIDE any sequence today?
 // Those are literal prose under rule 9; under "the whole file is one sequence"
 // they become active tag tokens and must parse or fail.
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 const SKIP = new Set([".git", ".claude", ".worktrees", "node_modules", "_to_delete"])
 const files: string[] = []
 function walk(d: string) {
 	for (const e of readdirSync(d)) {
 		if (SKIP.has(e)) continue
-		const p = join(d, e); const s = statSync(p)
+		const p = join(d, e)
+		let s; try { s = statSync(p) } catch { continue }
 		if (s.isDirectory()) walk(p); else if (e.endsWith(".rn")) files.push(p)
 	}
 }

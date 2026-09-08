@@ -1,15 +1,17 @@
 // Count candidate manifest-rag sigils in prose (fenced + inline code stripped)
 // across the repository's Markdown and renown corpus.
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 
-const SKIP = new Set([".git", ".claude", ".worktrees", "_to_delete"])
+const SKIP = new Set([".git", ".claude", ".worktrees", "_to_delete", "node_modules"])
+// Pass an explicit root to scan dependencies: `sigil-scan.ts ./node_modules`.
+// The two-corpus figure requires TWO runs; one invocation never produces it.
 const files: string[] = []
 function walk(dir: string) {
 	for (const e of readdirSync(dir)) {
 		if (SKIP.has(e)) continue
 		const p = join(dir, e)
-		const s = statSync(p)
+		let s; try { s = statSync(p) } catch { continue }
 		if (s.isDirectory()) walk(p)
 		else if (e.endsWith(".md") || e.endsWith(".rn")) files.push(p)
 	}
