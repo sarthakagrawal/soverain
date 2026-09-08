@@ -1,0 +1,239 @@
+// The desk server -- a small local web app for one renown file.
+//
+// Three endpoints:
+//   GET  /render   -> the current file compiled to HTML (via scripts/renown-html.ts)
+//   GET  /raw      -> the current file's raw text (for a "view source" toggle)
+//   POST /run      -> { prompt: string, model: string, ragFilter?: string[] }
+//                     appends the prompt, dispatches to the chosen backend,
+//                     appends its response, returns { ok, model, appended }
+//
+// Design note (context minimization): what actually gets SENT to a backend is
+// never the raw growing file. It is: the desk protocol header (fixed, small)
+// plus a PROJECTION of the file selected by rag -- reusing
+// scripts/renown-project.ts, the same tool built earlier tonight for exactly
+// this purpose, rather than inventing a second selector. Default projection is
+// `--rags claim,because,unresolved,prompt,run,model` (the desk's own
+// vocabulary plus the headline layer), which is far smaller than the full
+// file once it grows past a handful of entries.
+import { spawn, spawnSync } from "node:child_process"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+
+const ROOT = dirname(dirname(new URL(import.meta.url).pathname))
+const DESK_FILE = join(ROOT, "desk", "session.rn")
+const PORT = 8787
+
+// ---- backend dispatch --------------------------------------------------
+
+type Backend = { label: string; kind: "claude" | "agy" | "lmstudio"; model: string }
+
+const BACKENDS: Record<string, Backend> = {
+	"sonnet-5": { label: "Claude Sonnet 5", kind: "claude", model: "claude-sonnet-5" },
+	"opus-5": { label: "Claude Opus 5", kind: "claude", model: "claude-opus-5" },
+	"fable-5.1": { label: "Claude Fable 5.1", kind: "claude", model: "claude-fable-5-1" },
+	"fable-5": { label: "Claude Fable (latest alias)", kind: "claude", model: "fable" },
+	"gemini-3.8-flash": {
+		label: "Gemini 3.8 Flash (high reasoning)",
+		kind: "agy",
+		model: "gemini-3.8-flash-high",
+	},
+	"local-writer": { label: "LM Studio: local-writer", kind: "lmstudio", model: "local-writer" },
+	"local-math": { label: "LM Studio: local-math", kind: "lmstudio", model: "local-math" },
+}
+
+function escapeRenown(text: string): string {
+	// Escape renown's three active tokens so a model's raw reply can never be
+	// misread as this file's own syntax -- the exact corruption class found
+	// and fixed repeatedly earlier tonight, applied here at the one point
+	// where untrusted text enters a .rn file.
+	return text.replace(/\\/g, "\\\\").replace(/\{</g, "\\{<").replace(/>\}/g, "\\>}").replace(/\^/g, "\\^")
+}
+
+async function callClaude(model: string, packagedPrompt: string): Promise<string> {
+	const proc = spawnSync(
+		"claude",
+		// NOT --bare: it forces raw-API-key auth (CLAUDE_CODE_SIMPLE=1) and
+		// fails "Not logged in" under the desktop app's own OAuth session --
+		// confirmed live. --safe-mode gets the same "no customization" effect
+		// (CLAUDE.md, hooks, plugins, MCP, output styles all off) without
+		// touching auth -- also confirmed live. It does NOT restrict tool
+		// access, which is deliberate: his own instruction allows a capable
+		// agent to explore further (follow a linked rag, read the spec) --
+		// only the LM-Studio/no-tool backends are held to "the packaged text
+		// is truly all you get."
+		["--print", "--safe-mode", "--model", model, "--output-format", "text"],
+		{ input: packagedPrompt, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 240_000 },
+	)
+	if (proc.status !== 0) {
+		throw new Error(`claude CLI exited ${proc.status}: ${proc.stderr || proc.stdout}`)
+	}
+	return proc.stdout.trim()
+}
+
+async function callAgy(model: string, packagedPrompt: string): Promise<string> {
+	const proc = spawnSync(
+		"agy",
+		["--model", model, "--sandbox", `--print=${packagedPrompt}`],
+		{ encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 240_000 },
+	)
+	if (proc.status !== 0) {
+		throw new Error(`agy CLI exited ${proc.status}: ${proc.stderr || proc.stdout}`)
+	}
+	return proc.stdout.trim()
+}
+
+async function callLmStudio(model: string, packagedPrompt: string): Promise<string> {
+	const res = await fetch("http://localhost:1234/v1/chat/completions", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({
+			model,
+			messages: [{ role: "user", content: packagedPrompt }],
+			temperature: 0.4,
+		}),
+	})
+	if (!res.ok) throw new Error(`LM Studio ${res.status}: ${await res.text()}`)
+	const json = (await res.json()) as { choices: { message: { content: string } }[] }
+	return json.choices?.[0]?.message?.content?.trim() ?? "(empty response)"
+}
+
+async function dispatch(backendKey: string, packagedPrompt: string): Promise<string> {
+	const b = BACKENDS[backendKey]
+	if (!b) throw new Error(`unknown backend: ${backendKey}`)
+	if (b.kind === "claude") return callClaude(b.model, packagedPrompt)
+	if (b.kind === "agy") return callAgy(b.model, packagedPrompt)
+	return callLmStudio(b.model, packagedPrompt)
+}
+
+// ---- the packaged prompt: what actually goes to the model --------------
+
+const PROTOCOL_HEADER_MARK = "## Tonight, so far"
+
+function protocolHeader(fileText: string): string {
+	// Everything before the digest heading is the fixed, small "how to read
+	// this" section -- see desk/session.rn's own `soverain/desk-protocol@1`
+	// record for what it says and why it is written the way it is.
+	const idx = fileText.indexOf(PROTOCOL_HEADER_MARK)
+	return idx === -1 ? fileText : fileText.slice(0, idx)
+}
+
+function project(ragCsv: string): string {
+	const cliPath = join(ROOT, "scripts", "renown-project.ts")
+	const proc = spawnSync("bun", ["run", cliPath, DESK_FILE, "--rags", ragCsv], {
+		encoding: "utf8",
+		maxBuffer: 32 * 1024 * 1024,
+	})
+	if (proc.status !== 0) return "" // projector found nothing at this rag set; not fatal
+	return proc.stdout
+}
+
+function buildPackagedPrompt(fileText: string, newPromptText: string, ragFilter: string[]): string {
+	const header = protocolHeader(fileText)
+	const projection = project(ragFilter.join(","))
+	return [
+		header.trim(),
+		"",
+		"---",
+		"",
+		"## The rest of the desk, filtered to the sections most likely to matter",
+		"(context-minimized; ask for the full file if this is not enough)",
+		"",
+		projection.trim(),
+		"",
+		"---",
+		"",
+		"## The new prompt to answer",
+		"",
+		newPromptText.trim(),
+	].join("\n")
+}
+
+// ---- appending to the desk file ----------------------------------------
+//
+// Atomic by construction: nothing is written to the file until BOTH the
+// prompt and a successful reply exist, so a failed dispatch (a bad flag, an
+// unreachable backend, a missing auth token) never leaves an orphan ^prompt
+// behind for the next run to trip over. This was found the hard way, live,
+// testing the agy and LM Studio backends -- see renown-agent-logs for the run.
+
+function promptBlock(text: string, at: number): string {
+	return `\n{<^prompt\n${escapeRenown(text.trim())}\n^at[${at}]>}\n`
+}
+
+function runBlock(modelKey: string, reply: string, at: number): string {
+	const modelAtom = modelKey.replace(/[^a-z0-9-]/gi, "-")
+	return `\n{<^run ^model(${modelAtom})\n${escapeRenown(reply.trim())}\n^at[${at}]>}\n`
+}
+
+function appendPromptAndRun(promptText: string, modelKey: string, reply: string): void {
+	const cur = readFileSync(DESK_FILE, "utf8")
+	const now = Math.floor(Date.now() / 1000)
+	const block = promptBlock(promptText, now) + runBlock(modelKey, reply, now + 1)
+	writeFileSync(DESK_FILE, cur.trimEnd() + "\n" + block)
+}
+
+// ---- HTTP server ---------------------------------------------------------
+
+const server = Bun.serve({
+	port: PORT,
+	async fetch(req) {
+		const url = new URL(req.url)
+
+		if (url.pathname === "/" || url.pathname === "/index.html") {
+			return new Response(readFileSync(join(ROOT, "desk", "index.html")), {
+				headers: { "content-type": "text/html" },
+			})
+		}
+
+		if (url.pathname === "/render" && req.method === "GET") {
+			const cliPath = join(ROOT, "scripts", "renown-html.ts")
+			const proc = spawnSync("bun", ["run", cliPath, DESK_FILE], {
+				encoding: "utf8",
+				maxBuffer: 32 * 1024 * 1024,
+			})
+			return new Response(proc.stdout || proc.stderr, {
+				headers: { "content-type": "text/html" },
+			})
+		}
+
+		if (url.pathname === "/raw" && req.method === "GET") {
+			return new Response(readFileSync(DESK_FILE, "utf8"), {
+				headers: { "content-type": "text/plain" },
+			})
+		}
+
+		if (url.pathname === "/backends" && req.method === "GET") {
+			return Response.json(
+				Object.fromEntries(Object.entries(BACKENDS).map(([k, v]) => [k, v.label])),
+			)
+		}
+
+		if (url.pathname === "/run" && req.method === "POST") {
+			try {
+				const body = (await req.json()) as {
+					prompt: string
+					model: string
+					ragFilter?: string[]
+				}
+				if (!body.prompt?.trim()) return Response.json({ ok: false, error: "empty prompt" }, { status: 400 })
+				if (!BACKENDS[body.model]) return Response.json({ ok: false, error: `unknown model ${body.model}` }, { status: 400 })
+
+				const fileText = readFileSync(DESK_FILE, "utf8")
+				const ragFilter = body.ragFilter?.length
+					? body.ragFilter
+					: ["claim", "because", "unresolved", "prompt", "run"]
+				const packaged = buildPackagedPrompt(fileText, body.prompt, ragFilter)
+				const reply = await dispatch(body.model, packaged) // throws on failure; nothing written yet
+				appendPromptAndRun(body.prompt, body.model, reply) // only reached on success
+				return Response.json({ ok: true, model: body.model, packagedLength: packaged.length })
+			} catch (err) {
+				return Response.json({ ok: false, error: String((err as Error).message ?? err) }, { status: 500 })
+			}
+		}
+
+		return new Response("not found", { status: 404 })
+	},
+})
+
+console.log(`desk server on http://localhost:${server.port}`)
+console.log(`watching ${DESK_FILE}`)

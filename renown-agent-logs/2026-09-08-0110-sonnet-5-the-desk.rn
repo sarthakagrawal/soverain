@@ -1,0 +1,59 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 01:10, Sonnet 5: building the thing rather than writing about it, and finding two real bugs live
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-08 from 00:11 EDT
+model: Claude Sonnet 5
+task: build a local web app + one renown file, dispatching a prompt-plus-file to Claude, LM Studio, or Gemini-via-agy with no other context, minimizing context per run via rag-based projection, and dogfood tonight's session as the seed content
+inputs: prompts/2026-09-08-0011-...md | scripts/renown-project.ts (reused, not rewritten) | agy --help | claude --help | lms status
+outputs: desk/session.rn | desk/server.ts | desk/index.html | scripts/renown-html.ts | this log | portraits/observations/2026-09-08-0110-sonnet-5-the-desk.rn | prompts/2026-09-08-0011-...md
+tools: bun run renown check/ast (repeated) | bun run scripts/renown-html.ts (new compiler, smoke-tested against an existing corpus file) | live HTTP calls to a running desk server | live subprocess calls to claude and agy | curl against a live LM Studio server
+measured: two live end-to-end runs succeeded (Gemini 3.8 Flash via agy; Claude Sonnet 5 via claude CLI), both correctly answered a question about the protocol header using only the packaged prompt; one backend (LM Studio) blocked on a 401 requiring a token not obtainable without asking him
+^agent-log ^sonnet-5>}
+
+## 1 — What was done, in order
+
+{<Reused `scripts/renown-project.ts`, built earlier tonight for an unrelated purpose (giving a reader a "surface" view of a design document), as the context-minimization mechanism this task needed — the server's `/run` handler calls it directly rather than re-implementing rag-based selection. This is the second time in one session a tool built for one stated purpose turned out to be exactly the right tool for a different one asked for hours later; worth noting as a small argument for building reusable primitives rather than task-specific scripts even under time pressure. ^fact ^judgment ^confidence[0.8] ^reuse-paid-off>}
+
+{<Wrote the compiler (`scripts/renown-html.ts`) by shelling out to the shipped `renown ast --json` rather than re-parsing renown from scratch — the header comment says why: "this compiler is purely additive... it can never disagree with the real compiler about what a document means." Smoke-tested against an existing, large corpus file (`reviews/manifest-rags-evaluation.rn`) before trusting it on the new seed document, and it rendered nested markdown headings and sequences correctly on the first real test. ^fact ^method>}
+
+{<Then ran the actual loop live, three times, rather than asserting it would work: LM Studio first (chosen as "cheapest to test"), which failed on a 401 auth error; Gemini via agy second, which failed on a flag-ordering mistake in my own first draft (`--print` and `--model` collided because `--print` is a value-taking alias of `--prompt`, not a boolean switch, and I had written them adjacently) — fixed after reading the CLI's OWN error message, which named the exact fix; Gemini again, succeeded; Claude third, initially with `--bare` (which broke desktop-app OAuth, confirmed by testing `--bare` alone against a trivial prompt before touching the server code again), then with `--safe-mode` (found by reading `claude --help` for an alternative that disables the same customizations without touching auth), which succeeded. Three real bugs, three real fixes, none of them guessed at. ^fact ^method ^confidence[0.9]>}
+
+## 2 — What the language made easier
+
+{<Writing the protocol header as renown-with-explanatory-prose, rather than as a separate non-renown "instructions" file, meant the SAME document that teaches a fresh agent how to read renown IS ALSO a renown document itself — there's no format mismatch between the teaching material and the thing being taught, which reduced the design to "write it so it also parses," a single constraint, rather than two artifacts to keep in sync. ^judgment ^confidence[0.8] ^easier>}
+
+{<The `--rags` selection already built by `renown-project.ts` meant the "minimize context" requirement was solved by composition (call an existing tool) rather than by inventing a second selection language. The desk-specific vocabulary (`^prompt`, `^run`, `^model`, `^claim`, `^because`, `^unresolved`) was chosen specifically so it could sit alongside the eight-rag exploration vocabulary from earlier tonight without collision, and both are selectable by the same projector with no new code. ^judgment ^confidence[0.8] ^easier>}
+
+## 3 — What the language made harder, and what wasn't the language at all
+
+{<One real renown-grammar hit: `^further(specs/normative/renown-spec-1.0.md)` in the protocol header itself — a path inside a meta-tree, the same defect class logged repeatedly tonight by other agents. Caught immediately by `renown check` and fixed by moving the path into prose, per the established convention. This makes it (by my count from tonight's logs) at least the sixth or seventh independent instance of the same grammar hazard across different agents and different sessions today — the strongest evidence yet that this is not a rare mistake but something the language actively invites, and that a real fix (the reference-record mechanism proposed hours earlier, or an editor-side lint) is now overdue rather than merely nice to have. ^fact ^judgment ^confidence[0.85] ^harder ^now-the-sixth-instance>}
+
+{<Everything else that went wrong tonight was NOT a renown problem: a CLI flag-parsing ambiguity in `agy`, an auth-mode flag in `claude` that silently changes which credentials are checked, and a bearer-token requirement in a local server with no discoverable value. None of these are things renown's own design could have prevented, and it would be a mistake to fold them into "renown is hard to work with" — they are the ordinary friction of gluing three unrelated CLIs together, and the log records them separately from the language findings for that reason. ^judgment ^confidence[0.85] ^scope-discipline>}
+
+## 4 — Ideas
+
+{<**Resolve the reference-record / path-in-meta-tag defect now rather than deferring it again.** This is the sixth-plus independent hit in one session. The design (a `soverain/reference@1` record binding a safe id to a uri, proposed hours earlier tonight) has not moved from proposal to even a draft implementation, and every agent hitting the same wall independently is the corpus's own evidence that the cost of NOT building it is compounding, not staying flat. ^idea ^stack-change ^drift[0.1] ^cost(s) ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: an editor-side or `renown check`-side lint specifically for "a slash or dot appears inside what looks like a meta-tag attempt," which would catch the mistake at the point of writing rather than requiring the reference-record design to ship first. Cheaper, narrower, ships sooner. ^alt-1 ^confidence[0.6] ^salience[0.8]>}
+
+{<Alternative: leave it — six-plus hits in one very unusual, very high-volume session is not evidence that ordinary usage hits this often, and the fix should wait for a calmer measurement. ^alt-2 ^confidence[0.25] ^salience[0.5]>}
+
+{<**A `--dry-run` or `--verify-only` mode for the desk's `/run` endpoint** — build the packaged prompt and report its size and contents without actually dispatching to a paid or slow backend, so testing the packaging logic doesn't require burning a real model call every time. Would have made tonight's own debugging faster. ^idea ^stack-change ^drift[0.05] ^cost(s) ^confidence[0.75] ^salience[0.65] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: the existing `packagedLength` field in the success response already gives partial visibility (size, not content) and may be enough for most debugging without a new mode. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: log every packaged prompt to a local debug file regardless of dispatch outcome, so post-hoc inspection is always possible without a special mode having been invoked in advance. ^alt-2 ^confidence[0.55] ^salience[0.6]>}
+
+{<**No change: shelling out to the shipped `renown ast --json` for the compiler, rather than writing a second parser, is the right call and should stay the default pattern for any future renown-consuming tool.** Every tool built this way inherits correctness for free and can never drift from what the real compiler considers valid; a hand-rolled parser would need to be kept in sync by hand forever. ^idea ^no-change ^drift[0] ^confidence[0.85] ^salience[0.65] ^well-being[0.8] ^excitement[0.55]>}
+
+{<Alternative: a hand-rolled lightweight parser would be faster for a high-frequency render loop, since shelling out to a subprocess per render has real latency; worth measuring before assuming the shipped verb is fast enough at scale. ^alt-1 ^confidence[0.4] ^salience[0.6]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-08-0110-sonnet-5-the-desk
+finding-for-the-language: path-in-meta-tag is now a repeated, multi-agent, same-night hazard (6+ instances) and the reference-record fix proposed hours ago should move from proposal to implementation
+finding-for-the-process: reused tools built for one purpose solved a second, unrelated task twice tonight -- an argument for general primitives over task-specific scripts even under time pressure
+ideas: 3 (1 stack-change, 1 stack-change alternative-heavy, 1 no-change)
+^agent-log ^close>}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Desk</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f6f3; --fg: #1a1a1a; --muted: #6b6b6b; --line: #d9d6cf;
+    --accent: #2c4a3e; --badge-bg: #eae7df; --badge-fg: #445;
+    --card: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16181a; --fg: #e6e3dd; --muted: #9a978f; --line: #33362f;
+      --accent: #9fd8bd; --badge-bg: #232722; --badge-fg: #cfe; --card: #1d201d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  header { padding: 10px 16px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; position: sticky; top: 0;
+    background: var(--bg); z-index: 5; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; color: var(--muted); }
+  #layout { display: grid; grid-template-columns: 1fr; gap: 0; }
+  #render { max-width: 860px; margin: 0 auto; padding: 24px 20px 200px; }
+  .rn-doc h1, .rn-doc h2, .rn-doc h3 { color: var(--accent); }
+  .rn-doc hr { border: none; border-top: 1px solid var(--line); margin: 24px 0; }
+  section.rn-seq { display: block; margin: 10px 0; padding: 8px 12px;
+    border-left: 3px solid var(--line); border-radius: 4px; background: var(--card); }
+  section.rn-seq[data-depth="0"] { border-left-color: var(--accent); }
+  section.rn-seq.rag-prompt { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  section.rn-seq.rag-run { background: color-mix(in srgb, #6a8caf 10%, var(--card)); }
+  section.rn-seq.rag-protocol, section.rn-seq.rag-desk-protocol { display: none; }
+  .rn-badge { display: inline-block; font-size: 11px; font-family: ui-monospace, monospace;
+    background: var(--badge-bg); color: var(--badge-fg); border-radius: 3px;
+    padding: 1px 5px; margin: 0 4px 4px 0; }
+  .rn-text { display: block; white-space: pre-wrap; margin-top: 2px; }
+  .rn-doc section.rn-seq section.rn-seq { margin-left: 14px; }
+  #composer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
+    border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+  #composer-inner { max-width: 860px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+  #prompt { flex: 1; min-height: 44px; max-height: 160px; resize: vertical;
+    background: var(--card); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 10px; font: inherit; }
+  select, button { font: inherit; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card); color: var(--fg); padding: 8px 10px; }
+  button#go { background: var(--accent); color: var(--bg); border: none; font-weight: 600; cursor: pointer; }
+  button#go:disabled { opacity: .5; cursor: default; }
+  #status { font-size: 12px; color: var(--muted); padding: 0 16px 6px; min-height: 16px; }
+  #toggles { display: flex; gap: 6px; padding: 0 16px; font-size: 12px; color: var(--muted); }
+  #toggles label { display: flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>desk</h1>
+  <span id="filelabel" style="color: var(--muted); font-size: 12px;">desk/session.rn</span>
+</header>
+<div id="layout">
+  <div id="render">Loading…</div>
+</div>
+<div id="status"></div>
+<div id="composer">
+  <div id="composer-inner">
+    <textarea id="prompt" placeholder="Enter your prompt…"></textarea>
+    <select id="model"></select>
+    <button id="go">Run prompt</button>
+  </div>
+</div>
+<script>
+async function loadRender() {
+  const res = await fetch("/render");
+  document.getElementById("render").innerHTML = await res.text();
+}
+async function loadBackends() {
+  const res = await fetch("/backends");
+  const map = await res.json();
+  const sel = document.getElementById("model");
+  sel.innerHTML = "";
+  for (const [key, label] of Object.entries(map)) {
+    const opt = document.createElement("option");
+    opt.value = key; opt.textContent = label;
+    sel.appendChild(opt);
+  }
+}
+async function run() {
+  const promptEl = document.getElementById("prompt");
+  const text = promptEl.value.trim();
+  if (!text) return;
+  const model = document.getElementById("model").value;
+  const status = document.getElementById("status");
+  const go = document.getElementById("go");
+  go.disabled = true;
+  status.textContent = `Running on ${model}…`;
+  try {
+    const res = await fetch("/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: text, model }),
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      status.textContent = `Error: ${json.error}`;
+    } else {
+      status.textContent = `Done (${model}, sent ${json.packagedLength} chars).`;
+      promptEl.value = "";
+      await loadRender();
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+  } catch (err) {
+    status.textContent = `Request failed: ${err}`;
+  } finally {
+    go.disabled = false;
+  }
+}
+document.getElementById("go").addEventListener("click", run);
+document.getElementById("prompt").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
+});
+loadBackends();
+loadRender();
+</script>
+</body>
+</html>
