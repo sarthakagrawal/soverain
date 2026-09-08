@@ -83,9 +83,18 @@ async function callAgy(model: string, packagedPrompt: string): Promise<string> {
 }
 
 async function callLmStudio(model: string, packagedPrompt: string): Promise<string> {
+	// LM Studio's local server can require a bearer token even on localhost
+	// (a per-install GUI setting, not something `lms` exposes as a CLI flag --
+	// checked: `lms server start --help` has --port/--bind/--cors only). If
+	// LMSTUDIO_API_KEY is set, send it; if the "require API key" toggle is
+	// off, no header is needed at all and this is simply unused.
+	const key = process.env.LMSTUDIO_API_KEY
 	const res = await fetch("http://localhost:1234/v1/chat/completions", {
 		method: "POST",
-		headers: { "content-type": "application/json" },
+		headers: {
+			"content-type": "application/json",
+			...(key ? { authorization: `Bearer ${key}` } : {}),
+		},
 		body: JSON.stringify({
 			model,
 			messages: [{ role: "user", content: packagedPrompt }],
