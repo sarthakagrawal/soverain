@@ -16,7 +16,7 @@ corpus: fourteen sibling rags in this directory, each a file
 
 ## The definition
 
-Explain the appearance from parts that lack it, never explain it away, choosing the stance that predicts most cheaply; then rebut only what you first restated better
+Explain the appearance from parts that lack it, never explain it away, choosing the stance that predicts most cheaply; then rebut only what you first restated better, treat the agent as answerable and never counterfeit a person
 
 ## The doctrine, one rag each
 
