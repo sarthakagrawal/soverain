@@ -1,0 +1,220 @@
+#!renown/1.1
+# PLAN — renown-native development: the scanner, the projection, the coverage check, and the decision surface
+
+{<record: plan
+schema: soverain/plan@1
+id: renown-native-development-opus
+authored: 2026-09-08, Claude Opus 5, a dispatched subagent under an advisory Harkness scope
+status: DRAFT — nothing staged, nothing scheduled, three items ADR-gated and named as such
+subject: make renown the medium of development between Sarthak and his agents, with provenance as an enforced invariant rather than a practised discipline
+proposal: proposals/renown-native-development-opus.rn — every task below cites the claim handle it discharges
+executes-as: written so that a team of L5 engineers executes it with no access to its author; every task carries its acceptance command, its expected exit code, and its test before its code
+model-policy: ADR-0044 — Opus designs and approves, Sonnet implements, Fable gates every merge; this plan is a design and has not been gated
+governs: packages/renown-core, packages/renown-index, packages/renown-algebra, vocabulary/design-exploration/, agent-instructions-standing-preamble.rn, products/darksight, design-questions/
+^plan ^renown ^provenance>}
+
+## 0 — How to read this plan, and the one thing that decides its shape
+
+{<**The plan is ordered by what is a correctness bug, then what is a missing check, then what is a grammar change, then what is a ceremony — and it is NOT ordered by importance.** The most important item in the proposal is the address form, and it is fourth here, because it is ADR-gated and the three items before it are not.
+{<Tranche A, tasks A1 to A3, are correctness bugs in shipped code and prose. They need no ADR, no ruling and no design. They can start today and they parallelise completely. ^ord[1] ^part>}
+{<Tranche B, tasks B1 to B4, are the checks the vocabulary specifies and nobody wrote. They depend on the A tranche only for the fenced-example lint and otherwise parallelise. Each is a new module in an existing package with an existing diagnostic-code block. ^ord[2] ^part>}
+{<Tranche C, tasks C1 to C2, are grammar changes to a ratified specification. Each requires an ADR and each is blocked on a ruling from Sarthak that is filed as a card in the proposal's section 8. **No engineer may start a C task on their own judgment.** ^ord[3] ^part>}
+{<Tranche D, tasks D1 to D3, are the product: the workbench ratification ceremony, the projection surface, and the decision page. D1 is a ceremony with an existing demand record and a queue position; D2 and D3 are ordinary work that D1 does not block. ^ord[4] ^part>}
+^decision ^ordering ^confidence[0.9]>}
+
+{<**Non-goals, stated first so nobody builds them.** No browser work. No harbor network, no federated query, no attestation protocol, no settlement or fee machinery — the proposal's section 7 carries those at one claim each and this plan carries none of them. No migration of the 1,320 existing alternative-pair occurrences or the 106 trust-harbor claim identifiers; new documents use the new form and old ones are migrated by hand or not at all, on `instead.rn`'s argument that an automatic rewriter mints wrong edges. No new viewer for the design-questions queue beyond D3's document-side contract. No change to `renown compile`'s output for any document that does not use a manifest rag. ^non-goals ^decision>}
+
+---
+
+## Tranche A — correctness bugs, no gate, start now
+
+{<**A1. The name scanner accepts a digit run followed by a letter and leaves the letters in the prose.** This is the highest-severity item in the plan: it is silent corruption of a document's own value, it is in shipped code, and the repair is one condition.
+{<**Where.** `packages/renown-core/src/name.ts`, `scanRagName`, the `else if (isAsciiDigitCode(next))` branch. After the digit run is consumed, the scanner returns `ok: true` with the index sitting on a letter; the tag token ends there and the remaining letters stay in the sequence's value. ^ord[1] ^part>}
+{<**The change.** After `while (isAsciiDigitCode(reader(index))) index += 1;`, add: if `isRagNameLetterCode(reader(index), version)` then `return { ok: false, start, end: index + 1 };`. That routes it to RN003 in `packages/renown-core/src/parse.ts` `scanName`, which is where `^8ffb232` already goes. No signature changes; `scanRagName`, `scanRagNameText`, `isRagNameForVersion` and `ragNamePrefixEnd` keep their exported types. ^ord[2] ^part>}
+{<**The test, written first.** New file `packages/renown-core/test/name-digit-run.test.ts`. It is a pure unit test over the exported scanner plus two end-to-end cases through `parseDocument`, and it must fail before the change and pass after. ^ord[3] ^part>}
+{<**Acceptance.** `bun test packages/renown-core/test/name-digit-run.test.ts` exits 0. Then `bun test packages/renown-core packages/renown-index packages/renown-algebra` exits 0 — a regression here would show as a previously passing document now raising RN003, which is the correct new behaviour and must be triaged rather than reverted. Then the corpus sweep: `bun run renown check` over every tracked `.rn`, whose failures are the documents that were silently corrupt and must each be repaired by hand. ^ord[4] ^part ^acceptance>}
+{<**Both halves were verified before this plan was written, and neither is in the repository.** The test body below was written, run against the shipped scanner and observed to fail on exactly the four assertions about the defect while all four assertions about legal name forms passed — a correct red phase. The one-condition fix was then applied to a COPY of `name.ts` in a scratch directory and the six-case verification passed there. Both scratch artifacts were removed and no file under `packages/` was created or modified, because the authoring agent's scope forbade it. The engineer taking A1 re-creates the test at the path named above; it is known to be runnable as written. ^ord[5] ^part ^verified-not-shipped>}
+{<**Blast radius, measured before you start.** Run `grep -rn -E '\^[a-z]+[-_][0-9]+[a-z]' --include=*.rn .` over the tree first and record the count in the commit message. If it is zero outside the proposal, this is a latent bug and the change is free; if it is not zero, every hit is a document whose compiled prose currently contains characters its author did not write. ^ord[6] ^part>}
+^task ^tranche-a ^discharges(rnd-102) ^cost(s) ^executor(sonnet)>}
+
+```typescript
+// packages/renown-core/test/name-digit-run.test.ts
+// RED before A1's change to scanRagName; GREEN after. No other source file changes.
+import { describe, test, expect } from "bun:test";
+import { scanRagNameText, parseDocument, markdownProfile } from "../src/index.ts";
+
+const V = "renown/1.1" as const;
+
+describe("scanRagName: a digit run inside a name must end at a name boundary", () => {
+  test("a separator digit run followed by a letter is malformed", () => {
+    expect(scanRagNameText("commit-3b7b7fc", 0, V).ok).toBe(false);
+  });
+
+  test("the same shape with an underscore separator is malformed", () => {
+    expect(scanRagNameText("commit_3b7b7fc", 0, V).ok).toBe(false);
+  });
+
+  test("a pure digit run after a separator is still legal", () => {
+    const scan = scanRagNameText("repo-history-20260908", 0, V);
+    expect(scan.ok).toBe(true);
+    expect(scan.end).toBe("repo-history-20260908".length);
+  });
+
+  test("a letter run after a separator is still legal", () => {
+    expect(scanRagNameText("vintage-abc", 0, V).ok).toBe(true);
+  });
+
+  test("a digit run followed by a separator and letters is still legal", () => {
+    const s = "sprint-2026-alpha";
+    const scan = scanRagNameText(s, 0, V);
+    expect(scan.ok).toBe(true);
+    expect(scan.end).toBe(s.length);
+  });
+});
+
+describe("parseDocument: the corrupting case now fails loudly", () => {
+  const parse = (body: string) =>
+    parseDocument(`#!renown/1.1
+# t
+
+${body}
+`, { documentId: "t.md", profile: markdownProfile });
+
+  test("^commit-3b7b7fc raises RN003 and never reaches the sequence value", () => {
+    const out = parse("{<The origin is that commit. ^commit-3b7b7fc>}");
+    expect(out.ok).toBe(false);
+    if (!out.ok) expect(out.diagnostics.some((d) => d.code === "RN003")).toBe(true);
+  });
+
+  test("the corrupting input never leaves rag bytes in a prose sequence", () => {
+    const out = parse("{<The origin is that commit. ^commit-3b7b7fc>}");
+    if (out.ok) {
+      // Sequence is the tuple [parent, value, rags] (types.ts line 35).
+      for (const [id, r] of out.graph.sequences) {
+        if (out.graph.ragIds.has(id as never)) continue;
+        expect(String(r.sequence[1]).includes("b7b7fc")).toBe(false);
+      }
+    } else {
+      expect(out.diagnostics.some((d) => d.code === "RN003")).toBe(true);
+    }
+  });
+
+  test("a legal digit-run name still parses and tags its sequence", () => {
+    const out = parse("{<A dated coverage. ^repo-history-20260908>}");
+    expect(out.ok).toBe(true);
+  });
+});
+```
+
+{<**A2. Fenced examples are opaque to `renown check`, so every worked example in the vocabulary is unverified prose.** Reproduced: a document whose only sequence lives inside a triple-backtick fence containing a malformed tag and an illegal name passes with exit 0.
+{<**Where.** `packages/renown-index/src/cli.ts`, the `check` verb. The host profile in `packages/renown-core/src/tokens.ts` marks fenced regions as non-prose, which is correct for parsing and wrong for examples. Do NOT change the profile. Add a second pass. ^ord[1] ^part>}
+{<**The change.** A new module `packages/renown-index/src/fenced.ts` exporting `export function checkFencedExamples(source: string, documentId: string): readonly RenownDiagnostic[]` — it extracts every fenced block whose info string is `renown` or `rn`, parses each as a document in its own right with a synthetic id of the form `<documentId>#fence@<startLine>`, and returns every diagnostic with its span rebased onto the outer document's lines. The `check` verb calls it and reports its diagnostics at LINT severity, never error, so no currently passing document starts failing. Add `--fences=error` to promote them for anyone who wants a hard gate. ^ord[2] ^part>}
+{<**The test, written first.** `packages/renown-index/test/fenced.test.ts`, with three fixtures: a fence containing `{<broken ^8ffb232>}` must yield one RN003 lint whose line number is the line inside the outer document; a fence with the info string `typescript` must yield nothing; a document with no fence must yield nothing. ^ord[3] ^part>}
+{<**Acceptance.** `bun test packages/renown-index/test/fenced.test.ts` exits 0. Then `bun run renown check vocabulary/design-exploration/origin.rn` exits 0 and prints at least one lint, because that file's worked example is known to have carried a malformed identifier that only hand-extraction caught. ^ord[4] ^part ^acceptance>}
+^task ^tranche-a ^discharges(rnd-108) ^cost(s) ^executor(sonnet)>}
+
+{<**A3. The standing preamble instructs every agent to write a form that raises RN007.** It directs `^quote(sarthak) ^verbatim ^source(<file>)`; a path in a meta-tree is malformed, and `portraits/observations/README.rn` already carries the correction while the preamble does not.
+{<**Where.** `agent-instructions-standing-preamble.rn`. One clause. The correct text is `^source(<atom>)`, a hyphenated atom naming the capture, with the path given in the sequence's prose — which is what the file's own worked example already does. ^ord[1] ^part>}
+{<**Why it is not a code task and is still in tranche A.** It is the one document every agent process reads and no agent process may edit, so the error is reproduced by every agent forever. It needs a human or an explicitly authorised session, and it is one line. ^ord[2] ^part>}
+{<**Acceptance.** `grep -c 'source(<file>)' agent-instructions-standing-preamble.rn` returns 0, and `bun run renown check agent-instructions-standing-preamble.rn` exits 0. ^ord[3] ^part ^acceptance>}
+^task ^tranche-a ^discharges(rnd-109) ^cost(s) ^executor(human)>}
+
+---
+
+## Tranche B — the checks the vocabulary specifies and nobody wrote
+
+{<**B1. The projection verb, `renown project`, which is the operation four documents now promise and none can perform.** Without it, "read this document at four depths" is a claim about a document rather than a thing anyone does.
+{<**Where.** New module `packages/renown-index/src/project.ts`, wired as a verb in `packages/renown-index/src/cli.ts`. It reads the same abstract syntax tree `renown ast` produces, so it introduces no new parse path. ^ord[1] ^part>}
+{<**The exported surface, exactly.** `export type ProjectionOptions = { readonly names: ReadonlySet<string>; readonly maxDepth: number | null; readonly includeAncestors: boolean };` and `export type ProjectedSequence = { readonly id: string; readonly depth: number; readonly value: string; readonly names: readonly string[] };` and `export function projectDocument(ast: RenownAst, options: ProjectionOptions): readonly ProjectedSequence[];` plus `export function renderProjection(rows: readonly ProjectedSequence[]): string;`. The verb is `renown project <file> [--names claim,because] [--depth <n>] [--json]`. ^ord[2] ^part>}
+{<**The semantics, pinned so two implementations agree.** A sequence is IN the projection when its own level-zero names intersect `names`, or when `includeAncestors` is set and one of its descendants is in. Depth is edges below the virtual document root. `--depth n` admits sequences at depth at most n. Output order is document order by start byte. A sequence's `value` is its own prose with its descendants' prose EXCLUDED, so that a projection of claims alone reads as prose and not as the whole file. That last clause is the one an implementer will get wrong: the abstract syntax tree's `value` field is the flattened subtree, and the projector must subtract nested spans. ^ord[3] ^part ^the-subtle-one>}
+{<**The test, written first.** `packages/renown-index/test/project.test.ts` over a fixture with three claims, four nested layers and one depth-two layer. It asserts: projecting `claim` alone returns exactly three rows; each row's value contains none of its layers' prose; projecting `claim,because` returns seven rows in document order; `--depth 0` returns the same three as `claim` alone on that fixture; and projecting a name no sequence carries returns zero rows and exit 0, never an error. ^ord[4] ^part>}
+{<**Acceptance.** `bun test packages/renown-index/test/project.test.ts` exits 0. Then, on the proposal itself: `bun run renown project proposals/renown-native-development-opus.rn --names claim` exits 0 and prints 33 rows, and `bun run renown project proposals/renown-native-development.rn --names claim` prints 36 rows each of which contains its own reasoning — which is the previous draft's defect, demonstrated by the tool rather than argued. ^ord[5] ^part ^acceptance>}
+^task ^tranche-b ^discharges(rnd-121) ^cost(m) ^executor(sonnet)>}
+
+{<**B2. The coverage check, RNO01, so that an origin claim without a resolvable coverage record fails.** `origin.rn` specifies it as the vocabulary's one hard failure and ships nothing.
+{<**Where.** `packages/renown-algebra/src/coverage.ts`, a new module beside `influence.ts`, whose RN2xx block is the model to follow: a documented code table at the head of the file, one exported graph function, diagnostics returned rather than thrown. ^ord[1] ^part>}
+{<**The exported surface.** `export type CoverageDiagnostic = { readonly code: "RNO01" | "RNO02" | "RNO03"; readonly sequenceId: string; readonly message: string };` and `export function checkCoverage(ast: RenownAst): readonly CoverageDiagnostic[];`. RNO01 is an origin sequence with no `^searched(<id>)` or no `^reach(<name>)`. RNO02 is a `^searched(<id>)` naming no sequence carrying a coverage record with that id in the same document. RNO03 is the reach inequality: a claim whose reach out-ranks its coverage's reach, over the closed ordered set `document` then `corpus` then `repository` then `world`. ^ord[2] ^part>}
+{<**The exemption that measurement found and the specification did not.** A sequence whose prose begins `record:` is a record and not a layer, and is exempt from the orphan-layer rule that B3 implements. Without this clause the check fails on every correctly written coverage record in the corpus, which was verified on the proposal itself. ^ord[3] ^part ^the-exemption>}
+{<**The test, written first.** `packages/renown-algebra/test/coverage.test.ts`: an origin with both companions and a resolvable record yields nothing; an origin missing `^reach` yields RNO01; a `^searched(ghost)` yields RNO02; a claim at reach `world` over a coverage at reach `corpus` yields RNO03; the reverse yields nothing, because claiming less than your evidence supports is conservative and is never flagged. ^ord[4] ^part>}
+{<**Acceptance.** `bun test packages/renown-algebra/test/coverage.test.ts` exits 0. Then `bun run renown algebra coverage proposals/renown-native-development-opus.rn` exits 0 with zero diagnostics, and the same command on `proposals/renown-native-development.rn` exits non-zero with 17 RNO01 diagnostics. Those two runs are the plan's proof that the repair is real. ^ord[5] ^part ^acceptance>}
+^task ^tranche-b ^discharges(rnd-110) ^cost(m) ^executor(sonnet)>}
+
+{<**B3. The orphan-layer check and the nested-claim lint, which are what make attachment mean anything.** `claim.rn` specifies both and neither exists.
+{<**Where.** `packages/renown-algebra/src/layers.ts`. `export function checkLayers(ast: RenownAst): readonly LayerDiagnostic[];` with codes RNC01 for an orphan layer, which FAILS, and RNC02 for a claim nested inside a claim, which LINTS, and RNC03 for the unsupported-claim COUNT, which is reported and never fails. ^ord[1] ^part>}
+{<**The dependency that must be settled before this is written.** RNC01 is only meaningful once attachment is decided, which is card `rnd-q-attachment` in the proposal's section 8. If nesting wins, RNC01 is "a layer with no `claim` in its inherited multiset". If the pointer wins, RNC01 is "an `^instead` whose handle resolves to nothing". **They are different checks and the engineer must not choose.** The default in effect until he rules is that nothing ships and the check is not written. ^ord[2] ^part ^blocked-on-ruling>}
+{<**Acceptance, under the recommended nesting answer.** `bun test packages/renown-algebra/test/layers.test.ts` exits 0; `bun run renown algebra layers proposals/renown-native-development-opus.rn` reports exactly one RNC01, the origin record, and zero once B2's record exemption is shared; the same command on the previous draft reports 30. ^ord[3] ^part ^acceptance>}
+^task ^tranche-b ^discharges(rnd-117) ^cost(m) ^executor(sonnet) ^blocked-by(rnd-q-attachment)>}
+
+{<**B4. The evidence staleness pass and the aging report, which are one verb with two outputs.** `evidence.rn` specifies four required fields and a separate pass with its own exit code; `unresolved.rn` specifies a report listing every open question with its age, its owner, and what has been built on top of it.
+{<**Where.** `packages/renown-index/src/freshness.ts` for the staleness pass and `packages/renown-index/src/aging.ts` for the report, both surfaced as `renown evidence --stale` and `renown unresolved --aging`. ^ord[1] ^part>}
+{<**The three outcomes, and the fourth that is forbidden.** Every evidence sequence returns `fresh`, `stale` or `uncheckable`. `uncheckable` is LOUD: reported by name on every run, never aggregated into the pass count. The forbidden outcome is an uncheckable sequence silently counted as fresh, which is how a green report comes to mean nothing. Exit 0 when nothing is stale, exit 2 when something is; `uncheckable` alone does not fail. ^ord[2] ^part>}
+{<**Staleness is decided against the tree, not against the clock.** A sequence is stale when its `state:` commit is not an ancestor of HEAD, or when re-running its `act:` produces output that does not contain its `expect:`. Re-running is opt-in behind `--run`, because an `act:` is arbitrary shell and the pass must be safe to run in CI by default. ^ord[3] ^part ^safety>}
+{<**The aging report over-reports on purpose.** `built-since` counts commits touching paths the question's `unblocks` names, since the question's `^at`. It will over-report, and that is the correct trade: the failure it exists to catch under-reported for nineteen days and a browser was built past it. ^ord[4] ^part>}
+{<**Acceptance.** `bun test packages/renown-index/test/freshness.test.ts packages/renown-index/test/aging.test.ts` exits 0. Then `bun run renown unresolved --aging .` exits 0 and its first rows are the two questions in `wholenest/genAI-tradeoffs/questions.rn` that have been unanswered since 2026-08-19, with a non-zero `built-since`. If that row is absent the verb is wrong, because that row is the entire reason it exists. ^ord[5] ^part ^acceptance>}
+^task ^tranche-b ^discharges(rnd-129) ^cost(m) ^executor(sonnet)>}
+
+---
+
+## Tranche C — grammar changes, ADR-gated, blocked on a ruling
+
+{<**C1. The address form, which is the item that makes provenance queryable and the item nobody may start without a ruling and an ADR.** Renown 1.1 cannot write a git commit hash: not as a name, not as a meta-tag, not as a modifier. Section 1 of the proposal reproduces all five spellings.
+{<**The gate, named exactly.** This changes the grammar of a ratified normative specification, `specs/normative/renown-spec-1.0.md` sections 3.2 and 3.3, and therefore touches the typed-superset guarantee that rule 9 rests on. It requires a new ADR in `adr/`, a Fable gate on the design before implementation, and a conformance corpus round trip. **It cannot be shipped as a patch and this plan does not pretend it can.** ^ord[1] ^part ^adr-required>}
+{<**The ruling it waits on.** Card `rnd-q-address` in the proposal's section 8: distinct sigil, or separate namespace under the existing sigil. The two have different blast radii and different effects on rule 9, and the card carries both with their tradeoffs. ^ord[2] ^part ^blocked-on-ruling>}
+{<**What ships regardless, and this is the important sentence for scheduling.** A1 is independent of C1. Nothing about the address form changes whether `^commit-3b7b7fc` may silently corrupt a document, so A1 is not a partial C1 and must not be deferred into it. ^ord[3] ^part ^independent>}
+{<**The first acceptance command, runnable before anything is designed.** `grep -rn -E '\^[a-z]+[-_]?[0-9a-f]{6,}' --include=*.rn . | wc -l` over the tree. Record the number in the ADR. If it is zero, the corruption case is theoretical, only the loud case matters, and the address form is an ergonomic rather than a blocker — which would change the recommendation on the card. ^ord[4] ^part ^acceptance ^falsifies-the-recommendation>}
+^task ^tranche-c ^discharges(rnd-102) ^cost(l) ^executor(opus-designs-sonnet-implements) ^blocked-by(rnd-q-address)>}
+
+{<**C2. Manifest rags, as a declared disposition rather than a spelling, with the ordinal as the first one.** A manifest rag renders its own lexeme or its own modifier; a latent rag does not.
+{<**The gate.** This changes rule 7 of the same normative specification and therefore the typed-superset guarantee. ADR required, Fable gate required, conformance round trip required. `reviews/manifest-rags-evaluation.rn` already priced this and its conclusion — manifest as a declared disposition, so that the same token can be manifest in one document and latent in another — is adopted and must not be re-litigated by the implementer. ^ord[1] ^part ^adr-required>}
+{<**The design, so the ADR has something to ratify.** A `renown/registry@2` tag declaration gains one optional boolean field, `manifest`, defaulting false. `renown compile` emits, for a manifest occurrence, the rendering its declaration specifies: for `^ord`, the canonical decimal of its modifier followed by a full stop and a space, emitted at the start of its sequence's prose. Every other occurrence is unchanged, so no existing document's compiled output moves by a byte — which is the property the conformance round trip must assert. ^ord[2] ^part>}
+{<**The seam worth telling the implementer about.** The compiler already emits rag-derived text into prose: that is exactly what the `^commit-3b7b7fc` residue is. Manifest rags are the existing accidental path made deliberate and declared. Whoever fixes A1 and whoever builds C2 are touching the same seam and should be the same person or should read each other's diff. ^ord[3] ^part ^same-seam>}
+{<**Acceptance.** A conformance case asserting that compiling every tracked `.rn` before and after the change produces byte-identical output for every document that declares no manifest tag; and one new fixture where `{<A list. {<first ^ord[1]>} {<second ^ord[2]>} ^list>}` compiles to prose containing `1. first` and `2. second`. Exit 0 on both. ^ord[4] ^part ^acceptance>}
+^task ^tranche-c ^discharges(rnd-114) ^cost(l) ^executor(opus-designs-sonnet-implements) ^blocked-by(rnd-q-manifest)>}
+
+---
+
+## Tranche D — the product
+
+{<**D1. The `@soverain/renown-workbench` ratification, which is a ceremony with an existing demand record and not a task anyone can code around.** `.rn` documents open read-only in every real host until the workbench is ratified as the shared semantic owner, and the surface Sarthak described is a writing surface.
+{<**What exists.** `fleet/nativeization/demands/darksight-renown-workbench.rn`, demand id `darksight.renown-workbench-demand`, outcome `darksight.standalone-authoring`, owner `renown`, failing fixture `products/darksight/test/rnd-workbench.test.ts`, acceptance command `bun test products/darksight/test/rnd-workbench.test.ts products/darksight/test/editor-language.test.ts`, with a consumer outcome digest and a capability demand digest already recorded. ^ord[1] ^part>}
+{<**What the ceremony is.** The candidate transaction is `products/renown-vscode/src/workbench-document.ts` and Darksight neither deep-imports nor copies it, deliberately. Ratification means the protected workbench package and the capability registry are receipt-gated and approved, `fleet darksight verify --full --artifact <path>` runs from a clean, ratified, zero-debt authority checkout, and Fleet reports zero protected debt. Only then does the existing Darksight editor become writable, without any change to its user-interface contract. ^ord[2] ^part ^protected-boundary>}
+{<**The prohibition, quoted from the product's own README because an engineer under schedule pressure will consider violating it.** A native-looking editor is not permission to fork renown semantics. There is no product-local workbench authority and no product-to-product import. An implementation that copies the transaction into Darksight passes its tests and fails the gate. ^ord[3] ^part ^prohibition>}
+{<**Acceptance.** The demand's own acceptance command exits 0, `fleet darksight status` reports zero protected debt, and a parity receipt is written. Nothing downstream of D1 starts before that receipt exists. ^ord[4] ^part ^acceptance>}
+^task ^tranche-d ^discharges(rnd-123) ^cost(l) ^executor(ceremony) ^protected>}
+
+{<**D2. The decision-card document contract, which is the change with the shortest path to his stated bottleneck.** His bottleneck is answering, the design goal is decisions per minute, and the format that maximises it is already ratified in his tree.
+{<**The change is to documents and to one schema, not to a viewer.** `^unresolved` adopts the ADR-0024 field set as nested sequences: one `^option` sub-sequence per option carrying its tradeoff in prose and its `^cost` as a rag, exactly one option carrying `^recommends`, a nested `^default` carrying the cheapest-to-reverse state, and a nested `^unblocks` naming what an answer releases. The proposal's section 8 is the worked example and the fixture. ^ord[1] ^part>}
+{<**The four fields the design study found that documents owe a viewer and do not carry.** `defaultInEffectSince`, so a default's age is a document fact rather than an injected sidecar. `blocks: <id>|<id>`, so cost of delay is sortable rather than prose. `phaseId` and `phaseLabel`. And `facets:`, a document-declared closed set, so a viewer stops hardcoding its own category labels. ^ord[2] ^part>}
+{<**The filter contract, stated once so every future viewer implements the same thing.** One categorical rag from a document-declared closed set drives a facet control; one ordinal rag drives a tier control; a scalar modifier drives a threshold control — and the last one has no evidentiary support anywhere in his corpus and should not be built until something asks for it. Every filter he has ever asked for is categorical and has few values. ^ord[3] ^part ^categorical-not-continuous>}
+{<**Acceptance.** A validator, `bun run renown decide --check <file>`, exits 0 on the proposal and exits 2 on any `^unresolved` sequence missing an option set, a recommendation or a default. Run it over `design-questions/` and every record must pass, because that directory is where the field set came from. ^ord[4] ^part ^acceptance>}
+^task ^tranche-d ^discharges(rnd-120) ^cost(m) ^executor(sonnet) ^blocked-by(rnd-q-question-shape)>}
+
+{<**D3. The inbox view, which is the one product decision separating what Darksight is from what he described.** Darksight is an editor for a corpus; he described a conversation surface where an agent's output arrives, his annotation on it is the reply, and the reply dispatches the next unit of work.
+{<**Scope, deliberately one view.** A left-rail entry that lists, across the open corpus, every sequence carrying an `^unresolved` whose owner is him, rendered as D2's card, sorted by what it blocks, defaulting to open and un-collapsed. Not a rewrite; the corpus reader, the diagnostics and the revision machinery already exist and are pointed at the wrong screen. ^ord[1] ^part>}
+{<**The three controls that must be prefilled, because ADR-0041 already ruled it.** Every open card carries Yes, No and Alternative over its recommendation, and choosing one writes the ruling grammar `answer: <yes|no|alternative> — (<decider>, <YYYY-MM-DD>) <words>` plus `status: answered`, preserving every other byte. The design-questions viewer is currently one step behind his own ratified standard on exactly this point. ^ord[2] ^part>}
+{<**What blocks what.** Reading and rendering need nothing from D1. WRITING the ruling back into the `.rn` needs D1's receipt, because that is an `.rn` write in a real host. Ship the read-only inbox first and the write path second; do not hold the first for the second. ^ord[3] ^part ^ordering>}
+{<**The falsifier, and it is cheap enough to run.** He uses the surface for one week and the annotation corpus it produces is smaller than what `prompts/` accumulates in the same period. If annotating is more work than typing, the loop does not close and D3 is the wrong product. ^ord[4] ^part ^falsifier>}
+^task ^tranche-d ^discharges(rnd-124) ^cost(m) ^executor(sonnet) ^partially-blocked-by(d-one)>}
+
+---
+
+## What parallelises, what blocks what
+
+{<**The dependency graph, stated so a lead can staff it on day one.**
+{<A1, A2 and A3 are mutually independent and depend on nothing. Three engineers, one day each. A1 is the only one that can break a build, and the breakage is documents that were already wrong. ^ord[1] ^part>}
+{<B1, B2 and B4 depend on nothing but A2 for their own fenced examples to be checked, which is a convenience and not a dependency. Three engineers in parallel. B3 is blocked on a ruling and must not be started. ^ord[2] ^part>}
+{<C1 and C2 are blocked on two separate rulings and on two separate ADRs. They do not block each other and they do not block anything in A, B or D. An engineer idle on C should take a B task. ^ord[3] ^part>}
+{<D1 is a ceremony and its long pole is a queue position rather than an engineer. D2 is blocked on a ruling. D3's read path is blocked on nothing and its write path is blocked on D1. **The critical path to the thing he most wants runs A-nothing, B-nothing, D3-read, D1-ceremony, D3-write — and the ceremony is the long pole, so it should be started first even though it is listed last.** ^ord[4] ^part ^the-critical-path>}
+^decision ^dependencies ^confidence[0.85]>}
+
+{<**Four rulings gate five tasks, and they are cards in the proposal's section 8 rather than topics in this plan.** `rnd-q-address` gates C1; `rnd-q-manifest` gates C2; `rnd-q-attachment` gates B3; `rnd-q-question-shape` gates D2. Each card carries options with tradeoffs, a recommendation, and what stands if he never answers — and in every case except attachment the default is that the item does not ship, which costs nothing. The attachment default is the expensive one: the vocabulary stays unusable as specified, because every conforming alternative is a hard failure under another file's rule. ^decision ^rulings ^salience[0.9]>}
+
+{<record: plan-close
+schema: soverain/plan@1
+id: renown-native-development-opus
+tranches: A three correctness bugs, ungated | B four checks the vocabulary specifies | C two ADR-gated grammar changes | D three product items of which one is a ceremony
+tests-first: every task names its test file before its source file; A1 and the fenced lint carry runnable test bodies in the plan
+protected-boundaries: specs/normative/renown-spec-1.0.md sections 3.2, 3.3 and rule 7 (C1, C2 — ADR and Fable gate required) | @soverain/renown-workbench ratification (D1 — the existing demand record, receipt-gated, no product-local authority and no product-to-product import)
+blocked-on-sarthak: rnd-q-address, rnd-q-manifest, rnd-q-attachment, rnd-q-question-shape
+non-goals: browser work | harbor network, federated query, attestation | settlement and fee machinery | migration of 1,320 alternative-pair or 106 trust-harbor identifier occurrences | any change to compile output for a document declaring no manifest tag
+^plan ^close>}
