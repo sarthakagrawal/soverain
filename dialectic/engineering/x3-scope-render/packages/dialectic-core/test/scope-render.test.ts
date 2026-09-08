@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import {
   ScopeRenderError,
@@ -20,12 +21,50 @@ function workspace(): string {
   return root;
 }
 
+function repositoryRoot(): string {
+  return resolve(import.meta.dir, "../../../../../..");
+}
+
+function stagedRoot(): string {
+  return resolve(import.meta.dir, "../../..");
+}
+
+function copyRuntimeWorkspace(): string {
+  const scratch = join(stagedRoot(), "scratch");
+  mkdirSync(scratch, { recursive: true });
+  const root = mkdtempSync(join(scratch, "cli-patch-"));
+  const copy = (relativePath: string): void => {
+    const source = join(repositoryRoot(), relativePath);
+    const target = join(root, relativePath);
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(source, target, { recursive: true });
+  };
+  copy("packages/dialectic-core/src");
+  copy("packages/harkness-core/src");
+  copy("packages/harkness-run/src");
+  copy("scopes/dialectic/_shared.ts");
+  cpSync(
+    join(stagedRoot(), "packages/dialectic-core/src/scope-render.ts"),
+    join(root, "packages/dialectic-core/src/scope-render.ts"),
+  );
+  const patchPath = join(root, "dialectic/engineering/x3-scope-render/packages/dialectic-core/src/cli.ts.patch");
+  mkdirSync(dirname(patchPath), { recursive: true });
+  cpSync(join(stagedRoot(), "packages/dialectic-core/src/cli.ts.patch"), patchPath);
+  mkdirSync(join(root, "dialectic", "build-a", "sibling"), { recursive: true });
+  writeFileSync(join(root, "dialectic", "build-a", "sibling", "existing.txt"), "read-only sibling\n", "utf8");
+  mkdirSync(join(root, "portraits", "observations"), { recursive: true });
+  writeFileSync(join(root, "portraits", "observations", "existing.rn"), "standing observation\n", "utf8");
+  mkdirSync(join(root, "renown-agent-logs"), { recursive: true });
+  writeFileSync(join(root, "renown-agent-logs", "existing.rn"), "standing log\n", "utf8");
+  return root;
+}
+
 describe("dialectic scope render", () => {
   test("renders read-all plus one exact per-run write subtree", () => {
     const source = renderScopeModule("build-a", "soul-gandhi");
-    expect(source).toContain('pattern: "dialectic/build-a/soul-gandhi/**"');
-    expect(source).toContain('operations: ["fs.read", "fs.list"]');
-    expect(source).toContain('operations: ["fs.write", "fs.create", "fs.delete"]');
+    expect(source).toContain('from "../../../scopes/dialectic/_shared.js"');
+    expect(source).toContain('["dialectic/build-a/soul-gandhi"]');
+    expect(source).not.toContain("dialectic/build-a/**");
     expect(writeSubtree("build-a", "soul-gandhi")).toBe("dialectic/build-a/soul-gandhi/**");
   });
 
@@ -68,7 +107,7 @@ describe("dialectic scope render", () => {
     expect(result.record).toContain("run-set: dialectic scope render build-a run-1");
     expect(result.record).toContain(`grounding-digest: ${"a".repeat(64)}`);
     expect(seen?.args).toContain("ground");
-    expect(seen?.args).toContain(join(root, "dialectic", "build-a", "run-1", "scope.ts"));
+    expect(seen?.args).toContain(result.modulePath);
   });
 
   test("preserves a denied grounding as exit 1 and a denied record", () => {
@@ -82,6 +121,61 @@ describe("dialectic scope render", () => {
     expect(result.exitCode).toBe(1);
     expect(result.ok).toBe(false);
     expect(result.record).toContain("grounding: denied");
+  });
+
+  test("refuses a module path whose canonical parent escapes the workspace", () => {
+    const root = workspace();
+    const outside = mkdtempSync(join(tmpdir(), "dialectic-scope-render-outside-"));
+    mkdirSync(join(root, "dialectic"), { recursive: true });
+    symlinkSync(outside, join(root, "dialectic", "build-a"), "dir");
+    expect(() =>
+      runScopeRender({
+        role: "build-a",
+        run: "escaped",
+        workspace: root,
+        runner: () => ({ status: 0, stdout: '{"ok":true}\n', stderr: "" }),
+      }),
+    ).toThrow(/escapes workspace/);
+    expect(existsSync(join(outside, "escaped", "scope.ts"))).toBe(false);
+  });
+
+  test("applies the staged CLI patch and runs scope render end to end", () => {
+    const root = copyRuntimeWorkspace();
+    try {
+      const patchPath = join(root, "dialectic/engineering/x3-scope-render/packages/dialectic-core/src/cli.ts.patch");
+      const applied = spawnSync("git", ["apply", "-p0", patchPath], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(applied.status, applied.stderr).toBe(0);
+
+      const cliPath = join(root, "packages/dialectic-core/src/cli.ts");
+      const run = spawnSync(
+        process.execPath,
+        [cliPath, "scope", "render", "build-a", "patch-run", "--workspace", root, "--principal", "patch-test", "--json"],
+        {
+          cwd: root,
+          env: { ...process.env, SOVERAIN_HOME: join(root, ".home") },
+          encoding: "utf8",
+        },
+      );
+      expect(run.status, run.stderr).toBe(0);
+      const payload = JSON.parse(run.stdout) as {
+        readonly ok: boolean;
+        readonly writeSubtree: string;
+        readonly grounding: { readonly writeSubtrees: readonly string[] };
+        readonly record: string;
+      };
+      expect(payload.ok).toBe(true);
+      expect(payload.writeSubtree).toBe("dialectic/build-a/patch-run/**");
+      expect(payload.grounding.writeSubtrees).toContain("dialectic/build-a/patch-run");
+      expect(payload.grounding.writeSubtrees).not.toContain("dialectic/build-a");
+      expect(payload.grounding.writeSubtrees).toContain("portraits/observations");
+      expect(payload.grounding.writeSubtrees).toContain("renown-agent-logs");
+      expect(payload.record).toContain("run-set: dialectic scope render build-a patch-run");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("record renderer exposes the grounding receipt fields", () => {

@@ -1,46 +1,73 @@
 #!renown/1.1
-# Engineering report — X3 scope render
+# Engineering report — X3 scope render, second round
 
 {<record: engineering
 schema: soverain/dialectic-engineering@1
-id: eng-x3-scope-render-luna
+id: eng-x3-scope-render-luna-2
 experiment: X3-scope-declaration
-agent: eng-x3-scope-render-luna
+agent: eng-x3-scope-render-luna-2
 model: gpt-5.6-luna
 worktree: /Users/atlantic-01/dev/soverain2/.worktrees/dd-eng-x3-scope-render
 branch: dd/eng-x3-scope-render
-base: 7e54b58
-grounding: {"ok":true,"policyDigest":"25b3749020fcd0b7dece8b31b4e8ef4b234272c11855366a0cdf73bb1361dab6","workspaceId":"ws:c289b5a00344912b3376d0596f28bc4a78c0baa7066b3b13182707581391d5bd","groundingRevision":"1","planDigest":"a183e55bd952fef0a840d95cd726f08bbf38272fffb290764c667e0c71ed90c2","decisions":2473,"writeSubtrees":["portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
-files-staged: dialectic/engineering/x3-scope-render/packages/dialectic-core/src/scope-render.ts | dialectic/engineering/x3-scope-render/packages/dialectic-core/test/scope-render.test.ts | dialectic/engineering/x3-scope-render/packages/dialectic-core/src/cli.ts.patch | dialectic/engineering/x3-scope-render/report.rn | portraits/observations/2026-09-08-1750-gpt-5-6-luna-eng-x3-scope-render-luna.rn | renown-agent-logs/2026-09-08-1750-gpt-5-6-luna-eng-x3-scope-render-luna.rn
-tests-run: bun test dialectic/engineering/x3-scope-render (exit 0) | bunx tsc --noEmit on scope-render.ts (exit 0) | git apply --check on cli.ts.patch (exit 0)
+base: c902c9d
+grounding: {"ok":true,"policyDigest":"25b3749020fcd0b7dece8b31b4e8ef4b234272c11855366a0cdf73bb1361dab6","workspaceId":"ws:c289b5a00344912b3376d0596f28bc4a78c0baa7066b3b13182707581391d5bd","groundingRevision":"1","planDigest":"80bcf4d39930705001892a5af87cb9bcd52b01f58de61f382dec01c0a6fc6747","decisions":2484,"writeSubtrees":["dialectic/engineering","dialectic/engineering/x3-scope-render","dialectic/engineering/x3-scope-render/packages","dialectic/engineering/x3-scope-render/packages/dialectic-core","dialectic/engineering/x3-scope-render/packages/dialectic-core/src","dialectic/engineering/x3-scope-render/packages/dialectic-core/test","portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
+files-staged: dialectic/engineering/x3-scope-render/packages/dialectic-core/src/scope-render.ts | dialectic/engineering/x3-scope-render/packages/dialectic-core/test/scope-render.test.ts | dialectic/engineering/x3-scope-render/packages/dialectic-core/src/cli.ts.patch | dialectic/engineering/x3-scope-render/report.rn | portraits/observations/2026-09-08-2140-gpt-5-6-luna-eng-x3-scope-render-luna-2.rn | renown-agent-logs/2026-09-08-2140-gpt-5-6-luna-eng-x3-scope-render-luna-2.rn
+tests-run: bun test dialectic/engineering/x3-scope-render exit 0, 7 pass | bunx tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --types node --skipLibCheck dialectic/engineering/x3-scope-render/packages/dialectic-core/src/scope-render.ts exit 0 | git apply --check -p0 dialectic/engineering/x3-scope-render/packages/dialectic-core/src/cli.ts.patch exit 0 | hark ground scratch probe exit 0 | symlink escape probe exit 0 | Renown checks exit 0
 ^engineering>}
 
 ## What was built
 
-{<The renderer accepts a role and run ^fact ^built>}
+{<The renderer now composes shared role policy ^fact ^built>}
 
-{<It writes one per-run scope module ^fact ^built>}
+{<The run prefix is exact and role-local ^fact ^isolation>}
 
-{<It grants workspace reads ^fact ^read-set>}
+{<The writer canonicalizes before mutation ^fact ^safety>}
 
-{<It grants one dialectic write subtree ^fact ^write-set>}
+{<The staged test applies the CLI patch ^fact ^integration>}
 
-{<It invokes hark ground and preserves the JSON receipt ^fact ^grounding>}
-
-{<It emits complete build-record lines ^fact ^record>}
+{<Grounding still prints the JSON receipt ^fact ^grounding>}
 
 ## Why the change was necessary
 
 {<Handwritten templates fixed roles but not runs ^judgment ^confidence[0.95] ^gap>}
 
-{<Hark ground consumed modules but did not generate them ^judgment ^confidence[0.95] ^gap>}
+{<Hark ground consumed templates but did not generate them ^judgment ^confidence[0.95] ^gap>}
 
-{<The renderer closes that missing generator step ^judgment ^confidence[0.95] ^new>}
+{<The old writer trusted lexical paths ^judgment ^confidence[0.98] ^hazard>}
+
+## Second round
+
+{<"Grounding accepts a wider role subtree while recording the requested run" ^fact ^source(sol-review) ^blocking>}
+
+{<The generator passes only the exact role-run prefix to shared role ^fact ^fix>}
+
+{<"Generated scopes omit both standing write grants" ^fact ^source(sol-review) ^blocking>}
+
+{<The generator imports role from scopes/dialectic/_shared.ts ^fact ^fix>}
+
+{<"The module write follows escaping symlinks" ^fact ^source(sol-review) ^blocking>}
+
+{<The writer resolves ancestors and rejects outside targets ^fact ^fix>}
+
+{<"Tests bypass the staged CLI patch" ^fact ^source(sol-review) ^amend>}
+
+{<The integration test applies the patch before invocation ^fact ^fix>}
+
+## What existing tools could not do
+
+{<Hark ground had no per-run module generator ^judgment ^confidence[0.98] ^gap>}
+
+{<Role templates could not name a fresh run without code ^judgment ^confidence[0.98] ^gap>}
 
 ## What I would change
 
-{<Add schema validation for generated build records ^idea ^confidence[0.9] ^follow-up>}
+{<A future pass should validate build-record fields before emission ^judgment ^confidence[0.85] ^follow-up>}
 
-{<Keep grounding behind the existing hark contract ^decision ^compatibility>}
+{<The shared policy helper should remain the single grant authority ^judgment ^confidence[0.95] ^decision>}
 
-{<Keep manual templates during the X3 comparison ^decision ^experiment>}
+{<record: ground-probe
+schema: soverain/dialectic-ground-probe@1
+workspace: dialectic/engineering/x3-scope-render/scratch/manual-ground
+module: dialectic/build-a/manual-run/scope.ts
+receipt: {"ok":true,"policyDigest":"b2c390757d01358e9681a6caf0ac1dfe66f8ca3c2aa14e37e2c29a5bffaee7ed","workspaceId":"ws:1ee444c65458480df4f353f60a743abe5a4917db8dae095b0ff74d4f793bf024","groundingRevision":"1","planDigest":"cf0187642876dd69fd500dda9dbb83ac265da3bf1eb3418522093c02a7dbed21","decisions":25,"writeSubtrees":["dialectic/build-a/manual-run","portraits","portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
+^grounding ^receipt>}

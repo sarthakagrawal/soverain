@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const TOKEN = /^[A-Za-z][A-Za-z0-9-]*$/u;
 const DEFAULT_CORE_IMPORT = "../../../packages/harkness-core/src/index.js";
+const SHARED_SCOPE_IMPORT = "../../../scopes/dialectic/_shared.js";
 
 export interface GroundCommandResult {
   readonly status: number | null;
@@ -76,28 +77,19 @@ export function moduleRelativePath(role: string, run: string): string {
 }
 
 export function renderScopeModule(role: string, run: string, coreImport = DEFAULT_CORE_IMPORT): string {
-  const subtree = writeSubtree(role, run);
-  return `import { orScope, scope } from ${JSON.stringify(coreImport)};
-import type { Rule, ScopeTemplate } from ${JSON.stringify(coreImport)};
+  const checkedRole = checkedToken("role", role);
+  const checkedRun = checkedToken("run", run);
+  const prefix = `dialectic/${checkedRole}/${checkedRun}`;
+  return `import { role as defineRole } from ${JSON.stringify(SHARED_SCOPE_IMPORT)};
+import type { ScopeTemplate } from ${JSON.stringify(coreImport)};
 
-const READ_RESOURCES: Rule = { op: "always" };
-const WRITE_RESOURCES: Rule = { op: "glob", field: "resource", pattern: ${JSON.stringify(subtree)} };
+const generatedScope: ScopeTemplate = defineRole(
+  ${JSON.stringify(`dialectic-${checkedRole}-run`)},
+  ${JSON.stringify(`Generated per-run scope for ${prefix}; compose the shared standing grants.`)},
+  [${JSON.stringify(prefix)}],
+);
 
-const readWorkspace: ScopeTemplate = scope({
-  noun: "dialectic-read",
-  guidance: "Read and list every file in the workspace before the run.",
-  operations: ["fs.read", "fs.list"],
-  resources: READ_RESOURCES,
-});
-
-const writeRun: ScopeTemplate = scope({
-  noun: "dialectic-write",
-  guidance: ${JSON.stringify(`Create, write and delete under ${subtree}.`)},
-  operations: ["fs.write", "fs.create", "fs.delete"],
-  resources: WRITE_RESOURCES,
-});
-
-export default orScope(readWorkspace, writeRun);
+export default generatedScope;
 `;
 }
 
@@ -167,27 +159,76 @@ function receiptFrom(stdout: string): GroundingReceipt {
   return value as GroundingReceipt;
 }
 
+function isErrno(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === code;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function canonicalWritePath(target: string): string {
+  const missing: string[] = [];
+  let candidate = target;
+  while (true) {
+    try {
+      return join(realpathSync(candidate), ...missing);
+    } catch (error) {
+      if (!isErrno(error, "ENOENT")) throw new ScopeRenderError(`module path cannot be resolved: ${errorMessage(error)}`);
+      try {
+        if (lstatSync(candidate).isSymbolicLink()) {
+          throw new ScopeRenderError(`module path contains a dangling symlink: '${candidate}'`);
+        }
+      } catch (lstatError) {
+        if (lstatError instanceof ScopeRenderError) throw lstatError;
+        if (!isErrno(lstatError, "ENOENT")) {
+          throw new ScopeRenderError(`module path cannot be inspected: ${errorMessage(lstatError)}`);
+        }
+      }
+      const parent = dirname(candidate);
+      if (parent === candidate) throw new ScopeRenderError(`module path has no existing ancestor: '${target}'`);
+      missing.unshift(basename(candidate));
+      candidate = parent;
+    }
+  }
+}
+
+function isWithin(root: string, target: string): boolean {
+  const distance = relative(root, target);
+  return distance === "" || (distance !== ".." && !distance.startsWith(`..${sep}`) && !isAbsolute(distance));
+}
+
 export function runScopeRender(options: ScopeRenderOptions): ScopeRenderResult {
   const checkedRole = checkedToken("role", options.role);
   const checkedRun = checkedToken("run", options.run);
-  const workspace = resolve(options.workspace);
+  const requestedWorkspace = resolve(options.workspace);
+  let workspace: string;
+  try {
+    workspace = realpathSync(requestedWorkspace);
+  } catch (error) {
+    throw new ScopeRenderError(`workspace is not accessible: ${errorMessage(error)}`);
+  }
   let workspaceIsDirectory = false;
   try {
     workspaceIsDirectory = statSync(workspace).isDirectory();
   } catch (error) {
-    throw new ScopeRenderError(`workspace is not accessible: ${error instanceof Error ? error.message : String(error)}`);
+    throw new ScopeRenderError(`workspace is not accessible: ${errorMessage(error)}`);
   }
   if (!workspaceIsDirectory) throw new ScopeRenderError(`workspace is not a directory: '${workspace}'`);
 
   const relativeModule = moduleRelativePath(checkedRole, checkedRun);
-  const modulePath = join(workspace, relativeModule);
+  const requestedModulePath = join(workspace, relativeModule);
+  const modulePath = canonicalWritePath(requestedModulePath);
+  if (!isWithin(workspace, modulePath)) {
+    throw new ScopeRenderError(`generated scope module escapes workspace: '${modulePath}'`);
+  }
   const coreEntry = join(workspace, "packages/harkness-core/src/index.js");
   const source = renderScopeModule(checkedRole, checkedRun, importSpecifier(dirname(modulePath), coreEntry));
+  const harkCli = join(workspace, "packages/harkness-run/src/cli.ts");
+  if (!existsSync(harkCli)) throw new ScopeRenderError(`hark CLI is missing from workspace: '${harkCli}'`);
   mkdirSync(dirname(modulePath), { recursive: true });
   writeFileSync(modulePath, source, "utf8");
 
-  const harkCli = join(workspace, "packages/harkness-run/src/cli.ts");
-  if (!existsSync(harkCli)) throw new ScopeRenderError(`hark CLI is missing from workspace: '${harkCli}'`);
   const args = [harkCli, "ground", modulePath, "--workspace", workspace];
   if (options.principal !== undefined) args.push("--principal", options.principal);
   args.push("--json");
