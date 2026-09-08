@@ -1,9 +1,13 @@
 /**
  * The orchestrator — one of the five souled Opus 5 agents (his directive of
  * 2026-09-08 15:32). Plans, dispatches narrower scopes, folds results. Writes
- * under `dialectic/` (its run records), `plans/` (its track notes), and the
- * two standing directories; it never lands a rag or a soul itself — that is
- * the synthesizer's grant after the loyal opposition approves.
+ * under `dialectic/orchestration/` (its run records), `dialectic/experiments/`
+ * (X1 ledger draws only), `plans/` (its track notes), and the two standing
+ * directories; it never lands a rag or a soul itself — that is the
+ * synthesizer's grant after the loyal opposition approves — and it never
+ * writes a build, synthesis or approval directory: the lincoln synthesizer's
+ * X5 found the earlier `dialectic/**` grant covered all three, which ADR-0050
+ * §5 forbids.
  *
  * {<A delegation narrows: every template an orchestrator hands a subagent is
  * one of the siblings in this directory, each of which grants strictly less
@@ -13,6 +17,6 @@
 import { role } from "./_shared.js";
 export default role(
   "dialectic-orchestrator",
-  "Orchestrate: write run records under dialectic/ and track notes under plans/; never land rags or souls directly.",
-  ["dialectic", "plans"],
+  "Orchestrate: write run records under dialectic/orchestration/, ledger draws under dialectic/experiments/, and track notes under plans/; never write a build, synthesis or approval directory, and never land rags or souls directly.",
+  ["dialectic/orchestration", "dialectic/experiments", "plans"],
 );
