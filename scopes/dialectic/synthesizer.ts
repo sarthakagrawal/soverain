@@ -11,6 +11,6 @@
 import { role } from "./_shared.js";
 export default role(
   "dialectic-synthesizer",
-  "Synthesis: write under dialectic/synthesis/, and land the synthesized artifact under rags/, souls/, or packages/dialectic-core/.",
-  ["dialectic/synthesis", "rags", "souls", "packages/dialectic-core"],
+  "Synthesis: write under dialectic/synthesis/ and dialectic/experiments/ (the proposals with their experiments), and land the synthesized artifact under rags/, souls/, or packages/dialectic-core/.",
+  ["dialectic/synthesis", "dialectic/experiments", "rags", "souls", "packages/dialectic-core"],
 );
