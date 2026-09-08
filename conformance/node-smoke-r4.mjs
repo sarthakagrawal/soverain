@@ -114,7 +114,7 @@ ok(`demo-corpus-expected.json: schema, catalog exactly the ${CATALOG.length}-id 
 // ── (c) one router op under Node dist: no verb -> exit 2, seventeen-verb usage ─
 
 const CLI_DIST = fileURLToPath(new URL("packages/renown-index/dist/cli.js", ROOT));
-if (!existsSync(CLI_DIST)) fail(`missing: ${CLI_DIST} (build with \`bunx tsc -b packages/renown-index\` first)`);
+if (!existsSync(CLI_DIST)) fail(`missing: ${CLI_DIST} (build with \`./node_modules/.bin/tsc -b packages/renown-index\` first)`);
 
 const VERBS = [
   "check", "strip", "index", "query", "compile", "ast", "adopt", "export",

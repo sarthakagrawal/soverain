@@ -5,7 +5,7 @@
  * `@soverain/renown-embed`.
  *
  * Contract: specs/contracts/r2-interfaces.rn §6.3 — build all four with
- * `bunx tsc -b packages/renown-{algebra,identity,calibrate,embed}` (project
+ * `tsc -b packages/renown-{algebra,identity,calibrate,embed}` (project
  * references pull in `renown-core`/`renown-index` transitively), import each
  * package's `dist/` root under stock Node, and exercise one pure op per
  * package. Same rationale as `node-smoke-r1.mjs`: `bun test` always resolves
@@ -19,9 +19,19 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 
 const ROOT = new URL("../", import.meta.url);
 const ROOT_DIR = fileURLToPath(ROOT);
+
+// The pinned, already-installed TypeScript compiler -- never `bunx tsc`.
+// `bunx`/`bun x` cannot resolve its own working directory when an ancestor is
+// execute-only, and the bounded build root is deliberately 0710 (measured
+// 2026-09-08: `CouldntReadCurrentDirectory` from the candidate, fine from /tmp,
+// while ./node_modules/.bin/tsc works from either). `bunx` also resolves and
+// downloads a compiler, which cannot work under the verifier PrivateNetwork=yes
+// and would not be the pinned toolchain if it did.
+const TSC_BIN = join(ROOT_DIR, "node_modules", ".bin", "tsc");
 const PACKAGES = ["renown-algebra", "renown-identity", "renown-calibrate", "renown-embed"];
 
 function fail(message) {
@@ -41,14 +51,14 @@ function distEntry(pkg) {
 // (project references pull `renown-core`/`renown-index` in transitively)
 
 const targets = PACKAGES.map((pkg) => `packages/${pkg}`);
-const build = spawnSync("bunx", ["tsc", "-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
-if (build.error) fail(`could not run \`bunx tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
+const build = spawnSync(TSC_BIN, ["-b", ...targets], { cwd: ROOT_DIR, encoding: "utf8" });
+if (build.error) fail(`could not run \`tsc -b ${targets.join(" ")}\`: ${build.error.message}`);
 if (build.status !== 0) {
   process.stderr.write((build.stdout ?? "") + (build.stderr ?? ""));
-  fail(`\`bunx tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
+  fail(`\`tsc -b ${targets.join(" ")}\` exited ${build.status} — dist/ is not buildable`);
 }
 console.log(`renown R2 node-smoke (dist via node ${process.versions.node})`);
-ok(`bunx tsc -b ${targets.join(" ")} exited 0`);
+ok(`tsc -b ${targets.join(" ")} exited 0`);
 for (const pkg of PACKAGES) {
   if (!existsSync(distEntry(pkg))) fail(`the build succeeded but ${distEntry(pkg)} is missing`);
 }
