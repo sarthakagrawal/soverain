@@ -24,18 +24,18 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  add,
-  compare,
-  rational,
+  addShare as add,
+  compareShare as compare,
+  foldRational as rational,
   type Rational,
-} from "../../../fleet/src/will/rational.ts";
+} from "@soverain/renown-algebra";
 import {
   parseSelector,
   queryScope,
   type ScopeMatch,
   type SpanOut,
-} from "../../renown-index/src/query.ts";
-import type { IndexHandle } from "../../renown-index/src/schema.ts";
+} from "@soverain/renown-index";
+import type { IndexHandle } from "@soverain/renown-index";
 
 // ─── The pinned envelope (recall-interfaces.rn §7) ───────────────────────────
 

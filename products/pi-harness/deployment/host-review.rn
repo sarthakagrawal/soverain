@@ -1,0 +1,23 @@
+#!renown/1.1
+
+{<Host inspection on 2026-09-08 found Linux 7.0.0-15-generic, Bun, Cargo, Podman, unshare, and the existing soverain-agent account (UID 982, GID 974). /srv/soverain-fleet/active exists but contains no active deployment; /var/lib/soverain-fleet/active-epoch.json is absent. No locally installed Podman verifier image was listed. ^evidence ^host-readiness>}
+
+{<No host account, service unit, firewall, model installation, Fleet authority or deployment was changed during this candidate build. Native and live-model acceptance remain unverified. Current installed binaries outside the canonical activation candidate are not dependency authorities. ^status ^constraint>}
+
+{<Direct human approval is needed for installing the root-owned controller configuration and signed scope records, granting its narrowly bounded SSH/service entrypoint, and provisioning the verifier image and runtime artifact. These are host and Fleet governance actions. AGENTS.md requires direct human approval for governance changes and passing protected-surface, stack, parity and impacted-consumer gates before activation. ^blocked-by ^approval>}
+
+{<Use a dedicated forced SSH command for the Pi controller. Keep private keys outside the candidate and worker filesystems. Permit only a reverse loopback listener at 127.0.0.1:18734 targeting LM Studio on the Mac at 127.0.0.1:1234. The controller is privileged only to prepare native workspaces, drop workers to soverain-agent, maintain Writ/Git state and verify human signatures. ^host-request ^containment>}
+
+{<The controller configuration selects /srv/soverain-candidates for candidate worktrees, /var/lib/soverain-pi for private state, /etc/soverain-pi/scopes for approved scope documents, and the canonical allowed-signers file. All are root-owned and not writable by soverain-agent. Each native workspace is disposable, with root-owned runtime and source files, and worker-owned scratch. ^host-request ^filesystem>}
+
+{<Native workspace preparation uses /var/lib/soverain-pi-runtime, a separate root-owned directory with mode 0755 and traversable parents. Private controller state remains mode 0700. Placing native workspaces beneath the private state directory would prevent the dropped worker from traversing its own executable path. Provision native runtime staging on the same filesystem as the granted runtime and loader inodes so hardlink grants can be constructed. ^host-request ^runtime-grant ^hazard>}
+
+{<Build Mac and Linux artifacts from the same finalized canonical candidate. The Linux artifact additionally carries freshly built harkd and launcher from packages/harkness-native/native. Explicit runtime grants include the artifact Bun runtime, worker and probe bundles, plus the dynamic loader and libraries resolved on this host, each pinned by digest. Hardlinking those loader/library inodes into runtime is required by native Harkness; silently widening host filesystem grants is forbidden. ^host-request ^runtime-grants>}
+
+{<The canonical Pi consumer identifiers are pi-harness-mac and pi-harness-linux. Fleet's construction adapter derives their shared product-source digest from the canonical Git product tree, writes the required fleet-entrypoint.json, and validates the completed artifact. Each platform receipt must identify its corresponding active Pi consumer and exact artifact digest. The forced SSH entrypoint must set SOVERAIN2_ROOT to the activated canonical root before invoking that artifact's controller. ^host-request ^paired-admission ^artifact-entrypoint>}
+
+{<After the protected controller has finalized the staged public interfaces, run artifact acceptance and Fleet gates; then issue and activate actual paired compatibility receipts. Neither a test assembly nor a manually written passing receipt may satisfy admission. The new canonical-macos classification applies only to this repository's own Mac artifact verification. ^activation ^compatibility>}
+
+{<Approve three exact scope documents for pi-smoke-mac, pi-smoke-hetzner and pi-smoke-report. Each binds a separate workspace, principal, expiry, policy, model ID and check allowlist. Human signatures use ssh-keygen's soverain-pi-scope namespace over the exact .rn bytes. The model ID must be read from LM Studio's models endpoint; the initial intended model is Qwen3.6-35B-A3B MLX 4-bit. ^scope-request ^model>}
+
+{<Run native-escape before any inference. A passing canary must deny host reads, source writes, mode changes, creation, rename into source, symlink escape and networking while permitting scratch. Then execute fixtures/request.rn sequentially in both placements through Sprint. Review the two task checkpoints and the paired report checkpoint before any merge. ^acceptance ^escape-denial ^checkpoint>}
