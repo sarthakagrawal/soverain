@@ -2,123 +2,402 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Desk</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" />
 <style>
-  :root {
-    color-scheme: light dark;
-    --bg: #f7f6f3; --fg: #1a1a1a; --muted: #6b6b6b; --line: #d9d6cf;
-    --accent: #2c4a3e; --badge-bg: #eae7df; --badge-fg: #445;
-    --card: #ffffff;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #16181a; --fg: #e6e3dd; --muted: #9a978f; --line: #33362f;
-      --accent: #9fd8bd; --badge-bg: #232722; --badge-fg: #cfe; --card: #1d201d; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-    font: 15px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
-  header { padding: 10px 16px; border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; gap: 10px; position: sticky; top: 0;
-    background: var(--bg); z-index: 5; }
-  header h1 { font-size: 15px; margin: 0; font-weight: 600; color: var(--muted); }
-  #layout { display: grid; grid-template-columns: 1fr; gap: 0; }
-  #render { max-width: 860px; margin: 0 auto; padding: 24px 20px 200px; }
-  .rn-doc h1, .rn-doc h2, .rn-doc h3 { color: var(--accent); }
-  .rn-doc hr { border: none; border-top: 1px solid var(--line); margin: 24px 0; }
-  section.rn-seq { display: block; margin: 10px 0; padding: 8px 12px;
-    border-left: 3px solid var(--line); border-radius: 4px; background: var(--card); }
-  section.rn-seq[data-depth="0"] { border-left-color: var(--accent); }
-  section.rn-seq.rag-prompt { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
-  section.rn-seq.rag-run { background: color-mix(in srgb, #6a8caf 10%, var(--card)); }
-  section.rn-seq.rag-protocol, section.rn-seq.rag-desk-protocol { display: none; }
-  .rn-badge { display: inline-block; font-size: 11px; font-family: ui-monospace, monospace;
-    background: var(--badge-bg); color: var(--badge-fg); border-radius: 3px;
-    padding: 1px 5px; margin: 0 4px 4px 0; }
-  .rn-text { display: block; white-space: pre-wrap; margin-top: 2px; }
-  .rn-doc section.rn-seq section.rn-seq { margin-left: 14px; }
-  #composer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg);
-    border-top: 1px solid var(--line); padding: 10px 16px 14px; }
-  #composer-inner { max-width: 860px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
-  #prompt { flex: 1; min-height: 44px; max-height: 160px; resize: vertical;
-    background: var(--card); color: var(--fg); border: 1px solid var(--line);
-    border-radius: 6px; padding: 8px 10px; font: inherit; }
-  select, button { font: inherit; border-radius: 6px; border: 1px solid var(--line);
-    background: var(--card); color: var(--fg); padding: 8px 10px; }
-  button#go { background: var(--accent); color: var(--bg); border: none; font-weight: 600; cursor: pointer; }
-  button#go:disabled { opacity: .5; cursor: default; }
-  #status { font-size: 12px; color: var(--muted); padding: 0 16px 6px; min-height: 16px; }
-  #toggles { display: flex; gap: 6px; padding: 0 16px; font-size: 12px; color: var(--muted); }
-  #toggles label { display: flex; align-items: center; gap: 4px; }
+/* Design tokens lifted from portraits/viewer.html so the desk reads as the
+   same surface he already uses -- his taste, not a new one. */
+:root{
+  --ground:#eef0ec; --surface:#f7f8f4; --raised:#ffffff;
+  --ink:#17191a; --ink-soft:#565f5a; --ink-faint:#8b9188;
+  --line:#d6dad3; --line-strong:#b6bdb4;
+  --accent:#8a2f22; --accent-rgb:138,47,34; --accent-ink:#6e2519; --accent-soft:#f1e2dc;
+  --focus:#1f6e5c; --warm:#b5731f;
+  --measure:40rem; --body-leading:1.62; --body-size:1.05rem;
+  --font-display:"Fraunces","Iowan Old Style",Georgia,serif;
+  --font-body:"Newsreader","Iowan Old Style",Georgia,serif;
+  --font-mono:"IBM Plex Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#161211; --surface:#1c1815; --raised:#221d19;
+  --ink:#ece7de; --ink-soft:#a89c8d; --ink-faint:#6f6558;
+  --line:#2e2621; --line-strong:#453a32;
+  --accent:#d8632f; --accent-rgb:216,99,47; --accent-ink:#f0955f; --accent-soft:#2a1c14;
+  --focus:#6fd9bd; --warm:#e0a35c;
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:var(--font-body);font-size:var(--body-size);line-height:var(--body-leading);}
+::selection{background:rgba(var(--accent-rgb),.22)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4{font-family:var(--font-display);font-weight:600;margin:0;text-wrap:balance}
+code{font-family:var(--font-mono);font-size:.86em;background:var(--surface);
+  padding:.05em .3em;border:1px solid var(--line);border-radius:2px}
+
+/* ---------- three panes ---------- */
+#app{display:grid;grid-template-columns:22rem minmax(0,1fr) 19rem;height:100vh}
+@media (max-width:1100px){#app{grid-template-columns:18rem minmax(0,1fr)} #right{display:none}}
+.pane{overflow-y:auto;height:100vh}
+#left{border-right:1px solid var(--line);background:var(--surface);
+  display:flex;flex-direction:column;padding:14px}
+#center{padding:28px 34px 40vh;background:var(--ground)}
+#right{border-left:1px solid var(--line);background:var(--surface);padding:14px}
+
+.pane-title{font-family:var(--font-display);font-size:.74rem;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:8px}
+
+/* ---------- left: the composer ---------- */
+#prompt{flex:1;min-height:14rem;resize:vertical;background:var(--raised);
+  border:1px solid var(--line);border-radius:4px;padding:11px 12px;
+  font-family:var(--font-body);line-height:1.5}
+#prompt:focus{outline:none;border-color:var(--focus)}
+#count{font-family:var(--font-mono);font-size:.72rem;color:var(--ink-faint);
+  display:flex;justify-content:space-between;padding:6px 2px}
+#model{width:100%;background:var(--raised);border:1px solid var(--line);
+  border-radius:4px;padding:8px 9px;margin-bottom:8px}
+#go{width:100%;background:var(--accent);color:#fff;border:none;border-radius:4px;
+  padding:11px;font-family:var(--font-display);font-weight:600;letter-spacing:.02em}
+#go:disabled{opacity:.45;cursor:default}
+#status{font-family:var(--font-mono);font-size:.72rem;color:var(--ink-faint);
+  min-height:2.4em;padding-top:8px;line-height:1.4}
+
+/* ---------- center: the document, no syntax anywhere ---------- */
+.rn-doc{max-width:var(--measure);margin:0 auto}
+.rn-h{margin:1.5em 0 .5em;line-height:1.25}
+h1.rn-h{font-size:1.65rem;letter-spacing:-.01em}
+h2.rn-h{font-size:1.15rem;color:var(--accent-ink);margin-top:2em}
+h3.rn-h{font-size:.95rem;color:var(--ink-soft)}
+.rn-seq{position:relative;margin:.85em 0;padding-left:14px}
+.rn-seq p{margin:0 0 .5em}
+.rn-seq:last-child p{margin-bottom:0}
+.rn-children{margin:.55em 0 .2em 0;padding-left:16px;border-left:1px solid var(--line)}
+
+/* telescoping: saturation stops, per portraits/viewer.html */
+body[data-sat="0"] .rn-seq[data-stop="1"],
+body[data-sat="0"] .rn-seq[data-stop="2"],
+body[data-sat="1"] .rn-seq[data-stop="2"]{display:none}
+body:not([data-sat="2"]) .rn-chips{display:none}
+
+/* claims carry a hairline; facts do not -- the difference IS the information */
+.rn-seq.is-claim{border-left:2px solid rgba(var(--accent-rgb),.5);margin-left:-2px}
+.rn-seq.is-because{color:var(--ink-soft);font-size:.96em}
+.rn-seq.is-quote,.rn-seq.is-prompt{border-left:2px solid var(--line-strong);
+  background:var(--surface);padding:10px 14px;border-radius:0 3px 3px 0}
+.rn-seq.is-run{border-left:2px solid var(--focus);background:var(--raised);
+  padding:10px 14px;border-radius:0 3px 3px 0}
+.rn-attrib{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-faint);margin-bottom:5px}
+.rn-record{font-family:var(--font-mono);font-size:.74rem;color:var(--ink-soft);
+  background:var(--surface);border:1px solid var(--line);border-radius:3px;
+  padding:8px 10px;line-height:1.5;white-space:normal}
+
+/* quantities are marks, never printed numbers */
+.rn-marks{position:absolute;left:-30px;top:.45em;display:flex;flex-direction:column;gap:3px;width:24px}
+.rn-conf{display:block;height:3px;border-radius:2px;background:var(--line-strong)}
+.rn-conf::after{content:"";display:block;height:100%;border-radius:2px;
+  width:calc(var(--v)*100%);background:var(--accent)}
+.rn-cost{display:flex;gap:2px}
+.rn-cost::before{content:"";}
+.rn-cost[data-n="1"]::before{content:"\00b7"}
+.rn-cost[data-n="2"]::before{content:"\00b7\00b7"}
+.rn-cost[data-n="3"]::before{content:"\00b7\00b7\00b7"}
+.rn-cost{color:var(--ink-faint);font-size:1rem;line-height:.6}
+.rn-open{width:7px;height:7px;border:1.5px solid var(--warm);border-radius:50%}
+
+.rn-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.rn-chip{font-family:var(--font-mono);font-size:.63rem;color:var(--ink-faint);
+  border:1px solid var(--line);border-radius:2px;padding:1px 5px;background:var(--surface)}
+.rn-chip i{font-style:normal;color:var(--accent-ink);margin-left:3px}
+.rn-chip b{font-weight:400;color:var(--ink-soft);margin-left:3px}
+.rn-chip b::before{content:"\2192\00a0"}
+
+/* what he valued, and what he said about it */
+.rn-seq.is-valued{background:linear-gradient(90deg,rgba(var(--accent-rgb),.09),transparent 70%);
+  border-left:2px solid var(--accent)}
+.rn-seq.is-comment{border-left:2px solid var(--warm);background:var(--surface);
+  padding:8px 12px;font-size:.94em}
+.rn-seq.is-comment .rn-attrib::before{content:"note \00b7 "}
+.rn-seq.rn-hit{outline:2px solid var(--focus);outline-offset:3px;border-radius:2px}
+.rn-error{border:1px solid var(--accent);padding:12px;background:var(--accent-soft)}
+
+/* ---------- the selection affordance ---------- */
+#mark{position:absolute;z-index:40;display:none;background:var(--raised);
+  border:1px solid var(--line-strong);border-radius:5px;box-shadow:0 4px 18px rgba(0,0,0,.13);
+  padding:6px;gap:6px;align-items:center}
+#mark.on{display:flex}
+#mark button{background:var(--accent);color:#fff;border:none;border-radius:3px;
+  padding:6px 11px;font-family:var(--font-display);font-size:.82rem;font-weight:600}
+#mark input{width:15rem;background:var(--surface);border:1px solid var(--line);
+  border-radius:3px;padding:6px 8px;font-size:.84rem}
+#mark .hint{font-family:var(--font-mono);font-size:.64rem;color:var(--ink-faint);padding-right:2px}
+
+/* ---------- right: the rag explorer ---------- */
+.seg{display:flex;gap:3px;margin-bottom:14px}
+.seg button{flex:1;background:var(--raised);border:1px solid var(--line);
+  padding:6px 4px;font-size:.7rem;font-family:var(--font-mono);border-radius:3px;color:var(--ink-soft)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#raglist{display:flex;flex-direction:column;gap:1px}
+.ragrow{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:3px;
+  cursor:pointer;border:1px solid transparent}
+.ragrow:hover{background:var(--raised);border-color:var(--line)}
+.ragrow[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.ragrow .nm{flex:1;font-family:var(--font-mono);font-size:.74rem}
+.ragrow .ct{font-family:var(--font-mono);font-size:.66rem;color:var(--ink-faint)}
+.ragrow .sw{width:5px;height:5px;border-radius:50%;background:var(--line-strong)}
+.ragrow[data-stop="0"] .sw{background:var(--ink)}
+.ragrow[data-stop="1"] .sw{background:var(--accent)}
+.ragrow[data-stop="2"] .sw{background:var(--ink-faint)}
+#ragdef{margin-top:12px;padding:9px 10px;background:var(--raised);border:1px solid var(--line);
+  border-radius:3px;font-size:.8rem;color:var(--ink-soft);min-height:3rem;line-height:1.45}
+#ragdef b{font-family:var(--font-mono);font-size:.76rem;color:var(--ink);display:block;margin-bottom:3px}
+#addrag{display:flex;gap:4px;margin-top:10px}
+#addrag input{flex:1;background:var(--raised);border:1px solid var(--line);
+  border-radius:3px;padding:6px 8px;font-family:var(--font-mono);font-size:.74rem}
+#addrag button{background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:3px;padding:6px 9px;font-size:.74rem}
 </style>
 </head>
-<body>
-<header>
-  <h1>desk</h1>
-  <span id="filelabel" style="color: var(--muted); font-size: 12px;">desk/session.rn</span>
-</header>
-<div id="layout">
-  <div id="render">Loading…</div>
-</div>
-<div id="status"></div>
-<div id="composer">
-  <div id="composer-inner">
-    <textarea id="prompt" placeholder="Enter your prompt…"></textarea>
+<body data-sat="1">
+<div id="app">
+
+  <!-- LEFT: the prompt -->
+  <div class="pane" id="left">
+    <div class="pane-title">Prompt</div>
+    <textarea id="prompt" placeholder="What do you want done with this document?"></textarea>
+    <div id="count"><span id="words">0 words</span><span id="chars">0</span></div>
     <select id="model"></select>
     <button id="go">Run prompt</button>
+    <div id="status"></div>
+  </div>
+
+  <!-- CENTER: the document, rendered, no syntax -->
+  <div class="pane" id="center">
+    <div id="render">Loading…</div>
+  </div>
+
+  <!-- RIGHT: the rag explorer -->
+  <div class="pane" id="right">
+    <div class="pane-title">Depth</div>
+    <div class="seg" id="satSeg">
+      <button data-sat="0">Facts</button>
+      <button data-sat="1" aria-pressed="true">+ Judgment</button>
+      <button data-sat="2">Everything</button>
+    </div>
+    <div class="pane-title">Rags in this document</div>
+    <div id="raglist"></div>
+    <div id="ragdef">Select a rag to see what it means and where it is used.</div>
+    <div class="pane-title" style="margin-top:14px">Add a rag</div>
+    <div id="addrag">
+      <input id="newrag" placeholder="name" />
+      <button id="addbtn">Add to selection</button>
+    </div>
   </div>
 </div>
+
+<div id="mark">
+  <span class="hint">mark as</span>
+  <button id="markValued">Valued</button>
+  <input id="markNote" placeholder="note (optional)" />
+</div>
+
 <script>
-async function loadRender() {
-  const res = await fetch("/render");
-  document.getElementById("render").innerHTML = await res.text();
+const $ = (s) => document.querySelector(s);
+let RAGDEFS = {};
+
+/* ---------- left pane ---------- */
+function updateCount() {
+  const t = $("#prompt").value;
+  const w = t.trim() ? t.trim().split(/\s+/).length : 0;
+  $("#words").textContent = w + (w === 1 ? " word" : " words");
+  $("#chars").textContent = t.length + " chars";
 }
+$("#prompt").addEventListener("input", updateCount);
+
 async function loadBackends() {
-  const res = await fetch("/backends");
-  const map = await res.json();
-  const sel = document.getElementById("model");
-  sel.innerHTML = "";
-  for (const [key, label] of Object.entries(map)) {
-    const opt = document.createElement("option");
-    opt.value = key; opt.textContent = label;
-    sel.appendChild(opt);
-  }
+  const map = await (await fetch("/backends")).json();
+  $("#model").innerHTML = Object.entries(map)
+    .map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 }
+
 async function run() {
-  const promptEl = document.getElementById("prompt");
-  const text = promptEl.value.trim();
+  const text = $("#prompt").value.trim();
   if (!text) return;
-  const model = document.getElementById("model").value;
-  const status = document.getElementById("status");
-  const go = document.getElementById("go");
-  go.disabled = true;
-  status.textContent = `Running on ${model}…`;
+  const model = $("#model").value;
+  $("#go").disabled = true;
+  $("#status").textContent = "Running on " + model + "...";
+  const t0 = Date.now();
   try {
-    const res = await fetch("/run", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const r = await fetch("/run", {
+      method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ prompt: text, model }),
     });
-    const json = await res.json();
-    if (!json.ok) {
-      status.textContent = `Error: ${json.error}`;
-    } else {
-      status.textContent = `Done (${model}, sent ${json.packagedLength} chars).`;
-      promptEl.value = "";
+    const j = await r.json();
+    if (!j.ok) { $("#status").textContent = "Error: " + j.error; }
+    else {
+      $("#status").textContent = "Done in " + Math.round((Date.now() - t0) / 1000) + "s (" + j.packagedLength + " chars sent).";
+      $("#prompt").value = ""; updateCount();
       await loadRender();
-      window.scrollTo(0, document.body.scrollHeight);
+      $("#center").scrollTop = $("#center").scrollHeight;
     }
-  } catch (err) {
-    status.textContent = `Request failed: ${err}`;
-  } finally {
-    go.disabled = false;
-  }
+  } catch (e) { $("#status").textContent = "Failed: " + e; }
+  finally { $("#go").disabled = false; }
 }
-document.getElementById("go").addEventListener("click", run);
-document.getElementById("prompt").addEventListener("keydown", (e) => {
+$("#go").addEventListener("click", run);
+$("#prompt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) run();
 });
-loadBackends();
-loadRender();
+
+/* ---------- center pane ---------- */
+async function loadRender() {
+  $("#render").innerHTML = await (await fetch("/render")).text();
+  buildRagList();
+}
+
+/* ---------- right pane: rag explorer ---------- */
+function buildRagList() {
+  const counts = new Map();
+  document.querySelectorAll(".rn-seq").forEach((s) => {
+    (s.dataset.rags || "").split(",").filter(Boolean).forEach((n) => {
+      counts.set(n, (counts.get(n) || 0) + 1);
+    });
+    const stop = s.dataset.stop;
+    (s.dataset.rags || "").split(",").filter(Boolean).forEach((n) => {
+      if (!RAGSTOP.has(n)) RAGSTOP.set(n, stop);
+    });
+  });
+  const rows = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  $("#raglist").innerHTML = rows.map(([n, c]) =>
+    `<div class="ragrow" data-rag="${n}" data-stop="${RAGSTOP.get(n) || 2}" aria-pressed="false">
+       <span class="sw"></span><span class="nm">${n}</span><span class="ct">${c}</span></div>`).join("");
+}
+const RAGSTOP = new Map();
+
+$("#raglist").addEventListener("click", (e) => {
+  const row = e.target.closest(".ragrow");
+  if (!row) return;
+  const on = row.getAttribute("aria-pressed") === "true";
+  document.querySelectorAll(".ragrow").forEach((r) => r.setAttribute("aria-pressed", "false"));
+  document.querySelectorAll(".rn-seq").forEach((s) => s.classList.remove("rn-hit"));
+  if (on) { showDef(null); return; }
+  row.setAttribute("aria-pressed", "true");
+  const rag = row.dataset.rag;
+  let first = null;
+  document.querySelectorAll(".rn-seq").forEach((s) => {
+    if ((s.dataset.rags || "").split(",").includes(rag)) {
+      s.classList.add("rn-hit"); if (!first) first = s;
+    }
+  });
+  if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+  showDef(rag);
+  signal("rag-filter", { rag });
+});
+
+function showDef(rag) {
+  if (!rag) { $("#ragdef").textContent = "Select a rag to see what it means and where it is used."; return; }
+  const d = RAGDEFS[rag];
+  $("#ragdef").innerHTML = "<b>" + rag + "</b>" +
+    (d ? d : "<em>No definition recorded yet. It renders as a chip at full depth so nothing is lost.</em>");
+}
+
+/* saturation = the telescoping control */
+$("#satSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-sat]"); if (!b) return;
+  document.querySelectorAll("#satSeg button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  document.body.dataset.sat = b.dataset.sat;
+  signal("saturation", { stop: Number(b.dataset.sat) });
+});
+
+/* ---------- selection -> a rag he wrote ---------- */
+const mark = $("#mark");
+let pending = null;
+
+document.addEventListener("selectionchange", () => {
+  const sel = document.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) { mark.classList.remove("on"); pending = null; return; }
+  const r = sel.getRangeAt(0);
+  const host = $("#center");
+  if (!host.contains(r.commonAncestorContainer)) { mark.classList.remove("on"); return; }
+  const secs = [...document.querySelectorAll(".rn-seq")].filter((s) => r.intersectsNode(s));
+  const leaves = secs.filter((s) => !secs.some((o) => o !== s && s.contains(o)));
+  if (!leaves.length) { mark.classList.remove("on"); return; }
+  pending = { ids: leaves.map((s) => s.dataset.id), text: String(sel).slice(0, 300) };
+  const box = r.getBoundingClientRect();
+  mark.style.top = window.scrollY + box.bottom + 8 + "px";
+  mark.style.left = Math.max(12, box.left) + "px";
+  mark.classList.add("on");
+});
+
+$("#markValued").addEventListener("click", async () => {
+  if (!pending) return;
+  const note = $("#markNote").value.trim();
+  const r = await fetch("/mark", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids: pending.ids, rag: "valued", note, text: pending.text }),
+  });
+  const j = await r.json();
+  $("#status").textContent = j.ok
+    ? (j.wrapped ? "Marked - wrapped " + pending.ids.length + " sequences in a new one." : "Marked.")
+    : "Mark failed: " + j.error;
+  $("#markNote").value = ""; mark.classList.remove("on");
+  document.getSelection().removeAllRanges();
+  await loadRender();
+});
+
+$("#addbtn").addEventListener("click", async () => {
+  const name = $("#newrag").value.trim().replace(/^\^/, "");
+  if (!name || !pending) {
+    $("#status").textContent = pending ? "Type a rag name first." : "Select text in the document first.";
+    return;
+  }
+  const r = await fetch("/mark", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids: pending.ids, rag: name, note: "", text: pending.text }),
+  });
+  const j = await r.json();
+  $("#status").textContent = j.ok ? "Added." : "Failed: " + j.error;
+  $("#newrag").value = ""; mark.classList.remove("on");
+  await loadRender();
+});
+
+/* ---------- revealed preference: every interaction is a signal ---------- */
+async function signal(kind, payload) {
+  try {
+    await fetch("/signal", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind, payload, at: Date.now() }),
+    });
+  } catch (_) { /* a lost signal is never worth interrupting him for */ }
+}
+
+/* dwell: which sequences he actually rests on */
+const dwell = new Map();
+const io = new IntersectionObserver((entries) => {
+  const now = Date.now();
+  entries.forEach((e) => {
+    const id = e.target.dataset.id;
+    if (e.isIntersecting) dwell.set(id, now);
+    else if (dwell.has(id)) {
+      const ms = now - dwell.get(id); dwell.delete(id);
+      if (ms > 2500) signal("dwell", { id, ms });
+    }
+  });
+}, { threshold: 0.6 });
+
+const mo = new MutationObserver(() => {
+  document.querySelectorAll(".rn-seq").forEach((s) => io.observe(s));
+});
+mo.observe($("#render"), { childList: true, subtree: true });
+
+(async function init() {
+  await loadBackends();
+  RAGDEFS = await (await fetch("/ragdefs")).json().catch(() => ({}));
+  await loadRender();
+  updateCount();
+})();
 </script>
 </body>
 </html>

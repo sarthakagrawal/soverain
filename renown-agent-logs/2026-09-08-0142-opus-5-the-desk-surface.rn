@@ -1,0 +1,63 @@
+#!renown/1.1
+# Renown agent log — 2026-09-08, 01:42, Opus 5: two checks I wrote against myself both failed, which is the only reason the contract holds
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app (Code tab), soverain2 main, 2026-09-08 from 01:42 EDT
+model: Claude Opus 5
+task: three-pane desk, syntax-free semantic rendering, rag explorer, drag-to-value with containing-sequence creation, and the revealed-preference experiment design
+inputs: prompts/2026-09-08-0142-...md | portraits/viewer.html (his own hue/saturation/value controls) | desk/session.rn | renown ast --json
+outputs: desk/render-contract.rn | desk/experiment.rn | desk/experiment.ts | desk/index.html | desk/server.ts | scripts/renown-html.ts | this log | portraits/observations/2026-09-08-0142-opus-5-the-desk-surface.rn
+tools: bun run renown check/ast | a reachability check comparing every rag in source against every rag reachable in the HTML | live HTTP tests against the running desk, including the cross-sequence wrap
+measured: 35 rags in the seed document, 35 reachable in the rendered HTML after two fixes (was 29) | cross-sequence mark produces a wrapper with exactly 2 children and the document still parses | 4 apparent syntax leaks, all inside code spans, all deliberate teaching content
+^agent-log ^opus-5>}
+
+## 1 — What was done, in order
+
+{<Searched for the "telescoping structure I have had built separately" before designing one, on the standing method that has now paid off four times in two sessions. Found it in `portraits/viewer.html`: hue, saturation and value, with saturation in three named stops. Reused those stops verbatim rather than inventing a depth model, and lifted the viewer's design tokens — Fraunces, Newsreader, the oxblood accent, the warm dark mode — so the desk reads as the same surface rather than a second one. ^fact ^method ^reuse-before-design>}
+
+{<Wrote the render contract BEFORE the renderer, because the prompt's hardest requirement is a conjunction that is easy to half-satisfy: no syntax on screen AND no information lost. A renderer written first would have satisfied the first half by stripping, which is what `renown compile` already does and what the requirement exists to forbid. ^fact ^method ^contract-first>}
+
+{<Then wrote two checks against my own work and ran them, and **both failed**, which is the entire reason the contract now holds. {<The first counted rags in the source against rags reachable anywhere in the HTML: six were unreachable — every meta-rag child, so `unresolved(wire-adr-0045-into-dispatch)` rendered as an anonymous "unresolved" and the reader could not learn WHICH question was open. The second was subtler: after fixing meta-rags, two remained, and they were the children of `model` — a rag I had listed as "drawn specially" and then never drawn at all. ^because ^what-the-checks-caught>} ^fact ^judgment ^confidence[0.9] ^central ^write-the-check-against-yourself>}
+
+{<The cross-sequence wrap was tested live and was wrong on the first attempt in a way that PARSED — the wrapper contained zero children and a fragment of text. Two distinct bugs under one symptom: `endByte` is already exclusive and my `+2` overshot it, and more seriously I was slicing a UTF-16 JavaScript string with UTF-8 byte offsets, which silently corrupts any document containing an em-dash. This document is full of em-dashes. Rewrote every edit path to work in `Buffer` space. **A document that still parses is not a document that is still correct**, and only the structural check — does the wrapper have two children? — caught it. ^fact ^judgment ^confidence[0.9] ^harder ^parses-is-not-correct>}
+
+## 2 — What the language made easier
+
+{<`renown ast --json` giving spans, parents and occurrences in one call meant the renderer, the rag explorer and the marking logic all read the same structure from the same source of truth, and none of them needed a parser. The rag explorer's counts, the saturation stops and the wrap targets are three views of one AST. ^judgment ^confidence[0.85] ^easier>}
+
+{<Rendering rags as visual properties rather than text turned out to make the document MORE informative than the raw file, not less — a confidence bar is legible at a glance in a way `^confidence[0.8]` is not, and the cost dots read faster than `^cost(m)`. The requirement sounded like a constraint and behaved like an improvement. ^judgment ^confidence[0.8] ^easier ^unexpected>}
+
+## 3 — What the language made harder
+
+{<Writing a document ABOUT renown syntax, to be rendered by a renderer that hides renown syntax, required the protocol section to quote `{<` and `>}` inside code spans — and my own leak-detector then flagged those four quotations as leaks. The check could not distinguish "syntax bled through the parser" from "syntax deliberately quoted as teaching material," and I had to inspect the surrounding bytes by hand to tell which it was. The self-reference problem this corpus keeps hitting, now in the test harness rather than the prose. ^fact ^judgment ^confidence[0.8] ^harder>}
+
+{<No new grammar hazards this session — the first session tonight where nothing was lost to a digit-initial meta-tag or a path in parentheses. Not because the language changed, but because I now write around it by reflex, which the previous log already named as the tell that a defect has become a habit rather than being fixed. ^judgment ^confidence[0.8] ^harder ^the-workaround-is-now-invisible>}
+
+## 4 — Ideas
+
+{<**Every renderer this corpus builds should ship a reachability check as a test, not as a one-off script.** The check that "every rag in the source is reachable somewhere in the output" is mechanical, cheap, and caught six real defects in one run against a renderer I had just written carefully. It generalizes to every projection the stack performs — the print ladder, the lens projections, the mesh's rag-visible view — and none of them currently has one. ^idea ^stack-change ^drift[0.1] ^cost(s) ^confidence[0.85] ^salience[0.9] ^well-being[0.85] ^excitement[0.8]>}
+
+{<Alternative: make it an invariant of the projection layer itself rather than a per-renderer test — a projection that drops a rag raises a diagnostic, so the guarantee is structural instead of tested. Stronger, and it requires the projection layer to exist as a thing rather than as several scripts. ^alt-1 ^confidence[0.6] ^salience[0.85]>}
+
+{<Alternative: leave it per-renderer, since what counts as "reachable" is renderer-specific — a print target legitimately drops interaction rags, and a universal rule would produce false failures. ^alt-2 ^confidence[0.45] ^salience[0.7]>}
+
+{<**Byte-versus-character offsets should be a named hazard in the corpus, not a bug each tool rediscovers.** The AST reports UTF-8 byte offsets; every consumer written in TypeScript holds UTF-16 strings; the corpus is full of em-dashes. Any tool that edits a document by AST offset and does not convert will corrupt it silently on the first non-ASCII character, and it will still parse. This is the same class as the hash-corruption defect found earlier tonight: wrong, quiet, and downstream of an interface that looks obvious. ^idea ^stack-change ^drift[0.05] ^cost(s) ^confidence[0.9] ^salience[0.85] ^well-being[0.8] ^excitement[0.6]>}
+
+{<Alternative: have `renown ast` emit character offsets alongside byte offsets, so a consumer picks the one matching its string model and the hazard disappears at the source rather than in every consumer. Better, and it changes a shipped interface. ^alt-1 ^confidence[0.7] ^salience[0.85]>}
+
+{<Alternative: document it and move on — the tools that edit by offset are few, and each can be reviewed once. ^alt-2 ^confidence[0.35] ^salience[0.6]>}
+
+{<**No change: answering a request for a guarantee by naming the half that fails is the right default, and it should stay the default.** He asked for "guaranteed convergence." Half of it is provable and half is not, and the design document says which is which rather than delivering a weaker thing under the stronger name. A system that accepts the phrase and quietly ships a heuristic teaches him to trust claims that have not been checked — which is the failure mode this whole corpus has spent two sessions correcting in the other direction. ^idea ^no-change ^drift[0] ^confidence[0.9] ^salience[0.8] ^well-being[0.9] ^excitement[0.7]>}
+
+{<Alternative: it risks reading as pedantry when he wanted a build, and the distinction could have been a footnote rather than the design's opening section. ^alt-1 ^confidence[0.4] ^salience[0.65]>}
+
+{<Alternative: state the honest version and ALSO build the strongest thing that would satisfy the stronger reading if it existed, so the gap is demonstrated rather than argued. Better, and much more work. ^alt-2 ^confidence[0.5] ^salience[0.75]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+id: 2026-09-08-0142-opus-5-the-desk-surface
+finding-for-the-language: byte offsets from the AST meeting UTF-16 strings in consumers is a silent-corruption hazard of the same class as the hash defect, and it still parses afterward
+finding-for-the-process: two checks written against my own renderer both failed and caught six real defects; a renderer without a reachability check should not be trusted to preserve meaning
+ideas: 3 (2 stack-change, 1 no-change)
+^agent-log ^close>}

@@ -15,8 +15,8 @@
 // `--rags claim,because,unresolved,prompt,run,model` (the desk's own
 // vocabulary plus the headline layer), which is far smaller than the full
 // file once it grows past a handful of entries.
-import { spawn, spawnSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 const ROOT = dirname(dirname(new URL(import.meta.url).pathname))
@@ -181,6 +181,125 @@ function appendPromptAndRun(promptText: string, modelKey: string, reply: string)
 	writeFileSync(DESK_FILE, cur.trimEnd() + "\n" + block)
 }
 
+// ---- marking a span: the reader writes a rag into his own document -------
+//
+// desk/render-contract.rn section 4. Two cases, and the second is the one
+// that needs care:
+//
+//   (a) The selection lands inside ONE sequence -> append the rag to that
+//       sequence's own rag list, just before its closing delimiter.
+//   (b) The selection crosses sequences with no common parent -> wrap exactly
+//       those siblings in a NEW containing sequence carrying the rag. The
+//       containment forest gains a node; nothing is split and nothing is
+//       silently dropped. This is the ONLY structural edit the desk performs
+//       on its own.
+
+interface SeqSpan {
+	id: string
+	parentId: string | null
+	startByte: number
+	endByte: number
+}
+
+function readSpans(): SeqSpan[] {
+	const cliPath = join(ROOT, "packages", "renown-index", "src", "cli.ts")
+	const proc = spawnSync("bun", ["run", cliPath, "ast", DESK_FILE, "--json"], {
+		encoding: "utf8",
+		maxBuffer: 128 * 1024 * 1024,
+	})
+	if (proc.status !== 0) throw new Error(`ast failed: ${proc.stderr || proc.stdout}`)
+	const ast = JSON.parse(proc.stdout) as {
+		sequences: { id: string; parentId: string | null; span: { startByte: number; endByte: number } | null }[]
+	}
+	return ast.sequences
+		.filter((s) => s.span)
+		.map((s) => ({ id: s.id, parentId: s.parentId, startByte: s.span!.startByte, endByte: s.span!.endByte }))
+}
+
+// The AST reports UTF-8 BYTE offsets; a JS string is UTF-16. This document is
+// full of em-dashes, so slicing the string by byte offset silently corrupts it.
+// Every edit below therefore happens in Buffer space and converts once, at the
+// end. `startByte` points at the `{<`; `endByte` is exclusive, just past `>}`.
+
+/** Insert ` ^name` immediately before a sequence's closing `>}`. */
+function addRagToSequence(buf: Buffer, span: SeqSpan, rag: string): Buffer {
+	const close = span.endByte - 2 // the `>` of the closing `>}`
+	if (buf.slice(close, span.endByte).toString("utf8") !== ">}") {
+		throw new Error("sequence does not end where the parser said it does")
+	}
+	return Buffer.concat([buf.slice(0, close), Buffer.from(` ^${rag}`, "utf8"), buf.slice(close)])
+}
+
+function markSpans(ids: string[], rag: string, note: string): { wrapped: boolean } {
+	const safeRag = rag.replace(/[^a-zA-Z][^a-zA-Z0-9_-]*$/g, "").replace(/[^a-zA-Z0-9_-]/g, "-")
+	if (!/^[a-zA-Z]/.test(safeRag)) throw new Error(`"${rag}" is not a legal rag name (must start with a letter)`)
+
+	const spans = readSpans()
+	const chosen = spans.filter((s) => ids.includes(s.id))
+	if (!chosen.length) throw new Error("no matching sequence found")
+
+	let buf = readFileSync(DESK_FILE)
+	let wrapped = false
+
+	if (chosen.length === 1) {
+		buf = addRagToSequence(buf, chosen[0], safeRag)
+	} else {
+		// Case (b): wrap exactly the byte range covering every chosen sibling
+		// in one new sequence, which becomes their parent in the forest.
+		const lo = Math.min(...chosen.map((s) => s.startByte))
+		const hi = Math.max(...chosen.map((s) => s.endByte))
+		buf = Buffer.concat([
+			buf.slice(0, lo),
+			Buffer.from("{<", "utf8"),
+			buf.slice(lo, hi),
+			Buffer.from(` ^${safeRag}>}`, "utf8"),
+			buf.slice(hi),
+		])
+		wrapped = true
+	}
+
+	// A note is its own sequence, never filtered out by saturation, appended
+	// after the marked material so it reads where he wrote it.
+	if (note.trim()) {
+		const comment = `\n\n{<^comment ^at[${Math.floor(Date.now() / 1000)}]\n${escapeRenown(note.trim())}\n>}\n`
+		buf = Buffer.concat([
+			Buffer.from(buf.toString("utf8").trimEnd(), "utf8"),
+			Buffer.from(comment, "utf8"),
+		])
+	}
+
+	writeFileSync(DESK_FILE, buf)
+
+	// Fail loudly rather than leave a corrupt document: if the edit broke the
+	// file, put it back exactly as it was and say so.
+	const check = spawnSync("bun", [join(ROOT, "packages", "renown-index", "src", "cli.ts"), "check", DESK_FILE], {
+		encoding: "utf8",
+	})
+	if (check.status !== 0) {
+		writeFileSync(DESK_FILE, readFileSync(DESK_FILE + ".bak", "utf8"))
+		throw new Error(`edit rejected, document restored: ${check.stdout || check.stderr}`)
+	}
+	return { wrapped }
+}
+
+// ---- revealed preference: every interaction is an observation ------------
+
+const SIGNAL_LOG = join(ROOT, "desk", "signals.jsonl")
+
+function logSignal(kind: string, payload: unknown): void {
+	const line = JSON.stringify({ at: new Date().toISOString(), kind, payload, variant: currentVariant() })
+	appendFileSync(SIGNAL_LOG, line + "\n")
+}
+
+/** The renderer variant currently on trial. See desk/experiment.rn. */
+function currentVariant(): string {
+	try {
+		return readFileSync(join(ROOT, "desk", "champion.txt"), "utf8").trim() || "base"
+	} catch {
+		return "base"
+	}
+}
+
 // ---- HTTP server ---------------------------------------------------------
 
 const server = Bun.serve({
@@ -208,6 +327,50 @@ const server = Bun.serve({
 		if (url.pathname === "/raw" && req.method === "GET") {
 			return new Response(readFileSync(DESK_FILE, "utf8"), {
 				headers: { "content-type": "text/plain" },
+			})
+		}
+
+		if (url.pathname === "/mark" && req.method === "POST") {
+			try {
+				const b = (await req.json()) as { ids: string[]; rag: string; note?: string; text?: string }
+				copyFileSync(DESK_FILE, DESK_FILE + ".bak") // the rollback the check depends on
+				const { wrapped } = markSpans(b.ids ?? [], b.rag ?? "valued", b.note ?? "")
+				logSignal("mark", { rag: b.rag, ids: b.ids, wrapped, hasNote: Boolean(b.note?.trim()), text: b.text })
+				return Response.json({ ok: true, wrapped })
+			} catch (err) {
+				return Response.json({ ok: false, error: String((err as Error).message ?? err) }, { status: 500 })
+			}
+		}
+
+		if (url.pathname === "/signal" && req.method === "POST") {
+			try {
+				const b = (await req.json()) as { kind: string; payload: unknown }
+				logSignal(b.kind, b.payload)
+				return Response.json({ ok: true })
+			} catch {
+				return Response.json({ ok: false }, { status: 400 })
+			}
+		}
+
+		if (url.pathname === "/ragdefs" && req.method === "GET") {
+			// Definitions come from the render contract and the eight-rag
+			// vocabulary, so the explorer explains a rag rather than only
+			// counting it.
+			return Response.json({
+				claim: "One assertion the document makes. Carries a hairline rule.",
+				because: "A reason supporting the claim it sits inside. Indented, quieter.",
+				evidence: "Something a stranger could re-run or go look at. Shows its command or path.",
+				fact: "His words or an observed fact, not a judgment. Always visible at every depth.",
+				quote: "Verbatim words, attributed. Rendered as an attributed block.",
+				confidence: "How strongly the author holds it, 0 to 1. Drawn as a bar, never a printed number.",
+				unresolved: "An open question, still his to settle. Marked with an open circle.",
+				instead: "The alternative that was considered and not taken. Hidden until full depth.",
+				cost: "Rough size: one dot small, two medium, three large.",
+				valued: "Your own mark. You highlighted this and said it mattered.",
+				comment: "Your own note. Never hidden by depth, because a note you wrote is not detail.",
+				prompt: "Something you asked for, saved exactly as you typed it.",
+				run: "One model's complete answer to the prompt above it.",
+				model: "Which model produced the run. Shown as its byline.",
 			})
 		}
 

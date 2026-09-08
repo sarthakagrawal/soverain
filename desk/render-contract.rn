@@ -1,0 +1,72 @@
+#!renown/1.1
+# The render contract — what a renown author owes the renderer, and what the renderer owes the reader
+
+{<record: render-contract
+schema: soverain/render-contract@1
+version: 1
+binds: any agent authoring a .rn file destined for the desk, and any agent (a Claude Sonnet 5 process, by his instruction) dispatched to turn that file into HTML
+purpose: the desk hides renown syntax from the reading view. Hiding SYNTAX must never hide INFORMATION — so every rag an author writes has to have a visual form the renderer can give it, and every rag whose visual form is undeclared is a defect in this contract rather than a judgment call at render time
+^contract ^binds-both-sides>}
+
+## 0 — The one rule, and the reason it is one rule
+
+{<**No syntax on screen, no information lost.** {<A reader of the desk sees prose, structure, and quiet visual marks — never `{<`, never `>}`, never a caret. But `^confidence[0.8]` carries a real quantity; a document that renders it as nothing has lied by omission, and a document that renders it as the literal text "confidence 0.8" has just reinvented syntax with extra steps. The rule the whole contract exists to serve: **every rag becomes a visual property, not a hidden one and not a printed one.** ^because ^the-rule>} ^claim ^central>}
+
+{<His words, which set the standard the renderer is judged against: "when the renown syntax is not shown, all the information shown must still be communicated" and "render the information in a way that I will LOVE and find super useful." ^quote(sarthak) ^verbatim ^source(prompt-0142) ^fact>}
+
+## 1 — The three controls every renown surface already has
+
+{<The desk does not invent a viewing model. It reuses the one already built and already his — **hue, saturation, value** — stated in his own portrait viewer and carried in the corpus as "the three controls of every viewer." ^claim ^origin(sarthak) ^reuses>}
+
+{<**Hue chooses the lens**: which movement, section, or persona is on screen. In the desk this is the rag filter — pick `^claim` and the document becomes its claims. ^definition ^hue>}
+
+{<**Saturation sets how much judgment shows against fact**, in three stops taken verbatim from `portraits/viewer.html`: *Facts only* (0), *Facts and judgments* (1), *Everything* (2). This is the telescoping structure, and the renderer must tag every sequence with the stop at which it first appears. ^definition ^saturation ^telescoping>}
+
+{<**Value sets the rank cutoff** — show nothing below a confidence, and later, below a will. A sequence with no rank rag is always visible; ranking is a filter, never a hiding of unranked material. ^definition ^value>}
+
+## 2 — What the author must supply
+
+{<**Every sequence carries at least one KIND rag**, from the small closed set the desk knows how to draw: `^fact`, `^claim`, `^because`, `^evidence`, `^quote`, `^unresolved`, `^prompt`, `^run`. A sequence with no kind rag renders as plain prose at saturation 2 — legal, but invisible until the reader turns everything on, which is usually not what the author wanted. ^rule ^kind-rag ^required>}
+
+{<**Anything quantitative is a rag with a modifier, never a number written into the prose.** `^confidence[0.8]` renders as a confidence mark the reader can see at a glance and filter on; the words "I am 80% confident" render as prose and can never be filtered, ranked, or telescoped. The author choosing prose over a modifier is choosing to make the number invisible to every control on the surface. ^rule ^quantities-are-rags>}
+
+{<**Anything the author wants collapsed by default is NESTED, not flagged.** The desk telescopes on containment: a sequence inside another sequence is the inner detail of it, and opens when the reader asks for that depth. An author who writes ten sibling sequences has written ten things the reader must read; an author who writes one with nine nested inside has written one thing the reader may open. **This is the single highest-leverage authoring decision in the contract**, and the two-arm comparison of 2026-09-07 measured what happens without it: a proposal with 69 sequences at nesting depth zero, whose own promise of layered reading was structurally impossible to keep. ^rule ^nesting-is-telescoping ^central ^evidence(the-flat-proposal)>}
+
+{<**Provenance is a rag, and it is what makes a quotation renderable as a quotation.** `^quote(sarthak) ^verbatim` tells the renderer to set the span as an attributed block with its source visible; the same words with no rag render as ordinary prose and the reader cannot tell whose they are. ^rule ^provenance>}
+
+## 3 — What the renderer must do with each rag
+
+{<The mapping below is the whole registry. A renderer that meets it satisfies the contract; a rag not in it is a gap this document owns, not an improvisation the renderer is licensed to make. ^rule ^registry ^closed-for-now>}
+
+| rag | visual form | saturation stop |
+|---|---|---|
+| `^fact` | plain body text, full contrast | 0 |
+| `^quote(x)` `^verbatim` | indented block, hairline rule, attribution in small caps | 0 |
+| `^claim` | body text, subtle left rule in accent | 1 |
+| `^because` | one step indented under its claim, slightly reduced contrast | 1 |
+| `^evidence` | monospace inline for commands/paths, small "check" affordance | 1 |
+| `^confidence[x]` | a short bar, length x, in the margin — never a printed number | 1 |
+| `^unresolved` | open circle in the margin, warm accent, listed in the right panel | 1 |
+| `^instead` `^alt-1` `^alt-2` | collapsed by default, disclosed by a quiet "alternatives" affordance | 2 |
+| `^cost(s\|m\|l)` | one, two, or three small dots | 2 |
+| `^valued` | reader's own mark: a warm left highlight on the span, persistent | 0 |
+| `^comment` | reader's own note: a margin note, only rendered when present | 0 |
+| everything else | small quiet chip bearing the rag's own name | 2 |
+
+{<**The fallback line is load-bearing and must never be removed.** An unknown rag renders as a chip with its name at saturation 2 — so an author who coins a new rag loses nothing except a bespoke visual, and the reader can always reach every mark in the document by turning saturation all the way up. This is what makes "no information lost" true for a vocabulary that is open by design. ^rule ^the-fallback ^central>}
+
+## 4 — What the reader writes back, and why it is a rag too
+
+{<Dragging a cursor over a span and marking it writes `^valued` onto the sequence that covers it — the reader's own annotation, in the reader's own document, in the same language as everything else. {<When the selection crosses two sequences that share no parent, a new containing sequence is created around exactly those siblings and the rag lands there — the containment forest gains a node rather than the mark being split in two or silently dropped. This is the one structural edit the desk performs on its own, and it performs it only here. ^because ^containing-sequence>} ^claim ^valued-is-a-rag ^central>}
+
+{<A comment is optional and never solicited: the affordance is visible when a span is selected and does nothing until used. `^comment` sequences render as margin notes and are never filtered out by saturation, because a note the reader wrote is never "detail." ^rule ^comment ^not-obnoxious>}
+
+## 5 — The gap this contract does not close
+
+{<The registry above is a fixed opinion about what looks good, written by an agent, for a reader whose taste it is guessing at. **Nothing in this contract makes that guess improve.** That is the job of the experiment beside it — `desk/experiment.rn` — which treats every registry as a challenger to be tested against his revealed preference rather than a design to be argued about. ^unresolved ^house(soverain) ^ask(who-decides-the-visual-form) ^hands-to(experiment)>}
+
+{<record: render-contract-close
+schema: soverain/render-contract@1
+authored: Claude Opus 5, 2026-09-08
+consumed-by: scripts/renown-html.ts (the deterministic compiler) and any dispatched renderer agent
+^contract ^close>}
