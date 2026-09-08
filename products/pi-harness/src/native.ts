@@ -3,7 +3,7 @@ import { launchNative, type NativeRuntime } from "@soverain/harkness-run";
 import { chmodSync, chownSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { renown, sha256 } from "./renown.js";
+import { payload, renown, sha256 } from "./renown.js";
 import type { ScopeAuthority } from "./scope.js";
 import type { VersionedWorkspace } from "@soverain/writ-core";
 import type { CheckEvidence } from "./controller.js";
@@ -15,6 +15,20 @@ export interface NativeConfiguration {
   readonly worker: readonly [string, ...string[]];
   readonly checks: Readonly<Record<string, readonly [string, ...string[]]>>;
   readonly outputs?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+/** {<A native canary passes only with canonical Renown evidence for every required escape denial and an unchanged source digest. A successful exit without that proof remains a failed check. ^contract ^escape-denial ^verification>} */
+export function nativeCanaryPassed(stdout: string): boolean {
+  const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+  const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+  try {
+    const proof = payload<unknown>(stdout, ["verification", "escape-denial", "evidence"]);
+    const denials = ["host-read", "source-write", "source-mode", "source-create", "rename-into-source", "symlink-host-read", "network-bind"];
+    return object(proof) && exactKeys(proof, ["passed", "denied", "sourceDigestUnchanged"])
+      && proof["passed"] === true && proof["sourceDigestUnchanged"] === true
+      && object(proof["denied"]) && exactKeys(proof["denied"], denials)
+      && Object.values(proof["denied"]).every(value => value === true);
+  } catch { return false; }
 }
 
 /** {<The controller prepares disposable source copies and authenticated runtime inode grants. Only scratch is writable to the dropped worker identity. Candidate Git and controller credentials never enter this workspace. ^contract ^containment>} */
@@ -80,6 +94,7 @@ export async function nativeCheck(id: string, config: NativeConfiguration, autho
       const content = new TextDecoder("utf8", { fatal: true }).decode(readFileSync(absolute));
       return { path, content, digest: sha256(content), executable: Boolean(stat.mode & 0o111) };
     });
-    return { status: result.code === 0 && !oversized ? "passed" : "failed", stdout: stdout.slice(0, 1_000_000), stderr: stderr.slice(0, 1_000_000), exitCode: result.code, nativeSpecDigest: launched.specDigest, generated };
+    const passed = result.code === 0 && !oversized && (id !== "native-escape" || nativeCanaryPassed(stdout));
+    return { status: passed ? "passed" : "failed", stdout: stdout.slice(0, 1_000_000), stderr: stderr.slice(0, 1_000_000), exitCode: result.code, nativeSpecDigest: launched.specDigest, generated };
   } finally { prepared.cleanup(); }
 }

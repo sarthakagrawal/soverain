@@ -21,6 +21,7 @@ export interface ControllerConfig {
   readonly signer: string;
   readonly reversePort: number;
   readonly native: NativeConfiguration;
+  readonly modelApiKeyFile?: string;
   readonly admission: HarnessConfig["admission"];
 }
 export function readConfiguration<T>(path: string): T { return payload<T>(readFileSync(path, "utf8"), ["configuration"]); }

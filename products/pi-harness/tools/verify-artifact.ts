@@ -11,3 +11,11 @@ for (const args of [["test", ...tests.map(path => resolve(artifact, path))], [re
   const child = Bun.spawn([runtime, ...args], { stdout: "inherit", stderr: "inherit", env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin" } });
   if (await child.exited !== 0) process.exit(1);
 }
+if (process.platform === "linux") {
+  const node = resolve(artifact, "bin/node");
+  if (!lstatSync(node).isFile()) throw new Error("artifact Node runtime missing");
+  for (const file of ["worker", "probe"]) {
+    const child = Bun.spawn([node, `--openssl-config=${resolve(artifact, "lib/openssl.cnf")}`, "--check", resolve(artifact, `lib/${file}.js`)], { stdout: "inherit", stderr: "inherit", env: { PATH: process.env["PATH"] ?? "/usr/bin:/bin" } });
+    if (await child.exited !== 0) process.exit(1);
+  }
+}

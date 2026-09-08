@@ -8,6 +8,7 @@ import { candidatePath, readApprovedScope, readConfiguration, verifyAdmission, a
 import { decodeCall, encodeReply, decodeReply, type Reply } from "./protocol.js";
 import { nativeCheck, prepareNative } from "./native.js";
 import { inferLocal } from "./model.js";
+import { readControllerCredential } from "./credentials.js";
 import { renown, payload } from "./renown.js";
 import { randomUUID } from "node:crypto";
 
@@ -38,7 +39,7 @@ export function serveController(configPath: string): void {
           authorize: (path, operation) => { authority.assert({ binding: authority.binding, request: "writ-recovery", method: "scope", params: {} }); if (path && operation) { authority.allows(path, operation); assertWritable(path); } } });
         authority.allows(`records/pi/${start.run}/admission.rn`, "fs.create");
         controller = new Controller({ workspace, authority, temporaryDirectory: config.native.runtime.temporaryDirectory, assertWritable,
-          model: (id, context, settings, authorize) => inferLocal(id, context, settings, authorize, `http://127.0.0.1:${config.reversePort}/v1`, shutdown.signal),
+          model: (id, context, settings, authorize) => inferLocal(id, context, settings, authorize, `http://127.0.0.1:${config.reversePort}/v1`, shutdown.signal, () => readControllerCredential(config.modelApiKeyFile)),
           check: (id, authorize) => nativeCheck(id, config.native, authority, workspace, authorize, shutdown.signal) });
         if (workspace.completionState() === "open") {
           const nativeProof = await controller.call({ binding: authority.binding, request: `native-${randomUUID()}`, method: "check", params: { id: "native-escape" } });

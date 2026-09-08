@@ -27,12 +27,12 @@ for (const component of output.slice(root.length + 1).split("/")) {
 }
 const artifact = realpathSync(request.linux.artifact);
 if (!artifact.startsWith(`${root}/`) || realpathSync(request.linux.root) !== root) throw new Error("artifact and Linux admission must use this canonical candidate");
-const runtime = join(artifact, "bin/bun");
+const runtime = join(artifact, "bin/node");
 const loaderOutput = execFileSync("/usr/bin/ldd", [runtime], { encoding: "utf8", timeout: 5000 });
 if (loaderOutput.includes("not found")) throw new Error("runtime has unresolved shared libraries");
 const libraries = [...new Set([...loaderOutput.matchAll(/(?:=>\s+)?(\/[^\s()]+)/g)].map(match => realpathSync(match[1]!)))];
 const files: RuntimeFile[] = [
-  [runtime, "runtime/bin/bun"], [join(artifact, "lib/worker.js"), "runtime/worker.js"], [join(artifact, "lib/probe.js"), "runtime/probe.js"],
+  [runtime, "runtime/bin/node"], [join(artifact, "lib/worker.js"), "runtime/worker.js"], [join(artifact, "lib/probe.js"), "runtime/probe.js"], [join(artifact, "lib/openssl.cnf"), "runtime/openssl.cnf"],
   ...libraries.map((path, index) => [path, `runtime/lib/${index}-${basename(path)}`]),
 ].map(([source, path]) => {
   const resolved = realpathSync(source!); const stat = lstatSync(resolved);
@@ -41,9 +41,9 @@ const files: RuntimeFile[] = [
 });
 for (const binary of ["harkd", "launcher"]) if (!lstatSync(join(artifact, "bin", binary)).isFile()) throw new Error("native artifact binaries missing");
 const controller: ControllerConfig = {
-  candidateRoot: "/srv/soverain-candidates", stateRoot: "/var/lib/soverain-pi", scopeRoot: "/etc/soverain-pi/scopes", allowedSigners: join(root, "fleet/config/allowed_signers"), signer: request.signer, reversePort: 18734, admission: request.linux,
+  candidateRoot: "/srv/soverain-candidates", stateRoot: "/var/lib/soverain-pi", scopeRoot: "/etc/soverain-pi/scopes", allowedSigners: join(root, "fleet/config/allowed_signers"), signer: request.signer, reversePort: 18734, admission: request.linux, modelApiKeyFile: "/etc/soverain-pi/lm-studio.key",
   native: { runtime: { harkd: join(artifact, "bin/harkd"), launcher: join(artifact, "bin/launcher"), unshare: "/usr/bin/unshare", user: "soverain-agent", temporaryDirectory: "/var/lib/soverain-pi-runtime" }, files,
-    worker: ["runtime/bin/bun", "runtime/worker.js"], checks: { "native-escape": ["runtime/bin/bun", "runtime/probe.js"], fixture: ["runtime/bin/bun", "source/products/pi-harness/fixtures/check.ts"] } },
+    worker: ["runtime/bin/node", "--openssl-config=runtime/openssl.cnf", "runtime/worker.js"], checks: { "native-escape": ["runtime/bin/node", "--openssl-config=runtime/openssl.cnf", "runtime/probe.js"], fixture: ["runtime/bin/node", "--openssl-config=runtime/openssl.cnf", "source/products/pi-harness/fixtures/check.ts"] } },
 };
 const mac: HarnessConfig = { sshHost: "soverain-hetzner", localPort: 1234, reversePort: 18734, model: request.model, admission: request.mac,
   remoteCommand: [join(artifact, "bin/bun"), join(artifact, "lib/server.js"), "/etc/soverain-pi/controller.rn"] };

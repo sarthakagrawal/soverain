@@ -7,6 +7,7 @@ import { launchNative } from "@soverain/harkness-run";
 import { parseRenown, payload, project, renown, sha256, validateEdit } from "../src/renown.js";
 import { decodeCall, encodeCall } from "../src/protocol.js";
 import { localModel } from "../src/model.js";
+import { nativeCanaryPassed } from "../src/native.js";
 
 test("Renown projections retain queryable source and code claims", () => {
   const code = "// {<Preserve the invariant. ^invariant>}\nexport const x = 1;\n";
@@ -32,4 +33,20 @@ test("model transport refuses public endpoints and requests require a scope", ()
   expect(() => localModel("test", "https://api.example.com/v1")).toThrow("loopback");
   expect(() => decodeCall(renown("Bad request.", ["request", "scope"], { request: "x", method: "read", params: {} }))).toThrow("Harkness");
   if (process.platform !== "linux") expect(() => launchNative({} as never)).toThrow("Linux");
+});
+
+test("native canary requires all seven denials and source preservation in canonical evidence", () => {
+  const denied = { "host-read": true, "source-write": true, "source-mode": true, "source-create": true, "rename-into-source": true, "symlink-host-read": true, "network-bind": true };
+  const proof = { passed: true, denied, sourceDigestUnchanged: true };
+  const record = (value: unknown) => renown("The native probe reports its observations.", ["verification", "escape-denial", "evidence"], value);
+  expect(nativeCanaryPassed(record(proof))).toBe(true);
+  expect(nativeCanaryPassed(record({ ...proof, denied: { [Object.keys(denied).sort().join("\n")]: true } }))).toBe(false);
+  for (const stdout of ["", "success\n", JSON.stringify(proof), record(null), record([]), record({}), renown("Passed.", ["verification", "evidence"], proof)]) expect(nativeCanaryPassed(stdout)).toBe(false);
+  for (const key of Object.keys(denied)) {
+    const missing: Record<string, boolean> = { ...denied }; delete missing[key];
+    expect(nativeCanaryPassed(record({ ...proof, denied: missing }))).toBe(false);
+    expect(nativeCanaryPassed(record({ ...proof, denied: { ...denied, [key]: false } }))).toBe(false);
+    expect(nativeCanaryPassed(record({ ...proof, denied: { ...denied, [key]: "true" } }))).toBe(false);
+  }
+  for (const value of [{ ...proof, passed: false }, { ...proof, sourceDigestUnchanged: false }, { ...proof, denied: { ...denied, unrecognized: true } }, { ...proof, unexpected: true }]) expect(nativeCanaryPassed(record(value))).toBe(false);
 });

@@ -10,6 +10,7 @@ import { connectController } from "./ssh.js";
 import { encodeReply, type Call, type Reply } from "./protocol.js";
 import { renown, parseRenown } from "./renown.js";
 import { runPairedExperiment } from "./experiment.js";
+import { localModelInventory } from "./model-inventory.js";
 
 export async function main(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, strict: true, options: {
@@ -22,11 +23,9 @@ export async function main(args: string[]): Promise<number> {
   if (!values.config) throw new Error("--config is required");
   const config = readConfiguration<HarnessConfig>(resolve(values.config));
   if (command === "models" || command === "doctor") {
-    const response = await fetch(`http://127.0.0.1:${config.localPort}/v1/models`, { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) throw new Error("LM Studio model discovery failed");
-    const models = await response.json();
+    const models = localModelInventory();
     if (command === "doctor") verifyAdmission(config.admission);
-    process.stdout.write(renown(command === "models" ? "These models are available from LM Studio on this Mac." : "Local inference and paired Fleet admission passed. Native escape checks run separately on Hetzner.", ["evidence"], models)); return 0;
+    process.stdout.write(renown(command === "models" ? "LM Studio reports these available and loaded models on this Mac." : "Local LM Studio inventory and paired Fleet admission passed. Authenticated inference and native escape checks run through the scoped Hetzner controller.", ["evidence", "model-discovery"], models)); return 0;
   }
   verifyAdmission(config.admission);
   if (command === "experiment") {
