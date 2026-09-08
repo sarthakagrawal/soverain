@@ -10,6 +10,9 @@ export interface FieldAgreement {
   observed: number;
   expected: number;
   kappa: number;
+  /** Both raters wrote one value and only one; kappa is 0/0 here, not 1. */
+  degenerate: boolean;
+  distinctValues: number;
   disagreements: Array<{ id: string; a: string; b: string }>;
 }
 
@@ -25,7 +28,7 @@ export function fieldKappa(field: string, a: Map<string, Session>, b: Map<string
     pairs.push([id, va, vb]);
   }
   const n = pairs.length;
-  if (n === 0) return { field, n: 0, observed: NaN, expected: NaN, kappa: NaN, disagreements: [] };
+  if (n === 0) return { field, n: 0, observed: NaN, expected: NaN, kappa: NaN, degenerate: false, distinctValues: 0, disagreements: [] };
   let agree = 0;
   const countA = new Map<string, number>();
   const countB = new Map<string, number>();
@@ -39,20 +42,26 @@ export function fieldKappa(field: string, a: Map<string, Session>, b: Map<string
   const observed = agree / n;
   let expected = 0;
   for (const [v, ca] of countA) expected += (ca / n) * ((countB.get(v) ?? 0) / n);
-  const kappa = expected === 1 ? 1 : (observed - expected) / (1 - expected);
-  return { field, n, observed, expected, kappa, disagreements };
+  // A field on which both raters wrote a single value has no variance to agree ABOUT:
+  // Pe is 1, the kappa denominator is 0, and the old `Pe === 1 ? 1` reported a 0/0 as
+  // perfect agreement — which stamped venue, harness-used and pmr-dispatched as the three
+  // most reliable rows in the file the adjudicator reads. Undefined is reported as undefined.
+  const distinctValues = new Set([...countA.keys(), ...countB.keys()]).size;
+  const degenerate = distinctValues < 2;
+  const kappa = degenerate ? NaN : (observed - expected) / (1 - expected);
+  return { field, n, observed, expected, kappa, degenerate, distinctValues, disagreements };
 }
 
 export interface IncidentAgreement {
   sessionsCompared: number;
   /** Session-level: did both raters find at least one incident of the class? */
-  byClass: Array<{ class: string; n: number; observed: number; kappa: number }>;
-  anyIncident: { n: number; observed: number; kappa: number };
+  byClass: Array<{ class: string; n: number; observed: number; kappa: number; degenerate: boolean }>;
+  anyIncident: { n: number; observed: number; kappa: number; degenerate: boolean };
 }
 
-function sessionLevelKappa(ids: string[], posA: Set<string>, posB: Set<string>): { n: number; observed: number; kappa: number } {
+function sessionLevelKappa(ids: string[], posA: Set<string>, posB: Set<string>): { n: number; observed: number; kappa: number; degenerate: boolean } {
   const n = ids.length;
-  if (n === 0) return { n: 0, observed: NaN, kappa: NaN };
+  if (n === 0) return { n: 0, observed: NaN, kappa: NaN, degenerate: false };
   let agree = 0;
   let a1 = 0;
   let b1 = 0;
@@ -66,8 +75,11 @@ function sessionLevelKappa(ids: string[], posA: Set<string>, posB: Set<string>):
   const observed = agree / n;
   const pa = a1 / n;
   const pb = b1 / n;
+  // Both terms: agreeing that a class is ABSENT is agreement, and dropping the negative
+  // term turns every rare class from unreliable into near-perfect.
   const expected = pa * pb + (1 - pa) * (1 - pb);
-  return { n, observed, kappa: expected === 1 ? 1 : (observed - expected) / (1 - expected) };
+  const degenerate = expected === 1;
+  return { n, observed, kappa: degenerate ? NaN : (observed - expected) / (1 - expected), degenerate };
 }
 
 export function incidentAgreement(a: Map<string, Session>, b: Map<string, Session>, incA: Incident[], incB: Incident[]): IncidentAgreement {
@@ -81,6 +93,8 @@ export function incidentAgreement(a: Map<string, Session>, b: Map<string, Sessio
 const BEHAVIORAL = [
   "model",
   "role",
+  "agents-spawned",
+  "program-session",
   "task-kind",
   "venue",
   "first-search",
@@ -119,10 +133,11 @@ export function renderAgreement(fields: FieldAgreement[], inc: IncidentAgreement
       `n: ${f.n}`,
       `observed: ${f3(f.observed)}`,
       `expected: ${f3(f.expected)}`,
-      `kappa: ${f3(f.kappa)}`,
+      `kappa: ${f.degenerate ? "n/a — one value only; kappa is undefined, not 1" : f3(f.kappa)}`,
+      `distinct-values: ${f.distinctValues}`,
       `disagreements: ${f.disagreements.length}`,
-      `reliable: ${Number.isFinite(f.kappa) && f.kappa >= 0.6 ? "yes" : "no"}`,
-      `^field-agreement ^${Number.isFinite(f.kappa) && f.kappa >= 0.6 ? "reliable" : "unreliable"}>}`,
+      `reliable: ${!f.degenerate && Number.isFinite(f.kappa) && f.kappa >= 0.6 ? "yes" : "no"}`,
+      `^field-agreement ^${f.degenerate ? "degenerate" : !Number.isFinite(f.kappa) || f.kappa < 0.6 ? "unreliable" : "reliable"}>}`,
       "",
     );
   }
@@ -135,7 +150,15 @@ export function renderAgreement(fields: FieldAgreement[], inc: IncidentAgreement
     "",
   );
   for (const c of inc.byClass) {
-    lines.push("{<record: class-agreement", `class: ${c.class}`, `n: ${c.n}`, `observed: ${f3(c.observed)}`, `kappa: ${f3(c.kappa)}`, "^class-agreement>}", "");
+    lines.push(
+      "{<record: class-agreement",
+      `class: ${c.class}`,
+      `n: ${c.n}`,
+      `observed: ${f3(c.observed)}`,
+      `kappa: ${c.degenerate ? "n/a — no variance; undefined, not 1" : f3(c.kappa)}`,
+      `^class-agreement${c.degenerate ? " ^degenerate" : ""}>}`,
+      "",
+    );
   }
   lines.push("## Disagreements, by field", "");
   for (const f of fields) {
@@ -171,7 +194,10 @@ if (import.meta.main) {
   const out = join(corpus, "agreement.rn");
   writeFileSync(out, renderAgreement(r.fields, r.inc, new Date().toISOString(), r.onlyA, r.onlyB));
   console.log(`sessions both=${r.inc.sessionsCompared} onlyA=${r.onlyA} onlyB=${r.onlyB} -> ${out}`);
-  for (const f of r.fields) console.log(`  ${f.field.padEnd(20)} n=${String(f.n).padStart(3)} agree=${f3(f.observed)} kappa=${f3(f.kappa)} ${Number.isFinite(f.kappa) && f.kappa >= 0.6 ? "" : "  <-- unreliable"}`);
+  for (const f of r.fields)
+    console.log(
+      `  ${f.field.padEnd(20)} n=${String(f.n).padStart(3)} agree=${f3(f.observed)} kappa=${f.degenerate ? "n/a (one value)" : f3(f.kappa)}${f.degenerate ? "  <-- degenerate" : Number.isFinite(f.kappa) && f.kappa >= 0.6 ? "" : "  <-- unreliable"}`,
+    );
   console.log(`  any-incident         n=${r.inc.anyIncident.n} agree=${f3(r.inc.anyIncident.observed)} kappa=${f3(r.inc.anyIncident.kappa)}`);
   for (const c of r.inc.byClass) console.log(`    ${c.class.padEnd(26)} agree=${f3(c.observed)} kappa=${f3(c.kappa)}`);
 }

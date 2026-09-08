@@ -245,7 +245,10 @@ export function loadCorpus(corpusDir: string): { sessions: Session[]; incidents:
     for (const sess of sessions) {
       const d = derived.get(sess.id);
       if (!d) continue;
-      for (const [k, v] of Object.entries(d)) if (!(k in sess.fields)) sess.fields[k] = v;
+      // Derived wins. These fields are computed from bytes; where a rater also wrote one by
+      // hand the two disagreed (one session in the shipped corpus), and the hand value used
+      // to win a field the harness advertises as kappa 1.
+      for (const [k, v] of Object.entries(d)) sess.fields[k] = v;
       if (!sess.date && d.date) sess.date = d.date;
     }
   }

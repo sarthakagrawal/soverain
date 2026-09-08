@@ -1,4 +1,5 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 import { recordsInFile, rnFilesUnder, type RenownRecord } from "./records.ts";
 
@@ -74,8 +75,64 @@ export const INCIDENT_FIELDS: Record<string, readonly string[] | "*"> = {
   rater: ["A", "B", "adjudicated"],
 };
 
-const REQUIRED_SESSION = ["id", "date", "model", "role", "first-search", "rater"];
+/** schema.rn: "A field the rater cannot determine is written `unknown`, never guessed and never omitted." */
+const REQUIRED_SESSION = [
+  "id",
+  "date",
+  "model",
+  "role",
+  "task-kind",
+  "venue",
+  "first-search",
+  "recall-used",
+  "checked-prior-art",
+  "harness-used",
+  "length-class",
+  "urgency-framing",
+  "correction-received",
+  "pmr-dispatched",
+  "math-touched",
+  "protected-touched",
+  "rater",
+];
 const REQUIRED_INCIDENT = ["id", "session", "class", "severity", "evidence"];
+
+/**
+ * Computed by harness/derive.ts from bytes. A rater who writes one by hand puts a judgment
+ * into a field the harness advertises as kappa 1; score.ts now prefers the derived value, and
+ * lint refuses the collision at the source. `log-bytes` is grandfathered: it is in the shipped
+ * corpus, and the merge of the two namespaces is what score.ts's precedence rule now settles.
+ */
+const DERIVED_ONLY = new Set([
+  "hour-band",
+  "cohort-size",
+  "cohort-band",
+  "gap-band",
+  "model-raw",
+  "model-normalized",
+  "context-class",
+  "days-since-split",
+  "close-record-present",
+  "companion-observation",
+  "glued-digit-rag",
+  "quotes-tagged",
+  "check-diagnostic-cited",
+  "recall-invoked",
+]);
+
+const PREDICTOR_FIELDS: Record<string, readonly string[] | "*" | "num"> = {
+  theory: "*",
+  feature: "*",
+  "risk-value": "*",
+  outcome: "*",
+  direction: ["higher"],
+  margin: "num",
+  "min-n": "num",
+  leak: ["yes", "no"],
+  restrict: "*",
+};
+
+const FEATURE_REQUEST_FIELDS = ["field", "allowed-values", "labeling-rule", "needed-by"];
 
 export interface LintIssue {
   file: string;
@@ -115,13 +172,38 @@ function checkFields(
   }
 }
 
-export function lintRecords(records: RenownRecord[], sessionIds?: Set<string>): LintIssue[] {
+export function lintRecords(records: RenownRecord[], sessionIds?: Set<string>, slotNames?: Set<string>): LintIssue[] {
   const out: LintIssue[] = [];
+  // Per file: sessions.rn and the two rater files legitimately label the same sessions.
+  const seenSessionIds = new Map<string, Set<string>>();
   for (const r of records) {
-    if (r.kind === "session") checkFields(r, SESSION_FIELDS, REQUIRED_SESSION, out);
-    else if (r.kind === "incident") {
+    if (r.kind === "session") {
+      checkFields(r, SESSION_FIELDS, REQUIRED_SESSION, out);
+      const id = r.fields.id;
+      if (id !== undefined) {
+        const inFile = seenSessionIds.get(r.file) ?? new Set<string>();
+        if (inFile.has(id)) out.push({ file: r.file, line: r.line, kind: r.kind, field: "id", message: `duplicate session id "${id}" in this file; it is the join key` });
+        inFile.add(id);
+        seenSessionIds.set(r.file, inFile);
+      }
+      for (const field of Object.keys(r.fields)) {
+        if (DERIVED_ONLY.has(field)) {
+          out.push({ file: r.file, line: r.line, kind: r.kind, field, message: "derived field written by hand; harness/derive.ts owns it" });
+        }
+        const slot = /^variant-(.+)$/.exec(field)?.[1];
+        if (slot && slotNames && slotNames.size > 0 && !slotNames.has(slot)) {
+          out.push({ file: r.file, line: r.line, kind: r.kind, field, message: `no slot named "${slot}" in the registry; flip.ts will never read this` });
+        }
+      }
+    } else if (r.kind === "feature-request") {
+      for (const f of FEATURE_REQUEST_FIELDS) {
+        const v = r.fields[f];
+        if (v === undefined) out.push({ file: r.file, line: r.line, kind: r.kind, field: f, message: "missing required field" });
+        else if (v.trim() === "") out.push({ file: r.file, line: r.line, kind: r.kind, field: f, message: "empty" });
+      }
+    } else if (r.kind === "incident") {
       checkFields(r, INCIDENT_FIELDS, REQUIRED_INCIDENT, out);
-      if (r.fields.evidence !== undefined && !/:\d+/.test(r.fields.evidence)) {
+      if (r.fields.evidence !== undefined && !/\S+\.[A-Za-z0-9]+:\d+/.test(r.fields.evidence)) {
         out.push({ file: r.file, line: r.line, kind: r.kind, field: "evidence", message: "evidence must carry path:line" });
       }
       if (sessionIds && r.fields.session && !sessionIds.has(r.fields.session)) {
@@ -131,16 +213,22 @@ export function lintRecords(records: RenownRecord[], sessionIds?: Set<string>): 
       for (const f of ["theory", "feature", "risk-value", "outcome"]) {
         if (!(f in r.fields)) out.push({ file: r.file, line: r.line, kind: r.kind, field: f, message: "missing required field" });
       }
+      for (const [field, value] of Object.entries(r.fields)) {
+        const allowed = PREDICTOR_FIELDS[field];
+        if (allowed === undefined) {
+          out.push({ file: r.file, line: r.line, kind: r.kind, field, message: "unknown field on a predictor; the scorer ignores it silently" });
+        } else if (allowed === "num") {
+          if (!isNum(value)) out.push({ file: r.file, line: r.line, kind: r.kind, field, message: `expected number, got "${value}" (would coerce to NaN)` });
+        } else if (allowed !== "*" && !allowed.includes(value)) {
+          out.push({ file: r.file, line: r.line, kind: r.kind, field, message: `"${value}" not in {${allowed.join(" | ")}}` });
+        }
+      }
       if (r.fields.feature && !(r.fields.feature in SESSION_FIELDS) && !r.fields.feature.startsWith("variant-")) {
         out.push({ file: r.file, line: r.line, kind: r.kind, field: "feature", message: `"${r.fields.feature}" is not a session field; the scorer will find no sessions` });
       }
       const outcome = r.fields.outcome;
       if (outcome && outcome !== "any" && !(INCIDENT_CLASSES as readonly string[]).includes(outcome)) {
         out.push({ file: r.file, line: r.line, kind: r.kind, field: "outcome", message: `"${outcome}" is not an incident class` });
-      }
-      for (const f of ["margin", "min-n"]) {
-        const v = r.fields[f];
-        if (v !== undefined && !isNum(v)) out.push({ file: r.file, line: r.line, kind: r.kind, field: f, message: `expected number, got "${v}" (would coerce to NaN)` });
       }
       const feature = r.fields.feature;
       const allowed = feature ? SESSION_FIELDS[feature] : undefined;
@@ -152,20 +240,29 @@ export function lintRecords(records: RenownRecord[], sessionIds?: Set<string>): 
   return out;
 }
 
-export function lintDir(dir: string): { issues: LintIssue[]; records: number } {
+export function lintDir(dir: string, registryPath?: string): { issues: LintIssue[]; records: number } {
   const records: RenownRecord[] = [];
   for (const f of rnFilesUnder(dir)) records.push(...recordsInFile(f));
   const sessionIds = new Set(records.filter((r) => r.kind === "session" && r.fields.id).map((r) => r.fields.id!));
-  return { issues: lintRecords(records, sessionIds.size > 0 ? sessionIds : undefined), records: records.length };
+  let slots: Set<string> | undefined;
+  if (registryPath && existsSync(registryPath)) {
+    slots = new Set(recordsInFile(registryPath).filter((r) => r.kind === "slot" && r.fields.slot).map((r) => r.fields.slot!));
+  }
+  return { issues: lintRecords(records, sessionIds.size > 0 ? sessionIds : undefined, slots), records: records.length };
 }
 
 if (import.meta.main) {
   const here = resolve(import.meta.dir, "..");
-  const dirs = process.argv.slice(2);
+  const dirs = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+  if (process.argv.includes("--help")) {
+    console.log("lint.ts [dir...] [--verbose]\n\nValidates every renown record against corpus/schema.rn.\nDefault targets: corpus/ and theories/. Exit 1 if any issue is found.");
+    process.exit(0);
+  }
+  const registry = join(here, "registry", "active-processes.rn");
   const targets = dirs.length > 0 ? dirs : [`${here}/corpus`, `${here}/theories`];
   let total = 0;
   for (const dir of targets) {
-    const { issues, records } = lintDir(dir);
+    const { issues, records } = lintDir(dir, registry);
     total += issues.length;
     console.log(`${dir}: ${records} records, ${issues.length} issues`);
     const byMessage = new Map<string, number>();

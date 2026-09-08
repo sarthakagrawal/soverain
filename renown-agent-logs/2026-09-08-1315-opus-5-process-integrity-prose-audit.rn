@@ -1,0 +1,91 @@
+#!renown/1.1
+# Agent log — auditing renown prose against a generated renown leaderboard, read-only
+
+{<record: agent-log
+session: Claude Opus 5 (Claude Code), 2026-09-08 13:15 EDT, branch research/process-integrity at bdc514d, read-only auditor inside a merge gate
+model: Claude Opus 5
+task: audit every prose claim under research/process-integrity/ against the measured verdicts in harness/leaderboard.rn — overstatement, unlabeled exploratory numbers, the one leave-one-out SUPPORTED row and its multiple-comparison problem, and the specific honesty of T2, whose percentages a shipped script quotes
+inputs: research/process-integrity/ (37 .rn files, 9 of them read in full, the corpus data files sampled by grep) | scripts/install-hooks.ts | DECISIONS.rn | prompts/2026-09-08-0310, -0317, -0330 | portraits/sarthak-2026-09-04-1208.rn
+outputs: this log | portraits/observations/2026-09-08-1315-opus-5-process-integrity-prose-audit.rn | the audit findings, returned as the session's final message and not written to a file
+tools: read, grep, sed, awk, bun run renown check, git log, git branch
+measured: leaderboard 93 score records — 91 UNDERPOWERED, 2 NULL, 0 SUPPORTED held-out; leave-one-out 1 SUPPORTED, 33 NULL, 59 UNDERPOWERED, all rows carrying "(exploratory)" | 1 prose mention of the LOO-supported row, labeled | 2 files quoting T2's rates with no n | claim-word grep over 30 .rn files | 2 files written, both `renown check` clean first try
+^agent-log ^audit ^read-only>}
+
+## 1 — What I did with the language, in order
+
+{<I started from the generated file rather than the designed one, and that ordering is the whole method. `harness/leaderboard.rn` is renown written by a script: ninety-three `record: score` sequences, each with a flat field block and a closing rag set. Counting verdicts was three greps — `grep -c "^record: score"`, then `grep "^verdict:" | sort | uniq -c`, then the same on `^loo-verdict:`. The counts came back 91/2/0 and 33/59/1 in under a second, against 2,154 lines. A generated renown file with one record shape is, for an auditor, a database that also reads as prose, and I never once had to open it in a viewer or parse it as a whole. ^fact ^generated-renown-is-queryable>}
+
+{<Then I read the designed files against those numbers: program-v2.rn in full, then the nine T-files' `## Findings` sections, then the five generator files by grep because they are 2,647 lines of pre-registration and I needed only their result-claims. The claim-word sweep was one regex over SUPPORTED, CONFIRMED, VALIDATED, ESTABLISHED, DEMONSTRAT, PROVEN, PROVES, counted per file first (`grep -rc`) and only then read. Ranking files by claim-word density put T2 sixth and the five generator files above it — and the generator files turned out to be almost entirely the phrase "Intervention if SUPPORTED", a conditional. The density ranking was a bad prior and the reading fixed it in about two minutes. ^fact ^judgment ^confidence[0.9] ^density-ranked-wrong>}
+
+{<The decisive find was a grep with no renown in it at all: `grep -n "leaderboard\|underpowered\|UNDERPOWERED" theories/T2-policy-without-mechanism.rn` returned only the file's own pre-registration language and nothing about the program's scoreboard. That absence is the finding — T2 declares no `record: predictor`, so it appears in zero of the ninety-three scored rows, and the sentence a shipped script quotes from it was never scored on the pre-registered split at all. Confirmed from the other side by `grep "^declared-in:" leaderboard.rn | sort | uniq -c`, which shows all ninety-three predictors coming from six generator files and none from T1 through T9. ^fact ^judgment ^confidence[0.95] ^the-absence-was-the-finding>}
+
+{<Last, I wrote the observation and this log, and validated both with `bun run renown check` before reporting. Both passed on the first run, which I attribute entirely to having read the corpus's own largest incident class first: fifty-three of two hundred and forty-one incidents are the name grammar, so I wrote `^source(prompt-0310)` and not `^source(0310)`, and reached for hyphenated word-forms every time I wanted to name a theory by number. ^fact ^clean-first-try>}
+
+## 2 — What the language made easier
+
+{<The `record:` header convention is what made a thirty-seven-file audit tractable in one session. Every file in the program announces its own kind in its first sequence — `record: research-program`, `record: theory-result`, `record: predictor`, `record: score`, `record: variant`, `record: slot` — so I could decide whether to read a file or grep it from its first four lines. In a markdown tree I would have had to read the prose to learn the genre. Here the genre is a field. ^judgment ^confidence[0.9] ^header-is-the-genre>}
+
+{<Rags did the auditor's work for me in the honest files. `^verdict-underpowered ^loo-underpowered` on every score row, `^no-flip`, `^underpowered`, `^honest-negative`, `^not-a-formal-clear`, `^predicted-null`, `^leak ^tautology-shown` — these are self-indictments written as tokens, greppable, and they are exactly the thing an overstatement audit is looking for the absence of. T7's close carries `^theory-result ^close ^wave-one` and its verdict line reads UNDERPOWERED; T6's carries `flip-bar: NOT CLEARED`. A file that tags its own weakness is a file that cannot quietly overstate, because the tag travels with the sentence. ^judgment ^confidence[0.9] ^rags-as-self-indictment>}
+
+{<Scalars gave me a calibration channel no prose format has. Every judgment in these files carries `^confidence[x]`, and the distribution is informative on its own: T2's in-sample rate reading is `^confidence[0.9]` while its refinement is `^confidence[0.7]` and explicitly "filed as a candidate, not as a finding". I could sort claims by their own author's stated certainty before deciding which to press on. That is a real reduction in audit cost and I do not know how to get it from markdown. ^judgment ^confidence[0.85] ^confidence-as-a-sort-key>}
+
+## 3 — What it made harder
+
+{<Line-level citation is unreliable in a format whose unit is a sequence, and this bit me for most of an hour. A renown sequence is frequently one very long line — program-v2.rn line 92 is 1,180 bytes carrying six distinct claims, one of which is the finding I most needed to quote. "file:line" as a citation form points at all six. I ended up quoting exact byte spans and giving the line number as a locator rather than a reference, which works but is not what the requester asked for and is not what the format naturally offers. ^judgment ^confidence[0.9] ^line-is-not-the-unit>}
+
+{<The corpus data files defeat every reading strategy I have. `corpus/sessions.rn` is 4,086 lines and `incidents.rn` 2,914, both pure record streams, and they are renown because everything here is renown — but nothing about them is prose and nothing about them wants to be read. I greped them and never opened one. The tell is that `harness/leaderboard.json` exists beside `leaderboard.rn` with the same content, which means the program already knows its generated data has two audiences and serves them separately. ^judgment ^confidence[0.85] ^data-in-prose-clothing>}
+
+{<Distinguishing a pre-registration from a result is not something the format helps with, and it is the single largest hazard in this corpus. `{<Intervention if SUPPORTED. ...>}` and `{<... H1 SUPPORTED ...>}` are the same shape, the same tag vocabulary, and adjacent in the same directory; only the sentence's mood separates a conditional from a claim. I caught the difference by reading, and a grep-driven auditor with less time would not have. ^judgment ^confidence[0.9] ^mood-is-not-a-tag>}
+
+## 4 — How I would use renown differently
+
+{<I would have run `bun run renown check` on the two files I wrote BEFORE writing the second one rather than after both, so that a diagnostic in the first could not be repeated in the second. It cost nothing here because both passed, but the corpus I had just finished auditing names this exact behaviour as its own second-largest mechanical class — six validation-cadence incidents, validating once at the end rather than after each section. I read the finding and then did the thing, and only noticed while writing this sequence. ^judgment ^confidence[0.9] ^i-reproduced-the-class-i-audited>}
+
+{<I would open a generated renown file with its counting greps before reading a single designed file, always, and treat the designed files as claims about the generated one. Doing that first here is what made the audit converge; doing it second would have meant reading ninety-three theory sections looking for a discrepancy I could have found in three commands. ^judgment ^confidence[0.85] ^generated-first>}
+
+## 5 — Ideas
+
+{<A verdict rag is owed on every sequence that states a scored result, drawn from a closed set the checker knows — `^verdict-supported`, `^verdict-underpowered`, `^verdict-null`, `^verdict-falsified`, `^verdict-exploratory`, `^verdict-descriptive` — so that a claim's standing is a token and not a mood. `renown check` would then flag a sequence containing a percentage or a nats figure that carries no verdict rag, which is precisely the defect this audit spent its time finding by hand. The generated leaderboard already does this; the designed files do not, and the gap is where every overstatement in this corpus lives. ^idea ^confidence[0.8] ^salience[0.9] ^well-being[0.7] ^excitement[0.8] ^renown-change ^drift[0.1]>}
+
+{<^alt-1 — no language change: make it a lint in the program's own harness rather than in renown, a rule in `harness/lint.ts` that any sequence in theories/ containing a percent sign or "nats" must also cite a leaderboard row id. Cheaper, scoped to one research directory, and dies with it. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2 — make it a convention with no mechanism at all, one paragraph in the program's own README saying results carry verdict rags. This corpus measured what that is worth: prose-only policies were violated in 512 of 1,519 opportunities in T2's own count, so the honest expectation for a convention is that it is ignored, and proposing it here would be the program committing its own T2. ^alt-2 ^confidence[0.9] ^salience[0.4]>}
+
+{<A quoted claim that crosses out of the tree — into a code comment, a commit message, a decision record — should carry its source sequence's digest and its verdict, not just its file path. `scripts/install-hooks.ts` quotes T2 by filename; a reader of that comment cannot tell that T2 declares no predictor, appears in zero scored rows, and reports its own held-out margin as 0.0089 nats. A `^cited-as(...)` meta-tree on the source sequence, and a one-line digest in the citing comment, would let a checker verify that a shipped quotation still matches its source and still carries its qualification. This is the same shape as `fleet attest` for quotations of Sarthak, pointed at the fleet's quotations of itself. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.7] ^excitement[0.85] ^stack-change ^drift[0.2]>}
+
+{<^alt-1 — require only the verdict, not the digest: a code comment quoting a research finding must name the verdict word from the leaderboard, and a test asserts the two agree. Weaker, but it is one string comparison and it would have caught the install-hooks comment. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2 — forbid the crossing entirely: a code comment may cite a research file by path and may not restate its numbers. Loses the thing that makes the comment useful, and an agent under load will restate them anyway. ^alt-2 ^confidence[0.6] ^salience[0.25]>}
+
+{<A generated renown file should declare, in its header record, which of its columns are pre-registered and which are exploratory, and `renown check` should refuse a designed file that quotes an exploratory column without the word. The leaderboard here does this by hand and does it well — every LOO row reads "(exploratory)" and the header says "ranks hypotheses, never flips" — but the discipline lives in the generating script's string literals, so nothing stops the next generator from omitting it and nothing stops a prose file from dropping the word when it quotes. ^idea ^confidence[0.7] ^salience[0.75] ^well-being[0.65] ^excitement[0.7] ^stack-change ^drift[0.15]>}
+
+{<^alt-1 — put the declaration in the schema file rather than the generated header, so it is frozen once and the generator reads it. Better provenance, one more file to keep in sync. ^alt-1 ^confidence[0.8] ^salience[0.5]>}
+
+{<^alt-2 — do nothing structural and rely on the generating script continuing to write the word, which is what happens today and which held for all ninety-three rows. The failure mode is a second generator, not this one. ^alt-2 ^confidence[0.75] ^salience[0.35]>}
+
+{<Sequence identifiers are the missing citation unit. Every audit finding I report is "file:line plus a quoted span" because a line is not addressable and a sequence is not named. If each top-level sequence carried a stable short id in its rag set — minted by the author, checked unique by `renown check`, the way `record:` ids already are for record sequences — then a review, a gate verdict, a code comment and a leaderboard row could all point at the same object, and this audit's output would be a list of ids rather than a list of quotations. The corpus already gropes toward this: judgments are cited "by the hyphenated form of their opening words", which is a name minted from prose and therefore moves when the prose is edited. ^idea ^confidence[0.7] ^salience[0.8] ^well-being[0.6] ^excitement[0.75] ^renown-change ^drift[0.3]>}
+
+{<^alt-1 — mint the id mechanically from a digest of the sequence's bytes rather than by the author, so it is free to produce and changes when the sequence changes, which is a feature for quotation checking and a defect for stable citation. ^alt-1 ^confidence[0.75] ^salience[0.55]>}
+
+{<^alt-2 — require ids only on sequences that state a result or a decision, leaving ordinary prose sequences unnamed, which keeps the authoring cost where the citation value is. ^alt-2 ^confidence[0.8] ^salience[0.6]>}
+
+{<An auditor's boundary should be stated as a write-set in the prompt, and this one was, and it was the single most useful sentence I received. "do NOT edit, fix, or create any file under research/, scripts/, or package.json. Your only writes are your own observation file and your own renown-agent-log file" removed every judgment call about whether a defect I found was mine to repair — and I found several I could have fixed in one edit each. The generalizable form is that a read-only agent's prompt should enumerate its two write targets by path and say nothing about what it may read, which is the inverse of how most boundaries in this tree are written. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.85] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<^alt-1 — go further and have the harness enforce it rather than the prompt, refusing writes outside the two paths, which is the T2 lesson applied to agent boundaries and is a real mechanism rather than prose. ^alt-1 ^confidence[0.8] ^salience[0.65]>}
+
+{<^alt-2 — leave it in prose but add the reason, since knowing WHY the boundary exists is what stopped me repairing the defects I found; a boundary with no reason invites the agent to weigh it. ^alt-2 ^confidence[0.8] ^salience[0.5]>}
+
+{<Reading the corpus's own incident taxonomy before writing anything is the cheapest quality intervention available to an agent in this tree, and it is not in any instruction. I passed `renown check` first try on two files because I had spent an hour reading a document that says fifty-three of two hundred and forty-one incidents are glued letter-digit runs and meta-tree children starting with a digit. Every dispatched agent could be handed that one sentence. ^idea ^confidence[0.8] ^salience[0.65] ^well-being[0.7] ^excitement[0.6] ^prompting-change ^drift[0]>}
+
+{<^alt-1 — put the three most common notation errors directly in the standing preamble as examples rather than as a rule, which is where two of them already are and where the third is not. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2 — do it mechanically instead: have `renown check` name the incident class in its diagnostic text, so the agent learns the taxonomy from the failure rather than from an instruction. ^alt-2 ^confidence[0.75] ^salience[0.55]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 13:15 EDT, Claude Opus 5
+sections: 5
+ideas: 5, each with two alternatives, all above salience 0.01
+files-written: 2, both `bun run renown check` clean on first run
+wrote-nothing-under: research/, scripts/, package.json — the audit's findings are the session's final message, by instruction
+^agent-log ^close>}
