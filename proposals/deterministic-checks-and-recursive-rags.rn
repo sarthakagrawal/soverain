@@ -1,0 +1,326 @@
+#!renown/1.1
+# Deterministic checks, checkout-as-commit, scope-conditioned rags, and rags that entail rags
+
+## Status
+
+{<DRAFT — a proposal, not ratified, no ADR, no work scheduled. Written
+2026-09-07 from a dictated prompt at 23:17 EDT that raised four threads in one
+breath: what can be checked deterministically in renown; whether writ's
+checkout model can replace disciplined manual commits; whether a scope can
+require certain rags be present; and why Fable's rebuilt proposal barely nests.
+Each thread turns out to bear on the others, and the biggest finding is that
+the second thread is not a proposal at all — it is already decided.
+^status ^draft ^user-directive>}
+
+## 0 — The headline, before the four threads
+
+{<**Thread two — checkout creates a version, return creates a version, no
+manual commit discipline — is not a new idea. It is ADR-0045, Accepted
+2026-08-29, six independent Fable gate passes to F=0/U=0.** {<It names the exact
+two moments he described: a LOOK-OR-BRANCH checkpoint when an agent looks at
+work or starts from a stated base, and a COMPLETION-RETURN checkpoint when an
+agent returns a deliverable — decision 5, `adr/0045-writ-micro-commits-over-git.rn:98-109`.
+^evidence(adr-0045-decision-5)>} {<And it already answers his commit-message
+question, by a law he independently re-derived tonight without knowing it
+exists: "anything said about a version — author, time, subject, a broker's
+decision — is itself a writing... A commit message is a writing" — decision 4,
+carrying forward ADR-0039's no-metadata law. ^evidence(adr-0045-decision-4)>}
+^claim ^central ^confidence[0.9]>}
+
+{<**It is designed and it is not built, and it is not wired to the thing that
+would have used it tonight.** {<`packages/writ-core/src/` holds nine files and
+none defines a `MicroCommit`, `Checkpoint`, or the delta encoding of decision 2
+— checked by name, re-derivable with `grep -rl "MicroCommit" packages/writ-core/src/*.ts`.
+^evidence(no-microcommit-impl)>} {<And the checkpoint's own precondition is
+stated in the ADR's own words: "WRIT DOES NOT OBSERVE SPAWN... Checkpoints
+therefore exist WHERE THE SPAWNER CALLS WRIT" — and
+`packages/harkness-run/src/spawn.ts` contains zero references to writ, checked
+the same way. ^evidence(spawn-does-not-call-writ)>} {<Eleven agents were
+dispatched in this session tonight — eight vocabulary authors, a critic, a
+Fable rebuild, a comparator — every one of them exactly a look-or-branch
+followed by a completion-return, and every one of them produced zero
+checkpoints, because the dispatch tool that spawned them is not the one
+ADR-0045 was written against. ^evidence(tonight-produced-zero-checkpoints)>}
+^claim ^central ^confidence[0.85]>}
+
+{<Reading his own words against decision 5's language directly, because the
+match is close enough to quote both: he said "whenever that has to be returned
+back to when I called it, or whenever somebody else needs to look at
+something, every time you do that, you're creating a commit"; the ADR says "a
+LOOK-OR-BRANCH CHECKPOINT is minted when an agent deliberately looks at a set
+of work, or when a subscope begins work from a stated base... a
+COMPLETION-RETURN CHECKPOINT is minted when an agent returns a deliverable to
+whoever asked for it." ^because ^the-match>}
+
+{<Alternative: this is not the harbor error repeating, because he is not
+claiming origin — he never said the idea was new, only that it should exist.
+The finding is not that he re-derived something; it is that the fleet built the
+design and then dispatched eleven agents past it unwired, which is the
+opposite failure — a decision made and not applied, rather than an origin
+claimed and unowed. ^instead(rival) ^confidence[0.6] ^salience[0.85]>}
+
+## 1 — Deterministic checks, a taxonomy that already has three tiers
+
+{<Renown already checks at three tiers, and naming them precisely is the
+precondition for adding a fourth. {<**Tier one, syntax.** RN0xx: does the byte
+stream commit to a legal sequence, tag token, modifier — checked per document,
+with no reference to any other document. Cheapest, runs on every save.
+^tier(syntax)>} {<**Tier two, registry.** RN006 and the RX0xx family: does a
+named tag's modifier obey its declared domain, scale, integrality — checked per
+occurrence against a corpus-wide symbol table that must be loaded, but still
+local to one name at a time. `vocabulary/memoir.rn`'s own words: "the registry
+catches a share of 1.5 on a declared handle before any fold runs."
+^tier(registry) ^evidence(memoir-two-layers)>} {<**Tier three, algebra.** RN2xx,
+twelve codes confirmed live in `packages/renown-algebra/src/*.ts` by grep — a
+property of the GRAPH rather than of one lexeme: acyclicity, no
+orphan-layer, a fold's monotone narrowing. This is the tier that catches
+"every claim below confidence one has two alternatives" — a rule the corpus has
+carried since `agent-instructions-for-renown.rn` and never checked, per
+`instead.rn`'s own finding tonight. ^tier(algebra) ^evidence(algebra-code-count)>}
+^claim ^taxonomy>}
+
+{<**His question adds a fourth tier and it does not exist yet: a structural
+requirement conditioned on an active SCOPE.** Tier two asks "is this modifier
+legal for this name, everywhere"; tier three asks "is this graph shape legal,
+everywhere"; the fourth tier asks "is this rag REQUIRED, given who is writing
+and under what authority" — which is local to neither one occurrence nor the
+whole corpus, but to the scope a writer is working inside. Section 3 designs it.
+^claim ^central ^tier(scope-conditioned) ^confidence[0.8]>}
+
+{<A falsifier for the whole taxonomy claim: if a fourth-tier check turns out to
+be expressible entirely as a tier-three algebra rule with no new machinery, the
+"fourth tier" is a naming convenience and not a new kind of check.
+^falsifier(tier-four-collapses-into-tier-three) ^cost(s)>}
+
+## 2 — Save on sequence close: right instinct, wrong grain
+
+{<His proposal: a version is saved every time a sequence closes — subsequence,
+full sequence, or document — so the save point is structural rather than a
+discipline someone has to remember. {<The instinct is exactly ADR-0045's own
+argument for WHY checkpoints exist where they do: a checkpoint is minted "where
+work crosses an agent boundary" — a structural condition, not a reminder.
+^because>} ^claim>}
+
+{<**But a sequence closing is the wrong event, and the ADR already ruled on the
+right one — a delegation boundary, not a syntax boundary.** {<A single agent
+closes hundreds of sequences drafting one document in one sitting, with no
+boundary crossed at all; versioning every one would make the fine trail an
+order of magnitude noisier than the edits it records, which is precisely the
+cost micro-commits already absorb at the EDIT level, not the sequence level —
+decision 1 keys a micro-commit by PATH, across however many edits one process
+action produced. ^because ^confidence[0.85]>} {<The finer-grained version he
+may actually want already exists, at a level below the sequence: decision 1's
+micro-commit is minted per PROCESS ACTION, and a sequence close is frequently
+smaller than one process action (a single tool call can open and close many
+sequences) and frequently larger (a sequence can span a save, a compile check,
+and a fix). Neither grain is the other. ^because>} ^claim ^central
+^confidence[0.8]>}
+
+{<Alternative: keep sequence-close as an additional, cheaper tier BELOW
+micro-commits — an in-memory version log inside a single editing session, never
+touching git, discarded or folded into the next micro-commit at save. This
+gets him "I can rewind three sequences" without minting anything git has to
+store. ^instead(cheaper) ^confidence[0.55] ^salience[0.85]>}
+
+{<Alternative: reject sequence-close entirely and rely on decision 5's two
+checkpoint kinds as the only save points, on the argument that a save point
+with no delegation boundary behind it answers a question ("what did I write a
+minute ago") that an editor's own undo stack already answers for free.
+^instead(rival) ^confidence[0.4] ^salience[0.7]>}
+
+## 3 — Scope-conditioned mandatory rags, designed
+
+{<His example: a research-and-analysis scope should require every sequence to
+carry a thesis rag, present even at value zero, because generation is cheap and
+an explicit zero is different from a silent absence. {<The mechanism already
+exists and needs no new primitive: `tag()` accepts any ArkType type, and "a
+Auteur scope IS an ArkType type" — README §Renown+Auteur. A required-rag rule
+is therefore a REGISTRY LAYER whose active-ness is gated by which scope a
+writer holds, not a new kind of declaration. ^because ^evidence(readme-renown-auteur)>}
+^claim ^central>}
+
+{<**The composition he asked for — narrowing a scope narrows what it requires,
+and never the reverse — is the same monotone law the corpus already states for
+declarations: "adding one fails exactly the documents that violate it," and for
+folds: "a fold may narrow an origin claim, never widen it."** {<Concretely: a
+scope `Research` declares `{<thesis: required>}`; a narrower scope
+`ResearchDecision = Research.and({...})` inherits that requirement by
+intersection and may add `{<alternative: required>}` of its own, but nothing a
+narrower scope does can UNREQUIRE what the broader scope already bound — the
+same direction every other composition rule in this stack already goes.
+^because ^confidence[0.85]>} ^claim ^monotone>}
+
+{<**His "value zero is fine, absence is not" is a registry distinction that
+already has a name and is not yet used for this: `required: true` on a
+declaration means the FIELD must be written, and says nothing about the
+field's value.** {<`packages/renown-index/src/registry.ts:86`, `required:
+boolean` on `DeclaredTag` — a rag can be required and its modifier can still be
+0, or 0.01, or absent entirely if the declaration also permits a bare
+occurrence. What is checked is presence of the NAME, and what is left free is
+the number attached to it. ^because ^evidence(registry-required-field)>} ^claim>}
+
+{<Worked example, in a fenced block because a live example inside a sequence
+would itself become subject to the rule it demonstrates:
+
+```typescript
+import { tag } from "renown"
+import { Research, ResearchDecision } from "Auteur"
+
+// broader scope: every sequence needs a stated thesis, even at zero
+export const thesis = tag({ modifier: "0 <= number <= 1" }, { scope: Research, required: true })
+
+// narrower scope: everything Research requires, plus a logged alternative
+// wherever confidence is below one — the corpus's own existing convention,
+// finally checked rather than trusted
+export const alternative = tag(
+  { modifier: "0 <= number <= 1" },
+  { scope: ResearchDecision, required: true, when: "confidence < 1" }
+)
+```
+
+{<The `when:` clause is new and is the one piece this design does not already
+have a home for — a CONDITIONAL requirement, present only given another rag's
+value, is neither a tier-two per-name check nor a tier-three graph check; it is
+the clearest instance of the fourth tier named in section 1. ^flagged
+^new-mechanism>} ^claim ^worked-example>}
+
+{<Cost, stated rather than assumed: a required-rag check that must inspect
+EVERY sequence in a document against EVERY active scope's registry layer is no
+longer O(1) per occurrence — it is O(sequences × active layers), and his own
+requirement (`extremely memory efficient, doesn't interfere with the build
+time`) is a real constraint this design has not yet measured against. ^cost(m)
+^falsifier(no-benchmark-exists-yet)>}
+
+## 4 — Rags that entail rags, and the depth-2 finding named precisely
+
+{<Verified against the object rather than the description: `renown ast` on
+Fable's rebuilt proposal returns exactly three sequences at depth two out of
+one hundred seventy-five, and all three are evidence sequences nested one level
+inside their claim by accident of prose, not by a designed recursive rule — one
+reading "`fleet attest` already makes... a gate-shaped check," none of them a
+manifest rag explaining what it renders. {<Command:
+`bun run scripts/renown-project.ts proposals/renown-native-development-v2.rn`
+plus a depth-2 filter over its `--json` AST, at commit `0c4125b`.
+^evidence(depth-two-count)>} **His diagnosis is exactly right: nothing in the
+vocabulary REQUIRES a manifest rag to explain itself, so nothing ever does.**
+^claim ^central ^confidence[0.9]>}
+
+{<**The rule, stated once, general rather than specific to lists: a manifest
+rag of a declared KIND requires, nested inside the span it manifests, at least
+one rag from that kind's declared PURPOSE SET.** {<This is section 3's fourth
+tier again, from a different direction — a structural requirement conditioned
+not on a scope but on the PRESENCE of another rag. The mechanism is the same:
+a registry layer, keyed this time by rag kind rather than by Auteur scope, with
+a `purposeSet: RagName[]` field the algebra checks against the nested
+multiset. ^because ^same-mechanism-as-section-3>} ^claim>}
+
+{<Worked example, his own — an ordered list, with the numbers as manifest rags,
+and the purpose entailed one level down:
+
+```renown
+{<An ordered list, manifest, purpose-bearing ^ordered-list ^purpose(comparison)
+{<^ord ^rank1 first: build from Fable, four grafts>}
+{<^ord ^rank2 second: fix the hash defect before ratification, not after>}
+{<^ord ^rank3 third: defer every grammar change behind his ruling>}>}
+```
+
+The outer sequence carries `^ordered-list` — a manifest rag, declared with
+`purposeSet: [purpose]` — and its OWN required nested rag is satisfied once, at
+the list level, by `^purpose(comparison)`, because the list's function is one
+fact about the whole list rather than three facts about each item. The items'
+own `^ord` rags are ALSO manifest — each renders as "first", "second", "third"
+— and are declared with an EMPTY purpose set, because a rank has no further
+"why" beneath it; the recursion has to be told where it terminates or it never
+does. ^claim ^worked-example ^central>}
+
+{<**The termination rule, because "make it recursive" without a base case is
+the one thing this document refuses to ship un-designed.** {<Every kind's
+declaration carries its own `purposeSet`, and an EMPTY purpose set is a
+legal, common, and load-bearing declaration — it is what makes `^ord` a leaf.
+Recursion in this design is not "rags entail rags forever"; it is "a kind's
+declaration says what it entails, and most declarations say nothing." ^because
+^confidence[0.85]>} {<A registry cycle — kind A requires kind B requires kind A
+— is a declaration-time error, checkable the same way `renown-algebra`'s
+acyclicity check already works, and should raise at `renown index` before any
+document is checked against it. ^because>} ^claim ^termination>}
+
+{<Alternative: purpose is declared once per KIND in the registry (as above,
+what this document recommends) rather than once per OCCURRENCE, on the
+argument that repeating "why is this a list" on every list in a corpus is
+exactly the overhead his own cestpenguin comparison warned against — required
+information that turns out to be the same for every instance and should be
+said once. ^instead(cheaper) ^confidence[0.7] ^salience[0.9]>}
+
+{<Alternative: purpose is required per occurrence, not per kind, because two
+ordered lists in the same document can serve entirely different functions (one
+a comparison, one a sequence of steps) and a kind-level default would let a
+lazy author never say which. ^instead(rival) ^confidence[0.5]
+^salience[0.85]>}
+
+{<Alternative: no purpose requirement at all, and depth stays whatever an
+author's argument actually has — on the argument that a MANDATED minimum depth
+is exactly the "pad the metric" failure the two-arm comparator warned against
+when judging Opus's 186 sequences: deeper is not automatically better, and a
+rule that manufactures nesting to satisfy a rule is worse than no rule.
+^instead(rival) ^confidence[0.4] ^salience[0.9] ^cost(m)>}
+
+## 5 — What his four threads have in common
+
+{<All four are the same design move, applied to a different axis. {<Thread one
+asks what can be checked without reference to anything but the bytes and the
+registry — LOCAL. Thread three asks what must be present given WHO is writing —
+SCOPE-conditioned. Thread four asks what must be present given WHAT KIND was
+just written — KIND-conditioned. Thread two is the odd one out: it is not a
+check at all, it is a SAVE POINT, and its answer already exists and is unbuilt.
+^because ^the-common-move>} **The corpus does not yet have a place these three
+check-kinds live together, and building three separate mechanisms for
+scope-conditioned, kind-conditioned, and graph-shaped checks would be the
+opposite of composable — his own word for what he wants.** One registry layer
+schema, keyed either by scope or by kind or by neither (the plain corpus-wide
+case tier two already handles), checked by one algebra pass, is the design
+this document actually recommends over the three separate ones section 3 and 4
+sketch individually. ^claim ^central ^confidence[0.75] ^salience[0.95]>}
+
+## 6 — Recommendation
+
+{<In order of cost, cheapest first. {<**Wire writ's existing decision into
+tonight's own dispatch mechanism** — the Agent tool this session used eleven
+times has no checkpoint, and ADR-0045 already specifies what one looks like;
+this is a wiring task against a ratified design, not a design task, and it is
+the cheapest item on this list by a wide margin. ^step ^cost(s)>} {<**Design
+the one registry-layer schema of section 5** before building either the
+scope-conditioned or the kind-conditioned mechanism separately, so the two
+don't diverge the way `^handle` and `^house`+`^ask` diverged tonight. ^step
+^cost(m)>} {<**Declare purpose sets for the manifest rags already proposed** —
+`^ord`, address rags, the reference record — before any of them ship, so the
+termination rule in section 4 is exercised on real vocabulary rather than
+invented for this document alone. ^step ^cost(s)>} {<**Benchmark the
+per-document check cost** named in section 3, because "extremely memory
+efficient, doesn't interfere with build time, thousands of agents" is a
+constraint this document has taken on faith. ^step ^cost(m)
+^falsifier(no-benchmark-exists-yet)>} ^claim ^recommendation ^central>}
+
+## 7 — Unresolved
+
+{<Whether `when:` conditional requirements (section 3) are a fourth registry
+field or a genuinely new mechanism outside the registry entirely.
+^unresolved ^house(soverain) ^ask(conditional-requirement-mechanism)>}
+
+{<Whether purpose is per-kind or per-occurrence (section 4's two live
+alternatives). ^unresolved ^house(soverain) ^ask(purpose-granularity)
+^his-call>}
+
+{<Whether ADR-0045's checkpoint wiring belongs in the Agent tool's own dispatch
+path or in a layer above it that every dispatcher (Agent tool, harness, future
+mesh) calls through. ^unresolved ^house(soverain) ^ask(checkpoint-wiring-layer)>}
+
+{<record: proposal-close
+schema: soverain/proposal@1
+id: deterministic-checks-and-recursive-rags
+status: DRAFT — not ratified, no ADR, no work scheduled
+authority: prompts/2026-09-07-2317-deterministic-checks-writ-checkout-versioning-recursive-rags.md
+authored: Claude Sonnet 5 (Claude Code, desktop app), 2026-09-07
+finding: the checkout-as-commit idea is already ADR-0045, accepted 2026-08-29, and unbuilt and unwired — this session's own eleven dispatched agents produced zero checkpoints under it
+recommends: wire the existing ADR before designing anything new; one registry-layer schema for scope- and kind-conditioned requirements, not two; purpose sets with an explicit empty case as the termination rule for recursive manifest rags
+companions: adr/0045-writ-micro-commits-over-git.rn | reviews/two-arm-comparison-2026-09-07.rn | vocabulary/design-exploration/ | reviews/manifest-rags-evaluation.rn
+^proposal ^close>}
