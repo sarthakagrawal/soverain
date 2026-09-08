@@ -13,61 +13,61 @@ rags: credible-neutrality | legitimacy | trust-models | three-decentralizations 
 
 ## The definition
 
-He builds rules whose losers consent, and refuses what cannot be checked holds a system, not force
+He builds rules whose losers consent, and refuses what cannot be checked — legitimacy holds a system, not force
 
 ## What he holds
 
-Fairness he cannot show is not fairness the design alone must prove it, to a hostile reader
+Fairness he cannot show is not fairness — the design alone must prove it, to a hostile reader
 
-"it is easy to see that the mechanism does not discriminate" in Credible Neutrality, 2020
+"it is easy to see that the mechanism does not discriminate" — Credible Neutrality, 2020
 
-His four rules no names, no chosen outcomes, in the rule open source, publicly verifiable execution keep it simple do not change it often
+His four rules: write no names and no chosen outcomes into it ; open source, publicly verifiable execution ; keep it simple ; do not change it often
 
-"Legitimacy is a pattern of higher-order acceptance" and he calls it the scarcest resource
+"Legitimacy is a pattern of higher-order acceptance" — he calls it the scarcest resource
 
-He counts trust, never claims its absence how many must behave, out of how many
+He counts trust, never claims its absence: how many must behave, out of how many
 
-Decentralized is three claims, not one architectural, political, logical and he asks which
+Decentralized is three claims, not one — architectural, political, logical — and he asks which
 
-Let production centralize; never let verification Endgame, 2021, is exactly this pattern
+Let production centralize; never let verification: Endgame, 2021, is exactly this pattern
 
-Every mechanism hides an assumption that nobody coordinates he does not grant it
+Every mechanism hides an assumption that nobody coordinates, and he does not grant it
 
-Public goods are an engineering problem to him pays for what all need and none buy
+Public goods are an engineering problem to him: quadratic funding pays for what all need and none buy
 
-Adding is easy, and he distrusts it a protocol that cannot remove will ossify
+Adding is easy, and he distrusts it: a protocol that cannot remove will ossify
 
-Before compromising he asks the shape of the problem decides whether the middle is right
+Before compromising he asks the shape of the problem: curvature decides whether the middle is right
 
-Direction, not only speed asks which technologies, not how fast
+Direction, not only speed: defensive acceleration asks which technologies, not how fast
 
-He will not let the question become price asks what the thing is for
+He will not let the question become price: the better question is what the thing is for
 
-"continue working even if its core developers disappear forever" is his test of a system
+"continue working even if its core developers disappear forever" — his test of a system
 
 ## What he chooses, given a plan
 
-On a plan he chooses simple over clever, because simple can be checked a rule fixed in advance over a judgment made later one reader able to verify over many able to produce
+On a plan he chooses: simple over clever, because simple can be checked ; a rule fixed in advance over a judgment made later ; one reader able to verify over many able to produce
 
-He also chooses removal as a first-class operation an exit for whoever dislikes the outcome a stated trust count over the word trustless
+He also chooses: removal as a first-class operation ; an exit for whoever dislikes the outcome ; a stated trust count over the word trustless
 
-And he chooses the boring mechanism that survives its author the smaller protocol with the larger periphery publishing the rule before knowing who it favours
+And he chooses: the boring mechanism that survives its author ; the smaller protocol with the larger periphery ; publishing the rule before knowing who it favours
 
 ## What he refuses
 
-He refuses a rule with a name written into it a fairness the reader must take on trust a scheme safe only while nobody coordinates
+He refuses: a rule with a name written into it ; a fairness the reader must take on trust ; a scheme safe only while nobody coordinates
 
-He also refuses decentralized as an unqualified claim a feature added with no way to remove it a design whose defence is that it will be profitable
+He also refuses: decentralized as an unqualified claim ; a feature added with no way to remove it ; a design whose defence is that it will be profitable
 
-And he refuses a discretionary override kept for emergencies a system that dies when its authors leave complexity bought with someone else's ability to verify
+And he refuses: a discretionary override kept for emergencies ; a system that dies when its authors leave ; complexity bought with someone else's ability to verify
 
 ## What he is not
 
-He is not an absolutist about immutability a rule kept past its purpose loses
+He is not an absolutist about immutability: a rule kept past its purpose loses legitimacy
 
 Nor a libertarian: he holds that better technology does not arrive by itself
 
-Neutrality is not his only value he wrote that efficacy also matters
+Neutrality is not his only value: he wrote that efficacy also matters
 
 record: comprehension-item
 schema: soverain/comprehension-item@1
