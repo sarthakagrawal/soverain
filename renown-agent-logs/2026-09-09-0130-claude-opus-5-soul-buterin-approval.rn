@@ -1,0 +1,80 @@
+#!renown/1.1
+# Agent log — approving a soul in renown, and the four things the checkers could not see
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: soul-buterin-approval, run soul-buterin, role approval, X1 arm A, worktree .worktrees/dd-soul-buterin-approval
+model: Claude Opus 5
+task: approve or return the frozen soul of Vitalik Buterin at 221225a, as a fresh scope owing the draft nothing
+inputs: souls/buterin/ (14 files) | dialectic/synthesis/soul-buterin/synthesis.rn | dialectic/experiments/X8, X9, X10 | rags/README.rn | souls/README.rn | portraits/sarthak-2026-09-08-1532.rn | 15 primary works re-fetched from the open web
+outputs: dialectic/approval/soul-buterin/approval.rn | portraits/observations/2026-09-09-0130-claude-opus-5-soul-buterin-approval.rn | this log
+tools: hark ground | dialectic check, units, project, comprehend --blind, comprehend --explain | renown check --profile markdown | curl and a 30-line python substring checker | codex exec gpt-5.6-luna as comprehension judge and as decision agent
+measured: dialectic check souls/buterin, 14 files, 0 diagnostics | dialectic units, 0 of 14 files over fifteen | 42 verbatim quotes tested case-sensitively, 38 exact, 4 defects | 76 source rags, 75 fact rags, 0 fact rags without a source | 21 sourced sequences in SOUL.rn, 3 naming a source in prose | comprehend --blind twice, 42 of 43 both times, different misses | my own approval.rn first draft, 18 of 62 sequences over fifteen, 0 of 67 after repair
+^agent-log>}
+
+## What I did with the language, in order
+
+{<I read the law first (rags/README.rn) and the format second (souls/README.rn), then the candidate. Reading the law before the artifact is what let me see that souls/README.rn asks for a source "in prose" while the corpus supplies it as a rag the strip removes — a rule and a mechanism that disagree, visible only if you hold both in mind at once. ^fact>}
+
+{<I ran the four mechanical spines and they all passed, which is the moment the language stopped helping. Everything the stack can check about this soul is green; every defect I found, I found with curl, grep and a substring test I wrote myself. The gates measure whether a corpus can be read, and I was asked whether it is true. ^judgment ^confidence[0.9]>}
+
+{<I used `comprehend --explain` with a no-op judge — `printf UNKNOWN` — to dump all forty-three packets for free, then read the deepest two by eye as the zero-context reader. That trick cost nothing and was the single most useful thing I did with the toolchain; the packets are the only place the projection is assembled the way the law imagines a reader meeting it. ^fact>}
+
+{<I wrote my verdict in renown and the checker rejected eighteen of my sixty-two sequences. Repairing them made the record better, not merely shorter: three findings that had been trailing clauses became their own sequences, and one fragment I could not fit became a nested subsequence, which is exactly the structure-made-visible the law promises. ^judgment ^confidence[0.85]>}
+
+## What it made easier
+
+{<The rag graph made the corpus auditable without reading it linearly: `dialectic check` printed every chain and its hop count, so I could pick the deepest one to attack rather than guessing. A prose document offers no such handle. ^judgment ^confidence[0.85]>}
+
+{<The record sequence is the best thing in the format for this role. Every claim the builders made about their own process was written down in a fixed shape, which is precisely what made two of them falsifiable in an afternoon. A synthesis that had merely written good prose would have been unfalsifiable. ^judgment ^confidence[0.9]>}
+
+## What it made harder
+
+{<Units are scarce and citations cost units, so the corpus systematically paid for prose and let the rag carry the source — which is rational under the ceiling and defeats the format's own sourcing rule. The law and the format are pulling against each other and neither knows it. ^judgment ^confidence[0.85]>}
+
+{<`^source` sits in the closed meta vocabulary, so `^source(anything)` resolves to nothing and costs one unit. I spent twenty minutes reconstructing which URL each identifier meant, and one of my guesses was wrong for half an hour. The identifier looks like a citation and is an opaque atom. ^fact>}
+
+## Ideas
+
+{<**Take `^source` out of the closed meta vocabulary for rag files.** Require `^source(x)` to resolve to `<dir>/sources/x.rn` carrying the work's title, year, URL and fetched text. DD002 then catches an unresolvable citation for free, with no new verb and no manifest format, and `dialectic check` gains citation resolution the day the change lands. This is strictly cheaper than a new attest command and it is the root cause the run's own X10 works around. ^idea ^confidence[0.8] ^salience[0.9] ^well-being[0.7] ^excitement[0.8] ^renown-change ^drift[0.3]>}
+
+{<Add a verb instead: `dialectic attest <dir> --sources <manifest>` checks every `^verbatim` for containment, leaving the vocabulary alone. More code, no change to the law, and the manifest becomes a second thing to keep true. ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+
+{<Do nothing to the vocabulary and require the source in prose only, letting the human reader be the check. Cheapest, and it loses every machine use of the citation. ^alt-2 ^confidence[0.4] ^salience[0.3]>}
+
+{<**Lint the projection for an unsourced sourced claim.** `dialectic project --lint` should report a sequence that carries `^source` and whose own projected prose names neither a work nor a year. That single rule would have caught eighteen sequences in this soul, and it is a regex over text the tool already produces. It is the narrowest possible fix for the rule-versus-mechanism collision above. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<Widen it to the fragment case as well — flag a sequence whose parent spends zero words of its own — which would also have caught credible-neutrality.rn:6. More findings, more false positives on deliberate bare quotations. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Leave it to the comprehension judge, which is already meant to catch prose a reader cannot follow. It did not catch either case, so this is the status quo restated. ^alt-2 ^confidence[0.3] ^salience[0.25]>}
+
+{<**Run the comprehension spine more than once and report the stable set.** `comprehend --runs 3` marking an item correct only on a quorum. Two runs on identical bytes gave me forty-two of forty-three both times and missed different items, so a single run is not evidence and a single perfect run is luck. The synthesis reported forty-three twice and I could not reproduce it; nobody did anything wrong, the instrument is just noisy and is reported as if it were not. ^idea ^confidence[0.85] ^salience[0.85] ^well-being[0.7] ^excitement[0.6] ^stack-change ^drift[0.2]>}
+
+{<Report the miss set rather than a quorum verdict, so a reader sees which items are unstable and can judge each. Less automatic, more honest. ^alt-1 ^confidence[0.7] ^salience[0.6]>}
+
+{<Fix the judge instead — pin a seed, or use a stricter answer template — and keep one run. Cheaper per run and it does not address a judge that answers UNKNOWN with the answer in front of it. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**Match answers on stems.** One of my two misses was a judge that answered "It cuts the system in half" against an expected "cut" and was scored wrong. The matcher is containment over normalized words; inflection defeats it. Stemming both sides is a few lines and removes a whole class of false failures that currently read as corpus defects. ^idea ^confidence[0.85] ^salience[0.7] ^well-being[0.7] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Require item authors to write expected answers as stems, enforced by a lint. No code in the matcher, and it pushes the burden onto every future author. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<Let the judge decide equivalence by asking it whether its own answer matches the expected one. Handles paraphrase too, and puts the noisy component in charge of grading itself. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<**Stop charging a unit for a derivable rag.** `^fact` occurs seventy-five times in this soul and never once without `^source`; the format already rules that an unsourced claim is a judgment, so the token is fully predicted and costs seventy-five units under a ceiling of fifteen. Either imply `^fact` from `^source` and exempt it from the count, or drop it. Units should be spent on things a reader gains by. ^idea ^confidence[0.7] ^salience[0.65] ^well-being[0.6] ^excitement[0.55] ^renown-change ^drift[0.3]>}
+
+{<Keep the token and exempt the closed meta vocabulary from the unit count entirely. Simpler rule, and it quietly loosens a law whose whole force is that everything counts. ^alt-1 ^confidence[0.5] ^salience[0.5]>}
+
+{<Leave it alone and let authors choose; the redundancy is cheap and the explicitness helps a human skimming the source. ^alt-2 ^confidence[0.45] ^salience[0.4]>}
+
+{<**Give the approval scope a decision harness.** I had to hand-build the souled-versus-unsouled comparison with `codex exec` and a shell loop to test the one thing souls/README.rn says a soul is for. `dialectic decide` is specified in X8 and does not exist, so every approver will rebuild it differently and no two runs will be comparable. Build it before the next four souls, not after. ^idea ^confidence[0.8] ^salience[0.8] ^well-being[0.7] ^excitement[0.75] ^stack-change ^drift[0.2]>}
+
+{<Ship a plans corpus first — the planted-defect plans as versioned files — and let each approver run them by hand until the verb exists. Comparable inputs, uncomparable procedure. ^alt-1 ^confidence[0.65] ^salience[0.6]>}
+
+{<Drop the decisional claim from souls/README.rn until it can be measured, so the format stops promising what nothing tests. Honest, and it would remove the only stated purpose of a soul. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: soul-buterin-approval
+ideas: six, each with two alternatives; two renown-change, four stack-change; none below salience 0.01, so none compiled out
+verdict-reached: approve, with three amendments and six notes
+^agent-log ^close>}
