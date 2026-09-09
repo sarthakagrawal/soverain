@@ -79,7 +79,7 @@ function withCli(run: (root: string, cli: string) => void): void {
 }
 
 describe("staged dialectic files", () => {
-  test("filters ACM .rn paths under the three law roots", () => withRepository((root) => {
+  test("filters ACMR .rn paths under the three law roots", () => withRepository((root) => {
     stage(root, "rags/modified.rn", renown(1));
     stage(root, "souls/deleted.rn", "deleted\n".repeat(20));
     git(root, ["commit", "--quiet", "-m", "law roots"]);
@@ -96,6 +96,18 @@ describe("staged dialectic files", () => {
     const paths = stagedPaths(root);
     expect(paths).toContain(oddPath);
     expect(paths.filter((path) => path !== oddPath)).toEqual(["dialectic/clean.rn", "rags/clean.rn", "rags/modified.rn", "souls/clean.rn"]);
+  }));
+
+  test("includes a renamed destination and reads its staged blob", () => withRepository((root) => {
+    stage(root, "notes/too-wide.rn", renown(16));
+    git(root, ["commit", "--quiet", "-m", "rename source"]);
+    mkdirSync(join(root, "rags"), { recursive: true });
+    git(root, ["mv", "notes/too-wide.rn", "rags/renamed-too-wide.rn"]);
+
+    expect(git(root, ["diff", "--cached", "--name-status", "--find-renames=100%"]))
+      .toContain("R100\tnotes/too-wide.rn\trags/renamed-too-wide.rn");
+    expect(stagedPaths(root)).toEqual(["rags/renamed-too-wide.rn"]);
+    expect(readStagedFiles(root)).toEqual([{ path: "rags/renamed-too-wide.rn", source: renown(16) }]);
   }));
 
   test("reads the staged blob, not later worktree bytes", () => withRepository((root) => {
@@ -125,6 +137,19 @@ describe("units --staged", () => {
     expect(result.stdout).toContain("dialectic/too-wide.rn");
     expect(result.stdout).toContain("OVER");
     expect(result.stdout).toContain("L   4");
+    expect(result.stdout).toContain("16 = 16w + 0r + 0s");
+  }));
+
+  test("returns one and prints the destination for a renamed DD001 blob", () => withCli((root, cli) => {
+    stage(root, "notes/too-wide.rn", renown(16));
+    git(root, ["commit", "--quiet", "-m", "rename source"]);
+    mkdirSync(join(root, "rags"), { recursive: true });
+    git(root, ["mv", "notes/too-wide.rn", "rags/renamed-too-wide.rn"]);
+
+    const result = runUnits(root, cli, ["--staged"]);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("rags/renamed-too-wide.rn");
+    expect(result.stdout).toContain("OVER");
     expect(result.stdout).toContain("16 = 16w + 0r + 0s");
   }));
 

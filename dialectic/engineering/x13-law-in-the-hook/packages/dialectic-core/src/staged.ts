@@ -38,7 +38,7 @@ export function isDialecticStagedPath(path: string): boolean {
 }
 
 function stagedPathsAtRoot(root: string): readonly string[] {
-  return gitOutput(root, ["diff", "--cached", "--name-only", "--diff-filter=ACM", "-z"])
+  return gitOutput(root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"])
     .split("\0")
     .filter((path) => path.length > 0 && isDialecticStagedPath(path));
 }
