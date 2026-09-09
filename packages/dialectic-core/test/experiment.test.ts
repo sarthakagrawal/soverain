@@ -62,3 +62,11 @@ describe("decide", () => {
     expect(decide(parseRational("0.10"), parseRational("0.05"), 20, 16)).toBe("SURVIVES");
   });
 });
+
+describe("assignment ledger", () => {
+  test("voided agents are excluded from the arms", async () => {
+    const { parseAssignments } = await import("../src/readings.ts");
+    const ledger = `{<record: assignment\nexperiment: X1\nagent: a-1\narm: A\nfirst-byte: 2\nwave: 1\n^assignment>}\n\n{<record: assignment\nexperiment: X1\nagent: b-1\narm: B\nfirst-byte: 3\nwave: 1\n^assignment>}\n\n{<record: assignment-void\nexperiment: X1\nagent: b-1\nreason: killed\n^assignment-void>}\n`;
+    expect(parseAssignments(ledger).map((a) => a.agent)).toEqual(["a-1"]);
+  });
+});

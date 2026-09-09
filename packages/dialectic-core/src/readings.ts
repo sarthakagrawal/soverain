@@ -22,11 +22,20 @@ export interface Assignment {
   readonly wave: string;
 }
 
+/** Draws in the ledger, minus any agent a `record: assignment-void` names (a death by rate limit is not non-compliance). */
 export function parseAssignments(ledger: string): readonly Assignment[] {
+  const voided = new Set<string>();
+  const voidRe = /record: assignment-void\n(?:[^\n]*\n)*?agent: ([^\n]+)/gu;
+  let v: RegExpExecArray | null;
+  while ((v = voidRe.exec(ledger)) !== null) voided.add(v[1]!.trim());
   const out: Assignment[] = [];
   const re = /agent: ([^\n]+)\narm: ([AB])\nfirst-byte: \d+\nwave: ([^\n]+)/gu;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(ledger)) !== null) out.push({ agent: m[1]!.trim(), arm: m[2] as "A" | "B", wave: m[3]!.trim() });
+  while ((m = re.exec(ledger)) !== null) {
+    const agent = m[1]!.trim();
+    if (voided.has(agent)) continue;
+    out.push({ agent, arm: m[2] as "A" | "B", wave: m[3]!.trim() });
+  }
   return out;
 }
 
