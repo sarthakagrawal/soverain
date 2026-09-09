@@ -29,6 +29,8 @@ const ROUND = roundAt === -1 ? 1 : Number(argvAll.splice(roundAt, 2)[1]);
 const roundSuffix = ROUND > 1 ? `-${ROUND}` : "";
 const targetAt = argvAll.indexOf("--target");
 const TARGET = targetAt === -1 ? undefined : argvAll.splice(targetAt, 2)[1];
+const requireAt = argvAll.indexOf("--require-rounds");
+const REQUIRE_ROUNDS = requireAt === -1 ? undefined : argvAll.splice(requireAt, 2)[1]!.split(",").map(Number);
 const STAMP = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
 
 function git(args: string[], cwd = REPO): { code: number; out: string; err: string } {
@@ -107,18 +109,29 @@ if (verb === "synthesis") {
     process.stderr.write(`stage: no approval branch for ${run}\n`);
     process.exit(1);
   }
+  // The verdict that lands is the HIGHEST round's — unless --require-rounds names rounds that must ALL read approve
+  // (the continuation rule of 2026-09-09: two fresh approvers against one frozen candidate, both zero blocking).
   const latest = rounds[rounds.length - 1]!;
-  const approvalBranch = latest.branch;
-  const approvalWt = `${REPO}/.worktrees/dd-${run}-approval${latest.round > 1 ? `-${latest.round}` : ""}`;
-  const record = `${approvalWt}/dialectic/approval/${run}/approval${latest.round > 1 ? `-${latest.round}` : ""}.rn`;
-  if (!existsSync(record)) {
-    process.stderr.write(`stage: no approval record at ${record}\n`);
-    process.exit(1);
-  }
-  const text = readFileSync(record, "utf8");
-  if (!/\nverdict: approve\b/u.test(text)) {
-    process.stderr.write(`stage: approval record does not read 'verdict: approve'\n`);
-    process.exit(1);
+  const required = REQUIRE_ROUNDS === undefined ? [latest] : REQUIRE_ROUNDS.map((n) => {
+    const found = rounds.find((r) => r.round === n);
+    if (found === undefined) {
+      process.stderr.write(`stage: --require-rounds names round ${n}, which has no branch\n`);
+      process.exit(1);
+    }
+    return found;
+  });
+  for (const r of required) {
+    const approvalWt = `${REPO}/.worktrees/dd-${run}-approval${r.round > 1 ? `-${r.round}` : ""}`;
+    const record = `${approvalWt}/dialectic/approval/${run}/approval${r.round > 1 ? `-${r.round}` : ""}.rn`;
+    if (!existsSync(record)) {
+      process.stderr.write(`stage: no approval record at ${record}\n`);
+      process.exit(1);
+    }
+    const text = readFileSync(record, "utf8");
+    if (!/\nverdict: approve\b/u.test(text)) {
+      process.stderr.write(`stage: ${record} does not read 'verdict: approve'\n`);
+      process.exit(1);
+    }
   }
   // Land BOTH descendants of the frozen candidate: the synthesis branch tip (candidate + the synthesizer's
   // standing files and candidate.txt) and the approval branch (candidate + the approval record). Two no-ff
