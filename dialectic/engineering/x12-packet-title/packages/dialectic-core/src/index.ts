@@ -1,8 +1,8 @@
+/** Public surface of @soverain/dialectic-core — the fifteen-unit law, the rag-file corpus, the reading chain, and the comprehension spine. [ADR-0050] */
 export { FIFTEEN, countUnits, words } from "./units.js";
 export type { UnitCount, UnitsDiagnostic, UnitsOutcome } from "./units.js";
 export {
   META_VOCABULARY,
-  DEFAULT_PACKET_MODE,
   readRagFile,
   loadCorpus,
   checkCorpus,
@@ -10,7 +10,9 @@ export {
   chainFor,
   renderPacket,
 } from "./chain.js";
-export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, HeadingHop, PacketMode, RagFile } from "./chain.js";
+export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, RagFile } from "./chain.js";
+export { DEFAULT_PACKET_MODE } from "./chain.js";
+export type { HeadingHop, PacketMode } from "./chain.js";
 export {
   PROMPT_FILE_ENV,
   ANSWER_FILE_ENV,

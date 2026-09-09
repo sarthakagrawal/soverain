@@ -5,12 +5,13 @@
  *
  * {<The spine is deterministic and the judgment is not, and the two are kept
  * apart the way sprint-core keeps a step's gate apart from its tissue: this
- * module builds the packet (the chain rendered as plain prose), asks the
- * pre-registered question, scores the answer by normalized word containment,
- * and records the judge's identity and the packet digest; the judge is any
- * command, given the prompt in a file named by `DIALECTIC_PROMPT_FILE` and
- * asked to write its answer to `DIALECTIC_ANSWER_FILE`. Nothing here knows
- * which model answered. ^decision ^spine-and-tissue>}
+ * module builds the packet (the chain rendered in the selected prose or
+ * headed mode), asks the pre-registered question, scores the answer by
+ * normalized word containment, and records the judge's identity and packet
+ * digest; the judge is any command, given the prompt in a file named by
+ * `DIALECTIC_PROMPT_FILE` and asked to write its answer to
+ * `DIALECTIC_ANSWER_FILE`. Nothing here knows which model answered.
+ * ^decision ^spine-and-tissue>}
  *
  * {<The blind pretest is athena's proctor rule kept as a rule: an item is
  * admitted only if the same judge, given the question with no passage,
@@ -45,7 +46,7 @@ export interface ItemResult {
   readonly hops: number;
   readonly packetMode: PacketMode;
   readonly packetDigest: string;
-  /** The exact prose the judge read — the chain rendered — so a miss can be explained. */
+  /** The exact packet the judge read — the chain rendered in the selected mode — so a miss can be explained. */
   readonly packet: string | null;
   readonly answer: string | null;
   readonly correct: boolean;
