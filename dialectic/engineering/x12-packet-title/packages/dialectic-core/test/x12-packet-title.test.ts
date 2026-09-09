@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,14 +19,15 @@ describe("X12 headed packet", () => {
   test("emits each file H1 before prose and preserves intervening headings", () => {
     const corpus = loadCorpus(corpusDir({
       root: `#!renown/1.1\n# root\n\n{<Root points to ^named-only>}\n${item("Root points", "What does root point to?", "named-only")}\n`,
-      named: `#!renown/1.1\n# named-only\n\n## Named section\n\n{<The named concept carries the answer>}\n${item("The named concept", "What does the concept carry?", "answer")}\n`,
+      named: `#!renown/1.1\n\`\`\`markdown\n# not-a-section\n\`\`\`\n\n# named-only\n\n## Named section\n\n{<The named concept carries the answer>}\n${item("The named concept", "What does the concept carry?", "answer")}\n`,
     }));
     expect(checkCorpus(corpus, "root")).toEqual([]);
     const target = corpus.files.get("named-only")!;
     const hops = chainFor(corpus, "root", target, target.definition!)!;
-    expect(hops.filter((hop) => hop.kind === "heading").map((hop) => hop.prose)).toEqual(["root", "named-only", "Named section"]);
+    expect(hops.flatMap((hop) => hop.headingHops ?? []).map((hop) => hop.prose)).toEqual(["root", "named-only", "Named section"]);
     expect(renderPacket(hops, "prose")).toBe("Root points to\n\nThe named concept carries the answer");
-    expect(renderPacket(hops)).toBe("# root\n\nRoot points to\n\n# named-only\n\n## Named section\n\nThe named concept carries the answer");
+    expect(renderPacket(hops, "headed")).toBe("# root\n\nRoot points to\n\n# named-only\n\n## Named section\n\nThe named concept carries the answer");
+    expect(renderPacket(hops, "headed")).not.toContain("not-a-section");
   });
 
   test("headed and prose comprehension arms carry distinct packets and digests", () => {
@@ -61,5 +62,62 @@ describe("X12 headed packet", () => {
     const target = results.find((result) => result.file.endsWith("named.rn"))!;
     expect(target.packetMode).toBe("headed");
     expect(target.packet).toContain("# named-only");
+  });
+
+  test("the CLI patch runs chain and comprehend in both arms and defaults to headed", () => {
+    const repoRoot = new TextDecoder().decode(Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], { cwd: import.meta.dir, stdout: "pipe" }).stdout).trim();
+    const scratchRoot = join(repoRoot, "dialectic/engineering/x12-packet-title/scratch/x12-cli-test");
+    mkdirSync(scratchRoot, { recursive: true });
+    const scratch = mkdtempSync(join(scratchRoot, "cli-"));
+    try {
+    const sourceDir = join(repoRoot, "packages/dialectic-core/src");
+    const overlaySource = join(scratch, "packages/dialectic-core/src");
+    mkdirSync(overlaySource, { recursive: true });
+    for (const name of readdirSync(sourceDir)) {
+      if (name.endsWith(".ts")) writeFileSync(join(overlaySource, name), readFileSync(join(sourceDir, name)));
+    }
+    const stagedSource = join(repoRoot, "dialectic/engineering/x12-packet-title/packages/dialectic-core/src");
+    for (const name of ["chain.ts", "comprehend.ts", "index.ts", "units.ts"]) writeFileSync(join(overlaySource, name), readFileSync(join(stagedSource, name)));
+    const patchPath = join(stagedSource, "cli.ts.patch");
+    const applied = Bun.spawnSync(["git", "apply", "--no-index", "--unsafe-paths", "-p0", "--directory", scratch, patchPath], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
+    if (applied.exitCode !== 0) throw new Error(new TextDecoder().decode(applied.stderr));
+    expect(applied.exitCode).toBe(0);
+    const corpus = join(scratch, "corpus");
+    mkdirSync(corpus, { recursive: true });
+    writeFileSync(join(corpus, "root.rn"), `#!renown/1.1\n# root\n\n{<Root points to ^named-only>}\n${item("Root points", "What does root point to?", "named-only")}\n`);
+    writeFileSync(join(corpus, "named.rn"), `#!renown/1.1\n# named-only\n\n{<The named concept carries the answer>}\n${item("The named concept", "What does the concept carry?", "answer")}\n`);
+    const cli = join(scratch, "packages/dialectic-core/src/cli.ts");
+    const judge = 'if grep -q "What does root point to?" "$DIALECTIC_PROMPT_FILE"; then printf "named-only" > "$DIALECTIC_ANSWER_FILE"; else printf "answer" > "$DIALECTIC_ANSWER_FILE"; fi';
+    const run = (args: readonly string[]) => {
+      const result = Bun.spawnSync(["bun", "run", cli, ...args], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
+      const stdout = new TextDecoder().decode(result.stdout);
+      if (result.exitCode !== 0) throw new Error(`${stdout}\n${new TextDecoder().decode(result.stderr)}`);
+      expect(result.exitCode).toBe(0);
+      return JSON.parse(stdout) as { readonly packet: string; readonly chains?: readonly { readonly rag: string; readonly packet: string }[]; readonly results?: readonly { readonly file: string; readonly packetMode: string; readonly packet: string | null }[] };
+    };
+      for (const mode of ["prose", "headed"] as const) {
+        const summary = run(["chain", corpus, "--root", "root", "--packet", mode, "--json"]);
+        const named = summary.chains!.find((chain) => chain.rag === "named-only")!;
+        expect(summary.packet).toBe(mode);
+        expect(named.packet).toContain(mode === "headed" ? "# named-only" : "The named concept");
+        if (mode === "prose") expect(named.packet).not.toContain("# named-only");
+      }
+      const defaultChain = run(["chain", corpus, "--root", "root", "--json"]);
+      expect(defaultChain.packet).toBe("headed");
+      expect(defaultChain.chains!.find((chain) => chain.rag === "named-only")!.packet).toContain("# named-only");
+      for (const mode of ["prose", "headed"] as const) {
+        const summary = run(["comprehend", corpus, "--root", "root", "--judge", judge, "--packet", mode, "--json"]);
+        const named = summary.results!.find((result) => result.file.endsWith("named.rn"))!;
+        expect(summary.packet).toBe(mode);
+        expect(named.packetMode).toBe(mode);
+        expect(named.packet).toContain(mode === "headed" ? "# named-only" : "The named concept");
+      }
+      const defaultComprehend = run(["comprehend", corpus, "--root", "root", "--judge", judge, "--json"]);
+      expect(defaultComprehend.packet).toBe("headed");
+      expect(defaultComprehend.results!.find((result) => result.file.endsWith("named.rn"))!.packetMode).toBe("headed");
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+      rmSync(scratchRoot, { recursive: true, force: true });
+    }
   });
 });

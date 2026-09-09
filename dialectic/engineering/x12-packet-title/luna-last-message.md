@@ -1,11 +1,24 @@
-Implemented and committed the X12 headed-packet engineering line.
+#!renown/1.1
+# X12 packet title — second-round handoff
 
-Files written under `dialectic/engineering/x12-packet-title/`, plus:
+{<record: handoff
+schema: soverain/dialectic-handoff@1
+id: eng-x12-packet-title-luna-2
+agent: eng-x12-packet-title-luna-2
+model: gpt-5.6-luna
+review: dialectic/review/x12-packet-title/sol-review.rn
+candidate: 323bf448db0cad44ea82ef584ba3b3862e53a612
+status: repaired
+^handoff ^second-round>}
 
-- [Observation](</Users/atlantic-01/dev/soverain2/.worktrees/dd-eng-x12-packet-title/portraits/observations/2026-09-09-0250-gpt-5-6-luna-eng-x12-packet-title-luna.rn>)
-- [Renown log](</Users/atlantic-01/dev/soverain2/.worktrees/dd-eng-x12-packet-title/renown-agent-logs/2026-09-09-0250-gpt-5-6-luna-eng-x12-packet-title-luna.rn>)
+{<The staged chain keeps old prose hop kinds, counts, and prose unchanged. ^fact ^contract>}
 
-Checks: tests, TypeScript, patch application, staged diff, Renown validation, and attestation all exited `0`.
+{<Heading hops now sit in stable metadata and render only in headed packets. ^fact ^packet>}
 
-Commit: `323bf448db0cad44ea82ef584ba3b3862e53a612`  
-Worktree: clean.
+{<Fence state excludes code headings from rag titles and packet headings. ^fact ^parser>}
+
+{<The CLI patch documents both packet values and tests both commands with each value and the default. ^fact ^cli>}
+
+{<The staged suite, canonical overlay, typechecks, and patch check pass. ^evidence ^verification>}
+
+{<The second-round files are ready for the fresh sol review. ^fact ^handoff ^new>}

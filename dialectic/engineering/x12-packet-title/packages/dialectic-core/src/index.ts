@@ -10,7 +10,7 @@ export {
   chainFor,
   renderPacket,
 } from "./chain.js";
-export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, PacketMode, RagFile } from "./chain.js";
+export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, HeadingHop, PacketMode, RagFile } from "./chain.js";
 export {
   PROMPT_FILE_ENV,
   ANSWER_FILE_ENV,

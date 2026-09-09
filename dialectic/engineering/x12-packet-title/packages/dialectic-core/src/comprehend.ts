@@ -1,3 +1,23 @@
+/**
+ * `@soverain/dialectic-core` — `comprehend.ts`: the reading-comprehension test
+ * as a spine with an injected judge (ADR-0050 §3; rags/README.rn "The
+ * reading-comprehension test").
+ *
+ * {<The spine is deterministic and the judgment is not, and the two are kept
+ * apart the way sprint-core keeps a step's gate apart from its tissue: this
+ * module builds the packet (the chain rendered as plain prose), asks the
+ * pre-registered question, scores the answer by normalized word containment,
+ * and records the judge's identity and the packet digest; the judge is any
+ * command, given the prompt in a file named by `DIALECTIC_PROMPT_FILE` and
+ * asked to write its answer to `DIALECTIC_ANSWER_FILE`. Nothing here knows
+ * which model answered. ^decision ^spine-and-tissue>}
+ *
+ * {<The blind pretest is athena's proctor rule kept as a rule: an item is
+ * admitted only if the same judge, given the question with no passage,
+ * does NOT produce the expected answer. An item a reader can answer without
+ * reading is not a comprehension item, it is a fact the judge already
+ * knew. ^decision ^blind-pretest ^athena>}
+ */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,6 +31,7 @@ export const PROMPT_FILE_ENV = "DIALECTIC_PROMPT_FILE";
 export const ANSWER_FILE_ENV = "DIALECTIC_ANSWER_FILE";
 
 export interface JudgeCommand {
+  /** A shell command; it reads $DIALECTIC_PROMPT_FILE and writes $DIALECTIC_ANSWER_FILE. */
   readonly shell: string;
   readonly timeoutMs: number;
 }
@@ -24,10 +45,12 @@ export interface ItemResult {
   readonly hops: number;
   readonly packetMode: PacketMode;
   readonly packetDigest: string;
+  /** The exact prose the judge read — the chain rendered — so a miss can be explained. */
   readonly packet: string | null;
   readonly answer: string | null;
   readonly correct: boolean;
   readonly blindAnswer: string | null;
+  /** True when the blind judge did NOT reach the expected answer — the item is admitted. */
   readonly admitted: boolean | null;
   readonly error: string | null;
 }
@@ -76,6 +99,7 @@ export function runJudge(command: JudgeCommand, prompt: string): { readonly answ
     try {
       answer = readFileSync(answerFile, "utf8");
     } catch {
+      // A judge that writes to stdout instead of the answer file is accepted; the protocol names the file, the fallback is documented.
       answer = result.stdout ?? "";
     }
     if (result.status !== 0 && answer.trim().length === 0) return { answer: null, error: `judge exited ${String(result.status)}: ${(result.stderr ?? "").slice(-400)}` };
@@ -117,7 +141,7 @@ export function comprehendCorpus(corpus: Corpus, options: ComprehendOptions): re
   const results: ItemResult[] = [];
   const reachable = reachableFrom(corpus, options.root);
   for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!reachable.has(file.name)) continue;
+    if (!reachable.has(file.name)) continue; // a working file or an orphan: not in the reader's corpus (DD008)
     for (const item of file.items) results.push(comprehendItem(corpus, file, item, options));
   }
   return results;

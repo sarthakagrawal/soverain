@@ -1,3 +1,27 @@
+/**
+ * `@soverain/dialectic-core` — `chain.ts`: the rag-file corpus, its
+ * resolution graph, and the reading chain (ADR-0050 §3; rags/README.rn
+ * "Resolution", "The chain").
+ *
+ * {<One rag, one file. `rags/<name>.rn` defines `<name>`; its H1 is the name;
+ * its first top-level prose sequence is the definition. Every level-0 rag in
+ * the file outside the closed meta vocabulary must be a sibling file. The
+ * definition edges (rags used inside the definition sequence, nested
+ * included) must be acyclic, because the chain a reader follows is a walk
+ * down definitions and a cycle is a walk that never reaches ground.
+ * ^definition ^invariant>}
+ *
+ * {<The chain of a sequence is what a zero-context reader has read before it:
+ * the root's definition, then for each hop the sequence in the parent file
+ * that carried the rag the reader opened next, then the target file's
+ * definition and the target's ancestors inside its own file. Every hop is
+ * the parser's reconstructed `value` — the core strip's projection, nested
+ * prose folded in, rags removed — which is exactly the "vanilla markdown
+ * with no rag data" his rule names. ^definition ^projection>}
+ *
+ * Pure over an in-memory corpus; `loadCorpus` is the one function that reads
+ * the filesystem, and it is the only IO in the module.
+ */
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -61,10 +85,20 @@ interface MarkdownHeading {
 
 function markdownHeadings(source: string): readonly MarkdownHeading[] {
   const headings: MarkdownHeading[] = [];
+  let fence: { readonly marker: "`" | "~"; readonly length: number } | null = null;
   for (const [index, line] of source.split(/\r?\n/u).entries()) {
-    const match = /^(#{1,6})[ \t]+(.+)$/u.exec(line);
-    if (match === null) continue;
-    headings.push({ level: match[1]!.length, line: index + 1, text: match[2]!.trim() });
+    if (fence !== null) {
+      const closing = new RegExp(`^ {0,3}${fence.marker}{${fence.length},}[ \\t]*$`, "u");
+      if (closing.test(line)) fence = null;
+      continue;
+    }
+    const opening = /^(?: {0,3})(`{3,}|~{3,})(?:.*)$/u.exec(line);
+    if (opening !== null) {
+      fence = { marker: opening[1]![0] as "`" | "~", length: opening[1]!.length };
+      continue;
+    }
+    const match = /^(?: {0,3})(#{1,6})(?:[ \t]+)(.+)$/u.exec(line);
+    if (match !== null) headings.push({ level: match[1]!.length, line: index + 1, text: match[2]!.trim() });
   }
   return headings;
 }
@@ -230,12 +264,33 @@ export function checkCorpus(corpus: Corpus, root?: string): readonly ChainDiagno
 export interface ChainHop {
   readonly file: string;
   readonly rag: string;
-  readonly kind: "heading" | "definition" | "context" | "carrier" | "target";
+  /**
+   * "definition" — the file's first top-level prose sequence; "context" — a later top-level sequence
+   * the reader passed on the way to the carrier; "carrier" — the sequence carrying the rag the reader
+   * opens next (the top-level one, then the nested clause if the rag is nested); "target" — the
+   * sequence asked about (its top-level ancestor, then itself if nested).
+   */
+  readonly kind: "definition" | "context" | "carrier" | "target";
   readonly line: number;
   readonly prose: string;
-  readonly headingLevel?: number;
+  readonly headingHops?: readonly HeadingHop[];
 }
 
+export interface HeadingHop {
+  readonly file: string;
+  readonly rag: string;
+  readonly kind: "heading";
+  readonly line: number;
+  readonly prose: string;
+  readonly headingLevel: number;
+}
+
+/**
+ * Shortest path of REFERENCE edges from `root` to `target` (BFS, document order), or null.
+ * Definition edges are the subset DD003 keeps acyclic; the reader's path may use any carrier,
+ * since his rule has the reader read "the base document to the point of the parent sequence of
+ * the sequence being carried" — wherever in the document that carrier sits.
+ */
 export function pathBetween(corpus: Corpus, root: string, target: string): readonly string[] | null {
   if (root === target) return [root];
   const previous = new Map<string, string>([[root, ""]]);
@@ -260,20 +315,13 @@ export function pathBetween(corpus: Corpus, root: string, target: string): reado
   return null;
 }
 
-function addHeadings(file: RagFile, throughLine: number, proseHops: readonly ChainHop[]): readonly ChainHop[] {
+function addHeadingHops(file: RagFile, throughLine: number, proseHops: readonly ChainHop[]): readonly ChainHop[] {
+  if (proseHops.length === 0) return proseHops;
   const headings = markdownHeadings(file.source);
   const h1 = headings.find((heading) => heading.level === 1);
-  const titleHop: ChainHop[] = h1 === undefined ? [] : [{
-    file: file.path,
-    rag: file.name,
-    kind: "heading",
-    line: h1.line,
-    prose: h1.text,
-    headingLevel: h1.level,
-  }];
-  const intervening = headings
-    .filter((heading) => heading.level > 1 && h1 !== undefined && heading.line > h1.line && heading.line <= throughLine)
-    .map((heading): ChainHop => ({
+  const selected = headings
+    .filter((heading) => h1 !== undefined && heading.level > 1 && heading.line > h1.line && heading.line <= throughLine)
+    .map((heading): HeadingHop => ({
       file: file.path,
       rag: file.name,
       kind: "heading",
@@ -281,14 +329,31 @@ function addHeadings(file: RagFile, throughLine: number, proseHops: readonly Cha
       prose: heading.text,
       headingLevel: heading.level,
     }));
-  const ordered = [...proseHops, ...intervening].sort((left, right) => {
-    const byLine = left.line - right.line;
-    if (byLine !== 0) return byLine;
-    return left.kind === "heading" ? -1 : right.kind === "heading" ? 1 : 0;
+  let cursor = 0;
+  return proseHops.map((hop, index) => {
+    const previousLine = index === 0 ? Number.NEGATIVE_INFINITY : proseHops[index - 1]!.line;
+    const headingHops: HeadingHop[] = h1 === undefined || index !== 0 ? [] : [{
+      file: file.path,
+      rag: file.name,
+      kind: "heading",
+      line: h1.line,
+      prose: h1.text,
+      headingLevel: h1.level,
+    }];
+    while (cursor < selected.length) {
+      const heading = selected[cursor]!;
+      if (heading.line > hop.line) break;
+      if (heading.line > previousLine || index === 0) headingHops.push(heading);
+      cursor += 1;
+    }
+    return headingHops.length === 0 ? hop : { ...hop, headingHops };
   });
-  return [...titleHop, ...ordered];
 }
 
+/**
+ * The reading chain for `sequence` (a UnitCount of `file`), entered by `root`.
+ * Null when the target file is unreachable from the root by definition edges.
+ */
 export function chainFor(corpus: Corpus, root: string, file: RagFile, sequence: UnitCount): readonly ChainHop[] | null {
   const path = pathBetween(corpus, root, file.name);
   if (path === null) return null;
@@ -318,7 +383,7 @@ export function chainFor(corpus: Corpus, root: string, file: RagFile, sequence: 
       if (seq.id === carrierTop.id) break;
     }
     if (edge.carrier.id !== carrierTop.id) proseHops.push({ file: current.path, rag: next, kind: "carrier", line: edge.carrier.startLine, prose: edge.carrier.value });
-    hops.push(...addHeadings(current, edge.carrier.startLine, proseHops));
+    hops.push(...addHeadingHops(current, edge.carrier.startLine, proseHops));
   }
   const targetTop = topLevelOf(file, sequence);
   const proseHops: ChainHop[] = [];
@@ -329,14 +394,19 @@ export function chainFor(corpus: Corpus, root: string, file: RagFile, sequence: 
     if (seq.id === targetTop.id) break;
   }
   if (sequence.id !== targetTop.id) proseHops.push({ file: file.path, rag: file.name, kind: "target", line: sequence.startLine, prose: sequence.value });
-  hops.push(...addHeadings(file, sequence.startLine, proseHops));
+  hops.push(...addHeadingHops(file, sequence.startLine, proseHops));
   return hops;
 }
 
-export function renderPacket(hops: readonly ChainHop[], mode: PacketMode = DEFAULT_PACKET_MODE): string {
+/** The packet a zero-context judge reads: hops rendered as plain prose or headed markdown. */
+export function renderPacket(hops: readonly ChainHop[], mode: PacketMode = "prose"): string {
   if (mode !== "prose" && mode !== "headed") throw new Error(`unknown packet mode '${String(mode)}'`);
-  return hops
-    .filter((hop) => mode === "headed" || hop.kind !== "heading")
-    .map((hop) => hop.kind === "heading" ? `${"#".repeat(hop.headingLevel ?? 1)} ${hop.prose}` : hop.prose)
-    .join("\n\n");
+  const packet: string[] = [];
+  for (const hop of hops) {
+    if (mode === "headed") {
+      for (const heading of hop.headingHops ?? []) packet.push(`${"#".repeat(heading.headingLevel)} ${heading.prose}`);
+    }
+    packet.push(hop.prose);
+  }
+  return packet.join("\n\n");
 }
