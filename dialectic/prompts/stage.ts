@@ -87,7 +87,7 @@ if (verb === "synthesis") {
   if (person !== undefined) render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate);
 } else if (verb === "land") {
   // Every approval round is a branch dd/<run>-approval[-N]; the verdict that lands is the HIGHEST round's.
-  const branchesOut = git(["branch", "--list", `dd/${run}-approval*`]).out.split("\n").map((b) => b.trim().replace(/^\* /u, "")).filter(Boolean);
+  const branchesOut = git(["branch", "--list", `dd/${run}-approval*`]).out.split("\n").map((b) => b.trim().replace(/^[*+] /u, "")).filter(Boolean);
   const rounds = branchesOut.map((b) => ({ branch: b, round: /-approval-(\d+)$/u.test(b) ? Number(b.match(/-approval-(\d+)$/u)![1]) : 1 })).sort((a, b) => a.round - b.round);
   if (rounds.length === 0) {
     process.stderr.write(`stage: no approval branch for ${run}\n`);
