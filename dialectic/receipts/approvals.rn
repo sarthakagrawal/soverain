@@ -1,0 +1,111 @@
+#!renown/1.1
+# Approval receipt — every approval round on this branch, checked by hand
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+built-by: orch-buterin, Claude Opus 5, the experiments track
+built-at: 2026-09-09T07:15Z
+base: fb805b1
+rule: ADR-0050 §5 — the approver is a fresh scope: a principal that is no builder and no synthesizer of its run, grounded in its own workspace, judging a named candidate sha, and stating a verdict
+checks: approver-principal-distinct | workspace-distinct | candidate-present | candidate-on-synthesis-branch | candidate-equals-candidate-file | grounding-present | verdict-stated | write-plan-excludes-the-judged-corpus
+rounds-found: 2 live, 3 aborted and kept as evidence
+verdict: every live round passes every check
+^approval-receipt ^fresh-scope>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-buterin
+round: 1
+record: dialectic/approval/soul-buterin/approval.rn
+commit: 555977a
+approver: soul-buterin-approval
+approver-workspace: ws:ad5dbdb059b32610232144744816dbf660b80d6417f4676447e8c0815903ab46
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-buterin, portraits/observations, renown-agent-logs
+builders: soul-buterin-build-a (ws:59f8afba744c49cd…, policy f3e0793484…), soul-buterin-build-b (ws:9065d2f7b23ab17f…, policy c4ed372495…)
+synthesizer: soul-buterin-synthesis-2 (ws:1d82c1956e12f070…, policy 9a7e5a0fde…)
+candidate: 221225af93c73c858c71adea68cc061de5f9ba97
+candidate-on-branch: yes — dd/soul-buterin-synthesis, and it is that branch's synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-buterin/candidate.txt records the same sha as FROZEN CANDIDATE
+principal-distinct: yes | workspace-distinct: yes | grounding-present: yes | verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/buterin and dialectic/synthesis are outside the approver's grant
+findings: blocking 0, amend 3, note 6
+enforcement: advisory
+result: PASSES every check
+^approval-round ^soul-buterin>}
+
+{<record: approval-round
+schema: soverain/dialectic-approval-round@1
+run: soul-lincoln
+round: 1
+record: dialectic/approval/soul-lincoln/approval.rn
+commit: 014c157
+approver: soul-lincoln-approval-2
+approver-workspace: ws:7f58319833d2c4cc5c4018d592dbc9375438e96efb6e2da39075a29e0f400ba6
+approver-policy: aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411 (scopes/dialectic/loyal-opposition.ts)
+approver-write-plan: dialectic/approval, dialectic/approval/soul-lincoln, portraits/observations, renown-agent-logs
+builders: soul-lincoln-build-a (ws:1679a140326add0e…, policy f3e0793484…), soul-lincoln-build-b (ws:86925e2417e8a090…, policy c4ed372495…)
+synthesizer: soul-lincoln-synthesis (ws:5b0c057156b52c93…, policy 9a7e5a0fde…)
+candidate: f041382ca2de074b512d818ccaa64f63857bb3a1
+candidate-on-branch: yes — dd/soul-lincoln-synthesis, and it is that branch's synthesis commit
+candidate-equals-candidate-file: yes — dialectic/synthesis/soul-lincoln/candidate.txt records the same sha as FROZEN CANDIDATE
+principal-distinct: yes | workspace-distinct: yes | grounding-present: yes | verdict-stated: approve
+write-plan-excludes-judged-corpus: yes — souls/lincoln and dialectic/synthesis are outside the approver's grant
+findings: blocking 0, amend 3, note 3
+predecessor: soul-lincoln-approval, killed by the session limit before any verdict; its partial draft is kept at dialectic/receipts/aborted-usage-limit-2026-09-08-1800/
+enforcement: advisory
+result: PASSES every check
+^approval-round ^soul-lincoln>}
+
+{<record: aborted-rounds
+schema: soverain/dialectic-approval-receipt@1
+kept-at: dialectic/receipts/aborted-usage-limit-2026-09-08-1800/
+agents: soul-lincoln-approval, soul-dennett-approval, soul-berners-lee-approval
+cause: HTTP 429 session limit at about 18:00 EDT on 2026-09-08
+verdicts: none — no aborted draft states one, so none is an approval round
+counted: no
+^aborted ^not-a-round>}
+
+{<record: re-run
+schema: soverain/dialectic-approval-receipt@1
+recipe-1: for each run, read dialectic/approval/<run>/approval.rn and take approver, candidate, verdict and the grounding JSON
+recipe-2: git branch --contains <candidate> must list dd/<run>-synthesis, and git log -1 <candidate> must be that run's synthesis commit
+recipe-3: grep FROZEN CANDIDATE in dialectic/synthesis/<run>/candidate.txt and compare the sha
+recipe-4: read the workspaceId of the approver's grounding and of every build and synthesis record of the run; all must differ
+recipe-5: read the approver's writeSubtrees and confirm it covers neither souls/<name> nor dialectic/synthesis/<run>
+recipe-6: the approver id must appear in no build or synthesis record of the run as its agent
+^re-run ^recipe>}
+
+## What the checking found
+
+{<Two approvals stand on this branch, one for each landed run ^fact>}
+
+{<I checked each by hand and trusted no line of either record ^fact>}
+
+{<No approver shares a principal with a builder or synthesizer of its run ^fact>}
+
+{<All eight workspace identifiers differ, so no two agents ground one tree ^fact>}
+
+{<Both candidate digests are commits on their own synthesis branch ^fact>}
+
+{<Both equal the frozen sha in the run's candidate file ^fact>}
+
+{<Neither approver's write plan reaches the corpus it judged ^fact>}
+
+{<So an approver can refuse a soul and cannot repair one ^judgment ^confidence[0.95]>}
+
+{<That is the separation the rule wanted, supplied by the grant ^judgment ^confidence[0.9]>}
+
+{<The buterin approver scored 42 of 43 twice where the synthesis scored 43 ^fact>}
+
+{<Its two misses were at different items, so the judge varies ^fact>}
+
+{<A fresh scope found that, and a self-report could not ^judgment ^confidence[0.9]>}
+
+{<Three aborted approvals are kept as receipts and are not rounds ^fact>}
+
+{<Their agents died at the rate limit before any verdict ^fact>}
+
+{<Every grounding here reads advisory, so the wall is honour ^fact>}
+
+{<A receipt of an advisory plan records intent, never a refusal ^judgment ^confidence[0.9]>}
