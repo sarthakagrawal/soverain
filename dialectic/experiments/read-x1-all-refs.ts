@@ -119,27 +119,47 @@ const bNo = rows.filter((r) => r.arm === "B" && !r.complied).length;
 const fisher = fisherExact(aYes, aNo, bYes, bNo);
 const perArm = { A: aYes + aNo, B: bYes + bNo };
 const n = Math.min(perArm.A, perArm.B);
+/**
+ * {<The top-level reading is the registration's unit: one DISPATCHED agent,
+ * with every agent still in flight counted against its own arm. The all-rows
+ * number, which scores twenty draws nobody ever dispatched, is kept under
+ * `naiveAllLedgerRows` and is not a reading of X1 — its p slid from 0.100679
+ * to 0.039769 to 0.073819 over four hours as unrelated runs landed. A reader
+ * that must know which field to trust is not a cheap check, so the field a
+ * fresh scope reads first is the one the pre-registration names.
+ * ^decision ^why ^registration-first>}
+ */
 const out = {
+  unit: "one dispatched agent of this program (X1-preamble-compression, outcome-measurement)",
   ledger: { declaredAssignmentRecords: declared, voidRecords: voids, parsed: all.length, inWaves: assignments.length },
   counts: { resolved: resolved.length, pending: pending.length, undispatched: undispatched.length },
   pending: pending.map((r) => `${r.arm} ${r.agent}`),
   undispatched: undispatched.map((r) => `${r.arm} ${r.agent}`),
   readOfResolved,
   worstCaseEveryPendingFails: worstCase,
+  naiveAllLedgerRows: {
+    note: "NOT a reading of X1: it scores draws for agents this program never dispatched",
+    table: fisher.table,
+    p: `${fisher.p.num}/${fisher.p.den}`,
+    pDecimal: toDecimal(fisher.p, 6),
+    perArm,
+    decision: decide(fisher.p, parseRational(alpha), n, minPerArm),
+  },
   rows,
-  table: fisher.table,
-  p: `${fisher.p.num}/${fisher.p.den}`,
-  pDecimal: toDecimal(fisher.p, 6),
+  table: worstCase.table,
+  p: worstCase.p,
+  pDecimal: worstCase.pDecimal,
   alpha,
-  perArm,
-  decision: decide(fisher.p, parseRational(alpha), n, minPerArm),
+  perArm: worstCase.perArm,
+  decision: worstCase.decision,
 };
 if (json) process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 else {
   process.stdout.write(`ledger: ${declared} assignment records, ${voids} voids, ${all.length} live, ${assignments.length} in waves ${[...waves].join(",")}\n`);
   process.stdout.write(`resolved ${resolved.length}  pending ${pending.length}  undispatched ${undispatched.length}\n`);
   for (const r of rows) process.stdout.write(`${r.complied ? "yes" : "NO "} ${r.arm} ${r.agent.padEnd(38)} obs=${r.observationValid ? "ok" : "--"}@${r.observationRef ?? "none"} log=${r.logValid ? "ok" : "--"}@${r.logRef ?? "none"}\n`);
-  process.stdout.write(`ALL LEDGER ROWS   table ${JSON.stringify(out.table)}  p = ${out.p} = ${out.pDecimal}  n/arm ${perArm.A}/${perArm.B}  ${out.decision}\n`);
+  process.stdout.write(`X1 READING        table ${JSON.stringify(out.table)}  p = ${out.p} = ${out.pDecimal}  n/arm ${out.perArm.A}/${out.perArm.B}  ${out.decision}   <- the registration's unit\n`);
+  process.stdout.write(`naive all rows    table ${JSON.stringify(fisher.table)}  p = ${fisher.p.num}/${fisher.p.den} = ${toDecimal(fisher.p, 6)}  n/arm ${perArm.A}/${perArm.B}  ${decide(fisher.p, parseRational(alpha), n, minPerArm)}   <- NOT a reading: 20 undispatched draws\n`);
   process.stdout.write(`RESOLVED ONLY     table ${JSON.stringify(readOfResolved.table)}  p = ${readOfResolved.p} = ${readOfResolved.pDecimal}  n/arm ${readOfResolved.perArm.A}/${readOfResolved.perArm.B}  ${readOfResolved.decision}\n`);
   process.stdout.write(`WORST CASE        table ${JSON.stringify(worstCase.table)}  p = ${worstCase.p} = ${worstCase.pDecimal}  n/arm ${worstCase.perArm.A}/${worstCase.perArm.B}  ${worstCase.decision}\n`);
   process.stdout.write(`pending: ${out.pending.join(", ")}\n`);
