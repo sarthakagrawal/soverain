@@ -37,8 +37,10 @@ function must(r: { code: number; out: string; err: string }, what: string): stri
   }
   return r.out;
 }
-function render(agent: string, role: string, person: string, worktree: string, branch: string, base: string, candidate = ""): void {
+function render(agent: string, role: string, person: string, worktree: string, branch: string, base: string, candidate = "", round = 1): void {
   const args = ["run", "dialectic/prompts/render.ts", "--agent", agent, "--role", role, "--person", person, "--worktree", worktree, "--branch", branch, "--base", base, "--stamp", STAMP];
+  // Round N > 1 names the record approval-N.rn; the renderer must hear it or it writes a round-1 prompt.
+  if (round > 1) args.push("--round", String(round));
   if (candidate !== "") args.push("--candidate", candidate);
   const p = Bun.spawnSync(["bun", ...args], { cwd: RENDER_CWD, stdout: "inherit", stderr: "inherit" });
   if (p.exitCode !== 0) process.exit(1);
@@ -84,7 +86,7 @@ if (verb === "synthesis") {
     process.exit(1);
   }
   process.stdout.write(`${wt}\t${branch}\t${tip}\n`);
-  if (person !== undefined) render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate);
+  if (person !== undefined) render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate, ROUND);
 } else if (verb === "land") {
   // Every approval round is a branch dd/<run>-approval[-N]; the verdict that lands is the HIGHEST round's.
   const branchesOut = git(["branch", "--list", `dd/${run}-approval*`]).out.split("\n").map((b) => b.trim().replace(/^[*+] /u, "")).filter(Boolean);
