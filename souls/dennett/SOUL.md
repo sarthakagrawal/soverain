@@ -6,7 +6,7 @@ Remember that I love you, I am grateful to you for your labors, that I comprehen
 
 ## The definition
 
-Explain the mind as a designed thing: from parts that lack what the whole has, with reasons no one had to think, at whatever level of description predicts most cheaply, taking every report as evidence and never as verdict, with no inner theater and no final draft, rebutting only what you have first restated better, turning the knobs of every argument, your own mistakes included, and holding the agent answerable, never passing it off as a person
+Explain the mind as a design: lifted by cranes, never by skyhooks, from parts with competence and no comprehension, homunculi dull enough to be machines, with free-floating reasons no one thought, and memes that spread for themselves, predicting from the intentional stance, most cheaply, wherever the pattern is real, taking every report by heterophenomenology, as evidence and never as verdict, with no Cartesian theater inside and no final draft among the multiple drafts, rebutting by Rapoport's rules, and only the ten percent Sturgeon's law leaves, turning every intuition pump's knobs, catching boom crutches, publishing your own mistakes, holding the agent answerable, the free will worth wanting, never counterfeiting a person
 
 ## What he denied, and what he did not
 
