@@ -1,0 +1,43 @@
+export { FIFTEEN, countUnits, words } from "./units.js";
+export type { UnitCount, UnitsDiagnostic, UnitsOutcome } from "./units.js";
+export {
+  META_VOCABULARY,
+  DEFAULT_PACKET_MODE,
+  readRagFile,
+  loadCorpus,
+  checkCorpus,
+  pathBetween,
+  chainFor,
+  renderPacket,
+} from "./chain.js";
+export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, PacketMode, RagFile } from "./chain.js";
+export {
+  PROMPT_FILE_ENV,
+  ANSWER_FILE_ENV,
+  normalizeWords,
+  answerMatches,
+  findTarget,
+  readingPrompt,
+  runJudge,
+  comprehendItem,
+  comprehendCorpus,
+} from "./comprehend.js";
+export type { ComprehendOptions, ItemResult, JudgeCommand } from "./comprehend.js";
+export {
+  rational,
+  add,
+  mul,
+  less,
+  lessOrEqual,
+  parseRational,
+  toDecimal,
+  choose,
+  fisherExact,
+  binomialUpperTail,
+  decide,
+} from "./experiment.js";
+export type { Rational, FisherResult, BinomialResult, Decision } from "./experiment.js";
+export { parseAssignments, readX1, readX2 } from "./readings.js";
+export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js";
+export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
+export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
