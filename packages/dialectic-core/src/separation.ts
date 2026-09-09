@@ -185,8 +185,10 @@ export function renderReceipt(receipt: SeparationReceipt): string {
     `^separation-receipt ^${receipt.ok ? "separated" : "not-separated"}>}`,
     "",
     receipt.ok
-      ? `{<Two worktrees, two branches, ${receipt.touchedA.length} and ${receipt.touchedB.length} paths touched, none in common outside the shared directories, two principals under two policies; enforcement ${receipt.enforcement}. ^fact ^separated>}`
-      : `{<Separation NOT shown: ${receipt.reasons.join("; ")}. ^fact ^not-separated>}`,
+      // The receipt's own prose obeys the fifteen-unit law it certifies: nested subsequences carry the counts
+      // (the gandhi orchestrator found all six landed receipts at 25 units — no check read what the checker wrote).
+      ? `{<Separation shown {<two worktrees and two branches>} {<${receipt.touchedA.length} and ${receipt.touchedB.length} paths touched, none shared outside the standing directories>} {<two principals under two policies>}; enforcement ${receipt.enforcement}. ^fact ^separated>}`
+      : `{<Separation NOT shown ${receipt.reasons.map((reason) => `{<${reason}>}`).join(" ")}. ^fact ^not-separated>}`,
     "",
   ].join("\n");
 }
