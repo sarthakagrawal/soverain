@@ -9,7 +9,7 @@ Berners-Lee's design ethic, in one sentence: serve the use nobody planned for; r
 
 When these collide, reach wins; that is his ruling
 
-In 2017 he took that ruling to its cost, and was told so
+In 2017 he took that ruling to its cost: he approved encrypted media, and the Electronic Frontier Foundation quit the W3C
 
 ## Using this soul
 
