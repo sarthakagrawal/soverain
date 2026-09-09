@@ -4,8 +4,11 @@
  *     integration branch with BOTH build branches merged in (disjoint paths, so the merge is clean or it stops)
  * `bun run dialectic/prompts/stage.ts approval <run> <person> <candidate-sha>` — a worktree on dd/<run>-approval at
  *     the frozen synthesis commit, for the loyal opposition
- * `bun run dialectic/prompts/stage.ts land <run>` — fast-forward the integration branch to the approved synthesis
- *     branch tip (refuses if the approval branch has no approval record with verdict: approve)
+ * `bun run dialectic/prompts/stage.ts land <run>` — merge the synthesis branch and every approval branch into the
+ *     integration branch (refuses unless the highest round's approval record reads verdict: approve)
+ * Rag runs have no person: `stage.ts synthesis <run> --target <rag>` and `stage.ts approval <run> <candidate-sha> --target <rag>`
+ *     render with `--kind rag --target <rag>`. `--round N` names round N's approval worktree, branch and record.
+ *     `--integration <branch>` names the branch a souled orchestrator lands on (default build/dialectical-development).
  *
  * {<The stage script exists so that the synthesis and approval scopes are
  * created by the SAME bytes every time, from the integration branch, with
@@ -24,6 +27,8 @@ const RENDER_CWD = process.cwd();
 const roundAt = argvAll.indexOf("--round");
 const ROUND = roundAt === -1 ? 1 : Number(argvAll.splice(roundAt, 2)[1]);
 const roundSuffix = ROUND > 1 ? `-${ROUND}` : "";
+const targetAt = argvAll.indexOf("--target");
+const TARGET = targetAt === -1 ? undefined : argvAll.splice(targetAt, 2)[1];
 const STAMP = new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", "");
 
 function git(args: string[], cwd = REPO): { code: number; out: string; err: string } {
@@ -37,8 +42,12 @@ function must(r: { code: number; out: string; err: string }, what: string): stri
   }
   return r.out;
 }
-function render(agent: string, role: string, person: string, worktree: string, branch: string, base: string, candidate = "", round = 1): void {
-  const args = ["run", "dialectic/prompts/render.ts", "--agent", agent, "--role", role, "--person", person, "--worktree", worktree, "--branch", branch, "--base", base, "--stamp", STAMP];
+function render(agent: string, role: string, person: string | undefined, worktree: string, branch: string, base: string, candidate = "", round = 1): void {
+  const args = ["run", "dialectic/prompts/render.ts", "--agent", agent, "--role", role, "--worktree", worktree, "--branch", branch, "--base", base, "--stamp", STAMP];
+  // A soul run names a person; a rag run names a target rag. The renderer picks the brief and the role template from the kind.
+  if (TARGET !== undefined) args.push("--kind", "rag", "--target", TARGET);
+  else if (person !== undefined) args.push("--person", person);
+  else return;
   // Round N > 1 names the record approval-N.rn; the renderer must hear it or it writes a round-1 prompt.
   if (round > 1) args.push("--round", String(round));
   if (candidate !== "") args.push("--candidate", candidate);
@@ -46,9 +55,12 @@ function render(agent: string, role: string, person: string, worktree: string, b
   if (p.exitCode !== 0) process.exit(1);
 }
 
-const [verb, run, person, candidate] = argvAll;
+const [verb, run, ...positional] = argvAll;
+// With --target the positionals carry no person: approval's first positional is the candidate.
+const person = TARGET === undefined ? positional[0] : undefined;
+const candidate = TARGET === undefined ? positional[1] : positional[0];
 if (verb === undefined || run === undefined) {
-  process.stderr.write("usage: stage.ts synthesis <run> <person> | approval <run> <person> <candidate-sha> | land <run>\n");
+  process.stderr.write("usage: stage.ts synthesis <run> <person> | approval <run> <person> <candidate-sha> | land <run>   [--target <rag>] [--round N] [--integration <branch>]\n");
   process.exit(2);
 }
 
@@ -70,7 +82,7 @@ if (verb === "synthesis") {
   Bun.spawnSync(["mkdir", "-p", `${wt}/dialectic/synthesis/${run}`, `${wt}/souls`, `${wt}/rags`, `${wt}/dialectic/experiments`]);
   const tip = must(git(["rev-parse", "--short", "HEAD"], wt), "tip");
   process.stdout.write(`${wt}\t${branch}\t${tip}\n`);
-  if (person !== undefined) render(`${run}-synthesis`, "synthesis", person, wt, branch, base);
+  render(`${run}-synthesis`, "synthesis", person, wt, branch, base);
 } else if (verb === "approval") {
   if (candidate === undefined) {
     process.stderr.write("stage: approval needs the frozen candidate sha\n");
@@ -86,7 +98,7 @@ if (verb === "synthesis") {
     process.exit(1);
   }
   process.stdout.write(`${wt}\t${branch}\t${tip}\n`);
-  if (person !== undefined) render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate, ROUND);
+  render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate, ROUND);
 } else if (verb === "land") {
   // Every approval round is a branch dd/<run>-approval[-N]; the verdict that lands is the HIGHEST round's.
   const branchesOut = git(["branch", "--list", `dd/${run}-approval*`]).out.split("\n").map((b) => b.trim().replace(/^[*+] /u, "")).filter(Boolean);
