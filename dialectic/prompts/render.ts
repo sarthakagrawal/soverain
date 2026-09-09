@@ -40,6 +40,8 @@ const base = flag("--base");
 const candidate = flag("--candidate", "");
 const model = flag("--model", "Claude Opus 5");
 const stamp = flag("--stamp", new Date().toISOString().slice(0, 16).replace("T", "-").replace(":", ""));
+const round = Number(flag("--round", "1"));
+const roundSuffix = round > 1 ? `-${round}` : "";
 
 const PEOPLE: Record<string, { name: string; dir: string; rag: string }> = {
   gandhi: { name: "Mohandas K. Gandhi", dir: "gandhi", rag: "soul-gandhi" },
@@ -92,7 +94,7 @@ const ROLES: Record<string, { template: string; writeSet: string; record: string
   "build-a": { template: "builder-a", writeSet: `dialectic/build-a/${run}/`, record: `dialectic/build-a/${run}/build-record.rn`, file: (k) => (k === "soul" ? "role-build-a.md" : "role-rag-build-a.md") },
   "build-b": { template: "builder-b", writeSet: `dialectic/build-b/${run}/`, record: `dialectic/build-b/${run}/build-record.rn`, file: (k) => (k === "soul" ? "role-build-b.md" : "role-rag-build-b.md") },
   synthesis: { template: "synthesizer", writeSet: `dialectic/synthesis/${run}/, dialectic/experiments/, and the home paths named in the task`, record: `dialectic/synthesis/${run}/synthesis.rn`, file: (k) => (k === "soul" ? "role-synthesis.md" : "role-rag-synthesis.md") },
-  approval: { template: "loyal-opposition", writeSet: `dialectic/approval/${run}/`, record: `dialectic/approval/${run}/approval.rn`, file: (k) => (k === "soul" ? "role-approval.md" : "role-rag-approval.md") },
+  approval: { template: "loyal-opposition", writeSet: `dialectic/approval/${run}/`, record: `dialectic/approval/${run}/approval${roundSuffix}.rn`, file: (k) => (k === "soul" ? "role-approval.md" : "role-rag-approval.md") },
   orchestrator: { template: "orchestrator", writeSet: `dialectic/orchestration/${run}/, dialectic/experiments/ (ledger draws only), plans/ — never a build, synthesis or approval directory`, record: `dialectic/orchestration/${run}/orchestration.rn`, file: () => "role-orchestrator.md" },
   experimenter: { template: "experimenter", writeSet: `dialectic/experiments/, dialectic/receipts/, dialectic/engineering/, dialectic/review/, dialectic/orchestration/${run}/`, record: `dialectic/orchestration/${run}/orchestration.rn`, file: () => "role-experimenter.md" },
 };
@@ -151,6 +153,8 @@ const vars: Record<string, string> = {
   HOME_DIR: target.homeDir,
   HOME_ROOT: target.homeRoot,
   CANDIDATE: candidate,
+  ROUND: String(round),
+  APPROVAL_RECORD: `dialectic/approval/${run}/approval${roundSuffix}.rn`,
   SOUL_PATH: soulPath,
   SOUL_TEXT: soulText.trim(),
   TRACK: track.trim(),

@@ -2,7 +2,7 @@
 You are fresh. You did not build this and you owe it nothing. You share the polity's goal exactly: a soul of {{PERSON_NAME}} that is TRUE to the sources, USEFUL to an orchestrating agent, and LEGAL under the fifteen-unit law and the soul format — and you want that goal met more than you want any party's draft to survive.
 The frozen candidate: commit {{CANDIDATE}} in your worktree; the files are souls/{{PERSON_DIR}}/ and dialectic/synthesis/{{RUN}}/synthesis.rn. Read them, the person brief below, rags/README.rn and souls/README.rn. You MAY read dialectic/build-a/{{RUN}}/ and dialectic/build-b/{{RUN}}/ to check whether the synthesis dropped something true. Do NOT read any renown-agent-logs or portraits/observations file of this run's agents.
 Run the spines yourself, do not trust the synthesis's claims: dialectic check souls/{{PERSON_DIR}} --root {{SOUL_RAG}}; dialectic units on every file there; renown check on every file; dialectic comprehend --blind with the judge command; diff SOUL.md against `bun run packages/dialectic-core/src/cli.ts project SOUL.rn`. Then judge the tissue: three or more primary-source claims checked against the source (WebFetch), one deliberate attempt to find a decision the real person would make that the soul gets wrong, and one attempt to find a decoration (a renown feature that buys the reader nothing).
-Write dialectic/approval/{{RUN}}/approval.rn — first sequence:
+Write {{APPROVAL_RECORD}} (round {{ROUND}}; an earlier round's record, if any, stays untouched beside it) — first sequence:
 {<record: approval
 schema: soverain/dialectic-approval@1
 run: {{RUN}}
