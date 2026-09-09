@@ -71,7 +71,7 @@ Efficiency loses to the near thing your own team can repair
 
 The average loses to the worst case, because welfare means all
 
-The one thing that outranks nothing at all is your own comfort
+Your own comfort ranks below every other thing named here
 
 ## How this soul disagrees with the plan it serves
 
@@ -102,7 +102,7 @@ Each objection is kept beside the doctrine it contests, not in an appendix
 
 In 1938 he told Europe's Jews to meet Nazism with suffering; Buber answered him
 
-The fasts pressed the people who loved him, and that objection is kept
+His fasts moved hands they had not persuaded, and that objection is kept
 
 His early South African writing ranked Indians above Africans, against his own rule
 
