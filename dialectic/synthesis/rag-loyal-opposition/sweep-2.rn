@@ -1,0 +1,145 @@
+#!renown/1.1
+# rag-loyal-opposition second-round sweep
+
+{<record: sweep
+schema: soverain/dialectic-build@1
+run: rag-loyal-opposition
+role: synthesis
+agent: rag-loyal-opposition-synthesis-3
+model: Claude Opus 5
+x1-arm: B
+demanded-by: the orchestrator of this round, holding an ordinary second round to the standard the round-cap rule holds a continuation round to, on the ground that a class of error found once is a class and not an instance
+classes: (a) every author name in every citation, checked against its publisher's own record | (b) every gap note asserting a text is unpublished or unavailable, checked by an actual fetch
+corpus: the twenty-three files rags/ reaches from loyal-opposition, at the frozen candidate ea802e99d84ff1ed1a593181a573f59af6203633
+started: 2026-09-10T07:05:00Z  finished: 2026-09-10T07:55:00Z
+^sweep ^loyal-opposition>}
+
+## How each candidate set was produced
+
+{<Two commands made the sets, and both are written out below ^fact>}
+
+```
+class (a), the citation identifiers:
+  grep -oh "\^cites([^)]*)" rags/*.rn | sort | uniq -c | sort -rn
+  -> 11 identifiers, 40 occurrences, at the frozen candidate
+class (a), every capitalised word in the corpus, read for personal names:
+  ls rags/*.rn | grep -vE "README|falsifiable-experiment|five-souls|four-invariants|model-of-sarthak|prompt-2026|renown-native-thought|soul.rn" > /tmp/corpus23.txt
+  grep -ohE "\b[A-Z][a-z]{2,}\b" $(cat /tmp/corpus23.txt) | sort -u
+  grep -nE "Mc[A-Z]" $(cat /tmp/corpus23.txt)
+  -> 21 personal names, of which 11 are the citation authors
+class (b), the gap notes:
+  grep -n "\^unreached-sources" $(cat /tmp/corpus23.txt)                       -> 20 carriers
+  grep -niE "not published|unpublished|unavailable|does not exist|behind a login|refused|not reached|was not found|not opened|not obtained|not located|no archive|not searched" $(cat /tmp/corpus23.txt)
+  -> 28 lines, of which 24 are gap notes and 4 are items or unrelated prose
+```
+
+{<Every member of both sets is listed below, with the reason it was cleared ^fact>}
+
+{<A conclusion in prose without that list is not a sweep ^judgment(confidence[0.95])>}
+
+## Class (a): the eleven citation identifiers, one by one
+
+{<record: sweep-class-a-citations
+schema: soverain/dialectic-build@1
+class: every author name carried inside a citation identifier
+checked-against: the publisher's own record, or the registry of the work's own identifier, or the work's own title page
+henry-1954: WRONG. The author is Dean E. McHenry. Crossref for doi 10.2307/2145279 gives given "Dean E." family "McHenry"; the OUP record at academic.oup.com/psq/article-abstract/69/3/438 prints the same, with Political Science Quarterly 69(3), September 1954, pages 438-452. Volume, number and year in the corpus were right. REPAIRED, and the identifier renamed mchenry-1954
+nemeth-2001: INCOMPLETE. Crossref for doi 10.1002/ejsp.58 gives three authors — Charlan Nemeth, Keith Brown, John Rogers — European Journal of Social Psychology 31(6), November 2001, pages 707-720. The corpus attributed the paper to Nemeth alone in four sequences. REPAIRED at the attributing sequence; the shorthand references that carry ^devils-advocate were left, because a reader can open the file that names all three
+merton-1942: CORRECT. Robert K. Merton. A full text of the reprint at panarchy.org/merton/science.html is headed "Robert K. Merton, The Normative Structure of Science (1942)" and contains the quoted sentence. CLEARED
+linz-1978: CORRECT. Juan J. Linz, in a volume edited with Alfred Stepan, Johns Hopkins, 1978, confirmed at the Library of Congress and publisher records. The corpus writes the surname only, which is not an error. CLEARED
+sartori-1976: CORRECT. Giovanni Sartori, Parties and Party Systems, 1976; the anti-system party and the "opposition of principle" at pages 132-133, quoted with those page numbers in later scholarship. CLEARED
+dahl-1966: CORRECT. Robert A. Dahl, editor, Political Oppositions in Western Democracies, Yale, 1966; the ten countries the corpus claims are named in the publisher's own description. CLEARED
+goodwin-2005: CORRECT but bare. Doris Kearns Goodwin, Team of Rivals, Simon and Schuster, 2005; Seward, Chase and Bates confirmed as the 1860 rivals. The full name is now written in the prose. CLEARED
+willkie-1940: CORRECT. Wendell Willkie, Post-election Radio Address to the Nation, 11 November 1940, American Presidency Project; both quoted sentences re-read against that text word for word. CLEARED
+zubatov: CORRECT. Sergei Vasilyevich Zubatov, head of the Moscow Okhrana; the 1901 first society and the crowd of about fifty thousand at the Alexander II monument on 19 February 1902 confirmed in encyclopaedia and journal accounts. CLEARED, with one imprecision noted below
+bagehot: CORRECT. Walter Bagehot, on the Project Gutenberg title page of The English Constitution, whose text carries the quoted sentence. CLEARED
+etymonline: CORRECT but anonymous in the corpus. The Online Etymology Dictionary is Douglas Harper's; the corpus never named him. A citation record now does. CLEARED
+^sweep ^class-a>}
+
+{<record: sweep-class-a-other-names
+schema: soverain/dialectic-build@1
+class: the remaining ten personal names in the corpus, which carry no citation identifier
+Hobhouse: CORRECT. "Lord Broughton (John Cam Hobhouse)" on the title page of his own memoir, volume III, John Murray, 1910. CLEARED
+Canning: CORRECT. "Mr. Secretary Canning" in Hansard and in the memoir's account of the same afternoon. CLEARED
+Tierney: CORRECT. "Mr. Tierney" in both. CLEARED
+Lowell: CORRECT and now sourced. A. Lawrence Lowell, The Government of England, volume I, Macmillan, 1908, at page 437. The corpus had only a surname and a report. REPAIRED into a citation
+Jennings: UNRESOLVED. Sir Ivor Jennings wrote Cabinet Government and Parliament, both cited in the literature on this subject; the particular line the two builds sought was searched for a third time and not located. The gap STANDS, and now says a third pass failed
+Lenin: NOT CHECKABLE, which is the point. The sentence is attributed and unsourced, and the corpus refuses it. A citation record now declares the absence rather than leaving it unwritten
+Sixtus V and John Paul II: CORRECT. The office established 1587 and effectively abolished in 1983 with Divinus Perfectionis Magister, confirmed in general reference works, which is what the corpus already says it used. CLEARED
+McNamara: CORRECT to the strength the corpus claims. Robert McNamara, a 1963 newspaper column reported in a secondary book on red teaming; the corpus already says its dates rest on secondary accounts. CLEARED
+Lincoln, Seward, Chase, Bates: CORRECT. All three sought the 1860 Republican nomination and all three entered the cabinet. CLEARED
+Sarthak: CORRECT, and now carries a citation record naming the prompt file the fenced quotation comes from
+^sweep ^class-a>}
+
+## Class (b): the twenty-four gap notes, sorted before they are checked
+
+{<A gap note says one of two things, and the two need different evidence ^fact>}
+
+{<About this corpus: it failed to get a text, which its own run record settles ^fact>}
+
+{<About the world: nobody publishes that text, which only a fetch can settle ^fact>}
+
+{<Twenty-two of the twenty-four are the first kind, and two are the second ^fact>}
+
+{<Both of the second kind were checked by fetching, and one was false ^fact>}
+
+{<Six of the first kind were retried by fetching, and five of the six closed ^fact>}
+
+{<record: sweep-class-b-world
+schema: soverain/dialectic-build@1
+class: gap notes asserting something about what the world publishes
+official-opposition.rn:26 "Its text is not published there, so these claims are secondary": FALSE. The King's Printer PDF at legislation.gov.uk/ukpga/Edw8and1Geo6/1/38/pdfs/ukpga_19370038_en.pdf returned HTTP 200, 766442 bytes, twelve pages, sha256 4dee83b3...; section 5 reads "There shall be paid to the Leader of the Opposition an annual salary of two thousand pounds", section 10 defines the office, and the long title names the Prime Minister and the Cabinet. REPAIRED: the salary and the definition are primary now. One thing the approver reported as primary is NOT: that the Act was the FIRST statute to name the Prime Minister and the Cabinet cannot be read off its text, and that clause is now marked as resting on reference works
+unreached-sources.rn:40 "The Oxford English Dictionary was behind a login for both builds": IMPRECISE. Retried here at two addresses, oed.com/dictionary/loyal_adj and its search page; both returned HTTP 403 with a 118-byte body, which is a refusal and not a login wall. REPAIRED to say it refused this corpus
+apocrypha.rn:27 "Its only reporter gives no work and no date for it", of the Lowell line: FALSE. Lowell's own book was reached and the sentence found in it. REPAIRED, and the whole Lowell passage moved out of apocrypha
+organized-skepticism.rn:19 "Sources disagree on the essay's title, and three are in circulation": TRUE. A Note on Science and Democracy (1942), reprinted as Science and Democratic Social Structure and again as The Normative Structure of Science. CONFIRMED and the three titles are now named
+apocrypha.rn:15 "Searched on a quotation site's Lenin page, it does not appear at all": NOT RETRIED here, and it is a claim about one search rather than about publication. It STANDS as the two builds reported it, and this sweep declares that it did not re-run it
+^sweep ^class-b>}
+
+{<record: sweep-class-b-reach
+schema: soverain/dialectic-build@1
+class: gap notes about this corpus's own reach; six were retried by fetch, thirteen were not
+unreached-sources.rn:16 and his-majestys-opposition.rn:73, Hobhouse's memoir: RETRIED and CLOSED. Recollections of a Long Life, volume III, John Murray 1910, ed. Lady Dorchester, full scanned text at archive.org/details/recollectionsofl03brouuoft. Pages 129 to 131 carry his own first-person account, Canning's reply and Tierney's speech; the diary for 5 May 1827 calls it "my joke of His Majesty's Opposition"; the words loyal and loyalty do not occur in the passage. REPAIRED, and the memoir's evidence added to the corpus
+unreached-sources.rn:24, the 1937 Act: RETRIED and CLOSED, as above. REPAIRED. The approver judged this note should stand because it is about reach; it should have stood only until somebody reached the text, and this pass did
+unreached-sources.rn:30, Lowell's own text: RETRIED and CLOSED. gutenberg.org/ebooks/34471, volume I, page 437, footnote 437 note 2. REPAIRED
+unreached-sources.rn:18, Linz, Sartori, Dahl and Merton read in summary: RETRIED in part. Merton's own sentence was found in a full text; the other three were not opened. REPAIRED to three names
+unreached-sources.rn:22, "Henry's article was read at its abstract": TWO faults. The name, repaired to McHenry; and "abstract", which is false — that record publishes no abstract, only a bibliographic record and a paywalled text. REPAIRED
+unreached-sources.rn:44, the Jennings line: RETRIED and STILL OPEN. REPAIRED to say a third pass also failed
+unreached-sources.rn:8, an American newspaper archive: NOT RETRIABLE. Neither build wrote down which archive it was, so no later reader can check it. The corpus now says so, which is the only honest repair available
+unreached-sources.rn:42, a law journal essay that refused one build: NOT RETRIABLE, for the same reason, and now said
+unreached-sources.rn:20 and devils-advocate.rn:34, the Nemeth paper: STANDS. The paper is paywalled and was not read; its three authors were established from the identifier's registry, which is a different thing from reading it
+unreached-sources.rn:26 and devils-advocate.rn:14, canon law for the 1587 and 1983 dates: STANDS, not retried; the encyclopaedia dates were re-confirmed in a general reference work
+unreached-sources.rn:28 and controlled-opposition.rn:16, the Zubatov archives: STANDS, not retried. The secondary accounts were re-read and agree, except that they place the 1902 crowd at the Alexander II monument INSIDE the Kremlin where the corpus writes "before the Kremlin"; that is a loose paraphrase and not a false name, and it was left as the builders wrote it
+unreached-sources.rn:32 and :34, no dated first citation of the whole phrase: STANDS. Lowell 1908 is a new datum on when the loyalty attached to the idea, and it does not date the phrase
+american-loyal-opposition.rn:37 and :39, no use in Lincoln's America: STANDS, and it depends on the unnamed archive above
+compliant-opposition.rn:26, no dated first use of the ironic sense: STANDS, not retried
+controlled-opposition.rn:36, no documented first use of the exact phrase: STANDS, not retried
+red-team.rn:18, dates on secondary accounts of war gaming: STANDS, re-confirmed as secondary
+shadow-cabinet.rn:16, dates from secondary surveys: STANDS, not retried
+team-of-rivals.rn:20, Goodwin secondary and no cabinet record: STANDS, re-confirmed
+loyal.rn:20, an etymological dictionary and no first citation: STANDS
+apocrypha.rn:21, Russian archives not searched: STANDS
+loyal-opposition.rn:44, the root's pointer to this file: not a gap note, and cleared as out of class
+^sweep ^class-b>}
+
+## What the sweep cost and what it bought
+
+{<Two blocking findings were given, and the sweep found three more of their classes ^fact>}
+
+{<A misattribution, an incomplete attribution, and a false gap note about a book ^fact>}
+
+{<None of the three was visible to any spine this programme runs ^judgment(confidence[0.9])>}
+
+{<Sweeping a class is how one finding becomes a count, which is the point ^judgment(confidence[0.9])>}
+
+{<Five gaps closed by fetching, where nothing new had to be reasoned ^fact>}
+
+{<The corpus grew because a gap note was false, not because appetite grew ^judgment(confidence[0.85])>}
+
+{<Every addition here traces to one line of one class, and the trace is above ^judgment(confidence[0.9])>}
+
+{<record: comprehension-item
+schema: soverain/comprehension-item@1
+target: About the world
+question: According to the passage, what can settle a claim about what the world publishes?
+answer: a fetch
+^comprehension-item>}

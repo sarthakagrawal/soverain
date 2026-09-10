@@ -7,6 +7,7 @@
  *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--blind] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
  *   dialectic check <dir> [--root <rag>] [--json]  units on every file plus chain; the pre-commit shape
+ *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a `record: citation`?
  *
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
@@ -16,7 +17,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
-import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
+import { checkCorpus, chainFor, loadCorpus, reachableFrom, renderPacket } from "./chain.js";
+import { checkCitations } from "./citations.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
 import { readX1, readX2 } from "./readings.js";
@@ -27,6 +29,7 @@ const USAGE = `usage:
   dialectic chain <dir> [--root <rag>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
+  dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD010 unresolved identifier, DD011 bare citation rag, DD012 note: an uncited record, DD013 a quotation with no source)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
@@ -236,6 +239,24 @@ function separationVerb(argv: string[]): number {
   return receipt.ok ? 0 : 1;
 }
 
+function citationsVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const strict = has(argv, "--strict");
+  const root = flag(argv, "--root");
+  const dir = argv[0];
+  if (dir === undefined) fail("citations needs a directory");
+  const corpus = loadCorpus(dir);
+  const reachable = root === undefined ? undefined : reachableFrom(corpus, root);
+  const report = checkCitations(corpus, reachable);
+  if (json) process.stdout.write(`${JSON.stringify(report)}\n`);
+  else {
+    for (const d of report.diagnostics) process.stdout.write(`${d.file}:${d.line}: ${d.code} ${d.message}\n`);
+    const unresolved = report.diagnostics.filter((d) => d.code !== "DD012").length;
+    process.stdout.write(`${report.uses.length} citation rags, ${report.records.length} citation records, ${unresolved} unresolved\n`);
+  }
+  return strict && report.diagnostics.some((d) => d.code !== "DD012") ? 1 : 0;
+}
+
 const argv = process.argv.slice(2);
 const verb = argv.shift();
 switch (verb) {
@@ -251,6 +272,8 @@ switch (verb) {
     process.exit(projectVerb(argv));
   case "experiment":
     process.exit(experimentVerb(argv));
+  case "citations":
+    process.exit(citationsVerb(argv));
   case "separation":
     process.exit(separationVerb(argv));
   default:
