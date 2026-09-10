@@ -1,0 +1,28 @@
+#!renown/1.1
+# X36 — does anything check a lexeme family card against the corpus it summarises?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X36-card-corpus-drift
+registered: 2026-09-10, by the second synthesis of the rag-loyal-opposition run, after verifying this run's card by a hand-written script because no verb exists
+inefficiency: this run's task puts the senses in two places at once — "the senses go into a renown 1.1 lexeme family card ... as well as into rag files" — and nothing holds the two together. `dialectic check` reads the rag directory and never opens lexemes/; grep finds no mention of lexemes anywhere in packages/dialectic-core/src. `parseFamilyCard` validates the card's JSON shape against renown-lexeme-family/1 and never opens the corpus. So each of the two representations of one concept is checked only against itself. A card may name eight senses where the corpus carries nine, link a rag file that was renamed or never written, or keep a definition whose provenance points at a file the corpus does not contain, and every gate in this stack stays silent. In this run the two agree — 16 entity links all resolve to files, 9 senses against the corpus's 9 sense-bearing sequences, both binding provenance paths present — and that agreement was established by a throwaway script in a scratch directory. That is care, not a check, and care does not survive the author
+null-hypothesis: the rate at which a card's checkable assertions disagree with its corpus is independent of whether a coherence check ran before the commit
+alternative: the disagreement rate is lower when the check ran (one-sided)
+test: Fisher exact on the 2x2 table check-ran x assertion disagrees, exact p as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one checkable assertion in a committed family card — one entityLink, one definition provenance path, or the card's sense count
+disagreement: an entityLink naming no file in the corpus; a provenance path naming no file in the corpus; a sense count differing from the corpus's own count of sense-bearing sequences
+outcome-measurement: `dialectic card <card.rn> --corpus <dir>` resolves every entityLink and every provenance path against the corpus, compares the card's sense count with the corpus's, and reports each mismatch with its assertion; `dialectic experiment X36` fills the table from its output across the program's committed cards
+engineering-now: build `dialectic card <card.rn> --corpus <dir>` as described, exiting 1 on any mismatch, and accept `--card` on `dialectic check` so a run whose deliverable includes a card checks both in one command. Engineered by gpt-5.6-luna at max and reviewed by gpt-5.6-sol at max, at registration, because the verb is also the instrument that measures the outcome
+if-falsified: the check does the work; make it a spine for every run whose deliverable pairs a card with a corpus, and add DD017 card-drift as a failing diagnostic
+if-not-falsified: authors keep the two representations in step unaided, and the verb stays a convenience the approval gate does not require
+min-n: 60 assertions per arm
+pilot-datum: this run's card at its freeze — 30 checkable assertions, being 16 entityLinks, 13 definition provenance paths and one sense count. All 30 agree with the corpus, measured by a script written for this purpose and thrown away. Build A reported that indexing wrote a card into the tree it was reading and left a stale binding behind, which is this same gap seen from the writing side. Pilot reported and NOT counted in the test
+^experiment ^x36 ^registered>}
+
+{<The senses are written twice, in the corpus and in the card ^rationale ^fact>}
+
+{<No verb in this stack reads the two against each other ^rationale ^fact>}
+
+{<They agree because one agent checked by hand, which does not last ^rationale ^judgment ^confidence[0.9]>}

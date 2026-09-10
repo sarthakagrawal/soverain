@@ -12,6 +12,7 @@
  *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
  *                                                  carries an absolute; exit 1 when one names no source in its own prose and
  *                                                  carries no confidence. `over-the-record` findings are listed, never decided.
+ *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a `record: citation`?
  *
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
@@ -22,7 +23,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
 import { lintPaths } from "./absolutes.js";
-import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, renderPacket, type PacketMode } from "./chain.js";
+import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, renderPacket, type PacketMode } from "./chain.js";
+import { checkCitations } from "./citations.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
 import { readStagedFiles } from "./staged.js";
@@ -36,6 +38,7 @@ const USAGE = `usage:
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
+  dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
@@ -302,6 +305,24 @@ function separationVerb(argv: string[]): number {
   return receipt.ok ? 0 : 1;
 }
 
+function citationsVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const strict = has(argv, "--strict");
+  const root = flag(argv, "--root");
+  const dir = argv[0];
+  if (dir === undefined) fail("citations needs a directory");
+  const corpus = loadCorpus(dir);
+  const reachable = root === undefined ? undefined : reachableFrom(corpus, root);
+  const report = checkCitations(corpus, reachable);
+  if (json) process.stdout.write(`${JSON.stringify(report)}\n`);
+  else {
+    for (const d of report.diagnostics) process.stdout.write(`${d.file}:${d.line}: ${d.code} ${d.message}\n`);
+    const unresolved = report.diagnostics.filter((d) => d.code !== "DD022").length;
+    process.stdout.write(`${report.uses.length} citation rags, ${report.records.length} citation records, ${unresolved} unresolved\n`);
+  }
+  return strict && report.diagnostics.some((d) => d.code !== "DD022") ? 1 : 0;
+}
+
 const argv = process.argv.slice(2);
 const verb = argv.shift();
 switch (verb) {
@@ -321,6 +342,8 @@ switch (verb) {
     process.exit(experimentVerb(argv));
   case "separation":
     process.exit(separationVerb(argv));
+  case "citations":
+    process.exit(citationsVerb(argv));
   default:
     fail(verb === undefined ? "missing verb" : `unknown verb '${verb}'`);
 }
