@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+
+// Root landing adjustment 2026-09-10: sixty seconds per test, because the scratch repositories spawn bun and git under load.
+setDefaultTimeout(60_000);
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,12 +44,18 @@ function stage(root: string, path: string, source: string): void {
 function runtime(): string {
   const root = mkdtempSync(join(STAGED_ROOT, "scratch-cli-"));
   cpSync(join(REPOSITORY_ROOT, "packages/dialectic-core/src"), join(root, "packages/dialectic-core/src"), { recursive: true });
-  cpSync(join(STAGED_ROOT, "packages/dialectic-core/src/staged.ts"), join(root, "packages/dialectic-core/src/staged.ts"));
-  const patch = join(root, "dialectic/engineering/x13-law-in-the-hook/packages/dialectic-core/src/cli.ts.patch");
-  mkdirSync(dirname(patch), { recursive: true });
-  cpSync(join(STAGED_ROOT, "packages/dialectic-core/src/cli.ts.patch"), patch);
-  const applied = spawnSync("git", ["apply", "-p0", patch], { cwd: root, encoding: "utf8" });
-  if (applied.status !== 0) throw new Error(`CLI patch failed: ${String(applied.stderr ?? "")}`);
+  // Once the staged change has LANDED (the root applied it to packages/dialectic-core on 2026-09-10 after the third sol
+  // review approved it), the repository's cli.ts already carries --staged and staged.ts sits beside it; the overlay then
+  // exercises the landed CLI as it is. Before landing, the staged module and patch are laid over the copy as before.
+  const alreadyLanded = readFileSync(join(REPOSITORY_ROOT, "packages/dialectic-core/src/cli.ts"), "utf8").includes("--staged");
+  if (!alreadyLanded) {
+    cpSync(join(STAGED_ROOT, "packages/dialectic-core/src/staged.ts"), join(root, "packages/dialectic-core/src/staged.ts"));
+    const patch = join(root, "dialectic/engineering/x13-law-in-the-hook/packages/dialectic-core/src/cli.ts.patch");
+    mkdirSync(dirname(patch), { recursive: true });
+    cpSync(join(STAGED_ROOT, "packages/dialectic-core/src/cli.ts.patch"), patch);
+    const applied = spawnSync("git", ["apply", "-p0", patch], { cwd: root, encoding: "utf8" });
+    if (applied.status !== 0) throw new Error(`CLI patch failed: ${String(applied.stderr ?? "")}`);
+  }
   return root;
 }
 

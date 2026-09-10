@@ -3,6 +3,7 @@
  * `dialectic` — the command line over @soverain/dialectic-core.
  *
  *   dialectic units <file.rn>... [--json] [--projection]   (--projection shows what a reader sees, not the sequence's own prose)          the fifteen-unit count per sequence; exit 1 on DD001
+ *   dialectic units --staged [--json] [--projection]         the same over the staged .rn files under rags/, souls/ and dialectic/ (X13-law-in-the-hook; the pre-commit hook's call)
  *   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
  *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--packet <prose|headed>] [--blind] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
@@ -24,11 +25,13 @@ import { lintPaths } from "./absolutes.js";
 import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, renderPacket, type PacketMode } from "./chain.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
+import { readStagedFiles } from "./staged.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
 
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
+  dialectic units --staged [--json] [--projection]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call)
   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
@@ -68,16 +71,30 @@ function packetMode(value: string | undefined): PacketMode {
 function unitsVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const projection = has(argv, "--projection");
-  if (argv.length === 0) fail("units needs at least one file");
+  const staged = has(argv, "--staged");
+  if (staged && argv.length > 0) fail("units --staged cannot be combined with file paths");
+  const inputs: { path: string; source: string }[] = [];
+  if (staged) {
+    try {
+      inputs.push(...readStagedFiles());
+    } catch (error) {
+      fail(`cannot read staged files: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else {
+    if (argv.length === 0) fail("units needs at least one file");
+    for (const path of argv) {
+      let source: string;
+      try {
+        source = readFileSync(path, "utf8");
+      } catch (error) {
+        fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      inputs.push({ path, source });
+    }
+  }
   let failed = false;
   const reports = [];
-  for (const path of argv) {
-    let source: string;
-    try {
-      source = readFileSync(path, "utf8");
-    } catch (error) {
-      fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  for (const { path, source } of inputs) {
     const outcome = countUnits(source, path);
     if (!outcome.ok) {
       failed = true;
