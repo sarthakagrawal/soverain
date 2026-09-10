@@ -105,8 +105,8 @@ describe("X32 run statistics", () => {
   test("plans one packet and varies only the sequential judge outcomes", async () => {
     const corpus = corpusDirectory();
     const counter = scratchDirectory("counter-");
-    const changed = scratchDirectory("question-mutation-");
-    const expectedChanged = scratchDirectory("expected-answer-mutation-");
+    const rootPath = join(corpus, "root.rn");
+    const source = readFileSync(rootPath, "utf8");
     try {
       const { chain, runs } = await stagedModules();
       const record = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
@@ -126,30 +126,34 @@ describe("X32 run statistics", () => {
       expect(record.outcomes[0]!.outcomes.map((outcome) => outcome.correct)).toEqual([true, false, true]);
       expect(record.outcomes[0]!.outcomes.map((outcome) => outcome.run)).toEqual([1, 2, 3]);
       expect(record.corpusDigest).toMatch(/^[0-9a-f]{64}$/u);
-      const source = readFileSync(join(corpus, "root.rn"), "utf8");
-      writeFileSync(join(changed, "root.rn"), source.replace("What does root carry?", "What does root carry now?"), "utf8");
-      const mutated = runs.comprehendCorpusRuns(chain.loadCorpus(changed), {
+      writeFileSync(rootPath, source.replace("What does root carry?", "What does root carry now?"), "utf8");
+      const mutated = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
         root: "root",
         judge: { timeoutMs: 5000, shell: `printf answer > "$${ANSWER_FILE_ENV}"` },
         blind: false,
         runs: 1,
       });
       expect(mutated.corpusDigest).not.toBe(record.corpusDigest);
+      expect(mutated.outcomes[0]!.question).toBe("What does root carry now?");
+      expect(mutated.outcomes[0]!.packetDigest).toBe(record.outcomes[0]!.packetDigest);
+      writeFileSync(rootPath, source, "utf8");
       const expectedAnswerSource = source.replace("answer: answer", "answer: result");
       expect(expectedAnswerSource).not.toBe(source);
-      writeFileSync(join(expectedChanged, "root.rn"), expectedAnswerSource, "utf8");
-      const expectedAnswerMutation = runs.comprehendCorpusRuns(chain.loadCorpus(expectedChanged), {
+      writeFileSync(rootPath, expectedAnswerSource, "utf8");
+      const expectedAnswerMutation = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
         root: "root",
         judge: { timeoutMs: 5000, shell: `printf answer > "$${ANSWER_FILE_ENV}"` },
         blind: false,
         runs: 1,
       });
       expect(expectedAnswerMutation.corpusDigest).not.toBe(record.corpusDigest);
+      expect(expectedAnswerMutation.outcomes[0]!.question).toBe(record.outcomes[0]!.question);
+      expect(expectedAnswerMutation.outcomes[0]!.expected).toBe("result");
+      expect(expectedAnswerMutation.outcomes[0]!.packetDigest).toBe(record.outcomes[0]!.packetDigest);
     } finally {
+      writeFileSync(rootPath, source, "utf8");
       rmSync(corpus, { recursive: true, force: true });
       rmSync(counter, { recursive: true, force: true });
-      rmSync(changed, { recursive: true, force: true });
-      rmSync(expectedChanged, { recursive: true, force: true });
     }
   });
 
