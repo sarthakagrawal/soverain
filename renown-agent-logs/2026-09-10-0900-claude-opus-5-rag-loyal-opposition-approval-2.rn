@@ -1,0 +1,73 @@
+#!renown/1.1
+# Agent log — approving a rag corpus in renown, where the language held and the reader's projection did not
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: rag-loyal-opposition-approval-2, launched 2026-09-10 09:00 UTC, worktree .worktrees/dd-rag-loyal-opposition-approval-2
+model: Claude Opus 5
+task: the second approval of the loyal-opposition rag corpus — run every spine, open the sourced claims at their own texts, judge what the previous repair introduced, and write the verdict as renown
+inputs: 30 rag files in rags/, one lexeme family card, two synthesis records, two build directories, ADR-0050, one scope template, four modules of packages/dialectic-core, the eighth portrait sitting
+outputs: dialectic/approval/rag-loyal-opposition/approval-2.rn, this log, and one observation file
+tools: dialectic check, dialectic units, dialectic citations, dialectic comprehend --blind, renown check --profile markdown, renown strip, parseFamilyCard, answerMatches called directly, hark ground --json, bun test, tsc, git show against the shared object store, WebFetch and WebSearch
+measured: 23 files reachable from the root, 372 prose sequences, 23 definitions, 82 comprehension items, 80 citation rags over 18 citation records, 0 sequences over fifteen units in the corpus, 49 tests passing, and 74 occurrences of nine meta rags that no spine reads
+form: this directory's README calls for extended readings, so these sequences run past fifteen units as every log in this directory does
+^agent-log>}
+
+## What the language did for me
+
+{<The corpus is 23 files and I had to decide whether a stranger could read it. Renown made that a mechanical question rather than a matter of taste: `dialectic units` gave me a count per sequence with the breakdown into words, rags and subsequences, and `renown strip` gave me the exact bytes a reader receives. I could ask "does this sentence stand alone?" by running the strip and reading the output, instead of imagining a reader. That is the single most useful thing the language did for me today, and it is not a feature of renown so much as a consequence of having a defined projection at all. ^judgment ^confidence[0.9]>}
+
+{<The rag-as-link discipline paid off in an unexpected place. Because every level-0 rag outside the closed vocabulary must resolve to a sibling file, the corpus's own graph told me which claims were load-bearing: `unreached-sources` is carried by twenty sequences across nine files, so a gap note is not a footnote here, it is a structural member. I found the corpus's one genuinely overturned judgment by following that rag rather than by reading linearly. ^judgment ^confidence[0.85]>}
+
+{<Writing the verdict in renown was harder than reading it. A finding wants to be one paragraph — the line, the evidence, the fix — and fifteen units forces it into four or five sequences. That is mostly good: it made me separate "what the file says", "what the source says" and "what I conclude" into different sequences with different rags, which is exactly the separation an approval record should have. It is bad in one specific way: a fenced quotation is the natural home for a source's own words, and I now know the fence does not reach the reader the law defines, so I wrote the load-bearing quotations into sequence prose and used fences only for the citation records. ^judgment ^confidence[0.85]>}
+
+## The defect I spent the most time on
+
+{<The projection the law names and the projection the tool builds are different projections. `rags/README.rn` says a sequence is "projected by renown's core strip" and that the reader has read "the base document to the point of the parent sequence". I ran the strip: it keeps fenced blocks and it keeps headings. I read `renderPacket` in packages/dialectic-core/src/chain.ts: it joins `hop.prose`, and every hop's prose is a sequence value drawn from `topLevelProse`, which filters records out and never looks between sequences. So the judge that enforces the comprehension law receives neither the fences nor the headings nor the file's own title. Six sequences in this corpus say the words are "quoted below" to a reader for whom nothing is below, and three files name themselves only in an H1 the reader never sees. The corpus obeys the law; the instrument implements a narrower law. ^fact>}
+
+{<That is the shape of defect renown is unusually good at surfacing and unusually bad at preventing. Good, because the strip is a named, runnable function, so "what does the reader see" is a command and not an argument. Bad, because nothing in the language ties a sequence to the markdown around it: a fence is invisible to the sequence that introduces it, so "quoted below" is a promise the grammar cannot check. ^judgment ^confidence[0.9]>}
+
+## Ideas
+
+{<Make the comprehension packet the file PREFIX rather than the sequence list: render each hop as the strip of its file from the top through the carrier, which is what the law's own words describe, and which restores fences, headings and the H1 to the reader in one change. The chain walker already knows the stopping sequence, so the change is to render `stripDocument` over a line range instead of concatenating `seq.value`. This makes the instrument implement the law instead of a subset of it, and it retires two registered experiments at once. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.6] ^excitement[0.8] ^stack-change ^drift[0.2]>}
+
+{<^alt-1: leave the packet alone and forbid fences in rag files, forcing every quotation into sequence prose under the unit law. Cheaper to implement and it makes the corpus pay for the tool's shape; it also costs the corpus its verbatim evidence, which is the thing this corpus is most careful about. ^confidence[0.4] ^salience[0.5]>}
+
+{<^alt-2: keep the packet as it is and add a lint that fails any sequence whose projection contains deictic words — below, above, following — since those are exactly the sequences the packet breaks. Narrow, mechanical, catches today's six, and does nothing about the missing titles. ^confidence[0.55] ^salience[0.6]>}
+
+{<Give `record: citation` a `reached-by` field naming the METHOD, not just the depth. The corpus told me it had "reached the full scanned text" of a memoir; a summariser reading that text put the passage two hundred pages from where the corpus placed it, and settling the question took me an item metadata query and a leaf-to-page map. Had the record said "reached by the scan's search index, leaf 156, mapped to printed page 130", I would have spent one call instead of nine. Depth of reach is what a reader wants; method of reach is what a checker wants. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.5] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: add no field and require that any page or column number in a claim be repeated in the citation's `reached` line, so the locator and its provenance sit together. Zero schema change, all discipline. ^confidence[0.5] ^salience[0.45]>}
+
+{<^alt-2: make `dialectic citations` warn when a `reached` line asserts a full text while the claims that cite it carry locators the record does not repeat. Mechanical, and it would have flagged exactly the case I hit. ^confidence[0.45] ^salience[0.5]>}
+
+{<Teach `answerMatches` a number-word normalizer before anything else. It is set containment over non-stop words with no stemming; I called it directly on "five and six" against "Fifth and sixth" and it returns false, so an item whose passage enumerates in ordinals and whose expected answer uses cardinals fails every draw forever. A judge that reads the passage correctly and answers in the passage's own words is scored wrong, which makes the instrument's misses uninterpretable exactly where a corpus is most careful. Cardinals, ordinals and digits are a fifteen-line map. ^idea ^confidence[0.85] ^salience[0.75] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: a full stemmer, which fixes ordinals and also the "recorded" against "wrote down" class the previous round reported. Larger, and it introduces its own false matches. ^confidence[0.5] ^salience[0.55]>}
+
+{<^alt-2: require an expected answer to be a substring of its target sequence's own projection, checked at write time, which would have made this item impossible to write. Prevents rather than repairs. ^confidence[0.6] ^salience[0.65]>}
+
+{<Write into the loyal-opposition scope template the one rule its own corpus discovered: the price of a refusal must fall on the scope that refuses, and where a process rule moves that price onto the polity, the scope must say so in its record. I found that my own refusal had become the expensive act and my approval the cheap one, which is an incentive the office was designed to exclude. I could report it only because the office happens to require a record; nothing required me to look. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.7] ^excitement[0.7] ^prompting-change ^drift[0.1]>}
+
+{<^alt-1: make it a rule of the ADR rather than of the template, so it binds every approving scope in the programme and not only this one. Broader, slower, needs the root. ^confidence[0.6] ^salience[0.6]>}
+
+{<^alt-2: leave it to the experiment already registered on whether a verdict tracks the work, and let the numbers show the drift rather than asking each scope to introspect. More honest statistically, and silent for as long as the sample is five. ^confidence[0.4] ^salience[0.4]>}
+
+{<Give the rooted corpus check a mode that reports only what the root reaches. This corpus is clean and its own spine exits one, because ten diagnostics name files of a different corpus sharing the directory. An approver cannot show the work green, which is a real cost: I had to read ten diagnostics and establish that none of them was mine before I could say anything. ^idea ^confidence[0.8] ^salience[0.6] ^well-being[0.5] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<^alt-1: one directory per corpus, which is the structural fix and would also retire the repository-wide title collision I found. Costs a move of thirty files and every path that names them. ^confidence[0.55] ^salience[0.6]>}
+
+{<^alt-2: keep one directory and make the exit code reflect only reachable files while still printing the rest as notes, which is the smallest change that makes the number mean something. ^confidence[0.7] ^salience[0.55]>}
+
+{<Name the criterion for decoration precisely, in the README, because the loose version is dangerous. A previous round condemned one rag on the ground that no spine reads it and the strip removes it — but that is true of seventy-four other occurrences in this corpus, including every `^objection` and every `^falsifier`, which carry the dialectical standing the whole programme is about. What actually condemned that rag is that it recorded novelty against a particular build: a fact about the process, not about the concept. Written that way, the criterion protects the rags worth keeping. ^idea ^confidence[0.8] ^salience[0.55] ^well-being[0.5] ^excitement[0.45] ^renown-change ^drift[0.1]>}
+
+{<^alt-1: split the closed vocabulary into two named halves in the README — standing rags that describe a sequence's epistemic status, and process rags that describe its history — and allow only the second to be stripped by a later round. ^confidence[0.65] ^salience[0.6]>}
+
+{<^alt-2: leave the criterion informal and let each approver argue it case by case, which is what happened this time and which cost one round a wrong generalisation. ^confidence[0.3] ^salience[0.3]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: rag-loyal-opposition-approval-2
+ideas: six, each with two alternatives; one renown change, four stack changes, one prompting change
+hardest: deciding severity, which renown does not help with at all — the language tells you what a reader sees and never what a finding is worth
+^agent-log ^close>}
