@@ -1,3 +1,17 @@
+/**
+ * `@soverain/dialectic-core` — `staged.ts`: the staged .rn files the fifteen-unit law is enforced on at commit
+ * time (X13-law-in-the-hook; X14-law-across-models falsified 2026-09-09).
+ *
+ * {<The pre-commit hook and a hand-run of `dialectic units --staged` must agree byte for byte, so both read the
+ * SAME list: the index's staged .rn paths under rags/, souls/ and dialectic/ with any committable status (added,
+ * modified, renamed, copied, type-changed) and never a deletion, each read from its staged BLOB rather than the
+ * working tree — what will be committed is what is judged. ^decision ^invariant>}
+ *
+ * {<Built by gpt-5.6-luna at max in three rounds and approved by gpt-5.6-sol at max at the third
+ * (dialectic/review/x13-law-in-the-hook/sol-review-3.rn); landed by the root orchestrator on 2026-09-10. Two of
+ * the review's amendments live here: blobs are read one git call at a time, and a clean run stays silent only
+ * because the CLI, not this module, decides what to print. ^provenance>}
+ */
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
