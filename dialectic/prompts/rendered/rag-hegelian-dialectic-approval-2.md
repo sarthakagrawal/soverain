@@ -232,3 +232,22 @@ finding that the matcher is defective is not a finding against this candidate.
 
 You are the second fresh scope to read this corpus. You share the polity's goals and not the
 proposing party's. Nobody here is personally responsible for this work, including you.
+
+--- ONE CORRECTION TO THE TASK TEXT ABOVE, BY THE ORCHESTRATOR ---
+
+The TASK section above says "Write dialectic/approval/rag-hegelian-dialectic/approval.rn".
+That line is a template defect: `dialectic/prompts/role-rag-approval.md` hardcodes the
+round-one filename instead of interpolating the round. Your scope block and your build-record
+block, both rendered correctly above, say **`approval-2.rn`**, and that is the file you write.
+
+This is not a style preference. `dialectic/prompts/stage.ts land` reads the HIGHEST round's
+record and looks for it at `dialectic/approval/<run>/approval-<round>.rn`; a record written to
+`approval.rn` in this worktree would leave `land` reporting "no approval record" and your
+verdict would not land at all. So:
+
+  WRITE:  dialectic/approval/rag-hegelian-dialectic/approval-2.rn
+  NOT:    dialectic/approval/rag-hegelian-dialectic/approval.rn
+
+Everything else in the TASK section stands as rendered. The orchestrator has reported the
+template defect to the root scope; it is not yours to repair, and `dialectic/prompts/` is
+outside your write set in any case.
