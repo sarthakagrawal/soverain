@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,10 +12,17 @@ type JudgeCommand = { readonly shell: string; readonly timeoutMs: number };
 
 let stagedSourceRoot: string | undefined;
 
+function scratchDirectory(prefix: string): string {
+  const root = repositoryRoot();
+  const grant = join(root, "dialectic/engineering/x32-judge-variance", "scratch");
+  mkdirSync(grant, { recursive: true });
+  return mkdtempSync(join(grant, prefix));
+}
+
 function stagedSource(): string {
   if (stagedSourceRoot !== undefined) return stagedSourceRoot;
   const root = repositoryRoot();
-  const scratch = mkdtempSync(join(root, "dialectic/engineering/x32-judge-variance", "scratch-runtime-"));
+  const scratch = scratchDirectory("runtime-");
   const overlay = join(scratch, "packages/dialectic-core/src");
   mkdirSync(overlay, { recursive: true });
   const source = join(root, "packages/dialectic-core/src");
@@ -44,7 +50,7 @@ const item = (target: string, question: string, answer: string) =>
   `{<record: comprehension-item\nschema: soverain/comprehension-item@1\ntarget: ${target}\nquestion: ${question}\nanswer: ${answer}\n^comprehension-item>}`;
 
 function corpusDirectory(): string {
-  const root = mkdtempSync(join(tmpdir(), "dialectic-x32-corpus-"));
+  const root = scratchDirectory("corpus-");
   writeFileSync(
     join(root, "root.rn"),
     `#!renown/1.1\n# root\n\n{<Root carries answer>}\n${item("Root carries", "What does root carry?", "answer")}\n`,
@@ -98,8 +104,9 @@ describe("X32 run statistics", () => {
 
   test("plans one packet and varies only the sequential judge outcomes", async () => {
     const corpus = corpusDirectory();
-    const counter = mkdtempSync(join(tmpdir(), "dialectic-x32-counter-"));
-    const changed = mkdtempSync(join(tmpdir(), "dialectic-x32-question-mutation-"));
+    const counter = scratchDirectory("counter-");
+    const changed = scratchDirectory("question-mutation-");
+    const expectedChanged = scratchDirectory("expected-answer-mutation-");
     try {
       const { chain, runs } = await stagedModules();
       const record = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
@@ -128,16 +135,27 @@ describe("X32 run statistics", () => {
         runs: 1,
       });
       expect(mutated.corpusDigest).not.toBe(record.corpusDigest);
+      const expectedAnswerSource = source.replace("answer: answer", "answer: result");
+      expect(expectedAnswerSource).not.toBe(source);
+      writeFileSync(join(expectedChanged, "root.rn"), expectedAnswerSource, "utf8");
+      const expectedAnswerMutation = runs.comprehendCorpusRuns(chain.loadCorpus(expectedChanged), {
+        root: "root",
+        judge: { timeoutMs: 5000, shell: `printf answer > "$${ANSWER_FILE_ENV}"` },
+        blind: false,
+        runs: 1,
+      });
+      expect(expectedAnswerMutation.corpusDigest).not.toBe(record.corpusDigest);
     } finally {
       rmSync(corpus, { recursive: true, force: true });
       rmSync(counter, { recursive: true, force: true });
       rmSync(changed, { recursive: true, force: true });
+      rmSync(expectedChanged, { recursive: true, force: true });
     }
   });
 
   test("runs the blind pretest once per item and records its admissibility", async () => {
     const corpus = corpusDirectory();
-    const counter = mkdtempSync(join(tmpdir(), "dialectic-x32-blind-"));
+    const counter = scratchDirectory("blind-");
     try {
       const { chain, runs } = await stagedModules();
       const record = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
@@ -162,7 +180,7 @@ describe("X32 run statistics", () => {
 describe("X32 CLI patch", () => {
   test("applies the whole patch and exposes both runs and the approval gate", () => {
     const root = repositoryRoot();
-    const scratch = mkdtempSync(join(root, "dialectic/engineering/x32-judge-variance", "scratch-cli-"));
+    const scratch = scratchDirectory("cli-");
     try {
       const source = join(root, "packages/dialectic-core/src");
       const overlay = join(scratch, "packages/dialectic-core/src");
