@@ -99,6 +99,7 @@ describe("X32 run statistics", () => {
   test("plans one packet and varies only the sequential judge outcomes", async () => {
     const corpus = corpusDirectory();
     const counter = mkdtempSync(join(tmpdir(), "dialectic-x32-counter-"));
+    const changed = mkdtempSync(join(tmpdir(), "dialectic-x32-question-mutation-"));
     try {
       const { chain, runs } = await stagedModules();
       const record = runs.comprehendCorpusRuns(chain.loadCorpus(corpus), {
@@ -118,9 +119,19 @@ describe("X32 run statistics", () => {
       expect(record.outcomes[0]!.outcomes.map((outcome) => outcome.correct)).toEqual([true, false, true]);
       expect(record.outcomes[0]!.outcomes.map((outcome) => outcome.run)).toEqual([1, 2, 3]);
       expect(record.corpusDigest).toMatch(/^[0-9a-f]{64}$/u);
+      const source = readFileSync(join(corpus, "root.rn"), "utf8");
+      writeFileSync(join(changed, "root.rn"), source.replace("What does root carry?", "What does root carry now?"), "utf8");
+      const mutated = runs.comprehendCorpusRuns(chain.loadCorpus(changed), {
+        root: "root",
+        judge: { timeoutMs: 5000, shell: `printf answer > "$${ANSWER_FILE_ENV}"` },
+        blind: false,
+        runs: 1,
+      });
+      expect(mutated.corpusDigest).not.toBe(record.corpusDigest);
     } finally {
       rmSync(corpus, { recursive: true, force: true });
       rmSync(counter, { recursive: true, force: true });
+      rmSync(changed, { recursive: true, force: true });
     }
   });
 

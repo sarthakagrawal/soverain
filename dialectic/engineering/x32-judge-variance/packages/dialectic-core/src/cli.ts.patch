@@ -14,7 +14,7 @@
   *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
 @@ -22,8 +24,9 @@
  import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
- 
+
  import { lintPaths } from "./absolutes.js";
 +import { checkComprehensionRecord, DEFAULT_MINIMUM_RUNS } from "./approval.js";
  import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, renderPacket, type PacketMode } from "./chain.js";
@@ -36,7 +36,7 @@
 @@ -68,6 +72,13 @@
    return selected;
  }
- 
+
 +function positiveInteger(value: string | undefined, fallback: number, name: string): number {
 +  const selected = value ?? String(fallback);
 +  const parsed = Number(selected);
@@ -86,7 +86,7 @@
 -  return failed.length === 0 ? 0 : 1;
 +  return failed ? 1 : 0;
  }
- 
+
 +function approvalCheckVerb(argv: string[]): number {
 +  const json = has(argv, "--json");
 +  const minimumRuns = positiveInteger(flag(argv, "--min-runs"), DEFAULT_MINIMUM_RUNS, "--min-runs");

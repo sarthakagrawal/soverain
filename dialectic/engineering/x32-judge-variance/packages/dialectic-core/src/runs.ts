@@ -196,7 +196,14 @@ function planItems(corpus: Corpus, options: ComprehendRunsOptions): { readonly i
 }
 
 function corpusDigest(items: readonly PlannedItem[]): string {
-  return digest(items.map((item) => JSON.stringify([item.item.file, item.item.line, item.item.target, item.packetDigest])).join("\n"));
+  return digest(items.map((item) => JSON.stringify([
+    item.item.file,
+    item.item.line,
+    item.item.target,
+    item.item.question,
+    item.item.answer,
+    item.packetDigest,
+  ])).join("\n"));
 }
 
 function correctness(value: Correctness): boolean {
