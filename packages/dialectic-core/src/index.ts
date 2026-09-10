@@ -11,6 +11,8 @@ export {
   renderPacket,
 } from "./chain.js";
 export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, RagFile } from "./chain.js";
+export { DEFAULT_PACKET_MODE } from "./chain.js";
+export type { HeadingHop, PacketMode } from "./chain.js";
 export {
   PROMPT_FILE_ENV,
   ANSWER_FILE_ENV,

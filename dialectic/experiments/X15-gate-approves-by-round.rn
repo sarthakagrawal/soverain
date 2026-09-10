@@ -1,0 +1,76 @@
+#!renown/1.1
+# X15 — does the falsification gate's verdict depend on the round, or only on the reviewer?
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X15-gate-approves-by-round
+canonical-id: X15/experiments
+registered: 2026-09-10T06:10Z by orch-buterin-3, the experiments track, BEFORE the third round's verdicts existed
+inefficiency: this program has run eighteen gpt-5.6-sol reviews and sixteen of them returned; a gate whose approval rate cannot be told from zero is a gate nobody can calibrate, and every engineering hour it commissions is spent on its word alone
+null-hypothesis: a sol reviewer's verdict is independent of the round number of the candidate it reads
+alternative: the approval rate rises with the round (one-sided), which is what a converging gate looks like
+test: Fisher exact on the two-by-two of verdict by round class, first round against every later round
+question: does the review mechanism itself discriminate, and can a third party recompute its record
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha (ADR-0050 §4)
+unit: one committed sol review record with a stated verdict, on any dd/eng-* branch
+outcome-measurement: for every local ref matching dd/eng-*, git ls-tree the review directory and read the verdict field of each sol-review*.rn; the round is the file's own suffix, absent for one, -2 for two, -3 for three
+motivating-observation: 18 verdicts at registration — round one 0 approve and 9 return, round two 1 approve and 7 return, round three 1 approve and 0 return; this is the observation that PROMPTED the registration and it is not a reading of it
+why-not-read-now: the null was written after these counts were seen, so reading it on them would be choosing the data; the reading is taken when the third and fourth rounds now running have committed their verdicts
+if-falsified: the gate converges rather than refuses, and its returns carry information; the verdict record gains a required round field so the rate can be read without parsing a filename, and dialectic gains the verb below so any third party can recompute the table
+if-not-falsified: the verdict does not depend on the round, which means either that the gate refuses everything or that the sample is too small to tell; either way no staged change may be carried on a reviewer's approval alone until a control has been run
+engineering-now: dialectic gate-rate — a verb that walks every dd/eng-* ref, reads each sol-review record's verdict and round, prints the two-by-two and the exact p as a rational, exits 0 clean and 1 on a review with no verdict field; it makes the gate's own record cheap for a reader to check, which no present tool does
+control-that-would-settle-it: submit to a fresh sol reviewer a change already approved and landed, presented as a first-round candidate, and see whether it approves; a gate that returns a known-good candidate is mis-calibrated whatever its round curve says
+min-n: 24 verdicts
+what-it-cannot-say: nothing here measures whether a return was CORRECT; the findings of this program have included a symlink escape and a type error that a green suite hid, and a converging approval rate is consistent with a gate that is right every time
+^experiment ^x15 ^pre-registered>}
+
+{<Eighteen reviews have run and sixteen of them returned ^fact>}
+
+{<Two approvals exist, and both came after a first return ^fact>}
+
+{<A gate that never approves cannot be told from one that never reads ^judgment ^confidence[0.9]>}
+
+{<So the rate itself is a null, registered before the round it would read ^decision>}
+
+{<The counts that suggested it are written down and are not its reading ^invariant>}
+
+{<A null read on the data that proposed it proves only its author ^judgment ^confidence[0.95]>}
+
+{<The verb this registration owes walks refs and prints a table ^fact>}
+
+{<A gate whose record a third party cannot recompute is the operator's word ^judgment ^confidence[0.9]>}
+
+{<The control is cheaper than the statistic and settles more ^judgment ^confidence[0.85]>}
+
+{<Give a reviewer a landed change and see whether it approves ^decision>}
+
+{<A converging rate is what a gate that is always right looks like ^fact>}
+
+{<So this reading can never say a return was wrong ^judgment ^confidence[0.95]>}
+
+## The reader, and why running it now is not a reading
+
+{<record: reader
+schema: soverain/dialectic-experiment-reader@1
+experiment: X15-gate-approves-by-round
+path: dialectic/experiments/read-x15-gate-rate.ts
+written-by: orch-buterin-3, at registration, before any third-round verdict existed
+command: bun run dialectic/experiments/read-x15-gate-rate.ts
+domain: every local ref matching dd/eng-*, walked out of the object store, because no worktree carries them all
+round: the review file's own suffix — none for one, -2 for two, -3 for three
+output-at-registration: table 0 9 2 7, p 8/17 = 0.470588, alpha 0.15, SURVIVES, nine per arm
+this-is-not-the-reading: the null was written AFTER those counts were seen, so running the reader today only shows that it reproduces the hand count that prompted the registration
+when-it-becomes-a-reading: when the third and fourth rounds now running have committed their verdicts, at min-n 24
+not-the-engineering: X15 still owes a native dialectic gate-rate verb, built by a luna engineer and reviewed; this script is the re-read command a fresh scope needs before that verb lands
+^reader ^x15 ^not-a-reading>}
+
+{<The reader reproduces the hand count exactly ^fact>}
+
+{<Running it today shows the instrument works, never that the null holds ^judgment ^confidence[0.95]>}
+
+{<A registration whose reader postdates its data would prove nothing ^judgment ^confidence[0.9]>}
+
+{<So the number is printed here and labelled what it is ^decision>}
+
+{<The verb this null owes is still a debt, and the debt is named ^fact>}

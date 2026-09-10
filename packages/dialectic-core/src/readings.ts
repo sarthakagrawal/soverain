@@ -10,6 +10,7 @@
  * re-run by anyone with the tree and gives the same rational. ^definition
  * ^re-derivable>}
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,15 +50,47 @@ export interface Compliance {
   readonly complied: boolean;
 }
 
-function findBySuffix(dir: string, agent: string): string | null {
-  if (!existsSync(dir)) return null;
-  const hit = readdirSync(dir).find((name) => name.endsWith(`-${agent}.rn`));
-  return hit === undefined ? null : join(dir, hit);
+/** A standing file found for an agent: where it sits and what it says. */
+export interface StandingFile {
+  /** The worktree path, or `<ref>:<path>` when the file lives only on another branch. */
+  readonly where: string;
+  readonly source: string;
 }
 
-function validRenown(path: string | null): boolean {
-  if (path === null) return false;
-  const outcome = countUnits(readFileSync(path, "utf8"), path);
+function git(root: string, args: readonly string[]): string {
+  const p = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  return p.status === 0 ? p.stdout : "";
+}
+
+/**
+ * {<X1's unit is a dispatched agent, and this program's agents commit on twenty-odd branches; a reader that
+ * searches one worktree scores a landed agent absent when its files sit one branch away — the experimenter's
+ * third round measured that reading at p = 0.09, FALSIFIED, against p = 1 over every ref. So the standing
+ * files are looked for in the worktree first and then across every local branch, by `git ls-tree`, and read
+ * from the blob. ^decision ^all-refs ^carried-from-orch-buterin-3>}
+ */
+function findBySuffix(root: string, dir: string, agent: string, refs: readonly string[]): StandingFile | null {
+  const suffix = `-${agent}.rn`;
+  const local = join(root, dir);
+  if (existsSync(local)) {
+    const hit = readdirSync(local).find((name) => name.endsWith(suffix));
+    if (hit !== undefined) return { where: join(local, hit), source: readFileSync(join(local, hit), "utf8") };
+  }
+  for (const ref of refs) {
+    const listed = git(root, ["ls-tree", "-r", "--name-only", ref, "--", dir]).split("\n").map((l) => l.trim()).filter(Boolean);
+    const hit = listed.find((path) => path.endsWith(suffix));
+    if (hit !== undefined) return { where: `${ref}:${hit}`, source: git(root, ["show", `${ref}:${hit}`]) };
+  }
+  return null;
+}
+
+function localRefs(root: string): string[] {
+  return git(root, ["branch", "--format=%(refname:short)"]).split("\n").map((l) => l.trim()).filter(Boolean);
+}
+
+function validRenown(file: StandingFile | null): boolean {
+  if (file === null) return false;
+  const outcome = countUnits(file.source, file.where);
   return outcome.ok;
 }
 
@@ -74,12 +107,13 @@ export interface X1Reading {
 export function readX1(root: string, alpha = "0.15", minPerArm = 8, waves?: ReadonlySet<string>): X1Reading {
   const ledger = readFileSync(join(root, "dialectic/experiments/X1-assignments.rn"), "utf8");
   const assignments = parseAssignments(ledger).filter((a) => waves === undefined || waves.has(a.wave));
+  const refs = localRefs(root);
   const rows: Compliance[] = assignments.map((a) => {
-    const observation = findBySuffix(join(root, "portraits/observations"), a.agent);
-    const log = findBySuffix(join(root, "renown-agent-logs"), a.agent);
+    const observation = findBySuffix(root, "portraits/observations", a.agent, refs);
+    const log = findBySuffix(root, "renown-agent-logs", a.agent, refs);
     const observationValid = validRenown(observation);
     const logValid = validRenown(log);
-    return { agent: a.agent, arm: a.arm, observation, log, observationValid, logValid, complied: observationValid && logValid };
+    return { agent: a.agent, arm: a.arm, observation: observation?.where ?? null, log: log?.where ?? null, observationValid, logValid, complied: observationValid && logValid };
   });
   const aYes = rows.filter((r) => r.arm === "A" && r.complied).length;
   const aNo = rows.filter((r) => r.arm === "A" && !r.complied).length;

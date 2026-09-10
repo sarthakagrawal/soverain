@@ -3,8 +3,9 @@
  * `dialectic` — the command line over @soverain/dialectic-core.
  *
  *   dialectic units <file.rn>... [--json] [--projection]   (--projection shows what a reader sees, not the sequence's own prose)          the fifteen-unit count per sequence; exit 1 on DD001
- *   dialectic chain <dir> [--root <rag>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
- *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--blind] [--out <file>] [--json]
+ *   dialectic units --staged [--json] [--projection]         the same over the staged .rn files under rags/, souls/ and dialectic/ (X13-law-in-the-hook; the pre-commit hook's call)
+ *   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
+ *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--packet <prose|headed>] [--blind] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
  *   dialectic check <dir> [--root <rag>] [--json]  units on every file plus chain; the pre-commit shape
  *   dialectic absolutes <dir|file.rn>... [--subject <surname>] [--json]
@@ -21,16 +22,18 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
 import { lintPaths } from "./absolutes.js";
-import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
+import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, renderPacket, type PacketMode } from "./chain.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
+import { readStagedFiles } from "./staged.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
 
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
-  dialectic chain <dir> [--root <rag>] [--json]
-  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
+  dialectic units --staged [--json] [--projection]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call)
+  dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]
+  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
@@ -59,19 +62,39 @@ function has(argv: string[], name: string): boolean {
   return true;
 }
 
+function packetMode(value: string | undefined): PacketMode {
+  const selected = value ?? DEFAULT_PACKET_MODE;
+  if (selected !== "prose" && selected !== "headed") fail(`--packet needs prose or headed, got '${selected}'`);
+  return selected;
+}
+
 function unitsVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const projection = has(argv, "--projection");
-  if (argv.length === 0) fail("units needs at least one file");
+  const staged = has(argv, "--staged");
+  if (staged && argv.length > 0) fail("units --staged cannot be combined with file paths");
+  const inputs: { path: string; source: string }[] = [];
+  if (staged) {
+    try {
+      inputs.push(...readStagedFiles());
+    } catch (error) {
+      fail(`cannot read staged files: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else {
+    if (argv.length === 0) fail("units needs at least one file");
+    for (const path of argv) {
+      let source: string;
+      try {
+        source = readFileSync(path, "utf8");
+      } catch (error) {
+        fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      inputs.push({ path, source });
+    }
+  }
   let failed = false;
   const reports = [];
-  for (const path of argv) {
-    let source: string;
-    try {
-      source = readFileSync(path, "utf8");
-    } catch (error) {
-      fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  for (const { path, source } of inputs) {
     const outcome = countUnits(source, path);
     if (!outcome.ok) {
       failed = true;
@@ -98,6 +121,7 @@ function unitsVerb(argv: string[]): number {
 function chainVerb(argv: string[], alsoUnits: boolean): number {
   const json = has(argv, "--json");
   const root = flag(argv, "--root");
+  const packet = packetMode(flag(argv, "--packet"));
   const dir = argv[0];
   if (dir === undefined) fail("chain needs a directory");
   const corpus = loadCorpus(dir);
@@ -116,15 +140,16 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
       if (file.definition === null) continue;
       const hops = chainFor(corpus, rootName, file, file.definition);
-      chains.push({ rag: file.name, reachable: hops !== null, hops: hops?.length ?? 0, packet: hops === null ? null : renderPacket(hops) });
+      chains.push({ rag: file.name, reachable: hops !== null, hops: hops?.length ?? 0, packet: hops === null ? null : renderPacket(hops, packet) });
     }
   }
   const all = [...unitViolations, ...diagnostics];
   const failing = all.filter((d) => d.code !== "DD008");
   if (json) {
-    process.stdout.write(`${JSON.stringify({ root: rootName ?? null, files: corpus.files.size, diagnostics: all, chains })}\n`);
+    process.stdout.write(`${JSON.stringify({ root: rootName ?? null, packet, files: corpus.files.size, diagnostics: all, chains })}\n`);
   } else {
     process.stdout.write(`${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics\n`);
+    process.stdout.write(`  packet ${packet}\n`);
     for (const d of all) process.stdout.write(`  ${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);
     for (const chain of chains) {
       process.stdout.write(`  chain ${rootName} -> ${chain.rag}: ${chain.reachable ? `${chain.hops} hops` : "UNREACHABLE"}\n`);
@@ -189,6 +214,7 @@ function comprehendVerb(argv: string[]): number {
   const explain = has(argv, "--explain");
   const root = flag(argv, "--root");
   const judge = flag(argv, "--judge");
+  const packet = packetMode(flag(argv, "--packet"));
   const out = flag(argv, "--out");
   const timeout = Number(flag(argv, "--timeout-ms") ?? "600000");
   const dir = argv[0];
@@ -198,9 +224,9 @@ function comprehendVerb(argv: string[]): number {
   const rootName = root ?? [...corpus.files.keys()].sort()[0];
   if (rootName === undefined) fail("empty corpus");
   if (!corpus.files.has(rootName)) fail(`root ${rootName} is not a rag in ${dir}; the rags are: ${[...corpus.files.keys()].sort().join(", ")}`);
-  const results = comprehendCorpus(corpus, { root: rootName, judge: { shell: judge, timeoutMs: timeout }, blind });
+  const results = comprehendCorpus(corpus, { root: rootName, judge: { shell: judge, timeoutMs: timeout }, blind, packet });
   const failed = results.filter((r) => !r.correct || r.admitted === false || r.error !== null);
-  const summary = { root: rootName, judge, items: results.length, correct: results.filter((r) => r.correct).length, inadmissible: results.filter((r) => r.admitted === false).length, errors: results.filter((r) => r.error !== null).length, results };
+  const summary = { root: rootName, judge, packet, items: results.length, correct: results.filter((r) => r.correct).length, inadmissible: results.filter((r) => r.admitted === false).length, errors: results.filter((r) => r.error !== null).length, results };
   if (out !== undefined) writeFileSync(out, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
   if (json) process.stdout.write(`${JSON.stringify(summary)}\n`);
   else {
