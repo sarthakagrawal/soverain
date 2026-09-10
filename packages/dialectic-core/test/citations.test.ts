@@ -82,6 +82,22 @@ describe("citation identifiers resolve to records", () => {
     expect(codes(dir, "root").diagnostics).toEqual([]);
   });
 
+  test("DD015: a comprehension item whose target no longer matches its sequence", () => {
+    const dir = corpusDir({
+      root: `#!renown/1.1\n# root\n\n{<The root says a shortened thing ^fact>}\n\n${item("The root says a much longer thing", "What does the root say?", "a shortened thing")}\n`,
+    });
+    const report = codes(dir);
+    expect(report.diagnostics.map((d) => d.code)).toEqual(["DD015"]);
+    expect(report.diagnostics[0]!.message).toContain("matches no sequence");
+  });
+
+  test("DD015 is not raised for an item whose target still matches", () => {
+    const dir = corpusDir({
+      root: `#!renown/1.1\n# root\n\n{<The root says a shortened thing ^fact>}\n\n${item("The root says", "What does the root say?", "a shortened thing")}\n`,
+    });
+    expect(codes(dir).diagnostics).toEqual([]);
+  });
+
   test("records are read from record sequences only, so prose naming a record is not one", () => {
     const dir = corpusDir({
       root: `#!renown/1.1\n# root\n\n{<A sequence may mention record citation in prose without declaring one ^fact ^cites(ghost-1900)>}\n\n${item("A sequence may", "What may a sequence do?", "mention")}\n`,

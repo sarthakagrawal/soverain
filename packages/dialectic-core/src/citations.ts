@@ -22,6 +22,7 @@
  * Pure over a loaded corpus; the CLI does the IO.
  */
 import type { Corpus, RagFile } from "./chain.js";
+import { findTarget } from "./comprehend.js";
 import type { UnitCount } from "./units.js";
 
 /** The meta rags whose meta-tree child is a SOURCE identifier, resolvable to a record. */
@@ -30,7 +31,7 @@ export const CITATION_RAGS: ReadonlySet<string> = new Set(["cites", "source"]);
 /** The meta rags that mark another's words, and so owe an attribution on the same sequence. */
 export const QUOTATION_RAGS: ReadonlySet<string> = new Set(["quote", "verbatim"]);
 
-export type CitationCode = "DD010" | "DD011" | "DD012" | "DD013";
+export type CitationCode = "DD010" | "DD011" | "DD012" | "DD013" | "DD015";
 
 export interface CitationDiagnostic {
   readonly code: CitationCode;
@@ -140,6 +141,14 @@ export function checkCitations(corpus: Corpus, reachable?: ReadonlySet<string>):
   for (const record of records) {
     if (record.id === "" || !cited.has(record.id)) {
       diagnostics.push({ code: "DD012", file: record.file, line: record.line, message: `citation record ${JSON.stringify(record.id)} is cited by no sequence in this corpus` });
+    }
+  }
+  for (const file of corpus.files.values()) {
+    if (reachable !== undefined && !reachable.has(file.name)) continue;
+    for (const item of file.items) {
+      if (findTarget(file, item.target) === undefined) {
+        diagnostics.push({ code: "DD015", file: file.path, line: item.line, message: `comprehension item target ${JSON.stringify(item.target)} matches no sequence in this file` });
+      }
     }
   }
   for (const bare of unattributed) {
