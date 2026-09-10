@@ -272,10 +272,10 @@ switch (verb) {
     process.exit(projectVerb(argv));
   case "experiment":
     process.exit(experimentVerb(argv));
-  case "citations":
-    process.exit(citationsVerb(argv));
   case "separation":
     process.exit(separationVerb(argv));
+  case "citations":
+    process.exit(citationsVerb(argv));
   default:
     fail(verb === undefined ? "missing verb" : `unknown verb '${verb}'`);
 }
