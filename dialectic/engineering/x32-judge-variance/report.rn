@@ -1,0 +1,153 @@
+#!renown/1.1
+# X32 judge variance — engineering line
+
+{<record: engineering
+schema: soverain/dialectic-engineering@1
+id: eng-x32-judge-variance-luna
+experiment: X32-judge-variance
+agent: eng-x32-judge-variance-luna
+model: gpt-5.6-luna
+worktree: /Users/atlantic-01/dev/soverain2/.worktrees/dd-eng-x32-judge-variance
+branch: dd/eng-x32-judge-variance
+base: d6a2ce9
+grounding: {"ok":true,"policyDigest":"25b3749020fcd0b7dece8b31b4e8ef4b234272c11855366a0cdf73bb1361dab6","workspaceId":"ws:04de0185a7b39d5bffdcd704dcf936973126bda376be86a6b0a9b42bfa27e341","groundingRevision":"1","planDigest":"317faa2081e5dd64f6f7747a9a75425840775b7aef52232eb455cf61c86acf77","decisions":3097,"writeSubtrees":["dialectic/engineering","dialectic/engineering/x12-packet-title","dialectic/engineering/x12-packet-title/packages","dialectic/engineering/x12-packet-title/packages/dialectic-core","dialectic/engineering/x12-packet-title/packages/dialectic-core/src","dialectic/engineering/x12-packet-title/packages/dialectic-core/test","dialectic/engineering/x13-law-in-the-hook","dialectic/engineering/x13-law-in-the-hook/packages","dialectic/engineering/x13-law-in-the-hook/packages/dialectic-core","dialectic/engineering/x13-law-in-the-hook/packages/dialectic-core/src","dialectic/engineering/x13-law-in-the-hook/packages/dialectic-core/test","dialectic/engineering/x13-law-in-the-hook/subagent","dialectic/engineering/x13-law-in-the-hook/subagent/hooks","dialectic/engineering/x3-scope-render","dialectic/engineering/x3-scope-render/packages","dialectic/engineering/x3-scope-render/packages/dialectic-core","dialectic/engineering/x3-scope-render/packages/dialectic-core/src","dialectic/engineering/x3-scope-render/packages/dialectic-core/test","dialectic/engineering/x32-judge-variance","portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
+files-staged: dialectic/engineering/x32-judge-variance/packages/dialectic-core/src/runs.ts; dialectic/engineering/x32-judge-variance/packages/dialectic-core/src/approval.ts; dialectic/engineering/x32-judge-variance/packages/dialectic-core/src/index.ts; dialectic/engineering/x32-judge-variance/packages/dialectic-core/test/x32-judge-variance.test.ts; dialectic/engineering/x32-judge-variance/packages/dialectic-core/src/cli.ts.patch; dialectic/engineering/x32-judge-variance/rags/README.rn.patch; dialectic/engineering/x32-judge-variance/report.rn; portraits/observations/2026-09-10-0643-gpt-5-6-luna-eng-x32-judge-variance-luna.rn; renown-agent-logs/2026-09-10-0643-gpt-5-6-luna-eng-x32-judge-variance-luna.rn
+tests-run: bun test dialectic/engineering/x32-judge-variance exit 0; bun test scratch/full-overlay/packages/dialectic-core/test exit 0; bunx tsc patched cli.ts exit 0; bunx tsc staged runs.ts exit 0; rags patch apply exit 0; caller proposal apply exit 0
+^engineering>}
+
+{<record: experiment-observed
+schema: soverain/dialectic-experiment-observation@1
+id: X32-judge-variance
+corpus: 71 items with identical packet digests in all three fixture records
+scores: 67, 68, 66
+ordered-pairs: 213
+flipped: 16
+flip-rate: 0.07511737089201878
+exact-binomial-p: 0.0000077
+decision: null falsified at alpha 0.15 with min-n 80 met
+^experiment>}
+
+{<record: requirement
+number: R1
+status: built
+answer: comprehend --runs n loads the corpus once, plans packets once, and judges n sequential runs; default n is 3 and n=1 remains allowed
+record-fields: runs; scores; median; range min/max; flips pairs/flipped/rate; per-item outcomes; durationsMs
+human-output: runs at least 2 print median and range; one run says one run is not a measurement of the corpus (X32)
+^requirement>}
+
+{<record: requirement
+number: R2
+status: built
+admissibility-scope: per-item
+reason: the blind question runs once during planning, so correctness flips compare passage judgments without pretest variation
+record-fields: blindAnswer; blindError; admitted; admissibility scope and reason
+admissibility-flips: not applicable because admissibility is not rerun
+^requirement>}
+
+{<record: requirement
+number: R3
+status: built
+answer: each outcome carries one packetDigest and corpusDigest hashes the ordered item identity and packet digest list
+mechanical-check: packet digests are created before the repeated judge loop and are not regenerated per run
+^requirement>}
+
+{<record: requirement
+number: R4
+status: built-as-patch
+answer: rags/README.rn.patch adds required runs and range fields to soverain/dialectic-build@1
+boundary: rags/README.rn was not edited because it is outside the grant
+scratch-command: (cd dialectic/engineering/x32-judge-variance/scratch/full-overlay && git apply --no-index --unsafe-paths -p0 ../../rags/README.rn.patch)
+scratch-exit: 0
+scratch-result: record build; runs required integer number of comprehension runs; scores score for each run; median median score across runs; range object with min and max score
+^requirement>}
+
+{<record: requirement
+number: R5
+status: mechanical-half-built; caller-hunks-not-built
+exported-function: checkComprehensionRecord
+value-function: checkComprehensionRecordValue
+cli-verb: approval-check
+landing-field: top-level JSON runs
+refusal: missing or non-integer runs, or integer runs below 3; default minimum is 3
+caller-reason: dialectic/prompts/role-approval.md and dialectic/prompts/stage.ts are outside the grant and were not edited
+^requirement>}
+
+{<record: proposal
+schema: soverain/dialectic-proposal@1
+id: x32-single-run-approval-gate
+addressed-to: owners of dialectic/prompts/role-approval.md; owners of dialectic/prompts/stage.ts
+purpose: make approval emit the comprehension record and make land refuse a record whose top-level runs is below 3
+field-read: top-level JSON runs
+refused-value: missing, non-integer, or integer below 3
+verification-command: (cd /private/tmp/x32-proposal-verify-2 && git apply --unidiff-zero --no-index --unsafe-paths -p0 /private/tmp/x32-proposal.patch)
+verification-exit: 0
+patch-bytes:
+--- dialectic/prompts/role-approval.md
++++ dialectic/prompts/role-approval.md
+@@ -4 +4 @@
+-Run the spines yourself, do not trust the synthesis's claims: dialectic check souls/{{PERSON_DIR}} --root {{SOUL_RAG}}; dialectic units on every file there; renown check on every file; dialectic comprehend --blind with the judge command; diff SOUL.md against `bun run packages/dialectic-core/src/cli.ts project SOUL.rn`. Then judge the tissue: three or more primary-source claims checked against the source (WebFetch), one deliberate attempt to find a decision the real person would make that the soul gets wrong, and one attempt to find a decoration (a renown feature that buys the reader nothing).
++Run the spines yourself, do not trust the synthesis's claims: dialectic check souls/{{PERSON_DIR}} --root {{SOUL_RAG}}; dialectic units on every file there; renown check on every file; dialectic comprehend --blind --runs 3 --out dialectic/approval/{{RUN}}/comprehension.json with the judge command; dialectic approval-check dialectic/approval/{{RUN}}/comprehension.json --min-runs 3; diff SOUL.md against `bun run packages/dialectic-core/src/cli.ts project SOUL.rn`. Then judge the tissue: three or more primary-source claims checked against the source (WebFetch), one deliberate attempt to find a decision the real person would make that the soul gets wrong, and one attempt to find a decoration (a renown feature that buys the reader nothing).
+--- dialectic/prompts/stage.ts
++++ dialectic/prompts/stage.ts
+@@ -134,0 +135,10 @@
++    const comprehension = `${approvalWt}/dialectic/approval/${run}/comprehension.json`;
++    if (!existsSync(comprehension)) {
++      process.stderr.write(`stage: no comprehension record at ${comprehension}\n`);
++      process.exit(1);
++    }
++    const gate = Bun.spawnSync(["bun", "run", "packages/dialectic-core/src/cli.ts", "approval-check", comprehension, "--min-runs", "3", "--json"], { cwd: REPO, stdout: "pipe", stderr: "pipe" });
++    if (gate.exitCode !== 0) {
++      process.stderr.write(`stage: comprehension gate refused ${comprehension}: ${new TextDecoder().decode(gate.stdout).trim() || new TextDecoder().decode(gate.stderr).trim()}\n`);
++      process.exit(1);
++    }
+patch-bytes-end:
+^proposal>}
+
+{<record: verification
+schema: soverain/dialectic-verification@1
+subject: whole cli.ts.patch
+command: bunx tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --types node --skipLibCheck dialectic/engineering/x32-judge-variance/scratch/full-overlay/packages/dialectic-core/src/cli.ts
+exit: 0
+result: the complete patch applied before this typecheck and the patched CLI compiled with its staged imports
+^verification>}
+
+{<record: verification
+schema: soverain/dialectic-verification@1
+subject: unchanged dialectic-core tests in staged overlay
+command: bun test packages/dialectic-core/test from dialectic/engineering/x32-judge-variance/scratch/full-overlay
+exit: 0
+result: 60 tests; 205 assertions
+^verification>}
+
+## What was built
+
+{<The planner freezes packets before repeated judge passes. ^fact>}
+
+{<The record exposes score movement rather than hiding it behind one score. ^judgment ^confidence[0.98]>}
+
+{<The gate turns a measurement floor into a callable refusal. ^judgment ^confidence[0.96]>}
+
+## Why this was necessary
+
+{<The old command judged once and printed only one corpus score. ^fact>}
+
+{<The old build shape had no required run count or score range. ^fact>}
+
+{<The landing path checked verdict text but never inspected comprehension runs. ^fact>}
+
+{<The existing tools could not prove that repeated scores shared packet bytes. ^judgment ^confidence[0.97]>}
+
+## What would change
+
+{<The caller proposal makes approval write the record and landing read runs. ^judgment ^confidence[0.95]>}
+
+{<The next implementation should land both proposal hunks before relying on the gate. ^judgment ^confidence[0.92]>}
+
+{<The single-run path remains available for exploratory diagnostics, never as approval evidence. ^judgment ^confidence[0.94]>}
+
+{<record: ledger
+schema: soverain/dialectic-ledger@1
+base-commit: d6a2ce9
+working-commit: created by the required commit command after validation; SHA printed in the handoff
+scope: only the mirrored X32 tree and the two standing files
+^ledger>}
