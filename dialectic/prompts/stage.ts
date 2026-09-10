@@ -132,6 +132,18 @@ if (verb === "synthesis") {
       process.stderr.write(`stage: ${record} does not read 'verdict: approve'\n`);
       process.exit(1);
     }
+    // X32 (falsified 2026-09-10): a single-run comprehension score is not a measurement, so the gate refuses a
+    // record with fewer than three runs — read from the approval worktree, with its own cli.ts, never the root's.
+    const comprehension = `${approvalWt}/dialectic/approval/${run}/comprehension.json`;
+    if (!existsSync(comprehension)) {
+      process.stderr.write(`stage: no comprehension record at ${comprehension}\n`);
+      process.exit(1);
+    }
+    const gate = Bun.spawnSync(["bun", "run", "packages/dialectic-core/src/cli.ts", "approval-check", comprehension, "--min-runs", "3", "--json"], { cwd: approvalWt, stdout: "pipe", stderr: "pipe" });
+    if (gate.exitCode !== 0) {
+      process.stderr.write(`stage: comprehension gate refused ${comprehension}: ${new TextDecoder().decode(gate.stdout).trim() || new TextDecoder().decode(gate.stderr).trim()}\n`);
+      process.exit(1);
+    }
   }
   // Land BOTH descendants of the frozen candidate: the synthesis branch tip (candidate + the synthesizer's
   // standing files and candidate.txt) and the approval branch (candidate + the approval record). Two no-ff

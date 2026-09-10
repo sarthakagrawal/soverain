@@ -3,14 +3,18 @@
  * `dialectic` — the command line over @soverain/dialectic-core.
  *
  *   dialectic units <file.rn>... [--json] [--projection]   (--projection shows what a reader sees, not the sequence's own prose)          the fifteen-unit count per sequence; exit 1 on DD001
- *   dialectic chain <dir> [--root <rag>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
- *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--blind] [--out <file>] [--json]
+ *   dialectic units --staged [--json] [--projection]         the same over the staged .rn files under rags/, souls/ and dialectic/ (X13-law-in-the-hook; the pre-commit hook's call)
+ *   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]  resolution, cycles, titles, items; renders every chain from the root; exit 1 on any DD code
+ *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--packet <prose|headed>] [--blind] [--runs <n>] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
+ *   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
+ *                                                  accepts only a comprehension record with enough runs for measurement
  *   dialectic check <dir> [--root <rag>] [--json]  units on every file plus chain; the pre-commit shape
  *   dialectic absolutes <dir|file.rn>... [--subject <surname>] [--json]
  *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
  *                                                  carries an absolute; exit 1 when one names no source in its own prose and
  *                                                  carries no confidence. `over-the-record` findings are listed, never decided.
+ *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a `record: citation`?
  *
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
@@ -21,18 +25,24 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
 import { lintPaths } from "./absolutes.js";
-import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
-import { comprehendCorpus } from "./comprehend.js";
+import { checkComprehensionRecord, DEFAULT_MINIMUM_RUNS } from "./approval.js";
+import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, renderPacket, type PacketMode } from "./chain.js";
+import { checkCitations } from "./citations.js";
+import { comprehendCorpusRuns } from "./runs.js";
 import { countUnits, FIFTEEN } from "./units.js";
+import { readStagedFiles } from "./staged.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
 
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
-  dialectic chain <dir> [--root <rag>] [--json]
-  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
+  dialectic units --staged [--json] [--projection]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call)
+  dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]
+  dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--runs <n>] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
+  dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
   dialectic check <dir> [--root <rag>] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
+  dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
@@ -59,19 +69,46 @@ function has(argv: string[], name: string): boolean {
   return true;
 }
 
+function packetMode(value: string | undefined): PacketMode {
+  const selected = value ?? DEFAULT_PACKET_MODE;
+  if (selected !== "prose" && selected !== "headed") fail(`--packet needs prose or headed, got '${selected}'`);
+  return selected;
+}
+
+function positiveInteger(value: string | undefined, fallback: number, name: string): number {
+  const selected = value ?? String(fallback);
+  const parsed = Number(selected);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) fail(`${name} needs a positive integer, got '${selected}'`);
+  return parsed;
+}
+
 function unitsVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const projection = has(argv, "--projection");
-  if (argv.length === 0) fail("units needs at least one file");
+  const staged = has(argv, "--staged");
+  if (staged && argv.length > 0) fail("units --staged cannot be combined with file paths");
+  const inputs: { path: string; source: string }[] = [];
+  if (staged) {
+    try {
+      inputs.push(...readStagedFiles());
+    } catch (error) {
+      fail(`cannot read staged files: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else {
+    if (argv.length === 0) fail("units needs at least one file");
+    for (const path of argv) {
+      let source: string;
+      try {
+        source = readFileSync(path, "utf8");
+      } catch (error) {
+        fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      inputs.push({ path, source });
+    }
+  }
   let failed = false;
   const reports = [];
-  for (const path of argv) {
-    let source: string;
-    try {
-      source = readFileSync(path, "utf8");
-    } catch (error) {
-      fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  for (const { path, source } of inputs) {
     const outcome = countUnits(source, path);
     if (!outcome.ok) {
       failed = true;
@@ -98,6 +135,7 @@ function unitsVerb(argv: string[]): number {
 function chainVerb(argv: string[], alsoUnits: boolean): number {
   const json = has(argv, "--json");
   const root = flag(argv, "--root");
+  const packet = packetMode(flag(argv, "--packet"));
   const dir = argv[0];
   if (dir === undefined) fail("chain needs a directory");
   const corpus = loadCorpus(dir);
@@ -116,15 +154,16 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
       if (file.definition === null) continue;
       const hops = chainFor(corpus, rootName, file, file.definition);
-      chains.push({ rag: file.name, reachable: hops !== null, hops: hops?.length ?? 0, packet: hops === null ? null : renderPacket(hops) });
+      chains.push({ rag: file.name, reachable: hops !== null, hops: hops?.length ?? 0, packet: hops === null ? null : renderPacket(hops, packet) });
     }
   }
   const all = [...unitViolations, ...diagnostics];
   const failing = all.filter((d) => d.code !== "DD008");
   if (json) {
-    process.stdout.write(`${JSON.stringify({ root: rootName ?? null, files: corpus.files.size, diagnostics: all, chains })}\n`);
+    process.stdout.write(`${JSON.stringify({ root: rootName ?? null, packet, files: corpus.files.size, diagnostics: all, chains })}\n`);
   } else {
     process.stdout.write(`${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics\n`);
+    process.stdout.write(`  packet ${packet}\n`);
     for (const d of all) process.stdout.write(`  ${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);
     for (const chain of chains) {
       process.stdout.write(`  chain ${rootName} -> ${chain.rag}: ${chain.reachable ? `${chain.hops} hops` : "UNREACHABLE"}\n`);
@@ -189,6 +228,8 @@ function comprehendVerb(argv: string[]): number {
   const explain = has(argv, "--explain");
   const root = flag(argv, "--root");
   const judge = flag(argv, "--judge");
+  const packet = packetMode(flag(argv, "--packet"));
+  const runs = positiveInteger(flag(argv, "--runs"), 3, "--runs");
   const out = flag(argv, "--out");
   const timeout = Number(flag(argv, "--timeout-ms") ?? "600000");
   const dir = argv[0];
@@ -198,20 +239,38 @@ function comprehendVerb(argv: string[]): number {
   const rootName = root ?? [...corpus.files.keys()].sort()[0];
   if (rootName === undefined) fail("empty corpus");
   if (!corpus.files.has(rootName)) fail(`root ${rootName} is not a rag in ${dir}; the rags are: ${[...corpus.files.keys()].sort().join(", ")}`);
-  const results = comprehendCorpus(corpus, { root: rootName, judge: { shell: judge, timeoutMs: timeout }, blind });
-  const failed = results.filter((r) => !r.correct || r.admitted === false || r.error !== null);
-  const summary = { root: rootName, judge, items: results.length, correct: results.filter((r) => r.correct).length, inadmissible: results.filter((r) => r.admitted === false).length, errors: results.filter((r) => r.error !== null).length, results };
-  if (out !== undefined) writeFileSync(out, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
-  if (json) process.stdout.write(`${JSON.stringify(summary)}\n`);
+  const record = comprehendCorpusRuns(corpus, { root: rootName, judge: { shell: judge, timeoutMs: timeout }, blind, packet, runs });
+  const failed = record.outcomes.some((item) => item.blindError !== null || item.admitted === false || item.outcomes.some((outcome) => !outcome.correct || outcome.error !== null));
+  if (out !== undefined) writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  if (json) process.stdout.write(`${JSON.stringify(record)}\n`);
   else {
-    process.stdout.write(`${dir}: ${results.length} items, ${summary.correct} correct, ${summary.inadmissible} inadmissible (blind judge knew the answer), ${summary.errors} errors\n`);
-    for (const r of results) {
-      const mark = r.error !== null ? "ERR " : !r.correct ? "MISS" : r.admitted === false ? "LEAK" : "ok  ";
-      process.stdout.write(`  ${mark} ${r.file}:${r.line} [${r.hops} hops] ${r.question.slice(0, 70)}\n       expected: ${r.expected}\n       answer:   ${r.answer ?? r.error}${r.blindAnswer !== null ? `\n       blind:    ${r.blindAnswer}` : ""}\n`);
-      if (explain && r.packet !== null) process.stdout.write(`       packet:\n${r.packet.split("\n").map((l) => `         | ${l}`).join("\n")}\n`);
+    const measurement = record.runs === 1 ? "one run is not a measurement of the corpus (X32)" : `${record.runs} runs`;
+    process.stdout.write(`${dir}: ${record.items} items; ${measurement}; scores ${record.scores.join(", ")}; median ${record.median}; range ${record.range.min} to ${record.range.max}; flips ${record.flips.flipped} of ${record.flips.pairs} (${(record.flips.rate * 100).toFixed(2)}%); ${record.inadmissible} inadmissible; ${record.errors} errors\n`);
+    for (const item of record.outcomes) {
+      const mark = item.blindError !== null ? "ERR " : item.admitted === false ? "LEAK" : item.outcomes.some((outcome) => !outcome.correct || outcome.error !== null) ? "MISS" : "ok  ";
+      const answers = item.outcomes.map((outcome) => `run ${outcome.run}: ${outcome.answer ?? outcome.error ?? "UNKNOWN"}`).join(" | ");
+      process.stdout.write(`  ${mark} ${item.file}:${item.line} [${item.hops} hops] ${item.question.slice(0, 70)}\n       expected: ${item.expected}\n       answers:  ${answers}${item.blindAnswer !== null ? `\n       blind:    ${item.blindAnswer}` : ""}\n`);
+      if (explain && item.packet !== null) process.stdout.write(`       packet:\n${item.packet.split("\n").map((line) => `         | ${line}`).join("\n")}\n`);
     }
   }
-  return failed.length === 0 ? 0 : 1;
+  return failed ? 1 : 0;
+}
+
+function approvalCheckVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const minimumRuns = positiveInteger(flag(argv, "--min-runs"), DEFAULT_MINIMUM_RUNS, "--min-runs");
+  const path = argv.shift();
+  if (path === undefined) fail("approval-check needs a comprehension record");
+  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
+  let result;
+  try {
+    result = checkComprehensionRecord(path, minimumRuns);
+  } catch (error) {
+    fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (json) process.stdout.write(`${JSON.stringify(result)}\n`);
+  else process.stdout.write(`${result.ok ? "accepted" : "refused"}: ${result.reason}\n`);
+  return result.ok ? 0 : 1;
 }
 
 function experimentVerb(argv: string[]): number {
@@ -266,9 +325,32 @@ function separationVerb(argv: string[]): number {
     recordB: `${worktreeB}/dialectic/${roleOf(branchB)}/${run}/build-record.rn`,
   });
   const rendered = renderReceipt(receipt);
+  if (!receipt.baseIsAncestor[0] || !receipt.baseIsAncestor[1]) {
+    // A receipt at a base that is not an ancestor of both builds charges them with commits they never saw; refuse to write it.
+    process.stdout.write(json ? `${JSON.stringify(receipt)}\n` : rendered);
+    fail(`separation refused: ${receipt.reasons.filter((r) => r.includes("is not an ancestor")).join("; ")} — pass the merge-base of the two build branches as --base`);
+  }
   if (out !== undefined) writeFileSync(out, rendered, "utf8");
   process.stdout.write(json ? `${JSON.stringify(receipt)}\n` : rendered);
   return receipt.ok ? 0 : 1;
+}
+
+function citationsVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const strict = has(argv, "--strict");
+  const root = flag(argv, "--root");
+  const dir = argv[0];
+  if (dir === undefined) fail("citations needs a directory");
+  const corpus = loadCorpus(dir);
+  const reachable = root === undefined ? undefined : reachableFrom(corpus, root);
+  const report = checkCitations(corpus, reachable);
+  if (json) process.stdout.write(`${JSON.stringify(report)}\n`);
+  else {
+    for (const d of report.diagnostics) process.stdout.write(`${d.file}:${d.line}: ${d.code} ${d.message}\n`);
+    const unresolved = report.diagnostics.filter((d) => d.code !== "DD022").length;
+    process.stdout.write(`${report.uses.length} citation rags, ${report.records.length} citation records, ${unresolved} unresolved\n`);
+  }
+  return strict && report.diagnostics.some((d) => d.code !== "DD022") ? 1 : 0;
 }
 
 const argv = process.argv.slice(2);
@@ -282,6 +364,8 @@ switch (verb) {
     process.exit(chainVerb(argv, true));
   case "comprehend":
     process.exit(comprehendVerb(argv));
+  case "approval-check":
+    process.exit(approvalCheckVerb(argv));
   case "absolutes":
     process.exit(absolutesVerb(argv));
   case "project":
@@ -290,6 +374,8 @@ switch (verb) {
     process.exit(experimentVerb(argv));
   case "separation":
     process.exit(separationVerb(argv));
+  case "citations":
+    process.exit(citationsVerb(argv));
   default:
     fail(verb === undefined ? "missing verb" : `unknown verb '${verb}'`);
 }

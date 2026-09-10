@@ -11,6 +11,8 @@ export {
   renderPacket,
 } from "./chain.js";
 export type { ChainCode, ChainDiagnostic, ChainHop, ComprehensionItem, Corpus, RagFile } from "./chain.js";
+export { DEFAULT_PACKET_MODE } from "./chain.js";
+export type { HeadingHop, PacketMode } from "./chain.js";
 export {
   PROMPT_FILE_ENV,
   ANSWER_FILE_ENV,
@@ -23,6 +25,18 @@ export {
   comprehendCorpus,
 } from "./comprehend.js";
 export type { ComprehendOptions, ItemResult, JudgeCommand } from "./comprehend.js";
+export { comprehendCorpusRuns, summarizeCorrectness } from "./runs.js";
+export type {
+  ComprehendRunsOptions,
+  ComprehensionRunRecord,
+  FlipSummary,
+  RunItemOutcome,
+  RunOutcome,
+  RunRange,
+  RunStatistics,
+} from "./runs.js";
+export { checkComprehensionRecord, checkComprehensionRecordValue, DEFAULT_MINIMUM_RUNS } from "./approval.js";
+export type { ComprehensionGateResult } from "./approval.js";
 export {
   rational,
   add,
@@ -43,3 +57,5 @@ export { parseAssignments, readX1, readX2 } from "./readings.js";
 export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js";
 export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
 export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
+export { CITATION_RAGS, QUOTATION_RAGS, checkCitations, citationsOf } from "./citations.js";
+export type { CitationCode, CitationDiagnostic, CitationRecord, CitationReport, CitationUse } from "./citations.js";

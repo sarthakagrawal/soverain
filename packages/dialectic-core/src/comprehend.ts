@@ -5,12 +5,13 @@
  *
  * {<The spine is deterministic and the judgment is not, and the two are kept
  * apart the way sprint-core keeps a step's gate apart from its tissue: this
- * module builds the packet (the chain rendered as plain prose), asks the
- * pre-registered question, scores the answer by normalized word containment,
- * and records the judge's identity and the packet digest; the judge is any
- * command, given the prompt in a file named by `DIALECTIC_PROMPT_FILE` and
- * asked to write its answer to `DIALECTIC_ANSWER_FILE`. Nothing here knows
- * which model answered. ^decision ^spine-and-tissue>}
+ * module builds the packet (the chain rendered in the selected prose or
+ * headed mode), asks the pre-registered question, scores the answer by
+ * normalized word containment, and records the judge's identity and packet
+ * digest; the judge is any command, given the prompt in a file named by
+ * `DIALECTIC_PROMPT_FILE` and asked to write its answer to
+ * `DIALECTIC_ANSWER_FILE`. Nothing here knows which model answered.
+ * ^decision ^spine-and-tissue>}
  *
  * {<The blind pretest is athena's proctor rule kept as a rule: an item is
  * admitted only if the same judge, given the question with no passage,
@@ -24,7 +25,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { chainFor, reachableFrom, renderPacket, type ChainHop, type ComprehensionItem, type Corpus, type RagFile } from "./chain.js";
+import { chainFor, DEFAULT_PACKET_MODE, reachableFrom, renderPacket, type ChainHop, type ComprehensionItem, type Corpus, type PacketMode, type RagFile } from "./chain.js";
 import type { UnitCount } from "./units.js";
 
 export const PROMPT_FILE_ENV = "DIALECTIC_PROMPT_FILE";
@@ -43,8 +44,9 @@ export interface ItemResult {
   readonly question: string;
   readonly expected: string;
   readonly hops: number;
+  readonly packetMode: PacketMode;
   readonly packetDigest: string;
-  /** The exact prose the judge read — the chain rendered — so a miss can be explained. */
+  /** The exact packet the judge read — the chain rendered in the selected mode — so a miss can be explained. */
   readonly packet: string | null;
   readonly answer: string | null;
   readonly correct: boolean;
@@ -55,21 +57,16 @@ export interface ItemResult {
 }
 
 export function normalizeWords(text: string): readonly string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .split(/\s+/u)
-    .filter((w) => w.length > 0);
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/u).filter((word) => word.length > 0);
 }
 
 const STOP = new Set(["the", "a", "an", "of", "and", "or", "to", "in", "is", "are", "it", "its", "that", "this", "as", "by", "for", "on", "with"]);
 
-/** Every non-stop expected word appears among the answer's words. */
 export function answerMatches(expected: string, answer: string): boolean {
-  const want = normalizeWords(expected).filter((w) => !STOP.has(w));
+  const want = normalizeWords(expected).filter((word) => !STOP.has(word));
   if (want.length === 0) return false;
   const have = new Set(normalizeWords(answer));
-  return want.every((w) => have.has(w));
+  return want.every((word) => have.has(word));
 }
 
 export function findTarget(file: RagFile, target: string): UnitCount | undefined {
@@ -106,9 +103,7 @@ export function runJudge(command: JudgeCommand, prompt: string): { readonly answ
       // A judge that writes to stdout instead of the answer file is accepted; the protocol names the file, the fallback is documented.
       answer = result.stdout ?? "";
     }
-    if (result.status !== 0 && answer.trim().length === 0) {
-      return { answer: null, error: `judge exited ${String(result.status)}: ${(result.stderr ?? "").slice(-400)}` };
-    }
+    if (result.status !== 0 && answer.trim().length === 0) return { answer: null, error: `judge exited ${String(result.status)}: ${(result.stderr ?? "").slice(-400)}` };
     return { answer: answer.trim(), error: null };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -119,19 +114,17 @@ export interface ComprehendOptions {
   readonly root: string;
   readonly judge: JudgeCommand;
   readonly blind: boolean;
+  readonly packet?: PacketMode;
 }
 
 export function comprehendItem(corpus: Corpus, file: RagFile, item: ComprehensionItem, options: ComprehendOptions): ItemResult {
-  const base = { file: item.file, line: item.line, target: item.target, question: item.question, expected: item.answer };
+  const packetMode = options.packet ?? DEFAULT_PACKET_MODE;
+  const base = { file: item.file, line: item.line, target: item.target, question: item.question, expected: item.answer, packetMode };
   const target = findTarget(file, item.target);
-  if (target === undefined) {
-    return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `no sequence in ${file.path} opens with ${JSON.stringify(item.target)}` };
-  }
+  if (target === undefined) return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `no sequence in ${file.path} opens with ${JSON.stringify(item.target)}` };
   const hops: readonly ChainHop[] | null = chainFor(corpus, options.root, file, target);
-  if (hops === null) {
-    return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `${file.name} is not reachable from root ${options.root} by definition edges` };
-  }
-  const packet = renderPacket(hops);
+  if (hops === null) return { ...base, hops: 0, packetDigest: "", packet: null, answer: null, correct: false, blindAnswer: null, admitted: null, error: `${file.name} is not reachable from root ${options.root} by definition edges` };
+  const packet = renderPacket(hops, packetMode);
   const packetDigest = createHash("sha256").update(packet, "utf8").digest("hex");
   const judged = runJudge(options.judge, readingPrompt(packet, item.question));
   const correct = judged.answer !== null && answerMatches(item.answer, judged.answer);
