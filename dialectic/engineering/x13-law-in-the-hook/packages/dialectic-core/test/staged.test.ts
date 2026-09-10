@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -79,7 +79,7 @@ function withCli(run: (root: string, cli: string) => void): void {
 }
 
 describe("staged dialectic files", () => {
-  test("filters ACMR .rn paths under the three law roots", () => withRepository((root) => {
+  test("filters non-deleted .rn paths under the three law roots", () => withRepository((root) => {
     stage(root, "rags/modified.rn", renown(1));
     stage(root, "souls/deleted.rn", "deleted\n".repeat(20));
     git(root, ["commit", "--quiet", "-m", "law roots"]);
@@ -108,6 +108,20 @@ describe("staged dialectic files", () => {
       .toContain("R100\tnotes/too-wide.rn\trags/renamed-too-wide.rn");
     expect(stagedPaths(root)).toEqual(["rags/renamed-too-wide.rn"]);
     expect(readStagedFiles(root)).toEqual([{ path: "rags/renamed-too-wide.rn", source: renown(16) }]);
+  }));
+
+  test("includes a type-changed path and reads its staged blob", () => withRepository((root) => {
+    stage(root, "rags/type-changed.rn", renown(15));
+    git(root, ["commit", "--quiet", "-m", "type-change source"]);
+    const path = join(root, "rags/type-changed.rn");
+    rmSync(path);
+    symlinkSync(renown(16), path);
+    git(root, ["add", "--", "rags/type-changed.rn"]);
+
+    expect(git(root, ["diff", "--cached", "--name-status"]))
+      .toContain("T\trags/type-changed.rn");
+    expect(stagedPaths(root)).toEqual(["rags/type-changed.rn"]);
+    expect(readStagedFiles(root)).toEqual([{ path: "rags/type-changed.rn", source: renown(16) }]);
   }));
 
   test("reads the staged blob, not later worktree bytes", () => withRepository((root) => {
@@ -149,6 +163,21 @@ describe("units --staged", () => {
     const result = runUnits(root, cli, ["--staged"]);
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("rags/renamed-too-wide.rn");
+    expect(result.stdout).toContain("OVER");
+    expect(result.stdout).toContain("16 = 16w + 0r + 0s");
+  }));
+
+  test("returns one and prints the line for a type-changed DD001 blob", () => withCli((root, cli) => {
+    stage(root, "rags/type-changed.rn", renown(15));
+    git(root, ["commit", "--quiet", "-m", "type-change source"]);
+    const path = join(root, "rags/type-changed.rn");
+    rmSync(path);
+    symlinkSync(renown(16), path);
+    git(root, ["add", "--", "rags/type-changed.rn"]);
+
+    const result = runUnits(root, cli, ["--staged"]);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("rags/type-changed.rn");
     expect(result.stdout).toContain("OVER");
     expect(result.stdout).toContain("16 = 16w + 0r + 0s");
   }));
