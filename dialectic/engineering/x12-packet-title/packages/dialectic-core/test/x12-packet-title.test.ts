@@ -79,9 +79,15 @@ describe("X12 headed packet", () => {
     const stagedSource = join(repoRoot, "dialectic/engineering/x12-packet-title/packages/dialectic-core/src");
     for (const name of ["chain.ts", "comprehend.ts", "index.ts", "units.ts"]) writeFileSync(join(overlaySource, name), readFileSync(join(stagedSource, name)));
     const patchPath = join(stagedSource, "cli.ts.patch");
-    const applied = Bun.spawnSync(["git", "apply", "--no-index", "--unsafe-paths", "-p0", "--directory", scratch, patchPath], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
-    if (applied.exitCode !== 0) throw new Error(new TextDecoder().decode(applied.stderr));
-    expect(applied.exitCode).toBe(0);
+    // Once the staged change has LANDED (the root applied it to packages/dialectic-core on 2026-09-10 after the
+    // third sol review approved it), the worktree's cli.ts already carries --packet and the patch no longer applies;
+    // the overlay then exercises the landed CLI as it is. Before landing, the patch is applied as before.
+    const alreadyLanded = readFileSync(join(sourceDir, "cli.ts"), "utf8").includes("--packet");
+    if (!alreadyLanded) {
+      const applied = Bun.spawnSync(["git", "apply", "--no-index", "--unsafe-paths", "-p0", "--directory", scratch, patchPath], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
+      if (applied.exitCode !== 0) throw new Error(new TextDecoder().decode(applied.stderr));
+      expect(applied.exitCode).toBe(0);
+    }
     const corpus = join(scratch, "corpus");
     mkdirSync(corpus, { recursive: true });
     writeFileSync(join(corpus, "root.rn"), `#!renown/1.1\n# root\n\n{<Root points to ^named-only>}\n${item("Root points", "What does root point to?", "named-only")}\n`);

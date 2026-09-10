@@ -144,7 +144,6 @@ export function countUnits(source: string, documentId: string): UnitsOutcome {
     }
     return depth;
   };
-
   const counts: UnitCount[] = [];
   for (const record of graph.sequences.values()) {
     if (record.virtualKind !== null || record.span === null) continue;
