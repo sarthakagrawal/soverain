@@ -28,6 +28,7 @@ import { lintPaths } from "./absolutes.js";
 import { checkComprehensionRecord, DEFAULT_MINIMUM_RUNS } from "./approval.js";
 import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, renderPacket, type PacketMode } from "./chain.js";
 import { checkCitations } from "./citations.js";
+import { GateRateError, readGateRate, renderGateRate } from "./gate-rate.js";
 import { comprehendCorpusRuns } from "./runs.js";
 import { countUnits, FIFTEEN } from "./units.js";
 import { readStagedFiles } from "./staged.js";
@@ -44,6 +45,7 @@ const USAGE = `usage:
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
+  dialectic gate-rate [--repo <path>] [--exclude-experiment <canonical-id>] [--json]
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
   dialectic separation --run <run> --base <sha> --a <branch> --b <branch> --worktree-a <path> --worktree-b <path> [--repo <path>] [--out <file.rn>] [--json]`;
@@ -302,6 +304,22 @@ function experimentVerb(argv: string[]): number {
   fail(`unknown experiment ${id ?? "(none)"}`);
 }
 
+function gateRateVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const repo = flag(argv, "--repo") ?? process.cwd();
+  const excludeExperiment = flag(argv, "--exclude-experiment");
+  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
+  let record: ReturnType<typeof readGateRate>;
+  try {
+    record = readGateRate(excludeExperiment === undefined ? { repo } : { repo, excludeExperiment });
+  } catch (error) {
+    if (error instanceof GateRateError) return fail(error.message);
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+  process.stdout.write(json ? `${JSON.stringify(record)}\n` : renderGateRate(record));
+  return record.findings.length === 0 ? 0 : 1;
+}
+
 function separationVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const run = flag(argv, "--run") ?? fail("separation needs --run");
@@ -370,6 +388,8 @@ switch (verb) {
     process.exit(absolutesVerb(argv));
   case "project":
     process.exit(projectVerb(argv));
+  case "gate-rate":
+    process.exit(gateRateVerb(argv));
   case "experiment":
     process.exit(experimentVerb(argv));
   case "separation":

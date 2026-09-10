@@ -95,7 +95,7 @@ const ROLES: Record<string, { template: string; writeSet: string; record: string
   "build-b": { template: "builder-b", writeSet: `dialectic/build-b/${run}/`, record: `dialectic/build-b/${run}/build-record.rn`, file: (k) => (k === "soul" ? "role-build-b.md" : "role-rag-build-b.md") },
   synthesis: { template: "synthesizer", writeSet: `dialectic/synthesis/${run}/, dialectic/experiments/, and the home paths named in the task`, record: `dialectic/synthesis/${run}/synthesis.rn`, file: (k) => (k === "soul" ? "role-synthesis.md" : "role-rag-synthesis.md") },
   approval: { template: "loyal-opposition", writeSet: `dialectic/approval/${run}/`, record: `dialectic/approval/${run}/approval${roundSuffix}.rn`, file: (k) => (k === "soul" ? "role-approval.md" : "role-rag-approval.md") },
-  orchestrator: { template: "orchestrator", writeSet: `dialectic/orchestration/${run}/, dialectic/experiments/ (ledger draws only), plans/ — never a build, synthesis or approval directory`, record: `dialectic/orchestration/${run}/orchestration.rn`, file: () => "role-orchestrator.md" },
+  orchestrator: { template: "orchestrator", writeSet: `dialectic/orchestration/${run}/, dialectic/experiments/ (ledger draws only), dialectic/prompts/rendered/, dialectic/receipts/${run}/, plans/ — never a build, synthesis or approval directory`, record: `dialectic/orchestration/${run}/orchestration.rn`, file: () => "role-orchestrator.md" },
   experimenter: { template: "experimenter", writeSet: `dialectic/experiments/, dialectic/receipts/, dialectic/engineering/, dialectic/review/, dialectic/orchestration/${run}/`, record: `dialectic/orchestration/${run}/orchestration.rn`, file: () => "role-experimenter.md" },
 };
 const spec = ROLES[role];
