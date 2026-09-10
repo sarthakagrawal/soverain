@@ -25,6 +25,18 @@ export {
   comprehendCorpus,
 } from "./comprehend.js";
 export type { ComprehendOptions, ItemResult, JudgeCommand } from "./comprehend.js";
+export { comprehendCorpusRuns, summarizeCorrectness } from "./runs.js";
+export type {
+  ComprehendRunsOptions,
+  ComprehensionRunRecord,
+  FlipSummary,
+  RunItemOutcome,
+  RunOutcome,
+  RunRange,
+  RunStatistics,
+} from "./runs.js";
+export { checkComprehensionRecord, checkComprehensionRecordValue, DEFAULT_MINIMUM_RUNS } from "./approval.js";
+export type { ComprehensionGateResult } from "./approval.js";
 export {
   rational,
   add,
