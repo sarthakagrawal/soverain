@@ -18,6 +18,7 @@ function fakeReceipt(ok: boolean): SeparationReceipt {
     worktrees: ["/w/a", "/w/b"],
     distinctWorktrees: true,
     distinctBranches: true,
+    baseIsAncestor: [true, true],
     touchedA: ["x", "y", "z"],
     touchedB: ["p", "q"],
     intersectionOutsideShared: ok ? [] : ["souls/test/SOUL.rn"],

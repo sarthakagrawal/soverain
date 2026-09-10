@@ -292,6 +292,11 @@ function separationVerb(argv: string[]): number {
     recordB: `${worktreeB}/dialectic/${roleOf(branchB)}/${run}/build-record.rn`,
   });
   const rendered = renderReceipt(receipt);
+  if (!receipt.baseIsAncestor[0] || !receipt.baseIsAncestor[1]) {
+    // A receipt at a base that is not an ancestor of both builds charges them with commits they never saw; refuse to write it.
+    process.stdout.write(json ? `${JSON.stringify(receipt)}\n` : rendered);
+    fail(`separation refused: ${receipt.reasons.filter((r) => r.includes("is not an ancestor")).join("; ")} — pass the merge-base of the two build branches as --base`);
+  }
   if (out !== undefined) writeFileSync(out, rendered, "utf8");
   process.stdout.write(json ? `${JSON.stringify(receipt)}\n` : rendered);
   return receipt.ok ? 0 : 1;

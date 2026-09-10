@@ -13,6 +13,14 @@
  * receipt can never claim more than the venue provided. A check that cannot
  * be computed is `false`, not skipped. ^definition ^invariant ^honest>}
  *
+ * {<A sixth check, added 2026-09-10: the base must be an ancestor of BOTH
+ * branches. The verb once accepted any `--base`; given a commit that was not
+ * an ancestor it answered NOT-SEPARATED, charging the builders with three
+ * files neither had opened — the orchestrator's own later commits. The
+ * dennett orchestrator of the rag-hegelian-dialectic run found it by
+ * re-running at the true merge-base. A receipt at a wrong base is not
+ * evidence, so the CLI refuses to write one. ^decision ^ancestry>}
+ *
  * Git is reached through `spawnSync` with an explicit `-C`; nothing here
  * changes the tree.
  */
@@ -48,6 +56,8 @@ export interface SeparationReceipt {
   readonly worktrees: readonly [string, string];
   readonly distinctWorktrees: boolean;
   readonly distinctBranches: boolean;
+  /** Whether the base is an ancestor of branch A and of branch B; a diff from a non-ancestor is not the build's. */
+  readonly baseIsAncestor: readonly [boolean, boolean];
   readonly touchedA: readonly string[];
   readonly touchedB: readonly string[];
   readonly intersectionOutsideShared: readonly string[];
@@ -64,6 +74,14 @@ export interface SeparationReceipt {
 function git(repo: string, args: readonly string[]): string | null {
   const result = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   return result.status === 0 ? result.stdout : null;
+}
+
+/** `git merge-base --is-ancestor`: true, false, or null when git could not answer (an unknown ref, no repository). */
+export function isAncestor(repo: string, base: string, branch: string): boolean | null {
+  const result = spawnSync("git", ["-C", repo, "merge-base", "--is-ancestor", base, branch], { encoding: "utf8" });
+  if (result.status === 0) return true;
+  if (result.status === 1) return false;
+  return null;
 }
 
 export function touchedPaths(repo: string, base: string, branch: string): readonly string[] | null {
@@ -111,6 +129,10 @@ export function separationReceipt(input: SeparationInput): SeparationReceipt {
   if (!distinctWorktrees) reasons.push("worktrees are not two distinct real paths");
   const distinctBranches = input.branchA !== input.branchB && git(input.repo, ["rev-parse", "--verify", input.branchA]) !== null && git(input.repo, ["rev-parse", "--verify", input.branchB]) !== null;
   if (!distinctBranches) reasons.push("branches are not two distinct existing refs");
+  const ancestorA = isAncestor(input.repo, input.base, input.branchA) === true;
+  const ancestorB = isAncestor(input.repo, input.base, input.branchB) === true;
+  if (!ancestorA) reasons.push(`base ${input.base} is not an ancestor of ${input.branchA}`);
+  if (!ancestorB) reasons.push(`base ${input.base} is not an ancestor of ${input.branchB}`);
   const touchedA = touchedPaths(input.repo, input.base, input.branchA) ?? [];
   const touchedB = touchedPaths(input.repo, input.base, input.branchB) ?? [];
   if (touchedA.length === 0) reasons.push(`${input.branchA} touched nothing since ${input.base} (or the diff failed)`);
@@ -139,6 +161,7 @@ export function separationReceipt(input: SeparationInput): SeparationReceipt {
     worktrees: [input.worktreeA, input.worktreeB],
     distinctWorktrees,
     distinctBranches,
+    baseIsAncestor: [ancestorA, ancestorB],
     touchedA,
     touchedB,
     intersectionOutsideShared: outside,
@@ -170,6 +193,8 @@ export function renderReceipt(receipt: SeparationReceipt): string {
     `worktree-b: ${receipt.worktrees[1]}`,
     `distinct-worktrees: ${mark(receipt.distinctWorktrees)}`,
     `distinct-branches: ${mark(receipt.distinctBranches)}`,
+    `base-ancestor-a: ${mark(receipt.baseIsAncestor[0])}`,
+    `base-ancestor-b: ${mark(receipt.baseIsAncestor[1])}`,
     `touched-a: ${receipt.touchedA.length}`,
     `touched-b: ${receipt.touchedB.length}`,
     `intersection-outside-shared: ${receipt.intersectionOutsideShared.length === 0 ? "none" : receipt.intersectionOutsideShared.join(" | ")}`,
