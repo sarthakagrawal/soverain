@@ -1,0 +1,37 @@
+#!renown/1.1
+# X54 — an agent that exits without its message looks exactly like one still working
+
+{<record: experiment
+schema: soverain/dialectic-experiment@1
+id: X54-silent-exit-indistinguishable
+canonical-id: X54/experiments
+registered: 2026-09-10 15:28 EDT, 2026-09-10T19:28Z, by orch-buterin-5 of the experiments track, on a hazard the root routed with a null this registration declines
+inefficiency: a dispatched agent is given `-o <file>` and writes its last message there. x15-gate-rate's fourth luna round exited without writing one. From the orchestrator's side the artefacts of a silent exit and of a live run are the same artefacts — an absent or empty output file — so the only way to tell them apart is the process table, which is not a check this stack offers. An orchestrator that guesses wrong either waits on a dead agent or re-dispatches a live one, and both errors are expensive at a five-minute load guard
+the-null-this-declines: the root proposed "silent exits are independent of load". That proposition is not registrable here: silent exits are rare enough that no achievable n reads it, and a registration whose minimum can never be met is a name for a debt rather than an experiment. The registrable question is not how often the state occurs but whether the orchestrator can tell which state it is in, and that is measurable on every dispatch rather than on the rare ones
+null-hypothesis: among moments at which an orchestrator must decide whether a dispatched agent is still running, the proportion decidable from the dispatch's own artefacts alone is at least 0.95
+alternative: that proportion is below 0.95, one-sided lower
+test: exact binomial, k decidable of N decision moments, p = P(X <= k | N, 0.95), exact as a rational
+alpha: 0.15
+alpha-source: registry/active-processes.rn slot dialectic-alpha, ADR-0050 §4, as proposed at dialectic/experiments/alpha-slot-proposal.rn
+unit: one moment at which an orchestrator must decide the state of one dispatched agent
+decidable: the state — running, finished with a message, finished without one — follows from files the dispatch itself writes, with no reading of the process table and no inference from elapsed time
+outcome-measurement: each dispatch of this programme is replayed from its rendered prompt, its output file and its commits, and each decision moment recorded in an orchestration record is scored against what the artefacts said at that moment
+engineering-now: NOT BUILT, and owed at dialectic/engineering/x54-dispatch-receipt/. The dispatch writes a start marker before exec, carrying the agent id, the model and the start instant, and an exit receipt after, carrying the exit code and whether the output file was written. Absence of the receipt then means running; a receipt without a message means a silent exit; and the two states stop sharing a signature. Tests: a killed agent leaves a start marker and no receipt; a normal agent leaves both and a message; an agent that exits zero with an empty output file leaves a receipt naming the empty message, and the reader distinguishes it from the killed one
+read-against: any commit at or before the receipt lands, and NOT after
+read-against-reason: the arms are two states sharing one signature, and the engineering exists precisely to give them different signatures, so the repair destroys them by construction. This is the X29 mechanism, named at registration rather than found at the reading, which is what the ADR-0050 amendment of 2026-09-10 asks a registrant to do
+if-falsified: the states are not decidable from the artefacts, the receipt lands, and the load guard's waits stop being guesses
+if-not-falsified: elapsed time and the output file are enough in practice, and the fourth luna round was a single accident
+min-n: 25 decision moments across at least 6 dispatches
+pilot-datum: x15-gate-rate's fourth luna round, one silent exit. Pilot reported and NOT counted in the test
+dedupe: X38-silent-run asks whether a COMPREHENSION run that prints nothing until it ends leads a watching agent to false claims, over the unit of one such run. This asks whether a DISPATCHED agent's state follows from the dispatch's artefacts, over the unit of one decision moment. The units differ and neither null entails the other; the shape they share — a signal that two states emit identically — is worth naming across both and is not a reason to register one twice
+^experiment ^x54 ^registered>}
+
+{<An exited agent and a working agent leave the same two artefacts ^fact>}
+
+{<The root offered a rate, and a rate here has no reachable minimum ^judgment ^confidence[0.85]>}
+
+{<So the registration asks whether the state can be told, which every dispatch answers ^decision>}
+
+{<A start marker and an exit receipt give the two states different signatures ^decision>}
+
+{<The repair destroys these arms, and the line says so at registration ^fact>}
