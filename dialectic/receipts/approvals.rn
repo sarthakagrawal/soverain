@@ -469,3 +469,100 @@ recipe: for each approval record, read its candidate field; git cat-file -t it; 
 {<An approval that certifies itself certifies nothing ^judgment ^confidence[0.95]>}
 
 {<The recipe is written so a fresh scope needs nothing else ^decision>}
+
+## The two rag runs, validated by hand at round four
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+run: rag-hegelian-dialectic
+validated-by: orch-buterin-4, the experiments track
+validated-at: 2026-09-10 07:32 EDT
+rounds: 2
+principals-of-the-run: rag-hegelian-dialectic-build-a-2 | rag-hegelian-dialectic-build-b-2 | rag-hegelian-dialectic-synthesis | rag-hegelian-dialectic-synthesis-2
+approvers: rag-hegelian-dialectic-approval | rag-hegelian-dialectic-approval-2
+fresh-scope: holds — neither approver principal appears among the four principals that wrote the candidate, and each approver ran in its own worktree with its own workspaceId
+result: round one return with 3 blocking, 8 amend, 8 note; round two approve with 0 blocking, 5 amend, 8 note
+^approval-receipt ^rag-hegelian-dialectic>}
+
+{<record: approval-round
+run: rag-hegelian-dialectic
+round: 1
+record: dialectic/approval/rag-hegelian-dialectic/approval.rn
+approver: rag-hegelian-dialectic-approval
+model: Claude Opus 5
+candidate: 50384e917cf4c4dfd87b1b57d8a93a63ffe178d4
+candidate-check: verified an ancestor of dd/rag-hegelian-dialectic-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:58b2ff97
+verdict: return, blocking 3 | amend 8 | note 8
+^approval-round ^validated>}
+
+{<record: approval-round
+run: rag-hegelian-dialectic
+round: 2
+record: dialectic/approval/rag-hegelian-dialectic/approval-2.rn
+approver: rag-hegelian-dialectic-approval-2
+model: Claude Opus 5
+candidate: 3553f9164f440a7443ce588a81a88e4fbacb5799
+candidate-check: verified an ancestor of dd/rag-hegelian-dialectic-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:9e1e40f7 — a different workspace from round one's, as a fresh scope requires
+verdict: approve, blocking 0 | amend 5 | note 8
+^approval-round ^validated>}
+
+{<record: approval-receipt
+schema: soverain/dialectic-approval-receipt@1
+run: rag-loyal-opposition
+validated-by: orch-buterin-4, the experiments track
+validated-at: 2026-09-10 07:32 EDT
+rounds: 2
+principals-of-the-run: rag-loyal-opposition-build-a | rag-loyal-opposition-build-b | rag-loyal-opposition-synthesis | rag-loyal-opposition-synthesis-2
+approvers: rag-loyal-opposition-approval | rag-loyal-opposition-approval-2
+fresh-scope: holds — neither approver principal appears among the four principals that wrote the candidate, and each approver ran in its own worktree with its own workspaceId
+result: round one return with 2 blocking, 2 amend, 7 note; round two approve with 0 blocking, 8 amend, 12 note
+field-variance-found: round one's header is a `record: approval` under schema soverain/dialectic-build@1 naming its principal in an `agent:` field, where the other three use `record: approval` under soverain/dialectic-approval@1 with `approver:` — the same fact under two names, which a mechanical validator reading one field would score as missing
+^approval-receipt ^rag-loyal-opposition>}
+
+{<record: approval-round
+run: rag-loyal-opposition
+round: 1
+record: dialectic/approval/rag-loyal-opposition/approval.rn
+approver: rag-loyal-opposition-approval, written in the `agent:` field
+model: Claude Opus 5
+candidate: ea802e99d84ff1ed1a593181a573f59af6203633
+candidate-check: verified an ancestor of dd/rag-loyal-opposition-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:f34fea0c
+verdict: return, 2 blocking, 2 amend, 7 note
+^approval-round ^validated>}
+
+{<record: approval-round
+run: rag-loyal-opposition
+round: 2
+record: dialectic/approval/rag-loyal-opposition/approval-2.rn
+approver: rag-loyal-opposition-approval-2
+model: Claude Opus 5
+candidate: 6a335c9e2fb1a2f67096cd48417aefe2cf5c9565
+candidate-check: verified an ancestor of dd/rag-loyal-opposition-synthesis by `git merge-base --is-ancestor`, exit 0
+grounding: present, policyDigest aeb8e4b0, workspaceId ws:a60de96f
+verdict: approve, blocking 0 | amend 8 | note 12
+^approval-round ^validated>}
+
+{<record: re-run
+schema: soverain/dialectic-receipt-rerun@1
+subject: how a later scope re-derives the four validations above with no report to trust
+step-1: `git -C <worktree> merge-base --is-ancestor <candidate> <run's synthesis branch>` for each of the four candidates, expecting exit 0
+step-2: `grep -E '^(approver|agent):' <each approval record>` and check the principal against the run's build and synthesis records
+step-3: `grep -o 'workspaceId":"[^"]*' <each approval record>` and check that the two rounds of a run differ
+step-4: `grep -E '^verdict:|^findings:' <each approval record>` for the verdict this receipt reports
+what-this-receipt-does-not-establish: that the approvals are correct, only that they were made by scopes distinct from the builders against commits that exist
+^re-run ^rag-runs>}
+
+{<Four approvals were checked by running four commands, not by reading four reports ^fact>}
+
+{<Every candidate SHA resolved to a real ancestor of its synthesis branch ^fact>}
+
+{<Both rounds of each run carried different workspace identifiers ^fact>}
+
+{<One header names its principal in a field the other three do not use ^fact>}
+
+{<A validator reading only approver would score that record as missing one ^judgment ^confidence[0.9]>}
+
+{<So the field variance is recorded here before any validator is built ^decision>}
