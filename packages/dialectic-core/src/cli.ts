@@ -7,6 +7,10 @@
  *   dialectic comprehend <dir> --judge "<sh>" [--root <rag>] [--blind] [--out <file>] [--json]
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
  *   dialectic check <dir> [--root <rag>] [--json]  units on every file plus chain; the pre-commit shape
+ *   dialectic absolutes <dir|file.rn>... [--subject <surname>] [--json]
+ *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
+ *                                                  carries an absolute; exit 1 when one names no source in its own prose and
+ *                                                  carries no confidence. `over-the-record` findings are listed, never decided.
  *
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
@@ -16,6 +20,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
+import { lintPaths } from "./absolutes.js";
 import { checkCorpus, chainFor, loadCorpus, renderPacket } from "./chain.js";
 import { comprehendCorpus } from "./comprehend.js";
 import { countUnits, FIFTEEN } from "./units.js";
@@ -27,6 +32,7 @@ const USAGE = `usage:
   dialectic chain <dir> [--root <rag>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--blind] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic check <dir> [--root <rag>] [--json]
+  dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
@@ -125,6 +131,35 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     }
   }
   return failing.length === 0 ? 0 : 1;
+}
+
+function absolutesVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const subjects: string[] = [];
+  for (;;) {
+    const subject = flag(argv, "--subject");
+    if (subject === undefined) break;
+    subjects.push(subject);
+  }
+  if (argv.length === 0) fail("absolutes needs a directory or at least one file");
+  let outcome;
+  try {
+    outcome = lintPaths(argv, subjects);
+  } catch (error) {
+    fail(`cannot read: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const failing = outcome.findings.filter((f) => f.failing);
+  const overTheRecord = outcome.findings.filter((f) => f.overTheRecord);
+  if (json) process.stdout.write(`${JSON.stringify({ files: outcome.files, examined: outcome.examined, findings: outcome.findings, failing: failing.length, overTheRecord: overTheRecord.length, unparsable: outcome.unparsable })}\n`);
+  else {
+    process.stdout.write(`${outcome.files.length} files, ${outcome.examined} prose sequences examined, ${outcome.findings.length} about the person and absolute, ${failing.length} unsourced and unhedged, ${overTheRecord.length} over the record\n`);
+    for (const bad of outcome.unparsable) process.stdout.write(`  PARSE ${bad.path}: ${bad.messages.join("; ")}\n`);
+    for (const f of outcome.findings) {
+      const mark = f.failing ? "DD009" : f.overTheRecord ? "over " : "ok   ";
+      process.stdout.write(`  ${mark} ${f.file}:${f.line} [${f.absolutes.join(",")}] source=${f.sourcedInProse ? "prose" : "none"} confidence=${f.hedged ? "yes" : "no"}${f.overTheRecord ? " OVER-THE-RECORD" : ""}\n         ${f.projection.slice(0, 110)}\n`);
+    }
+  }
+  return failing.length === 0 && outcome.unparsable.length === 0 ? 0 : 1;
 }
 
 function projectVerb(argv: string[]): number {
@@ -247,6 +282,8 @@ switch (verb) {
     process.exit(chainVerb(argv, true));
   case "comprehend":
     process.exit(comprehendVerb(argv));
+  case "absolutes":
+    process.exit(absolutesVerb(argv));
   case "project":
     process.exit(projectVerb(argv));
   case "experiment":

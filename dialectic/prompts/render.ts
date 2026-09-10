@@ -139,7 +139,10 @@ const vars: Record<string, string> = {
   BASE: base,
   TEMPLATE: spec.template,
   WRITE_SET: spec.writeSet,
-  WRITE_SET_DIR: spec.writeSet.split(",")[0]!.split(" ")[0]!.replace(/\/$/u, ""),
+  // The directory the agent must create first is the RECORD's directory, not the first write-set entry: the
+  // experimenter's record lives under dialectic/orchestration/<run>/ while its write set begins with
+  // dialectic/experiments/ (the first experiments round wrote its record in the wrong place because of this).
+  WRITE_SET_DIR: spec.record.slice(0, spec.record.lastIndexOf("/")),
   RECORD_BASENAME: spec.record.split("/").pop()!,
   STAMP: stamp,
   RECORD_PATH: spec.record,
