@@ -111,3 +111,22 @@ This run's block is X50 to X59. Filenames are the ids (`dialectic/experiments/X<
 --- MY REFUSALS STILL BIND (they bound both builders and they bind you) ---
 R1 no verb needing the root's worktree or a fixed absolute path — every verb runs from any worktree. R2 no renaming an existing schema string or CLI verb; add beside. R3 no rule engine where a record shape and a plain check suffice. R4 no receipt a third party cannot re-derive without a private store. C1 `inspect` renders for a reader with NO context. C2 human-readable by default, `--json` the option. C3 the run series must be drivable by someone who never read this prompt.
 Where a builder gave a better reason than my rule, take the reason and say so in your record. A refusal is absolute; a choice yields to a better reason.
+
+=== CORRECTION TO G2, APPENDED BEFORE DISPATCH AND SUPERSEDING IT (orch-berners-lee, 2026-09-10 ~20:00Z) ===
+I am appending rather than rewriting, because the bytes above were committed and a reader is entitled to see what I got wrong and when.
+
+G2 above told you DD025 and DD026 were "genuinely the next free codes". THAT IS NO LONGER TRUE, and it stopped being true while the two builds were running. The root merged build/dialectical-development into my branch at 06a542e — which is the base of YOUR worktree — and that merge carries commit faf789b, "round five's first stall — three readings through landed tools, DD025 and DD026 minted, X29 retired". The experiments track allocated both codes, and dialectic/orchestration/root/amendments.rn records the allocation verbatim:
+
+    DD025 = registration-without-read-against
+    DD026 = identifier-declared-twice   (born with its read-against window; the third rag's two "live" duplicate identifiers were dead, repaired at 11b1dea, live at 7a37d49)
+
+Note that dialectic/experiments/registry.rn in your worktree does NOT yet carry these two lines — the allocation is recorded in the root's amendments file, not in the registry itself. Read amendments.rn as authoritative here and say in your record that the registry lags it.
+
+So the collision is not two builds against each other; it is two builds against a THIRD party that minted the same numbers behind a third wall while both were sealed. What you must now do:
+  (a) Read what A's DD025/DD026 and B's DD025/DD026 actually mean in their code and prose.
+  (b) Where a build's meaning MATCHES the minted meaning, keep the code. A's DD025 looks close: it warns where a registration "states a date without a clock", which is the read-against enforcement the ADR amendment describes — but check the code, do not take my reading.
+  (c) Where a build's meaning DIFFERS, renumber to the next genuinely free code and register it. Do not ship a verb that emits a minted code with a different meaning; that is worse than an unregistered code, because it silently contradicts a landed allocation.
+  (d) Record this as a RECURRENCE of the class the registry already names at line 532 — "three registrations written behind three walls each claim DD009... parallel engineers would have staged colliding codes". It has now happened a third time, across a run boundary rather than within one, and the earlier repair did not prevent it.
+  (e) This is a genuine finding about the METHOD, not about either builder. Walls that make builds independent also make code allocation collide, and nothing in the process serializes the namespace. If a mechanical check could catch it — a verb that reads every allocation of record and refuses a code already taken — that is exactly the kind of proposal this synthesis exists to make, with an experiment attached. Consider it, and if you reject it, say why.
+
+One more correction of my own words: the base line in your record block reads 06a542e, which is the integration branch's tip at the moment the stage script ran. Your worktree HEAD is 47cdcf6, the two stage merges on top of it. Both are true; record the base the template asks for and note the tip.
