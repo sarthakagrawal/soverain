@@ -41,3 +41,5 @@ export { parseAssignments, readX1, readX2 } from "./readings.js";
 export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js";
 export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
 export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
+export { CITATION_RAGS, QUOTATION_RAGS, checkCitations, citationsOf } from "./citations.js";
+export type { CitationCode, CitationDiagnostic, CitationRecord, CitationReport, CitationUse } from "./citations.js";
