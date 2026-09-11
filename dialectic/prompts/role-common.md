@@ -37,6 +37,7 @@ write-set: <every path you wrote>
 run-set: <every command you ran, in order>
 checks-run: <dialectic units | dialectic check | dialectic comprehend | renown check, each with its result and WHEN relative to your first commit>
 excursions: none | <declared>
-started: <ISO time>  finished: <ISO time>
+started: <ISO time>
+finished: <ISO time>
 ^build ^{{ROLE}}>}
 Then prose sequences (fifteen-unit law applies to them too): what you built, what was hard, what you would change in the tools. Every .rn you write passes renown check and dialectic units with zero DD001.

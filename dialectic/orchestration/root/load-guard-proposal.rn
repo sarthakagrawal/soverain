@@ -1,0 +1,30 @@
+#!renown/1.1
+# load-guard — a dispatch threshold that no machine of sixteen cores can meet on an ordinary afternoon
+
+{<record: proposal
+schema: soverain/process-proposal@1
+id: load-guard
+proposed: 2026-09-11 13:00 EDT
+proposer: the root orchestrator (Claude Fable 5.1, session 7876a3c7) — the scope whose instruction supplied the number the guard enforces; the change unblocks two sends of the experiments track, whose orchestrator proposed a change and refused to apply it to its own waiting sends
+current-rule: dialectic/experiments/guarded-send.sh on dd/orch-experiments (orch-buterin-4's mechanism, orch-buterin-5's fail-closed parse): the five-minute load average is read and the codex send made in ONE act, and the send is held while the load is at or above a constant threshold passed as the script's first argument — 4.0 for x44's third round and 3.5 for x37's second, both armed and holding since 2026-09-11 morning; the constant descends from the root's instruction to orch-buterin-4 after two reviewers died at exit 144 under a load of 6.8 on 2026-09-10 ("dispatch serially when uptime shows a load average above four")
+measured: the machine has sixteen logical cores (sysctl -n hw.ncpu); forty-three consecutive five-minute readings on 2026-09-11 never fell below 4.16 (registry.rn on dd/orch-experiments, lines 6438 to 6461); at 12:58 EDT the load read 5.69, 5.03, 4.89 with the top consumers an Xcode Python process at 79 percent, the window server, the ChatGPT application's own codex framework and one codex judge of the system run's approver — the floor sits above the threshold today for reasons outside this program; seventeen guarded sends on 2026-09-10 at loads between 3.71 and 3.99 all survived; the two exit-144 deaths at 6.8 were never shown to be load-caused, and 6.8 on sixteen cores is under half the machine
+text-1 (the rule, to be appended to the track's registry by the root as the approved change, and to bind every re-arm): "The guard's hold threshold is taken from the machine, never from a constant: half its logical cores as sysctl -n hw.ncpu reports them (8.0 on this sixteen-core machine), computed at each reading and printed in every log line beside the load it read, so a third party can recompute the bar from uptime and the core count alone; the read and the send stay one act, the parse stays fail-closed, and the orchestrator's own judgment about how many engineerings run at once is unchanged by it."
+text-2 (dialectic/experiments/guarded-send.sh on dd/orch-experiments, inserted on its own lines immediately after the line reading exactly [ "${1:-}" = "--" ] && shift, which occurs once): the four lines — if [ "$THRESHOLD" = "auto" ]; then — NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 0) — THRESHOLD=$(awk -v n="$NCPU" 'BEGIN{ if (n+0 < 2) { print "HOLD" } else { printf "%.1f", n/2 } }') — fi — so that an argument of auto resolves to half the core count and a machine that reports no core count yields a non-number the existing fail-closed parse turns into HOLDING; every log line already prints the threshold it used
+text-3 (the two armed guards): killed by the root and re-armed from the handoff's recorded commands with auto in place of 4.0 and 3.5, after text-2 is committed on dd/orch-experiments
+the-track's-own-alternative: hold until the five-minute load is below its own trailing median over the guard's readings, with a floor and a ceiling (registry.rn line 6449) — the root prefers text-1 because a median of the guard's own readings makes the bar a function of the wait, so a long wait lowers the bar the guard then meets, which is the day's recurring shape (an instrument measuring the act of its own recording); the approver may choose it, amend it, or reject both
+what-it-costs: a four-line branch in a shell script and one sentence in the registry; the two waiting rounds go out when the load is under 8.0, which it has been all day
+what-not-adopting-costs: the experiments track cannot dispatch on this machine while other applications run, and every future guard inherits a number that was right for one machine on one day
+approver: a fresh scope, principal process-load-guard-approval, in its own worktree, candidate pinned to this proposal's commit; never the proposer, never the track
+if-approved: the root commits text-2 on dd/orch-experiments between runs with text-1 appended to the registry as the root's record, re-arms both guards with auto, and records the re-arm; the next experiments orchestrator inherits the mechanism
+if-rejected: the guards hold at their published constants until the machine is quieter, and the track waits
+^proposal ^process ^load-guard>}
+
+{<A constant threshold binds one machine on one day ^rationale ^judgment ^confidence[0.9]>}
+
+{<Half the cores is a bar a third party recomputes {<from uptime and the core count>}. ^rationale ^fact>}
+
+{<Against it: the only deaths on record were at 6.8 {<and eight admits that regime>}. ^counter ^judgment ^confidence[0.5]>}
+
+{<But those deaths were never shown to be the load's {<and seventeen sends survived under four>}. ^rationale ^judgment ^confidence[0.7]>}
+
+{<The track refused to loosen its own bar for itself {<so a fresh scope rules>}. ^rationale ^fresh-scope ^decision>}
