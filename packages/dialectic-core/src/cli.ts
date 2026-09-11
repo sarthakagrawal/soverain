@@ -183,6 +183,7 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
       root: rootName ?? null,
       packet,
       files: corpus.files.size,
+      excluded: corpus.excluded,
       diagnostics: all,
       chains,
       ...(requireRootDefinition ? { rootDefinition: rootContract } : {}),
@@ -193,9 +194,12 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
       } : {}),
     })}\n`);
   } else {
+    const excluded = corpus.excluded.length === 0
+      ? ""
+      : `; excluded ${corpus.excluded.length} non-rag record${corpus.excluded.length === 1 ? "" : "s"}: ${corpus.excluded.map((entry) => `${entry.path} [${entry.schema}]`).join(", ")}`;
     process.stdout.write(onlyReachable
-      ? `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics; directory exit ${directoryExit}, reachable exit ${reachableExit}, selected reachable\n`
-      : `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics\n`);
+      ? `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics; directory exit ${directoryExit}, reachable exit ${reachableExit}, selected reachable${excluded}\n`
+      : `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics${excluded}\n`);
     process.stdout.write(`  packet ${packet}\n`);
     const notes = new Set(partitions.unreachable);
     for (const d of all) process.stdout.write(`  ${onlyReachable && notes.has(d) ? "note " : ""}${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);

@@ -27,7 +27,7 @@ import { basename, join } from "node:path";
 
 import { isRagNameForVersion, writtenTags, type RenownGraph, type SequenceId, type SequenceRecord } from "@soverain/renown-core";
 
-import { countUnits, type UnitCount } from "./units.js";
+import { countUnits, type UnitCount, type UnitsOutcome } from "./units.js";
 
 export const META_VOCABULARY: ReadonlySet<string> = new Set([
   "definition", "fact", "judgment", "confidence", "salience", "well-being", "excitement", "drift",
@@ -37,6 +37,15 @@ export const META_VOCABULARY: ReadonlySet<string> = new Set([
 
 export type PacketMode = "prose" | "headed";
 export const DEFAULT_PACKET_MODE: PacketMode = "headed";
+
+/** {<An unknown schema on the first top-level sequence declares corpus data ^invariant ^why>} */
+export const RAG_FILE_RECORD_SCHEMAS: ReadonlySet<string> = new Set([
+  "soverain/rag-file@1",
+  "soverain/format@1",
+  "soverain/soul@1",
+  "soverain/soul-sources@1",
+  "soverain/comprehension-item@1",
+]);
 
 export type ChainCode = "DD002" | "DD003" | "DD004" | "DD005" | "DD006" | "DD007" | "DD008" | "DD011";
 
@@ -68,6 +77,13 @@ export interface RootDefinitionReport {
   readonly complete: boolean;
 }
 
+export interface CorpusExclusion {
+  readonly path: string;
+  readonly line: number;
+  readonly record: string;
+  readonly schema: string;
+}
+
 export interface RagFile {
   readonly name: string;
   readonly path: string;
@@ -86,6 +102,7 @@ export interface RagFile {
 export interface Corpus {
   readonly root: string;
   readonly files: ReadonlyMap<string, RagFile>;
+  readonly excluded: readonly CorpusExclusion[];
   readonly unparsable: readonly { readonly path: string; readonly messages: readonly string[] }[];
   readonly duplicates: readonly { readonly path: string; readonly messages: readonly string[] }[];
 }
@@ -154,9 +171,29 @@ function recordFields(value: string): Record<string, string> {
   return fields;
 }
 
-export function readRagFile(path: string, source: string): RagFile | { readonly error: readonly string[] } {
-  const outcome = countUnits(source, path);
-  if (!outcome.ok) return { error: outcome.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`) };
+type ParsedUnits = Extract<UnitsOutcome, { readonly ok: true }>;
+
+function firstTopLevelSequence(counts: readonly UnitCount[]): UnitCount | undefined {
+  return counts.find((count) => count.depth === 0);
+}
+
+function exclusionFor(path: string, counts: readonly UnitCount[]): CorpusExclusion | null {
+  const first = firstTopLevelSequence(counts);
+  if (first === undefined || !first.isRecord) return null;
+  const fields = recordFields(first.value);
+  const schema = fields["schema"];
+  if (schema === undefined || schema.length === 0 || RAG_FILE_RECORD_SCHEMAS.has(schema)) return null;
+  return {
+    path,
+    line: first.startLine,
+    record: fields["record"] ?? "record",
+    schema,
+  };
+}
+
+export function readRagFile(path: string, source: string, parsed?: ParsedUnits): RagFile | { readonly error: readonly string[] } {
+  const outcome = parsed ?? countUnits(source, path);
+  if (!outcome.ok) return { error: outcome.diagnostics.map((d) => `${d.code}: ${d.message}`) };
   const { graph, counts } = outcome;
   const title = firstH1(source);
   const name = title !== null && isRagNameForVersion(title, "renown/1.1") ? title : basename(path).replace(/\.rn$/u, "");
@@ -211,17 +248,29 @@ export function readRagFile(path: string, source: string): RagFile | { readonly 
 
 export function loadCorpus(root: string): Corpus {
   const files = new Map<string, RagFile>();
+  const excluded: CorpusExclusion[] = [];
   const unparsable: { path: string; messages: string[] }[] = [];
   const duplicates: { path: string; messages: string[] }[] = [];
   for (const entry of readdirSync(root).sort()) {
     if (!entry.endsWith(".rn") || entry === "README.rn") continue;
     const path = join(root, entry);
-    const read = readRagFile(path, readFileSync(path, "utf8"));
+    const source = readFileSync(path, "utf8");
+    const outcome = countUnits(source, path);
+    if (!outcome.ok) {
+      unparsable.push({ path, messages: outcome.diagnostics.map((d) => `${d.code}: ${d.message}`) });
+      continue;
+    }
+    const exclusion = exclusionFor(path, outcome.counts);
+    if (exclusion !== null) {
+      excluded.push(exclusion);
+      continue;
+    }
+    const read = readRagFile(path, source, outcome);
     if ("error" in read) unparsable.push({ path, messages: [...read.error] });
     else if (files.has(read.name)) duplicates.push({ path, messages: [`H1 \`${read.name}\` is already claimed by ${files.get(read.name)!.path}`] });
     else files.set(read.name, read);
   }
-  return { root, files, unparsable, duplicates };
+  return { root, files, excluded, unparsable, duplicates };
 }
 
 export function reachableFrom(corpus: Corpus, root: string): ReadonlySet<string> {
