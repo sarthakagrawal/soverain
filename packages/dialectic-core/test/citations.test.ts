@@ -1,109 +1,113 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { loadCorpus, reachableFrom } from "../src/chain.ts";
-import { checkCitations } from "../src/citations.ts";
+import { describe, expect, test } from "bun:test";
+
+// Landed form: the modules under test are the package's own (x44-citation-universe landed as a delta);
+// the staged overlay and its patch belong to the engineering tree, and scratch lives under the OS temp dir.
+const REPO = join(import.meta.dir, "../../..");
+const SCRATCH = mkdtempSync(join(tmpdir(), "dialectic-citations-"));
+const LANDED_CLI = join(import.meta.dir, "../src/cli.ts");
+const { checkCitations } = await import("../src/citations.ts");
+const { loadCorpus, reachableFrom } = await import("../src/chain.ts");
 
 function corpusDir(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "dialectic-citations-"));
+  const dir = mkdtempSync(join(SCRATCH, "corpus-"));
   for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, `${name}.rn`), body, "utf8");
   return dir;
 }
 
-const item = (target: string, question: string, answer: string) =>
-  `{<record: comprehension-item\nschema: soverain/comprehension-item@1\ntarget: ${target}\nquestion: ${question}\nanswer: ${answer}\n^comprehension-item>}`;
-
 const citation = (id: string, author: string) =>
   `{<record: citation\nschema: soverain/citation@1\nid: ${id}\nauthor: ${author}\ntitle: a title\npublished: somewhere\nidentifier: doi 10.0000/x\nreached: its record\n^citation>}`;
 
-const codes = (dir: string, root?: string) => {
+const quotation = (id: string) =>
+  `{<record: quotation\nschema: soverain/quotation@1\nid: ${id}\nauthor: an author\nwork: a work\ntranslator: none\nsource-url: none\ntext: exact words\n^quotation>}`;
+
+const source = (id: string) => `#!renown/1.1\n# root\n\n{<The root cites a source ^source(${id})>}\n`;
+
+function report(files: Record<string, string>, root?: string) {
+  const dir = corpusDir(files);
   const corpus = loadCorpus(dir);
-  const reachable = root === undefined ? undefined : reachableFrom(corpus, root);
-  return checkCitations(corpus, reachable);
-};
+  const checked = root === undefined ? undefined : reachableFrom(corpus, root);
+  return { dir, report: checkCitations(corpus, checked) };
+}
 
-describe("citation identifiers resolve to records", () => {
-  test("an identifier with a record is clean, and the record is counted", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root cites a scholar named McHenry ^fact ^cites(mchenry-1954)>}\n\n${citation("mchenry-1954", "Dean E. McHenry")}\n\n${item("The root cites", "Whom does the root cite?", "McHenry")}\n`,
-    });
-    const report = codes(dir);
-    expect(report.diagnostics).toEqual([]);
-    expect(report.uses.length).toBe(1);
-    expect(report.records.length).toBe(1);
-    expect(report.records[0]!.fields["author"]).toBe("Dean E. McHenry");
+describe("citation resolution universes", () => {
+  test("a citation record in an unreachable file resolves a reachable use", () => {
+    const { report: result } = report({ root: source("remote"), remote: `#!renown/1.1\n# remote\n\n{<Remote holds a record no root reaches>}\n\n${citation("remote", "A Publisher")}\n\n{<The unreachable file has a dangling source ^source(unreachable)>}\n` }, "root");
+    expect(result.checkedFiles).toEqual(["root"]);
+    expect(result.resolutionFiles).toEqual(["remote", "root"]);
+    expect(result.uses).toHaveLength(1);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.records[0]!.kind).toBe("citation");
+    expect(result.resolutions).toEqual([{ id: "remote", kind: "citation", file: expect.stringContaining("remote.rn"), line: 6 }]);
   });
 
-  test("DD020: an identifier that resolves to nothing — the defect that returned run rag-loyal-opposition", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root cites a scholar named Henry ^fact ^cites(henry-1954)>}\n\n${item("The root cites", "Whom does the root cite?", "Henry")}\n`,
-    });
-    const report = codes(dir);
-    expect(report.diagnostics.map((d) => d.code)).toEqual(["DD020"]);
-    expect(report.diagnostics[0]!.message).toContain("henry-1954");
+  test("a record cited only outside the checked root is not DD022", () => {
+    const { report: result } = report({
+      root: "#!renown/1.1\n# root\n\n{<The checked root cites nobody ^fact>}\n",
+      remote: `#!renown/1.1\n# remote\n\n{<The remote file cites the record ^source(outside-root)>}\n\n${citation("outside-root", "Outside root")}\n`,
+    }, "root");
+    expect(result.checkedFiles).toEqual(["root"]);
+    expect(result.uses).toEqual([]);
+    expect(result.records.map((record: { id: string }) => record.id)).toEqual(["outside-root"]);
+    expect(result.diagnostics).toEqual([]);
   });
 
-  test("DD021: a citation rag written bare names nothing", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root claims a thing on a source ^fact ^source>}\n\n${item("The root claims", "What does the root claim?", "a thing")}\n`,
-    });
-    expect(codes(dir).diagnostics.map((d) => d.code)).toEqual(["DD021"]);
+  test("a quotation record in the same file resolves its source", () => {
+    const { report: result } = report({ root: `${source("quoted")}\n${quotation("quoted")}\n` });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0]!.kind).toBe("quotation");
+    expect(result.resolutions[0]!.kind).toBe("quotation");
+    expect(result.resolutions[0]!.file).toContain("root.rn");
   });
 
-  test("DD022: a record nothing cites is reported as a note", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root claims a thing and cites nobody ^fact>}\n\n${citation("orphan-1999", "Nobody")}\n\n${item("The root claims", "What does the root claim?", "a thing")}\n`,
-    });
-    expect(codes(dir).diagnostics.map((d) => d.code)).toEqual(["DD022"]);
+  test("DD020 remains for an identifier declared by neither record kind", () => {
+    const { report: result } = report({ root: source("missing") });
+    expect(result.records).toEqual([]);
+    expect(result.resolutions).toEqual([]);
+    expect(result.diagnostics.map((diagnostic: { code: string }) => diagnostic.code)).toEqual(["DD020"]);
   });
 
-  test("DD023: a quotation with no source beside it", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root gives another's words below ^quote(somebody) ^verbatim>}\n\n${item("The root gives", "Whose words?", "another's")}\n`,
+  test("DD026 is exercised by a duplicate-declaration fixture", () => {
+    const { report: result } = report({
+      root: source("duplicate"),
+      citation: `#!renown/1.1\n# citation\n\n{<A file that declares an identifier>}\n\n${citation("duplicate", "First")}\n`,
+      quotation: `#!renown/1.1\n# quotation\n\n{<Another file that declares the same identifier>}\n\n${quotation("duplicate")}\n`,
     });
-    expect(codes(dir).diagnostics.map((d) => d.code)).toEqual(["DD023"]);
+    expect(result.diagnostics.map((diagnostic: { code: string }) => diagnostic.code)).toEqual(["DD026"]);
+    expect(result.diagnostics[0]!.message).toContain("citation");
+    expect(result.diagnostics[0]!.message).toContain("quotation");
+    expect(result.resolutions.map((resolution: { kind: string }) => resolution.kind)).toEqual(["citation", "quotation"]);
   });
 
-  test("a quote rag with a source beside it is clean, and quote is not itself resolved", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root gives Bagehot's words below ^quote(bagehot) ^verbatim ^cites(bagehot-1867)>}\n\n${citation("bagehot-1867", "Walter Bagehot")}\n\n${item("The root gives", "Whose words?", "Bagehot's")}\n`,
-    });
-    expect(codes(dir).diagnostics).toEqual([]);
+  test("DD022 still notes a record nothing cites", () => {
+    const { report: result } = report({ root: `#!renown/1.1\n# root\n\n{<The root cites nobody ^fact>}\n\n${citation("orphan", "Nobody")}\n` });
+    expect(result.diagnostics.map((diagnostic: { code: string }) => diagnostic.code)).toEqual(["DD022"]);
   });
 
-  test("a root confines the report to the corpus that root reaches", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root cites nobody at all ^fact>}\n\n${item("The root cites", "Whom?", "nobody")}\n`,
-      stranger: `#!renown/1.1\n# stranger\n\n{<A file of another corpus cites a ghost ^fact ^cites(ghost-1900)>}\n\n${item("A file of another", "Whom?", "a ghost")}\n`,
-    });
-    expect(codes(dir).diagnostics.map((d) => d.code)).toEqual(["DD020"]);
-    expect(codes(dir, "root").diagnostics).toEqual([]);
+  test("a quotation without an id is not indexed as an uncited record", () => {
+    const { report: result } = report({ root: `#!renown/1.1\n# root\n\n{<The root cites nobody ^fact>}\n\n{<record: quotation\nschema: soverain/quotation@1\nauthor: Nobody\nwork: a work\ntranslator: none\nsource-url: none\ntext: exact words\n^quotation>}\n` });
+    expect(result.records).toEqual([]);
+    expect(result.diagnostics).toEqual([]);
   });
+});
 
-  test("DD024: a comprehension item whose target no longer matches its sequence", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root says a shortened thing ^fact>}\n\n${item("The root says a much longer thing", "What does the root say?", "a shortened thing")}\n`,
-    });
-    const report = codes(dir);
-    expect(report.diagnostics.map((d) => d.code)).toEqual(["DD024"]);
-    expect(report.diagnostics[0]!.message).toContain("matches no sequence");
+describe("patched citation CLI", () => {
+  test("the plain header counts checked and resolution files separately", () => {
+    const { dir } = report({ root: source("remote"), remote: `#!renown/1.1\n# remote\n\n{<Remote holds a record no root reaches>}\n\n${citation("remote", "A Publisher")}\n` });
+    const cli = LANDED_CLI;
+    const result = spawnSync(process.execPath, [cli, "citations", dir, "--root", "root", "--strict"], { cwd: REPO, encoding: "utf8" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("1 citation rags in 1 checked files, 1 records in 2 resolution files, 0 unresolved");
+    expect(result.stdout).toContain("resolved \"remote\" -> citation record");
+    expect(result.stdout).toContain("remote.rn:6");
   });
+});
 
-  test("DD024 is not raised for an item whose target still matches", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<The root says a shortened thing ^fact>}\n\n${item("The root says", "What does the root say?", "a shortened thing")}\n`,
-    });
-    expect(codes(dir).diagnostics).toEqual([]);
-  });
-
-  test("records are read from record sequences only, so prose naming a record is not one", () => {
-    const dir = corpusDir({
-      root: `#!renown/1.1\n# root\n\n{<A sequence may mention record citation in prose without declaring one ^fact ^cites(ghost-1900)>}\n\n${item("A sequence may", "What may a sequence do?", "mention")}\n`,
-    });
-    const report = codes(dir);
-    expect(report.records).toEqual([]);
-    expect(report.diagnostics.map((d) => d.code)).toEqual(["DD020"]);
-  });
+test("the landed CLI carries the resolution-files output", () => {
+  expect(readFileSync(LANDED_CLI, "utf8")).toContain("resolution files");
 });

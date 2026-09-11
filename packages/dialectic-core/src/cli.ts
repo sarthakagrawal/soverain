@@ -14,7 +14,7 @@
  *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
  *                                                  carries an absolute; exit 1 when one names no source in its own prose and
  *                                                  carries no confidence. `over-the-record` findings are listed, never decided.
- *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a `record: citation`?
+ *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a record declaring it?
  *
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
@@ -44,7 +44,7 @@ const USAGE = `usage:
   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
   dialectic check <dir> [--root <rag>] [--only-reachable] [--max-hops <n>] [--require-root-definition] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
-  dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
+  dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains, DD026 duplicate identifier)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic gate-rate [--repo <path>] [--exclude-experiment <canonical-id>] [--json]
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
@@ -397,13 +397,14 @@ function citationsVerb(argv: string[]): number {
   const dir = argv[0];
   if (dir === undefined) fail("citations needs a directory");
   const corpus = loadCorpus(dir);
-  const reachable = root === undefined ? undefined : reachableFrom(corpus, root);
-  const report = checkCitations(corpus, reachable);
+  const checked = root === undefined ? undefined : reachableFrom(corpus, root);
+  const report = checkCitations(corpus, checked);
   if (json) process.stdout.write(`${JSON.stringify(report)}\n`);
   else {
     for (const d of report.diagnostics) process.stdout.write(`${d.file}:${d.line}: ${d.code} ${d.message}\n`);
+    for (const resolution of report.resolutions) process.stdout.write(`  resolved ${JSON.stringify(resolution.id)} -> ${resolution.kind} record ${resolution.file}:${resolution.line}\n`);
     const unresolved = report.diagnostics.filter((d) => d.code !== "DD022").length;
-    process.stdout.write(`${report.uses.length} citation rags, ${report.records.length} citation records, ${unresolved} unresolved\n`);
+    process.stdout.write(`${report.uses.length} citation rags in ${report.checkedFiles.length} checked files, ${report.records.length} records in ${report.resolutionFiles.length} resolution files, ${unresolved} unresolved\n`);
   }
   return strict && report.diagnostics.some((d) => d.code !== "DD022") ? 1 : 0;
 }

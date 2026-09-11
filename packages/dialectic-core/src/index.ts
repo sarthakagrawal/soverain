@@ -1,4 +1,4 @@
-/** Public surface of @soverain/dialectic-core — the fifteen-unit law, the rag-file corpus, the reading chain, and the comprehension spine. [ADR-0050] */
+/** {<The public surface of @soverain/dialectic-core carries the fifteen-unit law, rag-file corpus, reading chain, comprehension spine, and citation resolver under ADR-0050. ^contract ^public-surface>} */
 export { FIFTEEN, countUnits, words } from "./units.js";
 export type { UnitCount, UnitsDiagnostic, UnitsOutcome } from "./units.js";
 export {
@@ -58,4 +58,4 @@ export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js
 export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
 export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
 export { CITATION_RAGS, QUOTATION_RAGS, checkCitations, citationsOf } from "./citations.js";
-export type { CitationCode, CitationDiagnostic, CitationRecord, CitationReport, CitationUse } from "./citations.js";
+export type { CitationCode, CitationDiagnostic, CitationRecord, CitationReport, CitationResolution, CitationUse } from "./citations.js";
