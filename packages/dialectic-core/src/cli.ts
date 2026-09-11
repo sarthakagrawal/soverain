@@ -9,7 +9,7 @@
  *                                                  runs every comprehension-item through the judge command; exit 1 on a wrong or inadmissible item
  *   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
  *                                                  accepts only a comprehension record with enough runs for measurement
- *   dialectic check <dir> [--root <rag>] [--json]  units on every file plus chain; the pre-commit shape
+ *   dialectic check <dir> [--root <rag>] [--only-reachable] [--json]  units on every file plus chain; the pre-commit shape
  *   dialectic absolutes <dir|file.rn>... [--subject <surname>] [--json]
  *                                                  DD009: every prose sequence whose PROJECTION refers to the person and
  *                                                  carries an absolute; exit 1 when one names no source in its own prose and
@@ -30,6 +30,7 @@ import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, 
 import { checkCitations } from "./citations.js";
 import { GateRateError, readGateRate, renderGateRate } from "./gate-rate.js";
 import { comprehendCorpusRuns } from "./runs.js";
+import { partitionDiagnostics } from "./check-reachability.js";
 import { countUnits, FIFTEEN } from "./units.js";
 import { readStagedFiles } from "./staged.js";
 import { readX1, readX2 } from "./readings.js";
@@ -41,7 +42,7 @@ const USAGE = `usage:
   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--runs <n>] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
-  dialectic check <dir> [--root <rag>] [--json]
+  dialectic check <dir> [--root <rag>] [--only-reachable] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
@@ -136,8 +137,11 @@ function unitsVerb(argv: string[]): number {
 
 function chainVerb(argv: string[], alsoUnits: boolean): number {
   const json = has(argv, "--json");
+  const onlyReachable = has(argv, "--only-reachable");
   const root = flag(argv, "--root");
   const packet = packetMode(flag(argv, "--packet"));
+  if (onlyReachable && !alsoUnits) fail("--only-reachable is only valid with check");
+  if (onlyReachable && root === undefined) fail("--only-reachable needs --root <rag>");
   const dir = argv[0];
   if (dir === undefined) fail("chain needs a directory");
   const corpus = loadCorpus(dir);
@@ -160,18 +164,39 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     }
   }
   const all = [...unitViolations, ...diagnostics];
-  const failing = all.filter((d) => d.code !== "DD008");
+  const partitions = rootForCheck === undefined
+    ? { reachable: [], unreachable: all }
+    : partitionDiagnostics(corpus, all);
+  const directoryFailing = all.filter((d) => d.code !== "DD008");
+  const reachableFailing = partitions.reachable.filter((d) => d.code !== "DD008");
+  const directoryExit = directoryFailing.length === 0 ? 0 : 1;
+  const reachableExit = reachableFailing.length === 0 ? 0 : 1;
+  const selectedFailing = onlyReachable ? reachableFailing : directoryFailing;
   if (json) {
-    process.stdout.write(`${JSON.stringify({ root: rootName ?? null, packet, files: corpus.files.size, diagnostics: all, chains })}\n`);
+    process.stdout.write(`${JSON.stringify({
+      root: rootName ?? null,
+      packet,
+      files: corpus.files.size,
+      diagnostics: all,
+      chains,
+      ...(onlyReachable ? {
+        reachableDiagnostics: partitions.reachable,
+        notes: partitions.unreachable,
+        verdicts: { directory: directoryExit, reachable: reachableExit, selected: "reachable" },
+      } : {}),
+    })}\n`);
   } else {
-    process.stdout.write(`${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics\n`);
+    process.stdout.write(onlyReachable
+      ? `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics; directory exit ${directoryExit}, reachable exit ${reachableExit}, selected reachable\n`
+      : `${dir}: ${corpus.files.size} rag files, root ${rootName ?? "(none)"}, ${all.length} diagnostics\n`);
     process.stdout.write(`  packet ${packet}\n`);
-    for (const d of all) process.stdout.write(`  ${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);
+    const notes = new Set(partitions.unreachable);
+    for (const d of all) process.stdout.write(`  ${onlyReachable && notes.has(d) ? "note " : ""}${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);
     for (const chain of chains) {
       process.stdout.write(`  chain ${rootName} -> ${chain.rag}: ${chain.reachable ? `${chain.hops} hops` : "UNREACHABLE"}\n`);
     }
   }
-  return failing.length === 0 ? 0 : 1;
+  return selectedFailing.length === 0 ? 0 : 1;
 }
 
 function absolutesVerb(argv: string[]): number {
