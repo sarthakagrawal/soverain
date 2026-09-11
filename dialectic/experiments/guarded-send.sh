@@ -11,6 +11,11 @@
 set -eu
 THRESHOLD="$1"; LOG="$2"; PROMPT="$3"; OUT="$4"; CWD="$5"; MODEL="$6"; shift 6
 [ "${1:-}" = "--" ] && shift
+if [ "$THRESHOLD" = "auto" ]; then
+  NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 0)
+  # A non-numeric THRESHOLD holds forever: the awk below coerces it to 0, and no load is under 0.
+  THRESHOLD=$(awk -v n="$NCPU" 'BEGIN{ if (n+0 < 2) { print "HOLD" } else { printf "%.1f", n*3/8 } }')
+fi
 while :; do
   FIVE=$(uptime | sed 's/.*load averages*: //' | tr -d ',' | awk '{print $2}')
   # Fail CLOSED. A parse that yields a non-number must hold, never dispatch:
