@@ -77,13 +77,15 @@ describe("X12 headed packet", () => {
       if (name.endsWith(".ts")) writeFileSync(join(overlaySource, name), readFileSync(join(sourceDir, name)));
     }
     const stagedSource = join(repoRoot, "dialectic/engineering/x12-packet-title/packages/dialectic-core/src");
-    for (const name of ["chain.ts", "comprehend.ts", "index.ts", "units.ts"]) writeFileSync(join(overlaySource, name), readFileSync(join(stagedSource, name)));
     const patchPath = join(stagedSource, "cli.ts.patch");
     // Once the staged change has LANDED (the root applied it to packages/dialectic-core on 2026-09-10 after the
     // third sol review approved it), the worktree's cli.ts already carries --packet and the patch no longer applies;
     // the overlay then exercises the landed CLI as it is. Before landing, the patch is applied as before.
     const alreadyLanded = readFileSync(join(sourceDir, "cli.ts"), "utf8").includes("--packet");
     if (!alreadyLanded) {
+      // The staged modules overlay the copy only before landing; after it, the landed src is the whole overlay (a later
+      // landing may move cli.ts past the staged chain.ts, as x5-chain-depth did).
+      for (const name of ["chain.ts", "comprehend.ts", "index.ts", "units.ts"]) writeFileSync(join(overlaySource, name), readFileSync(join(stagedSource, name)));
       const applied = Bun.spawnSync(["git", "apply", "--no-index", "--unsafe-paths", "-p0", "--directory", scratch, patchPath], { cwd: repoRoot, stdout: "pipe", stderr: "pipe" });
       if (applied.exitCode !== 0) throw new Error(new TextDecoder().decode(applied.stderr));
       expect(applied.exitCode).toBe(0);

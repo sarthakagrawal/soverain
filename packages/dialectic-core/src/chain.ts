@@ -38,7 +38,7 @@ export const META_VOCABULARY: ReadonlySet<string> = new Set([
 export type PacketMode = "prose" | "headed";
 export const DEFAULT_PACKET_MODE: PacketMode = "headed";
 
-export type ChainCode = "DD002" | "DD003" | "DD004" | "DD005" | "DD006" | "DD007" | "DD008";
+export type ChainCode = "DD002" | "DD003" | "DD004" | "DD005" | "DD006" | "DD007" | "DD008" | "DD011";
 
 export interface ChainDiagnostic {
   readonly code: ChainCode;
@@ -53,6 +53,19 @@ export interface ComprehensionItem {
   readonly target: string;
   readonly question: string;
   readonly answer: string;
+}
+
+export interface DepthRegistration {
+  readonly alpha: string;
+  readonly maxHops: number;
+}
+
+export interface RootDefinitionReport {
+  readonly root: string;
+  readonly declared: readonly string[];
+  readonly missing: readonly string[];
+  readonly unresolved: readonly string[];
+  readonly complete: boolean;
 }
 
 export interface RagFile {
@@ -223,7 +236,28 @@ export function reachableFrom(corpus: Corpus, root: string): ReadonlySet<string>
   return seen;
 }
 
-export function checkCorpus(corpus: Corpus, root?: string): readonly ChainDiagnostic[] {
+export function rootDefinition(corpus: Corpus, root: string): RootDefinitionReport {
+  const file = corpus.files.get(root);
+  const declared = [...(file?.definitionEdges ?? [])];
+  const names = [...corpus.files.keys()].filter((name) => name !== root);
+  const missing = names.filter((name) => !declared.includes(name));
+  const unresolved = declared.filter((name) => !corpus.files.has(name));
+  return {
+    root,
+    declared,
+    missing,
+    unresolved,
+    complete: file?.definition !== null && file?.definition !== undefined && missing.length === 0 && unresolved.length === 0,
+  };
+}
+
+/**
+ * DD002 unresolved, DD003 cycle, DD004 title, DD005 untested, DD006 no definition,
+ * DD007 unparsable, DD008 unreachable (a note: a file in the directory no chain from the root reaches —
+ * a build's working files, for instance — which is therefore not held to DD005/DD006).
+ */
+/** {<A declared root may register a chain bound; DD011 is a note when a path exceeds it, never a failure. ^contract ^deep-chain>} */
+export function checkCorpus(corpus: Corpus, root?: string, registration?: number | DepthRegistration): readonly ChainDiagnostic[] {
   const out: ChainDiagnostic[] = [];
   const inCorpus = root === undefined ? null : reachableFrom(corpus, root);
   for (const bad of corpus.unparsable) out.push({ code: "DD007", file: bad.path, line: null, message: bad.messages.join("; ") });
@@ -258,6 +292,25 @@ export function checkCorpus(corpus: Corpus, root?: string): readonly ChainDiagno
     state.set(name, "done");
   };
   for (const name of corpus.files.keys()) walk(name, []);
+  const maxHops = typeof registration === "number" ? registration : registration?.maxHops;
+  if (root !== undefined && maxHops !== undefined) {
+    const emitted = new Set<string>();
+    for (const file of corpus.files.values()) {
+      for (const sequence of file.counts.filter((count) => !count.isRecord)) {
+        const hops = chainFor(corpus, root, file, sequence);
+        if (hops === null || hops.length <= maxHops) continue;
+        const key = `${file.path}\u0000${sequence.startLine}\u0000${hops.length}`;
+        if (emitted.has(key)) continue;
+        emitted.add(key);
+        out.push({
+          code: "DD011",
+          file: file.path,
+          line: sequence.startLine,
+          message: `deep-chain: ${hops.length} hops from root ${root} to ${file.name} exceeds max ${maxHops}`,
+        });
+      }
+    }
+  }
   return out;
 }
 

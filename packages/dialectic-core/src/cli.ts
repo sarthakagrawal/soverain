@@ -26,7 +26,7 @@ import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renow
 
 import { lintPaths } from "./absolutes.js";
 import { checkComprehensionRecord, DEFAULT_MINIMUM_RUNS } from "./approval.js";
-import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, renderPacket, type PacketMode } from "./chain.js";
+import { checkCorpus, chainFor, DEFAULT_PACKET_MODE, loadCorpus, reachableFrom, renderPacket, rootDefinition, type PacketMode } from "./chain.js";
 import { checkCitations } from "./citations.js";
 import { GateRateError, readGateRate, renderGateRate } from "./gate-rate.js";
 import { comprehendCorpusRuns } from "./runs.js";
@@ -39,10 +39,10 @@ import { renderReceipt, separationReceipt } from "./separation.js";
 const USAGE = `usage:
   dialectic units <file.rn>... [--json]
   dialectic units --staged [--json] [--projection]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call)
-  dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--json]
+  dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--max-hops <n>] [--require-root-definition] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--runs <n>] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
-  dialectic check <dir> [--root <rag>] [--only-reachable] [--json]
+  dialectic check <dir> [--root <rag>] [--only-reachable] [--max-hops <n>] [--require-root-definition] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
@@ -142,11 +142,15 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
   const packet = packetMode(flag(argv, "--packet"));
   if (onlyReachable && !alsoUnits) fail("--only-reachable is only valid with check");
   if (onlyReachable && root === undefined) fail("--only-reachable needs --root <rag>");
+  const rawMaxHops = flag(argv, "--max-hops");
+  const requireRootDefinition = has(argv, "--require-root-definition");
+  const maxHops = rawMaxHops === undefined ? undefined : Number(rawMaxHops);
+  if (maxHops !== undefined && (!Number.isSafeInteger(maxHops) || maxHops < 0)) fail("--max-hops needs a non-negative integer");
   const dir = argv[0];
   if (dir === undefined) fail("chain needs a directory");
   const corpus = loadCorpus(dir);
   const rootForCheck = root ?? [...corpus.files.keys()].sort()[0];
-  const diagnostics = [...checkCorpus(corpus, rootForCheck)];
+  const diagnostics = [...checkCorpus(corpus, rootForCheck, maxHops)];
   const unitViolations = alsoUnits
     ? [...corpus.files.values()].flatMap((file) => {
         const outcome = countUnits(file.source, file.path);
@@ -155,6 +159,8 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     : [];
   const rootName = root ?? [...corpus.files.keys()].sort()[0];
   if (rootName !== undefined && !corpus.files.has(rootName)) fail(`root ${rootName} is not a rag in ${dir}; the rags are: ${[...corpus.files.keys()].sort().join(", ")}`);
+  const rootContract = rootName === undefined ? null : rootDefinition(corpus, rootName);
+  const rootDefinitionFailure = requireRootDefinition && rootContract !== null && !rootContract.complete;
   const chains = [];
   if (rootName !== undefined && corpus.files.has(rootName)) {
     for (const file of [...corpus.files.values()].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -167,8 +173,8 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
   const partitions = rootForCheck === undefined
     ? { reachable: [], unreachable: all }
     : partitionDiagnostics(corpus, all);
-  const directoryFailing = all.filter((d) => d.code !== "DD008");
-  const reachableFailing = partitions.reachable.filter((d) => d.code !== "DD008");
+  const directoryFailing = all.filter((d) => d.code !== "DD008" && d.code !== "DD011");
+  const reachableFailing = partitions.reachable.filter((d) => d.code !== "DD008" && d.code !== "DD011");
   const directoryExit = directoryFailing.length === 0 ? 0 : 1;
   const reachableExit = reachableFailing.length === 0 ? 0 : 1;
   const selectedFailing = onlyReachable ? reachableFailing : directoryFailing;
@@ -179,6 +185,7 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
       files: corpus.files.size,
       diagnostics: all,
       chains,
+      ...(requireRootDefinition ? { rootDefinition: rootContract } : {}),
       ...(onlyReachable ? {
         reachableDiagnostics: partitions.reachable,
         notes: partitions.unreachable,
@@ -192,11 +199,12 @@ function chainVerb(argv: string[], alsoUnits: boolean): number {
     process.stdout.write(`  packet ${packet}\n`);
     const notes = new Set(partitions.unreachable);
     for (const d of all) process.stdout.write(`  ${onlyReachable && notes.has(d) ? "note " : ""}${d.code} ${d.file}${d.line === null ? "" : `:${d.line}`}: ${d.message}\n`);
+    if (rootDefinitionFailure && rootContract !== null) process.stdout.write(`  root-definition ${rootName}: missing ${rootContract.missing.join(", ") || "none"}; unresolved ${rootContract.unresolved.join(", ") || "none"}\n`);
     for (const chain of chains) {
       process.stdout.write(`  chain ${rootName} -> ${chain.rag}: ${chain.reachable ? `${chain.hops} hops` : "UNREACHABLE"}\n`);
     }
   }
-  return selectedFailing.length === 0 ? 0 : 1;
+  return selectedFailing.length === 0 && !rootDefinitionFailure ? 0 : 1;
 }
 
 function absolutesVerb(argv: string[]): number {
