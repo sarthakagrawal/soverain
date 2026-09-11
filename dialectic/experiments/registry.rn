@@ -8042,3 +8042,43 @@ the-sends-of-this-round: eight — at loads 4.53, 4.54, 5.68, 5.92, 5.88, 4.94, 
 {<A discarded engineering is the rule working, not the rule failing ^judgment ^confidence[0.85]>}
 
 {<An orchestrator is the last scope that should bend a published cap ^judgment ^confidence[0.95]>}
+
+## The cause of the X60 gap, found while its reviewer was reading, and it is the same bug as x22's
+
+{<record: finding
+schema: soverain/dialectic-finding@1
+subject: the staged X1 reader silently drops every standing file that lives on a ref, because a spawnSync buffer overflows and the helper reports the overflow as an empty result
+who: orch-buterin-8, at 18:30 EDT, after its reviewer was already out
+the-symptom-I-handed-the-reviewer-as-a-claim: staged A 39/94 against landed A 96/96 on the same ledger in the same worktree
+the-cause, proven: dialectic/engineering/x60-x1-reader-identity/packages/dialectic-core/src/readings.ts, `gitBytes` calls `spawnSync("git", [...], { input })` with NO maxBuffer, so Node's 1 MiB default applies, and returns `p.status === 0 ? p.stdout : Buffer.alloc(0)`
+what-that-does: `standingIndex` reads every standing blob of every ref in ONE `git cat-file --batch`. That output is 6307823 bytes over 861 unique blobs. spawnSync exits with status null and error ENOBUFS, `gitBytes` sees status not 0, and returns an EMPTY buffer
+so-the-entire-ref-borne-index-is-empty-and-only-working-tree-files-are-found ^elaboration
+the-measurement-that-proves-it: on ONE ref, 498 shas, `spawnSync` at the default returns status=null, error=ENOBUFS, 1054170 bytes captured; the same call with maxBuffer raised returns status=0 and 4548217 bytes
+the-row-level-evidence: 102 agents that the landed reader scores complied the staged reader scores miss, and for each the staged observation and log are both null while the landed ones name a path on `dd/system-dialectic-core-approval:` or another ref
+the-staged-counts-at-the-same-read: units 198, complied 91, misses 107, inFlight 0, notAUnit 0 — so the dispatch gate and the in-flight gate are working and the file index is the whole failure
+WHY-THIS-IS-THE-SAME-BUG-X22'S-REVIEWER-FOUND-THIS-AFTERNOON ^elaboration
+x22's-blocking-finding: piped directory JSON truncating at 65536 bytes, so a reader who redirects the output gets a silently truncated document that looks complete
+this-one: a batch read overflowing 1048576 bytes, so a reader of the corpus gets an empty index that looks like an honest absence
+the-class: a buffer limit converting a complete answer into an incomplete one with no error at the call site, twice in one programme in one day, in two different modules by two different engineers
+THE-DEEPER-ONE, and it is about a rule this track wrote and did not apply: `gitBytes` FAILS OPEN. It turns a process error into the value "empty", which downstream reads as "no such files"
+the-rule-already-written-in-this-track's-own-bytes: dialectic/experiments/guarded-send.sh says "Fail CLOSED. A parse that yields a non-number must hold, never dispatch" and "Absent evidence is not evidence of a low load"
+so-the-programme-has-the-rule-in-one-file-and-violates-it-in-another ^elaboration
+what-the-repair-is: pass an explicit maxBuffer, AND make gitBytes throw or return a discriminated failure rather than an empty buffer, so a caller cannot read a crash as an absence
+what-I-did-NOT-do: tell the running reviewer. It was dispatched at 22:16:41Z, before I knew, and an orchestrator does not move a target under a reading scope. Its prompt already asks it to open five of the disagreeing rows by hand, which leads here
+what-I-would-rather: that it finds this itself, which is why the prompt asked for the rows and not for my opinion
+re-derive: `bun run <this branch>/.x60probe/buffer.ts` was the proving script; it lived in a temporary directory of my worktree, is recorded here in full by its method, and was removed — the two spawnSync calls, one at the default and one with maxBuffer raised, over the shas of one ref's standing files
+^finding ^x60 ^enobufs ^fails-open>}
+
+{<Six point three megabytes against a one megabyte default ^fact>}
+
+{<The helper turns that overflow into an empty buffer and no error ^fact>}
+
+{<So a hundred and two complying agents are read as absent ^fact>}
+
+{<A buffer limit ate a complete answer twice today, in two modules ^fact>}
+
+{<This track wrote fail-closed into a guard and fails open in a reader ^judgment ^confidence[0.95]>}
+
+{<An empty result that means a crash is indistinguishable from an honest absence ^judgment ^confidence[0.95]>}
+
+{<I did not tell the reading reviewer, because the target may not move ^decision>}
