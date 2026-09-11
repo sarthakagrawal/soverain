@@ -9,6 +9,15 @@
  * same domain fix `read-x1-all-refs.ts` makes for X1 and for the same reason.
  * ^decision ^why ^same-outcome-different-domain>}
  *
+ * {<THE STATISTIC IS THE REGISTRATION'S, NOT THE TOOL'S. X15's alternative at
+ * `dialectic/experiments/X15-gate-approves-by-round.rn:11` is ONE-SIDED — "the
+ * approval rate rises with the round" — so the decision is the one-sided lower
+ * tail: the probability that round one shows at most the observed approvals,
+ * given the margins. This reader decided two-sided until 2026-09-10, and three
+ * published readings said SURVIVES where the registered test says FALSIFIED.
+ * The two-sided figure is kept as a labelled comparison and cannot decide.
+ * ^decision ^why ^registered-statistic>}
+ *
  * {<It is a READER and not the engineering. X15 owes a native `dialectic
  * gate-rate` verb built by a luna engineer under review; this script exists so
  * that the reading can be re-taken by a fresh scope before that verb lands,
@@ -16,6 +25,30 @@
  * ^invariant ^not-the-engineering>}
  */
 import { fisherExact, decide, parseRational, toDecimal } from "../../packages/dialectic-core/src/experiment.js";
+
+/** Exact hypergeometric point mass for `x` first-round approvals, as a bigint ratio. */
+function choose(n: number, k: number): bigint {
+  if (k < 0 || k > n) return 0n;
+  let r = 1n;
+  for (let i = 0n; i < BigInt(k); i += 1n) r = (r * (BigInt(n) - i)) / (i + 1n);
+  return r;
+}
+/**
+ * {<The one-sided lower tail in the registered alternative's direction: the
+ * chance that round one shows AT MOST the observed approvals, given all four
+ * margins fixed. Written here rather than taken from experiment.ts, whose
+ * `fisherExact` is two-sided and answers a question X15 never registered.
+ * ^decision ^one-sided>}
+ */
+function oneSidedLowerTail(a: number, b: number, c: number, d: number): { num: bigint; den: bigint } {
+  const r1 = a + b, r2 = c + d, c1 = a + c, n = a + b + c + d;
+  const den = choose(n, c1);
+  let num = 0n;
+  for (let x = Math.max(0, c1 - r2); x <= a; x += 1) num += choose(r1, x) * choose(r2, c1 - x);
+  const g = (p: bigint, q: bigint): bigint => (q === 0n ? p : g(q, p % q));
+  const k = g(num < 0n ? -num : num, den) || 1n;
+  return { num: num / k, den: den / k };
+}
 
 const argv = process.argv.slice(2);
 function flag(name: string, fallback: string): string {
@@ -56,6 +89,8 @@ const firstReturn = stated.filter((r) => r.round === 1 && r.verdict === "return"
 const laterApprove = stated.filter((r) => r.round > 1 && r.verdict === "approve").length;
 const laterReturn = stated.filter((r) => r.round > 1 && r.verdict === "return").length;
 const f = fisherExact(firstApprove, firstReturn, laterApprove, laterReturn);
+const one = oneSidedLowerTail(firstApprove, firstReturn, laterApprove, laterReturn);
+const oneRational = parseRational(`${one.num}/${one.den}`);
 const n = Math.min(firstApprove + firstReturn, laterApprove + laterReturn);
 const out = {
   unit: "one committed sol review with a stated verdict (X15-gate-approves-by-round)",
@@ -68,17 +103,20 @@ const out = {
   }])),
   table: f.table,
   tableOrder: "first-round approve, first-round return, later-round approve, later-round return",
-  p: `${f.p.num}/${f.p.den}`,
-  pDecimal: toDecimal(f.p, 6),
+  registeredAlternative: "one-sided, X15-gate-approves-by-round.rn:11",
+  p: `${one.num}/${one.den}`,
+  pDecimal: toDecimal(oneRational, 12),
   alpha,
   minPerArm,
-  decision: decide(f.p, parseRational(alpha), n, minPerArm),
+  decision: decide(oneRational, parseRational(alpha), n, minPerArm),
+  notRegisteredTwoSided: { p: `${f.p.num}/${f.p.den}`, pDecimal: toDecimal(f.p, 6), role: "labelled comparison only; it cannot decide" },
 };
 if (json) {
   process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
 } else {
   for (const r of stated) process.stdout.write(`${r.verdict === "approve" ? "APPROVE" : "return "} round ${r.round}  ${r.id}\n`);
   for (const r of noVerdict) process.stdout.write(`(no verdict) round ${r.round}  ${r.id}  ${r.ref}:${r.path}\n`);
-  process.stdout.write(`\nX15 READING  table [${f.table.join(",")}]  p = ${f.p.num}/${f.p.den} = ${toDecimal(f.p, 6)}  alpha ${alpha}  ${out.decision}\n`);
+  process.stdout.write(`\nX15 READING  table [${f.table.join(",")}]  registered one-sided p = ${one.num}/${one.den} = ${toDecimal(oneRational, 12)}  alpha ${alpha}  ${out.decision}\n`);
+  process.stdout.write(`             two-sided ${f.p.num}/${f.p.den} = ${toDecimal(f.p, 6)} is NOT the registered test and does not decide\n`);
   process.stdout.write(`by round: ${JSON.stringify(out.byRound)}\n`);
 }
