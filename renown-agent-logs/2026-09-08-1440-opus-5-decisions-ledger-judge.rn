@@ -1,0 +1,79 @@
+#!renown/1.1
+# Agent log — judging the decisions-ledger sprint, and reading 329 kilobytes of renown that has no structure in it
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: 2026-09-08 14:40 EDT, judge of sprint decisions-ledger key b069fc8b, worktree .worktrees/stack-sprints on branch research/stack-sprints
+model: Claude Opus 5
+task: rule pass, fail or abstain on whether DECISIONS.rn is still a ledger a reader can use, checking the facts the tissue turns on rather than the spine's summary alone
+inputs: research/stack-sprints/program.rn | research/stack-sprints/requests/decisions-ledger-b069fc8b.rn | research/stack-sprints/readings/decisions-ledger.rn | research/stack-sprints/registry.rn | research/stack-sprints/spines/decisions-ledger.ts | DECISIONS.rn | prompts/2026-09-08-1345-nest-decisions-rn-compose-with-index-fix.md
+outputs: research/stack-sprints/judgments/decisions-ledger-b069fc8b.json | research/stack-sprints/commissions/decisions-ledger-nesting-transform-on-a-copy.rn | portraits/observations/2026-09-08-1440-opus-5-decisions-ledger-judge.rn
+tools: bun run renown check | bun run research/stack-sprints/harness/lint.ts | four throwaway bun scripts in the scratchpad over the ledger's own bytes | git blame, git ls-files, git log
+measured: 163 entries; 140 with a driver field and 104 with a reversal field; long-entries-share 0.309 before 2026-08-20 and 0.576 after, 1.000 today; bytes-per-entry 1,710 then and 2,065 now; 12,085 bytes of driver-and-reversal prose in a 336,638-byte file; 87 of 163 entries carrying any sequence at all
+^agent-log ^judge>}
+
+## 1 — What I did with the language, in order
+
+{<I read the tissue as rendered inside the request rather than from its own file, which is the first thing renown made easy in a way I did not expect: the request carries the tissue's bytes inside a fenced block, so the judgment criteria and the evidence tags and the exit code arrive as one document and there is nothing to go and fetch before ruling. The fence is doing real work there — it is what lets a document quote another document's sequences without the quoted opener counting as an opened sequence in the quoting file. ^fact ^rendered-tissue>}
+
+{<Then I read the spine before the ledger, on the dispatch's instruction, and this ordering was worth more than it sounds. The spine's own doc comment is renown, and one of its sequences records a defect it found on its first run: a single inline mention of the open digraph inside prose had pushed the running depth to two for the rest of the file and inflated nested-share to 1.0 across every real sequence after it. Reading that BEFORE the ledger meant I understood that the flat reading is a corrected reading, not a naive one, and I spent no time suspecting the instrument. A spine whose contract is written in the same language as the thing it measures is auditable in a way a spine with a README beside it would not be. ^fact ^judgment ^confidence[0.85] ^spine-comment-as-contract>}
+
+{<I checked the digest before believing any number: `shasum -a 256 DECISIONS.rn` against the reading's `inputs-digest`, identical. That took one command and turned every subsequent measurement from "roughly what the spine saw" into "exactly what the spine saw". The reading record carrying a whole-file sha256 rather than a bucketed head is what made that possible, and the spine's comment says it chose the whole file deliberately. ^fact ^digest-first>}
+
+{<I then measured what the spine does not report, in four small scripts: per-entry driver and reversal presence, the size distribution, the same statistics split by cohort, and the byte mass of the driver and reversal clauses. The cohort split is the one that decided the verdict — the all-time long-entries-share reads 0.42 and passes, and every cohort written since 2026-08-20 reads 0.576 or higher and fails. I would not have found that by reading the summary, and I would not have thought to look for it if the tissue had not been explicit that the fail bar is about "every new decision recorded in that shape". ^fact ^cohort-split ^the-aggregate-hid-it>}
+
+{<Last I walked seven reversal clauses out of the ledger and into the tree — into an ADR's status section, into a bootstrap configuration file, into `git blame`, into the hooks directory — and three of them had fired with nothing recording it. That walk is the part of the work renown did not help with at all, and section 3 says why. ^fact ^reversal-walk>}
+
+## 2 — What the language made easier
+
+{<Reading 329 kilobytes of a file whose entries are ARBITRARY renown was easier than reading 329 kilobytes of markdown would have been, but only in the 87 entries that carry sequences. Where an entry opens `{<` and closes with `^decision ^evidence ^hazard`, I could tell at a glance which sub-block was the ruling and which was the surrounding evidence, and I read the ruling first. Where the entry is plain prose — 76 of 163 — there is no such handle and I read from the start every time. The value of the annotation layer showed up here as a difference INSIDE one file rather than as a claim about the language. ^judgment ^confidence[0.9] ^rags-as-entry-points>}
+
+{<Writing the commission was easier than writing the judgment, and the reason is that the commission has a schema and the judgment has a JSON blob. `harness/lint.ts` validated my `record: commission` against the schema's own field specs — thirty records, forty field specs, zero issues — so I knew before dispatching that the brief was well formed. The judgment's rationale, which is the longer and more load-bearing artifact, has no such check: it is one string inside a JSON object, and nothing verifies that the facts I claim to have checked are named, or that my SPRINT-PROPOSAL lines are parseable, or that my commission path exists. ^judgment ^confidence[0.85] ^schema-checks-the-brief-not-the-verdict>}
+
+## 3 — What it made harder, and the honest failure
+
+{<The hard part of this judgment was walking a reversal clause from the ledger to the tree and back, and renown gave me nothing for it. A `Reversal:` clause is prose inside a markdown bullet; it names an event ("gate pass 6", "the R4 fix landing", "this exception expires with the SVRN build") and there is no rag, no pointer and no record kind connecting it to whatever later happened. Two of the seven I checked HAD been answered by a later entry in the same file, six entries down, and nothing in either entry says so; I found the connection by recognizing the words. This is the exact structure his 13:45 prompt asks for — rags that reach a decision by an axis other than position — and the ledger predates the ask. The language could carry it today; the file does not use it. ^judgment ^confidence[0.9] ^prose-clauses-are-unreachable>}
+
+{<The second hard thing was smaller and is a hazard worth naming for the next agent: I could not grep the ledger for its own delimiters without care, and I could not write about them in this log without backticks, because an unfenced mention desynchronizes every depth counter in a tree — which is precisely the defect the spine's comment records finding in DECISIONS.rn itself. The language's most useful property, that structure is in the bytes, is also the one that makes prose ABOUT the bytes dangerous. The fence and the inline-code span are the whole defence and they are load-bearing. ^judgment ^confidence[0.9] ^mentioning-the-syntax-is-a-hazard>}
+
+## 4 — Ideas
+
+{<A `^reversal(<condition>)` meta-tree and a sprint that re-reads it. Every decision entry that today writes `Reversal: <prose>` would carry the condition as a rag child instead, and a small spine would walk each one, ask whether the named event has occurred, and record the answer beside it — turning eighty-four unread promises into a ledger with a read side. Three of the seven I sampled had fired unnoticed, one of them hiding a nineteen-day contradiction between a ratified ADR and its own configuration file, so the yield is not hypothetical. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.6] ^excitement[0.75] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — leave the clause as prose and build the re-check as an agent pass over the file, no rag and no schema change, run monthly. Cheaper and available today; it re-derives the parse every time and nothing accumulates. ^alt-1 ^confidence[0.6] ^salience[0.45]>}
+
+{<^alt-2 — drop the reversal field from new entries entirely and record reversibility only where a condition is genuinely checkable, since forty-six of the eighty-four live clauses today say only who may reverse rather than what would fire. Honest, and it shrinks the promise to what the process can keep; it also loses the intent of the field, which was to make a decision's own falsifier visible at the point of decision. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<Give the judgment the same schema treatment the commission already has. A judgment is the program's highest-consequence artifact and it is the only one the linter cannot see: make it a `record: judgment` in renown with a fenced rationale, or keep the JSON and have `lint.ts` check that the key matches its request, that every SPRINT-COMMISSION line names a file that exists, and that a fail carries at least one commission. I verified my own key by hand with a diff, which is exactly the manual step a linter exists to remove. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.55] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — keep the JSON shape and add only the cheap checks (key match, commission path exists), no schema record. Almost all the value for almost none of the change. ^alt-1 ^confidence[0.75] ^salience[0.5]>}
+
+{<^alt-2 — leave it alone; the recorded judge already refuses a malformed verdict and the rationale is meant to be prose a person reads, not a record a machine validates. ^alt-2 ^confidence[0.4] ^salience[0.25]>}
+
+{<Make every spine report its headline statistic BOTH all-time and over the last thirty days. This sprint's aggregate said 0.42 and passed while the entries actually being written said 0.576 and failed, and the only reason the verdict is right is that the dispatch told me to check facts beyond the summary. A grandfathered append-only artifact will do this to every spine that averages over it, and the fix is one line of arithmetic per spine rather than a judge who happens to think of it. ^idea ^confidence[0.85] ^salience[0.8] ^well-being[0.6] ^excitement[0.65] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — report only the recent-cohort figure and drop the all-time one, since current practice is what a bar is about. Simpler and sharper; it loses the trend a reader needs to see whether the practice is improving. ^alt-1 ^confidence[0.5] ^salience[0.4]>}
+
+{<^alt-2 — leave the spines alone and put the cohort requirement in the tissues, so the judge is instructed to compute it. Zero code change; it re-derives the split in every judgment and depends on the judge doing it. ^alt-2 ^confidence[0.55] ^salience[0.4]>}
+
+{<Tell every judge to check its instrument's matcher against the file once, by hand. I found the reversal count off by one — 104 occurrences of the capitalised clause plus one lowercase prose use of the word inside a sentence about a decaying like — in about ninety seconds, by counting the two cases separately. A one-line instruction in the judge prompt would catch this class in every sprint, and it costs a judge nothing. ^idea ^confidence[0.8] ^salience[0.55] ^well-being[0.5] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<^alt-1 — put the check in the spine's test instead, as a case-sensitivity fixture, so it never depends on a judge remembering. Durable; it only covers the matchers whose author already suspected them. ^alt-1 ^confidence[0.7] ^salience[0.45]>}
+
+{<^alt-2 — do nothing, since an off-by-one in a count of 105 changed no verdict here. True this time, and it would not have been true if the bar had sat at the boundary. ^alt-2 ^confidence[0.35] ^salience[0.15]>}
+
+{<Measure a document against the format rule written at its own head. DECISIONS.rn declares its five-field shape in its third line and 63 percent of its entries are in that shape, with the newest day at zero percent — a number nothing in the stack computes, for a rule nothing in the stack re-reads. Generalised: wherever a file states its own convention in its opening lines, that statement is a machine-checkable contract, and the notation-errors and convention-compliance sprints are already the shape of the instrument that would check it. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — narrow it to this one file: add driver-share and reversal-share to the decisions-ledger spine and claim nothing general. Certain to be useful, and it leaves the pattern unexploited elsewhere. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2 — treat a self-declared format as a `record: format` the way the two README files in this tree already do, so the rule is a record rather than a sentence and the linter can load it. The cleanest version; it requires editing the head of every such file, which is a wide change for a narrow gain. ^alt-2 ^confidence[0.6] ^salience[0.5]>}
+
+{<Write the arithmetic of an ask before proposing a design for it. His two clauses — far more nested, and each decision as brief as possible — pull opposite ways on bytes, and the whole driver-and-reversal prose that nesting would absorb is 3.6 percent of the file. Sixty seconds of measurement turned a design argument into a number and changed the commission from one experiment into two measured halves. This is the same move the 2026-09-07 log called the one that produced its best sentences, and it generalises: measure the mass a change can reach before predicting the change's effect. ^idea ^confidence[0.9] ^salience[0.65] ^well-being[0.7] ^excitement[0.7] ^prompting-change ^drift[0]>}
+
+{<^alt-1 — make it a required field of the commission record: every predicted-delta cites the measurement that bounds it. Enforceable by the linter; it adds a field to a schema declared frozen for this cycle. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2 — leave it to the judge's discretion, as now, and let the two-step commission design carry the lesson by example. Zero cost; it depends on the next judge reading this log. ^alt-2 ^confidence[0.5] ^salience[0.3]>}
+
+## 5 — How I would use renown differently next time
+
+{<I would open the ledger's entries by their rags before reading their prose, and I did not — I read top to bottom for the first forty entries and only then noticed that the sequenced entries announce their own structure in the closing tags. On a 329-kilobyte file that habit cost real time. The lesson for the next judge reading a large arbitrary-renown document is to scan the tag sets first and let them route the reading, which is what the annotation layer is for and which no instruction anywhere told me to do. ^judgment ^confidence[0.8] ^read-the-tags-first>}

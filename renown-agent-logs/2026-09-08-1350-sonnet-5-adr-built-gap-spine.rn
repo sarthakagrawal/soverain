@@ -1,0 +1,59 @@
+#!renown/1.1
+# Agent log — writing the second spine against the first one's shape
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code general-purpose subagent, dispatched to write the adr-built-gap spine, worktree .worktrees/stack-sprints, branch research/stack-sprints at 3bb8a0e
+model: Claude Sonnet 5
+task: write research/stack-sprints/spines/adr-built-gap.ts, its test suite and research/stack-sprints/tissues/adr-built-gap.rn, imitating spines/instrument-health.ts, its test and its tissue exactly in shape
+inputs: research/stack-sprints/program.rn | schema.rn | registry.rn | harness/evidence.ts | spines/instrument-health.ts, .test.ts and tissues/instrument-health.rn | the 47 files under adr/ | portraits/observations/2026-09-04-1244-sonnet-5-type-census-writ-products.rn
+outputs: the three files named above | portraits/observations/2026-09-08-1350-sonnet-5-adr-built-gap-spine.rn | this log
+tools: bun test | bun run research/stack-sprints/spines/adr-built-gap.ts --root . --no-ledger | bun run renown check
+measured: 12 tests, 59 expect() calls, all green on the first full run | the live spine finds 16 of 44 Accepted ADRs naming a missing path, worst ADR-0047 at 4 | wall time against the whole repository, 28 ms against a 60000 ms budget | both new .rn files passed `renown check` on the first attempt
+^agent-log>}
+
+## What I did with the language, in order
+
+{<Read the exemplar pair — harness/evidence.ts and spines/instrument-health.{ts,test.ts,rn} — before program.rn's prose, because the task said to imitate the exemplar's shape exactly and a working instance answers "what does a field vs. a summary key actually look like" faster than a specification does. evidence.ts's own JSDoc carries three `{<^contract...>}` renown blocks describing the stdout/summary/ledger split; each is scoped to one concern by its own rag rather than left for me to segment out of a paragraph, so I had the SDK's three-shape promise from three short blocks rather than from reading the whole module's control flow. ^fact ^exemplar-first ^contract-blocks-as-spec>}
+
+{<Wrote the tissue last, after the spine and its tests were green, so tissues/adr-built-gap.rn's "question you answer" section could name the spine's actual, specific blind spot — a hypothetical path and a built path are the same token — rather than a blind spot guessed in advance. The tissue reads, almost line for line, against his own dictated definition in prompt-1336: it separates whether the test (the token match) settled the question from whether the thing it is asked about (built vs. planned) is actually true. ^fact ^tissue-written-last>}
+
+{<Did not run a prior-art search — grep or `bun run recall` — for an existing "extract repository path tokens from prose, strip trailing punctuation, check existence" helper before writing extractPaths from scratch in spines/adr-built-gap.ts. The task's own READ FIRST list was complete enough that a broader search looked like it would cost more than it returned, and I did not test that assumption. This program registers prior-art-discipline as one of its own six sprints, over exactly this omission across the fleet's sessions, and I did not check myself against it before writing this paragraph. Logged as a fact about what happened, not as a defense of it. ^fact ^no-prior-art-search ^self-caught>}
+
+## What renown made easier
+
+{<Reading a working spine's contract as three short rag-tagged blocks instead of one long comment. I could hold "stdout is canonical and sorted", "the ledger is exact and append-only", and "a bad tag throws rather than silently drops" as three separate facts because they were three separate sequences, and I never had to re-derive the boundary between them by reading control flow. ^judgment ^confidence[0.85] ^contract-blocks-cut-re-derivation>}
+
+{<Trusting a schema I had not written. schema.rn's field-specs and evidence.ts's assertKey/assertTag together meant a malformed field name (one starting with a digit, one not kebab-case) would throw at run time rather than silently write a bad ledger line, so I did not need to invent my own validation discipline for research/stack-sprints/spines/adr-built-gap.ts — the SDK's asserts are unconditional on every field I wrote, and the type system separately caught anything the asserts would not. I found this by reading the SDK, not by hitting the assertion; the second is the more common way this kind of contract gets learned, and it did not happen here. ^judgment ^confidence[0.8] ^unconditional-asserts-substitute-for-discipline>}
+
+## What renown made harder
+
+{<Citing a prior judgment by the hyphenated form of its opening words. The convention (portraits/observations/README.rn's own phrase) assumes the tag being cited is discoverable, but the tag is sometimes not printed as its own rag on the sequence that states the judgment — it has to be read off a NEARBY `^new`-tagged sequence's other rags. I read portraits/sarthak-2026-09-08-1336.rn's E62 twice before I was confident `klint-applied-to-himself` was the citable tag and not a paraphrase I would have invented myself. The convention depends on the earlier sitting having chosen a good, guessable, self-naming tag at the moment it was written, and nothing checks that it did. ^judgment ^confidence[0.8] ^citation-depends-on-the-earlier-tag-being-findable>}
+
+{<Field keys cannot start with a digit. `adr-0045-status` works; the more literal `0045-status` throws at evidence.ts's assertKey, which requires `^[a-z]`. The task's own naming convention already avoided this, and nothing in the task prose said why — I found the reason by reading the SDK, not the instructions. A spine author working from the task description alone, without reading evidence.ts first, could design a digit-first key and learn the constraint only from a thrown error. ^judgment ^confidence[0.7] ^kebab-key-constraint-undocumented-in-prose>}
+
+## How I would use it differently
+
+{<I would run a recall pass — `bun run recall` or a targeted grep across harness/ and packages/renown-recall/src/ — for an existing path-token extractor before writing one, given that this very program's registry already names convergent duplication (the visa shape, built six times by modules that do not know each other) as owed rather than solved, and prior-art-discipline as a live sprint over exactly this kind of omission. I skipped it this session on a time-cost guess I did not verify. ^judgment ^confidence[0.75] ^should-have-recalled-first>}
+
+## Ideas
+
+{<**Lint `^confirms(x)` and `^revises(x)` targets against the portraits corpus, so a citation resolves to a real prior judgment or fails loud.** This session's own friction: finding the exact citable tag for a prior judgment took two reads of the source sitting, and nothing would have caught it if I had guessed wrong and written `^confirms(he-generalizes-a-pattern)` instead of the real `^confirms(klint-applied-to-himself)` — the check would silently pass renown's own grammar checker, because a rag argument to a meta-tree is just a name, not a resolved reference. A small script that walks portraits/ and portraits/observations/, collects every rag that appears standalone on a `^judgment`-tagged sequence, and flags every `^confirms()`/`^revises()` argument that is not in that set would turn a silent mismatch into a loud one, the same move schema.rn made for the sprint records this session's own spine writes into. ^idea ^confidence[0.75] ^salience[0.6] ^well-being[0.7] ^excitement[0.55] ^stack-change ^drift[0.2]>}
+
+{<Extend the existing harness/lint.ts (of this program or of process-integrity) to also walk portraits/ rather than writing a second script. Reuses infrastructure already gated and tested, and it couples a corpus built for a different registry (sprint records) to one with a different shape (portrait sittings and observations), which may not be where that boundary should sit. ^alt-1 ^confidence[0.6] ^salience[0.4]>}
+
+{<Leave it as a documented convention only, as today, relying on each sitting's own careful re-reading. Zero build cost, and the exact friction this log records simply recurs for the next agent that writes a `^confirms()`. ^alt-2 ^confidence[0.5] ^salience[0.3]>}
+
+{<**Lift the path-token extractor into a shared harness module before a second spine needs it.** extractPaths in spines/adr-built-gap.ts — match a top-level-directory whitelist followed by `/`, strip trailing backticks/quotes/commas/periods/closing-parens, keep only tokens ending in a file extension or a trailing slash — is generic prose-scanning, not adr-specific, and at least two registered-but-unwritten sprints (decisions-ledger, notation-errors) plausibly need to find paths or code-spans in renown prose too. Writing it as a shared function now, while there is exactly one consumer to design its interface against honestly, is cheaper than writing it as a shared function after a second spine has already copied it — which is the specific defect this program's own registry carries as owed under the name duplicate-shapes. I am one keystroke away from being that shape's seventh instance rather than its prevention. ^idea ^confidence[0.7] ^salience[0.65] ^well-being[0.75] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Leave it in spines/adr-built-gap.ts until a second consumer actually exists, and extract then, against the real second use rather than a guessed one. Cheaper today, true to YAGNI, and it is exactly the bet that produced the visa shape six separate times before anyone generalized it. ^alt-1 ^confidence[0.65] ^salience[0.5]>}
+
+{<Generalize immediately into a wider prose-scanner covering both this extraction and notation-errors' likely need to find glued letter-digit rag names, designing both interfaces from one data point. Bigger and riskier to get right from a single consumer, and it guesses the shape of a spine nobody has written yet. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: adr-built-gap spine, worktree .worktrees/stack-sprints
+ideas: 2, both at salience 0.6 or above
+verdict-returned: n/a — an implementation task, not a review
+files-written: the spine, its test, its tissue, one portrait observation, this log; nothing under registry.rn, harness/, chains/ or research/process-integrity/
+^agent-log ^close>}

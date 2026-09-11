@@ -1,0 +1,72 @@
+#!renown/1.1
+# Commission — teach the adr-built-gap spine the difference between a path that was never built and one that is built on a branch nobody merged
+
+{<record: commission
+id: adr-built-gap-unlanded-vs-unbuilt
+sprint: adr-built-gap
+finding: f5712a45
+hypothesis: The one real gap this sprint has found is merge debt rather than an unbuilt design — ADR-0045's `packages/writ-core/src/native/` exists as twelve modules on build/writ-native-completion and on eleven other refs, none of them an ancestor of main — so a spine that cannot tell an unlanded path from an unbuilt one will send every future judge to git by hand and would license the tissue's own status-flip experiment against a design that is in fact built.
+change: Add one classification to research/stack-sprints/spines/adr-built-gap.ts and its test, changing nothing else. For each path already counted missing, ask git whether any ref in the repository carries it — one `git cat-file --batch-check` call over the cross product of `git for-each-ref` and the missing paths, which takes 36 milliseconds over 114 refs on this clone. A path carried by at least one ref is UNLANDED, not present: it stays counted, the metric does not move, and the spine gains one summary field (`paths-unlanded`) and one evidence tag (`accepted-adr-path-unlanded`) so the gate and the ratchet can see the distinction, plus one per-ADR reading field naming the first ref that carries it. Degrade silently to zero when git is absent, when the root is not a repository, or when any git call fails, so the fixture roots the tests use keep working.
+predicted-delta: 0 count — `accepted-adrs-naming-missing-paths` must stay 5 with ADR-0045 still counted; the movement is in the evidence, adding `paths-unlanded: 1` to the summary and the tag `accepted-adr-path-unlanded` to the reading
+executor: sonnet-5
+touches-code: yes
+^commission ^adr-built-gap ^unlanded-vs-unbuilt ^ratchet>}
+
+{<Why this and not the two changes that would close the finding. Landing the work is the act that makes ADR-0045's sentence true — `origin/merge/writ-all` is sixty commits ahead of main, its tip dated 2026-09-02 and titled as a merge of the native one-shot into main — and a protected merge of another program's Phase B is not a judge's to commission. Flipping the ADR to Proposed is the tissue's third experiment and the user's ruling alone, and this reading has just removed its premise: the experiment is written for an ADR "whose named build never landed", and this build landed on a branch. What remains for the instrument is the distinction itself, which a judge had to establish with `git merge-base` and `git cat-file` and which no future reading should have to re-establish. ^rationale ^boundary ^the-remedies-belong-elsewhere ^source(adr-0045)>}
+
+{<The trap this commission must not fall into, stated as the previous one stated its own. The metric is not the target. A path carried by a branch is still absent from the tree the ADR claims, and ADR-0045 must be counted after this change exactly as before; a run in which the value moves is the experiment failing while its number improves. The new tag is a description of a gap, never a resolution of one. ^hazard ^falsifier ^the-value-must-not-move>}
+
+{<What machine state buys and costs. This is the first field in the sprint that depends on which refs a clone holds: a fresh checkout with no branches reports zero unlanded and mints a different judge key, which is a true statement about that checkout and a change the carry should not paper over. The reading is already stamped with an inputs digest and the program's §5 already admits readings that depend on this machine; the honest handling is to put the count in the summary, where it moves the key when it changes, and the ref name in the reading, where it informs a reader without churning the key every time a branch is renamed. ^constraint ^machine-state ^key-churn ^deliberate>}
+
+{<Refutation is a valid outcome, as before. If the sweep reports zero unlanded paths, the judge's git reading was wrong and the result record says so with `lives-at: unchanged`; if it reports more than one, name every path it found and let the next judge rule on them. Neither is a failure of the task. ^discipline ^refutation-is-valid>}
+
+## The prompt, to run as-is
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn section 1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are the EXECUTOR of commission adr-built-gap-unlanded-vs-unbuilt in the stack-sprints research program. Work only in the worktree /Users/atlantic-01/dev/soverain2/.worktrees/stack-sprints on branch research/stack-sprints; run every command from its root; never touch /Users/atlantic-01/dev/soverain2 itself, where another session is live.
+
+Read first: research/stack-sprints/program.rn sections 1 and 3; research/stack-sprints/tissues/adr-built-gap.rn; research/stack-sprints/judgments/adr-built-gap-f5712a45.json, which is the judge's reading of the five surviving ADRs and the git evidence for the change below; the spine research/stack-sprints/spines/adr-built-gap.ts and its test research/stack-sprints/spines/adr-built-gap.test.ts; and research/stack-sprints/schema.rn for the shape of a result record.
+
+MEASURE BEFORE. Run `bun run research/stack-sprints/spines/adr-built-gap.ts --root . --no-ledger` and record the value, the summary and the inputs digest it prints. It should read 5, with 7 paths missing.
+
+THE CHANGE. Edit only research/stack-sprints/spines/adr-built-gap.ts and research/stack-sprints/spines/adr-built-gap.test.ts.
+
+Add ONE classification, UNLANDED, as an exported and separately tested function with a renown comment naming its evidence. A path that is missing from the tree but carried by at least one git ref is unlanded — built somewhere, merged nowhere — and that is a different fact from a path nobody wrote. It stays counted as missing; nothing about the metric changes.
+
+The mechanic, verified on this clone: `git for-each-ref --format=%(refname)` lists 114 refs; feeding one line per `<ref>:<path>` pair into a single `git cat-file --batch-check` returns `<oid> tree <size>` for a pair that exists and a line ending `missing` for one that does not, and the whole sweep takes 36 milliseconds. Ask only about paths already classified missing, so the cross product stays small. Strip a trailing slash from a directory path before asking git.
+
+What the spine reports afterwards:
+- summary: one new field `paths-unlanded`, the count of missing paths on ACCEPTED ADRs that at least one ref carries. It belongs in the canonical summary because it changes the judge key when it changes, which is correct: a gap that acquires or loses a branch is a different gap.
+- evidence: one new tag, `accepted-adr-path-unlanded`, printed when that count is above zero, beside the tags the spine already prints.
+- reading: one new per-ADR field `adr-NNNN-unlanded-list`, the missing paths that a ref carries, each with the first carrying ref name in the form `<path>@<ref>`, or `none`. Ref names go in the reading and never in the summary, so renaming a branch does not churn the key.
+
+Degrade silently: no git binary, a root that is not a git repository, a non-zero exit or an unreadable line means zero unlanded, no tag, and a spine that still exits 0. The spine must keep working with `--root <fixture>` over a directory that is not a repository, which is how its existing tests call it.
+
+WHAT YOU MUST NOT DO. Do not change the metric's definition, its name, its unit, its direction, the value it computes, the sixteen-directory whitelist, the extension list, the status classifier, the four existing classification rules, or any existing summary or reading field name. Do not let an unlanded path count as present. Above all, do not tune anything: after your change the value must still be 5 and `packages/writ-core/src/native/` must still be counted against ADR-0045 — a run where the metric moves is a failed experiment, not a good number. Print the surviving list of Accepted ADRs so a reviewer can see 0045 on it.
+
+TESTS. The new function gets its own unit tests over a temporary git repository you create in a scratch directory (init, commit a file on a branch, check out another) plus one test that a non-repository root yields zero unlanded and no tag, and one asserting an ADR-0045-shaped path is still counted as missing after the change. Keep the existing tests green: `bun test research/stack-sprints`. The spine must stay deterministic over an unchanged tree and an unchanged ref set, and its canonical summary timestamp-free.
+
+MEASURE AFTER. Re-run the SAME spine, `bun run research/stack-sprints/spines/adr-built-gap.ts --root . --no-ledger`, and record the new value, the new summary and the evidence line.
+
+RECORD. Append one `record: result` to research/stack-sprints/results/adr-built-gap-unlanded-vs-unbuilt.rn (create the file with the `#!renown/1.1` line and a title if it does not exist), in the exact shape research/stack-sprints/schema.rn specifies for `record: result` and with no field the schema does not name: commission (adr-built-gap-unlanded-vs-unbuilt), sprint (adr-built-gap), before, after, delta, executor (sonnet-5), lives-at (the branch or commit, or `unchanged` if you refuted the hypothesis). State in the prose beside the record what `paths-unlanded` came out as and which ref carries the path. Then run `bun run research/stack-sprints/harness/lint.ts` and fix anything it reports about the file you wrote. The spine's bytes change, so its chain pin goes stale and cycle.ts will refuse it until someone runs chains.ts — that is the pin working; say so in your report and do not run chains.ts or cycle.ts yourself.
+
+BOUNDARY. Write only: the spine, its test, the result file, your observation and your log. Do not edit the tissue, the registry, the readings ledger, any judgment, any request file, any commission, any ADR, any product code, or anything under research/process-integrity/. No git add, commit, push, branch, stash, worktree, checkout or reset — the git you run is read-only (`for-each-ref`, `cat-file`, `rev-parse`), and the only repository you may create is a throwaway under a scratch directory for the tests. Renown hazards for your own prose: a meta-tree child must start with a letter (write `^source(adr-0045)`, never `^source(0045)`); the repository's own name cannot be a rag atom (write `the-corpus`); evidence tags you quote go in backticks without a caret; validate every .rn you write with `bun run renown check` from the worktree root.
+
+Your final message: the before value, the after value, the delta, the `paths-unlanded` count with the ref it names, the surviving list of Accepted ADRs with ADR-0045 named in it, the result path, and the paths of your observation and log.
+```

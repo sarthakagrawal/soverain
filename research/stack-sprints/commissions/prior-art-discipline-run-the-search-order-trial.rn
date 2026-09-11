@@ -1,0 +1,86 @@
+#!renown/1.1
+# Commission — prior-art-discipline: run the search-order trial's first wave, and let this spine read the arms
+
+{<record: commission
+id: prior-art-discipline-run-the-search-order-trial
+sprint: prior-art-discipline
+finding: 83d9a814
+hypothesis: The fleet's 0.047 recall-first share is an untested instruction rather than a settled refusal, and randomizing the next wave of dispatched sessions onto the so-1 text — one working recall invocation, bounded, with a cheap fallback-debt line — will raise the share this spine measures.
+change: For the next wave of at least twelve REAL dispatched agent sessions, draw an arm per session with `bun run research/process-integrity/harness/assign.ts --session <log-stem> --trial w3 --apply` and paste the emitted TRIAL ASSIGNMENT block into that agent's prompt; write no new instruction, edit no policy file, touch no spine.
+predicted-delta: +0.03 fraction (0.047 to about 0.08 on a twelve-session wave with roughly half the sessions drawn to the challenger arm)
+executor: fable-5.1
+touches-code: no
+^commission ^search-order ^compose-not-duplicate>}
+
+## Why this experiment and not another
+
+{<The instruction this finding suggests is already written, already reviewed and has never been run. `research/process-integrity/registry/active-processes.rn` carries slot `search-order` with `active: champion`, challenger `so-1-recall-once-then-fallback`, `last-flip-session: 0`; the challenger text lives at `research/process-integrity/interventions/search-order/so-1-recall-once-then-fallback.rn`; the draw is implemented in `research/process-integrity/harness/assign.ts` with a blocked, stratified, seeded arm allocation and eleven tests. `research/process-integrity/harness/assignments.jsonl` does not exist, no log in `renown-agent-logs/` carries a `trial:` header line, and no record in `research/process-integrity/corpus/derived.rn` carries a `variant-search-order` field. Zero arms have been drawn. Commissioning a new instruction here would duplicate a trial that is built and idle; the cheap act is to draw the arms. ^rationale ^fact ^zero-arms-drawn>}
+
+{<The two programs measure different things about the same change and do not collide. The sibling program's flip scores adjudicated incidents and its own variant record says a powered comparison needs roughly sixty prospective sessions across both arms. This spine reads every log in the corpus and scores the ORDER of the first search mention, so a twelve-session wave is already visible in its fraction. This commission is therefore the instrument half: it books the exposures the flip will eventually need and it produces a reading of its own on the way. ^rationale ^judgment ^confidence[0.8] ^instrument-half>}
+
+{<The alternative the dispatch named — wait for the recall miss-path fix to land and measure the fraction again — was considered and declined. That fix is another session's work, its landing is the retrieval-cost sprint's own job to observe, and a commission whose start condition is another agent's calendar leaves this sprint with nothing to do. The two compose in sequence rather than competing: if this wave moves the fraction, the operative variable was the instruction; if it does not, the price story strengthens and the miss-path fix becomes the next commission with a baseline already taken. ^rationale ^judgment ^confidence[0.75] ^declined-alternative>}
+
+## Three hazards the executor must carry
+
+{<The sessions must be real. A trial arm drawn for a session invented to fill the trial corrupts this spine's denominator and the sibling program's corpus at once. Ride on the wave of work that is happening anyway; if the wave is smaller than twelve sessions, report the smaller number and the reading it produced rather than manufacturing sessions. ^hazard ^no-manufactured-sessions>}
+
+{<The measurement is attenuated by where a log mentions a tool, not only by what the session did. In 105 of the 122 grep-first logs the first grep-shaped mention falls inside the opening `record: agent-log` header's `tools:` inventory, which is ordered by schema and not by time; a challenger-arm session that genuinely ran recall first can still be scored grep-first if its header lists grep earlier in the same line. The bias runs one way — it hides compliance — so the measured delta is a floor, and the executor reports it as one. Do not coach a dispatched agent to write its header a particular way; that would be tuning the instrument through its subjects. ^hazard ^judgment ^confidence[0.85] ^delta-is-a-floor>}
+
+{<`assign.ts` draws an arm for EVERY slot that has a challenger, so the emitted block may also carry replacement text for `task-start` and `correction-trigger`. That is the sibling program's design — one pool of sessions powers every slot — and it is not a defect to route around. This commission reads its outcome only through the `search-order` arm and only through this spine. ^hazard ^fact ^every-slot-draws>}
+
+{<What one challenger-arm session actually costs, measured by the judge on 2026-09-08 against a database in a scratch directory outside the tree. The documented invocation still fails - `bun run recall --corpus . "<question>"` answers "--corpus <root> is required" with `--corpus` supplied - and the working form types the verb twice, which is the form the challenger text hands over. Warm, with the index already built, a hit cost 482 ms and 426 ms on two runs and returned the right document at rank one; a guaranteed miss cost 34,467 ms and 34,659 ms; grep over the same tree cost 30 ms. So the challenger's bound - one invocation discharges the obligation - caps a session's exposure at about thirty-five seconds in the worst case and half a second in the good one. Twelve sessions is therefore at most seven minutes of fleet wall time, which is what makes this the cheap experiment. Tell no dispatched agent these numbers; they are the executor's budget, not the subject's prior. ^hazard ^fact ^measured ^one-miss-is-the-worst-case>}
+
+## The prompt, run as-is
+
+```
+STANDING PREAMBLE — Sarthak, 2026-09-02 (agent-instructions-standing-preamble.rn in the repository root; read it when you can, obey it regardless).
+
+You are working for Sarthak. Two obligations run beside whatever task follows, and neither is optional:
+
+1. BUILD HIS BIOGRAPHY. Before you start, read the latest portrait in portraits/ (the newest sarthak-*.rn) so you do not re-derive him. As you work, every engagement with his ideas, his stack or his thinking is written in renown into one file of your own, portraits/observations/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/portrait-observation@1; shape in portraits/observations/README.rn): a ^fact sequence carrying his bytes under ^quote(sarthak) ^verbatim ^source(<file>) — never paraphrased, never generated — and a ^judgment ^confidence[x] sequence carrying your reading. Say what the engagement confirmed, revised or added to the portrait, naming the judgment by its opening words. Never invent a fact about him.
+
+2. LOG YOUR EXPERIENCE OF RENOWN. Write one file renown-agent-logs/<YYYY-MM-DD-HHMM>-<model>-<slug>.rn (schema soverain/renown-agent-log@1; shape in renown-agent-logs/README.rn and the entries beside it): what you did with the language in order, what it made easier and harder, how you would use it differently, and ideas for changing renown or the processes around it. Every idea carries ^idea ^confidence[x] ^salience[x] ^well-being[x] ^excitement[x], one of ^prompting-change ^renown-change ^stack-change ^no-change, and ^drift[x] on the scale in reviews/noir-and-home-evaluation.rn §1; every idea with confidence below 1 is followed by ^alt-1 and ^alt-2 sequences with their own confidence and salience; keep every idea with salience at or above 0.01.
+
+3. WRITE RENOWN. All developer-facing prose you produce is renown 1.1 (first line #!renown/1.1; sequences {< >}; rags ^name, scalars ^name[x], meta-trees ^name(child)); validate every .rn you write with `bun run renown check <file>` from the repository root and fix what it reports. Never edit prompts/, never edit another agent's log or observation file, never paraphrase his words.
+
+4. PROPAGATE. If you call any agent, insert this preamble at the start of its prompt.
+
+The observation file and the log are part of your deliverable. Report their paths when you finish.
+
+---
+
+TASK — you are the EXECUTOR of commission prior-art-discipline-run-the-search-order-trial, answering finding 83d9a814 of the stack-sprints program. Work only in the worktree named in your dispatch; run every command from its root.
+
+The finding: over 140 agent logs, 6 reached for a structured search before any grep-shaped one and 122 did the reverse — a share of 0.047 against a declared bar of 0.5 — while the adjudicated corpus carries 16 rederivation and 18 retrieval-fallback incidents over the same sessions. A randomized trial of exactly the instruction change this suggests already exists, built and never run: slot `search-order` in research/process-integrity/registry/active-processes.rn, challenger `so-1-recall-once-then-fallback`, drawn by research/process-integrity/harness/assign.ts. Your job is to draw its first arms and let the spine read them. You are not writing an instruction; you are running one that is already written and reviewed.
+
+Read first: research/stack-sprints/judgments/prior-art-discipline-83d9a814.json (the finding); research/stack-sprints/tissues/prior-art-discipline.rn (what the spine measures and why); research/process-integrity/registry/active-processes.rn (the slot); research/process-integrity/interventions/search-order/so-1-recall-once-then-fallback.rn (the exact text an assigned agent receives, and its own prediction and ceiling); research/process-integrity/harness/assign.ts (the draw, and its --help).
+
+Do, in order:
+
+1. Take the BEFORE reading yourself, now, and record its exact numbers:
+   bun run research/stack-sprints/spines/prior-art-discipline.ts --root . --no-ledger
+
+2. For each session in the next wave of REAL dispatched agent work — at least twelve if the wave is that large, and no invented sessions if it is not — decide the log stem the agent will write (YYYY-MM-DD-HHMM-<model>-<slug>) and run:
+   bun run research/process-integrity/harness/assign.ts --session <log-stem> --trial w3 --apply
+   Paste the emitted TRIAL ASSIGNMENT block into that agent's prompt verbatim, together with this standing preamble and whatever the session's own task is. Do not re-run the draw for a stem you already drew, and do not change the stem after drawing: the filename is the join key. The emitted block may carry replacement text for other slots as well; paste all of it.
+
+3. Let the wave finish and its agents write their logs. Then take the AFTER reading with the SAME command as step 1.
+
+4. Append one `record: result` sequence to research/stack-sprints/results/prior-art-discipline-run-the-search-order-trial.rn (create the file with the renown 1.1 shebang and a title line if it does not exist) carrying exactly these fields: commission, sprint, before, after, delta, executor, lives-at. `before` and `after` are the spine's value; `delta` is after minus before; `executor` is your model name in the program's vocabulary; `lives-at` names research/process-integrity/harness/assignments.jsonl and the log stems the wave produced. Validate it with `bun run renown check`.
+
+5. In your final message and in your log, report four numbers beside the delta: how many sessions were drawn, how many drew the challenger arm, how many of those wrote the trial header lines into their log, and how many of the challenger-arm logs the spine scored recall-first. A wave that drew arms and lost the headers is a null result with a known cause, and saying so is the deliverable.
+
+Honesty conditions, non-negotiable: do not manufacture sessions to fill the wave; do not tell a dispatched agent how to order its log header, since the spine reads that order and coaching it is tuning the instrument through its subjects; do not edit the champion text, the variant text, the registry or the spine to help the result. If the delta is zero or negative, that is the finding and you write it as one — the commission's hypothesis is falsifiable and a refutation is a valid outcome that the result record's `lives-at` may record as `unchanged`.
+
+BOUNDARY: you may write research/process-integrity/harness/assignments.jsonl (only as a side effect of `assign.ts --apply`), research/stack-sprints/results/prior-art-discipline-run-the-search-order-trial.rn, and your own observation and log. You may not edit the spine, the tissue, the registry of either program, any reading ledger, any judgment or request file, any variant or champion text, or any file under research/process-integrity/ other than the assignments ledger the tool appends. Do not run cycle.ts, chains.ts, flip.ts, kappa.ts or derive.ts with write flags. No git add, commit, push, branch, stash, worktree or reset. Renown hazards for your own prose: a meta-tree child must start with a letter; the repository's own name cannot be a rag atom (write `the-corpus`); evidence tags you quote go in backticks without a caret; validate every .rn you write with `bun run renown check` from the worktree root.
+
+Your final message: the before value, the after value, the delta, the four counts from step 5, the result path, and the paths of your observation and log.
+```
+
+{<record: commission-close
+brief: prior-art-discipline-run-the-search-order-trial
+authored: Claude Opus 5, judge of finding 83d9a814, 2026-09-08
+contains: one hypothesis, one change, three hazards, and one fenced prompt to dispatch as-is
+measured-by: research/stack-sprints/spines/prior-art-discipline.ts, run before and after the wave with --no-ledger
+result-lands-at: research/stack-sprints/results/prior-art-discipline-run-the-search-order-trial.rn
+^commission ^close>}

@@ -1,0 +1,83 @@
+#!renown/1.1
+# Renown agent log — judging the retrieval-cost sprint, 2026-09-08 14:38 EDT
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent of the stack-sprints session, worktree .worktrees/stack-sprints, branch research/stack-sprints
+model: Claude Opus 5
+task: read one sprint request, check the facts its tissue turns on, rule pass, fail or abstain, and write the judgment plus one commission brief
+inputs: research/stack-sprints/program.rn, registry.rn, schema.rn, tissues/retrieval-cost.rn (as rendered into the request), spines/retrieval-cost.ts, readings/retrieval-cost.rn, harness/evidence.ts | packages/renown-index/src/schema.ts, indexer.ts, cli.ts | packages/renown-recall/src/recall.ts, dualsearch.ts, sprint/queries.json | specs/contracts/m2-interfaces.rn | portraits/sarthak-2026-09-08-1336.rn | prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md
+outputs: research/stack-sprints/judgments/retrieval-cost-0b20e4eb.json | research/stack-sprints/commissions/retrieval-cost-census-corpus-budget.rn | portraits/observations/2026-09-08-1438-opus-5-retrieval-cost-judge.rn | this file
+tools: bun run renown check (five runs, zero diagnostics) | bun run research/stack-sprints/harness/lint.ts (41 records against 40 field specs, 0 issues, with the commission included) | sqlite3 against a scratch COPY of the index database, never the live one | grep, sed, cat
+measured: judgment rationale 12,507 characters carrying no renown structure at all | commission 16,391 bytes, 14 sequences, 34 rags, of which a 9,215-byte fenced prompt carries none | observation 7,893 bytes, 12 sequences, five quote-and-judgment pairs | the corpus under judgment: 1,286 documents, 79,056 sequences, 9,993 distinct rag names
+^agent-log ^retrieval-cost ^judge>}
+
+## What I did with the language, in order
+
+{<Read the tissue as three competing verdict clauses rather than three sentences. The rendered prompt gave me `^bar ^fail ^pass ^abstain` on one sequence and `^question` on another, and because they were sequences I could hold the fail condition and the abstain condition side by side and notice they both fired. In a paragraph I would have read them in order and stopped at the first. That is the whole of what renown did for me today and it decided the verdict. ^fact ^ordered>}
+
+{<Read the spine's contract clauses, which are renown sequences inside a TypeScript block comment. `{<Corpus choice, three tiers ... a worktree — this one included — is never indexed while the primary checkout is. ^contract ^corpus-choice>}` answered the question the tissue's abstain clause raised, in the code that made the choice, at the moment I needed it. This is the strongest argument for ADR-0030 I have encountered as a reader: the justification travelled with the mechanism, and no separate document had to be found or trusted. ^fact ^judgment ^confidence[0.9] ^contract-in-the-comment>}
+
+{<Checked the facts against the tree and against a copy of the index database, then wrote the judgment as a JSON string, the commission as renown with a fenced prompt, and the observation and this log as renown. Ran `bun run renown check` on each .rn file and the program's own lint.ts on the commission record. ^fact ^ordered>}
+
+## What the language made easier
+
+{<The `record:` line is doing more work than any other convention in this program. The registry, the ledger, the request and the schema are all the same shape, so lint.ts validates the law it is written in, and I could read a reading and a registry entry with the same eye and no tooling. When I wrote a commission I did not have to ask what a commission looks like; I read four field-spec records and wrote one that passed on the first attempt. ^judgment ^confidence[0.9] ^one-shape>}
+
+{<Rags let a document carry its own audit trail. Every fact in my observation names its source in a meta-tree, so the next sitting can check me without re-reading what I read. The discipline costs almost nothing to write and is the only reason a portrait built by twelve strangers is trustworthy. ^judgment ^confidence[0.85]>}
+
+## What it made harder
+
+{<The deliverable that carries the reasoning is the one artifact renown cannot see. My rationale is 12,507 characters of escaped JSON string: ten numbered findings each with a source, three proposals, one commission pointer. Every one of those would be a sequence with a rag in any other file I wrote today. As it is, a query for `doc-path-index-absent` will never find the judgment that ruled on it, and the ratchet — whose whole job is to notice that the same reasoning recurs — reads verdicts and evidence tags but never the reasoning. ^fact ^judgment ^confidence[0.9] ^the-rationale-is-opaque>}
+
+{<Quoting an evidence tag correctly costs it its queryability, and this is right and still awkward. The hazard note in my dispatch says evidence tags go in backticks without a caret, which is correct — a tag I am discussing is data, not something I am asserting about my own sequence. The consequence is that the judgment discussing five tags contains none of them as rags, which is exactly the previous paragraph's problem in miniature. Renown has no notation for mentioning a rag as opposed to using one, and the workaround is a code span, which is a markdown feature rather than a renown one. ^fact ^judgment ^confidence[0.8] ^mention-versus-use>}
+
+{<Naming is where I spent the most judgment and got the least feedback. I coined `^the-literature-has-a-bill`, `^what-he-reads-and-what-the-walk-reaches` and `^a-rule-in-the-tissue-is-the-worst-place-for-it`, following the portrait convention of naming a judgment by its opening words. They are memorable and each will almost certainly appear exactly once in the corpus forever. `renown check` validated their grammar and told me nothing about whether they were worth coining, while the recall engine already computes precisely that number — document frequency — one directory away. ^fact ^judgment ^confidence[0.8] ^df-of-one>}
+
+{<The commission's fenced prompt is 9,215 bytes of the most operationally binding text I wrote — which paths the executor may not touch, which database must never be opened, which command to run before and after — and it carries zero rags because it is inside a fence. The record above it carries 34. A query asking which open commissions forbid touching packages/ would find nothing, because the answer is in the fence. ^fact ^judgment ^confidence[0.85] ^the-fence-is-a-blind-spot>}
+
+## How I would use it differently
+
+{<I would quote the tissue clause I ruled under, by its rags, in the first line of the rationale, instead of paraphrasing it — I did this only in the middle of writing, after noticing that "the tissue's abstain clause" is not an address. And I would write the commission's boundary as rags on the record first and render the fence from them, rather than writing the fence and hoping the record agrees with it. ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<**Make a judgment a renown record rather than a JSON object: `record: judgment` with `key`, `verdict` and the rationale as ordinary sequences carrying `^fact ^source(...)`, `^idea` and the proposal rags, so the reasoning joins the corpus instead of leaving it.** sprint-core's recorded judge would read a field out of a record instead of a JSON key, which is a small change where the program already parses records for everything else. The payoff is that the ratchet could count reasoning, not just verdicts, which is the thing Klint's law actually needs. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.9] ^well-being[0.8] ^excitement[0.85]>}
+
+{<Alternative: keep JSON as the gate's input and require the judge to write a `.rn` beside it that the JSON references by path — no change to sprint-core, and the reasoning becomes queryable, at the cost of two files that can disagree. ^alt-1 ^confidence[0.5] ^salience[0.7]>}
+
+{<Alternative: leave it. A rationale is a transcript addressed to one reader, and making it queryable invites a judge to write for the query rather than for the verdict. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Give every tissue clause an id — `^clause(abstain-on-fallthrough)` — so a judgment can name which clause it ruled under and which it declined, and the ratchet can count how often each clause fires.** Today a judge writes "the tissue's abstain clause" in prose, which is a paraphrase of an address, and nobody can ask which clauses have never once decided anything. The convention already exists in the tree: the noir evaluation uses `^claim(c-001)` and `^section(s-0)` exactly this way. ^idea ^stack-change ^drift[0.05] ^confidence[0.8] ^salience[0.8] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: the judge quotes the clause verbatim in the rationale, as I did — correct and unaddressable, so no count is possible. ^alt-1 ^confidence[0.6] ^salience[0.5]>}
+
+{<Alternative: one file per tissue clause, so a path is the address — an address at the cost of the document. ^alt-2 ^confidence[0.1] ^salience[0.2]>}
+
+{<**Put a commission's operative boundary in rags on its record — `^forbids(packages)`, `^forbids(live-index)`, `^runs(spine)` — and treat the fenced prompt as the rendering of them rather than the source.** The fence must stay, because a prompt has to be dispatchable byte for byte, but the constraints inside it should be visible to a query that asks what the swarm is currently forbidden to touch. lint.ts could then check that every rag on the record appears in the fence. ^idea ^stack-change ^drift[0.1] ^confidence[0.7] ^salience[0.7] ^well-being[0.7] ^excitement[0.65]>}
+
+{<Alternative: add plain `forbids:` and `runs:` fields to the commission record and let lint.ts validate them, without inventing rags — smaller, and it loses the meta-tree's ability to name a specific path. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: the fence is correct as it stands, because any structure outside it is a second source of truth about what the executor was told, and a divergence there is worse than an unqueryable constraint. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Surface document frequency at write time, so an author learns a coinage is unique before shipping it.** `renown check` could report, for each rag in the file, how many documents in the corpus already carry it — the recall engine computes exactly this as its rarity weight, so nothing new is derived. A coinage at df 1 is not wrong; it is a decision, and today it is made blind. ^idea ^stack-change ^drift[0.05] ^confidence[0.65] ^salience[0.55] ^well-being[0.7] ^excitement[0.6]>}
+
+{<Alternative: a periodic report over the whole corpus listing every rag written exactly once, rather than a write-time signal — cheaper and later. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: do nothing. Private coinages are the point of an opaque atom, and the query-time rarity weight already rewards them. ^alt-2 ^confidence[0.3] ^salience[0.35]>}
+
+{<**Tell a judge, in the dispatch, that a mechanical clause inside a tissue is a question and not a trigger.** The abstain clause here reads "abstain when corpus-choice is largest", which is a rule; his own definition of a tissue is that it evaluates whether the test settled the question. A rule that lands in the soft half fires whether or not the question was settled, which is the failure the soft half exists to prevent — the ratchet's destination is the spine, where a rule is a gate and no judge is paid to read it. One sentence in the standing judge prompt would stop the next judge abstaining reflexively. ^idea ^prompting-change ^drift[0] ^confidence[0.7] ^salience[0.6] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: repair the tissue instead, conditioning the abstain clause on the runner-up corpus being comparable — better, and not a judge's to write. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: leave it to each judge's reading, as happened here, and accept that some judges will abstain where this one ruled. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<**Have the standing preamble say `bun run renown check <file> --json`, because the bare verb prints nothing on success and an agent cannot tell a validated file from a no-op.** All five of my check runs printed only the bun banner; I inferred success from the absence of output, which is exactly the inference the process-integrity corpus keeps catching agents getting wrong. The flag already exists — this is an instruction that has not caught up with a capability, which is the prior-art-discipline sprint's own shape. ^idea ^prompting-change ^drift[0] ^confidence[0.75] ^salience[0.5] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: make the bare verb print one line — sequences, rags, diagnostics — so the check is a measurement as well as a gate, in a program that is about measurement. ^alt-1 ^confidence[0.5] ^salience[0.45] ^stack-change ^drift[0.05]>}
+
+{<Alternative: silence on success is the correct convention and the agent should simply know it. ^alt-2 ^confidence[0.35] ^salience[0.3]>}
+
+## One thing the language did that I did not expect
+
+{<A second reading of the same sprint landed in the ledger while I was writing the judgment, with an identical inputs digest and a different value — 15,524.812 against 15,738.529. Because both are records of one shape in one append-only file, I could see in three seconds that the finding was stable and the byte stream was not, and fold that into a proposal as evidence rather than as an argument. An append-only ledger of uniform records turned a race condition into a measurement. That is the best thing renown did for me today after the contract-in-the-comment. ^fact ^judgment ^confidence[0.85] ^the-race-became-evidence>}

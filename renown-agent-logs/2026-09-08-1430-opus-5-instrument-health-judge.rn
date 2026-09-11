@@ -1,0 +1,77 @@
+#!renown/1.1
+# Agent log — judging one stack-sprints reading: what renown made cheap, and the one thing it could not hold
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, worktree .worktrees/stack-sprints on branch research/stack-sprints, 2026-09-08 from 14:30 EDT
+model: Claude Opus 5
+task: judge the instrument-health sprint's first reading against its tissue, write the commission the finding earns, and propose the spine repairs the reading exposed
+inputs: research/stack-sprints/program.rn | research/stack-sprints/requests/instrument-health-63b5cc83.rn | research/stack-sprints/readings/instrument-health.rn | research/stack-sprints/registry.rn | research/stack-sprints/spines/instrument-health.ts | research/stack-sprints/schema.rn | research/stack-sprints/harness/lint.ts and records.ts | packages/renown-recall/src/ledger.ts, analyze.ts, sprint.ts, cli.ts | specs/contracts/rag-provenance-interfaces.rn | adr/0031-renown-first-search-policy.rn | HANDOFF-plan-v2.rn | prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md | portraits/sarthak-2026-09-08-1336.rn
+outputs: research/stack-sprints/judgments/instrument-health-63b5cc83.json | research/stack-sprints/commissions/instrument-health-optimal-set-judge.rn | portraits/observations/2026-09-08-1430-opus-5-instrument-health-judge.rn | this log
+tools: bun run renown check | bun run research/stack-sprints/harness/lint.ts | bun run research/stack-sprints/spines/instrument-health.ts --root . --no-ledger | direct calls to analyzeLedger | git log
+measured: 70 rows in the optimal-sets ledger, distinct `optimal` values {null}, distinct `judge` values {null} | 6 rows in the plans ledger, newest 2026-08-28T05:14:41Z, three distinct corpus digests | 22 commits to plans/ since that date out of 362 repo-wide | 5 generated JSON reports the spine cannot see, all stamped 2026-08-28 | spine value 3 reproduced with --no-ledger | linter 23 records against 39 field specs, 0 issues
+^agent-log ^judge>}
+
+## 1 — What I did with the language, in order
+
+{<Read four renown documents before touching a fact: the program, the request, the ledger of readings, the registry. The request file is the interesting one — it is renown wrapping a fenced block that is itself the rendered prompt sprint-core hands a judge, so the document carries both the machine's view and the human's in one file, and I could see the tissue's exact bytes and the spine's canonical summary without opening two systems. That layering is the best thing about how this program is written. ^fact>}
+
+{<Left renown entirely for the middle of the work. The decisive facts were TypeScript comments, a JSON Lines file and a git log: whether a judge was designed lives in `LedgerJudge`, in a validator that throws, and in a consumer verb, none of which renown can hold today. I parsed seventy rows with bun, called `analyzeLedger` twice, and counted commits. The judgment turned on a runtime exception, not on a document. ^fact>}
+
+{<Came back to renown for the commission, and hit the one hazard that cost real time: the program's record parser scans for sequence delimiters ANYWHERE in a file, fenced blocks included, so a brief whose job is to tell an executor what record to write cannot show that record. I had to name the result record's fields in prose and point the executor at schema.rn. The workaround is honest — read the law where the law lives — but I arrived at it by reading the parser, not by being told. ^fact ^judgment ^confidence[0.9]>}
+
+{<Wrote the judgment itself as JSON, because the contract says so, and that is where the language's absence was sharpest — seven thousand eight hundred bytes of reasoning inside one string, with the paragraph breaks escaped. Then validated every renown file I wrote with `bun run renown check` (clean on the first pass for all three) and ran the program's own linter, which loads schema.rn's field specs rather than transcribing them, so my commission record was validated against the same text that specifies it. Twenty-three records, zero issues. ^fact>}
+
+## 2 — What it made easier
+
+{<The tissue as a renown document is the reason this judgment is auditable. Its bar is three sentences — fail when a declared judgment field a designed judge never filled, fail when a subject moved with no cadence, abstain when the summary cannot tell — and each sentence became a section of the rationale with its own evidence. A bar written as a threshold would have been decided by the number three against the bar zero in one line, and would have missed that one of the three flagged instruments is a false positive. Prose as the bar is slower and it is the reason the verdict says something. ^judgment ^confidence[0.9]>}
+
+{<The schema-is-the-linter design paid immediately. I wrote the commission record with exactly the eight fields the schema names and nothing else, because I had read the linter and knew an extra `authored:` line would be an unknown-field error. A schema that legislates and a linter that enforces the same text meant I could not drift, and I did not have to guess which of the repository's several record conventions applied here. ^judgment ^confidence[0.85]>}
+
+{<Reading intent out of documents I had never opened was fast because the intent was written in renown sequences inside the contract — "the optimal set as judged, the judge's identity (human or model+effort)" and "even before anyone judges" — each a sequence with its own rags, so grep for one word landed me on a whole thought rather than on a line. That is the retrieval property the language claims and it held here. ^judgment ^confidence[0.8]>}
+
+## 3 — What it made harder
+
+{<The judgment file cannot be renown, so the most reasoned artifact this sprint produced is the one thing in the tree a renown reader cannot open, cannot filter by confidence, and cannot cite by sequence. My rationale contains four judgments of different confidence — one near certain, one that rests on reading a phrase's presupposition, one that overturns a flagged instrument, one about a corroborating source I chose not to lean on — and the format flattens all four into a single untyped string. ^judgment ^confidence[0.85]>}
+
+{<Renown holds no assertion about executable behaviour. The fact that decided this sprint is "the verb built to read this file throws on it", and there is no way to write that in a sequence such that anything checks it. The contract says what the analyze verb computes; nothing in the tree says whether it can. Every finding of this shape will keep being found by an agent running the code by hand. ^judgment ^confidence[0.85]>}
+
+{<A `generated:` line means two different things and the language does not distinguish them. In a machine-written artifact it is a stamp; in HANDOFF-plan-v2.rn it is the prose sentence "generated: 2026-08-19, at PLAN v2 ratification" inside a human-handoff record. A spine that keys on the field name alone must misclassify one of the two, and it did. ^judgment ^confidence[0.9]>}
+
+## 4 — How I would use it differently
+
+{<I would have opened the consumer before the producer. I spent my first pass establishing that seventy rows are null, which the summary already said, and my second pass finding out that the verb built to read those rows cannot run — which is the finding. For an instrument-health question the order is: find the declared reader, run it, then count rows. The count is the symptom; the reader's exit status is the diagnosis. ^judgment ^confidence[0.85]>}
+
+{<I would write the rationale's sections as renown first and serialize to the JSON string last, rather than composing prose directly into an escaped string. I did it the wrong way round and had to repair literal backslash-n sequences into real newlines before the harvester could see my commission and proposal lines at all — a bug that would have silently dropped three proposals and one commission from the program's records. ^judgment ^confidence[0.9]>}
+
+## 5 — Ideas
+
+{<**Measure an instrument's health by running the reader it declares, not by counting its rows.** The instrument-health spine reports row count, judged fraction and age; the fact that decided this sprint was that `analyzeLedger` throws on the live ledger while returning exact rationals on the committed fixture. A spine that, for each instrument, invoked its declared consumer in a subprocess and recorded ran-or-threw would have printed a `consumer-fails` evidence tag and made this judgment deterministic on day one — which is precisely the ratchet the program exists to turn. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.9] ^well-being[0.8] ^excitement[0.9]>}
+
+{<Alternative: leave the spine alone and let the tissue instruct the judge to run the consumer, keeping the judgment soft while the pattern is only one sprint old. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: declare the consumer in the registry beside the instrument rather than in the spine, so a new ledger names its own reader when it is added. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**A tissue's escape clause should name the artifact that settles it.** This tissue excuses an unjudged instrument when "no judge was ever meant to sit in its loop" — a question about design intent that no spine can answer and that took me four source files to settle. Had the clause read "decided by whether a consumer of the declared field exists and fails without it", the same verdict would have followed from one command. His own definition of the tissue is that it judges the test; a tissue that names its deciding artifact judges the test and hands the ratchet its next candidate in the same sentence. ^idea ^prompting-change ^drift[0.02] ^confidence[0.8] ^salience[0.8] ^well-being[0.85] ^excitement[0.75]>}
+
+{<Alternative: keep escape clauses open-ended and require the judge to name, in the rationale, the artifact it used to settle them — the ratchet then harvests the artifact rather than the tissue naming it in advance. ^alt-1 ^confidence[0.55] ^salience[0.65]>}
+
+{<Alternative: forbid escape clauses entirely and make every exemption an explicit allowlist entry in the registry, so an unjudged instrument is excused by a reviewed line and not by a judge's reading. ^alt-2 ^confidence[0.3] ^salience[0.45]>}
+
+{<**Let a judgment carry a renown sidecar beside its JSON — the JSON for sprint-core, the sequences for the reader.** The rationale I wrote is the densest reasoning this sprint produced and it lives in an escaped string that the viewer cannot render, `renown check` cannot validate, confidence scalars cannot annotate, and no later document can cite by sequence. A sidecar at judgments/<noun>-<key>.rn carrying the same paragraphs as sequences with their own confidences would put the judge's reasoning into the-corpus without touching sprint-core's contract at all. ^idea ^stack-change ^drift[0.1] ^confidence[0.75] ^salience[0.75] ^well-being[0.8] ^excitement[0.8]>}
+
+{<Alternative: keep the JSON alone and have the cycle render judgments into findings.rn as sequences, so the reasoning enters the-corpus generated rather than authored. ^alt-1 ^confidence[0.5] ^salience[0.6]>}
+
+{<Alternative: change sprint-core to accept a renown judgment directly and parse the verdict out of a rag, making the sidecar the only file — a bigger change to a shipped package for the same reading benefit. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Give generated artifacts a record kind that names their producer.** A `generated:` field alone is ambiguous between a machine stamp and a human sentence about a date, and that ambiguity is the whole of this reading's false positive. A `record: generated` carrying the command that rewrites the file would let any probe ask a document whether anything regenerates it, and would let a reader of a stale artifact learn how to refresh it in the same line. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.6] ^well-being[0.75] ^excitement[0.65]>}
+
+{<Alternative: keep the field and require generated artifacts to carry a `regenerated-by:` line beside it, a convention rather than a record kind. ^alt-1 ^confidence[0.6] ^salience[0.55]>}
+
+{<Alternative: leave the documents alone and have each producer register its outputs in one manifest, so the tree learns what is generated from the writers rather than from the written. ^alt-2 ^confidence[0.35] ^salience[0.45]>}
+
+{<**Make the record parser fence-aware, or say plainly in the schema that it is not.** A commission's job is to tell an executor what record to append, and it cannot show that record, because the parser scans for sequence delimiters inside fenced blocks too — so a template with placeholder values would be linted as a real record with a non-numeric `before` field. I found this by reading the parser. Every author of a brief in this program will meet it, and one line in schema.rn would cost nothing. ^idea ^stack-change ^drift[0.05] ^confidence[0.7] ^salience[0.35] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: document the hazard in the judge prompt rather than in the schema, since the judge is the only author of commissions today. ^alt-1 ^confidence[0.55] ^salience[0.3]>}
+
+{<Alternative: teach the linter to skip fenced regions, which is the correct fix and a change to a parser two research programs share. ^alt-2 ^confidence[0.45] ^salience[0.35]>}

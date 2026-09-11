@@ -1,0 +1,77 @@
+#!renown/1.1
+# Judgment request — instrument-health, key 63b5cc83
+
+{<record: judgment-request
+schema: soverain/stack-sprints-request@1
+sprint: instrument-health
+key: 63b5cc83877992927e5de27c0c152595753227cad754cf08b153315803669fec
+ordinal: 0
+evidence: measured stale-instrument-present unjudged-instrument-present
+tissue-digest: 03a6f434c089435bb25756f67522c9e05d15163d554bd6ee4ed13c1e3cf3bf81
+inputs-digest: 432b6f64fef14f2aa9d79cea78919c787d6bbe296ea755e85e3517e4122a0228
+spine-digest: c131346db5fdfbd68877156e6192befb28f88a8cd7ad67d3b913187ad8dfe83c
+exit-code: 0
+answer: write research/stack-sprints/judgments/instrument-health-63b5cc83.json as one JSON object {"key": "<the key above>", "verdict": "pass" | "fail" | "abstain", "rationale": "<text>"}; fail is a finding; a rationale line beginning SPRINT-COMMISSION: names a brief you wrote under research/stack-sprints/commissions/ (schema.rn, record commission, fenced prompt); a rationale line beginning SPRINT-PROPOSAL: is a spine improvement
+^judgment-request ^open>}
+
+## The prompt, as sprint-core renders it
+
+```
+# Sprint tissue judgment
+
+Judge whether the deterministic step result satisfies the authored tissue. Judgment may reject or abstain; it cannot override the deterministic gate.
+
+## Tissue
+
+#!renown/1.1
+# Tissue — instrument-health
+
+{<What the spine measured. Every JSONL ledger and every generated renown artifact in the tree, outside dependencies, worktrees and fixtures: its row count, the fraction of rows a judge filled where the ledger declares judge fields, and the age of its newest row or generated stamp. The value is the count of instruments that are unjudged (under half of rows judged) or stale (older than the stale window, seven days by default). The evidence tags say whether either class is present. ^measured>}
+
+{<The question you answer. Is an instrument in this tree producing something nobody reads? An instrument that has never been judged is not a defect if no judge was ever meant to sit in its loop and the record says so honestly; it is a finding when a judgment field exists because a judgment was designed and then never scheduled. A stale instrument is a finding when the thing it measures has moved since it last ran — commits, corpus growth, a new sprint — and not when nothing it measures has changed. ^question>}
+
+{<Fail when at least one instrument carries a declared judgment field that a designed judge has never filled, or when an instrument's subject has changed since it last ran and no cadence exists to run it. Pass when every flagged instrument is either honestly unjudged by design or measures something that has not moved. Abstain when the summary cannot tell you whether the subject moved — and say what reading would. ^bar ^fail ^pass ^abstain>}
+
+{<Experiments worth commissioning on a fail. A judge for the optimal-sets ledger: an Opus 5 agent that, for a sample of unjudged rows, writes the optimal set and names itself, so the ledger's `optimal` and `judge` fields stop being null and the recall sprint's structure-alone number gains a second leg. A cadence for any stale instrument: the smallest hook or scheduled task that re-runs it when its subject changes, measured by this spine's stale count falling. A retirement: an instrument whose subject is gone is deleted with its history preserved, and the count falls honestly. ^experiments>}
+
+{<Propose a spine change when the instrument list is wrong — a fixture counted as an instrument, an instrument missed, a judged field the ledger declares that this spine's table does not know. Begin such lines with SPRINT-PROPOSAL. Name any brief you write with a line beginning SPRINT-COMMISSION and the brief's path. ^propose ^commission>}
+
+
+## Evidence
+
+measured
+stale-instrument-present
+unjudged-instrument-present
+
+## Process result
+
+- Exit code: 0
+- Signal: none
+- Timed out: false
+
+Emit exactly one JSON object with keys verdict and rationale, and nothing else. The verdict must be pass, fail, or abstain. Emit verdict abstain when the evidence does not settle the question.
+
+To suggest a spine improvement, begin a line of the rationale with `SPRINT-PROPOSAL: `.
+```
+
+## The spine's summary — the last 4096 bytes of its stdout, which the rendered prompt omits
+
+```
+SPRINT-EVIDENCE: measured
+SPRINT-EVIDENCE: stale-instrument-present
+SPRINT-EVIDENCE: unjudged-instrument-present
+{<record: reading-summary
+sprint: instrument-health
+metric: unjudged-or-stale-instruments
+value: 3
+unit: count
+direction: lower
+instruments: 7
+oldest-age: under-a-month
+stale: 2
+stale-names: HANDOFF-plan-v2.rn,optimal-sets.plans.jsonl
+unjudged: 2
+unjudged-names: optimal-sets.jsonl,optimal-sets.plans.jsonl
+evidence: measured stale-instrument-present unjudged-instrument-present
+^reading-summary>}
+```

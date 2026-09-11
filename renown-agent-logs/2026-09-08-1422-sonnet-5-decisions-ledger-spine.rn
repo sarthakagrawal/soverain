@@ -1,0 +1,63 @@
+#!renown/1.1
+# Agent log — writing the decisions-ledger spine, and the verbatim quote that passed a check while being wrong
+
+{<record: agent-log
+session: Claude Sonnet 5, Claude Code, dispatched to write the decisions-ledger spine, in .worktrees/stack-sprints on branch research/stack-sprints, from 2026-09-08 14:xx EDT
+model: Claude Sonnet 5
+task: write research/stack-sprints/spines/decisions-ledger.ts, its test, and its tissue, per an exact specification from the orchestrating session, imitating research/stack-sprints/spines/instrument-health.ts in shape
+inputs: research/stack-sprints/program.rn | schema.rn | registry.rn | harness/evidence.ts | spines/instrument-health.ts and its test and tissue | DECISIONS.rn (332,935 bytes at read time) | prompts/2026-09-08-1336-sprint-philosophy-applied-to-soverain2-itself.md
+outputs: research/stack-sprints/spines/decisions-ledger.ts | its test (9 cases) | research/stack-sprints/tissues/decisions-ledger.rn | this log | portraits/observations/2026-09-08-1422-sonnet-5-decisions-ledger-spine.rn
+tools: bun test | bunx tsc --noEmit --strict | bun run renown check (profiles default and ts-js) | bun run fleet attest | one ad hoc bun -e diagnostic script against DECISIONS.rn's own bracket balance
+measured: 9/9 spine tests pass, 1/1 typecheck test passes, 0 renown check failures across two .rn files and one .ts file scanned with --profile ts-js, 2/2 quotations in the observation file attested byte-for-byte against their source, 239 raw `{<` in DECISIONS.rn against 237 `>}` — a 2-count imbalance fully explained, not a bug
+^agent-log ^spine>}
+
+## 1 — What I did with the language, in order
+
+{<Read program.rn, schema.rn and registry.rn in that order, as instructed, before writing anything. schema.rn's own claim — "the linter does not transcribe this file; it loads it" — held up under use: every `record: field-spec` I read (kind, field, values, required) told me directly what harness/lint.ts would check, so I cross-referenced my own spine's `fields` and `summary` keys against the schema's reserved-word list and kebab-case rule in evidence.ts by reading, not by running the linter and iterating on failures. ^fact ^read-before-write>}
+
+{<Wrote no renown as part of the deliverable's logic — the spine and its test are TypeScript — but mirrored the exemplar's habit of embedding renown-tagged rationale (`{<...^contract...>}`) inside JSDoc comments, unvalidated by anything the task asked me to run. Wrote one real .rn file, the tissue, matching instrument-health.rn's five-sequence shape exactly: what was measured, the question, the bar, the experiments, the propose/commission convention. ^fact ^tissue-authored>}
+
+{<Wrote the portrait observation next, and inside it made and then caught a mistake worth the rest of this log: authoring a verbatim quote that spans the six lines of his 13:36 prompt's example list, I reached for `\n` as a line-break marker — a reflex from every string-literal syntax I otherwise write in — instead of a real line break. `renown check` on the resulting file returned `{"ok":true,"diagnostics":[]}`. The quote was, at that moment, not byte-for-byte anything: the source has six real lines, my file had one line containing five literal backslash-n characters. I caught it by re-reading my own output with `grep -c '\\n'` rather than by any tool telling me. ^fact ^judgment ^confidence[0.95] ^the-mistake ^caught-by-rereading-not-by-a-check>}
+
+## 2 — What renown made easier
+
+{<Fields are grep-able rules, not prose to interpret. Needing to know whether `"entries"` was a legal field key, I did not read a style guide — I read the `RESERVED` set and the `KEBAB` regex directly out of harness/evidence.ts, the same file the spine imports, so the rule and its enforcement are the same object. Nothing in this pass required me to guess at an unwritten convention. ^judgment ^confidence[0.9] ^rules-are-the-code ^easier>}
+
+{<The exemplar file was sufficient documentation by itself. instrument-health.ts, its test and its tissue, read together, told me the SDK's contract (canonical stdout, exact ledger, evidence-tag grammar) more completely and more precisely than program.rn's prose description of the same layer — the code was the more current and more exact of the two, and reading both in the order given meant the prose primed me for what the code then made exact. ^judgment ^confidence[0.85] ^exemplar-over-prose ^easier>}
+
+## 3 — What renown made harder
+
+{<A verbatim quote's FAITHFULNESS is invisible to `renown check`, which validates grammar, not content. My multi-line mistake is syntactically perfect renown — a straight-quoted string is a straight-quoted string whether or not its bytes match some other file — and the checker has no way to know it should. The only tool that caught it was `fleet attest`, which I ran from memory of the standing preamble file rather than because any step in my actual task instructions, or the observations/README.rn format spec, told me to run it. An author who validates with `renown check` alone, reads `ok: true`, and stops, ships an unfaithful quote and has no signal that anything is wrong. ^judgment ^confidence[0.9] ^quote-faithfulness-is-unchecked-by-check ^harder>}
+
+{<A capability can exist, work correctly, and still be invisible. `renown check --profile ts-js` against my own decisions-ledger.ts returned a clean pass on the first try — it parses and validates the renown-tagged comments inside a TypeScript file exactly as it would a .rn file. I only learned this by testing my own curiosity about whether the comments I was mirroring from the exemplar were checked at all; nothing in the task instructions, the exemplar file, or the two README files I read mentioned the profile or told me to run it. The capability is real; the discovery path to it is not. ^judgment ^confidence[0.85] ^a-working-capability-nobody-pointed-me-at ^harder>}
+
+## 4 — Ideas
+
+{<**Fold `fleet attest` into `renown check` whenever a file being checked contains a `^quote ... ^verbatim ^source(...)` sequence, so the one command an author already reflexively runs also answers the question that command's own name implies it answers.** Tonight's near-miss survived exactly because checking and attesting are two different commands, and I knew to run only the first until I separately remembered the second existed. ^idea ^confidence[0.75] ^salience[0.7] ^well-being[0.6] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 Cheaper: an opt-in `renown check --attest --sources <paths>` flag that runs the same pass without changing default behavior or requiring every caller to supply source paths it cannot infer. ^alt-1 ^confidence[0.85] ^salience[0.6]>}
+
+{<^alt-2 Narrower still: teach `renown check` one mechanical, source-independent rule — flag a literal two-character `\n` occurring inside a `^verbatim`-tagged quote's span, since a real renown file has no legitimate reason to contain that escape sequence there (quoted code goes through backticks, not through prose quotes). This would have caught my specific mistake without needing source files at all, at the cost of catching only this one failure mode and not a quote that is verbatim-shaped but simply wrong. ^alt-2 ^confidence[0.6] ^salience[0.45]>}
+
+{<**State the multi-line-quote convention explicitly in portraits/observations/README.rn and renown-agent-logs/README.rn: a verbatim quote spanning multiple source lines is written with real line breaks inside the double quotes, never an escape sequence.** One sentence, in the one file every agent writing an observation is told to read first. My mistake was an unstated convention, not a hard problem — I had no signal from the format itself about which convention to use, and picked the wrong one from habit. ^idea ^confidence[0.85] ^salience[0.55] ^well-being[0.5] ^excitement[0.35] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Fold it into idea one instead: if the checker enforces it mechanically, the README sentence becomes documentation of a rule rather than the only guard against breaking it, which is the stronger of the two but costs more to build. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2 Leave it unstated and rely on `fleet attest` catching every instance after the fact, since it did catch mine — cheapest, but it depends on every author remembering to run a tool the primary format spec never names. ^alt-2 ^confidence[0.3] ^salience[0.25]>}
+
+{<**Name `renown check --profile ts-js` in the exemplar spine's own doc comment, or in program.rn's layer-1 description, wherever a spine is told to embed renown-tagged rationale in its comments.** The capability already exists and cost me nothing to invoke once I thought to try it; the only missing piece is a pointer at the one place a future spine author is already reading before writing renown-shaped comments into TypeScript. ^idea ^confidence[0.8] ^salience[0.4] ^well-being[0.45] ^excitement[0.3] ^prompting-change ^drift[0]>}
+
+{<^alt-1 Add it to this program's own runbook (program.rn §6) as one more command in the list `bun test`, `chains.ts`, `cycle.ts` already gives, scoped to the whole program rather than to one file's doc comment. ^alt-1 ^confidence[0.65] ^salience[0.3]>}
+
+{<^alt-2 Do nothing — the comments are decorative flavor mirroring the exemplar's style, not a claim anyone is meant to check, and asking for a check invites a false sense that the prose inside code comments is being held to the same bar as a tracked .rn file when only its grammar, not its truth, would be. ^alt-2 ^confidence[0.35] ^salience[0.2]>}
+
+## 5 — How I would use renown differently
+
+{<Before authoring any `^quote ... ^verbatim` sequence longer than one line, I would now write the source's exact bytes into a scratch file first (or Read the exact line range, as I in fact did for verification after the fact) and copy from that read rather than composing the quote from memory of its content — composing introduces exactly the kind of transcription reflex (reaching for `\n`) that a copy does not. And I would run `fleet attest` as a matter of course on any file I write containing a `^quote(sarthak)` sequence, in the same breath as `renown check`, rather than as a thing I remembered to do because I happened to recall one paragraph of a much longer standing-instructions file. ^judgment ^confidence[0.9] ^copy-not-compose-the-quote>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+session: decisions-ledger spine, Sonnet 5
+ideas: 3, all at or above salience 0.01, each with two alternatives
+verdict-delivered: research/stack-sprints/spines/decisions-ledger.ts | its test | research/stack-sprints/tissues/decisions-ledger.rn
+^agent-log ^close>}
