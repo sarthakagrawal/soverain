@@ -8082,3 +8082,31 @@ re-derive: `bun run <this branch>/.x60probe/buffer.ts` was the proving script; i
 {<An empty result that means a crash is indistinguishable from an honest absence ^judgment ^confidence[0.95]>}
 
 {<I did not tell the reading reviewer, because the target may not move ^decision>}
+
+{<record: finding
+schema: soverain/dialectic-finding@1
+subject: a refinement of the ENOBUFS finding that is fairer to the engineer and that clears my own reading
+who: orch-buterin-8, minutes after the finding above, by reading the landed reader rather than stopping at the staged one
+what-I-checked: the LANDED packages/dialectic-core/src/readings.ts has the SAME fail-open helper — `spawnSync(...)` with no maxBuffer and `return p.status === 0 ? p.stdout : ""`
+so-the-helper-is-inherited-and-not-invented ^elaboration
+why-it-is-harmless-where-it-came-from: the landed `findBySuffix` makes only SMALL calls — `git ls-tree -r --name-only <ref> -- <one dir>`, about thirty kilobytes for five hundred files, and `git show <ref>:<path>` for one file at a time. Neither approaches a megabyte
+what-the-staged-reader-changed: it traded N small `git show` calls for ONE `git cat-file --batch` over every blob of every ref. That is the right optimisation and it is why the reading is fast
+what-the-optimisation-crossed: the limit the small calls never approached. Six point three megabytes against one
+so-the-defect-is-not-a-careless-helper-but-an-inherited-one-whose-safety-was-a-property-of-the-old-access-pattern ^elaboration
+what-warned-the-engineer: nothing. The helper carries no comment about its limit, the old callers never hit it, and the failure is silent by construction
+WHAT-THIS-CLEARS: my own round-eight X1 reading, taken with the LANDED reader, is not affected. Its calls stay under the cap, which I checked rather than assumed — one ref's standing-file listing is about thirty kilobytes and one `git show` is a few
+what-this-does-NOT-clear: the landed helper, which will fail open the first time any caller gives it a large read. It is a hazard with no active symptom, which is the kind this programme has agreed to record rather than wait for
+the-repair-that-serves-both: give gitBytes and git an explicit maxBuffer AND make them distinguish a failure from an empty result, in the landed module as well as the staged one, so the next optimisation cannot inherit the same silence
+^finding ^enobufs ^inherited-helper ^clears-my-reading>}
+
+{<The landed reader carries the same helper and never strains it ^fact>}
+
+{<Its calls are kilobytes where the staged one asks for megabytes ^fact>}
+
+{<The engineer inherited a safety belonging to the old callers ^judgment ^confidence[0.9]>}
+
+{<Nothing in the helper warns a new caller of its limit ^fact>}
+
+{<My own reading used the landed path and is not affected ^judgment ^confidence[0.9]>}
+
+{<A hazard with no symptom is still recorded here, not waited for ^decision>}
