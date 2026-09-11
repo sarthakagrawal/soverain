@@ -1,0 +1,484 @@
+#!renown/1.1
+# dialectical-development tool review — what was reused, what was rebuilt, and what the tools could not do
+
+{<record: tool-review
+schema: soverain/dialectic-tool-review@1
+program: dialectical-development (his directive of 2026-09-08 15:32)
+reviewer: t6-tool-review, Claude Opus 5, the same-scope subagent named by plans/PLAN_dialectical-development_20260908.rn T6
+reviewed-at: c0a2b1d on build/dialectical-development, 2026-09-11T22:08:23Z (the clock was read in its own command, `date -u`, before this record was written; 18:08 EDT)
+worktree: /Users/atlantic-01/dev/soverain2/.worktrees/dd-t6-tool-review
+grounding: {"ok":true,"policyDigest":"aeb8e4b01781921748b5960ab2ba5366ab7ff744c1f9ef4bf34098f3057ef411","workspaceId":"ws:5a4ad885d57fc2b1c6797abb33125aebf294c62cbfb321f4e5ce74626680a371","groundingRevision":"1","planDigest":"3626bdc6258812fa7739ee22c00ef51ffa1880c0044c8424febd77d3fbec6544","decisions":3553,"writeSubtrees":["dialectic/approval","dialectic/approval/corpus-philosophy-of-right-preface","dialectic/approval/process-load-guard","dialectic/approval/process-prior-round-files","dialectic/approval/process-read-against","dialectic/approval/process-round-cap","dialectic/approval/process-template-repairs-2","dialectic/approval/process-template-repairs-3","dialectic/approval/process-void-rule","dialectic/approval/process-void-rule-general","dialectic/approval/rag-dialectical-development","dialectic/approval/rag-hegelian-dialectic","dialectic/approval/rag-loyal-opposition","dialectic/approval/soul-berners-lee","dialectic/approval/soul-buterin","dialectic/approval/soul-dennett","dialectic/approval/soul-gandhi","dialectic/approval/soul-lincoln","portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
+excursion: reviews/ is outside the grounding template's write set — declared here. scopes/dialectic/loyal-opposition.ts grants dialectic/approval plus the standing two; this file exceeds that grant by exactly one path, reviews/dialectical-development-tool-review.rn. No scope template under scopes/dialectic/ grants reviews/ at all, which is finding one about the tools.
+read-set: prompts/2026-09-08-1532-dialectical-development-loyal-opposition-five-souls.md | plans/PLAN_dialectical-development_20260908.rn | adr/0050-dialectical-development.rn with its 2026-09-10 amendment | rags/README.rn | packages/dialectic-core/{package.json,src/*.ts} and the test directory listing | packages/sprint-core/src/{judge,series}.ts | packages/renown-core/src/index.ts | packages/renown-index/src/{indexer,query}.ts | packages/harkness-core via scopes/dialectic/_shared.ts | research/process-integrity/harness/{records,score,lint}.ts | scopes/dialectic/*.ts | dialectic/orchestration/root/amendments.rn (607 lines, read whole) | dialectic/orchestration/root/evidence/{t5-x1-reread.rn,t5-x2-reread.rn} | dialectic/receipts/{approvals-census-t5.rn,writ-snapshots.rn,rag-dialectical-development/separation.rn} | dialectic/approval/*/approval*.rn verdict lines | dialectic/prompts/{render.ts,orchestrate.ts,role-*.md listing} | git show dd/orch-experiments:dialectic/experiments/registry.rn (7503 lines, read by record header, carry lines and tail) | git show dd/system-dialectic-core-build-a:dialectic/build-a/system-dialectic-core/build-record.rn | git show f0d09d7 and 888ee0b | git log 3bb8a0e..c0a2b1d -- packages/ scopes/
+method: reuse established by grepping every import in packages/dialectic-core/src against the workspace package list and by reading packages/dialectic-core/package.json's dependency block; recreation established by diffing each landed module's job against the module in another package that already did it; gaps taken from the records' own words, never inferred — the registry's carry lines c1 to c55, the root ledger, the T5 evidence files and the census; the mechanism's numbers recomputed here by running `bun run packages/dialectic-core/src/cli.ts gate-rate --json` at c0a2b1d and counting verdicts per round from its rows, and by `grep -rn '^verdict:' dialectic/approval/`; every claim carries the file and line it was read at.
+verdict-in-one-line: the tools carried the law, the wall and the projection and never carried the record, the judge or the receipt — so the program built a checker that works and a bookkeeping layer that had to be repaired by the readers it was meant to convince.
+^tool-review ^t6>}
+
+## 0 — His words, kept whole in records so that none of his bytes moved
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: prompt of 2026-09-08 15:32 EDT, prompts/2026-09-08-1532-dialectical-development-loyal-opposition-five-souls.md, line 13
+text: any such redesigns must be evaluated by a subagent you call with the same scope to review the final work product and how it uses tools to their best ability or not and how tools that exist were not sufficient for this build such that you had to built a local solution and explain why and what went well and what can be learned
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-1532)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: the same prompt, line 13
+text: you are actively required to recreate anything if you can do it better in a way native to the workflow described here
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-1532)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: the same prompt, line 11
+text: when you falsify the null hypothesis, implement the engineering approach that it requires immediately
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-1532)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: the same prompt, line 11
+text: trying out all things built in memore iteratively to identify the ones that are most useful to you
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-1532)>}
+
+{<record: quotation
+schema: soverain/quotation@1
+author: Sarthak
+work: the same prompt, line 13
+text: p-value 0.15 (not 0.05 because we have a stronger restriction on what counts as significant; that is not an invariant and can itself be tested in this system)
+^quotation ^verbatim ^quote(sarthak) ^source(prompt-1532)>}
+
+{<This file is the review the first quotation above commissions ^fact ^t6>}
+
+{<It answers his five clauses: {<what was reused>}; {<what was rebuilt, and why>}; {<what the tools could not do>}; {<what can be learned>} ^fact ^t6>}
+
+{<His second quotation licences recreation; his first bills for it ^judgment ^confidence[0.9]>}
+
+## 1 — What was reused
+
+{<One workspace dependency is declared, at packages/dialectic-core/package.json:25 ^finding ^reused>}
+
+{<It is @soverain/renown-core, and there is no other ^fact>}
+
+{<Three modules import it: units.ts:32, chain.ts:28, cli.ts:25 ^finding ^reused>}
+
+{<What they take is the parser and the projection: {<parseDocument and the sequence graph>}, {<writtenTags for the level-0 rags>}, {<stripDocument and markdownProfile for what a reader sees>} ^finding ^reused>}
+
+{<The law is a pure function over that graph, not a second parser ^judgment ^confidence[0.95]>}
+
+{<renown-index is the validator every agent ran, mapped at package.json:17 ^finding ^reused>}
+
+{<Reviewers recorded its exits by command number, as at dialectic/review/x12-packet-title/sol-review-3.rn:24 ^finding ^reused>}
+
+{<harkness-core is imported by the scope templates at scopes/dialectic/_shared.ts:26 ^finding ^reused>}
+
+{<All eight templates are built by one function, _shared.ts:55, from subtree globs ^finding ^reused>}
+
+{<Write grants stay representable in the native launcher, _shared.ts:16 ^judgment ^confidence[0.85]>}
+
+{<The ground() of harkness-run is reused by its OUTPUT and not by import ^finding ^reused>}
+
+{<Every build, orchestration and approval record carries a grounding line ^fact>}
+
+{<separation.ts:94 parses that JSON for principal, policy and enforcement ^finding ^reused>}
+
+{<So the wall is proved from a string an agent pasted ^judgment ^confidence[0.8]>}
+
+{<writ was reused as a desk, dialectic/receipts/writ-snapshots.rn:23 ^finding ^reused>}
+
+{<Six snapshots were taken, members rising from 219 to 920 ^fact>}
+
+{<The system build tried writ for the run record and refused it ^finding ^reused>}
+
+{<Its reason, from that build record: {<a desk froze the directory well>}, {<git already gives that digest>}, {<a desk would add two tracked files>} ^finding ^reused>}
+
+{<memore was tried: four records were written as mems and checked clean ^finding ^reused>}
+
+{<It was refused because a run's order is fixed ^finding ^reused>}
+
+{<Its shares would have been numbers nobody measured ^fact>}
+
+{<Refusing a tool with its evidence kept is what his memore clause asked ^judgment ^confidence[0.85]>}
+
+{<athena is in no package here: grep finds it in plans and prose ^finding ^reused>}
+
+{<One rule was taken from it, kept at rags/README.rn:64 ^finding ^reused>}
+
+{<An item counts only if a blind judge cannot answer it unaided ^fact>}
+
+{<The portrait's reading stands: athena contributed philosophy and approach ^judgment ^confidence[0.8]>}
+
+## 2 — What was recreated, and why
+
+{<Fifteen modules sit under packages/dialectic-core/src at c0a2b1d ^fact>}
+
+{<Four are new, with nothing in the workspace to shadow ^finding ^recreated>}
+
+{<units.ts is the law, which did not exist before his prompt ^finding ^recreated>}
+
+{<experiment.ts holds exact Fisher, binomial and permutation as rationals ^finding ^recreated>}
+
+{<Nothing else has them: grep for fisher hits only this package ^finding ^recreated>}
+
+{<gate-rate.ts reads review verdicts back from the object store ^finding ^recreated>}
+
+{<staged.ts reads the staged blobs for the pre-commit hook ^finding ^recreated>}
+
+{<Three recreations shadow something that existed, and two give no reason ^finding ^recreated>}
+
+{<The judge. sprint-core/src/judge.ts already had an injected judge with provenance ^finding ^recreated>}
+
+{<comprehend.ts:34 takes a shell STRING instead, run at comprehend.ts:91 ^finding ^recreated>}
+
+{<sprint-core appears only in a comment, comprehend.ts:7, never as an import ^finding ^recreated>}
+
+{<A judge identity read from a command string defeated five rounds ^finding ^recreated>}
+
+{<That is where the burden of proof he set went unpaid ^judgment ^confidence[0.85]>}
+
+{<The corpus index. renown-index already indexes a corpus at indexer.ts:702 ^finding ^recreated>}
+
+{<chain.ts:25 reads the filesystem itself and builds its own graph ^finding ^recreated>}
+
+{<A reason is given at chain.ts:5, about the law and not the index ^finding ^recreated>}
+
+{<The law needs an acyclic rag-to-file edge the index does not model ^judgment ^confidence[0.75]>}
+
+{<So this recreation is defensible and its comparison was never written ^judgment ^confidence[0.8]>}
+
+{<The record reader was recreated three times, in three incompatible ways ^finding ^recreated>}
+
+{<readings.ts:29 uses one regular expression; gate-rate.ts:125 another, with a scanner ^finding ^recreated>}
+
+{<separation.ts:97 reads a line prefix; units.ts:80 asks the parsed sequence ^finding ^recreated>}
+
+{<A record parser existed at research/process-integrity/harness/records.ts:16 ^finding ^recreated>}
+
+{<No record gives a reason for any of the three ^finding ^recreated>}
+
+{<A verdict parse captured a semicolon and dropped a real return ^finding ^recreated>}
+
+{<That moved an experiment's p-value, and could have flipped it ^fact>}
+
+{<A gate decided by punctuation is what one parser per caller buys ^judgment ^confidence[0.9]>}
+
+{<The repair is OWED, not built: adr/0050-dialectical-development.rn:42 says so ^finding ^recreated>}
+
+{<package.json:24 declares arktype and no module imports it ^finding ^recreated>}
+
+{<The plan named sprint-core as a tool build A starts from, PLAN_dialectical-development_20260908.rn:45 ^finding ^recreated>}
+
+{<Not one line of it is imported anywhere in this program ^finding ^recreated>}
+
+{<The tool-first build was tool-first about renown and harkness alone ^judgment ^confidence[0.9]>}
+
+## 3 — What the existing tools could not do
+
+{<The track carried fifty-five items it could not do itself ^finding ^gap>}
+
+{<Its own counter failed twice: c23 and c24 each name two carries ^finding ^gap>}
+
+{<A handoff list that cannot number itself is the recurring shape ^judgment ^confidence[0.85]>}
+
+{<Three nulls fell in the X1 readers in one afternoon ^finding ^gap>}
+
+{<One: a complying agent scored absent, its filenames carrying the model ^finding ^gap>}
+
+{<Two: six ids are drawn twice, so the verb counted 143 for 137 ^finding ^gap>}
+
+{<Three: neither reader had a rule for a finished agent without files ^finding ^gap>}
+
+{<All three became X60 on the track, which is his obligation working ^fact>}
+
+{<The reader of the track can never score a miss ^finding ^gap>}
+
+{<It calls every fileless dispatched row pending, forever ^fact>}
+
+{<An instrument that cannot register its own event is not a reading ^judgment ^confidence[0.9]>}
+
+{<The hook of X13 closed X2's sample by blocking an unlawful draft ^finding ^gap>}
+
+{<The one clean datum left is a preserved hook report, 7 of 195 ^fact>}
+
+{<An engineering built at registration can destroy its own null's arms ^judgment ^confidence[0.9]>}
+
+{<candidate.txt has four shapes across eight runs and no schema ^finding ^gap>}
+
+{<A receipt parsing four forms waits for the fifth ^judgment ^confidence[0.85]>}
+
+{<Three process approvals pin no candidate at all ^finding ^gap>}
+
+{<They are read-against, round-cap and template-repairs-2 ^fact>}
+
+{<Their bytes are recoverable one file away, never from the record ^fact>}
+
+{<X55 asks whose subject the law is ^finding ^gap>}
+
+{<The root will not rule it alone ^fact>}
+
+{<Three statements disagree: {<his bytes name one rag>}, {<the ADR every rag file>}, {<the prompts every file>} ^finding ^gap>}
+
+{<The hook sits between them, checking three prefixes at staged.ts:18 ^fact>}
+
+{<Inside those prefixes 0 of 6272 sequences break the law ^fact>}
+
+{<Outside them 486 of 2365 do ^fact>}
+
+{<It blocked a gate: four findings nobody was permitted to repair ^finding ^gap>}
+
+{<X22 found the escape hatch: X12 gives headings, X13 prices sequences ^finding ^gap>}
+
+{<Heading words measured 0, 297 and 319 across one run ^fact>}
+
+{<Two landed repairs interacted to make prose free ^finding ^gap>}
+
+{<Neither could have shown it alone ^judgment ^confidence[0.85]>}
+
+{<render.ts writes its output last, at render.ts:167, after three early exits ^finding ^gap>}
+
+{<A refused render leaves whatever bytes sat at the rendered path ^finding ^gap>}
+
+{<f0d09d7 committed a ten-line resume as a rendered orchestrator prompt ^fact>}
+
+{<888ee0b repaired it with 239 lines and named the cause ^fact>}
+
+{<A generator that fails open leaves its commit message the only receipt ^judgment ^confidence[0.9]>}
+
+{<No scope template grants reviews/ ^finding ^gap>}
+
+{<So the review his directive required has no scope of its own ^fact>}
+
+{<The eight grant build-a, build-b, engineering, experiments, approval, orchestration, review, synthesis ^fact>}
+
+{<This file is written under a declared excursion ^finding ^gap>}
+
+{<That is the ninth role finding it has none ^judgment ^confidence[0.95]>}
+
+{<The harness has no message channel between orchestrators ^finding ^gap>}
+
+{<A stopped orchestrator resumes only when its LAST live child completes ^finding ^gap>}
+
+{<That cost one duplicate orchestrator, stopped six seconds late ^fact>}
+
+{<The remedy is a fresh orchestrator carrying the reports verbatim ^fact>}
+
+{<Reviewers died by provider refusal three times on one requirement ^finding ^gap>}
+
+{<The words at registry.rn:2140: {<This content was flagged for possible cybersecurity risk>} ^fact ^verbatim>}
+
+{<An outage killed every running agent on the evening of 2026-09-10 ^fact>}
+
+{<The session limit had cut four approvers and a synthesizer earlier ^fact>}
+
+{<Those deaths produced the void rule ^finding ^gap>}
+
+{<A fresh scope rewrote it to name a state, not a cause ^fact>}
+
+{<A draw is void when no record on any ref names its agent ^fact>}
+
+{<The separation receipt pins no commits — branches, worktrees and counts only ^finding ^gap>}
+
+{<A receipt needing a second document is half a receipt ^judgment ^confidence[0.9]>}
+
+{<An approving reviewer wanted a denied capability instead of a trace ^finding ^gap>}
+
+{<Its reason: a universal negative cannot be established by audit ^fact>}
+
+{<A second model session ran beside almost every codex agent ^finding ^gap>}
+
+{<No ledger of this program counts it ^fact>}
+
+{<One engineer commissioned its own reviewer, and the runtime recorded the spawn ^finding ^gap>}
+
+{<Self-approval by proxy is what a propagation clause reads as ^judgment ^confidence[0.85]>}
+
+## 4 — The mechanism's own record
+
+{<The gate converges: 59 reviews over 18 refs at c0a2b1d ^finding ^mechanism>}
+
+{<First round 0 approve and 15 return; later rounds 9 and 35 ^fact>}
+
+{<The registered one-sided p is 260924/4624833, or 0.0564, FALSIFIED at 0.15 ^fact>}
+
+{<By round the counts run 0/15, 1/14, 3/10, 4/6, 1/5 ^fact>}
+
+{<The instrument counts reviews of itself; its own five sit in the table ^finding ^mechanism>}
+
+{<The same statistic has read 0.0816, 0.1069, 0.0911, 0.0496, 0.0564 ^fact>}
+
+{<Whether repairs work or approvers soften is not decided by it ^judgment ^confidence[0.9]>}
+
+{<Synthesis approvals: 9 approve, 7 return, 0 reject over sixteen records ^fact>}
+
+{<Every synthesis run that returned was later approved by a fresh approver ^fact>}
+
+{<Seven process proposals went to fresh scopes; seven returned approve-amended ^finding ^mechanism>}
+
+{<Not one approve and not one reject in seven ^fact>}
+
+{<All seven were proposed by one author, the root ^finding ^mechanism>}
+
+{<So the rate describes one proposer under one reviewer design ^judgment ^confidence[0.9]>}
+
+{<Two readings fit: {<the texts are right in substance and wrong in bytes>}, {<or amend is the cheapest honest verdict>} ^judgment ^confidence[0.8]>}
+
+{<The record favours the first: every amendment sits at a line ^judgment ^confidence[0.7]>}
+
+{<No test distinguishes them, and section five proposes one ^fact>}
+
+{<Six of the seven found blocking faults in the root's own texts ^finding ^mechanism>}
+
+{<Fourteen blocking findings in all: 3, 2, 0, 1, 2, 2, 4 by proposal ^fact>}
+
+{<read-against: the root named a module and a verb that do not exist ^fact>}
+
+{<An appended ADR would have read as though enforcement had landed ^fact>}
+
+{<template-repairs-3: the root's test would have branded two lawful agents ^fact>}
+
+{<A rule tested against a ledger its subjects never reach fires on the innocent ^fact>}
+
+{<prior-round-files: the root asserted a prohibition the tree refutes ^fact>}
+
+{<void-rule: a rule voiding every death would empty the miss category ^fact>}
+
+{<Then the experiment would measure nothing ^judgment ^confidence[0.9]>}
+
+{<The root's own summary, routed here: it verified what was handed ^finding ^mechanism>}
+
+{<Not what it produced ^fact>}
+
+{<That is the shape of the seven amendments, and it is about authors ^judgment ^confidence[0.85]>}
+
+{<One shape recurs, named five times by one track ^finding ^mechanism>}
+
+{<An instrument cannot measure the act of its own recording ^judgment ^confidence[0.9]>}
+
+{<Five instances: {<a sample counting reviews of itself>}, {<a mutation never touching its repair>}, {<three derivations sharing one statistic>}, {<a ledger unable to name its tail>}, {<a check invalidated by being committed>} ^fact>}
+
+{<The typed system's run is BLOCKED at its second return ^finding ^mechanism>}
+
+{<It sits on his desk, and the root overrode nothing ^fact>}
+
+{<Its blocking finding recurred: a finish stamp ahead of its own commit ^fact>}
+
+{<The cap was published before the outcome ^judgment ^confidence[0.95]>}
+
+## 5 — Recommendations, each a proposal for a fresh scope and none an edit made here
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r1-one-record-reader
+file: packages/dialectic-core/src/records.ts, new; callers readings.ts:29, gate-rate.ts:125 and :236, separation.ts:97
+change: one record parser over renown-core's own parse, replacing three hand parses; every caller reads fields through it; research/process-integrity/harness/records.ts is the prior art to compare against and to keep or retire on the comparison
+null: the three hand parses and one parser agree on every record sequence under dialectic/ and rags/ — falsified by any disagreement, and the semicolon case is one known candidate
+owner: the system run, T4, which ADR-0050's 2026-09-10 amendment already charges with records.ts; approved by a fresh scope, never by the root that wrote the amendment
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r2-structured-judge-descriptor
+file: packages/dialectic-core/src/comprehend.ts:34 and :91, with runs.ts as the caller
+change: JudgeCommand becomes a descriptor — program, argument vector, an environment allowlist — and never a shell string; sprint-core/src/judge.ts is the shape to compose with or to state a reason against, in writing
+null: judge identity is decidable from a command string — already falsified across five rounds of x6-answer-matching, whose findings name raw paths, exported shell functions, comments and quoted backslashes
+owner: the experiments track, as an engineering under its published cap; a fresh sol review, and the landing is the root's
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r3-rule-the-laws-subject
+file: rags/README.rn (the law) and adr/0050-dialectical-development.rn section 3, with packages/dialectic-core/src/staged.ts:18 made to match
+change: one sentence naming which files the fifteen-unit law binds; if it binds every renown file, a verbatim quotation is exempted FIRST and the hook's prefixes widen second, in that order
+null: compliance with the law does not depend on whether the hook checks the file — X55's null, pilot 0 of 184 enforced against 28 of 81 unenforced, one-sided p 8.38e-17
+owner: Sarthak. Three statements of one law disagree and only their author can choose between them; x44 stays paused until he does
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r4-pin-the-bytes-in-every-receipt
+file: packages/dialectic-core/src/separation.ts renderReceipt, and dialectic/prompts/stage.ts where candidate.txt is written
+change: the separation receipt names both branch tips and the base by full sha; candidate.txt becomes a record with a sha field; the approval worktree is cut at the naming commit rather than at the freeze
+null: a third party can verify from the receipt alone that a landed run equals its approved candidate — falsified today, since eleven landed runs need a second document and four candidate shapes need four parsers
+owner: the root, because stage.ts and the receipt are its tooling; a fresh scope approves, as the round-cap and void-rule proposals did
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r5-render-fails-closed
+file: dialectic/prompts/render.ts:167 and its three early exits at :90, :103 and :115
+change: write the rendered prompt to a temporary path and rename on success only; refuse to overwrite an existing target with fewer bytes than the templates it composes; print the exit and never let a caller's pipe swallow it
+null: a rendered prompt file on a ref is a prompt that was rendered — falsified at f0d09d7, whose subject claims a render that exited 2
+owner: the root, which owns dialectic/prompts/; producer and checker together, as template-repairs-2 established
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r6-a-scope-for-the-reviewer-of-record
+file: scopes/dialectic/reviewer-of-record.ts, new, and the ROLES table at dialectic/prompts/render.ts:94
+change: a template granting reviews/ plus the two standing directories, so a same-scope review has a scope; the existing reviewer.ts grants dialectic/review and is a different office
+null: every role this program dispatches has a template that grants its own deliverable — falsified by this file, which is written under a declared excursion
+owner: whoever owns scopes/dialectic/; a fresh scope approves the template as a process text
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r7-test-the-approve-amended-rate
+file: dialectic/experiments/, a new registration numbered by the registry
+change: send two fresh scopes proposals of measured byte quality — one whose texts a third party verified exact, one carrying a planted, recorded defect — and read the verdicts; the root may not run it on its own texts
+null: the approve-amended verdict rate is independent of whether a proposal's bytes are correct; alpha 0.15 as registered, minimum n stated before any dispatch
+owner: the experiments track registers and reads it; a fresh scope approves the design, because the root is the subject
+^finding ^recommendation>}
+
+{<record: recommendation
+schema: soverain/dialectic-proposal@1
+id: r8-deny-the-capability-instead-of-auditing-it
+file: scopes/dialectic/engineer.ts and packages/harkness-core, with dialectic/experiments/check-no-agent-trace.ts kept as corroboration
+change: an engineer's ground denies agent dispatch and model launch, and the grounding JSON records the denial as a field a receipt can carry; the trace checker stays as evidence and stops being the proof
+null: trace inspection finds every agent an engineer ran — the x37 case found one, and the reviewer's argument is that a universal negative cannot be established this way
+owner: scopes/dialectic/'s owner, with the runtime facts from carry items c43 and c53 in the brief
+^finding ^recommendation>}
+
+## 6 — The verdict, in my own words
+
+{<The tools reused are the ones with a type ^judgment ^confidence[0.9]>}
+
+{<A parser, a scope algebra, a projection ^fact>}
+
+{<Each composed at the first try and is almost absent from the record ^judgment ^confidence[0.85]>}
+
+{<That silence is the compliment ^judgment ^confidence[0.8]>}
+
+{<The tools recreated are the ones whose unit was a STRING ^judgment ^confidence[0.85]>}
+
+{<A judge as a command line, a record as a prefix ^fact>}
+
+{<A candidate as free prose, in four shapes ^fact>}
+
+{<Each was repaired later by a reader that owed it nothing ^fact>}
+
+{<His burden of proof was paid for renown and harkness ^judgment ^confidence[0.9]>}
+
+{<It was not paid for sprint-core ^fact>}
+
+{<What the tools could not do was bookkeeping ^judgment ^confidence[0.9]>}
+
+{<Pin bytes, name an agent, count a round ^fact>}
+
+{<The law works; the wall holds, advisory and honestly stamped ^judgment ^confidence[0.9]>}
+
+{<The receipts are where this program spent its rounds ^judgment ^confidence[0.85]>}
+
+{<And where it lost its run ^fact>}
+
+{<Take the parser first, and the judge second ^judgment ^confidence[0.8]>}
+
+{<record: tool-review-close
+schema: soverain/dialectic-tool-review@1
+findings-by-kind: 83 sequences carry the finding rag with exactly one kind rag beside it — 16 reused, 24 recreated, 27 gap, 8 mechanism, 8 recommendation; counted at commit time by grepping each pair, and the eight recommendations are the eight recommendation records of section five. 58 further sequences carry fact and 37 carry judgment with a confidence; 191 prose sequences in all, 0 over fifteen by `dialectic units`
+recommendations-by-owner: Sarthak 1 (r3-rule-the-laws-subject) | the root 2 (r4-pin-the-bytes-in-every-receipt, r5-render-fails-closed) | the system run 1 (r1-one-record-reader) | the experiments track 2 (r2-structured-judge-descriptor, r7-test-the-approve-amended-rate) | the owner of scopes/dialectic 2 (r6-a-scope-for-the-reviewer-of-record, r8-deny-the-capability-instead-of-auditing-it)
+not-decided-here: X55's answer, which is his; the approve-amended reading, which r7 would settle; whether the blocked system run is re-frozen, which is on his desk
+what-this-review-did-not-read: the full 7503 lines of the experiments registry, read by record header, carry lines and tail; the individual records under dialectic/review/, read through gate-rate's rows rather than one by one; the three rag corpora as texts, since the corpus is T5's subject and the tools are mine
+^tool-review ^t6 ^close>}
