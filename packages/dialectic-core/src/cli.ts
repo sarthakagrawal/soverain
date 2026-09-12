@@ -15,7 +15,8 @@
  *                                                  carries an absolute; exit 1 when one names no source in its own prose and
  *                                                  carries no confidence. `over-the-record` findings are listed, never decided.
  *   dialectic citations <dir> [--root <rag>] [--json] [--strict]   does every ^cites/^source/^quote identifier resolve to a record declaring it?
- *
+ *   dialectic verified <run> [--repo <path>] [--integration <ref>] [--json]  verify pinned receipt and candidate ancestry
+
  * {<Exit codes follow the repository's convention: 0 clean, 1 a diagnostic,
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
  * caller can pipe it into a receipt. ^contract ^exit-codes>}
@@ -38,6 +39,7 @@ import { readStagedFiles } from "./staged.js";
 import { checkEngineeringTestDiscovery, landEngineeringTest } from "./engineering-test-discovery.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
+import { verifyRun } from "./verification.js";
 
 const USAGE = `usage:
   dialectic units <file.rn>|<dir>... [--json] [--headings]
@@ -50,6 +52,7 @@ const USAGE = `usage:
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains, DD026 duplicate identifier)
   dialectic engineering-test-guard <dir> [--json]   fail when a runner-discoverable test is present under the engineering tree
   dialectic engineering-test-land <file.test.staged.ts> [--json]   rename one staged test to its landed .test.ts name
+  dialectic verified <run> [--repo <path>] [--integration <ref>] [--json]   verify the pinned receipt and candidate ancestry
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic gate-rate [--repo <path>] [--exclude-experiment <canonical-id>] [--json]
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--in-flight <agent,...>] [--json]
@@ -441,6 +444,22 @@ function citationsVerb(argv: string[]): number {
   return strict && report.diagnostics.some((d) => d.code !== "DD022") ? 1 : 0;
 }
 
+function verifiedVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const repo = flag(argv, "--repo") ?? process.cwd();
+  const integration = flag(argv, "--integration") ?? "build/dialectical-development";
+  const run = argv.shift();
+  if (run === undefined) fail("verified needs a run");
+  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
+  const record = verifyRun(repo, run, integration);
+  if (json) process.stdout.write(`${JSON.stringify(record)}\n`);
+  else {
+    process.stdout.write(`${record.ok ? "verified" : "refused"}: ${run}; ${record.objects.filter((object) => object.exists).length}/${record.objects.length} commit objects present; candidate ancestor ${record.candidateAncestor ? "yes" : "NO"}\n`);
+    for (const reason of record.reasons) process.stdout.write(`  ${reason}\n`);
+  }
+  return record.ok ? 0 : 1;
+}
+
 function engineeringTestGuardVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const dir = argv.shift();
@@ -501,6 +520,8 @@ switch (verb) {
     process.exit(separationVerb(argv));
   case "citations":
     process.exit(citationsVerb(argv));
+  case "verified":
+    process.exit(verifiedVerb(argv));
   case "engineering-test-guard":
     process.exit(engineeringTestGuardVerb(argv));
   case "engineering-test-land":

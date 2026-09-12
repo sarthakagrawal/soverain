@@ -17,7 +17,9 @@
  * means the walls failed (two builders touched one path) and the script
  * stops rather than resolving anything. ^decision ^why ^merge-is-provenance>}
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+import { candidateProse, parseCandidate, renderCandidate } from "../../packages/dialectic-core/src/candidate.js";
 
 const REPO = "/Users/atlantic-01/dev/soverain2";
 const argvAll = process.argv.slice(2);
@@ -43,6 +45,61 @@ function must(r: { code: number; out: string; err: string }, what: string): stri
     process.exit(1);
   }
   return r.out;
+}
+
+function lineValue(source: string, name: string): string | null {
+  const line = source.split(/\r?\n/u).find((value) => value.startsWith(`${name}:`));
+  if (line === undefined) return null;
+  const value = line.slice(name.length + 1).trim();
+  return value === "" ? null : value;
+}
+
+function oldCandidateSha(source: string): string | null {
+  return source.match(/^sha:\s*(\S+)\s*$/mu)?.[1] ?? null;
+}
+
+function committedFile(worktree: string, relative: string): string | null {
+  const result = Bun.spawnSync(["git", "show", `HEAD:${relative}`], { cwd: worktree, stdout: "pipe", stderr: "pipe" });
+  if (result.exitCode !== 0) return null;
+  return new TextDecoder().decode(result.stdout);
+}
+
+function committedCandidate(worktree: string, run: string): string | null {
+  return committedFile(worktree, `dialectic/synthesis/${run}/candidate.txt`);
+}
+
+function writeCandidateRecord(worktree: string, run: string, candidateSha: string): void {
+  const relative = `dialectic/synthesis/${run}/candidate.txt`;
+  const path = `${worktree}/${relative}`;
+  const synthesisPath = `${worktree}/dialectic/synthesis/${run}/synthesis.rn`;
+  if (!existsSync(synthesisPath)) {
+    process.stderr.write(`stage: no synthesis record at ${synthesisPath}\n`);
+    process.exit(1);
+  }
+  const synthesis = readFileSync(synthesisPath, "utf8");
+  const branch = lineValue(synthesis, "branch") ?? `dd/${run}-synthesis`;
+  const base = lineValue(synthesis, "base");
+  if (base === null) {
+    process.stderr.write(`stage: synthesis record at ${synthesisPath} has no base field\n`);
+    process.exit(1);
+  }
+  const committed = committedCandidate(worktree, run);
+  const parsed = parseCandidate(committed ?? "");
+  const namedSha = parsed?.sha ?? oldCandidateSha(committed ?? "");
+  if (namedSha !== null && namedSha !== candidateSha && !candidateSha.startsWith(namedSha)) {
+    process.stderr.write(`stage: candidate record names ${namedSha}, not ${candidateSha}\n`);
+    process.exit(1);
+  }
+  const rendered = renderCandidate({ schema: "soverain/dialectic-candidate@1", run, branch, base, sha: candidateSha }, candidateProse(committed ?? ""));
+  if (committed !== rendered) {
+    writeFileSync(path, rendered, "utf8");
+    must(git(["add", "--", relative], worktree), "stage candidate record");
+    must(git(["commit", "--quiet", "-m", `Record candidate ${run} at ${candidateSha}`], worktree), "commit candidate record");
+  }
+  if (committedCandidate(worktree, run) !== rendered) {
+    process.stderr.write(`stage: candidate record for ${run} is not present in the committed tree after naming commit\n`);
+    process.exit(1);
+  }
 }
 function render(agent: string, role: string, person: string | undefined, worktree: string, branch: string, base: string, candidate = "", round = 1): void {
   const args = ["run", "dialectic/prompts/render.ts", "--agent", agent, "--role", role, "--worktree", worktree, "--branch", branch, "--base", base, "--stamp", STAMP];
@@ -90,17 +147,25 @@ if (verb === "synthesis") {
     process.stderr.write("stage: approval needs the frozen candidate sha\n");
     process.exit(2);
   }
+  const candidateSha = must(git(["rev-parse", "--verify", `${candidate}^{commit}`]), "resolve candidate");
   const wt = `${REPO}/.worktrees/dd-${run}-approval${roundSuffix}`;
   const branch = `dd/${run}-approval${roundSuffix}`;
-  if (!existsSync(wt)) must(git(["worktree", "add", "-q", wt, "-b", branch, candidate]), "worktree add");
+  if (!existsSync(wt)) must(git(["worktree", "add", "-q", wt, "-b", branch, candidateSha]), "worktree add");
   Bun.spawnSync(["mkdir", "-p", `${wt}/dialectic/approval/${run}`]);
-  const tip = must(git(["rev-parse", "--short", "HEAD"], wt), "tip");
-  if (tip !== candidate.slice(0, tip.length) && !candidate.startsWith(tip)) {
-    process.stderr.write(`stage: approval worktree is at ${tip}, not the frozen candidate ${candidate}\n`);
+  writeCandidateRecord(wt, run, candidateSha);
+  const tip = must(git(["rev-parse", "HEAD"], wt), "tip");
+  const named = parseCandidate(committedCandidate(wt, run) ?? "");
+  const descendant = git(["merge-base", "--is-ancestor", candidateSha, tip], wt).code === 0;
+  if (!descendant) {
+    process.stderr.write(`stage: approval worktree is at ${tip}, not the frozen candidate ${candidateSha} or its descendant\n`);
+    process.exit(1);
+  }
+  if (named === null || named.sha !== candidateSha) {
+    process.stderr.write(`stage: approval worktree candidate record does not name ${candidateSha}\n`);
     process.exit(1);
   }
   process.stdout.write(`${wt}\t${branch}\t${tip}\n`);
-  render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidate.slice(0, 7), candidate, ROUND);
+  render(`${run}-approval${roundSuffix}`, "approval", person, wt, branch, candidateSha.slice(0, 7), candidateSha, ROUND);
 } else if (verb === "land") {
   // Every approval round is a branch dd/<run>-approval[-N]; the verdict that lands is the HIGHEST round's.
   const branchesOut = git(["branch", "--list", `dd/${run}-approval*`]).out.split("\n").map((b) => b.trim().replace(/^[*+] /u, "")).filter(Boolean);

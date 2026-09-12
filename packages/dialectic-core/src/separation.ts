@@ -27,6 +27,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 
+const FULL_COMMIT_SHA = /^[0-9a-f]{40}$/u;
+
 export const SHARED_PREFIXES: readonly string[] = ["portraits/observations/", "renown-agent-logs/"];
 
 export interface SeparationInput {
@@ -52,7 +54,10 @@ export interface SeparationReceipt {
   readonly schema: "soverain/dialectic-separation-receipt@1";
   readonly run: string;
   readonly base: string;
+  readonly baseSha: string | null;
   readonly branches: readonly [string, string];
+  readonly tipA: string | null;
+  readonly tipB: string | null;
   readonly worktrees: readonly [string, string];
   readonly distinctWorktrees: boolean;
   readonly distinctBranches: boolean;
@@ -82,6 +87,12 @@ export function isAncestor(repo: string, base: string, branch: string): boolean 
   if (result.status === 0) return true;
   if (result.status === 1) return false;
   return null;
+}
+
+export function resolveCommit(repo: string, ref: string): string | null {
+  const out = git(repo, ["rev-parse", "--verify", `${ref}^{commit}`]);
+  const sha = out?.trim() ?? "";
+  return FULL_COMMIT_SHA.test(sha) ? sha : null;
 }
 
 export function touchedPaths(repo: string, base: string, branch: string): readonly string[] | null {
@@ -123,18 +134,24 @@ function real(path: string): string | null {
 
 export function separationReceipt(input: SeparationInput): SeparationReceipt {
   const reasons: string[] = [];
+  const baseSha = resolveCommit(input.repo, input.base);
+  const tipA = resolveCommit(input.repo, input.branchA);
+  const tipB = resolveCommit(input.repo, input.branchB);
+  if (baseSha === null) reasons.push(`base ${input.base} does not resolve to a full forty-hex commit`);
+  if (tipA === null) reasons.push(`branch ${input.branchA} does not resolve to a full forty-hex commit`);
+  if (tipB === null) reasons.push(`branch ${input.branchB} does not resolve to a full forty-hex commit`);
   const realA = real(input.worktreeA);
   const realB = real(input.worktreeB);
   const distinctWorktrees = realA !== null && realB !== null && realA !== realB;
   if (!distinctWorktrees) reasons.push("worktrees are not two distinct real paths");
-  const distinctBranches = input.branchA !== input.branchB && git(input.repo, ["rev-parse", "--verify", input.branchA]) !== null && git(input.repo, ["rev-parse", "--verify", input.branchB]) !== null;
+  const distinctBranches = input.branchA !== input.branchB && tipA !== null && tipB !== null;
   if (!distinctBranches) reasons.push("branches are not two distinct existing refs");
-  const ancestorA = isAncestor(input.repo, input.base, input.branchA) === true;
-  const ancestorB = isAncestor(input.repo, input.base, input.branchB) === true;
+  const ancestorA = baseSha !== null && tipA !== null && isAncestor(input.repo, baseSha, tipA) === true;
+  const ancestorB = baseSha !== null && tipB !== null && isAncestor(input.repo, baseSha, tipB) === true;
   if (!ancestorA) reasons.push(`base ${input.base} is not an ancestor of ${input.branchA}`);
   if (!ancestorB) reasons.push(`base ${input.base} is not an ancestor of ${input.branchB}`);
-  const touchedA = touchedPaths(input.repo, input.base, input.branchA) ?? [];
-  const touchedB = touchedPaths(input.repo, input.base, input.branchB) ?? [];
+  const touchedA = baseSha !== null && tipA !== null ? touchedPaths(input.repo, baseSha, tipA) ?? [] : [];
+  const touchedB = baseSha !== null && tipB !== null ? touchedPaths(input.repo, baseSha, tipB) ?? [] : [];
   if (touchedA.length === 0) reasons.push(`${input.branchA} touched nothing since ${input.base} (or the diff failed)`);
   if (touchedB.length === 0) reasons.push(`${input.branchB} touched nothing since ${input.base} (or the diff failed)`);
   const setB = new Set(touchedB);
@@ -157,7 +174,10 @@ export function separationReceipt(input: SeparationInput): SeparationReceipt {
     schema: "soverain/dialectic-separation-receipt@1",
     run: input.run,
     base: input.base,
+    baseSha,
     branches: [input.branchA, input.branchB],
+    tipA,
+    tipB,
     worktrees: [input.worktreeA, input.worktreeB],
     distinctWorktrees,
     distinctBranches,
@@ -187,8 +207,11 @@ export function renderReceipt(receipt: SeparationReceipt): string {
     `schema: ${receipt.schema}`,
     `run: ${receipt.run}`,
     `base: ${receipt.base}`,
+    `base-sha: ${receipt.baseSha ?? "none"}`,
     `branch-a: ${receipt.branches[0]}`,
+    `tip-a: ${receipt.tipA ?? "none"}`,
     `branch-b: ${receipt.branches[1]}`,
+    `tip-b: ${receipt.tipB ?? "none"}`,
     `worktree-a: ${receipt.worktrees[0]}`,
     `worktree-b: ${receipt.worktrees[1]}`,
     `distinct-worktrees: ${mark(receipt.distinctWorktrees)}`,
