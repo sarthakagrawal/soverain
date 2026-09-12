@@ -1,0 +1,13 @@
+create a renown authored plan to implement this change, with the following improvements:
+
+I want to define an inline rag like so: "^rag-name-here[numeric-modifier]:: here you type the rag definition and close with the same caret^" — and I want this to be general, anywhere in renown if you use the "::" notation. I want to be able to switch this out later as the syntax may change. this is how code comment should be written if they want to be declared as renown rags. this also implies that in development, all code is modified by the comments that cover it, the same way sequences are modified by rags such that the rags explain them and contextualize how the sequences should be thought of and conceived. because of this, lines of code are literally sequences too! Given this, you also need to propose how code should be written to fit this semantic model. compare to every leading paradigm of programming since the 1950's (at least one per year, don't duplicate if one paradigm continues for multiple years, but do have repeat entries if something makes a comeback) as well as the best philosophy on functional programming available in the last century.
+
+it sounds like "comprehend.ts:85-111" issue could be resolved by properly using harkness scopes on a linux machine using landlock. the machinery for that already exists. identify to what extent the problem will be solved.
+
+the cross-invocation cache could be solved with a memore object -- recursive stacks of moirs on mems and them moirs on the resulting memoirs. we want a pass through functionality so that if literally nothing changes, the new moir is just an alias for the original -- that's how we should handle repeated computations of constant content, so that we have a versioned (in the soverain2 sense) record that the computation was called for, we know what it was used for, and we don't actually have to do the computation if nothing has changed.
+
+for authoring files do the DAG-aware split (independent/leaf rags built by parallel sub-agents first, then files that reference them)
+
+keep the final review gate holistic
+
+the dialectic check/units are an excellent call out. everything that can be done deterministically should be, and if there is a tiny amount of judgement needed to know if the process delivered the result as expected it can be wrapped in a haiku agent that can understand success/failure and call a more powerful model on failure. in general, you should explore ways to use haiku agents as a further decomposition into lower compute tiers for the beautiful elegance it creates as well as time and cost savings
