@@ -35,6 +35,7 @@ import { partitionDiagnostics } from "./check-reachability.js";
 import { countUnits, FIFTEEN } from "./units.js";
 import { countHeadings } from "./headings.js";
 import { readStagedFiles } from "./staged.js";
+import { checkEngineeringTestDiscovery, landEngineeringTest } from "./engineering-test-discovery.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
 
@@ -47,6 +48,8 @@ const USAGE = `usage:
   dialectic check <dir> [--root <rag>] [--only-reachable] [--max-hops <n>] [--require-root-definition] [--json]
   dialectic absolutes <dir|file.rn>... [--subject <surname>]... [--json]   DD009: absolutes and negative existentials about the person
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains, DD026 duplicate identifier)
+  dialectic engineering-test-guard <dir> [--json]   fail when a runner-discoverable test is present under the engineering tree
+  dialectic engineering-test-land <file.test.staged.ts> [--json]   rename one staged test to its landed .test.ts name
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic gate-rate [--repo <path>] [--exclude-experiment <canonical-id>] [--json]
   dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--in-flight <agent,...>] [--json]
@@ -438,6 +441,40 @@ function citationsVerb(argv: string[]): number {
   return strict && report.diagnostics.some((d) => d.code !== "DD022") ? 1 : 0;
 }
 
+function engineeringTestGuardVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const dir = argv.shift();
+  if (dir === undefined) fail("engineering-test-guard needs a directory");
+  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
+  let report;
+  try {
+    report = checkEngineeringTestDiscovery(dir);
+  } catch (error) {
+    fail(`cannot inspect ${dir}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (json) process.stdout.write(`${JSON.stringify(report)}\n`);
+  else {
+    process.stdout.write(`${report.ok ? "clean" : "violation"}: ${report.root}; scanned ${report.scanned} files; ${report.violations.length} runner-discoverable tests\n`);
+    for (const violation of report.violations) process.stdout.write(`  ${violation}\n`);
+  }
+  return report.ok ? 0 : 1;
+}
+
+function engineeringTestLandVerb(argv: string[]): number {
+  const json = has(argv, "--json");
+  const staged = argv.shift();
+  if (staged === undefined) fail("engineering-test-land needs a staged test file");
+  if (argv.length > 0) fail(`unexpected operand '${argv[0]}'`);
+  let record;
+  try {
+    record = landEngineeringTest(staged);
+  } catch (error) {
+    fail(`cannot land ${staged}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  process.stdout.write(json ? `${JSON.stringify(record)}\n` : `${record.staged} -> ${record.landed}\n`);
+  return 0;
+}
+
 const argv = process.argv.slice(2);
 const verb = argv.shift();
 switch (verb) {
@@ -464,6 +501,10 @@ switch (verb) {
     process.exit(separationVerb(argv));
   case "citations":
     process.exit(citationsVerb(argv));
+  case "engineering-test-guard":
+    process.exit(engineeringTestGuardVerb(argv));
+  case "engineering-test-land":
+    process.exit(engineeringTestLandVerb(argv));
   default:
     fail(verb === undefined ? "missing verb" : `unknown verb '${verb}'`);
 }

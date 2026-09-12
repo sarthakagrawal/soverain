@@ -1,4 +1,4 @@
-/** {<The public surface of @soverain/dialectic-core carries the fifteen-unit law, rag-file corpus, reading chain, comprehension spine, and citation resolver under ADR-0050. ^contract ^public-surface>} */
+/** {<The public surface of @soverain/dialectic-core carries the fifteen-unit law, rag-file corpus, reading chain, comprehension spine, citation resolver, and staged-test boundary under ADR-0050. ^contract ^public-surface>} */
 export { FIFTEEN, countUnits, words } from "./units.js";
 export type { UnitCount, UnitsDiagnostic, UnitsOutcome } from "./units.js";
 export {
@@ -59,3 +59,14 @@ export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, render
 export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
 export { CITATION_RAGS, QUOTATION_RAGS, checkCitations, citationsOf } from "./citations.js";
 export type { CitationCode, CitationDiagnostic, CitationRecord, CitationReport, CitationResolution, CitationUse } from "./citations.js";
+export {
+  checkEngineeringTestDiscovery,
+  isRunnerDiscoverableTestFile,
+  landEngineeringTest,
+  landingTestPath,
+  LANDED_TEST_SUFFIX,
+  RUNNER_TEST_FILE,
+  RUNNER_TEST_PATTERN,
+  STAGED_TEST_SUFFIX,
+} from "./engineering-test-discovery.js";
+export type { EngineeringTestGuardRecord, EngineeringTestLandingRecord } from "./engineering-test-discovery.js";
