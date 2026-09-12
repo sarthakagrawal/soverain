@@ -47,7 +47,7 @@ const USAGE = `usage:
   dialectic citations <dir> [--root <rag>] [--json] [--strict]   (DD020 unresolved identifier, DD021 bare citation rag, DD022 note: an uncited record, DD023 a quotation with no source, DD024 an item whose target its file no longer contains, DD026 duplicate identifier)
   dialectic project <file.rn>                    the prose projection: the strip with record sequences removed (SOUL.md is this)
   dialectic gate-rate [--repo <path>] [--exclude-experiment <canonical-id>] [--json]
-  dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--json]
+  dialectic experiment X1 [--root <repo>] [--alpha 0.15] [--waves 1,2] [--in-flight <agent,...>] [--json]
   dialectic experiment X2 <first-draft.rn>... [--alpha 0.15] [--p0 0.05] [--json]
   dialectic separation --run <run> --base <sha> --a <branch> --b <branch> --worktree-a <path> --worktree-b <path> [--repo <path>] [--out <file.rn>] [--json]`;
 
@@ -315,15 +315,17 @@ function approvalCheckVerb(argv: string[]): number {
 function experimentVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const alpha = flag(argv, "--alpha") ?? "0.15";
+  const inFlightArg = flag(argv, "--in-flight");
   const id = argv.shift();
   if (id === "X1") {
     const root = flag(argv, "--root") ?? process.cwd();
     const waves = flag(argv, "--waves");
-    const reading = readX1(root, alpha, 8, waves === undefined ? undefined : new Set(waves.split(",")));
+    const inFlight = inFlightArg === undefined ? undefined : new Set(inFlightArg.split(",").map((agent) => agent.trim()).filter((agent) => agent !== ""));
+    const reading = readX1(root, alpha, 8, waves === undefined ? undefined : new Set(waves.split(",")), inFlight);
     if (json) process.stdout.write(`${JSON.stringify({ ...reading, p: reading.pDecimal }, null, 0)}\n`);
     else {
-      process.stdout.write(`X1 preamble compression — arm x complied: A ${reading.table[0]}/${reading.table[0] + reading.table[1]}, B ${reading.table[2]}/${reading.table[2] + reading.table[3]}; Fisher two-sided p = ${reading.pDecimal} (${reading.p.num}/${reading.p.den}); alpha ${alpha}; ${reading.decision}\n`);
-      for (const row of reading.rows) process.stdout.write(`  ${row.complied ? "ok  " : "MISS"} ${row.arm} ${row.agent}  obs=${row.observationValid ? "valid" : row.observation === null ? "absent" : "invalid"} log=${row.logValid ? "valid" : row.log === null ? "absent" : "invalid"}\n`);
+      process.stdout.write(`X1 preamble compression — arm x complied: A ${reading.table[0]}/${reading.table[0] + reading.table[1]}, B ${reading.table[2]}/${reading.table[2] + reading.table[3]}; Fisher two-sided p = ${reading.pDecimal} (${reading.p.num}/${reading.p.den}); alpha ${alpha}; duplicate rows dropped ${reading.droppedDuplicateRows}; in-flight ${reading.inFlight.join(",") || "none"}; ${reading.decision}\n`);
+      for (const row of reading.rows) process.stdout.write(`  ${row.state === "complied" ? "ok  " : row.state === "miss" ? "MISS" : row.state === "in-flight" ? "FLGT" : "N/U "} ${row.arm} ${row.agent}  state=${row.state} obs=${row.observationValid ? "valid" : row.observation === null ? "absent" : "invalid"} log=${row.logValid ? "valid" : row.log === null ? "absent" : "invalid"}\n`);
     }
     return 0;
   }

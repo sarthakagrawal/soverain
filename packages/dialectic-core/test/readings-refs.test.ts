@@ -28,6 +28,10 @@ describe("readX1 searches every local branch for standing files", () => {
         "#!renown/1.1\n\n{<record: assignment\nexperiment: X1-preamble-compression\nagent: side-agent\narm: A\nfirst-byte: 2\nwave: 1\n^assignment ^arm-a>}\n\n{<record: assignment\nexperiment: X1-preamble-compression\nagent: absent-agent\narm: B\nfirst-byte: 3\nwave: 1\n^assignment ^arm-b>}\n",
       );
       writeFileSync(join(root, "README.md"), "x");
+      // X60's landed reader counts a row as a unit only after its prompt was rendered (the dispatch witness);
+      // the side agent was dispatched, the absent agent was not — so only the side agent's prompt is written here.
+      mkdirSync(join(root, "dialectic/prompts/rendered"), { recursive: true });
+      writeFileSync(join(root, "dialectic/prompts/rendered/side-agent.md"), "prompt for side-agent\n");
       sh(root, ["git", "add", "."]);
       sh(root, ["git", "commit", "-q", "-m", "base"]);
       sh(root, ["git", "checkout", "-q", "-b", "side"]);

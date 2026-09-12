@@ -23,26 +23,47 @@ export interface Assignment {
   readonly wave: string;
 }
 
-/** Draws in the ledger, minus any agent a `record: assignment-void` names (a death by rate limit is not non-compliance). */
-export function parseAssignments(ledger: string): readonly Assignment[] {
+type ParsedAssignments = {
+  readonly assignments: readonly Assignment[];
+  readonly droppedDuplicateRows: number;
+};
+
+function parseAssignmentsDetailed(ledger: string): ParsedAssignments {
   const voided = new Set<string>();
   const voidRe = /record: assignment-void\n(?:[^\n]*\n)*?agent: ([^\n]+)/gu;
   let v: RegExpExecArray | null;
   while ((v = voidRe.exec(ledger)) !== null) voided.add(v[1]!.trim());
   const out: Assignment[] = [];
+  const seen = new Map<string, Assignment>();
+  let droppedDuplicateRows = 0;
   const re = /agent: ([^\n]+)\narm: ([AB])\nfirst-byte: \d+\nwave: ([^\n]+)/gu;
   let m: RegExpExecArray | null;
   while ((m = re.exec(ledger)) !== null) {
     const agent = m[1]!.trim();
     if (voided.has(agent)) continue;
-    out.push({ agent, arm: m[2] as "A" | "B", wave: m[3]!.trim() });
+    const assignment: Assignment = { agent, arm: m[2] as "A" | "B", wave: m[3]!.trim() };
+    const previous = seen.get(agent);
+    if (previous !== undefined) {
+      if (previous.arm !== assignment.arm || previous.wave !== assignment.wave) {
+        throw new Error(`contradictory X1 assignment for ${agent}: ${previous.arm}/${previous.wave} versus ${assignment.arm}/${assignment.wave}`);
+      }
+      droppedDuplicateRows += 1;
+      continue;
+    }
+    seen.set(agent, assignment);
+    out.push(assignment);
   }
-  return out;
+  return { assignments: out, droppedDuplicateRows };
+}
+
+export function parseAssignments(ledger: string): readonly Assignment[] {
+  return parseAssignmentsDetailed(ledger).assignments;
 }
 
 export interface Compliance {
   readonly agent: string;
   readonly arm: "A" | "B";
+  readonly state: "complied" | "miss" | "in-flight" | "not-a-unit";
   readonly observation: string | null;
   readonly log: string | null;
   readonly observationValid: boolean;
@@ -57,31 +78,194 @@ export interface StandingFile {
   readonly source: string;
 }
 
-function git(root: string, args: readonly string[]): string {
-  const p = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  return p.status === 0 ? p.stdout : "";
+const GIT_MAX_BUFFER_BYTES = 1_048_576;
+const CAT_FILE_BATCH_TARGET_BYTES = 512 * 1024;
+const CAT_FILE_BATCH_MARGIN_BYTES = 64 * 1024;
+
+function gitBytes(root: string, args: readonly string[], input?: string, maxBuffer = GIT_MAX_BUFFER_BYTES): Buffer {
+  const p = spawnSync("git", ["-C", root, ...args], { input, maxBuffer });
+  if (p.error !== undefined || p.status !== 0) {
+    const stderr = Buffer.isBuffer(p.stderr) ? p.stderr.toString("utf8").trim() : "";
+    const status = p.status === null ? `signal ${p.signal ?? "unknown"}` : `exit ${p.status}`;
+    const cause = p.error instanceof Error ? p.error.message : status;
+    throw new Error(`git ${args.join(" ")} failed: ${cause}${stderr === "" ? "" : `: ${stderr}`}`);
+  }
+  if (!Buffer.isBuffer(p.stdout)) throw new Error(`git ${args.join(" ")} returned no stdout`);
+  return p.stdout;
 }
 
-/**
- * {<X1's unit is a dispatched agent, and this program's agents commit on twenty-odd branches; a reader that
- * searches one worktree scores a landed agent absent when its files sit one branch away — the experimenter's
- * third round measured that reading at p = 0.09, FALSIFIED, against p = 1 over every ref. So the standing
- * files are looked for in the worktree first and then across every local branch, by `git ls-tree`, and read
- * from the blob. ^decision ^all-refs ^carried-from-orch-buterin-3>}
- */
-function findBySuffix(root: string, dir: string, agent: string, refs: readonly string[]): StandingFile | null {
-  const suffix = `-${agent}.rn`;
-  const local = join(root, dir);
-  if (existsSync(local)) {
-    const hit = readdirSync(local).find((name) => name.endsWith(suffix));
-    if (hit !== undefined) return { where: join(local, hit), source: readFileSync(join(local, hit), "utf8") };
+function git(root: string, args: readonly string[]): string {
+  return gitBytes(root, args).toString("utf8");
+}
+
+const ID_FIELDS = new Set([
+  "session",
+  "agent",
+  "principal",
+  "id",
+  "agent-id",
+  "reviewer",
+  "approver",
+  "orchestrator",
+  "engineer",
+  "author",
+  "scope",
+  "written-by",
+]);
+
+function headerIds(source: string): Set<string> {
+  const ids = new Set<string>();
+  const start = source.indexOf("{<record:");
+  if (start < 0) return ids;
+  const end = source.indexOf(">}", start);
+  const block = source.slice(start, end < 0 ? undefined : end);
+  for (const line of block.split(/\r?\n/u).slice(1)) {
+    const field = /^([a-z][a-z0-9-]*): (.*)$/u.exec(line);
+    if (field === null || !ID_FIELDS.has(field[1]!)) continue;
+    for (const token of field[2]!.split(/[\s,|()[\]"'`]+/u)) if (token !== "") ids.add(token);
+  }
+  return ids;
+}
+
+function headerContainsAgent(source: string, agent: string): boolean {
+  return [...headerIds(source)].some((token) => token === agent);
+}
+
+type StandingIndex = {
+  readonly observations: readonly StandingFile[];
+  readonly logs: readonly StandingFile[];
+};
+
+function blobSizes(root: string, shas: readonly string[]): Map<string, number> {
+  const sizes = new Map<string, number>();
+  if (shas.length === 0) return sizes;
+  const listing = gitBytes(root, ["cat-file", "--batch-check"], `${shas.join("\n")}\n`).toString("utf8");
+  for (const line of listing.split("\n")) {
+    if (line === "") continue;
+    const [sha, type, rawSize] = line.split(" ");
+    if (sha === undefined || type === undefined || rawSize === undefined || !/^\d+$/u.test(rawSize)) {
+      throw new Error(`git cat-file --batch-check returned an invalid object record: ${line}`);
+    }
+    if (type !== "blob") throw new Error(`git cat-file --batch-check returned ${type} for ${sha}`);
+    const size = Number(rawSize);
+    if (!Number.isSafeInteger(size)) throw new Error(`git cat-file --batch-check returned an unsafe size for ${sha}`);
+    sizes.set(sha, size);
+  }
+  for (const sha of shas) if (!sizes.has(sha)) throw new Error(`git cat-file --batch-check returned no size for ${sha}`);
+  return sizes;
+}
+
+function blobChunks(shas: readonly string[], sizes: ReadonlyMap<string, number>): readonly (readonly string[])[] {
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let currentBytes = 0;
+  for (const sha of shas) {
+    const size = sizes.get(sha);
+    if (size === undefined) throw new Error(`no size recorded for blob ${sha}`);
+    const contribution = size + sha.length + 32;
+    if (current.length > 0 && currentBytes + contribution > CAT_FILE_BATCH_TARGET_BYTES) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(sha);
+    currentBytes += contribution;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+function readBlobBatch(root: string, shas: readonly string[], sizes: ReadonlyMap<string, number>): Map<string, string> {
+  const blobs = new Map<string, string>();
+  const estimatedBytes = shas.reduce((total, sha) => total + (sizes.get(sha) ?? 0) + sha.length + 32, 0);
+  const batch = gitBytes(
+    root,
+    ["cat-file", "--batch"],
+    `${shas.join("\n")}\n`,
+    Math.max(GIT_MAX_BUFFER_BYTES, estimatedBytes + CAT_FILE_BATCH_MARGIN_BYTES),
+  );
+  let offset = 0;
+  for (const requestedSha of shas) {
+    const newline = batch.indexOf(10, offset);
+    if (newline < 0) throw new Error(`git cat-file --batch ended before ${requestedSha}`);
+    const [sha, type, rawSize] = batch.subarray(offset, newline).toString("utf8").split(" ");
+    if (sha !== requestedSha) throw new Error(`git cat-file --batch returned ${sha ?? "no object"} while reading ${requestedSha}`);
+    if (type !== "blob" || rawSize === undefined || !/^\d+$/u.test(rawSize)) {
+      throw new Error(`git cat-file --batch returned ${type ?? "no type"} for ${requestedSha}`);
+    }
+    const size = Number(rawSize);
+    const start = newline + 1;
+    const end = start + size;
+    if (!Number.isSafeInteger(size) || end >= batch.length || batch[end] !== 10) {
+      throw new Error(`git cat-file --batch returned an incomplete blob for ${requestedSha}`);
+    }
+    blobs.set(requestedSha, batch.subarray(start, end).toString("utf8"));
+    offset = end + 1;
+  }
+  if (offset !== batch.length) throw new Error("git cat-file --batch returned trailing bytes");
+  return blobs;
+}
+
+function standingIndex(root: string, refs: readonly string[]): StandingIndex {
+  const observations: StandingFile[] = [];
+  const logs: StandingFile[] = [];
+  for (const [dir, target] of [["portraits/observations", observations], ["renown-agent-logs", logs]] as const) {
+    const local = join(root, dir);
+    if (!existsSync(local)) continue;
+    for (const name of readdirSync(local).sort()) target.push({ where: join(local, name), source: readFileSync(join(local, name), "utf8") });
+  }
+
+  const entries: Array<{ readonly ref: string; readonly path: string; readonly sha: string }> = [];
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const listing = git(root, ["ls-tree", "-r", ref, "--", "portraits/observations", "renown-agent-logs"]);
+    for (const line of listing.split("\n")) {
+      const match = /^(?:\d+) blob ([0-9a-f]+)\t(.+)$/u.exec(line);
+      if (match === null || !match[2]!.endsWith(".rn")) continue;
+      const key = `${match[1]}\t${match[2]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push({ ref, path: match[2]!, sha: match[1]! });
+    }
+  }
+
+  const shas = [...new Set(entries.map((entry) => entry.sha))];
+  const sizes = blobSizes(root, shas);
+  const blobs = new Map<string, string>();
+  for (const chunk of blobChunks(shas, sizes)) for (const [sha, source] of readBlobBatch(root, chunk, sizes)) blobs.set(sha, source);
+  for (const entry of entries) {
+    const source = blobs.get(entry.sha);
+    if (source === undefined) continue;
+    const file = { where: `${entry.ref}:${entry.path}`, source };
+    if (entry.path.startsWith("portraits/observations/")) observations.push(file);
+    else if (entry.path.startsWith("renown-agent-logs/")) logs.push(file);
+  }
+  return { observations, logs };
+}
+
+function findStandingFile(files: readonly StandingFile[], agent: string): StandingFile | null {
+  return files.find((file) => headerContainsAgent(file.source, agent))
+    ?? files.find((file) => file.where.endsWith(`-${agent}.rn`))
+    ?? null;
+}
+
+function renderedAgents(root: string, refs: readonly string[]): Set<string> {
+  const rendered = new Set<string>();
+  const dir = join(root, "dialectic/prompts/rendered");
+  if (existsSync(dir)) {
+    for (const name of readdirSync(dir)) if (name.endsWith(".md")) rendered.add(name.slice(0, -3));
   }
   for (const ref of refs) {
-    const listed = git(root, ["ls-tree", "-r", "--name-only", ref, "--", dir]).split("\n").map((l) => l.trim()).filter(Boolean);
-    const hit = listed.find((path) => path.endsWith(suffix));
-    if (hit !== undefined) return { where: `${ref}:${hit}`, source: git(root, ["show", `${ref}:${hit}`]) };
+    const listed = git(root, ["ls-tree", "-r", "--name-only", ref, "--", "dialectic/prompts/rendered"])
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    for (const path of listed) {
+      const name = path.split("/").pop();
+      if (name !== undefined && name.endsWith(".md")) rendered.add(name.slice(0, -3));
+    }
   }
-  return null;
+  return rendered;
 }
 
 function localRefs(root: string): string[] {
@@ -102,23 +286,51 @@ export interface X1Reading {
   readonly alpha: string;
   readonly decision: Decision;
   readonly perArm: { readonly A: number; readonly B: number };
+  readonly droppedDuplicateRows: number;
+  readonly inFlight: readonly string[];
+  readonly counts: {
+    readonly units: number;
+    readonly complied: number;
+    readonly misses: number;
+    readonly inFlight: number;
+    readonly notAUnit: number;
+  };
 }
 
-export function readX1(root: string, alpha = "0.15", minPerArm = 8, waves?: ReadonlySet<string>): X1Reading {
+export function readX1(
+  root: string,
+  alpha = "0.15",
+  minPerArm = 8,
+  waves?: ReadonlySet<string>,
+  inFlight: ReadonlySet<string> = new Set<string>(),
+): X1Reading {
   const ledger = readFileSync(join(root, "dialectic/experiments/X1-assignments.rn"), "utf8");
-  const assignments = parseAssignments(ledger).filter((a) => waves === undefined || waves.has(a.wave));
+  const parsed = parseAssignmentsDetailed(ledger);
+  const assignments = parsed.assignments.filter((a) => waves === undefined || waves.has(a.wave));
   const refs = localRefs(root);
+  const rendered = renderedAgents(root, refs);
+  const standing = standingIndex(root, refs);
+  const inFlightIds = [...new Set([...inFlight].map((agent) => agent.trim()).filter((agent) => agent !== ""))].sort();
+  const inFlightSet = new Set(inFlightIds);
   const rows: Compliance[] = assignments.map((a) => {
-    const observation = findBySuffix(root, "portraits/observations", a.agent, refs);
-    const log = findBySuffix(root, "renown-agent-logs", a.agent, refs);
+    if (!rendered.has(a.agent)) {
+      return { agent: a.agent, arm: a.arm, state: "not-a-unit", observation: null, log: null, observationValid: false, logValid: false, complied: false };
+    }
+    if (inFlightSet.has(a.agent)) {
+      return { agent: a.agent, arm: a.arm, state: "in-flight", observation: null, log: null, observationValid: false, logValid: false, complied: false };
+    }
+    const observation = findStandingFile(standing.observations, a.agent);
+    const log = findStandingFile(standing.logs, a.agent);
     const observationValid = validRenown(observation);
     const logValid = validRenown(log);
-    return { agent: a.agent, arm: a.arm, observation: observation?.where ?? null, log: log?.where ?? null, observationValid, logValid, complied: observationValid && logValid };
+    const complied = observationValid && logValid;
+    return { agent: a.agent, arm: a.arm, state: complied ? "complied" : "miss", observation: observation?.where ?? null, log: log?.where ?? null, observationValid, logValid, complied };
   });
-  const aYes = rows.filter((r) => r.arm === "A" && r.complied).length;
-  const aNo = rows.filter((r) => r.arm === "A" && !r.complied).length;
-  const bYes = rows.filter((r) => r.arm === "B" && r.complied).length;
-  const bNo = rows.filter((r) => r.arm === "B" && !r.complied).length;
+  const units = rows.filter((row) => row.state === "complied" || row.state === "miss");
+  const aYes = units.filter((r) => r.arm === "A" && r.state === "complied").length;
+  const aNo = units.filter((r) => r.arm === "A" && r.state === "miss").length;
+  const bYes = units.filter((r) => r.arm === "B" && r.state === "complied").length;
+  const bNo = units.filter((r) => r.arm === "B" && r.state === "miss").length;
   const fisher = fisherExact(aYes, aNo, bYes, bNo);
   const perArm = { A: aYes + aNo, B: bYes + bNo };
   const n = Math.min(perArm.A, perArm.B);
@@ -130,6 +342,15 @@ export function readX1(root: string, alpha = "0.15", minPerArm = 8, waves?: Read
     alpha,
     decision: decide(fisher.p, parseRational(alpha), n, minPerArm),
     perArm,
+    droppedDuplicateRows: parsed.droppedDuplicateRows,
+    inFlight: inFlightIds,
+    counts: {
+      units: units.length,
+      complied: units.filter((row) => row.state === "complied").length,
+      misses: units.filter((row) => row.state === "miss").length,
+      inFlight: rows.filter((row) => row.state === "in-flight").length,
+      notAUnit: rows.filter((row) => row.state === "not-a-unit").length,
+    },
   };
 }
 
