@@ -39,5 +39,5 @@ checks-run: <dialectic units | dialectic check | dialectic comprehend | renown c
 excursions: none | <declared>
 started: <ISO time>
 finished: <ISO time>
-^build ^{{ROLE}}>}
+^build {{ROLE_RAG}}>}
 Then prose sequences (fifteen-unit law applies to them too): what you built, what was hard, what you would change in the tools. Every .rn you write passes renown check and dialectic units with zero DD001.

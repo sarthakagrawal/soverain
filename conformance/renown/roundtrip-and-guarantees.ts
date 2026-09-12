@@ -216,10 +216,26 @@ const KNOWN_DIVERGENCES: readonly { readonly suffix: string; readonly code: stri
   // `renown check <path> --json` → exit 1, RN001 "`{<` is never closed" at
   // startLine 12, the bare unclosed digraph on line 12 of the fixture.
   { suffix: "conformance/fixtures/renown-e2e/adopt/collisions.md", code: "RN001" },
+  // ADR-0050, the dialectical-development program — four rendered prompts under
+  // dialectic/prompts/rendered/ are byte records of prompts that were sent. Each
+  // carries the token `^SOUL` inside a sentence about a DD002 diagnostic, and
+  // RN003 (malformed tag token) is the code `check` measures on it. A record of
+  // what was sent is not edited after the fact, so the four are admitted here
+  // rather than filtered out of the walk, as the law below asks.
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-2.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-3.md", code: "RN003" },
+  { suffix: "dialectic/prompts/rendered/eng-x4-run-records-in-corpus-luna-4.md", code: "RN003" },
+  // main's own divergence, measured before this program began: the prompt of
+  // 2026-09-02 17:52 opens a `{<` on its line 7 that is never closed (RN001).
+  // prompts/ is a verbatim dataset and is never edited, so the file is admitted
+  // with the code `check` measures, as the law below asks; on main this entry
+  // is the difference between "found 4" and green.
+  { suffix: "prompts/2026-09-02-1752-evaluate-the-noir-proposal-in-native-renown.md", code: "RN001" },
 ];
 
 /**
- * The three published divergence fixtures fail `check` loudly with their
+ * The published divergences fail `check` loudly with their
  * measured codes, and they are the ONLY tracked prose files that fail —
  * never silently skipped from the corpus walk.
  *
@@ -227,7 +243,7 @@ const KNOWN_DIVERGENCES: readonly { readonly suffix: string; readonly code: stri
  * that fails `check` must be admitted to the table above (with the code it was
  * measured at) rather than excluded from the walk, and a divergence that stops
  * diverging must leave the table. Weakening this to an inequality, or
- * filtering any fixture subtree out of `listTrackedProseFiles`, would silently
+ * filtering any subtree out of `listTrackedProseFiles`, would silently
  * disarm the guard.
  */
 export function checkKnownDivergencesFailLoudly(): string | null {

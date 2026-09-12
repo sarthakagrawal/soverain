@@ -131,6 +131,10 @@ const vars: Record<string, string> = {
   AGENT_ID: agent,
   RUN: run,
   ROLE: role,
+  // The rag token, caret included — unlike SOUL_RAG and TARGET_RAG below, which
+  // hold bare rag names for a `--root` argument. A template writes {{ROLE_RAG}}
+  // whole, because a caret before a placeholder is RN003 in the template itself.
+  ROLE_RAG: `^${role}`,
   MODEL: model,
   MODEL_SLUG: model.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
   ARM: arm,
