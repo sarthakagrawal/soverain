@@ -1,0 +1,147 @@
+#!renown/1.1
+# Review — X10 quote attestation, property R7, a fresh scope
+
+{<record: review
+schema: soverain/dialectic-review@1
+id: eng-x10-quote-attestation-r7-review
+property: R7 alone — the containment of the source cache writer; R1 through R6 and R8 belong to other reviewers and this verdict does not reach them
+engineering: dialectic/engineering/x10-quote-attestation, tip 3179ecd, attest.ts blob 825512a2a8c33a7377817f605830511cf15dd960
+experiment: dialectic/experiments/X10-quote-attestation.rn
+reviewer: eng-x10-quote-attestation-r7-review
+model: Claude Opus 5
+worktree: /Users/atlantic-01/dev/soverain2/.worktrees/dd-eng-x10-r7-review
+branch: dd/eng-x10-quote-attestation-r7-review
+routing: R7 was routed here under the ADR-0050 rule for a blocked property, after three gpt-5.6-sol reviews were terminated by their model provider; the third left probes and no record
+grounding: {"ok":true,"policyDigest":"ee6558cbf43da3c914e5d53c7cd6b251d66bdc51a4742054c31270ded5fc0cfe","workspaceId":"ws:5626f695695db686c35f50a673b445514a42d5a70351d82aaa625c2815cbcc28","groundingRevision":"1","planDigest":"fb30a6fd17c96d122cadfbffc0bddd8fb7d01aa071df28e3c3480bd0fc31d62b","decisions":2879,"writeSubtrees":["dialectic/review","dialectic/review/x10-quote-attestation","dialectic/review/x10-quote-attestation/r7-evidence","dialectic/review/x3-scope-render","portraits/observations","renown-agent-logs"],"deniedSymlinks":[],"enforcement":"advisory"}
+scope-template-steps: template stages three and four do not apply; this change generates no scope template and grounds no module, evidenced by an empty grep for orScope, writeSubtree and ground( across the staged packages
+command-01: `bun test dialectic/engineering/x10-quote-attestation` | exit 0 | 10 pass, 0 fail, 43 expectations
+command-02: `bunx tsc --noEmit -p dialectic/engineering/x10-quote-attestation` | exit 1 | TS5057, the staged tree carries no tsconfig.json
+command-03: `bunx tsc --noEmit --strict --target es2022 --module preserve --moduleResolution bundler --allowImportingTsExtensions --skipLibCheck --types bun,node <staged attest.ts>` | exit 0
+command-04: `bun run dialectic/review/x10-quote-attestation/r7-evidence/containment-probe.ts` unmodified | exit 0 | five clauses, four rejected before writing, one normal write inside the cache
+command-05: `bun test dialectic/review/x10-quote-attestation/r7-evidence/atomic-failure-probe.test.ts` unmodified | exit 0 | 1 pass, no partial cache file after an injected rename failure
+command-06: `bun test dialectic/review/x10-quote-attestation/r7-evidence/symlink-race-probe.test.ts` unmodified | exit 0 | 1 pass, redirected bytes outside the corpus under node:fs interposition, result ok true
+command-07: `bun run dialectic/review/x10-quote-attestation/r7-evidence/real-race-probe.ts` with no interposition, three runs | exits 0, 0, 0 | every run left a written temporary outside the corpus
+command-08: the same probe with RACE_HOLD_NS 200000 and 1000000 | exits 0, 0 | src00000.txt and src00062.txt, durable renamed cache files, landed outside the corpus
+command-09: `bun run dialectic/review/x10-quote-attestation/r7-evidence/collision-probe.ts` | exit 0 | id YSBi carried no text yet reported available and attested against the bytes of id "a b"
+command-10: platform semantics probe | exit 0 | rename does not follow a final symlink; an exclusive create on a planted symlink fails EEXIST and creates no target
+command-11: mutation, attest.ts:309 nlink > 1 changed to nlink > 2, then `bun test dialectic/engineering/x10-quote-attestation` | exit 1 | 9 pass, 1 fail, rejects a hard-linked cache file before truncation
+command-12: `git checkout -- <staged attest.ts>` | exit 0 | sha256 b08c13076a4d8db7f94cdbbd2da4811ec2a020eb6cebaf8a9b65bbba0181bd6d before and after
+command-13: restored `bun test dialectic/engineering/x10-quote-attestation` | exit 0 | 10 pass, 0 fail
+git-status-before-mutation: two untracked review paths only
+git-status-during-mutation: M dialectic/engineering/x10-quote-attestation/packages/dialectic-core/src/attest.ts
+git-status-after-restore: two untracked review paths only, the M line gone
+verdict: return
+findings: blocking 1 | amend 2 | note 4
+^review>}
+
+## The rule, stated so a reader can apply it by hand
+
+{<A cache write may land only at one name below one canonical corpus. ^rule>}
+
+{<That name is realpath(corpus) then .dialectic then sources then the encoded id. ^rule>}
+
+{<The corpus is lstat-checked and canonicalized at attest.ts:205 and attest.ts:208. ^rule ^clause>}
+
+{<The two cache segments are fixed constants at attest.ts:270 and attest.ts:271. ^rule ^clause>}
+
+{<Containment of the cache root and the leaf is checked at attest.ts:255. ^rule ^clause>}
+
+{<An id becomes one path segment, never a separator, at attest.ts:240 and attest.ts:241. ^rule ^clause>}
+
+{<Every ancestor is lstat-checked for symlinks at attest.ts:227 through attest.ts:237. ^rule ^clause>}
+
+{<The cache directory must canonicalize to itself at attest.ts:288. ^rule ^clause>}
+
+{<The leaf must be a plain unlinked file at attest.ts:307 through attest.ts:309. ^rule ^clause>}
+
+{<Bytes enter an exclusive no-follow temporary at attest.ts:338 through attest.ts:342. ^rule ^clause>}
+
+{<The name is installed by rename, not by truncation, at attest.ts:352. ^rule ^clause>}
+
+{<One clause has no enforcement: that the directory opened is the directory validated. ^rule ^unenforced>}
+
+## The interval between the check and the write
+
+{<Every step assumes the path it validated still names what it validated. ^window ^assumption>}
+
+{<Nothing is held open, so each call re-resolves the whole path by name. ^window ^assumption>}
+
+{<Window one: a directory component is replaced between attest.ts:258 and attest.ts:338. ^window ^blocking>}
+
+{<O_NOFOLLOW constrains the last component only, so the swapped directory is followed. ^window ^mechanism>}
+
+{<Bytes therefore land outside the corpus, and the run fails afterward, too late. ^window ^outcome>}
+
+{<Window two widens window one: the realpath at attest.ts:288 runs once per corpus. ^window ^blocking>}
+
+{<The per-entry recheck at attest.ts:258 narrows that window and does not close it. ^window ^mechanism>}
+
+{<Window three: the destination is replaced between attest.ts:351 and attest.ts:352. ^window ^note>}
+
+{<Rename does not follow a final symlink, so bytes stay inside. ^window ^outcome ^verified>}
+
+{<No outside file is truncated there; the engineer's inode claim holds. ^window ^outcome ^verified>}
+
+{<A planted temporary name fails EEXIST, closing the write and denying service. ^window ^note ^verified>}
+
+## Does the platform offer a close
+
+{<O_DIRECTORY is 1048576 here, so a directory descriptor is obtainable. ^repair ^fact>}
+
+{<node:fs exposes no openat, renameat or fstatat, so pure Node cannot close it. ^repair ^fact>}
+
+{<bun:ffi dlopen is available, so openat and renameat are reachable within the grant. ^repair ^fact>}
+
+{<The repair owed: hold one no-follow directory descriptor and write relative to it. ^repair ^owed>}
+
+{<Failing that, verify the descriptor between the open and the write at attest.ts:347. ^repair ^partial>}
+
+{<That partial repair reduces arbitrary outside bytes to one empty outside file. ^repair ^partial>}
+
+## Findings
+
+{<A swap between the check and the open at dialectic/engineering/x10-quote-attestation/packages/dialectic-core/src/attest.ts:338 writes outside the corpus. ^blocking>}
+
+{<cacheFileName is not injective at dialectic/engineering/x10-quote-attestation/packages/dialectic-core/src/attest.ts:239, so two ids share one cache file. ^amend>}
+
+{<noFollowFlag silently degrades to zero at dialectic/engineering/x10-quote-attestation/packages/dialectic-core/src/attest.ts:319, dropping leaf protection without a diagnostic. ^amend>}
+
+{<The manifest dedupe at dialectic/engineering/x10-quote-attestation/packages/dialectic-core/src/attest.ts:183 compares ids, never the file names they produce. ^note>}
+
+{<The experiment names DD014 and DD015; the gate emits DD009 and DD010. ^note>}
+
+{<The staged tree carries no tsconfig.json, so template stage one typechecks the module directly. ^note>}
+
+{<The hard-link fixture is live: mutating attest.ts:309 fails it and restoring repairs it. ^note>}
+
+## What R7 does hold
+
+{<Encoded ids cannot become path segments; the dot and separator probes wrote inside. ^holds ^verified>}
+
+{<A statically symlinked cache ancestor, leaf or hard-linked leaf is rejected before writing. ^holds ^verified>}
+
+{<An injected rename failure leaves no partial cache file and no stray temporary. ^holds ^verified>}
+
+{<The atomic install is real: the inode is replaced, never truncated in place. ^holds ^verified>}
+
+## The reviewer's reading of the unfinished probes
+
+{<containment-probe.ts tries the static clauses; all five behaved as claimed. ^probe ^judgment ^confidence[0.95]>}
+
+{<atomic-failure-probe.test.ts tries crash-atomicity; it passes and favours the engineer. ^probe ^judgment ^confidence[0.95]>}
+
+{<symlink-race-probe.test.ts tries the directory swap, but mocks node:fs to win perfectly. ^probe ^judgment ^confidence[0.95]>}
+
+{<A mocked win shows the code path, not that anyone reaches it. ^probe ^judgment ^confidence[0.9]>}
+
+{<I built an unmocked probe, and a real second process won. ^probe ^judgment ^confidence[0.95]>}
+
+{<The third reviewer's finding was real; its evidence alone would not carry. ^probe ^judgment ^confidence[0.9]>}
+
+## Verdict
+
+{<Return. R7 does not hold: {<a second writer inside the corpus>} obtains {<a write anywhere the process can write>} ^verdict ^return>}
+
+{<The containment claim at confidence 0.96 is refuted by three unmocked runs. ^verdict ^return>}
+
+{<This verdict covers R7 alone and reaches no other requirement of this engineering. ^verdict ^scope>}
