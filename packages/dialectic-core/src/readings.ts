@@ -23,37 +23,93 @@ export interface Assignment {
   readonly wave: string;
 }
 
+export interface UnreadRecord {
+  readonly agentIds: readonly string[];
+  readonly reason: string;
+}
+
 type ParsedAssignments = {
   readonly assignments: readonly Assignment[];
   readonly droppedDuplicateRows: number;
+  readonly unreadRecords: readonly UnreadRecord[];
+};
+
+type AssignmentEvidence = {
+  readonly arm: "A" | "B" | null;
+  readonly wave: string | null;
 };
 
 function parseAssignmentsDetailed(ledger: string): ParsedAssignments {
   const voided = new Set<string>();
-  const voidRe = /record: assignment-void\n(?:[^\n]*\n)*?agent: ([^\n]+)/gu;
+  const voidRe = /record: assignment-void\r?\n(?:[^\r\n]*\r?\n)*?agent: ([^\r\n]+)/gu;
   let v: RegExpExecArray | null;
   while ((v = voidRe.exec(ledger)) !== null) voided.add(v[1]!.trim());
   const out: Assignment[] = [];
   const seen = new Map<string, Assignment>();
+  const evidence = new Map<string, AssignmentEvidence>();
+  const unreadRecords: UnreadRecord[] = [];
   let droppedDuplicateRows = 0;
-  const re = /agent: ([^\n]+)\narm: ([AB])\nfirst-byte: \d+\nwave: ([^\n]+)/gu;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(ledger)) !== null) {
-    const agent = m[1]!.trim();
-    if (voided.has(agent)) continue;
-    const assignment: Assignment = { agent, arm: m[2] as "A" | "B", wave: m[3]!.trim() };
-    const previous = seen.get(agent);
-    if (previous !== undefined) {
-      if (previous.arm !== assignment.arm || previous.wave !== assignment.wave) {
-        throw new Error(`contradictory X1 assignment for ${agent}: ${previous.arm}/${previous.wave} versus ${assignment.arm}/${assignment.wave}`);
+  const sequenceRe = /\{<record: assignment\r?\n[\s\S]*?\^assignment[^\r\n]*>\}/gu;
+  let sequenceMatch: RegExpExecArray | null;
+  while ((sequenceMatch = sequenceRe.exec(ledger)) !== null) {
+    const sequence = sequenceMatch[0]!;
+    const agentLines = [...sequence.matchAll(/^agent: ([^\r\n]*)$/gmu)];
+    const agentIds = agentLines.map((line) => line[1]!.trim());
+    const sequenceAssignments: Assignment[] = [];
+    for (let index = 0; index < agentLines.length; index += 1) {
+      const line = agentLines[index]!;
+      const start = line.index ?? 0;
+      const end = agentLines[index + 1]?.index ?? sequence.length;
+      const segment = sequence.slice(start, end);
+      const agent = line[1]!.trim();
+      if (agent === "") continue;
+      const fields = /^agent: ([^\r\n]+)\r?\narm: ([AB])\r?\nfirst-byte: \d+\r?\nwave: ([^\r\n]+)/u.exec(segment);
+      const armField = /^arm: ([AB])\r?$/mu.exec(segment)?.[1] as "A" | "B" | undefined;
+      const waveField = /^wave: ([^\r\n]*)$/mu.exec(segment)?.[1]?.trim();
+      const currentEvidence: AssignmentEvidence = { arm: armField ?? null, wave: waveField === undefined || waveField === "" ? null : waveField };
+      if (!voided.has(agent)) {
+        const previousEvidence = evidence.get(agent);
+        if (previousEvidence !== undefined) {
+          if (previousEvidence.arm !== null && currentEvidence.arm !== null && previousEvidence.arm !== currentEvidence.arm) {
+            throw new Error(`contradictory X1 assignment for ${agent}: ${previousEvidence.arm}/${previousEvidence.wave ?? "unknown"} versus ${currentEvidence.arm}/${currentEvidence.wave ?? "unknown"}`);
+          }
+          if (previousEvidence.wave !== null && currentEvidence.wave !== null && previousEvidence.wave !== currentEvidence.wave) {
+            throw new Error(`contradictory X1 assignment for ${agent}: ${previousEvidence.arm ?? "unknown"}/${previousEvidence.wave} versus ${currentEvidence.arm ?? "unknown"}/${currentEvidence.wave}`);
+          }
+        }
+        if (previousEvidence === undefined || previousEvidence.arm === null || previousEvidence.wave === null) {
+          evidence.set(agent, {
+            arm: previousEvidence?.arm ?? currentEvidence.arm,
+            wave: previousEvidence?.wave ?? currentEvidence.wave,
+          });
+        }
       }
-      droppedDuplicateRows += 1;
-      continue;
+      if (fields === null) continue;
+      sequenceAssignments.push({ agent, arm: fields[2] as "A" | "B", wave: fields[3]!.trim() });
     }
-    seen.set(agent, assignment);
-    out.push(assignment);
+    if (sequenceAssignments.length < agentIds.length || sequenceAssignments.length === 0) {
+      unreadRecords.push({
+        agentIds,
+        reason: agentIds.length === 0
+          ? "assignment sequence contains no agent lines"
+          : `assignment sequence yielded ${sequenceAssignments.length} of ${agentIds.length} agent lines as complete assignments`,
+      });
+    }
+    for (const assignment of sequenceAssignments) {
+      if (voided.has(assignment.agent)) continue;
+      const previous = seen.get(assignment.agent);
+      if (previous !== undefined) {
+        if (previous.arm !== assignment.arm || previous.wave !== assignment.wave) {
+          throw new Error(`contradictory X1 assignment for ${assignment.agent}: ${previous.arm}/${previous.wave} versus ${assignment.arm}/${assignment.wave}`);
+        }
+        droppedDuplicateRows += 1;
+        continue;
+      }
+      seen.set(assignment.agent, assignment);
+      out.push(assignment);
+    }
   }
-  return { assignments: out, droppedDuplicateRows };
+  return { assignments: out, droppedDuplicateRows, unreadRecords };
 }
 
 export function parseAssignments(ledger: string): readonly Assignment[] {
@@ -287,6 +343,7 @@ export interface X1Reading {
   readonly decision: Decision;
   readonly perArm: { readonly A: number; readonly B: number };
   readonly droppedDuplicateRows: number;
+  readonly unreadRecords: readonly UnreadRecord[];
   readonly inFlight: readonly string[];
   readonly counts: {
     readonly units: number;
@@ -343,6 +400,7 @@ export function readX1(
     decision: decide(fisher.p, parseRational(alpha), n, minPerArm),
     perArm,
     droppedDuplicateRows: parsed.droppedDuplicateRows,
+    unreadRecords: parsed.unreadRecords,
     inFlight: inFlightIds,
     counts: {
       units: units.length,

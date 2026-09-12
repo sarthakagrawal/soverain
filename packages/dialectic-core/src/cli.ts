@@ -354,7 +354,7 @@ function experimentVerb(argv: string[]): number {
     const reading = readX1(root, alpha, 8, waves === undefined ? undefined : new Set(waves.split(",")), inFlight);
     if (json) process.stdout.write(`${JSON.stringify({ ...reading, p: reading.pDecimal }, null, 0)}\n`);
     else {
-      process.stdout.write(`X1 preamble compression — arm x complied: A ${reading.table[0]}/${reading.table[0] + reading.table[1]}, B ${reading.table[2]}/${reading.table[2] + reading.table[3]}; Fisher two-sided p = ${reading.pDecimal} (${reading.p.num}/${reading.p.den}); alpha ${alpha}; duplicate rows dropped ${reading.droppedDuplicateRows}; in-flight ${reading.inFlight.join(",") || "none"}; ${reading.decision}\n`);
+      process.stdout.write(`X1 preamble compression — arm x complied: A ${reading.table[0]}/${reading.table[0] + reading.table[1]}, B ${reading.table[2]}/${reading.table[2] + reading.table[3]}; Fisher two-sided p = ${reading.pDecimal} (${reading.p.num}/${reading.p.den}); alpha ${alpha}; duplicate rows dropped ${reading.droppedDuplicateRows}; unread records ${reading.unreadRecords.length} (${reading.unreadRecords.flatMap((record) => record.agentIds).join(",") || "none"}); in-flight ${reading.inFlight.join(",") || "none"}; ${reading.decision}\n`);
       for (const row of reading.rows) process.stdout.write(`  ${row.state === "complied" ? "ok  " : row.state === "miss" ? "MISS" : row.state === "in-flight" ? "FLGT" : "N/U "} ${row.arm} ${row.agent}  state=${row.state} obs=${row.observationValid ? "valid" : row.observation === null ? "absent" : "invalid"} log=${row.logValid ? "valid" : row.log === null ? "absent" : "invalid"}\n`);
     }
     return 0;

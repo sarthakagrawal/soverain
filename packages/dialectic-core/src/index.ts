@@ -54,7 +54,7 @@ export type { Rational, FisherResult, BinomialResult, Decision } from "./experim
 export { ABSOLUTE_WORDS, PERSON_WORDS, findingsIn, lintSource, lintPaths } from "./absolutes.js";
 export type { AbsoluteFinding, LintOutcome } from "./absolutes.js";
 export { parseAssignments, readX1, readX2 } from "./readings.js";
-export type { Assignment, Compliance, X1Reading, X2Reading } from "./readings.js";
+export type { Assignment, Compliance, UnreadRecord, X1Reading, X2Reading } from "./readings.js";
 export { SHARED_PREFIXES, touchedPaths, readGrounding, separationReceipt, renderReceipt } from "./separation.js";
 export type { SeparationInput, SeparationReceipt, Grounding } from "./separation.js";
 export { CITATION_RAGS, QUOTATION_RAGS, checkCitations, citationsOf } from "./citations.js";
