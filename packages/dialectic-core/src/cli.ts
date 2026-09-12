@@ -20,7 +20,8 @@
  * 2 usage or IO. JSON output is the record verbatim, no envelope, so a
  * caller can pipe it into a receipt. ^contract ^exit-codes>}
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { markdownProfile, stripDocument, type DocumentId } from "@soverain/renown-core";
 
@@ -32,13 +33,14 @@ import { GateRateError, readGateRate, renderGateRate } from "./gate-rate.js";
 import { comprehendCorpusRuns } from "./runs.js";
 import { partitionDiagnostics } from "./check-reachability.js";
 import { countUnits, FIFTEEN } from "./units.js";
+import { countHeadings } from "./headings.js";
 import { readStagedFiles } from "./staged.js";
 import { readX1, readX2 } from "./readings.js";
 import { renderReceipt, separationReceipt } from "./separation.js";
 
 const USAGE = `usage:
-  dialectic units <file.rn>... [--json]
-  dialectic units --staged [--json] [--projection]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call)
+  dialectic units <file.rn>|<dir>... [--json] [--headings]
+  dialectic units --staged [--json] [--projection] [--headings]        (the staged .rn files under rags/, souls/ and dialectic/, read from git — the pre-commit hook's call; headings are included automatically)
   dialectic chain <dir> [--root <rag>] [--packet <prose|headed>] [--max-hops <n>] [--require-root-definition] [--json]
   dialectic comprehend <dir> --judge "<shell command>" [--root <rag>] [--packet <prose|headed>] [--blind] [--runs <n>] [--explain] [--timeout-ms <n>] [--out <file>] [--json]   (--explain prints the packet the judge read)
   dialectic approval-check <comprehension.json> [--min-runs <n>] [--json]
@@ -85,10 +87,26 @@ function positiveInteger(value: string | undefined, fallback: number, name: stri
   return parsed;
 }
 
+function readUnitInputs(path: string): { path: string; source: string }[] {
+  try {
+    if (!statSync(path).isDirectory()) return [{ path, source: readFileSync(path, "utf8") }];
+    return readdirSync(path, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".rn") && entry.name !== "README.rn")
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((entry) => {
+        const file = join(path, entry.name);
+        return { path: file, source: readFileSync(file, "utf8") };
+      });
+  } catch (error) {
+    fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 function unitsVerb(argv: string[]): number {
   const json = has(argv, "--json");
   const projection = has(argv, "--projection");
   const staged = has(argv, "--staged");
+  const headings = has(argv, "--headings") || staged;
   if (staged && argv.length > 0) fail("units --staged cannot be combined with file paths");
   const inputs: { path: string; source: string }[] = [];
   if (staged) {
@@ -100,13 +118,7 @@ function unitsVerb(argv: string[]): number {
   } else {
     if (argv.length === 0) fail("units needs at least one file");
     for (const path of argv) {
-      let source: string;
-      try {
-        source = readFileSync(path, "utf8");
-      } catch (error) {
-        fail(`cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-      inputs.push({ path, source });
+      inputs.push(...readUnitInputs(path));
     }
   }
   let failed = false;
@@ -121,13 +133,28 @@ function unitsVerb(argv: string[]): number {
     }
     const prose = outcome.counts.filter((c) => !c.isRecord);
     const max = prose.reduce((m, c) => Math.max(m, c.total), 0);
-    reports.push({ file: path, ok: outcome.violations.length === 0, sequences: prose.length, records: outcome.counts.length - prose.length, maxUnits: max, limit: FIFTEEN, counts: outcome.counts.map(({ id: _id, ...rest }) => rest), violations: outcome.violations });
+    const headingReport = headings ? countHeadings(source) : undefined;
+    reports.push({
+      file: path, ok: outcome.violations.length === 0, sequences: prose.length, records: outcome.counts.length - prose.length,
+      maxUnits: max, limit: FIFTEEN, counts: outcome.counts.map(({ id: _id, ...rest }) => rest), violations: outcome.violations,
+      ...(headingReport === undefined ? {} : {
+        headingCount: headingReport.headingCount, headingWords: headingReport.headingWords,
+        headings: headingReport.headings, headingNotes: headingReport.notes,
+      }),
+    });
     if (outcome.violations.length > 0) failed = true;
     if (!json) {
       process.stdout.write(`${path}: ${prose.length} prose sequences, max ${max} units, ${outcome.violations.length} over ${FIFTEEN}\n`);
       for (const count of outcome.counts) {
         const mark = count.isRecord ? "record " : count.total > FIFTEEN ? "OVER   " : "ok     ";
         process.stdout.write(`  ${mark} L${String(count.startLine).padStart(4)} depth ${count.depth}  ${String(count.total).padStart(2)} = ${count.words}w + ${count.rags}r + ${count.subsequences}s  ${(projection ? count.value : count.ownProse).replace(/\s+/gu, " ").slice(0, 72)}\n`);
+      }
+      if (headingReport !== undefined) {
+        process.stdout.write(`  headings ${headingReport.headingCount}, ${headingReport.headingWords} words\n`);
+        for (const heading of headingReport.headings) {
+          process.stdout.write(`  heading H${heading.level} L${String(heading.line).padStart(4)}  ${heading.words}w  ${heading.text}\n`);
+        }
+        for (const note of headingReport.notes) process.stdout.write(`  NOTE ${note.code} ${path}:${note.line}: ${note.message}\n`);
       }
     }
   }
@@ -415,7 +442,8 @@ const argv = process.argv.slice(2);
 const verb = argv.shift();
 switch (verb) {
   case "units":
-    process.exit(unitsVerb(argv));
+    process.exitCode = unitsVerb(argv);
+    break;
   case "chain":
     process.exit(chainVerb(argv, false));
   case "check":

@@ -107,13 +107,13 @@ export interface Corpus {
   readonly duplicates: readonly { readonly path: string; readonly messages: readonly string[] }[];
 }
 
-interface MarkdownHeading {
+export interface MarkdownHeading {
   readonly level: number;
   readonly line: number;
   readonly text: string;
 }
 
-function markdownHeadings(source: string): readonly MarkdownHeading[] {
+export function markdownHeadings(source: string): readonly MarkdownHeading[] {
   const headings: MarkdownHeading[] = [];
   let fence: { readonly marker: "`" | "~"; readonly length: number } | null = null;
   for (const [index, line] of source.split(/\r?\n/u).entries()) {
