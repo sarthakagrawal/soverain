@@ -27,13 +27,19 @@
  *
  * Subtask 1 of 2: 8 tests must pass.
  */
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, setDefaultTimeout } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { stripHostDocument, tsJsProfile } from "../../packages/renown-profiles-code/src/index.ts";
 import * as R from "./roundtrip-and-guarantees.ts";
 
 const ANNOTATED_TS = new URL("../fixtures/renown-profiles/ts/annotated.ts.rn", import.meta.url);
+
+// The prose-corpus walks in this file grow with the corpus, and two already sit at bun's default 5000 ms: over the 2858
+// tracked prose files of 2026-09-12, at load 2.0 to 3.1, the G10 round-trip walk measured 5001 to 5102 ms and the
+// determinism test, which walks the corpus again, 4876 to 4996 ms. A check that fails by the clock measures the clock and
+// not the contract, so this file's timeout is set once: one minute, far above any walk and far below a hang.
+setDefaultTimeout(60_000);
 
 const fn = (name: string): (() => string | null) => {
   const value = (R as Record<string, unknown>)[name];
