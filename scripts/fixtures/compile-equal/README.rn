@@ -1,0 +1,39 @@
+#!renown/1.1
+# Fixtures — compile-equal, the four cases the spine must decide
+
+{<record: fixtures
+schema: soverain/fixtures@1
+subject: scripts/fixtures/compile-equal/
+spine: scripts/compile-equal.ts
+test: scripts/compile-equal.test.ts
+files: source.rn | annotated-head.rn | annotated-tail.rn | source-final-space.rn | annotated-final-space-head.rn | annotated-final-space-tail.rn | stray-delimiter.txt
+authored: Claude Opus 5, 2026-09-12, task t-010 of plans/PLAN_d2f-every-feature_20260912.rn
+^fixtures ^header>}
+
+## The four cases
+
+{<`source.rn` stands for another author's document: two numbered sequences, no grammar directive, and a trailing space before the first sequence's closing delimiter. The trailing space is the whole point of the fixture and must never be tidied away — an editor that trims it silently deletes the case this directory exists to hold. ^fixture ^source ^do-not-tidy>}
+
+{<`annotated-head.rn` is the passing case: the same bytes with a handle at the HEAD of each sequence, and a grammar directive on line one that the source does not carry. Compiled and shorn of the line its directive leaves behind, it is byte-identical to the compiled source, trailing space included. ^fixture ^passes>}
+
+{<`annotated-tail.rn` is the failing case, and it is the defect the orchestrator hit at 16:44 on 2026-09-12 while annotating his document: the handle is placed at the TAIL of the sequence, where the source's trailing space becomes the separator in front of the handle, and the compiler's scar repair takes the space away with the handle it separated. The first line compiles to `1. alpha beta` where the source compiles to `1. alpha beta ` — one byte, invisible in any diff that does not mark line ends. ^fixture ^fails ^the-lost-trailing-space>}
+
+{<The second pair — `source-final-space.rn` with `annotated-final-space-head.rn` and `annotated-final-space-tail.rn` — is the same defect moved to the end of the document, where the lost space is the LAST byte and there is no final newline. It exists because a mutation survived the first suite: replacing the byte comparison with one that trims the ends of both texts left every test green, since the first pair's lost space sits in the middle where trimming cannot reach it. His own d2f.rn ends on a space with no final newline, so the case the first pair could not see is exactly the shape of the document this spine was built for. Neither of these three files ends in a newline; a tool that adds one destroys the case. ^fixture ^final-space ^mutation-found-this ^do-not-tidy>}
+
+{<`stray-delimiter.txt` is an unclosed sequence, and the spine must report the checker's own RN001 rather than crash. It carries a `.txt` extension and not `.rn` on purpose, for two reasons that agree: the pre-commit hook in subagent/hooks/pre-commit runs `renown check` over every staged `.rn` file and would refuse the commit, and the notation-errors sprint counts tracked `.rn` files failing the checker against a bar of zero, so a deliberately broken `.rn` file here would be read as a corpus regression by an instrument that cannot know it is a fixture. Both profiles emit the same diagnostic for this input, so nothing is lost by the extension. ^fixture ^diagnostics ^why ^extension-is-deliberate>}
+
+## What the two annotations look like
+
+The head form, which preserves the source's bytes:
+
+```
+1. {<^node(x-1) alpha beta >}
+```
+
+The tail form, which does not:
+
+```
+1. {<alpha beta ^node(x-1)>}
+```
+
+{<Annotate at the head of a sequence. The rule generalizes past this fixture: a handle in front of the text it names never competes with the text's own whitespace, and a handle behind it always does. ^rule ^annotate-at-the-head>}
