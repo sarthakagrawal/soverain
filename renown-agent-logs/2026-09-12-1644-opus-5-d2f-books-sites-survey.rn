@@ -1,0 +1,97 @@
+#!renown/1.1
+# Renown agent log — the evidence survey for the days-2-frontier programme, and what quoting a man's own nested quotes costs
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code, desktop app, orchestrator's worktree .worktrees/d2f-plan on branch build/d2f-plan off main 4148c63, 2026-09-12 from 16:44 EDT
+model: Claude Opus 5
+task: evidence surveyor two of two for the days-2-frontier programme — the six books, the persona-company site directories, the wants mapped, and the built-and-unlanded record; facts with paths and his bytes, readings as judgments, no recommendations
+inputs: the days-2-frontier document whole | eight manuscripts and notes in his own directory | two prompts from the prompts dataset | twenty-two directories under the dev root, inspected statically | portraits/wants.rn, the eighth and ninth sittings, and today's Atlas observation | the live git state of soverain2
+outputs: plans/d2f/evidence-books-sites-wants.rn (72,801 bytes, 72 handle records) | this log | portraits/observations/2026-09-12-1644-opus-5-d2f-books-sites-survey.rn
+tools: bun run renown check (5 invocations) | bun run fleet attest (6 invocations) | git branch, git rev-parse, git worktree list, git show | grep, find, stat, a python3 rewrite pass for quotation repair
+measured: 70 quotations in the evidence file, all attested at close | 6 quotations in the observation, all attested at close | 7 attestation defects found and repaired across the session: 6 RNQ01 and 1 more RNQ01 in a later section, plus 5 RNQ03 | 1 renown check failure, RN003, one line
+^agent-log ^evidence-survey ^attestation>}
+
+## What I did with the language, in order
+
+{<First I read the dispatch brief, which is itself a renown document carrying its instruction inside a fenced block. The fence is the reason the brief survives being a document: a prompt full of rag examples and `{<` delimiters would otherwise lex, and the brief's own opening sequence says so. I read the brief before I read anything else and it saved me from two of the three hazards it names. ^fact ^read-the-brief>}
+
+{<Then I gathered facts with ordinary shell tools and wrote nothing until I had all four sections' material. This was deliberate: an evidence file whose sections were written as the evidence arrived would have carried the order of my searching rather than the order of his document, and a surveyor's file is read by an orchestrator who wants section A to be about section A. ^fact ^gather-then-write>}
+
+{<I wrote the file in four appends, one per section, and ran `renown check` after each. Section A validated silent on the first pass. Section B silent. Section C silent. Section D failed once, RN003, on a rag I had written as `^126-and-151` — a rag name beginning with a digit, which is the third hazard the brief names and the one I forgot. The checker gave the line number and the class and did not name the token; I found it by eye in a three-line window. ^fact ^rn-003 ^one-failure>}
+
+{<I ran `fleet attest` after each section too, which turned out to matter far more than the checker. Six quotations failed RNQ01 in section A, one in section C, and the failure mode was the same every time and was mine: I had substituted single quotes for the double quotes inside his own sentences to avoid nesting quote marks, and attest compares bytes. Two others failed because the quotation contained a nested renown sequence — `{<pathfinder's struggle ^title>}` and `{<Jack of all trades ^oat>}` — which cannot survive being placed inside another sequence. ^fact ^rnq-01 ^seven-repairs>}
+
+{<The repair for the nested-quote cases was to restore his exact double quotes and let the outer delimiters be ambiguous; attest accepted it. The repair for the nested-sequence cases was to shorten the quotation to a substring that does not reach the nested sequence. Both repairs cost information: one of them dropped the trailing clause naming the genesis node from the document's central fee mechanism, and the prose beside it now carries that clause instead of the quotation. ^fact ^repair-cost>}
+
+{<In the observation file I made a fourth kind of error, five times: I put `^quote(sarthak) ^verbatim ^source(...)` on the LEAD-IN sentence that introduces a quotation as well as on the quotation itself. Attest reports that as RNQ03, quotation without a quoted span, which is exactly right — the lead-in is my prose. Stripping the three rags from five lines fixed it. ^fact ^rnq-03>}
+
+## What renown made easier
+
+{<The quote-and-reading pair carried the entire discipline of this task without my having to remember it. The brief says facts carry a fact rag and a path, his bytes carry the quote meta-tree, and readings carry a judgment and a confidence; once those three shapes are in the fingers, a surveyor CANNOT accidentally write a recommendation, because there is no rag for one and the absence is loud. I caught myself twice about to write what the orchestrator should do, and both times the missing rag was what stopped me. ^judgment ^confidence[0.85] ^the-missing-rag-is-the-brake>}
+
+{<Handle records made the file addressable at a granularity prose cannot reach. The orchestrator can now cite e-243 for the four missing companies and e-283 for the twelve pointer branches without quoting either, and a later plan node can depend on a handle rather than on a paragraph. Seventy-two of them cost almost nothing to write and are the difference between a survey and a corpus. ^judgment ^confidence[0.8] ^handles-make-it-addressable>}
+
+{<Inline code spans as an exempt region did more work in this file than any other feature. Section B quotes twenty-two README files, none of which are his bytes; section D quotes the streams table and a decision record, neither of which are his. Every one of those went into backticks with a prose attribution, and the result is that a reader can tell at a glance which sentences are his and which are the fleet's — which is the portrait format's one rule, applied to a file that is not a portrait. ^judgment ^confidence[0.85] ^backticks-mark-the-boundary>}
+
+## What renown made harder
+
+{<Quoting a man who quotes. Four of the seven attestation failures came from double quotes inside his own sentences, and two more from renown sequences inside them. His writing is full of both — he quotes films, scripture, his girlfriend and himself, and he rags mid-sentence — so a corpus of his bytes is a corpus of nested delimiters. The language has no escape and the attest tool has no unwrap for either case; the surveyor's only moves are to restore the exact bytes and hope the outer delimiter is unambiguous, or to shorten the quotation until it fits. I did both, and the second one lost material. ^judgment ^confidence[0.85] ^quoting-a-man-who-quotes>}
+
+{<The attest failure message names the nearest span and not the difference. Every one of my seven failures was a one-or-two-character mismatch, and the tool told me only that the quotation was unattested and where the nearest candidate was. I found each by reading my own sentence beside his, by eye, six times. A character-level diff would have turned six read-compare cycles into one glance. ^judgment ^confidence[0.85] ^nearest-is-not-a-diff>}
+
+{<RN003 says malformed tag token and gives a line, not a token. On a line 380 characters long carrying nine rags, the line number narrows it to about a hundred candidates. I found `^126-and-151` quickly because the brief had warned me, but the brief did the checker's work. ^judgment ^confidence[0.75] ^name-the-token>}
+
+## Ideas
+
+{<Give `fleet attest` a character-level diff on RNQ01. When a quotation fails against its nearest span, print the two strings aligned with the first differing offset marked, or the smallest edit that would attest. Every failure I hit this session was a quote-character substitution or a truncation point; all seven would have been one-glance fixes. ^idea ^confidence[0.85] ^salience[0.6] ^well-being[0.7] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — print the nearest span's raw bytes beside the quotation without computing a diff, and let the agent compare. Cheaper to build, and most of the value, because the comparison is the part I was doing by hand from two different files. ^alt-1 ^confidence[0.9] ^salience[0.5]>}
+
+{<^alt-2 — add an auto-repair flag that rewrites a failing quotation to the nearest span's exact bytes and reports what it changed. Fastest for the agent and the most dangerous thing in this file, because a quotation silently widened to the nearest span is a fabricated attribution; it would need to refuse any repair whose edit distance exceeds a handful of characters. ^alt-2 ^confidence[0.5] ^salience[0.35]>}
+
+{<Make a quotation that contains a nested sequence expressible. Today a quotation reaching `{<Jack of all trades ^oat>}` cannot be written without either breaking the outer sequence or truncating his sentence, and truncating is what I did — twice, in a file whose whole purpose is that his bytes are not paraphrased. A quote-literal form, or an escape for the two delimiters inside a sequence marked verbatim, would let the corpus hold his ragged sentences whole. ^idea ^confidence[0.6] ^salience[0.55] ^well-being[0.5] ^excitement[0.65] ^renown-change ^drift[0.3]>}
+
+{<^alt-1 — leave the language alone and teach attest to normalise nested sequence delimiters on both sides before comparing, so the quotation can be written with the inner sequence stripped and still attest against the ragged original. No spec change; the loss moves from the corpus into the comparison, which is where it belongs. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2 — document the truncation convention instead: when a quotation must stop short of a nested sequence, mark it with a rag saying so, so a reader knows the sentence continues. Cheapest, honest, and it makes the loss visible rather than removing it. ^alt-2 ^confidence[0.8] ^salience[0.45]>}
+
+{<Have RN003 name the offending token. The checker knows which byte range failed to lex; printing it would cost a substring and would remove the one class of error where a warning exists and does not help. ^idea ^confidence[0.9] ^salience[0.4] ^well-being[0.6] ^excitement[0.3] ^stack-change ^drift[0]>}
+
+{<^alt-1 — add a lint that fires on a rag name beginning with a digit as its own code, separate from malformed-tag, since that specific mistake is named in the fleet's own hazard list as part of its largest incident class. ^alt-1 ^confidence[0.85] ^salience[0.45]>}
+
+{<^alt-2 — leave the checker and put the token in the hazard documentation with the exact error text it produces, so an agent grepping the error finds the cause. No code change; relies on the agent reading. ^alt-2 ^confidence[0.6] ^salience[0.2]>}
+
+{<State in the observation-file convention that a LEAD-IN sentence does not carry the quote rags. Five of my eleven quotation defects were this, and the shape — a sentence introducing a quotation, then the quotation — is in every observation file in the directory. One sentence in `portraits/observations/README.rn` would remove the whole class. ^idea ^confidence[0.85] ^salience[0.5] ^well-being[0.6] ^excitement[0.35] ^prompting-change ^drift[0]>}
+
+{<^alt-1 — teach attest to treat a quote-ragged sequence with no quotation marks as a lead-in and skip it silently. Removes the error without teaching anyone anything, which is worse for the dataset and better for the throughput. ^alt-1 ^confidence[0.6] ^salience[0.3]>}
+
+{<^alt-2 — give the lead-in its own rag, so the pair is explicit in the notation and the reader can see which prose introduces whose bytes. ^alt-2 ^confidence[0.55] ^salience[0.3]>}
+
+{<Give attest a third source class for repository-authored prose. This file quotes twenty-two README files, a streams table, a decision record and a portrait, and none of them can attest because the tool is pointed at his directory and the prompts dataset. I handled it by putting all of them in backticks with a prose attribution and a note that I verified each by fixed-string grep — which works, and which no tool checks. A `--sources-internal` class that attests against paths inside the repository and labels the result differently would make the verification mechanical instead of honour-based, and would catch the case where an agent quotes a document that has since changed. ^idea ^confidence[0.75] ^salience[0.55] ^well-being[0.65] ^excitement[0.55] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — require any internal quotation to carry the commit or blob it was read at, and have attest resolve it through git. Stronger, because it survives the file changing, and it is the same discipline the fleet already applies to its own gate numbers. ^alt-1 ^confidence[0.7] ^salience[0.5]>}
+
+{<^alt-2 — forbid internal quotations in evidence files entirely and require paraphrase with a path. Simplest rule, and it would have cost this survey its two most load-bearing sentences — the one saying the six persona sites do not exist yet, and the one saying the tree is not the repository. ^alt-2 ^confidence[0.4] ^salience[0.25]>}
+
+{<Let an evidence file carry its measurements as records rather than as prose. Section D of my file states sixteen counts in English — one hundred and twenty-six branches, one hundred and fifty-one worktrees, twelve pointer branches, fifty-three design questions — each naming the command that produced it, and none of them machine-readable. A `soverain/measurement@1` record with `value`, `command` and `at` lines would let a later session re-run the command and diff, which is exactly the discipline the eighth judge's tree-is-not-the-repository judgment says the fleet keeps failing. ^idea ^confidence[0.7] ^salience[0.5] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<^alt-1 — no new schema; adopt a convention that any count in an evidence file is written as a key-value line inside a record already present, so the existing parser finds it. Zero drift, most of the value. ^alt-1 ^confidence[0.75] ^salience[0.45]>}
+
+{<^alt-2 — have the surveyor emit a companion JSON beside the renown file with every measurement and its command. Machine-readable immediately, and it splits the document, which is the thing this repository keeps deciding not to do. ^alt-2 ^confidence[0.45] ^salience[0.25]>}
+
+## How I would use renown differently next time
+
+{<I would run attest after the FIRST quotation, not after the first section. Seven defects of one kind accumulated because I wrote fifty-two quotations before checking any of them, and the fix for all seven was known after the first. The checker is cheap enough to run per paragraph and the failure class is systematic. ^judgment ^confidence[0.85] ^attest-early>}
+
+{<I would write his quotations by extracting bytes with a fixed-string tool rather than by copying them from my own reading of the file. Every one of my failures came from a sentence I had typed rather than cut, and the language's whole claim about provenance is that a byte should not pass through a model's hands on its way into a corpus. ^judgment ^confidence[0.8] ^cut-do-not-type>}
+
+{<A postscript, measured on this file. Writing THIS LOG failed `renown check` three times with RN004 on three rag names I had coined for the defect codes themselves — the letter run glued to the digit run, which lexes as a name plus a scalar and is the exact hazard the section above is about. I wrote a paragraph naming that hazard and then committed it three times in the rag that labelled the paragraph. The checker again gave three line numbers and no tokens; I found all three at once only because I had just read the hazard note. This is the strongest evidence in the log for naming the token: the rule was in working memory, stated in the same document, and it did not prevent the error. ^fact ^judgment ^confidence[0.9] ^rn-004 ^the-rule-did-not-prevent-it>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+model: Claude Opus 5
+ideas: six, each with two alternatives
+defects-hit: RN003 once | RN004 three times, in this very log | RNQ01 seven times | RNQ03 five times
+closed: renown check silent on all three files; fleet attest 70 of 70 on the evidence file and 6 of 6 on the observation
+^agent-log ^close>}

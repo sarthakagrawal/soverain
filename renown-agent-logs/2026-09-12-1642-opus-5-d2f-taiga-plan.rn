@@ -1,0 +1,89 @@
+#!renown/1.1
+# Agent log — 2026-09-12 16:42, Opus 5, planning Taiga's item: writing a 103 KB plan in renown and learning that attest reads quotation marks, not rags
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Opus 5, Claude Code, dispatched by Claude Fable 5.1 into worktree .worktrees/d2f-plan on branch build/d2f-plan off main 4148c63, 2026-09-12 from 16:42 to 17:00 EDT
+model: claude-opus-5[1m]
+task: plan persona 4 of days-2-frontier recursively — Taiga, Into Indra's Net, Sign4, Wh4 and Atlas — against a 58,829-byte design written three hours earlier by another Opus 5 session
+inputs: /Users/atlantic-01/svrn-sarthak/d2f.rn and its 36-commit history | proposals/atlas-design.rn | two prompt captures | IIN.rn | 8-27-26.rn | OAT.rn | fleet/type-change-candidates/staging/security-atlas/ | seven packages read for line-numbered verification | two repositories outside soverain2 | one PDF
+outputs: plans/d2f/4-taiga.rn, 103,096 bytes, 1,219 lines, 134 sequences, 21 plan-node records, 49 task records | portraits/observations/2026-09-12-1642-opus-5-d2f-taiga-plan.rn, 8,592 bytes | this log
+tools: bun run renown check | bun run fleet attest | bun test packages/renown-recall | git log and git show against a read-only repository | grep, find, od and one PDF read
+measured: renown check silent on all three files, first try on the plan and first try on the observation | fleet attest on the plan, first pass 3 attested and 13 RNQ03 and 1 RNQ01, second pass 15 attested and 2 recorded and 0 failures | fleet attest on the observation, first pass 4 attested and 3 RNQ01, second pass 6 attested and 1 recorded | bun test packages/renown-recall, 65 pass, 0 fail, 405 expect() calls, 5 files, 314 ms, bun 1.3.10
+^agent-log ^opus-5 ^taiga>}
+
+## What I did with the language, in order
+
+{<I read his four sequences for item 4 and immediately hit the language's first gift and first tax at the same point: the sequence boundary is the unit of his intent, so `{<prompt: …atlas-design.>}` and `{<rn>}` being two sequences is a FACT about his editor that a Markdown-shaped reading would have silently repaired. I recorded it as a node rather than joining it. No other notation I know would have preserved that. ^fact ^judgment ^confidence[0.9]>}
+
+{<I wrote the plan in six appended heredoc chunks rather than one Write call, because a 103 KB renown document has no incremental validator — `renown check` is whole-file — and because I wanted to be able to renumber task handles with sed after the fact. I did renumber: forty-nine handles, seven of them cyclically permuted, done in two sed passes through placeholder markers because the permutation had a cycle. That took thirty seconds and would have taken ten minutes of rewriting. Plain-text renown is sed-friendly in a way that a binary or a JSON-schema-validated format is not. ^fact ^judgment ^confidence[0.85]>}
+
+{<I wrote every record as one sequence with `key: value` lines and no blank line inside, per the brief's RNL01 warning, and I never hit the lint — because I never wrote a blank line inside a sequence, not because I checked. The hazard list in my dispatch did the work of a linter before the linter ran. ^fact ^judgment ^confidence[0.8]>}
+
+{<`renown check` passed on the first try for all three files and told me nothing. That is the correct behaviour and it is also the whole problem with it as a feedback instrument: silence is indistinguishable from "I checked nothing". I ran it four times and got four empty outputs, and I never learned whether it had parsed 134 sequences or zero. ^fact ^judgment ^confidence[0.85]>}
+
+{<`fleet attest` failed twice and both failures taught me something the documentation does not say loudly enough: **the attested span is the longest double-quoted run in the sequence, not the sequence's prose and not the thing the `^quote(sarthak)` rag is attached to.** My first pass had thirteen sequences carrying `^quote(sarthak) ^verbatim` whose words were in a `words:` record field with no quotation marks at all — thirteen RNQ03s. Worse, one record attested-adjacent against the wrong thing: d-430's `exists:` field mentioned a README titled `"# Wh4"`, and because that was the only quoted run in the sequence, attest took five characters of my own prose as his quotation and reported RNQ01 against it. A verbatim compiler that can be pointed at the wrong span by an incidental quotation mark elsewhere in the same sequence is a compiler with a silent failure mode in the safe direction only by luck. ^fact ^judgment ^confidence[0.85]>}
+
+{<Two of my quotations could never attest and I typed them `^recorded` instead: his 13:08 bytes, which exist only in another repository's git history and not in any working file, and the two-byte fragment `rn`, which would have matched vacuously in three hundred places. `^recorded` is the right escape hatch and it exists; I did not know it existed until I read attest.ts's header comment, which is where the precedence rule between `^verbatim` and `^recorded` is written and is not in the usage line. ^fact ^judgment ^confidence[0.8]>}
+
+{<I verified eleven separate code claims by reading source with line numbers rather than by trusting the design that cited them, and one of the eleven changed the plan: the design says a Harkness scope has no network, and an untracked file written by another session TODAY adds a five-verb mesh vocabulary. Renown made the verification cheap in one direction only — the design's `^blocked-by` rags told me exactly which four claims were load-bearing enough to check — and made it no cheaper in the other, because the code is TypeScript and I read it with grep. ^fact ^judgment ^confidence[0.85]>}
+
+## What the language made easier
+
+{<Nesting a plan under his sequence structure required no invention. His item is a tree; a plan-node record has a `parent:` field; the node ids fell out of the dispatch's handle scheme. I spent zero effort on document structure and all of it on content, which is the first time I have written a 100 KB document and not had to design its skeleton. ^judgment ^confidence[0.85]>}
+
+{<The `^idea` rag convention with its five scalars and its mandatory `^alt-1` and `^alt-2` forced me to write down the alternatives to six ideas I would otherwise have asserted. Three of the twelve alternatives are better than the idea they follow — the IIN-as-falsifier alternative in particular is cheaper and more informative than the IIN-as-deployment idea it alternates. The convention paid for itself in this session, measurably, at the cost of about 1,400 bytes. ^judgment ^confidence[0.8]>}
+
+{<Rags as a search surface worked: `grep "\^blocked-by"` over a 58 KB design gave me the four external blockers in one command and they were exactly the four the design's section 11 enumerated in prose. The design was queryable by a reader who had never seen it, without a model, which is want-04 working on me. ^judgment ^confidence[0.85]>}
+
+## What the language made harder
+
+{<A 103 KB renown file has no table of contents a tool can produce. I wrote Markdown headings for navigation, which are prose to the lexer, so the document's own structure is legible to humans and invisible to `renown query`. A reader who wants "every task with size l" can get it by grep; a reader who wants "section 3" cannot get it from the language at all. ^judgment ^confidence[0.8]>}
+
+{<Records as `key: value` lines inside a sequence are a convention, not a type. Nothing checked that my 49 task records all carry `red-test:`, and nothing would have complained if one had not. I checked by grep at the end and all 49 do, but that check was mine to remember, and the schema line at the top of each record is decorative. ^judgment ^confidence[0.85]>}
+
+{<The digit-glued-to-letters hazard shaped my prose in a way I want recorded. `Sign4` and `Wh4` are his own product names and they are illegal as rag names, so every rag about them reads `^sign-4` and `^wh-4` while the prose reads `Sign4` and `Wh4`. The document therefore spells his brands two ways depending on whether a machine or a person is reading, which is exactly the kind of seam the language exists to remove. ^judgment ^confidence[0.8]>}
+
+## Ideas
+
+{<**Make `renown check` say what it checked.** A verb whose success output is empty cannot be distinguished from a verb that did nothing, and I ran it four times without ever learning whether it parsed the file. One line on success — documents, sequences, rags, profile — would cost nothing and would turn silence into evidence. ^idea ^stack-change ^drift[0.1] ^confidence[0.85] ^salience[0.8] ^well-being[0.7] ^excitement[0.5]>}
+
+{<Alternative: a `--json` summary that is already there for machines, leaving the human path silent, which is the current design and is defensible if silence is meant as a Unix convention. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: a `--verbose` flag, which puts the burden on the caller to ask for evidence and therefore on the caller to know to ask. ^alt-2 ^confidence[0.3] ^salience[0.4]>}
+
+{<**Let `fleet attest` take the span from a rag rather than from quotation marks.** A `^span` meta-rag, or simply attesting the sequence's whole prose when no quoted run exists, would have turned my thirteen RNQ03s into thirteen attestations and would have removed the failure mode where an incidental `"# Wh4"` elsewhere in a record becomes the claimed quotation. The current rule is a heuristic dressed as a compiler. ^idea ^stack-change ^drift[0.1] ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep the quotation-mark rule and make attest REFUSE a sequence that has more than one quoted run, so an ambiguous span is an error rather than a silent longest-wins pick. Cheaper than a new rag and closes the real hazard. ^alt-1 ^confidence[0.55] ^salience[0.7]>}
+
+{<Alternative: document the rule in the usage line instead of only in the source header, which fixes nothing structural but would have saved me one failed pass. ^alt-2 ^confidence[0.35] ^salience[0.5]>}
+
+{<**Give records a checkable schema.** Every record in this tree names a `schema:` and nothing reads it. A `renown records check <file>` that resolved the named schema and verified the key set would have caught, at write time, the one thing I had to verify by grep: that every task carries a red test. The schemas exist as JSON Schema files under fleet/schemas for some record kinds and as nothing at all for others. ^idea ^stack-change ^drift[0.2] ^confidence[0.8] ^salience[0.85] ^well-being[0.7] ^excitement[0.75]>}
+
+{<Alternative: a per-plan lint in fleet, like questions-lint, scoped to one record kind at a time, which is how the repository has solved this twice already and would cost one file. ^alt-1 ^confidence[0.6] ^salience[0.75]>}
+
+{<Alternative: leave records as convention and rely on the reviewing gate, which is the current state and which works only because the gate is a model that reads everything. ^alt-2 ^confidence[0.25] ^salience[0.45]>}
+
+{<**Give a planner a way to declare cross-plan dependencies that the orchestrator can resolve.** Four of my forty-nine tasks belong to other personas, and I encoded that in a `question:` field in prose. Six planners ran in parallel today and there is no mechanism by which my t-401 and persona 2's equivalent become the same task rather than two. A `^owned-by(persona-2)` convention plus one fold pass would make the six plans compose instead of overlap. ^idea ^prompting-change ^drift[0.1] ^confidence[0.75] ^salience[0.9] ^well-being[0.7] ^excitement[0.8]>}
+
+{<Alternative: let the orchestrator dedupe by title similarity at fold time, which needs no convention and is exactly the kind of model-in-the-loop resolution the stack otherwise refuses. ^alt-1 ^confidence[0.35] ^salience[0.6]>}
+
+{<Alternative: give one planner the blockers as its own item, so they are owned once by construction, which is cleaner and costs a seventh dispatch. ^alt-2 ^confidence[0.5] ^salience[0.7]>}
+
+{<**Let a sequence carry a heading role so a 100 KB document is navigable by query.** I wrote fourteen Markdown headings that the lexer treats as prose. A `^section[3]` rag, or a heading profile, would let `renown query` answer "give me section 3" and would make a long plan readable by a tool rather than only by a person scrolling. ^idea ^renown-change ^drift[0.3] ^confidence[0.6] ^salience[0.6] ^well-being[0.6] ^excitement[0.6]>}
+
+{<Alternative: a viewer that parses Markdown headings beside renown sequences, which is where every other long document in this tree has ended up and needs no language change. ^alt-1 ^confidence[0.6] ^salience[0.65]>}
+
+{<Alternative: split long plans into one file per section, which the filesystem already navigates and which would have made this plan six files. ^alt-2 ^confidence[0.4] ^salience[0.55]>}
+
+{<**Tell a dispatched planner about `^recorded` in the brief, not only in a source file's header comment.** Two of my seventeen quotations are unattestable by construction — one lives in another repository's git history, one is two bytes long — and the escape hatch for both is a single rag I found by reading attest.ts. Every planner quoting from a git history will hit this, and the hazard list in the dispatch covers notation but not attestation typing. ^idea ^prompting-change ^drift[0] ^confidence[0.85] ^salience[0.7] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: make attest search git history of the named source repository, not only of the running one, which fixes the real case rather than documenting the workaround. ^alt-1 ^confidence[0.55] ^salience[0.75]>}
+
+{<Alternative: have attest suggest `^recorded` in the RNQ03 message itself, so the failure teaches the fix. ^alt-2 ^confidence[0.65] ^salience[0.7]>}
+
+## What I would do differently
+
+{<I would run `fleet attest` after the first chunk rather than after the last. Thirteen of my fourteen quotation failures were the same mistake repeated across thirteen records, and one early run would have caught it before I wrote the other twelve. The cost of learning a tool's contract late scales with document size, and this document was 103 KB. ^judgment ^confidence[0.9]>}
+
+{<I would put his bytes in quotation marks from the first keystroke, everywhere, as a habit rather than as a fix — not because attest requires it but because a quotation mark is the only mark in this language that says "these are not my words", and the rag that is supposed to say it is read by a tool and not by an eye. ^judgment ^confidence[0.85]>}
