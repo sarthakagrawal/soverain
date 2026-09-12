@@ -115,6 +115,29 @@ function commitFixture(root: string, files: Readonly<Record<string, string>>): v
   if (committed.status !== 0) throw new Error(committed.stderr);
 }
 
+// Reviews classify as X15 through the experiment: field of their record, resolved by the registration the same ref carries
+// (gate-rate.ts canonicalExperimentFromValue reads dialectic/experiments/<id>.rn for its canonical-id), so the fixture commits
+// the registration beside the reviews. Two X15 rows and three rows of another experiment; every count below re-derives.
+function x15Fixture(root: string): { readonly x15Rows: number; readonly otherRows: number } {
+  const registration = (id: string, canonical: string): string =>
+    `#!renown/1.1\n# ${id}\n\n{<record: experiment\nschema: soverain/dialectic-experiment@1\nid: ${id}\ncanonical-id: ${canonical}\n^experiment>}\n`;
+  commitFixture(root, {
+    "dialectic/experiments/X15-gate-approves-by-round.rn": registration("X15-gate-approves-by-round", "X15/experiments"),
+    "dialectic/experiments/X99-fixture-other.rn": registration("X99-fixture-other", "X99/fixture"),
+    "dialectic/review/x15-gate-rate/sol-review.rn": review("return", "review", "X15-gate-approves-by-round"),
+    "dialectic/review/x15-gate-rate/sol-review-2.rn": review("approve", "review", "X15-gate-approves-by-round"),
+    "dialectic/review/x99-fixture-other/sol-review.rn": review("return", "review", "X99-fixture-other"),
+    "dialectic/review/x99-fixture-other/sol-review-2.rn": review("return", "review", "X99-fixture-other"),
+    "dialectic/review/x99-fixture-other/sol-review-3.rn": review("approve", "review", "X99-fixture-other"),
+  });
+  return { x15Rows: 2, otherRows: 3 };
+}
+
+// The live-ref probes read this repository's own refs/heads/dd/eng-* and so pass only where those refs exist; they are
+// opt-in, and say why they were skipped.
+const LIVE_REFS = process.env["DIALECTIC_LIVE_REFS"] === "1";
+if (!LIVE_REFS) console.info("gate-rate: the live-ref probes are skipped — set DIALECTIC_LIVE_REFS=1 to read this repository's own dd/eng-* refs");
+
 function cli(root: string, cliPath: string, args: readonly string[]): ReturnType<typeof spawnSync> {
   return spawnSync(process.execPath, [cliPath, ...args], { cwd: root, encoding: "utf8" });
 }
@@ -212,7 +235,37 @@ describe("gate-rate", () => {
     expect(result.findings[0]!.kind).toBe("missing-verdict");
   });
 
-  test("live-canonical-exclusion-removes-real-x15-rows", () => {
+  // X15's rows are built inside the fixture repository — a registration whose canonical-id is X15/experiments and reviews
+  // that name it, beside another experiment's rows — so the exclusion is exercised with no ref of this repository read.
+  // The isolated gate of 2026-09-11 found the live-ref form red in a single-branch clone (its B-1); the live form is kept
+  // below as an opt-in probe behind DIALECTIC_LIVE_REFS=1.
+  test("canonical-exclusion-removes-x15-rows-in-a-fixture", () => {
+    const fixture = runtime();
+    try {
+      const counts = x15Fixture(fixture.root);
+      const included = readGateRate({ repo: fixture.root });
+      const excluded = readGateRate({ repo: fixture.root, excludeExperiment: "X15/experiments" });
+      expect(included.rows).toHaveLength(counts.x15Rows + counts.otherRows);
+      const excludedKeys = new Set(excluded.rows.map((row) => `${row.path}\0${row.blob}`));
+      const removed = included.rows.filter((row) => !excludedKeys.has(`${row.path}\0${row.blob}`));
+      expect(removed).toHaveLength(counts.x15Rows);
+      expect(removed.every((row) => row.experiment === "X15/experiments")).toBe(true);
+      expect(removed.some((row) => row.path.startsWith("dialectic/review/x15-gate-rate/"))).toBe(true);
+      expect(excluded.ignored.filter((entry) => entry.reason === "causal-self-measurement")).toHaveLength(removed.length);
+
+      const expected = { first: { approve: 0, return: 0 }, later: { approve: 0, return: 0 } };
+      for (const row of included.rows) {
+        if (row.experiment === "X15/experiments") continue;
+        (row.round === 1 ? expected.first : expected.later)[row.verdict] += 1;
+      }
+      expect(excluded.table).toEqual(expected);
+      expect(excluded.excludeExperiment).toBe("X15/experiments");
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  test.skipIf(!LIVE_REFS)("live-canonical-exclusion-removes-real-x15-rows", () => {
     const repo = repositoryRoot();
     const included = readGateRate({ repo });
     const excluded = readGateRate({ repo, excludeExperiment: "X15/experiments" });
@@ -268,7 +321,24 @@ describe("gate-rate", () => {
     }
   });
 
-  test("cli-canonical-exclusion-flag-uses-live-rows", () => {
+  test("cli-canonical-exclusion-flag-matches-the-reader-on-a-fixture", () => {
+    const fixture = runtime();
+    try {
+      x15Fixture(fixture.root);
+      const expected = readGateRate({ repo: fixture.root, excludeExperiment: "X15/experiments" });
+      const run = cli(fixture.root, fixture.cli, ["gate-rate", "--repo", fixture.root, "--exclude-experiment", "X15/experiments", "--json"]);
+      expect(run.status, run.stderr).toBe(0);
+      const result = JSON.parse(run.stdout) as ReturnType<typeof readGateRate>;
+      expect(result.rows).toEqual(expected.rows);
+      expect(result.table).toEqual(expected.table);
+      expect(result.ignored).toEqual(expected.ignored);
+      expect(result.ignored.some((entry) => entry.reason === "causal-self-measurement")).toBe(true);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  test.skipIf(!LIVE_REFS)("cli-canonical-exclusion-flag-uses-live-rows", () => {
     const fixture = runtime();
     try {
       const repo = repositoryRoot();
