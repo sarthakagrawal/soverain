@@ -119,6 +119,8 @@ export interface RagTreeOut {
 export interface QueryOptions {
   /** Document-path prefix filter. */
   readonly under?: string;
+  /** {<Explicit-input corpora use the exact registered identity without filesystem resolution. Omission preserves the existing realpath contract. This is a query-address option, not an authorization grant. ^contract ^document-input-index>} */
+  readonly corpusIdentity?: "explicit";
 }
 
 export type QueryOutcome<T> =
@@ -474,7 +476,7 @@ function openContext(
 ): ContextOutcome {
   let root: string;
   try {
-    root = realpathSync(corpusRoot);
+    root = options?.corpusIdentity === "explicit" ? corpusRoot : realpathSync(corpusRoot);
   } catch (thrown) {
     return {
       ok: false,

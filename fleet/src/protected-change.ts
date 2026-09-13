@@ -1,9 +1,13 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
+  constants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -495,6 +499,159 @@ export function verifyProtectedChange(options: { readonly root?: string; readonl
     ...(evidenceDigest ? { evidenceDigest } : {}),
     ...(approvalReceiptId ? { approvalReceiptId } : {}),
   };
+}
+
+function preparationPath(value: unknown, label: string): string {
+  const path = safePath(value, label);
+  if (path.split("/").some((part) => part === "" || part === "." || part.toLowerCase() === ".git")) throw new Error(`${label} has a reserved or ambiguous component.`);
+  return path;
+}
+
+function preparationContained(root: string, path: string, allowMissing = false): string {
+  preparationPath(path, "preparation path");
+  let cursor = realpathSync(root);
+  for (const part of path.split("/")) {
+    cursor = join(cursor, part);
+    try {
+      if (lstatSync(cursor).isSymbolicLink()) throw new Error(`${path} traverses a symlink.`);
+    } catch (error) {
+      if (allowMissing && (error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw error;
+    }
+  }
+  return resolve(root, path);
+}
+
+function preparationBytes(path: string): { readonly bytes: Buffer; readonly mode: "100644" | "100755" } {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Error(`${path} is not a regular source file.`);
+    return { bytes: readFileSync(fd), mode: (stat.mode & 0o111) === 0 ? "100644" : "100755" };
+  } finally { closeSync(fd); }
+}
+
+/** {<Preparation validates an explicit source map before creating an isolated candidate. It preserves the source checkout and its index, freezes through the existing controller, and issues no audit or approval receipt. Governance payloads remain forbidden. The default is read-only. ^contract ^candidate-preparation ^source-staging ^receipt-gated>} */
+export function prepareProtectedChange(options: {
+  readonly root?: string;
+  readonly changeId: string;
+  readonly inputPath: string;
+  readonly execute?: boolean;
+}): { readonly status: "ready" | "frozen"; readonly candidateRoot: string; readonly branch: string; readonly candidateDigest: string; readonly payloadPaths: readonly string[]; readonly frozen?: { readonly script: string; readonly patch: string; readonly patchDigest: string } } {
+  const root = realpathSync(resolve(options.root ?? REPO_ROOT));
+  if (!CHANGE_ID.test(options.changeId)) throw new Error("Invalid protected change id.");
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"]) {
+    if (process.env[name]) throw new Error(`Preparation refuses inherited ${name}.`);
+  }
+  const inputPath = preparationContained(root, preparationPath(options.inputPath, "inputPath"));
+  const input = record(JSON.parse(preparationBytes(inputPath).bytes.toString("utf8")), "preparation");
+  exactKeys(input, ["schema", "manifest", "sources"], "preparation");
+  if (input.schema !== "protected-change-preparation@1") throw new Error("Unsupported preparation schema.");
+  const pinned = record(input.manifest, "preparation.manifest");
+  exactKeys(pinned, ["path", "sha256"], "preparation.manifest");
+  const manifestPath = preparationContained(root, preparationPath(pinned.path, "preparation.manifest.path"));
+  const manifestBytes = preparationBytes(manifestPath).bytes;
+  if (sha256(manifestBytes) !== digest(pinned.sha256, "preparation.manifest.sha256")) throw new Error("Preparation manifest bytes changed.");
+  const manifest = loadProtectedChangeManifest(manifestPath);
+  if (sha256(readFileSync(manifestPath)) !== sha256(manifestBytes)) throw new Error("Preparation manifest changed while reading.");
+  const candidateRoot = preparationContained(root, `.worktrees/protected-${options.changeId}`, true);
+  const branch = `codex/protected-${options.changeId}`;
+  if (manifest.changeId !== options.changeId || manifest.repository.root !== candidateRoot) throw new Error("Preparation manifest does not name the fixed isolated candidate.");
+  if (manifest.controllerArtifacts.manifest !== `fleet/protected-changes/${options.changeId}/manifest.json`) throw new Error("Preparation manifest has the wrong controller path.");
+  if (Date.parse(manifest.expiresAt) <= Date.now()) throw new Error("Preparation manifest expired.");
+  if (canonicalCandidateDigest(manifest) !== manifest.candidateDigest) throw new Error("Preparation candidate digest differs.");
+  const head = git(root, ["rev-parse", "HEAD"]);
+  if (head.status !== 0 || head.stdout.trim() !== manifest.repository.baseCommit) throw new Error("Preparation base differs from the source HEAD.");
+  const policy = loadProtectedManifest(root);
+  for (const path of ["fleet/config/protected-surface.manifest.json", "fleet/config/signer-policy.json"]) {
+    const atBase = git(root, ["show", `${manifest.repository.baseCommit}:${path}`]);
+    if (atBase.status !== 0 || sha256(atBase.stdout) !== sha256(preparationBytes(preparationContained(root, path)).bytes)) throw new Error(`Preparation policy differs from the pinned base: ${path}`);
+  }
+  if (manifest.requiredGateIds.length === 0 || manifest.guarantees.length === 0) throw new Error("Preparation requires gates and guarantees.");
+  for (const id of manifest.requiredGateIds) if (!policy.allowedGateIds.includes(id) || !(id in RERUNNABLE_GATES)) throw new Error(`Preparation gate is not allowlisted: ${id}`);
+  const paths = manifest.payloadPaths.map((entry) => preparationPath(entry.path, "payload path"));
+  if (paths.some((path) => isGovernancePath(path, policy))) throw new Error("Preparation cannot modify governance paths.");
+  const allPaths = [...paths, ...artifactPaths(manifest).map((path) => preparationPath(path, "controller artifact"))].sort();
+  for (let index = 0; index < allPaths.length; index += 1) {
+    const path = allPaths[index]!;
+    if (path.startsWith(".worktrees/") || path.startsWith("fleet/.local/") || path.split("/").at(-1) === ".gitattributes" || allPaths[index + 1]?.startsWith(`${path}/`)) throw new Error("Preparation contains reserved or overlapping targets.");
+  }
+  for (const path of artifactPaths(manifest)) if (baseEntry(root, manifest.repository.baseCommit, path) !== null) throw new Error("Preparation controller artifacts already exist at the base.");
+  if (!Array.isArray(input.sources)) throw new Error("Preparation sources must be an array.");
+  const sources = new Map<string, { readonly bytes: Buffer; readonly mode: "100644" | "100755" }>();
+  for (const value of input.sources) {
+    const source = record(value, "preparation source");
+    exactKeys(source, ["path", "source"], "preparation source");
+    const path = preparationPath(source.path, "source target");
+    if (sources.has(path)) throw new Error("Preparation has duplicate source targets.");
+    const sourcePath = preparationContained(root, preparationPath(source.source, "source path"));
+    sources.set(path, preparationBytes(sourcePath));
+  }
+  if (!samePaths([...sources.keys()], manifest.payloadPaths.filter((entry) => entry.operation !== "delete").map((entry) => entry.path))) throw new Error("Preparation source targets differ from the payload.");
+  for (const entry of manifest.payloadPaths) {
+    const source = sources.get(entry.path);
+    if (source && (sha256(source.bytes) !== entry.sha256 || source.mode !== entry.mode)) throw new Error(`Preparation source bytes or mode changed: ${entry.path}`);
+    const components = entry.path.split("/");
+    for (let length = 1; length < components.length; length += 1) {
+      const parent = baseEntry(root, manifest.repository.baseCommit, components.slice(0, length).join("/"));
+      if (parent !== null && parent.type !== "tree") throw new Error(`Preparation target parent is not a directory at base: ${entry.path}`);
+    }
+    const before = baseEntry(root, manifest.repository.baseCommit, entry.path);
+    if (before !== null && (before.type !== "blob" || !["100644", "100755"].includes(before.mode))) throw new Error(`Preparation target is not a regular file at base: ${entry.path}`);
+    if ((entry.operation === "add") !== (before === null)) throw new Error(`Preparation operation differs from the base: ${entry.path}`);
+  }
+  const proposal = sources.get(manifest.proposal.path)?.bytes;
+  const proposalAtBase = proposal ? null : git(root, ["show", `${manifest.repository.baseCommit}:${manifest.proposal.path}`]);
+  if ((!proposal && proposalAtBase?.status !== 0) || sha256(proposal ?? proposalAtBase!.stdout) !== manifest.proposal.sha256 || manifest.payloadPaths.some((entry) => entry.path === manifest.proposal.path && entry.operation === "delete")) throw new Error("Preparation proposal digest differs.");
+  const branchCheck = git(root, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`]);
+  if (branchCheck.status !== 1) throw new Error("Preparation branch already exists or cannot be inspected.");
+  try { lstatSync(candidateRoot); throw new Error("Preparation candidate already exists."); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  const attributes = git(root, ["ls-tree", "-r", "--name-only", manifest.repository.baseCommit]);
+  const filters = git(root, ["config", "--get-regexp", "^filter\\..*\\.(clean|smudge|process)$"]);
+  const autocrlf = git(root, ["config", "--get", "core.autocrlf"]);
+  const externalAttributes = git(root, ["config", "--get", "core.attributesFile"]);
+  if (attributes.status !== 0 || attributes.stdout.split(/\r?\n/).some((path) => path === ".gitattributes" || path.endsWith("/.gitattributes")) || filters.status !== 1 || ![0, 1].includes(autocrlf.status ?? -1) || !["", "false"].includes(autocrlf.stdout.trim()) || externalAttributes.status !== 1) throw new Error("Preparation requires an unfiltered Git checkout without attribute transformations.");
+  const result = { candidateRoot, branch, candidateDigest: manifest.candidateDigest, payloadPaths: paths };
+  if (!options.execute) return { status: "ready", ...result };
+  mkdirSync(preparationContained(root, ".worktrees", true), { recursive: true });
+  const created = git(root, ["-c", "core.hooksPath=/dev/null", "worktree", "add", "-b", branch, candidateRoot, manifest.repository.baseCommit]);
+  if (created.status !== 0) throw new Error(`Cannot create preparation worktree: ${(created.stderr || created.stdout).trim()}`);
+  try {
+    const ignored = git(candidateRoot, ["check-ignore", "--no-index", "--", ...paths, manifest.controllerArtifacts.manifest]);
+    if (ignored.status !== 1) throw new Error("Preparation refuses ignored targets.");
+    for (const entry of manifest.payloadPaths) {
+      const target = preparationContained(candidateRoot, entry.path, entry.operation === "add");
+      if (entry.operation === "add") {
+        try { lstatSync(target); throw new Error(`Preparation addition already exists: ${entry.path}`); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      } else {
+        if (!lstatSync(target).isFile()) throw new Error(`Preparation target is not regular: ${entry.path}`);
+        const actual = git(candidateRoot, ["hash-object", "--no-filters", "--", entry.path]);
+        const expected = git(root, ["rev-parse", `${manifest.repository.baseCommit}:${entry.path}`]);
+        if (actual.status !== 0 || expected.status !== 0 || actual.stdout.trim() !== expected.stdout.trim()) throw new Error(`Preparation target changed after checkout: ${entry.path}`);
+      }
+      if (entry.operation === "delete") { rmSync(target); continue; }
+      mkdirSync(dirname(target), { recursive: true });
+      preparationContained(candidateRoot, entry.path, true);
+      const temporary = `${target}.prepare-${randomUUID()}`;
+      let temporaryCreated = false;
+      try {
+        writeFileSync(temporary, sources.get(entry.path)!.bytes, { flag: "wx", mode: entry.mode === "100755" ? 0o755 : 0o644 });
+        temporaryCreated = true;
+        chmodSync(temporary, entry.mode === "100755" ? 0o755 : 0o644);
+        renameSync(temporary, target);
+        temporaryCreated = false;
+      } finally { if (temporaryCreated) rmSync(temporary, { force: true }); }
+    }
+    const targetManifest = preparationContained(candidateRoot, manifest.controllerArtifacts.manifest, true);
+    mkdirSync(dirname(targetManifest), { recursive: true });
+    writeFileSync(targetManifest, manifestBytes, { flag: "wx", mode: 0o644 });
+    const frozen = freezeProtectedChange({ root: candidateRoot, changeId: options.changeId });
+    return { status: "frozen", ...result, frozen };
+  } catch (error) {
+    throw new Error(`Preparation stopped; inspect the isolated draft at ${candidateRoot}. No approval or commit was created. ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function frozenRoot(root: string, changeId: string): string {

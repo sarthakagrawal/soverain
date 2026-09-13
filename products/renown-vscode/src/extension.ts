@@ -22,6 +22,7 @@ import { installPinMigration } from "./pin-migration.js";
 import { installInlineDiagnostics } from "./inline-diagnostics.js";
 import { installActionRagHighlight } from "./action-rags.js";
 import { installMultimodalInput, type MultimodalAction, type MultimodalInput } from "./multimodal-input.js";
+import { installWritingMonitor, type WritingMonitor } from "./writing-monitor.js";
 
 interface Position {
   line: number;
@@ -133,6 +134,7 @@ export function resolveCorpusRoot(
 
 let client: LanguageClient | undefined;
 let activeMultimodalInput: MultimodalInput | null = null;
+let activeWritingMonitor: WritingMonitor | null = null;
 let statusBarItem: vscode.StatusBarItem | undefined;
 let outputChannel: vscode.OutputChannel | undefined;
 let corpusRoot: string | null = null;
@@ -489,11 +491,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     definitionViewer?.notifyCorpusChanged(changedRoot);
     rndProvider?.refreshCorpus(changedRoot);
   };
+  const writingMonitor = installWritingMonitor(context, vscode, (state) => definitionViewer?.updateMonitorState(state));
+  activeWritingMonitor = writingMonitor;
   const multimodalInput = installMultimodalInput(context, {
     corpusForDocument: (document) => document.uri.scheme === "file"
       ? (corpusResolver.resolve(document.uri.fsPath) ?? corpusRoot)
       : corpusRoot,
     onStateChanged: (state) => definitionViewer?.updateMultimodalState(state),
+    onMetric: (uri, metric) => writingMonitor?.metric(uri, metric),
+    onSessionStarted: async (document, mode) => {
+      try { await writingMonitor?.start(document, mode === "external" ? "fluid-voice" : "renown"); }
+      catch { void vscode.window.showWarningMessage("Renown input started, but its local writing monitor could not start."); }
+    },
   });
   activeMultimodalInput = multimodalInput;
   definitionViewer = new DefinitionViewerController({
@@ -501,8 +510,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     lensFor: (uri) => documentLenses.get(uri) ?? { kind: "as-written" },
     corpusChanged,
     ...(multimodalInput === null ? {} : {
-      multimodalAction: (action: MultimodalAction) => multimodalInput.perform(action),
+      multimodalAction: (action: MultimodalAction, rag?: string) => multimodalInput.perform(action, rag),
       multimodalState: () => multimodalInput.state(),
+    }),
+    ...(writingMonitor === null ? {} : {
+      monitorAction: (action) => writingMonitor.perform(action),
+      monitorState: () => writingMonitor.state(),
+      onRender: (uri, durationMs) => writingMonitor.rendered(uri, durationMs),
     }),
     outlineFor: (document) => {
       const path = document.uri.scheme === "reknown-rnd" ? document.uri.path : null;
@@ -575,9 +589,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   context.subscriptions.push(vscode.commands.registerCommand("renown.showDefinitionViewer", () => definitionViewer?.reveal()));
   context.subscriptions.push(vscode.commands.registerCommand("renown.showResolutionPanel", () => definitionViewer?.reveal()));
   if (multimodalInput !== null) {
-    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.start", () => multimodalInput.perform("start")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.start", async () => {
+      const source = await vscode.window.showQuickPick([
+        { label: "Fluid Voice + Renown signs", action: "start-external" as const },
+        { label: "Renown voice + signs", action: "start" as const },
+      ], { placeHolder: "Which tool is handling your dictation?" });
+      if (source !== undefined) await multimodalInput.perform(source.action);
+    }));
     context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.stop", () => multimodalInput.perform("stop")));
-    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.teach", () => multimodalInput.perform("teach")));
+    context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.teach", (rag?: string) => multimodalInput.perform("teach", rag)));
     context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.calibrateNumbers", () => multimodalInput.perform("calibrate-numbers")));
     context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.installModel", () => multimodalInput.perform("install-model")));
     context.subscriptions.push(vscode.commands.registerCommand("renown.multimodal.trainModel", () => multimodalInput.perform("train-model")));
@@ -630,6 +650,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
 
 export async function deactivate(): Promise<void> {
   await activeMultimodalInput?.shutdown();
+  await activeWritingMonitor?.shutdown();
+  activeWritingMonitor = null;
   activeMultimodalInput = null;
   if (client !== undefined) await client.stop();
   documentCorpusResolver = undefined;

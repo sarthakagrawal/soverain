@@ -1,0 +1,28 @@
+import { writeFile, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { loadCorpus, authorityFiles, authorityDigest } from '../src/corpus.ts';
+import { admission, discover, semanticRecords, checkVocabulary, definitionRag } from '../src/concepts.ts';
+import { encode, validate, digest, type Value } from '../src/renown.ts';
+
+const corpus = await loadCorpus(false);
+const records = semanticRecords(corpus);
+const discovered = discover(records,corpus.concepts);
+const dispositions = JSON.parse(await Bun.stdin.text());
+const review = { corpusDigest:discovered.corpusDigest,vocabularyDigest:discovered.vocabularyDigest,revision:2,evaluator:'codex-implementation-review-20260911-r2',model:'GPT-6 implementation review; independent audit pending',dispositions };
+const result = admission(records,corpus.concepts,review);
+const root = resolve(import.meta.dir,'../corpus');
+const {occurrences,...receipt}=result;
+const recordNames=[...new Set(occurrences.map(o=>o.record))],conceptNames=[...new Set(occurrences.map(o=>o.concept))];
+const unique=[...new Map(occurrences.map(o=>[o.sequence,o])).values()];
+const spans=unique.map(o=>[recordNames.indexOf(o.record),o.startByte,o.endByte]);
+const compact={schema:'concept-occurrences/1',projection:'semanticRecords/2',spanColumns:['recordIndex','startByte','endByte'],occurrenceColumns:['conceptIndex','spanIndex'],records:recordNames,concepts:conceptNames,spans,occurrences:occurrences.map(o=>[conceptNames.indexOf(o.concept),unique.findIndex(s=>s.sequence===o.sequence)])};
+compact.occurrences.forEach(([conceptIndex,spanIndex],i)=>{const span=spans[spanIndex!]!,original=occurrences[i]!;if(recordNames[span[0]!]!==original.record||conceptNames[conceptIndex!]!==original.concept||span[1]!==original.startByte||span[2]!==original.endByte)throw new Error('Occurrence compaction changed a source relation.');});
+const occurrenceSource=encode(compact as Value,'concept-relations');
+const vocabulary = checkVocabulary(corpus.concepts);
+const definitions = corpus.concepts.map(c=>'{<^definition ^'+definitionRag(c.id,vocabulary)+'>}').join('\n')+'\n';
+validate(definitions,'definitions.rn');
+await writeFile(resolve(root,'definitions.rn'),definitions);
+await writeFile(resolve(root,'occurrences.rn'),occurrenceSource);
+const sources=Object.fromEntries(await Promise.all(authorityFiles.map(async name=>[name,await readFile(resolve(root,name+'.rn'),'utf8')])));
+await writeFile(resolve(root,'admission.rn'),encode({...receipt,authorityDigest:authorityDigest(sources),occurrenceFile:'occurrences.rn',occurrenceDigest:digest(occurrenceSource),limitations:'This admission covers the pinned finite discovery procedure and reviewed content fields. It does not establish discovery of every conceivable concept or factual truth. Every authoritative source byte, including provenance, jurisdictions and model instructions, binds this receipt.'} as Value,'semantic-admission'));
+process.stdout.write(JSON.stringify({status:result.status,concepts:corpus.concepts.length,candidates:discovered.candidates.length,occurrences:discovered.occurrences.length}));

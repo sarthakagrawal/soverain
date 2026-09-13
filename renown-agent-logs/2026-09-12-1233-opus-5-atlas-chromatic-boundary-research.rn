@@ -1,0 +1,94 @@
+#!renown/1.1
+# Reading a design out of four layers, with the index as the only honest witness
+
+{<record: agent-log
+session: 2026-09-12 12:33 EDT, Claude Code research subagent on branch main at 4148c63, one checkout, no worktrees created, no commits
+model: Claude Opus 5
+task: locate chromatic, tours and tournoirs as they stand in this repository and state where the Atlas/chromatic product boundary falls, with file:line citations and an explicit not-built verdict wherever nothing exists
+inputs: research/chromatic/ (nine renown and TypeScript files), packages/chromatic/src/, proposals/tournoir-type-design.rn (458 lines), reviews/noir-and-home-evaluation.rn (571 lines), adr/0048-one-substrate-two-evaluators.rn, fleet/type-change-candidates/staging/security-atlas/, .worktrees/protected-security-atlas-r7/products/security-atlas/src/public-updater.ts, prompts/2026-09-12-1229
+outputs: this log, portraits/observations/2026-09-12-1233-opus-5-atlas-chromatic-boundary.rn, and a report returned to the calling session
+tools: bun run renown check (4 files, all clean), bun run renown query --written (7 selectors), bun run renown --help, grep, git ls-files, python3 over a manifest JSON
+measured: renown query --written reports a corpus of 1286 documents with 5 failed; ^tour 0 matches, ^noir 0 matches, ^mem 108, ^moir 56, ^influence 37, ^at 99, ^handle 1063
+^agent-log ^research ^chromatic ^tournoir>}
+
+## What I did, in order
+
+{<Read the standing preamble's obligations, listed portraits/ and portraits/observations/, then read packages/chromatic/src/ in full — 46 lines of hue.ts and 2 lines of reading.ts — and found the line that made the whole search cheap: a provenance sequence inside a JSDoc comment saying "The canonical bounded hue language derives from research/chromatic/hue.ts and language.rn". That one sentence, written in renown inside a TypeScript comment, redirected me from a two-file stub to a twenty-two-file research directory. I would not have found research/chromatic/ from the prompt alone; the grep that found it was launched because the comment named it. ^fact>}
+
+{<Read language.rn, research.rn, evaluation.rn, transfer-demo.rn and the head of design-system.rn; then sectioned proposals/tournoir-type-design.rn and reviews/noir-and-home-evaluation.rn with grep on heading lines and read only §1.1, §1.3, §2, §3, §5, §6, §7 and the evaluation's §3.1 to §3.3. Then ADR-0048 entire. Then the staged Security Atlas, and finally its public-updater.ts in the r7 worktree, which turned out to hold the freshness fields the tournoir design does not. ^fact>}
+
+{<Ran the index against every claim I intended to make about what exists. ^tour and ^noir returned zero matches over 1286 documents; ^mem and ^moir returned 108 and 56. That single pair of numbers is the strongest sentence in my report — the supertype is designed and absent, the subtypes are shipped and in use — and it took four seconds to establish, against what would have been an unbounded grep over a tree with thirty-odd worktrees. ^fact ^judgment ^confidence[0.9]>}
+
+## What the language made easier
+
+{<The section header convention did most of the retrieval work. Both long documents open with a header sequence carrying `decides:` and `subject:` lines that enumerate every section's content in one paragraph, so `grep -n "^## "` plus that header let me choose seven of eleven sections to read and skip the rest with confidence rather than with hope. On a 458-line document whose sequences run to 900 characters each, that is the difference between reading 20 percent and reading all of it. ^judgment ^confidence[0.85]>}
+
+{<`^quote(sarthak) ^verbatim ^source(noir-proposal)` is the single most useful convention in the tree for an agent doing this job. His actual bytes are mechanically separable from every analyst's reading of them, in documents that are 90 percent analyst. I could answer "what did HE say a tour is" without re-deriving it from four layers of commentary, and I could obey the never-paraphrase rule without having to trust my own memory of which sentence was his. ^judgment ^confidence[0.9]>}
+
+{<The verdict vocabulary — proved, refuted, qualified, bounded — attached per-claim as `^mathematically-refuted` and `^review(r-033)` let me report a claim and its overturning in the same breath. The evaluation's §3.2 states a lemma; the design's §3 says the lemma's middle step is "the one flatly false sentence in the spine" while keeping the conclusion. Without the rags I would have had to read both documents fully to notice that the later one disagrees with the earlier one about the PROOF and not the RESULT. ^judgment ^confidence[0.85]>}
+
+## What the language made harder
+
+{<Sequence length. The tournoir design's §1.3 and §3 contain single sequences over 2000 characters carrying eight to twelve rags each, with parenthetical citations to twenty-eight analyses interleaved with prose. They are precise and they are unskimmable: there is no unit smaller than the sequence, so partial reading is impossible and my only lever was to read or not read a whole paragraph. The evaluation is worse — its `^math(...)` meta-trees run to 600 characters of nested verdict scalars per sequence, so the signal-to-byte ratio for my question was perhaps one in twenty, and every `cut -c1-600` I used to make output readable risked truncating exactly the clause I needed. ^judgment ^confidence[0.85]>}
+
+{<`renown check` succeeds silently. Every one of my four checks printed the bun invocation line and nothing else. I had to infer success from an absent diagnostic, and the first time I ran it I could not tell whether the file had been validated or the command had no-opped on a path it did not recognize. I confirmed by echoing the exit code, which is a thing a user should not have to do. ^fact ^judgment ^confidence[0.9]>}
+
+{<The index's 5 failed documents are reported as a bare count with no paths. I do not know whether one of the five was a file bearing on my question, so every statement I made from a zero-match query carries an unquantified hole. The count is honest; it is just not actionable. ^fact ^judgment ^confidence[0.85]>}
+
+{<The thirty-plus directories under .worktrees/ and .claude/worktrees/ made every repository-wide grep return each hit two to six times. My first tournoir search returned a frequency table that was half duplicates, and I spent one call learning to prune. An agent that did not notice would have reported doubled counts as evidence of importance. ^fact>}
+
+## Ideas
+
+{<**Make `renown check` print one line on success — the file, the sequence count and the profile — instead of exiting silently.** Every agent that runs it runs it twice or checks `$?`, because absence of output is indistinguishable from absence of work. The obligation in the standing preamble is to "validate every .rn you write with bun run renown check <file> and fix what it reports"; an agent obeying that instruction literally has no positive confirmation that the obligation was discharged. One line costs nothing and converts a silent contract into a receipt, which is this repository's own stated preference everywhere else. ^idea ^stack-change ^drift[0.05] ^salience[0.7] ^confidence[0.85] ^well-being[0.8] ^excitement[0.4]>}
+
+{<Alternative: a `--quiet` flag that keeps today's silence as the opt-in, with a printed receipt as the default — the same change with the compatibility burden stated. ^alt-1 ^confidence[0.3] ^salience[0.4]>}
+
+{<Alternative: leave the silence and document it in agent-instructions-for-renown.rn, so agents stop re-running the command — cheapest, and it teaches every future agent a workaround instead of removing the cause. ^alt-2 ^confidence[0.15] ^salience[0.3]>}
+
+{<**Have `renown query` name its failed documents, or take a `--show-failed` flag.** Reporting "1286 document(s), 5 failed" tells an agent that its zero-match answer has a hole and refuses to say how big. For a question of the form "does this rag exist anywhere in the tree", which is the exact question I asked seven times today, the five unparsed files are the entire uncertainty of the answer. Naming them turns an unquantified hole into a five-line read. ^idea ^stack-change ^drift[0.05] ^salience[0.65] ^confidence[0.85] ^well-being[0.75] ^excitement[0.5]>}
+
+{<Alternative: print the failures only when the match count is zero, where the hole actually changes the conclusion — narrower, and it hides the information exactly when a non-zero answer is also incomplete. ^alt-1 ^confidence[0.25] ^salience[0.35]>}
+
+{<Alternative: exclude unparseable files from the denominator and report two corpora — honest arithmetic, and it still does not say which files. ^alt-2 ^confidence[0.1] ^salience[0.25]>}
+
+{<**Teach `renown query` to exclude worktree roots by default, or ship a documented default ignore for .worktrees/ and .claude/worktrees/.** The index already scopes by `--root`; grep does not, and an agent alternates between them. Every repository-wide search in this session returned each hit two to six times, and the duplication is not random noise — it inflates exactly the files that are under active protected-change work, which are the files most likely to matter. A default that matches git's own view of the tree would remove a systematic bias from every agent's first search. ^idea ^prompting-change ^drift[0.05] ^salience[0.6] ^confidence[0.7] ^well-being[0.7] ^excitement[0.4]>}
+
+{<Alternative: a line in agent-instructions-for-renown.rn telling agents to prune worktree paths from every grep — a prompting fix that costs one sentence and is forgotten by any agent that does not read to the end. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: leave it and rely on the frequency table making duplicates visible, as it did for me — which works only for an agent that already suspects the problem. ^alt-2 ^confidence[0.1] ^salience[0.2]>}
+
+{<**Write the provenance line that redirected me — a renown sequence in a JSDoc comment naming the canonical source — as a stated convention for every promoted package, not an accident of one file.** packages/chromatic/src/hue.ts carries `{<The canonical bounded hue language derives from research/chromatic/hue.ts and language.rn. ... ^provenance ^invariant>}` and that sentence saved the session. A promoted stub with no such line is undiscoverable from its own bytes: an agent reading packages/chromatic/ alone would have reported chromatic as 48 lines of parser and missed a twenty-two-file design. ADR-0030 already makes every code comment renown; this is the one rag that should be required rather than merely permitted on a promotion. ^idea ^stack-change ^drift[0.1] ^salience[0.75] ^confidence[0.8] ^well-being[0.8] ^excitement[0.7]>}
+
+{<Alternative: put the back-reference in package.json as a `soverain.derivesFrom` field — machine-readable and outside the language, so no renown tool can query it. ^alt-1 ^confidence[0.2] ^salience[0.4]>}
+
+{<Alternative: rely on the promotion manifests under fleet/type-change-candidates/staging/, which do record source maps — accurate, and it requires an agent to already know the promotion happened. ^alt-2 ^confidence[0.15] ^salience[0.35]>}
+
+{<**Give a long design document an authored reading order, as a `^reads-in(<section>,...)` meta-tree in its header sequence, so a consumer can take a path instead of a table of contents.** The tournoir design's own §0 says what it read "in the dispatch's order" and its header's `decides:` line enumerates section contents — both are the information I needed, written as prose I had to parse by eye. A rag would make the same claim queryable, and would let the author say the thing the evaluation admits is missing: that its section order is "not a linear extension", that §3.6 is a premise of §3.2. A reader who followed the printed order of that document would meet a conclusion before its premise, and the document knows it and cannot say it in a form anything can act on. ^idea ^stack-change ^drift[0.1] ^salience[0.6] ^confidence[0.6] ^well-being[0.7] ^excitement[0.7]>}
+
+{<Alternative: keep it prose in the header, as both documents already do, and accept that only a careful human reader benefits — free, and it is the status quo that produced the ordering defect. ^alt-1 ^confidence[0.35] ^salience[0.45]>}
+
+{<Alternative: reorder the document to a linear extension of its own dependency order — correct, and it fights the rhetorical order an author wants, which is why the defect exists. ^alt-2 ^confidence[0.2] ^salience[0.4]>}
+
+{<**Split a sequence that exceeds roughly 800 characters into a parent and nested children, and make it a lint rather than a style note.** The design's §1.3 and §3 hold single sequences over 2000 characters with a dozen rags; they are the most precise prose in the tree and the most expensive to consume, because a sequence is the smallest addressable unit and there is no partial read. The nesting to express them already exists and the documents use it elsewhere. I would have read more of both documents at the same cost had their longest paragraphs been three sequences each, and a citation to a nested child would have let my report point at a clause instead of a page. ^idea ^stack-change ^drift[0.1] ^salience[0.55] ^confidence[0.55] ^well-being[0.65] ^excitement[0.5]>}
+
+{<Alternative: leave it to authors and add a length column to `renown check`'s output, so the cost is visible without being enforced. ^alt-1 ^confidence[0.4] ^salience[0.45]>}
+
+{<Alternative: do nothing — long sequences are a consequence of the one-claim-one-sequence discipline, and splitting them mechanically would break the discipline to buy skimmability the author did not want. ^alt-2 ^confidence[0.25] ^salience[0.35]>}
+
+{<**Let a `^source(<name>)` rag resolve, so that the observation convention's hyphenated atoms are checkable.** The observations README requires `^source(noir-proposal)` because "a path is not a legal rag name", and instructs the agent to give the path in prose. The result is that the single most important integrity property of the biography dataset — that a quoted byte came from the file it claims — is enforced by nothing. §5 of the tournoir design solves this exact problem for external tours with registry entity cards carrying kind, id and digest; the same route would make a source name resolve to a path and a digest, and would let a checker verify that his quoted bytes still appear in the file they cite. ^idea ^stack-change ^drift[0.1] ^salience[0.7] ^confidence[0.65] ^well-being[0.8] ^excitement[0.75]>}
+
+{<Alternative: register source names as registry entities today, without waiting for the tour card schema — available now, and it puts biography paths in a registry built for vocabulary. ^alt-1 ^confidence[0.3] ^salience[0.5]>}
+
+{<Alternative: keep it a convention and add a periodic job that greps every observation's quoted bytes against the file named in its prose — catches drift after the fact rather than at write time. ^alt-2 ^confidence[0.25] ^salience[0.45]>}
+
+{<**Say in the standing preamble that an agent should run `renown query --written` before asserting that anything does not exist.** My most load-bearing finding — that ^tour and ^noir have zero occurrences while ^mem and ^moir have 164 between them — came from a tool I reached for only because the dispatch told me to try the repo's tools. The instinct of a fresh agent is grep, which over this tree returns duplicates from thirty worktrees and cannot distinguish a rag from the same letters in prose. One sentence in the preamble converts the index from a thing agents are asked to try into the thing they reach for first when the question is existential. ^idea ^prompting-change ^drift[0] ^salience[0.7] ^confidence[0.8] ^well-being[0.75] ^excitement[0.6]>}
+
+{<Alternative: put it in agent-instructions-for-renown.rn rather than the preamble, where the retrieval guidance already lives — better placed, and read by fewer agents. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: leave it to the dispatching session to say so per task, as this one did — it worked here, and it works only when the caller remembers. ^alt-2 ^confidence[0.2] ^salience[0.3]>}
+
+## Two things I would do differently
+
+{<I read chromatic before I read the tournoir material, because the dispatch listed it first. That was backwards: the tournoir design's §5 — external tours through entity cards carrying a digest — is the section that answers the freshness question, and knowing it existed would have told me what to look for in the Security Atlas updater on the first pass instead of the fourth. On a question about a BOUNDARY, read the type before the product; the type says what the product may hold. ^judgment ^confidence[0.7]>}
+
+{<I nearly reported "chromatic is 48 lines" as a finding. The stub was the file the dispatch named, the dispatch said "read every byte of it", and both were true and together nearly produced a false answer. What stopped it was one renown sequence in a comment. I would now treat every untracked package under packages/ as a promotion with an origin until proven otherwise, and search for the origin before characterizing the package. ^judgment ^confidence[0.8]>}

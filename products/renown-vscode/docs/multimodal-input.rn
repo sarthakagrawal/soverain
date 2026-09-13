@@ -2,7 +2,7 @@
 
 {<# Voice, signed-rag, and snap authoring>}
 
-{<Renown's multimodal authoring mode is a local macOS input surface. Apple Speech inserts prose immediately. Isolated ASL signs select from the closed vocabulary of rags you have taught, and visible finger snaps open or close a Renown sequence. This is not unrestricted ASL-to-English translation.>}
+{<Renown's multimodal authoring mode is a local macOS input surface. Apple Speech inserts prose immediately. Isolated ASL signs select from the closed vocabulary of rags you have taught, and visible finger snaps open or close a Renown sequence. This is not unrestricted ASL-to-English translation. See docs/fluid-voice-dogfooding.rn for Fluid Voice input, personal rag names, take buttons, and the writing monitor. ^multimodal ^dictation ^speech>}
 
 {<## Start input and its fixed destination>}
 
@@ -12,19 +12,19 @@
 
 {<## Teach a rag sign>}
 
-{<Choose `teach a rag sign`, select a registered rag, then follow the preview: snap once, perform the complete sign, and snap again. The first snap starts the labeled interval. The second snap ends the interval, stops that take, saves its synchronized audio/video clip, and advances automatically.>}
+{<Choose `teach a rag sign`, select an existing rag or name your own, then follow the preview: snap once, perform the complete sign, and snap again. The first snap starts the labeled interval. The second snap ends the interval, stops that take, saves its clip, and advances automatically. Record / save take buttons provide the same boundaries without requiring snap recognition; external dictation captures video only. ^sign-teaching>}
 
 {<Renown collects three enrollment takes followed by three verification takes. The latest three verification takes must each rank the intended rag first, clear the confidence margin, have at least 0.75 prototype similarity, and pass capture quality. Failed-quality attempts are archived but do not count. Difficult signs continue up to ten accepted takes; a sign that still fails remains usable but always displays the ranked confirmation list. Calibrating ASL numerals repeats the same guided six-to-ten-take process for each of 1 through 5.>}
 
 {<## Write>}
 
-{<Snap to insert `{<`, dictate while partial speech is revised in place, make an isolated taught sign to insert its direct `^rag`, and snap again to insert `>}`. Snap recognition takes precedence over ordinary sign segmentation. Ordinary clips include 500 ms before motion onset and 300 ms after return to neutral.>}
+{<Snap to insert `{<`, dictate while partial speech is revised in place, make an isolated taught sign to insert its direct `^rag`, and snap again to insert `>}`. Snap recognition takes precedence over ordinary sign segmentation. Ordinary clips include 500 ms before motion onset and 300 ms after return to neutral. ^dictation ^sign-teaching>}
 
 {<Renown inserts a sign automatically only when capture quality passes, calibrated top-1 confidence is at least 0.90, and the top-1/top-2 margin is at least 0.15. Otherwise the sidecar displays up to five registered candidates in exact rank order. The next isolated sign is interpreted only as calibrated ASL 1–5; clicking or typing its number is also supported. Speech continues, and a transforming anchor inserts the selected rag at the original sign position rather than the later dictation caret.>}
 
 {<## Private recording archive>}
 
-{<One logical recording session is stored in recoverable five-minute H.264/AAC chunks. Every sign, uncertain sign, numeral response, teaching attempt, failed attempt, and snap also receives an independent synchronized clip. Each completed media object is AES-256-GCM encrypted; its key is held in VS Code Secret Storage/macOS Keychain. On the next activation, Renown encrypts any plaintext media remnant left by a crash before starting another capture.>}
+{<One logical recording session is stored in recoverable five-minute H.264/AAC chunks. External dictation uses video-only H.264 chunks while Fluid Voice handles speech. Every sign, uncertain sign, numeral response, teaching attempt, failed attempt, and snap also receives an independent synchronized clip. Each completed media object is AES-256-GCM encrypted; its key is held in VS Code Secret Storage/macOS Keychain. On the next activation, Renown encrypts any plaintext media remnant left by a crash before starting another capture. ^recording ^privacy>}
 
 {<The append-only manifest records session and event identifiers, timestamps, media hashes, labels and provenance, candidate rankings, model identity, quality, and the fixed target. Recordings are never rotated or deleted automatically. Capture refuses to begin below the safety reserve instead of silently losing media. `Forget association` removes current prototypes but keeps history. Only the separately confirmed purge command deletes recorded sessions. Move, encrypted backup, and explicitly decrypted dataset export are separate commands. An encrypted backup wraps a copy of the Keychain-held archive key with a recovery passphrase of at least twelve characters, so the backup is still recoverable after Keychain loss without storing the raw key. Audio is retained but excluded from ASL training by default.>}
 
@@ -32,4 +32,4 @@
 
 {<Before SignRep is installed, Renown provides a conservative local landmark fallback. `Install Private SignRep Model` first shows the CC BY-NC-SA license and private/noncommercial restriction. After acceptance it downloads the pinned v0.0.1 checkpoint, verifies SHA-256 `f8be8ca44aec4d7066175dccc681338f376ec86de6ba72bc79223a6bbd3c766b`, and keeps source, environment, model, and manifest in extension global storage across VSIX refreshes. RGB SignRep embeddings are fused with normalized face, upper-body, and two-hand motion features. Apple-silicon acceleration is used when available, with CPU fallback.>}
 
-{<Teaching and corrections are gold labels, ranked-list choices are confirmed labels, automatic insertions are weak labels, and failed or unrecognized clips remain unlabeled. Prototype embeddings update immediately. At twenty confirmed clips per rag from at least three sessions, the local personal-head command evaluates a versioned prototype model. At fifty clips from at least five sessions, it reports LoRA eligibility; an actual SignRep LoRA trainer and promotion still require a separately reviewed training implementation because derived weights remain private/noncommercial. Dataset splits must remain session-separated, with the newest twenty percent held out for test and the preceding twenty percent for validation.>}
+{<Teaching and corrections are gold labels, ranked-list choices are confirmed labels, automatic insertions are weak labels, and failed or unrecognized clips remain unlabeled. Prototype embeddings update immediately. At twenty confirmed clips per rag from at least three sessions, the local personal-head command evaluates a versioned prototype model. At fifty clips from at least five sessions, it reports LoRA eligibility; an actual SignRep LoRA trainer and promotion still require a separately reviewed training implementation because derived weights remain private/noncommercial. Dataset splits must remain session-separated, with the newest twenty percent held out for test and the preceding twenty percent for validation. ^personal-training ^sign-teaching>}

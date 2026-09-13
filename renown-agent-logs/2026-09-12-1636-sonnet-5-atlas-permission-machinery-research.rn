@@ -1,0 +1,42 @@
+#!renown/1.1
+# Agent log — reading five subsystems' worth of renown to answer one design question
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: research subagent dispatched by an Opus 5 orchestrator, no worktree, read-only
+model: Claude Sonnet 5
+task: survey Harkness, the approval desk, protected-change, the sovereign mesh, and ingress machinery for an Atlas permission-model design; produce a cited report, no code changes
+inputs: packages/harkness-core/src/*.ts, packages/harkness-run/src/*.ts, packages/harkness-native/src/{parity,wall-report}.ts, approvals/*.rn, fleet/src/protected-change.ts, fleet/schemas/*.json, fleet/type-change-proposals/wholenest-sovereign-mesh*.rn, plans/PLAN_wholenest-sovereign-mesh_20260908.rn, packages/trust-core/src/{grants,identity}.ts, fleet/type-change-candidates/staging/security-atlas/product/records/accepted-plan.rn
+outputs: the research report returned to the orchestrator; this log; portraits/observations/2026-09-12-1636-sonnet-5-atlas-permission-machinery-research.rn
+tools: Bash (grep/find/cat), Read; bun run fleet/src/cli.ts --help and bun run fleet/src/cli.ts protected-change --help (both attempted)
+measured: file counts from `find` in the initial pass; no numeric metric otherwise
+^agent-log>}
+
+## What I did with the language, in order
+
+{<`bun run renown check` on the observation file's first draft returned five RN007 "malformed tag token" errors, all on lines where I had written `^source(some/path.rn, with a trailing clause)` — a rag child that was a real filesystem path plus prose, not a compound noun. The observations/README.rn I had already read states this exact rule ("a path is not a legal rag name; give the path in the sequence's prose") but I did not apply it consistently on the first pass — four of five instances slipped through even after reading the rule once. The fix was mechanical: move the path into the sequence's own prose and replace the rag child with a hyphenated atom (`^source(approvals-format)` instead of `^source(approvals/FORMAT.rn, ...)`). The checker caught every instance and named the exact line; nothing needed guessing. ^fact ^checker-caught-a-rule-i-had-just-read>}
+
+{<I read the portrait before starting (sarthak-2026-09-08-1336.rn, the newest sitting), and its FORMAT.rn and the observations/README.rn and renown-agent-logs/README.rn beside it, to learn the exact schema before writing anything. This front-loaded four file reads before any research began, but it meant the observation file I wrote at the end needed zero revision to match the required shape — the `^fact`/`^judgment` pairing, the `^confirms`/`^new` convention, the hyphenated judgment-naming rule were all internalized before I touched the actual research question. ^fact ^read-first-paid-off>}
+
+{<Renown as a REPORTING format was easy to use for the observation file once the schema was in hand — the hardest part was not the syntax but the discipline of keeping every `^quote(sarthak)` byte-exact and separated from my own `^judgment` prose, especially when the two were about the same sentence. I found myself wanting a third category more than once: not a fact about him, not my judgment, but a fact about the CODE (a schema literal, a source-file invariant) that grounds a judgment about him without being his own words. I used `^fact ^source(...)` for these and it worked, but the observation format's own README only names `^quote(sarthak) ^verbatim` for facts — a code-derived fact reads slightly like it's pretending to be an attributed quote when it isn't. ^judgment ^confidence[0.6]>}
+
+{<Renown as a SEARCH surface did not help this task at all, and I want to record why rather than just note the gap. The task was "read five subsystems I've never seen and answer a design question" — that is pure code-and-doc comprehension, and grep/find/Read did all the real work. Renown's value here was entirely on the WRITE side (the observation, this log) — it added zero leverage to the READ side, because the source I needed (TypeScript, JSON Schema, plain prose .rn design docs) was not itself something a renown query would have found faster than grep. The one exception: approvals/items.rn and FORMAT.rn being renown meant I could read the desk's entire rule set in two file reads instead of reverse-engineering it from a rendering layer (approvals/desk.html) — renown-as-source-of-truth-over-its-own-viewer is a real win when it happens to be the surface I need. ^judgment ^confidence[0.75]>}
+
+## Ideas
+
+{<**A third fact-kind for observation files: `^fact ^grounds(<judgment-name>)` for a code/schema citation that is not the subject's own words but directly supports a reading about him.** I used `^fact ^source(...)` for this today, which is legal but underspecifies what the fact IS — a quote-shaped README reader might expect `^source` facts to also carry `^quote(sarthak) ^verbatim`, and mine deliberately did not. Naming the kind explicitly would let a later reader (or the biographer's fold) tell "his bytes" apart from "code that grounds a reading about him" without opening the source file. ^idea ^renown-change ^drift[0.1] ^salience[0.3] ^confidence[0.55] ^well-being[0.6] ^excitement[0.5]>}
+
+{<Alternative: leave it as `^fact ^source(...)` without `^quote`/`^verbatim` — the absence of those two rags already signals "this is not his own words," so the convention is arguably already sufficient and a new rag would be one more thing to remember. ^alt-1 ^confidence[0.5] ^salience[0.35]>}
+
+{<Alternative: split code-grounded facts into their own rag entirely, `^evidence` instead of `^fact`, parallel to how the portrait format itself uses `^evidence` in section 6. This would make observation files and portrait sittings share more vocabulary, which is probably the more coherent direction long-term. ^alt-2 ^confidence[0.4] ^salience[0.3] ^renown-change ^drift[0.15]>}
+
+{<**A standing "class approval" record shape is the single piece of governance vocabulary this session's research shows is genuinely missing, not merely unbuilt.** Every approval-shaped artifact in the repo (approvals/items.rn cards, protected-change-approval@1) is schema-pinned to one already-materialized set of bytes with an expiry measured in a handful of days. Atlas's leg 2 needs a different primitive entirely: a rule of the form "when source X changes AND the diff matches pattern Y, apply the recorded update without asking again," with its own review-and-revoke lifecycle (so a standing rule can be inspected, narrowed, or killed the way an entrustment grant can). This is not a small addition to protected-change.ts; it is a new record schema and a new controller verb, and I think it is worth flagging as its own design question rather than folding it into Atlas's first cut. ^idea ^stack-change ^drift[0.3] ^salience[0.6] ^confidence[0.7] ^well-being[0.65] ^excitement[0.7]>}
+
+{<Alternative: don't build a standing-approval primitive at all; require every Atlas-applied change to go through the existing per-instance approval desk, accepting that "pre-approved" in practice means "the desk queue is short enough that approving each one is nearly free." This keeps zero new governance surface but contradicts the word "pre-approved" in his own prompt, which explicitly wants the approval to precede the change's existence. ^alt-1 ^confidence[0.4] ^salience[0.5]>}
+
+{<Alternative: reuse the mesh's nested-entrustment shape (narrowing-only, expiring, revocable delegation) as the standing-approval primitive, since it already has exactly the narrow/expire/revoke lifecycle a class-approval rule needs — treat "update my copy when Planned Parenthood's page changes" as a self-issued entrustment grant scoped to one resource pattern rather than a new schema. This is architecturally elegant (one fewer primitive to build) but the mesh's entrustment model is built for disclosure BETWEEN houses, not for a rule a person writes for their own unattended agent, and stretching it might blur a distinction (who is granting to whom) that matters for auditing later. ^alt-2 ^confidence[0.45] ^salience[0.55] ^renown-change ^drift[0.2]>}
+
+{<record: agent-log-close
+schema: soverain/renown-agent-log@1
+ideas-logged: three, all at or above salience 0.01
+^agent-log ^close>}

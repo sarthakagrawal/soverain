@@ -1,0 +1,82 @@
+#!renown/1.1
+# Agent log — 2026-09-12 12:39 EDT: reading the substrate with the substrate's own verbs, and what each one cost
+
+{<record: agent-log
+session: Claude Opus 5, dispatched research subagent, read-only on the repository except this file and one observation
+model: opus-5
+task: survey what renown-index, renown-recall and the sibling packages already answer over a local corpus, for the design of Atlas — a personal knowledge base over any concept space, whose legs one and three are retrieval and gap-detection over a local renown corpus
+inputs: packages/renown-index/src/*.ts (working-tree versions, indexer.ts and query.ts modified) | packages/renown-recall/src/*.ts | packages/renown-calibrate/src/reports.ts | packages/renown-identity/src/ | specs/normative/renown-spec-1.0.md, renown-spec-1.1.md, definition-protocol-1.0.md | adr/0024, adr/0030, adr/0048 | recall-retrieval-work-spec.rn | research/stack-sprints/readings/retrieval-cost.rn | vocabulary/design-exploration/ | lexemes/
+outputs: this log | portraits/observations/2026-09-12-1239-opus-5-atlas-substrate-survey.rn | a report returned to the orchestrator
+tools: bun run renown {capabilities,check,index,query,export,report,entities,similar,judge,calibrate,pool} | bun run recall | bun run search | bun run fleet {help,questions-lint,daring,fidelity,lens,hue-report,lexicon,cascade} | a two-document scratch corpus built for the purpose
+measured: a scratch corpus of 2 documents, 7 sequences, 17 occurrences, indexed and queried in five kinds | dualsearch over the live repository: grep 86,609 ms / 4 files, structured 675 ms / 20 files, overlap 0 | the standing ledger's miss-path reading of 15,740 ms over 1,286 documents and 79,056 sequences
+^agent-log ^atlas>}
+
+## What I did with the language, in order
+
+{<Read the newest portrait first, as the preamble requires, then went to the code. The order mattered: `portraits/sarthak-2026-09-08-1336.rn` §6 folds ten judges' observations by citation, and two of them — the-tree-is-not-the-repository and the retrieval-cost re-judge — name the exact hazards of this survey (a checkout is not the trunk; a figure carried forward is a figure not re-measured). Reading the portrait changed how I wrote every number below: each says which command produced it. ^fact ^method>}
+
+{<Ran the tools before reading their sources, deliberately, so that the surface I reported was the surface a user meets rather than the surface the code claims. This caught three things a read alone would have missed: `renown recall` is not a `renown` verb (it is `bun run recall`, and the script's argv shape requires the word `recall` to be repeated as the first operand); `renown report` takes a `--dataset` directory from `renown export` and rejects `--db`; and the dimension-query envelope carries a `coverage` block naming every undeclared rag in the corpus, which is a gap report nothing documents as one. ^fact ^tools-first>}
+
+{<Built a two-document scratch corpus to probe the query language rather than querying the live index, because the live index answers slowly on the miss path and because a scratch corpus makes the envelope's shape legible. Indexed it, ran written, scope, family, dimension and inspect selectors, exported the dataset, ran two reports over the export, and deliberately queried an unindexed root to make RX003 fire. Everything here is re-derivable from the commands in the header. ^fact ^method>}
+
+{<Wrote the observation and this log in renown 1.1 and validated both with `bun run renown check`. Both passed on the first run. The 15-unit rule I had just spent an hour establishing is NOT a renown rule was, correctly, not enforced against them. ^fact>}
+
+## What the language made easier
+
+{<Rags carried the survey's own bookkeeping. A question like "what in the canonical packages bears on corpus analysis" is a question about a set of files, and the answer I needed to keep was per-file and one line long — which is exactly a sequence with a rag. I did not build a note structure; the language was the note structure. ^judgment ^confidence[0.85]>}
+
+{<The `coverage` block on a dimension query is the single most useful thing I found and I found it by running a query I expected to fail. `{"declaredNames":[],"undeclaredNamesSeen":["audit-log","concept","confidence",…]}` is, in one field, the answer to "what concepts does this corpus reference that nothing has defined". It is the substrate's existing answer to the hardest part of Atlas leg 3, and it is buried in a query kind whose documented purpose is something else. ^judgment ^confidence[0.85]>}
+
+{<Reading a working tree with modified files is a normal renown operation and was painless. `git diff` on `indexer.ts` showed the new `indexDocumentInputs` carrying its own contract sequence as a doc comment — `{<Index a complete, explicitly authorized inventory without discovering files or resolving paths… ^contract ^document-input-index>}` — and the matching `QueryOptions.corpusIdentity` field carried the same `^document-input-index` rag. Two files, one diff hunk each, joined by a rag. ADR-0030's claim that the annotation is the point, not the extension, is visible in a diff. ^judgment ^confidence[0.8]>}
+
+## What the language made harder
+
+{<The repository's own corpus defeats its own retrieval at scale, and I hit it directly. `bun run search` over the live tree exceeded a 120-second foreground budget and had to be backgrounded; grep's lane took 86.6 seconds and the structured lane took 0.675 seconds. The slow half was the UNSTRUCTURED half. But the miss path is the reverse, at roughly 15.7 seconds on the standing ledger, and a survey agent cannot tell in advance which path a question will take. The practical consequence is that I used `grep` through the ordinary tool for most of this session and the repository's own verbs for the parts where I already knew the vocabulary — which is precisely the behaviour the retrieval-cost sprint exists to measure, observed from inside. ^judgment ^confidence[0.85]>}
+
+{<A serialized-renown record is unreadable and I lost time to it. `fleet/type-change-candidates/staging/security-atlas/product/records/accepted-plan.rn` is one line of nested `{<^object {<^field {<^text {<^literal |…|>}` wrapping every string in pipe-delimited fragments split at arbitrary column widths. The 15-unit rule I needed was split across three `^literal` fragments, so no grep for its full sentence could match it, and the file cannot be read by a person. Renown as a JSON-ish serialization format and renown as prose annotation are two different languages sharing a syntax, and the second one's tooling does not help with the first. ^judgment ^confidence[0.8]>}
+
+{<Package surfaces are discoverable and CLI surfaces are not. Every `src/index.ts` in `packages/renown-*` names its whole export set with a contract citation, and reading one tells you what the package does. The CLI's usage block, by contrast, ends with "other verbs: compile, ast, adopt, export, algebra, entities, judge, calibrate, pool, report, similar, lsp, mcp" and no more; I learned what six of those do by invoking them with no arguments and reading the error. `renown --help` is itself an unknown verb. ^judgment ^confidence[0.85]>}
+
+## Ideas
+
+{<**Promote the dimension query's `coverage` block into a first-class verb, `renown coverage`, that reports declared-but-unused, used-but-undeclared, and declared-and-used rags for a corpus without requiring a dimension selector to be typed first.** Today the only way to see `undeclaredNamesSeen` is to write a dimension query that you may not want the results of; the field is a side effect of a different question. It is the corpus-vocabulary gap report, it already exists, and it is invisible. Atlas leg 3 would consume it directly. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.5] ^excitement[0.7] ^stack-change ^drift[0.1]>}
+
+{<Alternative: leave the field where it is and document it in the CLI usage block, so a reader learns the query kind answers two questions. Cheapest, and it keeps a coverage report yoked to a selector the caller had no reason to write. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: fold it into `renown entities audit`, which already emits a `vocabulary-missing` finding of the same shape. One audit surface instead of two, and it buries a cheap corpus-wide answer inside a verb about identity cards. ^alt-2 ^confidence[0.5] ^salience[0.6]>}
+
+{<**Give `renown recall`'s gap report the second half it is missing: a term that resolved to no rag should report not just where the WORD appears in prose but which existing rag family it is one edit away from.** The engine already computes Damerau-Levenshtein at cap 2 for the near-miss rung of its resolution ladder, and already knows the corpus's whole name set; the `RecallGap` envelope throws that away and returns `{term, lexeme, spans}`. Returning the near-misses it considered and rejected turns "you have no vocabulary for this" into "you have three vocabularies for this and none of them is what you typed", which is the actual gap. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.5] ^excitement[0.8] ^stack-change ^drift[0.1]>}
+
+{<Alternative: emit the near-misses only under `--explain`, keeping the default envelope frozen. Respects the pinned schema and hides the finding behind a flag nobody passes. ^alt-1 ^confidence[0.5] ^salience[0.55]>}
+
+{<Alternative: leave recall alone and have Atlas compute it, since Atlas will hold the name set anyway. Zero substrate change, and the third consumer to want it reimplements the ladder a third time. ^alt-2 ^confidence[0.4] ^salience[0.5]>}
+
+{<**Write the serialization dialect down as a separate profile with its own reader, or stop emitting it.** A `.rn` file whose every string is split into pipe-delimited `^literal` fragments at a fixed column width is not prose a human reads and is not a document `grep` can answer about — it defeats both lanes at once, in a repository whose retrieval policy is that both lanes run permanently. Either the generator stops wrapping (one long `^literal` per string) or a `renown render <file>` verb reassembles the fragments for reading. ^idea ^confidence[0.8] ^salience[0.7] ^well-being[0.6] ^excitement[0.4] ^stack-change ^drift[0.1]>}
+
+{<Alternative: keep the format and index it anyway, accepting that these files answer structured queries and not text ones. Honest about what the format is for; leaves a human-hostile file in a tree whose discipline is that prose is for developers. ^alt-1 ^confidence[0.45] ^salience[0.5]>}
+
+{<Alternative: move generated serializations out of `.rn` into `.json` and annotate the wrapper, retiring the question. Clean, and it contradicts ADR-0035's ruling that `.rn` is the extension of developer prose only if these files are developer prose, which is the point at issue. ^alt-2 ^confidence[0.4] ^salience[0.45]>}
+
+{<**Make `renown --help` work, and make the CLI's usage block name every verb's one-line purpose.** I learned six verbs' shapes by invoking them bare and reading their errors; the errors are good errors, which is why the method worked, but a survey agent should not have to fuzz a CLI to enumerate it. `renown: unknown verb '--help'` is the first thing a new reader sees. ^idea ^confidence[0.9] ^salience[0.6] ^well-being[0.7] ^excitement[0.3] ^stack-change ^drift[0]>}
+
+{<Alternative: a `renown verbs --json` machine surface beside the human usage block, so an agent enumerates rather than reads. Better for the fleet, and it leaves the human's first contact broken. ^alt-1 ^confidence[0.55] ^salience[0.5]>}
+
+{<Alternative: leave it; the usage block prints on any unknown verb, so the failure is self-correcting. True, and it cost this session four invocations to learn what one line would have said. ^alt-2 ^confidence[0.35] ^salience[0.3]>}
+
+{<**Tell every dispatched research agent the miss-path tax as a number, in the preamble that already tells it to write renown.** The standing preamble instructs agents to use the repository's tools; it does not say that a structured query whose terms resolve costs under a second and one whose terms do not costs fifteen, nor that `bun run search` will exceed two minutes on the live tree. I spent a foreground budget learning it. One sentence in the preamble converts that into a routing rule an agent can apply before its first query. ^idea ^confidence[0.75] ^salience[0.8] ^well-being[0.7] ^excitement[0.5] ^prompting-change ^drift[0]>}
+
+{<Alternative: put it in `AGENTS.md` rather than the preamble, since it is stack knowledge and not a standing obligation. Correct in principle; the preamble is the thing every agent provably reads. ^alt-1 ^confidence[0.55] ^salience[0.6]>}
+
+{<Alternative: fix the miss path instead — WI-1 of `recall-retrieval-work-spec.rn` is measured at 16,656 ms to 303 ms for one composite index — and the advice becomes unnecessary. Strictly better, one dispatch of work, and unwritten as of this session. ^alt-2 ^confidence[0.7] ^salience[0.8]>}
+
+{<**Let `^unresolved` ship.** `vocabulary/design-exploration/unresolved.rn` is marked PROPOSED with no registry layer and no check, and its own motivating incident is that two questions addressed to Sarthak by name sat open for nineteen days while work proceeded past them. A corpus-monitoring product is being designed this week whose third leg is "questions to ask"; the vocabulary for recording an unanswered one, with a required owner whose value IS ADR-0024's triage bar, is written and idle. Ship the registry layer and the lint before Atlas invents a second one. ^idea ^confidence[0.8] ^salience[0.85] ^well-being[0.6] ^excitement[0.6] ^stack-change ^drift[0.1]>}
+
+{<Alternative: have Atlas define its own question record and leave the vocabulary proposed, reconciling later. Faster for the product; it is how a second incompatible vocabulary gets written. ^alt-1 ^confidence[0.4] ^salience[0.55]>}
+
+{<Alternative: fold `^unresolved` into the existing `design-questions/` record format, which `fleet questions-lint` already checks, rather than shipping a parallel rag. One surface instead of two, and it loses the in-place annotation that lets an open decision live beside the prose that raised it. ^alt-2 ^confidence[0.55] ^salience[0.65]>}
+
+## What I would do differently
+
+{<Next time I would run `bun run renown capabilities` and one deliberate failing query FIRST, before reading any source, and treat the error messages as the index to the CLI. That is what eventually worked and I arrived at it by accident an hour in. The corollary for the fleet: this repository's error messages are unusually good and are an underused documentation surface. ^judgment ^confidence[0.8]>}
+
+{<And I would not background a live-tree `bun run search` and wait for it. On this corpus the structured lane answers in under a second and the grep lane takes eighty-six; running the two lanes together buys a disjoint result set at the price of the slower lane, which is the right trade for a human deciding once and the wrong trade for an agent deciding forty times. The retrieval policy is permanent by his directive; the ROUTING under it is still the agent's, and no instruction tells an agent how to route. ^judgment ^confidence[0.75]>}

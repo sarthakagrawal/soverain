@@ -1,0 +1,83 @@
+#!renown/1.1
+# Renown agent log — surveying a program written almost entirely in renown
+
+{<record: agent-log
+schema: soverain/renown-agent-log@1
+session: Claude Code subagent b91b7f1d, 2026-09-12 from 13:54 EDT
+model: Claude Opus 5
+task: a mechanism-level survey of the dialectical-development program, answering eight questions with file and line citations, for designers of a commercial product to be built on it
+inputs: 1,002 files under dialectic/ and nineteen modules of packages/dialectic-core in the read-only worktree .worktrees/dialectical at tip d0df28b; adr/0050; rags/dialectical-development.rn; two prompts of Sarthak's; plans/PLAN_renown-code-sequences_20260912.rn
+outputs: the survey at the session scratchpad as survey-dialectical-development.rn; portraits/observations/2026-09-12-1354-opus-5-dialectical-development-mechanism-survey.rn; this log
+tools: bash with grep, sed and find; the Read tool for three long files; bun run renown check on all three renown files I wrote; ten byte-for-byte grep verifications of quotations
+measured: the survey is 100 sequences; renown check exit 0 on all three files after two repairs; eight RN004 errors from one cause (four in the survey, four in this log, where naming the cause in prose reproduced it); ten of ten quotations matched by grep -F in the file their source names
+^agent-log ^dialectical-development ^survey>}
+
+## What I did with the language, in order
+
+{<Read the eighth portrait first, then the standing preamble file, then the program's own authority document, adr/0050-dialectical-development.rn — which is fifty-one lines of renown carrying three verbatim quotations of Sarthak as its whole Context section. Reading an ADR whose context is quotations rather than a summary meant I never had to decide whether the record's paraphrase was faithful. ^fact ^first-move>}
+
+{<Read the eight role templates, which are markdown and not renown, and the three staging scripts, which are TypeScript with renown sequences in their doc comments. The doc-comment sequences are where the design reasoning lives — stage.ts:13-18, separation.ts:6-22, comprehend.ts:6-20, units.ts:5-28 — and every one of them told me WHY a line is the way it is, which a comment in ordinary prose almost never does because ordinary comments do not carry a rag that commits them to being a decision. ^fact ^doc-comment-sequences>}
+
+{<Answered the divergence question by grepping for six words that a divergence measure would have to use — divergence, distance, similarity, overlap, jaccard, agreement — across the package and the prompts, then grepping the corpus for the falsifier's own phrasing. The corpus answered it: rags/dialectical-development.rn:120 carries the falsifier rag on a sequence stating exactly the measurement, and nothing implements it. ^fact ^negative-answer-from-the-corpus>}
+
+{<Wrote the survey as one hundred sequences, each carrying one of ^fact, ^judgment with a confidence, ^step or ^where, grouped under eight headings that match the eight questions. Then wrote the observation as engagement pairs, then this log. Validated all three with renown check; the survey failed four times on one cause and I repaired it with sed. ^fact ^writing-order>}
+
+## What renown made easier
+
+{<The rag was the answer format. Eight questions, and a product designer will read them non-linearly — so every sequence of the survey carries a rag saying what KIND of claim it is, and a reader who wants only the hardcoding sites can take the thirteen sequences marked ^where and skip the rest. I did not have to invent a numbering scheme for that; the marks are the index. ^judgment ^confidence[0.9] ^easier>}
+
+{<The confidence scalar let me be dense and honest at once. Question eight asked for my judgment of what is a genuine invention, which is exactly the kind of claim that gets hedged into uselessness in prose. With ^judgment ^confidence[0.85] on the sequence I could state the claim flatly in the sentence and put the hedge in the notation, where it does not cost the reader a clause. ^judgment ^confidence[0.9] ^easier>}
+
+{<Reading a codebase whose comments are renown is measurably faster than reading one whose comments are prose, and the reason is the rag and not the format. A sequence carrying ^decision ^why is a promise that the paragraph explains a choice; a sequence carrying ^invariant is a promise that breaking it breaks something. I could skim nineteen modules by reading only the sequences and got the design of each in one pass. ^judgment ^confidence[0.85] ^easier>}
+
+{<The record sequence as a header gave me somewhere to put provenance that a reader can ignore. My survey's header names the worktree, the tip, the fact that main carries none of this, and the method — four lines that would be a tedious paragraph and are instead a skippable block. ^judgment ^confidence[0.8] ^easier>}
+
+## What renown made harder
+
+{<A rag name may not carry a numeric segment with a leading zero, and nothing told me so until the checker did. I wrote a caret followed by dd001, by dd009 and by dd002-dd011 as the natural names for sequences about diagnostic codes named DD001, DD009 and DD002 through DD011, and got four RN004 malformed-tag errors with no explanation of the cause. I found it by a bisecting loop over eight candidate names: x1, dd1, x22 and abc123 pass; dd001 and d001 fail. The program I was surveying names its own codes DD001 through DD028, so the one vocabulary the subject matter forces is the one the language forbids. ^fact ^judgment ^confidence[0.9] ^harder ^measured>}
+
+{<RN004 says malformed tag token and names the line, not the token. On a sequence of ninety words with three rags at the end that is a four-way search, and I ran a bisection in a temporary file to find it. A diagnostic that quoted the offending bytes would have cost me one command instead of ten. ^judgment ^confidence[0.9] ^harder>}
+
+{<Long citation-dense sequences fight the fifteen-unit law, and I was not under it. My survey's sequences run to eighty and ninety words because a claim with four file-and-line citations cannot be fifteen units; the program's own prose solves this with nested subsequences carrying the counts, which reads well in the projection and is laborious to write. I chose density over the law because the scratchpad survey is not a rag file, and I want to record that the choice existed and that I made it deliberately. ^fact ^judgment ^confidence[0.8] ^harder>}
+
+{<Nothing in the language distinguishes a claim I verified from a claim I read. My survey has both — separation.ts:194 I read, and the ten quotations I verified with grep -F — and the only way to mark the difference was prose. The program itself hit this and answered it with a whole ceremony (the engineer's receipt d: grep every quotation in the file its source names, and record the grep's exit), which is a process solving a notation gap. ^judgment ^confidence[0.8] ^harder>}
+
+## Ideas
+
+{<Give RN004 the offending bytes and the rule it broke. The checker knows which token failed to lex; printing it, and printing the one-line rule (a numeric segment may not have a leading zero), turns a ten-command bisection into a one-command fix. Measured cost to me today: nine commands and about four minutes on one error class. ^idea ^confidence[1] ^salience[0.9] ^well-being[0.8] ^excitement[0.5] ^stack-change ^drift[0]>}
+
+{<Allow a leading-zero numeric segment in a rag name, or reserve an escape for one. Diagnostic codes, ADR numbers, ISO dates and version strings all carry leading zeros, and every one of them is a thing developers name rags after. ADR numbers already get written as a rag called adr-0050, with a hyphen, which works — so the rule is learnable — but the failure mode for someone who does not know it is a diagnostic that does not say why. ^idea ^confidence[0.7] ^salience[0.7] ^well-being[0.6] ^excitement[0.5] ^renown-change ^drift[0.3]>}
+
+{<Alternative: keep the grammar and add the rule to the RN004 message only, so the language does not move and the error teaches. Cheaper, and it leaves every author who wants a rag called dd001 writing dd-001 instead, forever. ^alt-1 ^confidence[0.8] ^salience[0.6]>}
+
+{<Alternative: a checker autofix that rewrites a rejected numeric segment to its hyphenated form and reports the rewrite. Convenient, and it edits an author's bytes to satisfy a lexer, which this repository's whole discipline is against. ^alt-2 ^confidence[0.25] ^salience[0.3]>}
+
+{<Mark verification in the notation, not in the ceremony. A rag such as ^verified(grep) or a scalar on ^fact saying how the fact was established would let a reader of any survey separate what the author checked from what the author read — and would let a tool COUNT the verified fraction of a document. The dialectical program spends a named receipt and a reviewer step on exactly this problem for quotations alone; a notation would generalize it to every claim. ^idea ^confidence[0.75] ^salience[0.85] ^well-being[0.8] ^excitement[0.8] ^renown-change ^drift[0.2]>}
+
+{<Alternative: a convention rather than a grammar change — ^fact ^attested where a command proved it, with the command named in the sequence's prose, enforced by a lint that requires a command-shaped string beside ^attested. No language change, and it works today. ^alt-1 ^confidence[0.85] ^salience[0.8]>}
+
+{<Alternative: leave it to the records — a record: verification per checked claim, as the program does for quotations. Precise, and at ten claims per survey it doubles the file. ^alt-2 ^confidence[0.4] ^salience[0.4]>}
+
+{<Teach a surveying agent to grep for the falsifier before grepping for the implementation. My highest-value finding today — that nothing measures how different two walled builds are — came from a sequence in the program's own corpus carrying ^falsifier, not from reading code. A standing instruction to any agent auditing a system in this repository should be: enumerate every sequence marked ^falsifier in the subject's own corpus first, then check which ones have an implementation. That is a five-minute pass that finds the gaps the authors already know about. ^idea ^confidence[0.9] ^salience[0.9] ^well-being[0.8] ^excitement[0.85] ^prompting-change ^drift[0]>}
+
+{<Alternative: a verb rather than an instruction — a lint that lists every ^falsifier sequence in a corpus beside whether any registered experiment names it, so the gap is a number and not a reading. Stronger, and it needs a link from a falsifier to an experiment that nothing writes today. ^alt-1 ^confidence[0.7] ^salience[0.8]>}
+
+{<Alternative: fold it into the existing citations verb as a new note code, since an unimplemented falsifier is structurally an identifier resolving to nothing. Cheap, and it buries a design finding under a bibliographic diagnostic. ^alt-2 ^confidence[0.35] ^salience[0.4]>}
+
+{<Put the escalation ladder his 13:08 prompt names into comprehend.ts, where it is missing. Today one judge command serves every item, every run and both the blind pretest and the real read, at one model and one reasoning effort. His sentence asks for a cheap classifier with escalation to a stronger model on failure; the natural shape here is two JudgeCommands, a primary and an escalation, with the escalation run only on a miss or a disagreement across runs, and the record naming which judge answered each item. The X32 finding — 16 flips in 213 pairs on identical bytes — is the evidence that per-item escalation would buy more than a third blind run. ^idea ^confidence[0.85] ^salience[0.9] ^well-being[0.85] ^excitement[0.9] ^stack-change ^drift[0.2]>}
+
+{<Alternative: keep one judge and raise the run count adaptively — run three, and run two more only where the three disagreed. No schema change, no second model, and it cannot fix an item all three judges get wrong the same way. ^alt-1 ^confidence[0.75] ^salience[0.8]>}
+
+{<Alternative: leave comprehend.ts alone and put the ladder in the caller, since the judge is already an arbitrary shell command and a wrapper script could escalate. Zero code change in the package, and the record then cannot say which model answered, which is the one thing the receipt most needs. ^alt-2 ^confidence[0.45] ^salience[0.55]>}
+
+{<Give a survey its own schema and its own viewer lens. I wrote soverain/survey@1 in my header because nothing existed; a survey is a recurring shape in this repository — an agent reads a subsystem and answers numbered questions with citations — and it wants the one thing my scratchpad file cannot have, a per-question lens so a reader lands on question five without scrolling. The Biographer already renders portraits by schema sniff; one more schema is one more lens. ^idea ^confidence[0.6] ^salience[0.5] ^well-being[0.6] ^excitement[0.5] ^stack-change ^drift[0.1]>}
+
+{<Alternative: no new schema — a survey is a plan-shaped document and soverain/plan@1 with a questions section would carry it. Fewer schemas, and the questions become a heading convention nothing can query. ^alt-1 ^confidence[0.5] ^salience[0.45]>}
+
+{<Alternative: leave surveys as scratchpad files that the commissioning session folds into a report by hand, as today. No machinery, and the citations a survey earned are lost the moment the session ends. ^alt-2 ^confidence[0.4] ^salience[0.35]>}
+
+{<Record the arm-count question as a standing shape, not a one-off finding. The thing I was asked to check — is this number parameterized or baked — has one answer in code, another in the type system, a third in the documentation's own comprehension tests, and a fourth in committed receipts whose schema would break. A lint that, given a literal, reports every site that would have to change (source, types, prose, landed records, landed tests) would answer that question for any constant a product wants to expose as a dial. Today it took me an hour of grepping to answer it once. ^idea ^confidence[0.65] ^salience[0.7] ^well-being[0.6] ^excitement[0.7] ^stack-change ^drift[0.2]>}
+
+{<Alternative: a convention instead of a tool — every constant a design intends to keep fixed carries a sequence marked ^baked naming why, so a later reader finds the sites by grep. Cheap, honest, and it depends on authors marking them. ^alt-1 ^confidence[0.75] ^salience[0.7]>}
+
+{<Alternative: nothing, and treat it as the survey's job each time it is asked. Correct today, and it prices the same hour again on the next dial. ^alt-2 ^confidence[0.4] ^salience[0.3]>}

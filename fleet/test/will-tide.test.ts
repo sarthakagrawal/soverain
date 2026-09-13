@@ -266,7 +266,8 @@ describe("attention pool (will-rename-proposal.rn §8)", () => {
   test("attention plus a confirmed outcome on the same work mints the pool on top of freshMint", () => {
     const store = new WillStore(":memory:");
     store.append(influence(1, "2026-08-19T08:00:00.000Z"));
-    store.append(valueEvent(2, "2026-08-19T12:00:00.000Z", { unit: "accepted-merge" }));
+    // {<Influence and value events use distinct emitters. Each emitter begins at sequence one. ^invariant ^emitter-frontier>}
+    store.append(valueEvent(1, "2026-08-19T12:00:00.000Z", { unit: "accepted-merge" }));
     store.appendAttention(attentionEvent(1, "2026-08-19T09:00:00.000Z"));
     store.appendAttention(attentionEvent(2, "2026-08-19T10:00:00.000Z"));
     const tide = runTide(baseInput(store, "2026-08-20T00:00:00.000Z"));
@@ -280,7 +281,7 @@ describe("attention pool (will-rename-proposal.rn §8)", () => {
   test("a tide's attention pool is pinned input -- replay reproduces attentionMint byte-for-byte", () => {
     const store = new WillStore(":memory:");
     store.append(influence(1, "2026-08-19T08:00:00.000Z"));
-    store.append(valueEvent(2, "2026-08-19T12:00:00.000Z", { unit: "accepted-merge" }));
+    store.append(valueEvent(1, "2026-08-19T12:00:00.000Z", { unit: "accepted-merge" }));
     store.appendAttention(attentionEvent(1, "2026-08-19T09:00:00.000Z"));
     const tide = runTide(baseInput(store, "2026-08-20T00:00:00.000Z"));
     const replayed = replayTide(store, tide.record.tideId);
@@ -294,7 +295,7 @@ describe("attention pool (will-rename-proposal.rn §8)", () => {
     store.appendAttention(attentionEvent(1, "2026-08-19T09:00:00.000Z")); // first tide's window
     runTide(baseInput(store, "2026-08-20T00:00:00.000Z"));
     store.append(influence(1, "2026-08-20T08:00:00.000Z"));
-    store.append(valueEvent(2, "2026-08-20T12:00:00.000Z", { unit: "accepted-merge" }));
+    store.append(valueEvent(1, "2026-08-20T12:00:00.000Z", { unit: "accepted-merge" }));
     const second = runTide(baseInput(store, "2026-08-21T00:00:00.000Z"));
     // no NEW attention event landed in the second window, so its pool is empty
     // regardless of the outcome now present.

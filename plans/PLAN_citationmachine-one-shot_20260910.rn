@@ -1,0 +1,100 @@
+#!renown/1.1
+# PLAN — Winnow provenance workbench, one-shot implementation
+
+{<record: plan
+schema: soverain/plan@1
+id: winnow-provenance-one-shot-20260910
+authored: 2026-09-10
+status: implemented-local-preview
+product: Winnow provenance workbench
+implementation-home: products/winnow
+analysis: reviews/soverain2-five-day-launch-ecosystem-analysis_20260910.rn
+^plan ^winnow ^citationmachine ^provenance ^versioning>}
+
+## User intent and selected interpretation
+
+{<The user requested saving the ecosystem analysis, creating a one-shot plan that combines existing Winnow, citationmachine.net and source-based provenance, and executing the build. The user clarified that citationmachine.net is an existing website to learn from, not a requested deployment domain. The target is a Soverain2-native system for provenance and versioning across congressional legislation, Renown file databases and other publicly available source documents. ^user-intent ^decision ^scope>}
+
+{<Use Winnow as the working product name. Deliver a working local provenance workbench in this repository, with a browser interface, CLI, reusable product-domain modules, portable evidence reports, tests and a verification record. The reference site's source entry, metadata correction, citation styles and bibliography export inform the workflow. Its branding, paywalls, plagiarism claims and text-generation features are not required to establish provenance. ^decision ^product>}
+
+{<The one-shot build means one continuous implementation and verification pass through the complete selected scope. It does not mean an assertion of perfection, universal source coverage, legal effect, factual truth, native OS confinement, Fleet certification or public deployment. Unsupported sources, missing evidence and unresolved interpretation remain visible. ^decision ^acceptance-boundary>}
+
+## Reference evidence
+
+{<On 2026-09-10, citationmachine.net was inspected in a browser. Its public homepage presents source citation creation, multiple bibliographic styles including APA/MLA/Chicago, and bibliography export. It also advertises writing and plagiarism services; those separate capabilities do not establish source support. The initial text fetch returned 403, while the browser exposed the public page. Source: https://www.citationmachine.net/ . ^evidence ^reference-product>}
+
+{<Existing Winnow lives at /Users/atlantic-01/_tyt/meta/build_briefs/20260810_winnow-shreya, linked from ~/dev/winnow-shreya. Its Python core implements bill-law, amendment-bill and version-version analyses; safe XML parsing; exact before/after tokens; money/date/duration extraction; explicit baseline authority/currency; relevance reasons; ambiguity and missing-source gaps. models.py, core.py, sources.py and storage.py establish the adapter baseline. Preserve this behavior in a repository-owned domain adapter with donor hashes and regression evidence. Do not execute or change the sibling project on this Mac. ^evidence ^winnow-baseline ^constraint>}
+
+{<Canonical public exports currently include Renown parse/strip/graph operations, Renown indexing and written/scope queries, Writ library/commit/read/history operations, and Harkness scope/grounding operations. New generic stack semantics are not necessary for this first product. Consumer imports resolve public package exports from the selected SOVERAIN2_ROOT. A product-local domain record is not a replacement Renown, Writ or Harkness type. ^evidence ^dependency ^canonical-authority>}
+
+{<Crossref provides public scholarly metadata retrieval and bibliographic search; retrieval metadata must not be presented as retrieved full text. CSL supplies the established style/processor boundary for citations. W3C Web Annotation separates source-state identity and selectors; PROV separates entities, activities and agents. These are interoperability references and third-party tools, not alternative Soverain authorities. Sources: https://www.crossref.org/documentation/retrieve-metadata/rest-api/ ; https://github.com/Crossref/rest-api-doc ; https://citationstyles.org/developers/ ; https://docs.citationstyles.org/en/stable/primer.html ; https://www.w3.org/TR/annotation-model/ ; https://www.w3.org/TR/prov-overview/ . ^evidence ^interoperability>}
+
+## Architecture and ownership
+
+{<The dependency order is canonical public package resolution, owned Writ library and source/version records, extraction adapters and exact anchors, claim/evidence graph and revision impact, citation metadata/styles and portable reports, existing legislative adapter, then browser/CLI journeys and verification. Small fixtures exercise these connections throughout the build. ^decision ^dependency-order>}
+
+{<Implementation lives under products/winnow. Use Bun/TypeScript for orchestration, domain operations, canonical package integration and a loopback HTTP service; use ordinary browser HTML/CSS/TypeScript for the interface. Keep original Winnow's specialized Python legislative algorithm as a bounded adapter invoked through JSON input/output from repository-owned code. Local text/PDF/HTML extraction may share that Python runtime. No agent/model service is required for the deterministic path. ^decision ^implementation>}
+
+{<Resolve SOVERAIN2_ROOT explicitly or from this source-run canonical checkout and load only package-manifest-declared root exports. Check real paths and required functions; fail with a named missing-capability error instead of deep-importing product internals or using the legacy Soverain repository. Record the observed stack revision and source-run/uncertified status. ^contract ^package-resolution>}
+
+{<New product package manifests, root export files, Fleet registration and canonical schemas are protected. Implement and verify the source-run product using existing public exports without editing those protected surfaces. Package/activation qualification remains an explicit release follow-on through the protected controller, not a bypassed or fabricated receipt. No root governance, package exports, activation or promotion is changed by this pass. ^constraint ^protected-surface ^release-boundary>}
+
+{<All authored developer prose and source comments use Renown. Product-facing strings and the ecosystem-mandated product README may use normal prose. Runtime source bytes retain their original formats. Third-party runtime dependencies are installed only in ignored repository-local state, with a tracked deterministic setup specification and asset provenance; root dependency manifests and lockfiles remain untouched. ^constraint ^authoring ^dependencies>}
+
+## Product capabilities
+
+{<Investigations group sources and claims. A source is a logical document, with independently addressable immutable versions. Users can add a public URL, DOI or congressional identifier; upload/paste documents; or import a user-selected Renown directory under a server-declared read root. Supported content includes Renown, plain/Markdown text, HTML, congressional XML, and text-bearing PDF. PDF extraction is explicitly a derived text layer; scanned or malformed PDFs produce a coverage gap rather than invented OCR. ^contract ^ingestion>}
+
+{<Preserve captured bytes, a content digest, extracted text, its digest, extractor identity/version, metadata, retrieval time, source URL when public, and the explicit previous version. Separate metadata-only results from captured source content. Identical content and metadata are idempotent captures; changed content or metadata produces a successor without overwriting the original. The caller supplies an expected current version to prevent stale updates. ^contract ^versioning ^idempotency>}
+
+{<The authoritative workspace is an app-owned Writ library. Human-readable source/claim/evidence/run records are Renown; machine-readable payloads and content-addressed blobs support exact replay. The product records changes through public Writ operations only in its dedicated library, never the user's source repository. Any query indexes are derived and rebuildable. Verify library identity before committing so an inherited parent Git repository cannot be mistaken for the owned library. ^contract ^writ ^custody>}
+
+{<Renown imports preserve the original source and use canonical parsing to expose sequences, rags and diagnostics. A canonical Renown index supports written and scope queries over the captured corpus. Plain text search is separately labeled and reports literal match reasons; it does not imply that text matching establishes support or that every concept can already be expressed through the registry. ^contract ^renown ^retrieval>}
+
+{<Claims are authored assertions within an investigation. Evidence links bind a claim to an exact version and a UTF-8 byte range in its immutable text projection. The stored quotation and digest must verify against that range. User-reviewed relationships include supports, contradicts, context, quotation and derivation. Finding matching words does not automatically assign support. Each link retains attribution, creation time and rationale. ^contract ^claim ^evidence-anchor>}
+
+{<Version comparison preserves before/after text exactly, including whitespace and Unicode. It shows additions, removals and unchanged material with source references. An evidence link remains pinned to its original version after a refresh. If a newer version exists, expose a review-needed state and show whether the quotation remains, changed or became ambiguous. Re-anchoring is an explicit successor link with its prior link retained; never move an anchor silently. ^contract ^diff ^revision-impact>}
+
+{<The provenance graph connects investigation claims, evidence anchors, source versions and version/derivation links. It exposes incoming and outgoing relationships, missing source coverage and earlier versions. Traversal is bounded and cycle-aware; a citation cycle is not a proof. Verification means a specified integrity or matching check passed, not that an assertion is true. ^contract ^provenance-graph>}
+
+{<Bibliographic metadata is editable through versioned source records: title, author names, publisher/container, publication date, URL, DOI and applicable volume/issue/pages. URL extraction and DOI metadata are proposals with an origin, not invented missing fields. Bibliographies use an established CSL processor with locally stored, provenance-recorded APA, MLA and Chicago styles. Export CSL-JSON, BibTeX and RIS in addition to formatted bibliography text. Incomplete metadata remains visibly incomplete. ^contract ^citations ^metadata>}
+
+{<Public discovery supports Crossref bibliographic lookup and DOI resolution, alongside direct public URL capture. A configured SearXNG adapter may extend discovery to the public web. Each provider has explicit coverage, result limits and errors; a missing provider remains unavailable rather than replaced by fabricated results. Search results enter a review/import flow before becoming evidence. Private corpus contents are never silently sent as search queries. ^contract ^public-discovery ^coverage>}
+
+{<Retain the three original Winnow legislative modes over explicitly selected captured XML versions. Supply baseline authority and current-through information to the adapter. Adopt its changes, token evidence, facts, references and gaps into an immutable analysis record linked to those exact versions. Generic PDF extraction must never be substituted into the XML authority path. Display ordinary version comparison separately from proposed legislative effects. ^contract ^legislation ^compatibility>}
+
+{<Provide portable JSON evidence bundles containing selected investigation records, source versions, quotations and integrity digests, plus an option to include original source bytes. Verify digests and referential integrity before importing a bundle; reject tampering and conflicts without partial writes. Export self-contained HTML reports and Renown records. Reports disclose capture times, versions, derivations and gaps, and omit private filesystem paths and server credentials. Nothing is automatically published. ^contract ^export ^portable-proof>}
+
+## Interface and workflows
+
+{<The browser interface has investigations and five connected views: Sources, Claims, Changes, Provenance and References. The primary action is adding a source. A source reader exposes reading text, original Renown where relevant, metadata and version history. A reader can select or paste an exact passage, attach it to a claim, inspect the evidence relationship, compare revisions and export the investigation. Use a restrained, legible layout with persistent source context, clear empty/error states and keyboard-accessible controls. ^decision ^user-experience>}
+
+{<Ship a clearly labeled demonstration investigation with synthetic Renown and legislative source revisions, a claim, supporting and contradictory evidence, an outdated anchor, and a bibliography. The tour is separate from the user's investigations and does not masquerade as public-source research. Real source import and source refresh use the same operations as the demonstration. ^decision ^demo ^evidence-limit>}
+
+{<The CLI exposes serve, demo, import, query, compare, verify and export through the same application operations as the UI. The HTTP API is local-only, JSON-based and bounded. Routes cover investigation/source/claim creation, metadata revision, evidence linking/re-anchoring, source refresh, comparison/legislative analysis, search, graph and export. Stable error codes distinguish validation, missing references, stale versions, unsupported content, rejected network requests and integrity failures. ^contract ^api ^cli>}
+
+## Boundaries, failures and recovery
+
+{<Bind only to loopback. Validate Host and Origin, require a session-bound CSRF token for mutations, send no permissive CORS headers, and escape all imported text. Imported HTML is inert source data and never runs scripts in the application. Responses and reports carry appropriate content-security policy. The application does not claim an OS sandbox. ^constraint ^web-boundary>}
+
+{<Public fetches accept HTTP/HTTPS only, reject URL credentials and non-public destinations, validate every redirect, pin vetted DNS results to the connection, and enforce response-size, redirect and timeout limits. No private-network, file, shell or inherited authenticated browser fetch occurs. A provider failure is recorded as a gap and cannot fabricate a source. ^constraint ^fetch-boundary>}
+
+{<Directory import is limited to configured real-path roots. Skip hidden/private runtime directories and symlinks, reject escapes, and import only supported file types within byte/file limits. Never modify original documents. The server does not accept arbitrary execution commands or arbitrary module paths. A model adapter is outside this initial deterministic implementation. ^constraint ^filesystem-boundary>}
+
+{<Stage and validate a complete operation before recording it. Serialize workspace writes, require expected versions where relevant, and persist immutable records with content hashes. A failed commit or interrupted write must not appear as a completed operation. Reopening and verify must detect corrupted/missing blobs, bad anchors and foreign references; derived indexes may be rebuilt from retained truth. ^contract ^recovery ^integrity>}
+
+## One-shot execution sequence and acceptance
+
+{<Step one: save the launch analysis and this plan, record the donor/source census and retrieval debt, and freeze the owned path set. Step two: implement public-package loading, source-run runtime setup and Writ storage with canonical Renown records. Step three: implement captures, versions, adapters, query, claims, anchors and diff/impact. Step four: integrate the preserved legislative engine, established citation styles, public metadata discovery and portable exports. Step five: implement the complete browser and CLI journeys. Step six: run targeted regression, integration, browser and integrity checks; fix observed failures; record exact results and remaining release qualification. ^execution-plan ^one-shot>}
+
+{<Required tests include Unicode/whitespace exactness; unchanged/changed capture behavior; stale update rejection; Renown parse/query and Writ history; duplicate quotation ambiguity; explicit re-anchoring; changed/missing evidence; source and metadata lineage; full export/import equivalence and tamper rejection; XML baseline modes and existing Winnow regression fixtures; metadata-only DOI results; real CSL formatting; provider failures; SSRF/redirect rejection; path/symlink escape rejection; Host/Origin/CSRF and HTML injection; interrupted/uncommitted storage recovery; and a browser journey from source import through claim, comparison, citation and export. ^acceptance ^tests>}
+
+{<Use deterministic fixtures for reproducible tests. Supplement with bounded real public-source checks when network access permits; report a blocked provider honestly. Do not execute sibling project tests on macOS. Copied domain-adapter tests run only from the new repository-owned product tree. Existing unrelated dirty work is preserved and broad unrelated failures are reported separately. ^constraint ^verification>}
+
+{<The completion artifact is the runnable local workbench, the saved analysis and plan, developer/run documentation, adapter provenance and a verification record. A protected manifest/registration proposal may accompany it if useful, but deployment, domain ownership and Fleet activation are separate from this requested local build. ^acceptance ^deliverables>}
+
+## Execution result
+
+{<The authorized local build is implemented in products/winnow, with its running browser workbench, shared CLI/domain operations, original legislative adapter, public source retrieval, Renown queries, exact source/claim/evidence history, three established citation styles and portable exports. The verification and limits are recorded in products/winnow/VERIFICATION.rn. Source claims also preserve where an assertion originated so evidence may come from another document. ^execution-result ^implemented ^winnow>}
+
+{<The build passed 33 workbench tests and 42 copied original-Winnow regression tests, plus TypeScript checking and bounded public retrieval. User-visible browser checks exercised capture, evidence, revision impact, comparison, citation style changes, graph navigation and source-claim origins. This completion applies to the local source-run scope above. Fleet qualification, deployment, signed source attestations, multi-user synchronization and OCR remain outside that release claim. ^evidence ^acceptance-boundary ^preview>}

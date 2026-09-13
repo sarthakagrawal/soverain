@@ -12,7 +12,7 @@ import { freezeRepositoryState, repositoryFreezeRn, writeRepositoryFreeze } from
 import { nativeizationScanRn, scanNativeizationReplicas, writeNativeizationScan } from "./nativeization-scan.ts";
 import { CONSUMER_PRIORITY, loadNativeizationCensus, runNativeizationCommand, type ConsumerId } from "./nativeization.ts";
 import { promote } from "./promotion.ts";
-import { finalizeProtectedChange, freezeProtectedChange, verifyProtectedChange } from "./protected-change.ts";
+import { finalizeProtectedChange, freezeProtectedChange, prepareProtectedChange, verifyProtectedChange } from "./protected-change.ts";
 import {
   adoptionReport,
   capabilityReport,
@@ -299,6 +299,12 @@ switch (command) {
     const operation = parsed.positionals[1] ?? "verify";
     const changeId = parsed.values.change;
     if (!changeId) throw new Error("fleet protected-change requires --change <id>.");
+    if (operation === "prepare") {
+      if (!parsed.values.input) throw new Error("fleet protected-change prepare requires --input <source-map>.");
+      if (parsed.values.execute && parsed.values["dry-run"]) throw new Error("Choose either --execute or --dry-run for preparation.");
+      process.stdout.write(stableJson(prepareProtectedChange({ root, changeId, inputPath: parsed.values.input, execute: parsed.values.execute })));
+      break;
+    }
     if (operation === "verify") {
       const result = verifyProtectedChange({ root, changeId, requireArtifacts: true });
       process.stdout.write(stableJson(result));
@@ -317,7 +323,7 @@ switch (command) {
   }
   case "help": {
     process.stdout.write(`one-shot verbs (ADR-0047): ${Object.keys(ONE_SHOT_VERBS).join(", ")} -- each takes --help\n`);
-    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
+    process.stdout.write("fleet commands: scan, report, verify --project <id>, gate [--base <ref>] [--full], protected-change prepare --change <id> --input <repository-relative-source-map> [--execute], protected-change <verify|freeze|finalize> --change <id>, artifact-digest --artifact <directory>, promote --candidate <worktree> --candidate-ref <full-commit> --base <active-authority-full-commit> --receipt <path>..., nativeization <census|status|next|schedule|check|freeze <consumer> --input <path>|scan <consumer> --input <path>>, darksight <inventory|reconcile|status|repair|verify>, will <adapters|interfaces|ingest|ingest-git|scan-influence|tide-run|tide-replay|tide-report|backfill-tradeoffs|evaluate|experiment|sensitivity|serve-definition|candidate-digest|checkpoint|packet|inbox> (goodwill: legacy alias)\n");
     break;
   }
   default:

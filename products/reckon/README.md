@@ -241,6 +241,8 @@ a keystroke after you typed it.
 | `a` | open a new task that waits for this one |
 | `d` | drop it — asks first; the removal is a Writ version like any other |
 | `s` | show the whole record |
+| `⇧a` | stage it — add it to the batch `⇧s` will name and save |
+| `⇧s` | name and save whatever is staged, as a new filter |
 | `Ctrl-F` | the filters |
 | `Esc` | back to typing |
 
@@ -294,6 +296,33 @@ So the loop is: `Ctrl-F`, narrow to what you care about, `Esc`, then `↑`/`↓`
       due date only
       priority only
 ```
+
+### Staging a batch, and saving it as a filter
+
+The facets above narrow the whole list at once. Sometimes what you want is
+smaller and more particular: a handful of tasks, picked one at a time, that
+happen to matter together — a grocery run, a triage pass — regardless of what
+filter is active when you find each one.
+
+`⇧a` on any task, in any view, adds it to that session's staged batch — it
+does not matter whether the list is filtered or not, or whether the filters
+change between one `⇧a` and the next. Once something is staged, a line above
+the prompt says so:
+
+```
+                                     staged 2 of 6 shown · 5 total · home 3 · errands 2
+```
+
+The first count is how many of the tasks **on screen right now** are already
+staged; the second is the **session total**, across every view visited; the
+rag tally is summed over the whole staged batch, not just what is on screen.
+
+`⇧s` names the batch and files it away — a new `saved` option in the filter
+menu (`Ctrl-F`) that narrows to exactly those tasks, from now on, in every
+future session. It is a **snapshot of the ids**, not a rule: editing tags on
+those tasks later, or other tasks acquiring the same tags, does not change
+what the saved list matches. Saving clears the staged batch; a name already in
+use is refused rather than overwritten.
 
 Sort lives in the same menu, because "which of these do I see" and "in what
 order" are one question asked twice. The default buckets by **due date** and

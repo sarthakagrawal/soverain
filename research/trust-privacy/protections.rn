@@ -1,0 +1,752 @@
+#!renown/1.1
+# Protection catalog
+
+{<Every entry is a source-informed engineering assessment. Retain means preserve a behavior found in candidate code, not certify a shipping product. Build means implement or integrate; Experiment means measure before making a default; Avoid means the stated form conflicts with the value proposition or exceeds the evidence. Costs are estimates unless linked to a measurement. ^constraint ^coverage ^uncertainty>}
+
+{<record: protection
+id: p01
+title: Authorize before every derived view
+area: Content and disclosure
+stage: Retain
+tier: all
+attacker: A recipient or renderer trying to infer denied content through source, parents, tags, indexes, or inspector metadata.
+benefit: Remove denied bytes before reconstructing every view, with a final release check after asynchronous work.
+limit: Visible text can still imply a hidden fact. Matching direct content rags does not automatically classify metadata or arbitrary prose.
+dependency: Canonical projection, current grants, broker release gate, and preview of the exact disclosed edition.
+performance: Reparse and hash each disclosed edition; cache only by complete authorization and edition binding. CPU cost grows with source and nesting; local measurements inform only this portion.
+experience: One consistent sharing preview; changing a hue never exposes more content.
+confidence: Existing candidate behavior and focused tests; broader information-flow coverage remains to test.
+experiment: e01
+sources: s03,s04,s23,s26
+^recommendation ^disclosure ^security>}
+
+{<record: protection
+id: p02
+title: Send meaning once; derive the view locally
+area: Content and disclosure
+stage: Build
+tier: all
+attacker: Network observers and endpoints that benefit from redundant traffic or unnecessary disclosure.
+benefit: A proposed envelope carries one authorized Renown edition, versioned permitted actions, and integrity bindings; the reader derives its AST, text, and presentation locally.
+limit: Structure is data: headings, graph edges, action names, and lengths can disclose facts. This is not the current wire format.
+dependency: A versioned codec proposal, canonical parser parity, strict limits, and staged compatibility migration with current peers.
+performance: Reduces duplicate source/text/passage bytes; adds recipient parsing and validation. Compare compressed bytes plus signatures, grants, encryption, and cold renderer cost rather than raw file size alone.
+experience: The same content can change representation instantly after receipt. Old peers need a compatible path without weaker disclosure.
+confidence: Redundancy is measured locally; end-to-end savings and low-end device cost remain estimates.
+experiment: e02
+sources: s04,s05,s08,s12,s18
+^recommendation ^structural-transfer ^performance>}
+
+{<record: protection
+id: p03
+title: Fetch heavy attachments deliberately
+area: Content and disclosure
+stage: Build
+tier: all
+attacker: Embedded trackers and observers learning which media a reader loads.
+benefit: Keep text usable first; represent media by safe descriptors and load encrypted, size-bounded attachments on demand through the chosen route.
+limit: Media bytes still have to arrive to be consumed. A descriptor, thumbnail, filename, or hash can itself be sensitive.
+dependency: Separate attachment capabilities, private descriptors, cancellation, resumable chunks, and stable content alternatives.
+performance: Saves every unrequested attachment; an uncached 5 MB attachment remains 5 MB plus overhead. Streaming improves time to useful content but does not eliminate transfer time.
+experience: Posters and accessible descriptions appear immediately; an explicit download or playback wait remains.
+confidence: Strong mechanism-level expectation; workload-specific hit rates and acceptable waits are unmeasured.
+experiment: e03
+sources: s08,s12
+^recommendation ^attachments ^privacy>}
+
+{<record: protection
+id: p04
+title: Verify provenance without overclaiming truth
+area: Content and disclosure
+stage: Retain
+tier: all
+attacker: A relay or publisher substituting content, identity, definitions, or editions.
+benefit: Verify signed release bindings and exact disclosed bytes; show identity pinning, semantic verification, and freshness as separate facts.
+limit: A valid signature is not truth, anonymity, or current permission. Stable public signatures can correlate identities and copies.
+dependency: Canonical encoding, pinned keys, recognized semantic definitions, replay handling, and clear verification labels.
+performance: Signature and hash costs add per release or verification; cache by exact bytes and key-status policy, not by title. Small objects may be dominated by proof metadata.
+experience: Useful provenance stays inspectable without a false green badge meaning everything is safe.
+confidence: Candidate protocol and test evidence; no independent cryptographic audit is claimed.
+experiment: e04
+sources: s08,s10,s27
+^recommendation ^provenance ^identity>}
+
+{<record: protection
+id: p05
+title: Narrow grants and onward sharing
+area: Content and disclosure
+stage: Retain
+tier: all
+attacker: A recipient broadening a delegated grant or sharing more than its issuer allowed.
+benefit: Bind recipients, operations, editions, expiry, disclosure, and onward depth; intersect every ancestor and default onward delegation to zero.
+limit: An authorized recipient can retain or leak plaintext. Parent countersigning introduces a dependency when creating narrower onward grants.
+dependency: Signed chains, current revocations, ancestor verification, and exact preview/release bindings.
+performance: Chain verification grows with depth; new countersigned delegation adds a network dependency even when existing hosted reads work offline.
+experience: Sharing remains possible but recipients, duration, and onward rights need understandable controls.
+confidence: Existing candidate construction; social usability and outage behavior require testing.
+experiment: e05
+sources: s03,s27,s08
+^recommendation ^delegation ^least-authority>}
+
+{<record: protection
+id: p06
+title: Publish from an isolated released store
+area: Content and disclosure
+stage: Retain
+tier: all
+attacker: An anonymous web visitor probing a private catalog through search, source download, or alternate views.
+benefit: The public gateway holds only explicitly released editions and their public index.
+limit: Publication is intentionally public. Withdrawal stops future service but cannot erase already downloaded copies or search-engine copies.
+dependency: Exact disclosure preview, explicit release, separate storage and indexing, and optional provenance fields.
+performance: Public reads can use ordinary caching without consulting private state; maintaining a separate index costs storage and publication work.
+experience: Public sharing keeps conventional web access. The release preview must state what becomes public, including lens and Will attachments.
+confidence: Candidate architecture and tests; deployment separation must be verified in the actual host.
+experiment: e01
+sources: s03,s28,s02
+^recommendation ^publication ^privacy>}
+
+{<record: protection
+id: p07
+title: Make Tor a native transport candidate
+area: Transport
+stage: Experiment
+tier: tor
+attacker: Access-network observers, destination services, and transport intermediaries linking endpoint addresses and activity.
+benefit: Route native Trust exchanges through a Tor adapter while retaining application encryption, authentication, and the same local reader.
+limit: Tor alone does not hide signed identities, logged-in behavior, message content from an authorized recipient, or all timing correlation. No live Tor figures are established here.
+dependency: Transport abstraction, native Tor integration, proxy-safe resolution, isolated circuits, endpoint checks, and failure policy.
+performance: Setup, route latency, congestion, retransmission, and availability can dominate tiny payloads. Test cold and warm circuits separately and report percentiles and failures.
+experience: Cached local work remains immediate; an uncached remote read may wait. Show route state without making users manage circuits.
+confidence: Plausible architecture; actual performance and anonymity properties need dedicated validation.
+experiment: e06
+sources: s06,s08,s30
+^recommendation ^tor ^performance ^uncertainty>}
+
+{<record: protection
+id: p08
+title: Offer onion-service endpoints
+area: Transport
+stage: Build
+tier: tor
+attacker: Intermediaries learning a publicly reachable service address or observing exit traffic to a conventional service.
+benefit: Evaluate onion endpoints for owner and relay access, alongside authenticated encrypted Trust messages.
+limit: Reachability, introduction/rendezvous work, discovery, onion identity rotation, and service-operation costs remain. Onion transport does not conceal application identity automatically.
+dependency: Extend the present HTTPS-only endpoint contract with explicit authenticated transport types; maintain version negotiation rather than accepting arbitrary URL schemes.
+performance: Setup and rendezvous can add delay; compare direct HTTPS-over-Tor and onion service paths under identical payloads.
+experience: A trust address remains stable while transport location changes. Invitations must stay understandable and resistant to key substitution.
+confidence: Proposed integration; no current onion endpoint or latency claim.
+experiment: e06
+sources: s06,s29,s08
+^recommendation ^tor ^onion ^transport>}
+
+{<record: protection
+id: p09
+title: Prevent route leaks and silent fallback
+area: Transport
+stage: Build
+tier: all
+attacker: An observer exploiting direct DNS, redirects, prefetch, fallback, WebRTC, or a background connection outside the selected route.
+benefit: Enforce transport choice at the native boundary; a Tor failure becomes a visible unavailable state. A direct exception requires an explicit scoped user choice.
+limit: An application toggle is not native egress enforcement. Conventional website features have distinct compatibility and network requirements.
+dependency: Resolver and egress policy, redirect restrictions, per-surface route bindings, startup checks, and packet-level verification.
+performance: Policy checks should be small; fail-closed handling can replace a fast fallback with an outage. That is a reliability cost, not a zero-cost optimization.
+experience: Keep offline work available and offer a clear retry. Explain the consequence of a direct exception without repeated nagging.
+confidence: Required security property; native implementation and full browser leak coverage remain open.
+experiment: e07
+sources: s08,s22,s24,s30
+^recommendation ^tor ^fail-closed ^security>}
+
+{<record: protection
+id: p10
+title: Reuse connections within a privacy boundary
+area: Transport
+stage: Experiment
+tier: tor
+attacker: Observers linking unrelated personas or contacts through shared transport state.
+benefit: Reuse a warm authenticated connection for related operations, while separating contexts that should not become linkable.
+limit: Aggressive pooling saves setup but can expose relationships. Prewarming creates background traffic and can reveal intent before a user acts.
+dependency: A declared isolation key based on persona and permitted relationship, idle expiry, and connection limits.
+performance: Saves repeated setup time; additional isolation increases connection count, memory, battery use, and cold waits. Measure both savings and linkability changes.
+experience: Faster repeated reading; first contact in a new private context can still be slower.
+confidence: Tradeoff is clear; optimal pooling and timeouts are not known from this repository.
+experiment: e06
+sources: s06,s30,s08
+^recommendation ^transport ^metadata ^uncertainty>}
+
+{<record: protection
+id: p11
+title: Read cached editions without a network dependency
+area: Transport
+stage: Build
+tier: all
+attacker: A service observing every reread or rendering preference change.
+benefit: Keep explicitly authorized encrypted snapshots and render them locally. Avoid background refresh on every focus or view change.
+limit: Cached content can be stale; offline use cannot establish globally current revocation. Owner-query mode deliberately has different custody semantics.
+dependency: Edition-bound encrypted caches, freshness labels, grant policy, and explicit hosted versus owner-query behavior.
+performance: A valid local hit requires zero document-transfer bytes; cold fetch, key unlock, parsing, and revalidation still have costs.
+experience: Reading works while disconnected; freshness and unavailable content must be visible without replacing useful content with a spinner.
+confidence: Hosted/offline distinctions exist in the candidate; the integrated browser behavior is unverified.
+experiment: e05
+sources: s02,s03,s08,s31
+^recommendation ^offline ^cache ^privacy>}
+
+{<record: protection
+id: p12
+title: Make relay polling adaptive and inspectable
+area: Transport
+stage: Experiment
+tier: all
+attacker: A relay inferring presence, relationships, or activity from polling and delivery timing.
+benefit: Compare outbound rendezvous, fixed polling, adaptive polling, and private notification mechanisms without exposing document plaintext to the relay.
+limit: Encryption leaves routing metadata. Adaptive polling improves idle cost but may reveal activity; fixed polling reveals continued presence.
+dependency: Bounded encrypted mailboxes, durable replay state, polling policy, expiry, backoff, and resumable acknowledgments.
+performance: With an ideal uniform arrival and fixed interval I, average polling wait is I/2 and worst scheduling wait approaches I, before network delay. Measure battery and delivery tails.
+experience: A slower quiet mode can delay messages. Show delivery state and avoid implying synchronous availability when an owner is asleep.
+confidence: Current relay surface exists; comparative schedule costs remain estimates.
+experiment: e08
+sources: s30,s03
+^recommendation ^rendezvous ^metadata ^performance>}
+
+{<record: protection
+id: p13
+title: Pad encrypted messages into size buckets
+area: Traffic metadata
+stage: Experiment
+tier: strong
+attacker: A network observer classifying document or action type from ciphertext length.
+benefit: Reduce exact-size leakage with selected bucket sizes while keeping the padding inside an authenticated encrypted envelope.
+limit: Timing, total volume, bucket membership, and repeated patterns remain. Padding cannot prove anonymity.
+dependency: Versioned framing, authenticated length handling, memory limits, and a workload-specific bucket policy.
+performance: For payload B and bucket K, a simple fixed bucket costs ceil(B/K)×K−B bytes; very small records can pay many times their original size. Use wire bytes, not source bytes.
+experience: Usually invisible on text; bandwidth caps, mobile battery, and large object behavior can make the cost visible.
+confidence: Arithmetic is exact for that scheme; privacy benefit and appropriate buckets are unmeasured.
+experiment: e08
+sources: s08,s30
+^recommendation ^padding ^metadata ^uncertainty>}
+
+{<record: protection
+id: p14
+title: Batch background changes, separate interactive actions
+area: Traffic metadata
+stage: Experiment
+tier: strong
+attacker: An observer correlating each local action with an immediate outbound event.
+benefit: Batch synchronization and coalesce superseded changes; keep local interaction local and label operations that require immediate remote authority.
+limit: Not every action can be delayed. Exact interaction timing may still leak through a user-triggered remote result.
+dependency: Idempotent operation identifiers, bounded queues, expiry, conflict handling, and explicit urgency classes.
+performance: A batching window W adds up to W scheduling delay; it may reduce round trips. Long queues need backpressure and bounded recovery work.
+experience: Local edits appear immediately; collaborators may see them later. Show pending versus acknowledged state.
+confidence: Mechanism-level estimate; usability tolerance differs between reading, chat, and collaboration.
+experiment: e08
+sources: s08,s30,s18
+^recommendation ^batching ^sync ^metadata>}
+
+{<record: protection
+id: p15
+title: Reserve cover traffic for a stronger mode
+area: Traffic metadata
+stage: Experiment
+tier: strong
+attacker: Observers distinguishing idle periods from active reading or sharing.
+benefit: Evaluate dummy traffic or rate shaping against a stated observer model, in addition to encryption and routing.
+limit: Constant-rate claims fail at bursts, outages, battery sleep, and unmodeled observers. This is not evidence of resistance to global correlation.
+dependency: A protocol for indistinguishable dummy messages, resource budgets, abuse controls, and independent traffic analysis.
+performance: At r bytes/second, one continuously active day costs 86400r bytes even without useful work. At an illustrative 1 KB/s this is 86.4 MB/day, excluding framing.
+experience: Battery and metered-data cost; require an explicit stronger-privacy setting with visible consumption.
+confidence: Traffic cost formula is known; achieved privacy is unmeasured and must not be marketed from the formula.
+experiment: e08
+sources: s08,s30
+^recommendation ^cover-traffic ^metadata ^uncertainty>}
+
+{<record: protection
+id: p16
+title: Keep personalization out of the fingerprint
+area: Local personalization
+stage: Build
+tier: all
+attacker: A publisher or website detecting a reader's theme, fonts, accessibility preferences, or distinctive rendering behavior.
+benefit: Native content receives no general script, remote font, beacon, or layout-measurement authority; private reader choices remain local.
+limit: Screenshots, shared output, selected actions, timing, and ordinary website APIs may still expose preferences. A customized web browser can become more distinctive.
+dependency: Bounded native rendering, local fonts, no arbitrary network styles, and separately tested conventional-web fingerprint defenses.
+performance: Removes extra assets and beacons; font normalization or feature restrictions can affect fidelity. No universal fingerprint-resistance claim follows.
+experience: Personal views work freely for native content; conventional websites may need standardized surfaces and explicit feature exceptions.
+confidence: Chromatic already rejects external styles; comprehensive browser observability is unverified.
+experiment: e09
+sources: s12,s14,s22
+^recommendation ^fingerprinting ^chromatic ^privacy>}
+
+{<record: protection
+id: p17
+title: Use separate identities for separate relationships
+area: Identity
+stage: Build
+tier: strong
+attacker: Peers joining a person's relationships through a global house identifier, signing key, alias, or public grant chain.
+benefit: Introduce explicit personas or pairwise identifiers with deliberate linking only when the user wants it.
+limit: Shared content hashes, writing style, timing, recovery, payment, and public provenance can reconnect identities. Existing grants and names bind stable houses.
+dependency: A versioned identity proposal, migration of grants/names, recovery separation, and clear persona boundaries.
+performance: More keys, sessions, and cache partitions; cryptographic CPU may be modest but connection isolation and duplicated downloads can dominate.
+experience: Context mistakes are the main risk. Show the active persona at sharing and publication without forcing account management on every read.
+confidence: Requires protocol design and usability experiments; not provided by current stable house identities.
+experiment: e04
+sources: s06,s27,s29,s08
+^recommendation ^pairwise-identity ^privacy>}
+
+{<record: protection
+id: p18
+title: Prove only the identity property needed
+area: Identity
+stage: Experiment
+tier: strong
+attacker: A verifier demanding a complete identity or reusable evidence when it needs only membership or authorization.
+benefit: Evaluate selective disclosure, designated-verifier proofs, or unlinkable credentials for narrowly defined capabilities.
+limit: Ordinary signatures and opaque tokens are not automatically unlinkable. Issuance, revocation, collusion, and repeated attributes can identify users.
+dependency: A precise credential threat model, reviewed cryptographic construction, issuer/governance choice, and interoperability tests.
+performance: Proof size, generation, verification, and revocation checks vary widely by construction; no numeric estimate is supported here. Benchmark before selecting one.
+experience: Potentially fewer personal questions; harder recovery and explanations if proofs expire or the issuer is unavailable.
+confidence: Research option, not a recommendation to invent cryptography or replace the present protocol immediately.
+experiment: e04
+sources: s08,s27,s29
+^recommendation ^selective-disclosure ^identity ^uncertainty>}
+
+{<record: protection
+id: p19
+title: Limit what a later key compromise reveals
+area: Identity
+stage: Build
+tier: all
+attacker: An adversary obtaining a long-lived decryption key after recording old traffic.
+benefit: Assess authenticated ephemeral sessions or a reviewed ratchet and short-lived transport keys, with separate signing and encryption roles.
+limit: HPKE encryption to a static recipient key does not alone establish post-compromise protection for captured ciphertext. Rotation is not the same property as forward secrecy.
+dependency: Explicit session security properties, deletion behavior, ordering/replay policy, recovery design, and audited implementation.
+performance: Handshakes and per-session state add work; offline asynchronous delivery and multi-device recovery complicate the design. Benchmark setup and lost-message recovery.
+experience: Key changes should be understandable; recovery may be unable to recover deliberately erased past session keys.
+confidence: Current key separation is visible; stronger session properties are proposed and unverified.
+experiment: e04
+sources: s07,s08,s06
+^recommendation ^key-lifecycle ^forward-secrecy ^risk>}
+
+{<record: protection
+id: p20
+title: Keep root authority off routine browsing paths
+area: Identity
+stage: Build
+tier: all
+attacker: A compromised renderer or routine device stealing the root signer or broad recovery authority.
+benefit: Use bounded device certificates, OS keystore integration, explicit recipient verification, and encrypted recovery with separate roles.
+limit: The mesh currently keeps a root signer online; the standalone candidate has additional delegation machinery. JavaScript secret strings cannot be reliably erased.
+dependency: Integrate the correct standalone capabilities, hardware/OS support, device revocation, and tested recovery procedures.
+performance: Keystore unlock and cryptographic password derivation deliberately add time; hardware prompts and offline roots can add user waits.
+experience: Make safe recovery testable before a device is lost. Keep routine reading independent of root-signing prompts.
+confidence: Parts exist in distinct candidates; combined browser behavior and recovery usability remain unverified.
+experiment: e04
+sources: s03,s08,s09,s10
+^recommendation ^key-lifecycle ^recovery ^security>}
+
+{<record: protection
+id: p21
+title: Tell the truth about revocation and offline copies
+area: Lifecycle and availability
+stage: Retain
+tier: all
+attacker: A formerly authorized recipient requesting new content after a grant is revoked.
+benefit: Reject future cooperative admissions and propagate revocations with durable retries and explicit freshness.
+limit: No revocation can erase plaintext already retained by a recipient. Offline proof cannot establish globally current permission.
+dependency: Mode-specific custody rules, signed revocations, rollback protection, retry queues, and freshness labels.
+performance: Online freshness checks add round trips; shorter lifetimes increase refresh traffic and outages. Hosted snapshots deliberately trade immediate revocation for offline use.
+experience: Offer hosted sharing and owner-served access with clear consequences. Do not advertise a recall button that makes copies disappear.
+confidence: Explicit protocol limitation and implementation evidence; worst-case propagation requires measurement.
+experiment: e05
+sources: s03,s08,s27,s30
+^recommendation ^revocation ^offline ^limitation>}
+
+{<record: protection
+id: p22
+title: Store reader profiles only with the reader
+area: Local personalization
+stage: Build
+tier: all
+attacker: A publisher, analytics service, or model provider collecting reading priorities and accessibility preferences.
+benefit: Resolve Chromatic/Cromag preferences and ranking locally over already authorized content; share a profile only by an explicit independent action.
+limit: User-chosen actions or exported views can reveal preferences. A profile's rags may encode sensitive information even when they look like settings.
+dependency: Private profile storage, no default sync or telemetry, local lens evaluation, and export preview.
+performance: Local view changes require zero network bytes; CPU and memory grow with the authorized corpus, so visible-work bounds matter.
+experience: The reader can prefer a summary, evidence, large text, or a linear reading view without announcing that preference to the publisher.
+confidence: Supported by the structural design and existing hue prototype; application-wide dataflow needs testing.
+experiment: e09
+sources: s12,s14,s15,s17,s18
+^recommendation ^chromatic ^cromag ^local-profile>}
+
+{<record: protection
+id: p23
+title: Treat presentation definitions as inert data
+area: Local personalization
+stage: Retain
+tier: all
+attacker: A malicious shared hue or document using script, imports, URLs, or CSS to execute or exfiltrate data.
+benefit: Keep bounded grammar, allowlisted properties, safe HTML, local styles, and resource limits; render unknown constructs as inspectable source or reject them.
+limit: Richer presentation requirements can pressure the grammar to become executable. A safe parser does not guarantee a safe browser or an accessible layout.
+dependency: Versioned grammar, canonical source mapping, escaping, critical-role preservation, and tests for network authority.
+performance: Small definitions are cheap to parse; pathological nesting and layout still need limits. No arbitrary execution means fewer runtime and network dependencies.
+experience: Some custom effects are unavailable; offer expressive local built-ins and an accessible Read view.
+confidence: Existing prototype and candidate checks support this boundary; future grammar additions need renewed tests.
+experiment: e09
+sources: s12,s13,s14
+^recommendation ^chromatic ^inert-content ^security>}
+
+{<record: protection
+id: p24
+title: Separate structural actions from remote code
+area: Execution boundaries
+stage: Build
+tier: all
+attacker: A publisher supplying a purported interface or Catscript lens that reads files, invokes a signer, consumes resources, or makes covert network requests.
+benefit: Send versioned action descriptions and data; execute only locally installed, bounded handlers. Prototype pure Catscript transformations behind an explicit capability boundary.
+limit: Type safety and polynomial-lens laws do not prove noninterference, authorization, or termination. The current Catscript implementation lacks a full effect system.
+dependency: Action schema, host authorization per effect, metering, cancellation, isolated evaluation, and a compatibility interpreter policy.
+performance: Pure local actions remove round trips; compilation, validation, copies, and resource accounting can add CPU. Budget worst-case input, not just the seven examples.
+experience: Reader-owned interfaces remain possible; downloaded content cannot silently install a program with native authority.
+confidence: Design proposal constrained by the actual compiler's limitations; not a verified runtime.
+experiment: e10
+sources: s17,s18,s19,s20,s23
+^recommendation ^catscript ^structural-transfer ^containment>}
+
+{<record: protection
+id: p25
+title: Isolate rendering, transport, files, and signers
+area: Execution boundaries
+stage: Build
+tier: all
+attacker: A compromised renderer or library escalating into private files, broad network access, or signing authority.
+benefit: Put each role behind native process boundaries and narrowly scoped IPC; apply least privilege to files, environment, descriptors, network, memory, and child processes.
+limit: Advisory Harkness policy is not that boundary. Kernel/administrator compromise and some same-user races remain outside the generic library claim.
+dependency: Real host integration, platform-specific enforcement, explicit session principals, bounded IPC, and independently exercised worker policies.
+performance: IPC and process startup add latency and memory; persistent isolated workers can amortize setup. Large payload copying must be measured.
+experience: Most isolation should be invisible. Failures need recoverable explanations rather than a blanket permission prompt.
+confidence: Linux launcher evidence exists for a bounded venue; integrated browser and macOS enforcement are not established.
+experiment: e07
+sources: s01,s08,s09,s22,s23,s24
+^recommendation ^containment ^harkness ^security>}
+
+{<record: protection
+id: p26
+title: Unify navigation, keep website authority separate
+area: Execution boundaries
+stage: Build
+tier: all
+attacker: Conventional website content calling native Trust operations or reading local files through a shared origin, history, download, or bridge.
+benefit: Preserve a unified navigation experience with isolated content principals and no privileged local HTTP bridge exposed to the web.
+limit: Full ordinary website functionality retains a larger executable surface and trackers. Native Trust guarantees cannot automatically cover that surface.
+dependency: Gecko protocol/origin enforcement, private bridge binding, permission partitions, download handling, and cross-surface navigation tests.
+performance: Isolation and process separation have memory cost. Conventional web scripts and media retain their own workload and network cost.
+experience: Sites remain usable; the interface clearly marks native private content versus an ordinary website and the scope of any explicit exception.
+confidence: Candidate bridge and historical contract checks; live browser isolation remains an acceptance gap.
+experiment: e07
+sources: s02,s05,s11,s22
+^recommendation ^browser ^origin-isolation ^value-proposition>}
+
+{<record: protection
+id: p27
+title: Authorize intent at the effect boundary
+area: Execution boundaries
+stage: Build
+tier: all
+attacker: A deceptive interface, stale view, or malicious agent turning a harmless-looking interaction into a broader write, share, publish, or signature.
+benefit: Bind each effect to the active principal, exact resource edition, permitted operation, recipient, and preview; reject replay and stale intent.
+limit: A valid capability does not prove informed user intent. Prompt injection in document text must not gain authority through an assistant.
+dependency: Typed action requests, trusted consent surface, idempotency, final-release rechecks, and separation of content from instructions to agents.
+performance: Local gating is bounded work; remote writes may need a fresh round trip. Optimistic UI must remain visibly pending until authorized acknowledgment.
+experience: Ask at meaningful irreversible boundaries, retain scoped choices, and explain the concrete action rather than technical permission lists.
+confidence: Existing broker and preview concepts are reusable; complete action/agent integration is proposed.
+experiment: e10
+sources: s05,s08,s23,s27
+^recommendation ^authorization ^intent ^security>}
+
+{<record: protection
+id: p28
+title: Encrypt indexes, caches, and temporary state
+area: Storage and search
+stage: Build
+tier: all
+attacker: An offline disk thief, backup reader, or different process discovering private titles, paths, queries, and content.
+benefit: Extend encrypted profile storage to search indexes, thumbnails, history, retry queues, clipboard/export scratch, and crash artifacts.
+limit: Encryption at rest does not protect an unlocked compromised process. File names, sizes, access patterns, and operating-system caches may remain visible.
+dependency: Key lifecycle, OS storage support, consistent state classification, private-session teardown, and crash recovery design.
+performance: Encryption and KDF costs plus indexing I/O; repeated unlocks cost UX. Cache key derivation per unlock, never a universal application key.
+experience: Fast unlocked browsing with deliberate lock/unlock and honest unavailable states. Lost-key recovery must be tested.
+confidence: Encrypted state exists; coverage of all derived artifacts is an inventory and integration task.
+experiment: e11
+sources: s08,s31,s25
+^recommendation ^encrypted-storage ^privacy>}
+
+{<record: protection
+id: p29
+title: Search locally within the disclosed corpus
+area: Storage and search
+stage: Build
+tier: all
+attacker: A service recording queries or inferring denied content from result counts and timing.
+benefit: Execute deterministic Renown selectors and private ranking locally over already authorized documents; isolate public, private, and persona indexes.
+limit: Local results cover only locally held material. Remote owner-query mode necessarily has different disclosure and availability costs.
+dependency: Explicit document-input indexing, correct corpus identity, scoped caches, safe snippets/counts, and no remote autocomplete by default.
+performance: Indexing costs CPU and storage; cached local queries avoid network delay. Measure cold scan, warm query, incremental update, and large-corpus memory separately.
+experience: Search stays usable offline and reports coverage, staleness, and unavailable owners clearly.
+confidence: Canonical query and disclosed indexing exist; complete browser integration remains unverified.
+experiment: e12
+sources: s25,s03,s02
+^recommendation ^search ^local-first ^privacy>}
+
+{<record: protection
+id: p30
+title: Choose remote-query privacy deliberately
+area: Storage and search
+stage: Experiment
+tier: strong
+attacker: The owner or query server learning a recipient's search terms and access pattern.
+benefit: Compare downloading an authorized snapshot, coarse query batches, PIR, or ORAM-like constructions for a precisely defined query workload.
+limit: Snapshot download reveals scope and transfers more content; PIR is not general semantic search; ORAM hides some access patterns at significant state and bandwidth cost. None is implemented here.
+dependency: A reviewed protocol, leakage specification, indexed workload, collusion assumptions, and permission-aware query semantics.
+performance: Cost depends on dataset, query class, server count, and cryptographic design. Mark unmeasured; compare full allowed snapshot size with observed queries before selecting complex cryptography.
+experience: Stronger query privacy can introduce waits, limited query expressiveness, or larger storage requirements.
+confidence: Research family only; cannot rank numeric performance without a concrete construction.
+experiment: e12
+sources: s08,s25,s03
+^recommendation ^private-query ^uncertainty>}
+
+{<record: protection
+id: p31
+title: Audit authority without building a surveillance log
+area: Lifecycle and availability
+stage: Build
+tier: all
+attacker: A log reader reconstructing private activity, queries, relationships, or document contents.
+benefit: Keep encrypted, scoped audit records containing the minimum data needed to verify authority decisions; separate access evidence from optional usage analytics.
+limit: Even digests and identifiers can be linkable. Append-only provenance conflicts with erasure; deletion and retention policies must state which guarantees survive.
+dependency: Event schema review, purpose-specific access, retention controls, key separation, and release-gate failure behavior.
+performance: Durable audit writes can sit on the response path. Batching must not silently remove the existing before-release durability guarantee.
+experience: Users can inspect what is retained and clear eligible history; failed mandatory auditing must explain why a release cannot proceed.
+confidence: Broker audit semantics exist; minimal retention design is proposed and needs review.
+experiment: e11
+sources: s03,s23,s08
+^recommendation ^audit ^data-minimization ^privacy>}
+
+{<record: protection
+id: p32
+title: Make backup and deletion semantics explicit
+area: Storage and search
+stage: Build
+tier: all
+attacker: A backup provider or former device reading retained local data after apparent deletion.
+benefit: Encrypt backups, separate recovery secrets, track derived copies, and delete eligible caches and keys consistently.
+limit: Key deletion only makes copies inaccessible under stated key-custody assumptions. SSDs, snapshots, synced replicas, exported plaintext, and recipient copies limit erasure guarantees.
+dependency: Backup inventory, restore rehearsal, key rotation, retention policy, and per-device revocation.
+performance: Backups and rekeying can be bandwidth- and I/O-heavy; incremental encrypted backups help but reveal change patterns without additional protection.
+experience: A readable recovery checklist and restore test are essential. Explain local deletion versus withdrawal versus recipient revocation separately.
+confidence: Encrypted recovery exists in candidates; whole-system deletion coverage is not established.
+experiment: e11
+sources: s03,s08,s10,s31
+^recommendation ^backup ^deletion ^limitation>}
+
+{<record: protection
+id: p33
+title: Partition content identities and caches
+area: Traffic metadata
+stage: Build
+tier: all
+attacker: A service linking private copies through predictable plaintext hashes, shared cache hits, or globally stable identifiers.
+benefit: Keep sensitive plaintext digests within authorized encrypted envelopes; use scope-bound opaque references and partition caches by privacy context.
+limit: Public integrity hashes are useful and intentionally reveal equality. A keyed identifier is not automatically anonymous if the same key or identifier is reused everywhere.
+dependency: Protocol identity analysis, selective public provenance, per-context cache keys, and signed edition semantics that remain verifiable.
+performance: Partitioning reduces cross-context deduplication and cache hits, increasing storage and repeated transfer. Measure with realistic shared libraries.
+experience: The same item can consume more storage in isolated personas; give clear storage controls without quietly merging their identities.
+confidence: Known correlation surface from current digests and addresses; mitigation details require a versioned proposal.
+experiment: e04
+sources: s04,s06,s08,s29
+^recommendation ^content-addressing ^metadata ^privacy>}
+
+{<record: protection
+id: p34
+title: Compress safely before encryption
+area: Content and disclosure
+stage: Build
+tier: all
+attacker: An attacker varying chosen input and observing compressed encrypted length to infer a secret.
+benefit: Compress an independently disclosed immutable object, then encrypt and optionally pad it, while bounding decompression resources.
+limit: Do not mix attacker-controlled input and secrets in a shared adaptive compression context. Compression is not encryption or a privacy proof.
+dependency: Per-object codec and dictionary policy, authenticated original-size limits, bomb defense, and negotiation that cannot downgrade security.
+performance: Local gzip samples show potential byte reduction; compression CPU, memory, dictionaries, and padding alter end-to-end cost. Tiny messages may grow after framing.
+experience: Usually invisible; low-end devices and large files need cancellation and progressive handling.
+confidence: Local byte measurements are reproducible; production codec and compression side-channel analysis remain proposed.
+experiment: e02
+sources: s04,s08
+^recommendation ^compression ^performance ^security>}
+
+{<record: protection
+id: p35
+title: Use authorized deltas with explicit reconciliation
+area: Lifecycle and availability
+stage: Build
+tier: all
+attacker: A peer replaying, reordering, or substituting changes, or inferring edits from update timing and size.
+benefit: Send minimal changes relative to a verified authorized base, coalesce local edits, and fall back to a newly disclosed full edition when the base differs.
+limit: A delta can leak deleted or formerly private content. Efficient list updates and typed structure do not establish correct collaborative conflict resolution.
+dependency: Versioned delta format, exact base/result digests, authorization on reconstructed output, conflict policy, and atomic application.
+performance: Small stable edits can be cheap; changed topology, long disconnection, many conflicts, or revoked base knowledge can require full resynchronization.
+experience: Show local, pending, merged, and conflicted states. Preserve both edits when semantics cannot safely choose a winner.
+confidence: Proposed optimization; the current edition model does not by itself implement safe delta sync.
+experiment: e13
+sources: s08,s04,s16,s18
+^recommendation ^delta ^sync ^performance>}
+
+{<record: protection
+id: p36
+title: Bound work before parsing and rendering
+area: Lifecycle and availability
+stage: Build
+tier: all
+attacker: A peer sending huge, deeply nested, malformed, or computationally expensive content to exhaust memory, CPU, queues, or disk.
+benefit: Bound bytes, nesting, actions, decompression, grants, fan-out, retained state, and time; cancel work and retain valid partial results honestly.
+limit: Rate limits do not prove availability against a large distributed adversary. Limits can reject legitimate very large knowledge collections.
+dependency: Limits at wire, parser, index, evaluator, storage, and renderer boundaries; budgets tied to actual task authority.
+performance: Usually lowers pathological tail cost; enforcing limits and isolation has overhead. Measure boundary behavior and peak memory, not only average speed.
+experience: Explain the exceeded limit and offer smaller batches or deliberate larger local budgets; avoid silent omissions.
+confidence: Several bounded candidate queues exist; end-to-end budget coverage requires new tests.
+experiment: e14
+sources: s08,s30,s04,s12
+^recommendation ^availability ^resource-limits ^security>}
+
+{<record: protection
+id: p37
+title: Resist spam without requiring a global identity
+area: Lifecycle and availability
+stage: Experiment
+tier: all
+attacker: Anonymous senders flooding invitations, relay storage, or expensive owner queries.
+benefit: Prefer invitation capabilities, per-grant quotas, bounded queues, and sender-local reputation before global identity or proof-of-work requirements.
+limit: Capability theft and Sybil identities remain. Proof of work can price out mobile or assistive devices and is not evidence of benign intent.
+dependency: Abuse model, scarce-resource accounting, quota renewal, privacy-preserving diagnostics, and recovery from false positives.
+performance: Limits protect backend capacity; puzzles deliberately cost compute and battery, while invitation-only access reduces discovery.
+experience: Balance unsolicited discovery and friction; never make expensive proofs a prerequisite for reading local files.
+confidence: Relay allowlisting exists; broader network-scale abuse resistance is unmeasured.
+experiment: e14
+sources: s30,s03,s08
+^recommendation ^spam ^sybil ^availability>}
+
+{<record: protection
+id: p38
+title: Preserve canonical, verified updates
+area: Execution boundaries
+stage: Build
+tier: all
+attacker: A compromised dependency, update mirror, or integration shipping code with broader authority than the reviewed candidate.
+benefit: Resolve canonical exports, verify update signatures and exact candidate bindings, and exercise affected consumers before activation.
+limit: Signatures establish an authorized source, not benign code. The signing keys, build system, and host remain trust assumptions.
+dependency: Existing Fleet governance, reproducible artifacts where achievable, dependency inventory, rollback rules, and worker containment.
+performance: Most cost is build, distribution, and verification time; cold update downloads are outside tiny-document transfer savings.
+experience: Updates should be recoverable and clearly distinguish installation from authority activation without exposing implementation detail in ordinary reading.
+confidence: Repository governance exists; its presence is not a receipt for any current candidate.
+experiment: e07
+sources: s01,s10,s11,s34
+^recommendation ^supply-chain ^canonical-authority>}
+
+{<record: protection
+id: p39
+title: Keep optional AI assistance within disclosure
+area: Local personalization
+stage: Build
+tier: all
+attacker: A model provider, plugin, or injected document collecting private content or acting with excessive authority.
+benefit: Use local deterministic reading by default; place optional local or remote AI behind exact disclosure, tool capabilities, and visible destinations.
+limit: A local model still needs process isolation. A remote model receives the disclosed prompt and may infer more from it; Tor does not hide that content from the provider.
+dependency: Explicit context selection, preview, provider policy, local model budgets, prompt-injection boundaries, and agent action authorization.
+performance: Local inference may dominate memory, battery, and latency; remote inference adds upload and service latency. Keep basic browse/search independent of a model.
+experience: Assistance is optional and does not interrupt ordinary reading. Users can inspect the exact material being sent.
+confidence: The deterministic substrate supports this separation; model-specific costs are unmeasured.
+experiment: e10
+sources: s21,s25,s23,s17
+^recommendation ^ai-privacy ^disclosure>}
+
+{<record: protection
+id: p40
+title: Avoid public chains for private activity
+area: Identity
+stage: Avoid
+tier: avoid
+attacker: Anyone reconstructing private relationships or reading activity from permanent public records.
+benefit: Preserve the existing protocol's ability to work without a blockchain, global account issuer, public reading receipts, or wallet identity.
+limit: Optional public transparency may serve a separate publication goal, but must never silently include private content hashes, grants, personas, or activity.
+dependency: Keep any proposed public ledger outside the default private data path; require separate threat modeling and explicit publication.
+performance: Avoids consensus, transaction, fee, and confirmation dependencies; local signed histories still have storage and verification cost.
+experience: No wallet, token purchase, or public identity should be required to browse or share native private knowledge.
+confidence: Directly aligned with the current transport-neutral protocol and the user-approved value proposition.
+experiment: e04
+sources: s08,s02
+^recommendation ^web3 ^blockchain ^value-proposition>}
+
+{<record: protection
+id: p41
+title: Avoid treating a fixed DOM pool as a security proof
+area: Local personalization
+stage: Avoid
+tier: avoid
+attacker: A renderer receiving hidden data, or a performance claim concealing inaccessible or missing content.
+benefit: Use bounded visible work when it helps, while preserving a complete authorized source, keyboard access, search, selection, and assistive reading.
+limit: Hiding already delivered data is not authorization. A constant node count does not bound total compute or guarantee accessibility, sub-8-ms interaction, or zero allocation.
+dependency: Test virtualization against the accessible document model; deny data before it reaches the UI; preserve a linear fallback.
+performance: Viewport virtualization can reduce DOM work but may add indexing, recycling, focus, and topology-change cost. Benchmark and inspect semantics together.
+experience: Readers must not lose find-in-page, text selection, screen-reader context, or the passage they are editing.
+confidence: Cromag's goals motivate an experiment; its universal guarantees are not supported by inspected evidence.
+experiment: e09
+sources: s15,s16,s19,s12
+^recommendation ^cromag ^accessibility ^limitation>}
+
+{<record: protection
+id: p42
+title: Avoid promising native guarantees for every website
+area: Execution boundaries
+stage: Avoid
+tier: avoid
+attacker: A tracking website using its normal scripts, account state, and embedded third parties.
+benefit: Preserve conventional website functionality in an isolated mode and state its narrower guarantees explicitly.
+limit: A universal ban on scripts or media can break websites; permitting them retains risks absent from native inert content. Tor does not remove logged-in tracking or application-level disclosure.
+dependency: Clear per-surface privacy information, standard browser protections, route isolation, explicit exceptions, and compatibility testing.
+performance: Heavy websites remain heavy and may be slower or blocked over Tor; structural native payload results cannot predict their load time.
+experience: Offer a compatible web surface rather than claiming that transforming every site into Renown preserves every behavior.
+confidence: A product boundary chosen by the user; concrete website breakage must be observed in a dedicated compatibility study.
+experiment: e15
+sources: s02,s11,s21,s22
+^recommendation ^browser ^compatibility ^value-proposition>}
+
+{<record: protection
+id: p43
+title: Make safe sharing the shortest understandable path
+area: Lifecycle and availability
+stage: Build
+tier: all
+attacker: A deceptive request or accidental action causing a user to overshare, publish, or approve the wrong recipient.
+benefit: Present the exact disclosed edition, recipient, duration, and onward rights together; remember only appropriately scoped choices and provide reversible local drafts.
+limit: A preview cannot guarantee comprehension. Repetitive technical prompts cause habituation; hiding important choices also causes mistakes.
+dependency: Trusted consent surface, safe defaults, user research, localization, accessible controls, and transaction-bound previews.
+performance: Negligible network cost for a local preview; human decision time can exceed every technical optimization and must be measured independently.
+experience: Fewer meaningful decisions with visible consequences. Standard workflows stay short; exceptional disclosure needs clear explanation.
+confidence: Existing preview concepts and user goals support the approach; comprehension and error rates require participants.
+experiment: e16
+sources: s05,s03,s21
+^recommendation ^consent ^experience ^privacy>}
+
+{<record: protection
+id: p44
+title: Make telemetry private and optional
+area: Lifecycle and availability
+stage: Build
+tier: all
+attacker: Analytics collectors learning document contents, search terms, identities, or behavior from diagnostics.
+benefit: Default to local diagnostics without beacons; export a minimized, previewable report only when requested. Evaluate aggregate statistics separately.
+limit: Redacted logs can retain unique identifiers and rare-event traces. Differential privacy needs a defined statistic, privacy budget, and composition accounting; the name alone is no protection.
+dependency: Data inventory, report preview, retention limits, explicit destinations, and tested stripping of private fields.
+performance: Local counters are small; diagnostics and tracing can be expensive. Privacy-preserving aggregates introduce noise and may reduce debugging value.
+experience: The product works without analytics consent. A support report can be inspected before sharing.
+confidence: Proposed product policy; this offline viewer itself has no telemetry or external requests.
+experiment: e11
+sources: s01,s03,s08
+^recommendation ^telemetry ^data-minimization ^privacy>}

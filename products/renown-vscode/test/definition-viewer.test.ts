@@ -133,7 +133,7 @@ test("batch repair leaves empty meanings inline and the first authored meaning b
   expect(inner?.editable).toBe(true);
 });
 
-test("the URI-keyed provider follows eligible sources and ignores undefined, Markdown, and canonical-card focus", () => {
+test("the URI-keyed provider follows eligible sources and batches writing edits while preserving focus", async () => {
   const root = corpus();
   const document = (name: string, handle: string, languageId = "renown") => {
     let text = `{<${name}. ^${handle}>}\n`;
@@ -230,7 +230,22 @@ test("the URI-keyed provider follows eligible sources and ignores undefined, Mar
   expect(messages).toHaveLength(afterB);
   b.setText("{<Changed B. ^new-beta>}\n");
   for (const listener of documentEvents) listener({ document: b });
+  const beforeRefresh = messages.length;
+  for (let i = 0; i < 20; i++) for (const listener of documentEvents) listener({ document: b });
+  expect(messages).toHaveLength(beforeRefresh);
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  expect(messages).toHaveLength(beforeRefresh + 1);
   expect(messages.at(-1)?.model.rows.some((row: any) => row.handle === "new-beta" && row.current)).toBe(true);
+
+  view.visible = false;
+  b.setText("{<Changed while hidden. ^hidden-beta>}\n");
+  for (const listener of documentEvents) listener({ document: b });
+  const hiddenCount = messages.length;
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  expect(messages).toHaveLength(hiddenCount);
+  view.visible = true;
+  for (const listener of visibilityEvents) listener();
+  expect(messages.at(-1)?.model.rows.some((row: any) => row.handle === "hidden-beta" && row.current)).toBe(true);
 
   controller.reveal();
   expect(commands).toEqual([`${RENOWN_SIDECAR_VIEW_ID}.focus`]);

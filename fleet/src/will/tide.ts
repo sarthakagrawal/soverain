@@ -362,7 +362,10 @@ export interface TideReplayOutcome {
  * bytes. Honest by construction: the ledger is re-read, so backdated
  * evidence ingested after the tide ran surfaces as non-identity.
  */
-export function replayTide(store: WillStore, tideId: string): TideReplayOutcome {
+export type WillTideReader = Pick<WillStore, "tideById" | "events" | "attentionEvents">;
+
+/** {<Replay consumes only the canonical store's three read methods. This permits a native read-only adapter without granting ledger writes or changing evaluator semantics. ^contract ^read-only-will>} */
+export function replayTide(store: WillTideReader, tideId: string): TideReplayOutcome {
   const payload = store.tideById(tideId);
   if (payload === null) throw new Error(`unknown tide ${tideId}`);
   const stored = parseTide(payload);
