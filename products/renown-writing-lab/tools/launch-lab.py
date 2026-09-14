@@ -3,11 +3,11 @@ from urllib.request import urlopen
 
 def alive(url):
  try:
-  with urlopen(url,timeout=3) as response:return json.load(response)
+  with urlopen(url,timeout=30) as response:return json.load(response)
  except Exception:return None
 
 def main():
- p=argparse.ArgumentParser();p.add_argument('action',choices=['start','status']);p.add_argument('--config',required=True);a=p.parse_args();config=json.load(open(a.config));root=pathlib.Path(config['canonical']);project=pathlib.Path(config['project']);state=root/'.soverain-dev/midian-lab';state.mkdir(parents=True,exist_ok=True);ssh=['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no',config.get('sshHost','soverain-hetzner')]
+ p=argparse.ArgumentParser();p.add_argument('action',choices=['start','status']);p.add_argument('--config',required=True);a=p.parse_args();config=json.load(open(a.config));root=pathlib.Path(config['canonical']);project=pathlib.Path(config['project']);state=root/'.soverain-dev/midian-lab';state.mkdir(parents=True,exist_ok=True);ssh=['ssh','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ConnectTimeout=10','-o','ServerAliveInterval=15','-o','ServerAliveCountMax=3',config.get('sshHost','soverain-hetzner')]
  if a.action=='start':
   proof=json.load(open(project/'evidence/native-preflight-candidate-fix.json'))
   if not proof.get('passed') or not (project/'inputs/experimental-runtime-authorization.json').exists():raise RuntimeError('Verified disposable runtime and author authorization are required')
